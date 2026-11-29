@@ -154,8 +154,8 @@ test("a failed install doesn't keep the session from starting: its first cell sa
   } finally { r.close(); }
 });
 
-test("an install that ends at once with no log (paperboatd ending it as it starts, #93) is tried again", async () => {
-  const r = rig([["julia", "1"]], { manifest: MANIFEST, execLog: ["", "  Installed Example ─ v0.5.5\nMALACHITE-DONE\n"] });
+test("an install the network stopped is tried again, and Pkg picks up where it left off", async () => {
+  const r = rig([["julia", "1"]], { manifest: MANIFEST, execLog: ["ERROR: could not download https://pkg.julialang.org/registry\n", "  Installed Example ─ v0.5.5\nMALACHITE-DONE\n"] });
   try {
     const run = r.s.run(r.p, r.hashes[0]);
     await until(() => settled(run));
@@ -164,7 +164,7 @@ test("an install that ends at once with no log (paperboatd ending it as it start
   } finally { r.close(); }
 });
 
-test("an install that never writes anything says so, after its tries", async () => {
+test("an install that ends before writing anything says so, after its tries (#93)", async () => {
   const r = rig([["julia", "1"]], { manifest: MANIFEST, execLog: "" });
   try {
     const run = r.s.run(r.p, r.hashes[0]);

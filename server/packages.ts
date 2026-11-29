@@ -69,8 +69,8 @@ export function latest(log: string): string | undefined {
 
 /** Installs the hub's Manifest into its deps volume; `progress` gets Pkg's latest line. `signal` stops it (the
  *  session was stopped before it started): its lease is released either way. An install that ends without
- *  saying it finished is tried again (paperboatd can end an exec lease as it starts, exit 0 and no log:
- *  malachite#93), up to ATTEMPTS times, Pkg picking up where it left off; one that outlasts LIMIT_MS is stopped. */
+ *  saying it finished (a download that failed, a registry that didn't answer) is tried again, up to ATTEMPTS
+ *  times, Pkg picking up where it left off; one that outlasts LIMIT_MS is stopped. */
 export async function instantiate(control: Control, hub: Hub, owner: string, signal?: AbortSignal, progress?: (line: string) => void): Promise<void> {
   const deadline = Date.now() + LIMIT_MS;
   let why = "";
