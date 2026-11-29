@@ -54,10 +54,10 @@ export function ignoreTest(patterns: string): (rel: string, dir?: boolean) => bo
 export const NOT_IMPORTANT = [
   ".malachite/",                                                      // the hub's settings, history bundles, outputs
   "Project.toml Manifest.toml JuliaProject.toml JuliaManifest.toml",  // a Julia environment
-  "station.toml descriptor.toml CMakeLists.txt *.pst",                // a station's build and its package
+  "station.toml descriptor.toml",                                     // a station's settings (its source and .pst show)
   "views/*.toml",                                                     // the Views page writes them
   "example.toml",                                                     // an example's manifest (its goldens: below)
-  "build/ out/ __pycache__/ *.pyc *.tmp *.lock package-lock.json",    // builds, exports, caches, locks
+  "build/ out/ __pycache__/ *.pyc *.tmp *.lock package-lock.json",    // builds (a build/ at any depth), exports, caches, locks
 ].join(" ");
 
 /** The files an example's manifest (`example.toml`) names as its goldens: the platform's, made by its harness. */
@@ -242,10 +242,14 @@ export class Hub {
     this.put(file, lines.join("\n") + "\n");
   }
 
-  /** Refuses a change to an example (403): it is read as it is; its banner's Copy makes one to change. */
-  writable() {
+  /** Refuses a change to an example (403): it is read as it is; its banner's Copy makes one to change. And one in
+   *  or into `.malachite/` (All files shows it): moving or deleting hub.toml would give the hub a new id. */
+  writable(...rels: string[]) {
     if (this.example) throw new HubError(`${this.name} is an example: copy it to change it`, 403);
+    for (const r of rels) if (Hub.own(this.rel(this.resolve(r)))) throw new HubError(`${r} is the hub's own (.malachite/: its id and settings), read-only here: change the settings in Settings › Hub`, 403);
   }
+  /** In the hub's own folder, `.malachite/`. */
+  static own = (rel: string) => rel === ".malachite" || rel.startsWith(".malachite/");
 
   /** An absolute path for a hub-relative one, or an error if it leaves the hub. */
   resolve(rel: string): string {
@@ -347,7 +351,7 @@ export class Hub {
 
   /** Writes a note; a sealed one refuses (corrections are annotations or a new note). */
   write(rel: string, text: string) {
-    this.writable();
+    this.writable(rel);
     const abs = this.resolve(rel);
     if (fs.existsSync(abs) && split(fs.readFileSync(abs, "utf8")).props.sealed) throw new HubError(`${rel} is sealed`, 409);
     if (split(text).props.sealed) throw new HubError("a note is sealed with Seal, not by writing", 409);
@@ -357,7 +361,7 @@ export class Hub {
 
   /** One front matter property set (a board card moved to a column), or removed with "". */
   setProp(rel: string, key: string, value: string) {
-    this.writable();
+    this.writable(rel);
     if (!/^[A-Za-z_][\w-]*$/.test(key) || ["id", "sealed", "sealed_by", "hash"].includes(key)) throw new HubError(`${key} is not a property to set`, 400);
     const abs = this.resolve(rel), { props, body } = split(fs.readFileSync(abs, "utf8"));
     if (props.sealed) throw new HubError(`${rel} is sealed`, 409);
@@ -377,7 +381,7 @@ export class Hub {
 
   /** A new note with its id, time and author set by the app; a free name if this one is taken. */
   create(dir: string, title: string, kind = "note"): string {
-    this.writable();
+    this.writable(dir);
     const base = title.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "untitled";
     let rel = path.posix.join(dir, `${base}.md`);
     for (let n = 2; fs.existsSync(this.resolve(rel)); n++) rel = path.posix.join(dir, `${base}-${n}.md`);
@@ -390,13 +394,13 @@ export class Hub {
   }
 
   mkdir(rel: string) {
-    this.writable();
+    this.writable(rel);
     fs.mkdirSync(this.resolve(rel), { recursive: true });
     this.log("folder.created", rel);
   }
 
   rename(from: string, to: string) {
-    this.writable();
+    this.writable(from, to);
     const a = this.resolve(from), b = this.resolve(to);
     if (a === this.root) throw new HubError("the hub itself can't move");
     if (fs.existsSync(b)) throw new HubError(`${to} exists`, 409);
@@ -409,7 +413,7 @@ export class Hub {
   /** To the hub's trash: `.malachite/trash/<id>/<path>`, with `trashed.json` saying what, from where, who and
    *  when, so it can come back. */
   trash(rel: string) {
-    this.writable();
+    this.writable(rel);
     const abs = this.resolve(rel);
     if (abs === this.root) throw new HubError("the hub itself can't go to the trash");
     const kind = fs.statSync(abs).isDirectory() ? "folder" : "file";
@@ -469,7 +473,7 @@ export class Hub {
 
   /** Seal: freeze the body, record who, when and its hash. Afterwards the note only takes annotations. */
   seal(rel: string) {
-    this.writable();
+    this.writable(rel);
     const abs = this.resolve(rel);
     const { props, body } = split(this.read(rel));
     if (props.sealed) throw new HubError(`${rel} is already sealed`, 409);

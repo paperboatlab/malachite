@@ -26,18 +26,18 @@ function split(example: string) {
   return { minor: minor.sort(), important };
 }
 
-test("furuta-lab: the settings, the station's build, the views and the goldens are minor; the study is important", { skip }, () => {
+test("furuta-lab: the settings, the station's settings, the views and the goldens are minor; the study is important", { skip }, () => {
   const { minor, important } = split("hubs/furuta-lab");
   assert.deepEqual(minor, [
     ".malachite/hub.toml", "example.toml",
     // the goldens example.toml names (golden/estimate.json is named but not there); the harness's scripts are not minor
     "golden/design.json", "golden/e1-lqr-datasheet.json", "golden/e4-lqr-identified.json", "golden/excite.json", "golden/index.json", "golden/model.json", "golden/mpc.json",
-    "stations/furuta-rig-0.1.0.pst", "stations/furuta-rig/CMakeLists.txt", "stations/furuta-rig/descriptor.toml", "stations/furuta-rig/station.toml",
+    "stations/furuta-rig/descriptor.toml", "stations/furuta-rig/station.toml",
     "views/furuta.toml",
   ]);
   for (const f of ["index.md", "report.md", "notes/e5-mpc.md", "tools/make_runs.jl", "tools/rig.toml", "design/datasheet.toml", "results.toml",
     "runs/2026-11-17_e1-lqr-datasheet/run.csv", "media/e1-arm.svg", "model/Furuta.mo", "flows/mpc.psf", "golden/design.jl",
-    "stations/furuta-rig/main.cpp", "stations/furuta-rig/fmu/Rig.fmu"]) assert.ok(important.includes(f), `${f} is important`);
+    "stations/furuta-rig/main.cpp", "stations/furuta-rig/CMakeLists.txt", "stations/furuta-rig/fmu/Rig.fmu", "stations/furuta-rig-0.1.0.pst"]) assert.ok(important.includes(f), `${f} is important`);
   assert.ok(!important.some((f) => f.startsWith("design/out/")), "the hub's ignore still hides out/ in both modes");
 });
 

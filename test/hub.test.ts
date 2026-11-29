@@ -331,3 +331,22 @@ test("each machine logs to its own file; the log reads them as one, by time", ()
   assert.deepEqual(v.events().map((e: any) => e.action), ["future", "now", "hub.created", "old"]);
   assert.ok(!fs.existsSync(path.join(v.root, "log")));
 });
+
+test(".malachite/ is the hub's own: no write, move, trash or new file there (403), so its id stays", () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "a.md"), "# A\n");
+  const id = new Hub(dir).conf.id, v = new Hub(dir);
+  const refused = (f: () => unknown) => assert.throws(f, (e: Error & { status?: number }) => e.status === 403 && /\.malachite\/: its id and settings/.test(e.message));
+  refused(() => v.trash(".malachite/hub.toml"));
+  refused(() => v.trash(".malachite"));
+  refused(() => v.rename(".malachite", "settings"));
+  refused(() => v.rename(".malachite/hub.toml", "hub.toml"));
+  refused(() => v.rename("a.md", ".malachite/a.md"));
+  refused(() => v.rename("a.md", "notes/../.malachite/a.md"));
+  refused(() => v.write(".malachite/hub.toml", "id = \"h_x\"\n"));
+  refused(() => v.mkdir(".malachite/x"));
+  refused(() => v.create(".malachite", "x"));
+  assert.equal(new Hub(dir).conf.id, id);
+  v.rename("a.md", "b.md");   // the hub's other files as before
+  assert.ok(fs.existsSync(path.join(dir, "b.md")));
+});

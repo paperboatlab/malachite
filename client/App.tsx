@@ -93,6 +93,8 @@ const opened = exampleFromUrl(location.search);
 // the window's sketch for the Panels key's previews (64 × 44)
 const LAYOUT = { l: [4, 4, 14, 36], m: [20, 4, 26, 36], r: [48, 4, 12, 36] } as const satisfies Record<string, [number, number, number, number]>;
 
+const OWN = "the hub's own (.malachite/: its id and settings), read-only here: change the settings in Settings › Hub";
+
 export function App() {
   const [theme, setTheme] = useState<Theme>(() => readStored("paperboat.theme", isTheme) ?? "system");
   const shown = useTheme(theme);
@@ -368,14 +370,17 @@ export function App() {
     run: (title) => api.create(dir, title).then((r) => { reload(); open(r.path, false, "live"); }, fail),
   }), [current, open, reload, fail]);
 
+  // .malachite/ (All files shows hub.toml): opened to read only; the server refuses a change there too
+  const own = (p?: string | null) => !!p && (p === ".malachite" || p.startsWith(".malachite/"));
+  const refuse = (p: string) => { fail(new Error(`${p}: ${OWN}`)); return true; };
   const actions: FileActions = {
     open, newNote,
     newFolder: (dir) => setAsk({ title: "New folder", label: "Name", ok: "Create", run: (n) => api.folder(dir ? `${dir}/${n}` : n).then(reload, fail) }),
-    rename: (p) => setAsk({
+    rename: (p) => own(p) ? refuse(p) : setAsk({
       title: "Rename", label: "Path in the hub", value: p, ok: "Rename",
       run: (to) => to !== p && api.move(p, to).then(() => { reload(); setTabs((t) => t.map((x) => (x === p ? to : x))); setPinned((s) => new Set([...s].map((x) => (x === p ? to : x)))); if (current === p) setCurrent(to); }, fail),
     }),
-    trash: (p) => setAsk({ title: `Move ${p} to the trash?`, danger: true, ok: "Move to trash", run: () => api.trash(p).then(() => { reload(); closeTabs([p]); setTrashVersion((n) => n + 1); }, fail) }),
+    trash: (p) => own(p) ? refuse(p) : setAsk({ title: `Move ${p} to the trash?`, danger: true, ok: "Move to trash", run: () => api.trash(p).then(() => { reload(); closeTabs([p]); setTrashVersion((n) => n + 1); }, fail) }),
     seal: (p) => setAsk({
       title: `Seal ${p}?`, ok: "Seal", danger: true,
       run: () => api.seal(p).then(() => load(p), fail),
@@ -636,10 +641,10 @@ export function App() {
     }).map((c) => (locked && ["file.new", "file.save", "file.saveAs"].includes(c.id) ? { ...c, ...noChange } : c)),
     { id: "edit.undo", label: "Undo", menu: "edit", group: "undo", shortcut: "Ctrl Z", enabled: editing, why: "nothing to undo here", run: () => { const v = liveView.current; if (v) undo(v); } },
     { id: "edit.redo", label: "Redo", menu: "edit", group: "undo", shortcut: "Ctrl Shift Z", enabled: editing, why: "nothing to redo here", run: () => { const v = liveView.current; if (v) redo(v); } },
-    { id: "edit.rename", label: "Rename…", menu: "edit", group: "file", ...(current ? noChange : { enabled: false, why: "no file open" }), run: () => current && actions.rename(current) },
+    { id: "edit.rename", label: "Rename…", menu: "edit", group: "file", ...(current ? (own(current) ? { enabled: false, why: OWN } : noChange) : { enabled: false, why: "no file open" }), run: () => current && actions.rename(current) },
     { id: "edit.link", label: "Copy link", menu: "edit", group: "file", ...(current ? {} : { enabled: false, why: "no file open" }), run: () => current && actions.copy(`[[${nameOf(current).replace(/\.md$/, "")}]]`, "Link") },
     { id: "edit.path", label: "Copy path", menu: "edit", group: "file", ...(current ? {} : { enabled: false, why: "no file open" }), run: () => current && actions.copy(current, "Path") },
-    { id: "edit.trash", label: "Move to trash", menu: "edit", group: "file", ...(current ? noChange : { enabled: false, why: "no file open" }), run: () => current && actions.trash(current) },
+    { id: "edit.trash", label: "Move to trash", menu: "edit", group: "file", ...(current ? (own(current) ? { enabled: false, why: OWN } : noChange) : { enabled: false, why: "no file open" }), run: () => current && actions.trash(current) },
     ...editorKeyCommands(editor, setEditor),  // Editor keys: Standard, Vim, Helix (Settings › Editor › Keys)
     { id: "edit.search", label: ws ? `Search ${hub?.name ?? "the hub"}…` : "Run a command…", menu: "edit", group: "find", shortcut: "Ctrl K", chord: { key: "k", ctrl: true }, quiet: true, run: () => setSearch((o) => !o) },
     ...(["notes", "views", "graph", "log"] as Page[]).map((p, i): Command => ({ id: `view.${p}`, label: `${p[0].toUpperCase()}${p.slice(1)}`, menu: "view", group: "pages", shortcut: `Alt ${i + 1}`, checked: !!ws && page === p, ...noHub, run: () => setPage(p) })),
@@ -674,7 +679,7 @@ export function App() {
   const searchItems = (): SearchItem[] => [
     ...shownItems.filter((i) => i.type === "md").map((i): SearchItem => ({ id: `n:${i.path}`, label: i.title, detail: i.path, group: "Notes", scope: "Notes", icon: "markdown", run: () => open(i.path) })),
     ...shownItems.filter((i) => i.type !== "md").map((i): SearchItem => ({ id: `f:${i.path}`, label: nameOf(i.path), detail: dirOf(i.path), group: "Files", scope: "Files", icon: "file", run: () => open(i.path) })),
-    ...[...new Set(items.flatMap((i) => i.tags))].sort().map((t): SearchItem => ({ id: `t:${t}`, label: `#${t}`, detail: `${items.filter((i) => i.tags.includes(t)).length} notes`, group: "Tags", scope: "Notes", icon: "tag", run: () => setPage("views") })),
+    ...[...new Set(shownItems.flatMap((i) => i.tags))].sort().map((t): SearchItem => ({ id: `t:${t}`, label: `#${t}`, detail: `${shownItems.filter((i) => i.tags.includes(t)).length} notes`, group: "Tags", scope: "Notes", icon: "tag", run: () => setPage("views") })),
     ...commands.filter((c) => !c.quiet && !c.sub).map((c): SearchItem => ({
       id: `c:${c.id}`, label: c.label, shortcut: c.shortcut, group: MENUS.find((m) => m.id === c.menu)?.label ?? "Commands", scope: "Commands", icon: c.icon, disabled: !isEnabled(c), why: c.why, run: c.run,
     })),
@@ -693,15 +698,17 @@ export function App() {
   // page; its keys reach the actions as they are now
   const act = useRef(actions);
   act.current = actions;
-  const fileTree = useMemo(() => <FileTree entries={entries} active={revealed ?? current ?? undefined} ariaLabel="Hub" menu={(e) => fileMenu(e, act.current)}
+  // a .malachite row never drags (the kit's rows all drag or none do)
+  const noOwnDrag = (e: React.DragEvent) => { if (own((e.target as HTMLElement).closest?.(".file-row")?.getAttribute("title"))) e.preventDefault(); };
+  const fileTree = useMemo(() => <div style={{ display: "contents" }} onDragStartCapture={noOwnDrag}><FileTree entries={entries} active={revealed ?? current ?? undefined} ariaLabel="Hub" menu={(e) => fileMenu(e, own(e?.path) ? { ...act.current, locked: OWN } : act.current)}
     actions={{
       onOpen: (e) => act.current.open(e.path), onCopyPath: (e) => act.current.copy(e.path, "Path"),
       // an example: no rename, no delete, no drag and drop (its menu greys them, with why)
       ...(ro ? {} : {
         onRename: (e: FileEntry) => act.current.rename(e.path), onDelete: (e: FileEntry) => act.current.trash(e.path),
-        onMove: (src: FileEntry, target?: FileEntry) => { const to = target ? `${target.path}/${src.name}` : src.name; if (to !== src.path) api.move(src.path, to).then(reload, fail); },
+        onMove: (src: FileEntry, target?: FileEntry) => { if (own(src.path) || own(target?.path)) return void refuse(src.path); const to = target ? `${target.path}/${src.name}` : src.name; if (to !== src.path) api.move(src.path, to).then(reload, fail); },
       }),
-    }} />, [entries, revealed, current, reload, fail, ro]);
+    }} /></div>, [entries, revealed, current, reload, fail, ro]);
   const t = current ? typeOf(current) : "";
   const liveProps = useMemo(() => (note ? split(front?.path === note.path ? front.text : note.text).props : {}), [note, front]);
   const nRunning = Object.values(running).filter(Boolean).length;
@@ -786,7 +793,7 @@ export function App() {
                     </div>
                   );
                 })()}
-                {current && t !== "md" && <FileView path={current} text={plain} look={look} readOnly={ro} keys={fileKeys} onChange={(text) => typed(current, text)} media={mediaFor} apps={apps}
+                {current && t !== "md" && <FileView path={current} text={plain} look={look} readOnly={ro || own(current)} keys={fileKeys} onChange={(text) => typed(current, text)} media={mediaFor} apps={apps}
                   onApp={(app, copy) => { const label = apps.find((a) => a.name === app)?.label ?? app;
                     api.openIn(app, current, copy).then((r) => { window.open(r.url, label);  /* named: the Launcher opens it as that app's window */ show({ title: copy ? `Copied to ${label}` : `Opened in ${label}`, detail: copy ? `${r.folder}/${r.file} · not in the hub` : `${label} works in ${hub?.name ?? "the hub"}`, state: "done" }); }, fail); }} />}
               </div>

@@ -81,6 +81,30 @@ test("Important files by default, All by the toggle, kept for every window; Ctrl
     await one.getByRole("treeitem", { name: /^build/ }).waitFor();   // sim/, of a build only, shows with it
     await shoot(one, "all");
 
+    // this window's next paint has All before malachite.toml answers (this browser's copy): no flash of Important
+    await one.route("**/api/config", () => {});   // never answers
+    await one.reload();
+    await one.getByRole("treeitem", { name: /^Project\.toml/ }).waitFor();
+    await one.unroute("**/api/config");
+    await one.reload();
+
+    // .malachite/ is the hub's own: Rename and Move to trash greyed with why, Del and a drag refused, hub.toml read-only
+    const own = one.getByRole("treeitem", { name: /^hub\.toml/ });
+    await own.click({ button: "right" });
+    for (const name of [/^Rename/, /^Move to trash/]) assert.equal(await one.getByRole("menuitem", { name }).getAttribute("aria-disabled"), "true");
+    await one.keyboard.press("Escape");
+    await own.focus();
+    await one.keyboard.press("Delete");
+    await one.getByText(/hub\.toml: the hub's own/).first().waitFor();
+    assert.equal(await one.locator('.file-row[title=".malachite"]').getAttribute("draggable"), "true");   // the kit's rows drag; .malachite's start is stopped
+    await one.locator('.file-row[title=".malachite"]').dragTo(one.getByRole("treeitem", { name: /^tools/ }));
+    await own.click();
+    await one.locator(".cm-content").waitFor();
+    await one.locator(".cm-line").first().click();
+    await one.keyboard.type("zz");   // read-only: the keys move about it, the text stays
+    assert.equal(await one.locator(".cm-line").first().innerText(), 'id = "h_filestest"');
+    assert.ok(fs.existsSync(path.join(hub, ".malachite", "hub.toml")) && !fs.existsSync(path.join(hub, "tools", ".malachite")), "the hub's own stays where it is");
+
     // another window reads it from the file; there Ctrl K › Show important files switches back
     const two = await open();
     await two.getByRole("treeitem", { name: /^Project\.toml/ }).waitFor();
