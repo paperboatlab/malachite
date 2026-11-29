@@ -25,12 +25,14 @@ const wanted = new WeakMap<EditorView, { from: number; cur: Cur }>();
 export const focusTable = (view: EditorView, from: number, cur: Cur) => wanted.set(view, { from, cur });
 
 /** The table's text into the editor, as the smallest change, so the caret and the history map through it. */
-export function write(view: EditorView, from: number, old: string, next: string) {
+/** `event`: a key typed in a cell is "input.type.table", which CodeMirror's history joins like typed text; a row,
+ *  a column, a sort or a paste is one step of its own. */
+export function write(view: EditorView, from: number, old: string, next: string, event = "input.table") {
   if (old === next) return;
   let a = 0, b = 0;
   while (a < old.length && a < next.length && old[a] === next[a]) a++;
   while (b < old.length - a && b < next.length - a && old[old.length - 1 - b] === next[next.length - 1 - b]) b++;
-  view.dispatch({ changes: { from: from + a, to: from + old.length - b, insert: next.slice(a, next.length - b) }, userEvent: "input.table" });
+  view.dispatch({ changes: { from: from + a, to: from + old.length - b, insert: next.slice(a, next.length - b) }, userEvent: event });
 }
 
 function Grid({ text, view, el, o }: { text: string; view: EditorView; el: HTMLElement; o: TableOptions }) {
@@ -45,10 +47,10 @@ function Grid({ text, view, el, o }: { text: string; view: EditorView; el: HTMLE
   const from = () => view.posAtDOM(el);
 
   /** The grid written back, then the cell `next` focused (in this widget, or the one the editor draws again). */
-  const commit = (n: T.Table, next: Cur | null = cur) => {
+  const commit = (n: T.Table, next: Cur | null = cur, event?: string) => {
     const at = from();
     if (next) focusTable(view, at, next);
-    write(view, at, textRef.current, T.formatTable(n));
+    write(view, at, textRef.current, T.formatTable(n), event);
     if (next) { setCur(next); setDraft(T.getCell(n, next.r, next.c)); }
   };
   const go = (next: Cur, n = t) => { setCur(next); setDraft(T.getCell(n, next.r, next.c)); setMenu(null); focusTable(view, from(), next); };
@@ -132,7 +134,7 @@ function Grid({ text, view, el, o }: { text: string; view: EditorView; el: HTMLE
         onMouseDown={(e) => { if (ro) { e.preventDefault(); const why = o.locked(); o.say(why ? "The table reads as it is" : "The note is sealed", why ?? "its body is frozen"); return; } if (!me && !(e.target as HTMLElement).closest(".tmenu, .rsz, .cmk")) { e.preventDefault(); go({ r, c }); } }}>
         {me && !ro
           ? <input ref={input} className="ce" value={draft} spellCheck={false} aria-label={`${r < 0 ? "Header" : `Row ${r + 1}`}, column ${c + 1}`} style={{ width: width(c) ? `${width(c)}ch` : `${Math.max(2, [...draft].length + 1)}ch` }}
-            onChange={(e) => { setDraft(e.target.value); commit(T.setCell(t, r, c, e.target.value)); }}
+            onChange={(e) => { setDraft(e.target.value); commit(T.setCell(t, r, c, e.target.value), cur, "input.type.table"); }}
             onKeyDown={keys}
             onPaste={(e) => {
               const g = T.tsv(e.clipboardData.getData("text/plain"));

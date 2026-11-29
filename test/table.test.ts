@@ -80,3 +80,33 @@ test("Edit's text: the cell a position is in, and where its text is", async () =
   assert.deepEqual(cellSpan("| a \\| b |   |", 1), [11, 11], "an escaped pipe is in the cell; an empty cell: where to type");
   assert.deepEqual(cellSpan("a|b", 1), [2, 3]);
 });
+
+test("an indented table: in a list item it is a table and keeps its indent; 4 spaces outside a list are code", async () => {
+  const { marked } = await import("marked");
+  const list = "- item\n\n  | a | b |\n  |---|---|\n  | 1 | 2 |\n- next";
+  const [t] = findTables(lines(list));
+  assert.deepEqual(t, { from: 2, to: 4 });
+  const edited = formatTable(setCell(parseTable(lines(list).slice(2, 5)), 0, 0, "one"));
+  assert.equal(edited, "  | a   | b   |\n  | --- | --- |\n  | one | 2   |");
+  const out = [...lines(list).slice(0, 2), edited, "- next"].join("\n");
+  const html = marked.parse(out, { async: false }) as string;
+  assert.match(html, /<li><p>item<\/p>\s*<table>[\s\S]*one[\s\S]*<\/table>\s*<\/li>\s*<li><p>next<\/p>/, "the table stays in its list item");
+  assert.equal(round(edited), edited, "and reads back the same");
+  assert.deepEqual(findTables(lines("para\n\n    | a | b |\n    |---|---|\n    | 1 | 2 |")), [], "an indented code block");
+  assert.deepEqual(findTables(lines("1. item\n\n    | a | b |\n    |---|---|")), [{ from: 2, to: 3 }], "an ordered item's content at 3, the table at 4");
+  assert.deepEqual(findTables(lines("- item\n\n        | a | b |\n        |---|---|")), [], "code inside a list item");
+});
+
+test("a pipe in a cell, after backslashes or in inline code, reads as GFM reads it and round-trips", async () => {
+  const { marked } = await import("marked");
+  const gfm = (src: string) => (marked.lexer(src).find((x) => x.type === "table") as { rows: { text: string }[][] } | undefined)?.rows.map((r) => r.map((c) => c.text));
+  for (const text of ["a|b", "a\\|b", "a\\\\|b", "`x|y`", "C:\\\\", "end\\"]) {
+    const t = setCell(parseTable(lines("| h | i |\n| - | - |\n| x | y |")), 0, 0, text), src = formatTable(t);
+    assert.equal(gfm(src)![0].length, 2, `${JSON.stringify(text)}: the row keeps its two cells in GFM:\n${src}`);
+    const back = parseTable(lines(src)).rows[0][0];
+    assert.equal(back, gfm(src)![0][0], `${JSON.stringify(text)}: the cell as GFM reads it`);
+    assert.equal(formatTable(setCell(t, 0, 0, back)), src, `${JSON.stringify(text)}: stable`);
+  }
+  assert.deepEqual(cells("| a\\\\| b |"), ["a\\\\", "b"], "an even run: the pipe splits, as in GFM");
+  assert.deepEqual(cells("| a\\\\\\| b |"), ["a\\\\| b"], "an odd run: an escaped pipe, one backslash less");
+});

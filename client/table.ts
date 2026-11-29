@@ -5,37 +5,57 @@
 // Pure functions: the Live grid (tableGrid.tsx) calls them and puts the text in the editor, so undo is the editor's.
 
 export type Align = "" | "l" | "c" | "r";
-export type Table = { head: string[]; rows: string[][]; align: Align[]; width: number[]; header: boolean };
+/** `indent`: what each line starts with (a table in a list item), kept on write. */
+export type Table = { head: string[]; rows: string[][]; align: Align[]; width: number[]; header: boolean; indent?: string };
 
 const DELIM = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 const WIDTHS = /^<!-- table widths: ([\w ]+) -->$/;
 const FENCE = /^\s*(`{3,}|~{3,})/;
 
-/** A row's cells: split on the pipes that aren't escaped (`\|` is a pipe in a cell), the outer ones dropped. */
+/** A row's cells, as GFM splits it: on the pipes that aren't escaped (an odd run of backslashes before a pipe escapes
+ *  it, and the cell keeps the run less one: `\|` is `|`, `\\\|` is `\\|`), the outer ones dropped. */
 export function cells(line: string): string[] {
   const out: string[] = [];
-  let cur = "";
+  let cur = "", last = -1;
   for (let i = 0; i < line.length; i++) {
-    if (line[i] === "\\" && line[i + 1] === "|") { cur += "|"; i++; } else if (line[i] === "|") { out.push(cur); cur = ""; } else cur += line[i];
+    if (line[i] === "\\") {
+      let n = 1;
+      while (line[i + n] === "\\") n++;
+      if (line[i + n] === "|" && n % 2) { cur += `${"\\".repeat(n - 1)}|`; i += n; } else { cur += "\\".repeat(n); i += n - 1; }
+    } else if (line[i] === "|") { out.push(cur); cur = ""; last = i; } else cur += line[i];
   }
   out.push(cur);
-  const t = line.trim();
-  if (t.startsWith("|")) out.shift();
-  if (t.endsWith("|") && !t.endsWith("\\|")) out.pop();
+  if (line.trimStart().startsWith("|")) out.shift();
+  if (last >= 0 && !line.slice(last + 1).trim() && out.length > 1) out.pop();
   return out.map((s) => s.trim());
 }
 
-/** The tables among a note's lines (0-based, `to` inclusive, the widths comment included), none inside a code fence. */
+const indentOf = (l: string) => l.length - l.trimStart().length;
+const LIST = /^\s*(?:[-*+]|\d{1,9}[.)])(?:\s+|$)/;
+/** Indented `indent` spaces, is the line `i` inside a list item that takes that indent (else 4 or more is code)? */
+function inList(lines: readonly string[], i: number, indent: number): boolean {
+  for (let k = i - 1; k >= 0; k--) {
+    if (!lines[k].trim() || indentOf(lines[k]) >= indent) continue;   // blank, or the item's own continuation
+    const m = LIST.exec(lines[k]);
+    return !!m && m[0].length <= indent && indent - m[0].length < 4;
+  }
+  return false;
+}
+
+/** The tables among a note's lines (0-based, `to` inclusive, the widths comment included): GFM's only, so none inside
+ *  a code fence or an indented code block (4 spaces or more, unless a list item takes them). */
 export function findTables(lines: readonly string[]): { from: number; to: number }[] {
   const out: { from: number; to: number }[] = [];
   for (let i = 0; i < lines.length; i++) {
     const f = FENCE.exec(lines[i]);
     if (f) { i++; while (i < lines.length && !lines[i].trim().startsWith(f[1])) i++; continue; }
     if (!lines[i].includes("|") || i + 1 >= lines.length || !DELIM.test(lines[i + 1]) || !lines[i + 1].includes("-")) continue;
+    const indent = indentOf(lines[i]);
+    if (/\t/.test(lines[i].slice(0, indent)) || (indent >= 4 && !inList(lines, i, indent))) continue;   // shortcut: a tab-indented table is left as text
     const n = cells(lines[i]).length;
-    if (n < 1 || cells(lines[i + 1]).length !== n) continue;
+    if (n < 1 || cells(lines[i + 1]).length !== n || indentOf(lines[i + 1]) < indent) continue;
     let j = i + 2;
-    while (j < lines.length && lines[j].trim() && lines[j].includes("|") && !FENCE.test(lines[j])) j++;
+    while (j < lines.length && lines[j].trim() && lines[j].includes("|") && !FENCE.test(lines[j]) && indentOf(lines[j]) >= indent) j++;
     if (j < lines.length && WIDTHS.test(lines[j].trim())) j++;
     out.push({ from: i, to: j - 1 });
     i = j - 1;
@@ -51,12 +71,13 @@ export function parseTable(lines: readonly string[]): Table {
   const w = body.length ? WIDTHS.exec(body.at(-1)!.trim()) : null;
   if (w) { body = body.slice(0, -1); width = head.map((_, c) => +(w[1].split(" ")[c] ?? 0) || 0); }
   const rows = body.map((l) => { const r = cells(l).slice(0, n); while (r.length < n) r.push(""); return r; });
-  return { head, rows, align, width, header: head.some(Boolean) };
+  return { head, rows, align, width, header: head.some(Boolean), indent: lines[0].slice(0, indentOf(lines[0])) };
 }
 
 // shortcut: widths count code points, so a wide (CJK) character or an emoji shifts the source's alignment; use an East Asian Width table if notes need it
 const len = (s: string) => [...s].length;
-const pipe = (s: string) => s.replace(/\|/g, "\\|");
+/** A cell's text as a row holds it: each pipe escaped, a run of backslashes before it made odd (cells() undoes it). */
+const pipe = (s: string) => s.replace(/(\\*)\|/g, (_, b: string) => `${b}${b.length % 2 ? "" : "\\"}|`);
 
 /** The grid as an aligned GFM pipe table (and its widths comment, when a column has one). */
 export function formatTable(t: Table): string {
@@ -67,9 +88,9 @@ export function formatTable(t: Table): string {
     return a === "r" ? " ".repeat(n) + s : a === "c" ? " ".repeat(n >> 1) + s + " ".repeat(n - (n >> 1)) : s + " ".repeat(n);
   };
   const dash = (c: number) => { const a = t.align[c]; return (a === "l" || a === "c" ? ":" : "-") + "-".repeat(w[c] - 2) + (a === "r" || a === "c" ? ":" : "-"); };
-  const line = (r: string[]) => `| ${r.join(" | ")} |`;
+  const line = (r: string[]) => `${t.indent ?? ""}| ${r.join(" | ")} |`;
   const out = [line(all[0].map(pad)), line(w.map((_, c) => dash(c))), ...all.slice(1).map((r) => line(r.map(pad)))];
-  if (t.width.some(Boolean)) out.push(`<!-- table widths: ${t.width.map((v) => v || "auto").join(" ")} -->`);
+  if (t.width.some(Boolean)) out.push(`${t.indent ?? ""}<!-- table widths: ${t.width.map((v) => v || "auto").join(" ")} -->`);
   return out.join("\n");
 }
 
@@ -80,7 +101,7 @@ export const newTable = (rows: number, cols: number): Table => ({
 });
 
 // ── the edits: each returns a new grid (the row r is -1 for the header) ──
-const copy = (t: Table): Table => ({ head: [...t.head], rows: t.rows.map((r) => [...r]), align: [...t.align], width: [...t.width], header: t.header });
+const copy = (t: Table): Table => ({ head: [...t.head], rows: t.rows.map((r) => [...r]), align: [...t.align], width: [...t.width], header: t.header, indent: t.indent });
 export const getCell = (t: Table, r: number, c: number) => (r < 0 ? t.head[c] : t.rows[r]?.[c]) ?? "";
 export function setCell(t: Table, r: number, c: number, v: string): Table {
   const n = copy(t), s = v.replace(/[\r\n]+/g, " ");

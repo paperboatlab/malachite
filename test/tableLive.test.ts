@@ -78,6 +78,12 @@ test("Live: a pipe table edits as a grid, and the note keeps an aligned GFM tabl
     await page.keyboard.type(" to the line");
     await saved(({ t }) => t.rows[0][0] === "Fill to the line", "the typed cell saved");
     assert.equal(await cell.inputValue(), "Fill to the line", "the cell keeps its text and the focus while the table is rewritten");
+    // the keys typed in a cell are one undo step, as typed text is
+    await page.keyboard.press("Control+z");
+    await saved(({ t }) => t.rows[0][0] === "Fill", "one Ctrl Z takes back the whole run typed");
+    assert.equal(await cell.inputValue(), "Fill");
+    await page.keyboard.press("Control+Shift+z");
+    await saved(({ t }) => t.rows[0][0] === "Fill to the line", "Ctrl Shift Z puts it back");
     await shoot(page, "live");
 
     // Tab, Shift Tab; Enter on the last row adds one
