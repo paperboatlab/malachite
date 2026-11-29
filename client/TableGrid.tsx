@@ -162,7 +162,8 @@ function Grid({ text, view, el, o }: { text: string; view: EditorView; el: HTMLE
   };
 
   return (
-    <div className={`tbw${ro ? "" : " ed"}${cur ? " on" : ""}`}>
+    <div className={`tbw${ro ? "" : " ed"}${cur ? " on" : ""}`}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null) && !wanted.has(view)) { setCur(null); setMenu(null); } }}>
       {cur && !ro && (
         <div className="tbar" role="toolbar" aria-label="Table" onMouseDown={(e) => { if (!(e.target as HTMLElement).closest(".tmenu")) e.preventDefault(); }}>
           <span className="tsz">{R + 1} × {C}</span>
