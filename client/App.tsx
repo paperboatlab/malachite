@@ -33,6 +33,9 @@ import { NOTE_SIZES, useNoteSize } from "./noteSize.ts";
 import { renderer } from "./markdown.ts";
 import { insertTable, tableGrid } from "./TableGrid.tsx";
 import { tableEdit } from "./tableEdit.tsx";
+import { DiagramEmbed, DiagramFile, DiagramSurface } from "./Diagram.tsx";
+import { diagramPath, fromMermaid, isDiagram, toSvg, type Diagram } from "./diagram.ts";
+import { drawAt, drawPos, lineKeys } from "./lineKeys.ts";
 
 declare const __VERSION__: string, __COMMIT__: string;   // scripts/build.ts
 /** What Malachite ships beyond the kit (the kit names its own: React, CodeMirror, the canvas…). */
@@ -140,6 +143,7 @@ export function App() {
   const [mode, setMode] = useState<Mode>("live");
   const [cellEls, setCellEls] = useState<{ el: HTMLElement; lang: string; code: string }[]>([]);
   const [embedEls, setEmbedEls] = useState<{ el: HTMLElement; target: string; alt: string; wiki: boolean }[]>([]);
+  const [drawEls, setDrawEls] = useState<HTMLElement[]>([]);   // a new diagram's surface, under its line (Live)
   const [ctx, setCtx] = useState<{ x: number; y: number; at: number | null } | null>(null);
   // what is typed and not yet saved, and in which file: kept out of React state, so a key redraws the editor
   // only (not the whole page); the page hears that there is some (`dirty`), and saves 700 ms after the last key
@@ -241,7 +245,7 @@ export function App() {
     } else {
       setNote(null);
       setLinks(null);
-      if (TEXT.has(t)) api.text(p).then((s) => { if (currentRef.current === p) { setPlain(s); dropDraft(p); } }, fail); else setPlain(null);
+      if (TEXT.has(t) || t === "svg") api.text(p).then((s) => { if (currentRef.current === p) { setPlain(s); dropDraft(p); } }, fail); else setPlain(null);
     }
   }, [fail]);
   useEffect(() => { setRuns({}); load(current); }, [current, load]);
@@ -554,7 +558,46 @@ export function App() {
       return true;
     },
   }), []);
-  const liveExt = useMemo(() => [live, tables, dropExt], [live, tables, dropExt]);
+  // a note's quick diagrams (malachite#45): the line's +, a new one drawn under its line and written on Done, a
+  // Mermaid fence converted; each a .diagram.svg beside the note (diagram.ts), shown by one image line
+  const diagramAct = useRef({ insert: async (_d: Diagram) => {}, convert: async (_f: number, _t: number, _src: string) => {} });
+  /** The new diagram written beside the note; its image line (from the note's folder) put at `from`–`to`. */
+  const writeDiagram = async (v: EditorView, d: Diagram, from: number, to: number, line: (link: string) => string) => {
+    const p = diagramPath(current!, (x) => items.some((i) => i.path === x)), dir = dirOf(current!);
+    await api.save(p, toSvg(d));
+    v.dispatch({ changes: { from, to, insert: line(dir ? p.slice(dir.length + 1) : p) }, effects: drawAt.of(null) });
+    reload();
+    return p;
+  };
+  diagramAct.current = {
+    insert: async (d) => {
+      const v = liveView.current, at = v && drawPos(v.state);
+      if (!v || at === null || !current) return;
+      if (!d.shapes.length) { v.dispatch({ effects: drawAt.of(null) }); show({ title: "Nothing drawn", detail: "no file written, the note unchanged" }); return; }
+      const line = v.state.doc.lineAt(at), blank = !line.text.trim();
+      try {
+        const p = await writeDiagram(v, d, blank ? line.from : line.to, line.to, (l) => `${blank ? "" : "\n\n"}![Diagram](${l})`);
+        show({ title: `Saved ${p}`, detail: `${d.shapes.length} shapes, ${d.arrows.length} arrows · Edit on its picture changes it`, state: "done" });
+      } catch (e) { fail(e); }
+    },
+    convert: async (from, to, src) => {
+      const v = liveView.current;
+      if (!v || !current) return;
+      if (lockedRef.current || note?.sealed) { show({ title: "Not converted", detail: lockedRef.current ?? "the note is sealed", state: "failed" }); return; }
+      const d = fromMermaid(src);
+      if (!d) { show({ title: "Not converted", detail: "only a Mermaid flowchart (flowchart or graph) converts to a drawing", state: "failed" }); return; }
+      try {
+        const p = await writeDiagram(v, d, from, to, (l) => `![Diagram](${l})`);
+        show({ title: `Converted to ${p}`, detail: `${d.shapes.length} shapes, ${d.arrows.length} arrows · Ctrl Z brings the fence back`, state: "done" });
+      } catch (e) { fail(e); }
+    },
+  };
+  const lines = useMemo(() => lineKeys({
+    plus: (pos, at) => setCtx({ x: at.left, y: at.bottom + 4, at: pos }),
+    draw: { mount: (el) => setDrawEls((l) => [...l, el]), unmount: (el) => setDrawEls((l) => l.filter((x) => x !== el)) },
+    convert: (f, t, src) => { void diagramAct.current.convert(f, t, src); },
+  }), []);
+  const liveExt = useMemo(() => [live, tables, lines, dropExt], [live, tables, lines, dropExt]);
   const fixed = !!note?.sealed || ro;
   const editExt = useMemo(() => [editTables, dropExt], [editTables, dropExt]);
   const noteExt = useMemo(() => [mode === "live" ? liveExt : mode === "edit" ? editExt : dropExt, fixed ? FOCUSABLE : []], [mode, liveExt, editExt, dropExt, fixed]);
@@ -585,6 +628,12 @@ export function App() {
       if (!v || mode !== "live") return;
       const text0 = v.state.doc.toString(), front = text0.length - split(text0).body.length, want = at ?? v.state.selection.main.head;
       insertTable(v, want < front ? v.state.doc.length : want);   // never inside the (hidden) front matter
+    } },
+    { id: "diagram", label: "Insert diagram", icon: "edit", disabled: !!note?.sealed || ro || mode !== "live", why: locked ?? (note?.sealed ? "It is sealed" : "In Live"), run: () => {
+      const v = liveView.current;
+      if (!v || mode !== "live") return;
+      const text0 = v.state.doc.toString(), front = text0.length - split(text0).body.length, want = at ?? v.state.selection.main.head;
+      v.dispatch({ effects: drawAt.of(v.state.doc.lineAt(want < front ? v.state.doc.length : want).to) });
     } },
   ];
 
@@ -803,14 +852,25 @@ export function App() {
                           ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
                         {editor}
                       </div> : editor}
-                      {mode === "live" && embedEls.map((e) => createPortal(mediaFor(embedPath(e.target, e.wiki), e.alt || (embedPath(e.target, e.wiki) ? "" : e.target)), e.el))}
+                      {mode === "live" && embedEls.map((e) => {
+                        const p = embedPath(e.target, e.wiki);
+                        return createPortal(p && isDiagram(p)
+                          ? <DiagramEmbed path={p} alt={e.alt} src={api.raw(p, items.find((i) => i.path === p)?.mtime)} readOnly={fixed} why={locked}
+                            load={() => api.text(p)} save={(d) => api.save(p, toSvg(d)).then(() => { reload(); show({ title: `Saved ${p}`, state: "done" }); }, (err) => { fail(err); throw err; })} />
+                          : mediaFor(p, e.alt || (p ? "" : e.target)), e.el);
+                      })}
+                      {mode === "live" && current && drawEls.map((el) => createPortal(<DiagramSurface diagram={{ shapes: [], arrows: [] }} path={diagramPath(current, (x) => items.some((i) => i.path === x))} done="Done"
+                        onDone={(d) => { void diagramAct.current.insert(d); }} onCancel={() => liveView.current?.dispatch({ effects: drawAt.of(null) })} />, el))}
                       {mode === "live" && cellEls.map((c) => createPortal(
                         <LiveCell key="cell" lang={c.lang} code={c.code} note={note} runs={runs} look={look} onRun={(cell) => liveAct.current.run(cell)} onStop={stopCell} />, c.el))}
                       {ctx && <div className="ctxmenu" style={{ left: ctx.x, top: ctx.y }}><Menu label="Note" items={noteMenu(ctx.at)} onClose={() => setCtx(null)} /></div>}
                     </div>
                   );
                 })()}
-                {current && t !== "md" && <FileView path={current} text={plain} look={look} readOnly={ro || own(current)} keys={fileKeys} onChange={(text) => typed(current, text)} media={mediaFor} apps={apps}
+                {current && t === "svg" && <DiagramFile path={current} text={plain} readOnly={ro || own(current)}
+                  save={(d) => { const svg = toSvg(d); return api.save(current, svg).then(() => { setPlain(svg); show({ title: `Saved ${current}`, state: "done" }); }, fail); }}
+                  plain={<FileView path={current} text={null} look={look} keys={fileKeys} onChange={() => {}} media={mediaFor} apps={apps} onApp={() => {}} />} />}
+                {current && t !== "md" && t !== "svg" && <FileView path={current} text={plain} look={look} readOnly={ro || own(current)} keys={fileKeys} onChange={(text) => typed(current, text)} media={mediaFor} apps={apps}
                   onApp={(app, copy) => { const label = apps.find((a) => a.name === app)?.label ?? app;
                     api.openIn(app, current, copy).then((r) => { window.open(r.url, label);  /* named: the Launcher opens it as that app's window */ show({ title: copy ? `Copied to ${label}` : `Opened in ${label}`, detail: copy ? `${r.folder}/${r.file} · not in the hub` : `${label} works in ${hub?.name ?? "the hub"}`, state: "done" }); }, fail); }} />}
               </div>

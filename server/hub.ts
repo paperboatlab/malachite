@@ -411,6 +411,13 @@ export class Hub {
     fs.mkdirSync(path.dirname(b), { recursive: true });
     fs.renameSync(a, b);
     this.log("file.moved", to, { from });
+    // a note's diagrams (malachite#45) go with it to its new folder, so its `diagrams/…` lines still show them
+    if (from.endsWith(".md") && path.posix.dirname(from) !== path.posix.dirname(to)) {
+      for (const m of fs.readFileSync(b, "utf8").matchAll(/!\[[^\]]*\]\(<?(diagrams\/[^)\s/>]+\.diagram\.svg)>?\)/g)) {
+        const f = path.posix.join(path.posix.dirname(from), decodeURI(m[1])), t = path.posix.join(path.posix.dirname(to), decodeURI(m[1]));
+        if (fs.existsSync(this.resolve(f)) && !fs.existsSync(this.resolve(t))) this.rename(f, t);
+      }
+    }
   }
 
   /** Move to trash: into `.malachite/trash/<time>/`, so it can come back. */

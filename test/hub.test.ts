@@ -123,6 +123,25 @@ test("the index resolves links and finds backlinks with their context", () => {
   assert.equal(ix.items.get("tank/level-loop.pst")?.type, "pst");
 });
 
+test("a note moved to another folder takes its diagrams along (malachite#45); renamed in place, they stay", () => {
+  const v = new Hub(tmp());
+  const p = v.create("notes", "Tank");
+  v.write(p, `${v.read(p)}![Each step](diagrams/tank-1.diagram.svg)\n![Other](diagrams/tank-2.diagram.svg)\n![Theirs](../other.diagram.svg)\n`);
+  fs.mkdirSync(path.join(v.root, "notes", "diagrams"));
+  fs.writeFileSync(path.join(v.root, "notes", "diagrams", "tank-1.diagram.svg"), "<svg/>");
+  fs.writeFileSync(path.join(v.root, "notes", "diagrams", "tank-2.diagram.svg"), "<svg/>");
+  fs.writeFileSync(path.join(v.root, "other.diagram.svg"), "<svg/>");
+  v.rename(p, "notes/tank-v2.md");
+  assert.ok(fs.existsSync(path.join(v.root, "notes", "diagrams", "tank-1.diagram.svg")), "a rename in the folder leaves them");
+  v.rename("notes/tank-v2.md", "archive/tank-v2.md");
+  for (const f of ["tank-1", "tank-2"]) {
+    assert.equal(fs.readFileSync(path.join(v.root, "archive", "diagrams", `${f}.diagram.svg`), "utf8"), "<svg/>");
+    assert.ok(!fs.existsSync(path.join(v.root, "notes", "diagrams", `${f}.diagram.svg`)));
+  }
+  assert.ok(fs.existsSync(path.join(v.root, "other.diagram.svg")), "a picture outside its diagrams/ stays");
+  assert.match(v.read("archive/tank-v2.md"), /!\[Each step\]\(diagrams\/tank-1\.diagram\.svg\)/, "its line unchanged, still right");
+});
+
 test("the index follows what changed, and only that: files, a moved folder, a removed one", () => {
   const v = new Hub(tmp());
   const w = (p: string, t: string) => { fs.mkdirSync(path.dirname(path.join(v.root, p)), { recursive: true }); fs.writeFileSync(path.join(v.root, p), t); };

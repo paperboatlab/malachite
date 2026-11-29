@@ -1,0 +1,69 @@
+// The quick diagram's file (malachite#45): a .diagram.svg written and read back byte for byte, its metadata one
+// line per shape, its own style following the reader's dark mode; align and distribute; a Mermaid flowchart
+// converted; the next free name beside the note.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { align, diagramPath, distribute, fromMermaid, fromSvg, toSvg, type Diagram } from "../client/diagram.ts";
+
+const D: Diagram = {
+  shapes: [
+    { id: "n1", kind: "box", x: 0, y: 0, w: 120, h: 44, text: "Zero check" },
+    { id: "n2", kind: "dec", x: 200, y: 64, w: 128, h: 72, text: "Overshoot under 10 % & <ok>?" },
+    { id: "n3", kind: "label", x: 0, y: 160, w: 110, h: 28, text: "a \"note\"" },
+  ],
+  arrows: [{ from: "n1", to: "n2", text: "yes" }, { from: "n2", to: "n3", text: "" }],
+};
+
+test("saved and read back, the file is byte for byte the same", () => {
+  const svg = toSvg(D);
+  assert.deepEqual(fromSvg(svg), D);
+  assert.equal(toSvg(fromSvg(svg)!), svg);
+  const empty = toSvg({ shapes: [], arrows: [] });
+  assert.equal(toSvg(fromSvg(empty)!), empty);
+});
+
+test("the file is a picture: SVG with its own light and dark style, its data one line per shape", () => {
+  const svg = toSvg(D);
+  assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="-16 -16 360 220" width="360" height="220">/);
+  assert.match(svg, /<style>[\s\S]*@media \(prefers-color-scheme: dark\)[\s\S]*<\/style>/);
+  const meta = /<metadata id="malachite-diagram">\n([\s\S]*?)\n<\/metadata>/.exec(svg)![1].split("\n");
+  assert.equal(meta.filter((l) => l.includes('"kind"')).length, 3, "a line per shape");
+  assert.equal(meta.filter((l) => l.includes('"from"')).length, 2, "a line per arrow");
+  assert.ok(!/[<&]/.test(meta.join("")), "no markup in the metadata: it is JSON as written");
+  assert.match(svg, /<tspan x="264">Overshoot<\/tspan>/);
+  assert.match(svg, /&amp; &lt;ok&gt;\?/, "the text escaped in the picture");
+  assert.match(svg, /<path class="w" d="M120 22H160V100H200" marker-end="url\(#ah\)"\/><text class="wl" x="160" y="16">yes<\/text>/);
+  assert.equal(fromSvg('<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>'), null, "a plain SVG has no diagram");
+  assert.equal(fromSvg('<svg><metadata id="malachite-diagram">{oops</metadata></svg>'), null);
+});
+
+test("align and distribute", () => {
+  const ids = ["n1", "n2", "n3"];
+  assert.deepEqual(align(D, ids, "left").shapes.map((n) => n.x), [0, 0, 0]);
+  assert.deepEqual(align(D, ids, "right").shapes.map((n) => n.x + n.w), [328, 328, 328]);
+  assert.deepEqual(align(D, ids, "vcenter").shapes.map((n) => n.y + n.h / 2), [94, 94, 94]);
+  assert.deepEqual(align(D, ["n1"], "top"), D, "one shape: nothing to align");
+  const spread = distribute({ ...D, shapes: D.shapes.map((n, i) => ({ ...n, y: [0, 10, 300][i], h: 40 })) }, ids, "y");
+  assert.deepEqual(spread.shapes.map((n) => n.y), [0, 150, 300]);
+});
+
+test("a Mermaid flowchart becomes a drawing", () => {
+  const d = fromMermaid(`flowchart LR
+  Z[Zero check] --> F[Fill to the setpoint]
+  F --> S[Step and record 120 s]
+  S --> C{Overshoot under 10 %?}
+  C -- yes --> N[Next step]
+  C -- no --> G[Retune the gains in sweep.jl]
+  G --> S`)!;
+  assert.deepEqual(d.shapes.map((n) => [n.id, n.kind, n.text]), [["Z", "box", "Zero check"], ["F", "box", "Fill to the setpoint"], ["S", "box", "Step and record 120 s"], ["C", "dec", "Overshoot under 10 %?"], ["N", "box", "Next step"], ["G", "box", "Retune the gains in sweep.jl"]]);
+  assert.deepEqual(d.arrows.map((a) => `${a.from}>${a.to}:${a.text}`), ["Z>F:", "F>S:", "S>C:", "C>N:yes", "C>G:no", "G>S:"]);
+  assert.deepEqual(d.shapes.map((n) => n.x), [0, 176, 352, 528, 704, 704], "columns, left to right; the loop back left out");
+  assert.equal(new Set(d.shapes.map((n) => `${n.x},${n.y}`)).size, 6, "no two on the same spot");
+  assert.equal(fromMermaid("sequenceDiagram\n A->>B: hi"), null);
+});
+
+test("the next free name, beside the note", () => {
+  const taken = new Set(["notes/diagrams/tank-1.diagram.svg"]);
+  assert.equal(diagramPath("notes/tank.md", (p) => taken.has(p)), "notes/diagrams/tank-2.diagram.svg");
+  assert.equal(diagramPath("top.md", () => false), "diagrams/top-1.diagram.svg");
+});
