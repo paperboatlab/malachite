@@ -19,6 +19,18 @@ cell fails or is stopped, the cells after it are skipped and keep the outputs th
 allocates or yields) restarts its session, and says so. **Note › Restart the Julia session** (or
 Python) starts afresh: the variables are gone.
 
+Run cards
+---------
+
+A ``.jl`` or ``.py`` file the note embeds, ``![[models/tank_step.jl]]``, shows as a **run card**: the
+file's path (it opens the file, a ``.jl`` in Julix when it is installed), its language, its source folded,
+and **Run** (:kbd:`Ctrl Enter` in the card, or on its line in Live). It runs as a cell does, in the note's
+folder and the hub's session, its output below the card, and **Note › Run all cells** runs it in its place
+in the note. Its result is kept against the file's text: the pill says *cached* with the time it ran,
+*stale* once the file has changed since (the last output stays, dimmed, until a run), *not run*, or *error*.
+Its menu has **Open**, **Copy path**, **Rerun** and **Clear output**. In an example a card runs, and its
+output is kept outside the example, as a cell's.
+
 Outputs
 -------
 

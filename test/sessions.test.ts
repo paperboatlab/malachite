@@ -3,7 +3,6 @@
 // starts nothing. The real daemon: e2e.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -12,70 +11,11 @@ import { parse } from "../server/note.ts";
 import { INSTANTIATE, missing, recorded, slug } from "../server/packages.ts";
 import { Sessions, type Run } from "../server/sessions.ts";
 import { Hub } from "../server/hub.ts";
+import { fakeDaemon, fakeRuntime } from "./fakes.ts";
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-")));
-const frame = (m: object) => { const b = Buffer.from(JSON.stringify(m)); const h = Buffer.alloc(4); h.writeUInt32LE(b.length); return Buffer.concat([h, b]); };
 const until = async (f: () => boolean, ms = 5000) => { const end = Date.now() + ms; while (!f()) { if (Date.now() > end) throw new Error("timed out"); await new Promise((r) => setTimeout(r, 10)); } };
 const settled = (r: Run) => r.state === "done" || r.state === "failed" || r.state === "skipped";
-const isChdir = (code: string) => code.includes("PAPERBOAT_PROJECT");
-
-/** A session runtime. `fail` fails, `hang` never answers, `die` ends the process, `slow` answers after 300 ms,
- *  `figure` is a JulixPlot figure (whose SVG it prints when asked), anything else prints itself. `evals` gets every cell's code as it arrives. */
-function fakeRuntime(sock: string, evals: string[]) {
-  return net.createServer((c) => {
-    c.write(frame({ type: "hello", protocol: "paperboat-runtime/0", mode: "session", runtime: { name: "python", version: "3.12.16" }, ops: ["eval"] }));
-    let buf = Buffer.alloc(0);
-    c.on("data", (d) => {
-      buf = Buffer.concat([buf, d]);
-      while (buf.length >= 4 && buf.length >= 4 + buf.readUInt32LE(0)) {
-        const m = JSON.parse(buf.subarray(4, 4 + buf.readUInt32LE(0)).toString());
-        buf = buf.subarray(4 + buf.readUInt32LE(0));
-        const code = String(m.args?.code ?? "");
-        if (m.op === "eval" && !isChdir(code)) evals.push(code);
-        if (code === "fail") c.write(frame({ id: m.id, ok: false, error: { type: "ValueError", message: "no" } }));
-        else if (code === "hang") { /* busy */ }
-        else if (code === "die") c.destroy();
-        else if (code === "figure") c.write(frame({ id: m.id, ok: true, result: { data: { "text/plain": "Figure(600×450)", "application/vnd.paperboat.figure+json": '{"scene":{}}' } } }));
-        else if (code.includes('MIME"image/svg+xml"')) { c.write(frame({ type: "stream", id: m.id, name: "stdout", text: "<svg/>" })); c.write(frame({ id: m.id, ok: true, result: { data: null } })); }
-        else if (code === "slow") setTimeout(() => c.write(frame({ id: m.id, ok: true, result: { data: null } })), 300);
-        else { c.write(frame({ type: "stream", id: m.id, name: "stdout", text: `${code}\n` })); c.write(frame({ id: m.id, ok: true, result: { data: null } })); }
-      }
-    });
-  }).listen(sock);
-}
-
-/** paperboatd: session leases on the fake runtime; exec leases end on the first `ps` with `execLog` as their
- *  log (the nth exec lease the nth of a list, its last for the rest); `volumes` answers `volumes`. Every request lands in `calls`. */
-function fakeDaemon(sock: string, ipc: string, o: { calls: { op: string; args: any }[]; volumes?: object[]; execLog?: string | string[]; execError?: string }) {
-  const leases = new Map<string, any>();
-  let n = 0, execs = 0;
-  return net.createServer((c) => {
-    let buf = "";
-    c.setEncoding("utf8");
-    c.on("data", (d: string) => {
-      buf += d;
-      for (let i; (i = buf.indexOf("\n")) >= 0;) {
-        const m = JSON.parse(buf.slice(0, i));
-        buf = buf.slice(i + 1);
-        o.calls.push({ op: m.op, args: m.args });
-        let result: unknown = {};
-        if (m.op === "acquire") {
-          const id = `l-${++n}`, runtime = m.args.runtime === "julia" ? "julia@1.11.9" : "python@3.12";
-          const logs = [o.execLog ?? "  Installed Example ─ v0.5.5\nMALACHITE-DONE\n"].flat(), log = m.args.mode === "exec" ? logs[Math.min(execs++, logs.length - 1)] : "Segmentation fault\n";
-          leases.set(id, { id, runtime, mode: m.args.mode, owner: m.args.owner, backend: "podman", state: "running", ipc, project: m.args.project, log });
-          result = leases.get(id);
-        } else if (m.op === "ps") {
-          result = [...leases.values()];
-          for (const l of leases.values()) if (l.mode === "exec") Object.assign(l, o.execError ? { state: "failed", error: o.execError } : { state: "exited" });
-        } else if (m.op === "logs") result = { text: leases.get(m.args.lease)?.log ?? "" };
-        else if (m.op === "runtimes.list") result = { runtimes: [{ name: "julia", version: "1.11.9", modes: ["session", "exec"] }, { name: "python", version: "3.12", modes: ["session"] }] };
-        else if (m.op === "volumes") result = o.volumes ?? [];
-        else if (m.op === "release") leases.delete(m.args.lease);
-        c.write(JSON.stringify({ id: m.id, ok: true, result }) + "\n");
-      }
-    });
-  }).listen(sock);
-}
 
 /** A hub with one note of `cells` ([lang, code]); its fakes; `close` ends them all. */
 function rig(cells: [string, string][], o: { volumes?: (hub: string) => object[]; execLog?: string | string[]; execError?: string; manifest?: string } = {}) {
@@ -266,5 +206,32 @@ test("a JulixPlot figure comes with its SVG, asked of the session: Malachite dra
     await until(() => runs.every(settled));
     assert.deepEqual(runs[0].outputs, [{ type: "result", data: { "text/plain": "Figure(600×450)", "application/vnd.paperboat.figure+json": '{"scene":{}}', "image/svg+xml": "<svg/>" } }]);
     assert.equal(r.evals.length, 3, "one question after the figure, none after a plain value");
+  } finally { r.close(); }
+});
+
+test("a run card runs its file's text, is in Run all, keeps its last run only (a changed file's is stale) and clears (#91)", async () => {
+  const r = rig([["python", "a"]]);
+  try {
+    fs.mkdirSync(path.join(r.hub.root, "models"));
+    fs.writeFileSync(path.join(r.hub.root, "models", "fit.py"), "one");
+    r.hub.write(r.p, r.hub.read(r.p) + "\n![[models/fit.py]]\n");
+    const n = parse(r.hub.read(r.p)), id = n.props.id as string;
+    const [cell, card] = r.s.cells(r.p, n);
+    assert.equal(card.file, "models/fit.py");
+    const runs = r.s.runAll(r.p);
+    await until(() => runs.every(settled));
+    assert.deepEqual(r.evals, ["a", "one"], "the card after the cell, in the note's order");
+    assert.equal(runs[1].file, "models/fit.py");
+    assert.equal(r.s.outputs(id)[card.hash].state, "done");
+    // the file changes: the card is a new hash; the last run stays (the page shows it as stale) until the next
+    fs.writeFileSync(path.join(r.hub.root, "models", "fit.py"), "two");
+    const card2 = r.s.cells(r.p, n)[1];
+    assert.notEqual(card2.hash, card.hash);
+    assert.ok(r.s.outputs(id)[card.hash], "the older run is kept: stale");
+    const again = r.s.run(r.p, card2.hash);
+    await until(() => settled(again));
+    assert.deepEqual(Object.keys(r.s.outputs(id)).sort(), [cell.hash, card2.hash].sort(), "one run per card: the stale one goes");
+    r.s.clear(id, "models/fit.py");
+    assert.deepEqual(Object.keys(r.s.outputs(id)), [cell.hash], "Clear takes the card's runs only");
   } finally { r.close(); }
 });

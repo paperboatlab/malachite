@@ -26,7 +26,9 @@ flowchart LR
 ## 2. Codemap
 
 - `server/note.ts`: a note's parts: front matter (a YAML subset), title, tags, `[[links]]`, cells and
-  their hashes. Pure functions.
+  their hashes, and its run cards (malachite#91): an embedded `.jl` or `.py` (`withFiles`) is a cell whose code is
+  the file's, hashed with its path; `Sessions.cells` reads them, so Run, Run all and the outputs are a cell's. A card
+  keeps its last run only: one of an older text of the file is the page's *stale*. Pure functions.
 - `server/hub.ts`: `Hub`: its settings in `.malachite/hub.toml` (schema 3: id, name, author, created, keep,
   ignore; a schema 1 `hub.toml` at the root moves there on open, a schema 2 root `log/` into `.malachite/log/`), set only through `set` (the Settings
   pane, `paperboat hub config`); every path through `resolve` (inside the hub, symlinks too), the tree,
