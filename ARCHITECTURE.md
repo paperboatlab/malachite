@@ -87,7 +87,7 @@ flowchart LR
 - `server/runtime.ts`: `Runtime`: the framed client of a runtime's socket; requests in order, `stream`
   and `display` notifications by request id.
 - `server/sessions.ts`: `Sessions`: one session lease per language for the hub; cells queue per
-  language, run in their note's folder, and their outputs are written to
+  language, run in their note's folder (a run card in its file's), and their outputs are written to
   `.malachite/out/<note id>/<cell hash>.json` with the runtime, image digest and backend that made them.
   Interrupt answers at once: SIGINT through the daemon, and no answer within 3 s restarts the session; a
   cell still waiting for its session stops the start. A start also stops when its lease's runtime ends,

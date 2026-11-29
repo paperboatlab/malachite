@@ -19,18 +19,18 @@ const settled = (r: Run) => r.state === "done" || r.state === "failed" || r.stat
 
 /** A hub with one note of `cells` ([lang, code]); its fakes; `close` ends them all. */
 function rig(cells: [string, string][], o: { volumes?: (hub: string) => object[]; execLog?: string | string[]; execError?: string; manifest?: string } = {}) {
-  const dir = tmp(), ipc = path.join(dir, "ipc"), calls: { op: string; args: any }[] = [], evals: string[] = [], events: any[] = [];
+  const dir = tmp(), ipc = path.join(dir, "ipc"), calls: { op: string; args: any }[] = [], evals: string[] = [], dirs: string[] = [], events: any[] = [];
   fs.mkdirSync(ipc);
   fs.mkdirSync(path.join(dir, "hub"));
   const hub = new Hub(path.join(dir, "hub"));
   if (o.manifest) { fs.writeFileSync(path.join(hub.root, "Project.toml"), '[deps]\nExample = "7876af07-990d-54b4-ab0e-23690620f79a"\n'); fs.writeFileSync(path.join(hub.root, "Manifest.toml"), o.manifest); }
-  const rsrv = fakeRuntime(path.join(ipc, "runtime.sock"), evals);
+  const rsrv = fakeRuntime(path.join(ipc, "runtime.sock"), evals, dirs);
   const dsrv = fakeDaemon(path.join(dir, "control.sock"), ipc, { calls, volumes: o.volumes?.(hub.root), execLog: o.execLog, execError: o.execError });
   const p = hub.create("", "Cells");
   hub.write(p, hub.read(p) + cells.map(([l, c]) => `\`\`\`${l}\n${c}\n\`\`\`\n`).join("\n"));
   const s = new Sessions(hub, new Control(path.join(dir, "control.sock"), false), (e) => events.push(structuredClone(e)));
   const hashes = parse(hub.read(p)).cells.map((c) => c.hash);
-  return { dir, hub, p, s, calls, evals, events, hashes, close: () => { s.close(); rsrv.close(); dsrv.close(); } };
+  return { dir, hub, p, s, calls, evals, dirs, events, hashes, close: () => { s.close(); rsrv.close(); dsrv.close(); } };
 }
 
 const MANIFEST = `julia_version = "1.11.9"\nmanifest_format = "2.0"\n\n[[deps.Example]]\ngit-tree-sha1 = "e1f0e1a832ccd8e97d6d0348dec33ee139a5aeaf"\nuuid = "7876af07-990d-54b4-ab0e-23690620f79a"\nversion = "0.5.5"\n\n[[deps.LinearAlgebra]]\ndeps = ["Libdl"]\nuuid = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"\nversion = "1.11.0"\n\n[[deps.Mine]]\npath = "dev/Mine"\nuuid = "11111111-2222-3333-4444-555555555555"\nversion = "0.1.0"\n`;
@@ -209,7 +209,7 @@ test("a JulixPlot figure comes with its SVG, asked of the session: Malachite dra
   } finally { r.close(); }
 });
 
-test("a run card runs its file's text, is in Run all, keeps its last run only (a changed file's is stale) and clears (#91)", async () => {
+test("a run card runs its file's text in its folder, is in Run all, keeps its last run only (a changed file's is stale) and clears (#91)", async () => {
   const r = rig([["python", "a"]]);
   try {
     fs.mkdirSync(path.join(r.hub.root, "models"));
@@ -221,6 +221,7 @@ test("a run card runs its file's text, is in Run all, keeps its last run only (a
     const runs = r.s.runAll(r.p);
     await until(() => runs.every(settled));
     assert.deepEqual(r.evals, ["a", "one"], "the card after the cell, in the note's order");
+    assert.deepEqual(r.dirs, ["", "models"], "a cell in its note's folder, a card in its file's (as Julix runs it)");
     assert.equal(runs[1].file, "models/fit.py");
     assert.equal(r.s.outputs(id)[card.hash].state, "done");
     // the file changes: the card is a new hash; the last run stays (the page shows it as stale) until the next

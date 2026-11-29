@@ -6,8 +6,9 @@ const frame = (m: object) => { const b = Buffer.from(JSON.stringify(m)); const h
 const isChdir = (code: string) => code.includes("PAPERBOAT_PROJECT");
 
 /** A session runtime. `fail` fails, `hang` never answers, `die` ends the process, `slow` answers after 300 ms,
- *  `figure` is a JulixPlot figure (whose SVG it prints when asked), anything else prints itself. `evals` gets every cell's code as it arrives. */
-export function fakeRuntime(sock: string, evals: string[]) {
+ *  `figure` is a JulixPlot figure (whose SVG it prints when asked), anything else prints itself. `evals` gets every cell's code as it arrives,
+ *  `dirs` the folder of each change of folder. */
+export function fakeRuntime(sock: string, evals: string[], dirs: string[] = []) {
   return net.createServer((c) => {
     c.write(frame({ type: "hello", protocol: "paperboat-runtime/0", mode: "session", runtime: { name: "python", version: "3.12.16" }, ops: ["eval"] }));
     let buf = Buffer.alloc(0);
@@ -18,6 +19,7 @@ export function fakeRuntime(sock: string, evals: string[]) {
         buf = buf.subarray(4 + buf.readUInt32LE(0));
         const code = String(m.args?.code ?? "");
         if (m.op === "eval" && !isChdir(code)) evals.push(code);
+        if (m.op === "eval" && isChdir(code)) dirs.push(JSON.parse(/"PAPERBOAT_PROJECT"\], ("(?:[^"\\]|\\.)*")\)/.exec(code)![1]));
         if (code === "fail") c.write(frame({ id: m.id, ok: false, error: { type: "ValueError", message: "no" } }));
         else if (code === "hang") { /* busy */ }
         else if (code === "die") c.destroy();

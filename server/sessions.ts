@@ -34,7 +34,7 @@ type Session = { lease: Lease; rt: Runtime; cwd?: string; ended?: string };
  *  the first cell says before its output (the hub's packages couldn't be installed). */
 type Entry = { ready: Promise<Session>; abort: AbortController; lease?: string; session?: Session; notice?: string };
 
-/** Cells run in their note's folder, as Jupyter runs a notebook's (the daemon sets PAPERBOAT_PROJECT). */
+/** Cells run in their note's folder, as Jupyter runs a notebook's, and a run card in its file's (the daemon sets PAPERBOAT_PROJECT). */
 function chdir(lang: Lang, dir: string): string {
   const s = JSON.stringify(dir);
   return lang === "julia" ? `cd(joinpath(ENV["PAPERBOAT_PROJECT"], ${s.replaceAll("$", "\\$")})); nothing` : `import os as _pb_os; _pb_os.chdir(_pb_os.path.join(_pb_os.environ["PAPERBOAT_PROJECT"], ${s})); del _pb_os`;
@@ -210,7 +210,8 @@ export class Sessions {
         s = await this.session(cell.lang);
         const x = this.sessions.get(cell.lang);
         if (x?.notice) { run.outputs.push({ type: "stream", name: "stderr", text: x.notice }); x.notice = undefined; }
-        const dir = path.posix.dirname(rel) === "." ? "" : path.posix.dirname(rel);
+        // a cell in its note's folder; a run card in its file's, as Julix runs the file (its paths are its own)
+        const at = path.posix.dirname(cell.file ?? rel), dir = at === "." ? "" : at;
         if (s.cwd !== dir) { await s.rt.request("eval", { code: chdir(cell.lang, dir), cell: "malachite: the note's folder" }); s.cwd = dir; }
         run.runtime = { name: s.rt.hello!.runtime.name, version: s.rt.hello!.runtime.version, backend: s.lease.backend, digest: s.lease.digest, verified: s.lease.verified };
         const result = await s.rt.request<{ data: Record<string, string> | null }>("eval", { code: cell.code, cell: cell.file ? `${cell.file}:1` : `${rel}:${cell.line + 1}` }, (note) => {
