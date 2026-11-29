@@ -67,3 +67,20 @@ test("the next free name, beside the note", () => {
   assert.equal(diagramPath("notes/tank.md", (p) => taken.has(p)), "notes/diagrams/tank-2.diagram.svg");
   assert.equal(diagramPath("top.md", () => false), "diagrams/top-1.diagram.svg");
 });
+
+test("a note named with spaces, parentheses, % or other letters gets an image line every reader parses", async () => {
+  const { marked } = await import("marked");
+  const { linkPath, backupPath } = await import("../client/diagram.ts");
+  // the kit's Live embed line (livePreview.ts EMBED_MD), which draws the picture in Live
+  const EMBED_MD = /^\s*!\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)\s*$/;
+  for (const note of ["notes/Tank run (v2).md", "notes/Café 水位.md", "notes/50% done.md", "notes/a<b>.md"]) {
+    const p = diagramPath(note, () => false), rel = p.slice("notes/".length), line = `![Diagram](${linkPath(rel)})`;
+    const img = /<img src="([^"]*)"/.exec(marked.parse(line, { async: false }) as string);
+    assert.ok(img, `${note}: an image in CommonMark: ${line}`);
+    assert.equal(decodeURI(img![1].replace(/&amp;/g, "&")), rel, `${note}: its path`);
+    assert.equal(decodeURI(EMBED_MD.exec(line)![2]), rel, `${note}: Live draws it`);
+  }
+  assert.equal(linkPath("diagrams/Tank run (v2)-1.diagram.svg"), "diagrams/Tank%20run%20%28v2%29-1.diagram.svg");
+  assert.equal(linkPath("diagrams/Café-1.diagram.svg"), "diagrams/Café-1.diagram.svg", "other letters as they are");
+  assert.equal(backupPath("notes/diagrams/tank-1.diagram.svg", new Date("2026-11-30T09:05:07Z")), "notes/diagrams/tank-1.backup-20261130-090507.svg");
+});

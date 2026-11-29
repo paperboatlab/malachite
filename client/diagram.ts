@@ -188,3 +188,8 @@ export function diagramPath(note: string, taken: (p: string) => boolean): string
   for (let n = 1; ; n++) { const p = `${dir}diagrams/${stem}-${n}.diagram.svg`; if (!taken(p)) return p; }
 }
 export const isDiagram = (p: string) => p.toLowerCase().endsWith(".diagram.svg");
+/** A path as an image line's destination: a space, a parenthesis, `<`, `>` or `%` percent-encoded, so CommonMark, GitHub
+ *  and Live all read `![…](diagrams/Tank run (v2)-1.diagram.svg)` as a picture; other letters (é, 水) stay as they are. */
+export const linkPath = (p: string) => p.replace(/[%\s()<>]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
+/** Where Start over keeps a diagram it can't read: beside it, `<name>.backup-YYYYMMDD-HHMMSS.svg` (a plain picture). */
+export const backupPath = (p: string, at = new Date()) => `${p.replace(/(\.diagram)?\.svg$/i, "")}.backup-${at.toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-")}.svg`;

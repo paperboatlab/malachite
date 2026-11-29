@@ -201,28 +201,44 @@ export function DiagramSurface(p: SurfaceProps) {
   return <ReactFlowProvider><Surface {...p} /></ReactFlowProvider>;
 }
 
+/** A diagram Malachite can't read (its metadata broken by a hand edit or a merge, or another tool's file): shown, never
+ *  edited over; Start over keeps it beside itself as a backup first. */
+function Unreadable({ path, start }: { path: string; start?: () => void }) {
+  return (
+    <div className="dg-err" role="alert">
+      <span>Malachite can't read a drawing in {path}, so it won't edit it: the file stays as it is.</span>
+      {start && <Key size="sm" kind="quiet" icon="add" title="A new, empty drawing in this file; the old one is kept beside it as a .backup-….svg" onClick={start}>Start over (keeps a backup)</Key>}
+    </div>
+  );
+}
+const EMPTY: Diagram = { shapes: [], arrows: [] };
+
 /** A note's diagram in Live: the picture, its alt text and file, and Edit, which opens the surface in its place. */
-export function DiagramEmbed({ path, alt, src, readOnly, load, save, why }: { path: string; alt: string; src: string; readOnly: boolean; load: () => Promise<string>; save: (d: Diagram) => Promise<unknown>; why?: string }): ReactNode {
+export function DiagramEmbed({ path, alt, src, readOnly, load, save, backup, why }: { path: string; alt: string; src: string; readOnly: boolean; load: () => Promise<string>; save: (d: Diagram) => Promise<unknown>; backup: (text: string) => Promise<unknown>; why?: string }): ReactNode {
   const [d, setD] = useState<Diagram | null>(null);
+  const [broken, setBroken] = useState<string | null>(null);
   const [v, setV] = useState(0);
   // a failed save keeps the drawing open
   if (d) return <DiagramSurface diagram={d} path={path} done="Done" onDone={(n) => { void save(n).then(() => { setD(null); setV(Date.now()); }, () => {}); }} onCancel={() => setD(null)} />;
-  const edit = () => { if (!readOnly) void load().then((s) => setD(fromSvg(s) ?? { shapes: [], arrows: [] })); };
+  const edit = () => { if (!readOnly) void load().then((s) => { const r = fromSvg(s); if (r) setD(r); else setBroken(s); }); };
   return (
     <figure className="dg-fig" data-keep onDoubleClick={edit}>
       <img src={v ? `${src}${src.includes("?") ? "&" : "?"}t=${v}` : src} alt={alt} />
       <figcaption>{alt && <b>{alt}</b>}<span>{path}</span>
-        {readOnly ? <span className="dg-ro" title={why}>read-only</span> : <Key size="sm" kind="quiet" icon="edit" title="Edit the diagram here (or double click it)" onClick={edit}>Edit</Key>}
+        {readOnly ? <span className="dg-ro" title={why}>read-only</span> : !broken && <Key size="sm" kind="quiet" icon="edit" title="Edit the diagram here (or double click it)" onClick={edit}>Edit</Key>}
       </figcaption>
+      {broken !== null && <Unreadable path={path} start={() => { void backup(broken).then(() => { setBroken(null); setD(EMPTY); }, () => {}); }} />}
     </figure>
   );
 }
 
 /** A .diagram.svg opened on its own: the surface, Save writing the file back (view-only in an example); a picture
- *  without Malachite's metadata is `plain` (an image, as any SVG). */
-export function DiagramFile({ path, text, readOnly, save, plain }: { path: string; text: string | null; readOnly: boolean; save: (d: Diagram) => Promise<unknown>; plain: ReactNode }): ReactNode {
-  const d = text === null ? null : fromSvg(text);
+ *  without Malachite's metadata is `plain` (an image, as any SVG), and one whose metadata won't read says so. */
+export function DiagramFile({ path, text, readOnly, save, backup, plain }: { path: string; text: string | null; readOnly: boolean; save: (d: Diagram) => Promise<unknown>; backup: (text: string) => Promise<unknown>; plain: ReactNode }): ReactNode {
+  const [fresh, setFresh] = useState<string | null>(null);   // started over: the path whose drawing is new
   if (text === null) return null;
-  if (!d) return plain;
-  return <div className="dg-file"><DiagramSurface key={path} diagram={d} path={path} readOnly={readOnly} done="Save" onDone={(n) => { void save(n); }} /></div>;
+  const d = fresh === path ? EMPTY : fromSvg(text);
+  if (!d && !text.includes('<metadata id="malachite-diagram">')) return plain;
+  if (!d) return <>{plain}<div className="dg-file"><Unreadable path={path} start={readOnly ? undefined : () => { void backup(text).then(() => setFresh(path), () => {}); }} /></div></>;
+  return <div className="dg-file"><DiagramSurface key={`${path}${fresh === path ? ":new" : ""}`} diagram={d} path={path} readOnly={readOnly} done="Save" onDone={(n) => { void save(n).then(() => setFresh(null)); }} /></div>;
 }

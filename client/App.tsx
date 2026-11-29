@@ -34,7 +34,7 @@ import { renderer } from "./markdown.ts";
 import { TableSize, insertTable, tableGrid } from "./TableGrid.tsx";
 import { tableEdit } from "./tableEdit.tsx";
 import { DiagramEmbed, DiagramFile, DiagramSurface } from "./Diagram.tsx";
-import { diagramPath, fromMermaid, isDiagram, toSvg, type Diagram } from "./diagram.ts";
+import { backupPath, diagramPath, fromMermaid, isDiagram, linkPath, toSvg, type Diagram } from "./diagram.ts";
 import { drawAt, drawPos, lineKeys } from "./lineKeys.ts";
 
 declare const __VERSION__: string, __COMMIT__: string;   // scripts/build.ts
@@ -83,6 +83,8 @@ const isTheme = (v: unknown): v is Theme => v === "light" || v === "dark" || v =
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
+/** A link's path decoded (`%20`); one that doesn't decode (a stray `%`) as written. */
+const decoded = (s: string) => { try { return decodeURI(s); } catch { return s; } };
 const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 // a read-only editor (an example, a sealed note) the kit leaves unfocusable; this one takes the focus and its
 // state stays read-only, so Vim's and Helix's keys move about it and `:w` reaches Malachite's Save, which says why
@@ -516,7 +518,7 @@ export function App() {
       onSaved={(p) => { reload(); show({ title: "Saved", detail: `${p} · the original is in the trash`, state: "done" }); }} />
   );
   /** An embed as Live found it: a wikilink's target resolved, a Markdown path from the note's folder. */
-  const embedPath = (target: string, wiki: boolean) => (wiki ? resolve(target) : /^[a-z][\w+.-]*:/i.test(target) ? null : resolve(normalise(current ? `${dirOf(current)}/${decodeURI(target)}` : decodeURI(target))));
+  const embedPath = (target: string, wiki: boolean) => (wiki ? resolve(target) : /^[a-z][\w+.-]*:/i.test(target) ? null : resolve(normalise(current ? `${dirOf(current)}/${decoded(target)}` : decoded(target))));
 
   // files dropped or pasted into a note: uploaded beside it, embedded on the line where they fell
   const dropAct = useRef(async (_files: File[], _at: number | null) => {});
@@ -561,11 +563,16 @@ export function App() {
   // a note's quick diagrams (malachite#45): the line's +, a new one drawn under its line and written on Done, a
   // Mermaid fence converted; each a .diagram.svg beside the note (diagram.ts), shown by one image line
   const diagramAct = useRef({ insert: async (_d: Diagram) => {}, convert: async (_f: number, _t: number, _src: string) => {} });
+  /** A diagram Malachite can't read, kept beside itself before Start over (Diagram.tsx `Unreadable`). */
+  const keepBackup = (p: string) => (text: string) => {
+    const b = backupPath(p);
+    return api.save(b, text).then(() => { reload(); show({ title: `Kept the old drawing as ${b}`, detail: "Done writes the new one", state: "done" }); }, (e) => { fail(e); throw e; });
+  };
   /** The new diagram written beside the note; its image line (from the note's folder) put at `from`–`to`. */
   const writeDiagram = async (v: EditorView, d: Diagram, from: number, to: number, line: (link: string) => string) => {
     const p = diagramPath(current!, (x) => items.some((i) => i.path === x)), dir = dirOf(current!);
     await api.save(p, toSvg(d));
-    v.dispatch({ changes: { from, to, insert: line(dir ? p.slice(dir.length + 1) : p) }, effects: drawAt.of(null) });
+    v.dispatch({ changes: { from, to, insert: line(linkPath(dir ? p.slice(dir.length + 1) : p)) }, effects: drawAt.of(null) });
     reload();
     return p;
   };
@@ -861,7 +868,7 @@ export function App() {
                         const p = embedPath(e.target, e.wiki);
                         return createPortal(p && isDiagram(p)
                           ? <DiagramEmbed path={p} alt={e.alt} src={api.raw(p, items.find((i) => i.path === p)?.mtime)} readOnly={fixed} why={locked}
-                            load={() => api.text(p)} save={(d) => api.save(p, toSvg(d)).then(() => { reload(); show({ title: `Saved ${p}`, state: "done" }); }, (err) => { fail(err); throw err; })} />
+                            load={() => api.text(p)} backup={keepBackup(p)} save={(d) => api.save(p, toSvg(d)).then(() => { reload(); show({ title: `Saved ${p}`, state: "done" }); }, (err) => { fail(err); throw err; })} />
                           : mediaFor(p, e.alt || (p ? "" : e.target)), e.el);
                       })}
                       {mode === "live" && current && drawEls.map((el) => createPortal(<DiagramSurface diagram={{ shapes: [], arrows: [] }} path={diagramPath(current, (x) => items.some((i) => i.path === x))} done="Done"
@@ -873,7 +880,7 @@ export function App() {
                     </div>
                   );
                 })()}
-                {current && t === "svg" && <DiagramFile path={current} text={plain} readOnly={ro || own(current)}
+                {current && t === "svg" && <DiagramFile path={current} text={plain} readOnly={ro || own(current)} backup={keepBackup(current)}
                   save={(d) => { const svg = toSvg(d); return api.save(current, svg).then(() => { setPlain(svg); show({ title: `Saved ${current}`, state: "done" }); }, fail); }}
                   plain={<FileView path={current} text={null} look={look} keys={fileKeys} onChange={() => {}} media={mediaFor} apps={apps} onApp={() => {}} />} />}
                 {current && t !== "md" && t !== "svg" && <FileView path={current} text={plain} look={look} readOnly={ro || own(current)} keys={fileKeys} onChange={(text) => typed(current, text)} media={mediaFor} apps={apps}

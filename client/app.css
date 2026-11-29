@@ -381,3 +381,5 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .tgrid button.on { background: color-mix(in srgb, var(--accent) 22%, transparent); border-color: var(--accent); }
 .dg-n .dg-body.react-flow__handle { position: absolute; border: 0; border-radius: 6px; background: transparent; opacity: 1; cursor: crosshair; z-index: 1; }
 .dg-n .dg-body.connectingto, .dg-n .dg-body.valid { box-shadow: 0 0 0 2px var(--accent); }
+.dg-err { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin-top: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-sunken); font-size: var(--size-sm); color: var(--text); }
+.dg-file > .dg-err { margin: 0; }

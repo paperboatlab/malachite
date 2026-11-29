@@ -3,7 +3,7 @@
 // until those apps publish an index manifest: Malachite never parses a format it does not own.
 import fs from "node:fs";
 import path from "node:path";
-import { parse, type Props } from "./note.ts";
+import { diagramLinks, parse, type Props } from "./note.ts";
 import type { Hub } from "./hub.ts";
 
 export type Item = {
@@ -30,7 +30,6 @@ export function diagramLabels(svg: string): string[] {
     return [...new Set([...(j.shapes ?? []), ...(j.arrows ?? [])].map((x) => String(x.text ?? "").trim()).filter(Boolean))];
   } catch { return []; }
 }
-const DIAGRAM_LINE = /!\[[^\]]*\]\(<?([^)\s>]+\.diagram\.svg)>?\)/g;
 export type Resolved = { link: string; path: string | null };
 
 export class Index {
@@ -94,7 +93,7 @@ export class Index {
     } else {
       const text = fs.readFileSync(abs, "utf8"), n = parse(text, name);
       it = { ...base, title: n.title, props: n.props, tags: n.tags, links: n.links, cells: n.cells.length };
-      const ds = [...text.matchAll(DIAGRAM_LINE)].flatMap((m) => { try { return [path.posix.normalize(path.posix.join(path.posix.dirname(rel), decodeURI(m[1])))]; } catch { return []; } });
+      const ds = diagramLinks(text).map((l) => path.posix.join(path.posix.dirname(rel), l));
       if (ds.length) it.diagrams = [...new Set(ds)];
     }
     if (!this.all.has(rel)) {

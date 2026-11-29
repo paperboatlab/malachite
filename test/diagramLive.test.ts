@@ -21,6 +21,8 @@ const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (n
 const MERMAID = "```mermaid\nflowchart LR\n  Z[Zero check] --> F[Fill]\n  F --> C{Overshoot?}\n  C -- yes --> N[Next step]\n  C -- no --> F\n```";
 const NOTE = `# Tank\n\nThe steps, in order.\n\nAfter.\n\n${MERMAID}\n\nEnd.\n`;
 const PLAIN = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="18" fill="teal"/></svg>\n';
+// a diagram whose metadata a bad merge broke: still a picture, but no drawing Malachite can read
+const BROKEN = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><metadata id="malachite-diagram">{"shapes":[<<<<<<< ours</metadata><rect width="40" height="40" fill="teal"/></svg>\n';
 const DIA = toSvg({ shapes: [{ id: "n1", kind: "box", x: 0, y: 0, w: 120, h: 44, text: "Fill" }, { id: "n2", kind: "box", x: 176, y: 0, w: 120, h: 44, text: "Hold" }], arrows: [{ from: "n1", to: "n2", text: "" }] });
 const write = (root: string, files: Record<string, string>) => {
   for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), text); }
@@ -29,7 +31,8 @@ const write = (root: string, files: Record<string, string>) => {
 test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, edited again; Mermaid converts; an example's is view-only", { skip, timeout: 180_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-diagram-")));
   const hub = path.join(tmp, "hub"), conf = path.join(tmp, "config"), shots = process.env.PB_SHOTS;
-  write(hub, { ".malachite/hub.toml": 'id = "h_diagramtest"\nname = "diagrams"\nschema = 3\n', "notes/tank.md": NOTE, "pic.svg": PLAIN });
+  write(hub, { ".malachite/hub.toml": 'id = "h_diagramtest"\nname = "diagrams"\nschema = 3\n', "notes/tank.md": NOTE, "pic.svg": PLAIN,
+    "notes/broken.md": "# Broken\n\n![Merged badly](diagrams/broken-1.diagram.svg)\n", "notes/diagrams/broken-1.diagram.svg": BROKEN, "notes/Tank run (v2).md": `# Run\n\n${MERMAID}\n` });
   const ex = path.join(tmp, "examples", "malachite", "lab"), bin = path.join(tmp, "paperboat");
   write(ex, { "example.toml": 'app = "malachite"\nname = "Lab"\n', ".malachite/hub.toml": 'id = "h_diagramexample"\nname = "lab"\nschema = 3\n', "flow.md": "# Flow\n\n![The flow](diagrams/flow-1.diagram.svg)\n", "diagrams/flow-1.diagram.svg": DIA });
   fs.writeFileSync(bin, `#!/bin/sh\necho '${JSON.stringify([{ app: "malachite", id: "malachite/lab", name: "Lab", path: ex, root: path.join(tmp, "examples") }])}'\n`, { mode: 0o755 });
@@ -187,6 +190,39 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
     await page.getByRole("treeitem", { name: /^pic/ }).click();
     await page.locator(".fileview img").waitFor();
     assert.equal(await page.locator(".dg-surf").count(), 0, "a plain SVG is a picture");
+
+    // a diagram whose metadata won't read: opened alone, the picture and why; Edit on its figure changes nothing, and
+    // Start over keeps the old file beside it before a new drawing
+    const brokenSvg = path.join(hub, "notes", "diagrams", "broken-1.diagram.svg");
+    await openIn(page, /^diagrams/, /^broken-1/);
+    await page.locator(".fileview img").waitFor();
+    await page.locator(".dg-file").getByRole("alert").getByText(/can't read a drawing/).waitFor();
+    await openIn(page, /^notes/, /^broken\.md/);
+    const bfig = page.locator(".cm-lp-embed .dg-fig");
+    await bfig.getByRole("button", { name: "Edit" }).click();
+    await bfig.getByRole("alert").getByText(/can't read a drawing/).waitFor();
+    assert.equal(await page.locator(".dg-surf").count(), 0, "no surface on a drawing it can't read");
+    assert.equal(read(brokenSvg), BROKEN, "Edit changed nothing");
+    await shoot(page, "unreadable");
+    await bfig.getByRole("button", { name: /Start over/ }).click();
+    const bsurf = page.locator(".cm-lp-embed .dg-surf");
+    await bsurf.getByText("Start a diagram").waitFor();
+    const backups = fs.readdirSync(path.join(hub, "notes", "diagrams")).filter((f) => /^broken-1\.backup-\d{8}-\d{6}\.svg$/.test(f));
+    assert.equal(backups.length, 1, "a backup beside it");
+    assert.equal(read(path.join(hub, "notes", "diagrams", backups[0])), BROKEN, "the old bytes kept");
+    assert.equal(read(brokenSvg), BROKEN, "nothing written yet");
+    await bsurf.getByRole("button", { name: "Three steps" }).click();
+    await bsurf.getByRole("button", { name: /^Done/ }).click();
+    await waitFor(() => fromSvg(read(brokenSvg))?.shapes.length === 3, "Done writes the new drawing");
+
+    // a note named with spaces and parentheses: its diagram's line is a link every reader parses, and Live draws it
+    await openIn(page, /^notes/, /^Tank run/);
+    await page.locator(".cm-convert").click();
+    const spaced = path.join(hub, "notes", "Tank run (v2).md");
+    await waitFor(() => read(spaced).includes("![Diagram](diagrams/Tank%20run%20%28v2%29-1.diagram.svg)"), "an encoded line", () => read(spaced));
+    assert.ok(fs.existsSync(path.join(hub, "notes", "diagrams", "Tank run (v2)-1.diagram.svg")));
+    await page.locator(".cm-lp-embed .dg-fig img").waitFor();
+    assert.ok(await page.locator(".cm-lp-embed .dg-fig img").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 100), "Live draws it");
 
     // the note moved: its diagrams go with it, its lines still right
     const r = await fetch(`${url}api/move`, { method: "POST", headers: { "content-type": "application/json", origin: url.slice(0, -1) }, body: JSON.stringify({ from: "notes/tank.md", to: "archive/tank.md" }) });

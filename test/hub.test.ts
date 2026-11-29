@@ -160,6 +160,35 @@ test("the index has a note's diagrams and their labels, for Search (malachite#45
   assert.deepEqual(ix.items.get("notes/diagrams/tank-1.diagram.svg")!.labels, ["Drain", "no"]);
 });
 
+test("a note's diagram lines with spaces, parentheses, other letters or a stray %: indexed and moved, never thrown (malachite#45)", () => {
+  const v = new Hub(tmp());
+  fs.mkdirSync(path.join(v.root, "notes", "diagrams"), { recursive: true });
+  const names = ["Tank run (v2)-1", "Café 水位-1", "angle (old)-1"];
+  for (const n of names) fs.writeFileSync(path.join(v.root, "notes", "diagrams", `${n}.diagram.svg`), "<svg/>");
+  fs.writeFileSync(path.join(v.root, "notes", "diagrams", "50%.diagram.svg"), "<svg/>");
+  const p = "notes/Tank run (v2).md";
+  fs.writeFileSync(path.join(v.root, p), "# Tank\n\n![A](diagrams/Tank%20run%20%28v2%29-1.diagram.svg)\n![B](diagrams/Café%20水位-1.diagram.svg)\n![C](<diagrams/angle (old)-1.diagram.svg>)\n![D](diagrams/50%.diagram.svg)\n");
+  const ix = new Index(v);
+  ix.build();
+  assert.deepEqual(ix.items.get(p)!.diagrams, names.map((n) => `notes/diagrams/${n}.diagram.svg`), "the stray % left out, not thrown");
+  v.rename(p, "archive/Tank run (v2).md");
+  for (const n of names) assert.ok(fs.existsSync(path.join(v.root, "archive", "diagrams", `${n}.diagram.svg`)), `${n} moved`);
+  assert.ok(fs.existsSync(path.join(v.root, "notes", "diagrams", "50%.diagram.svg")), "the undecodable one stays, the move done");
+});
+
+test("a note's move whose diagrams can't follow is undone, note and diagrams back where they were (malachite#45)", () => {
+  const v = new Hub(tmp());
+  fs.mkdirSync(path.join(v.root, "notes", "diagrams"), { recursive: true });
+  fs.writeFileSync(path.join(v.root, "notes", "diagrams", "tank-1.diagram.svg"), "<svg/>");
+  fs.writeFileSync(path.join(v.root, "notes", "tank.md"), "# Tank\n\n![A](diagrams/tank-1.diagram.svg)\n");
+  fs.mkdirSync(path.join(v.root, "archive"));
+  fs.writeFileSync(path.join(v.root, "archive", "diagrams"), "a file where its folder would go");
+  assert.throws(() => v.rename("notes/tank.md", "archive/tank.md"), /not moved: its diagrams couldn't go with it/);
+  assert.ok(fs.existsSync(path.join(v.root, "notes", "tank.md")) && !fs.existsSync(path.join(v.root, "archive", "tank.md")), "the note back");
+  assert.ok(fs.existsSync(path.join(v.root, "notes", "diagrams", "tank-1.diagram.svg")), "its diagram where it was");
+  assert.ok(!v.events().some((e: any) => e.action === "file.moved"), "no move logged");
+});
+
 test("the index follows what changed, and only that: files, a moved folder, a removed one", () => {
   const v = new Hub(tmp());
   const w = (p: string, t: string) => { fs.mkdirSync(path.dirname(path.join(v.root, p)), { recursive: true }); fs.writeFileSync(path.join(v.root, p), t); };
