@@ -68,23 +68,47 @@ export function latest(log: string): string | undefined {
 }
 
 /** Installs the hub's Manifest into its deps volume; `progress` gets Pkg's latest line. `signal` stops it (the
- *  session was stopped before it started): its lease is released either way. */
+ *  session was stopped before it started): its lease is released either way. An install that ends without
+ *  saying it finished is tried again (paperboatd can end an exec lease as it starts, exit 0 and no log:
+ *  malachite#93), up to ATTEMPTS times, Pkg picking up where it left off; one that outlasts LIMIT_MS is stopped. */
 export async function instantiate(control: Control, hub: Hub, owner: string, signal?: AbortSignal, progress?: (line: string) => void): Promise<void> {
+  const deadline = Date.now() + LIMIT_MS;
+  let why = "";
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+    if (attempt > 1) progress?.(`trying again (${attempt} of ${ATTEMPTS})`);
+    why = await once(control, hub, owner, deadline, signal, progress);
+    if (!why) return;
+  }
+  throw new PackageError(`Julia's package manager stopped (${ATTEMPTS} tries):\n${why}`);
+}
+
+const ATTEMPTS = 3, LIMIT_MS = 30 * 60_000;
+
+/** One install: "" once Pkg says it finished, else why not (the end of its log). */
+async function once(control: Control, hub: Hub, owner: string, deadline: number, signal?: AbortSignal, progress?: (line: string) => void): Promise<string> {
   const lease = await control.call<Lease>("acquire", {
     runtime: "julia", mode: "exec", project: hub.root, ...readonly(hub), owner, command: ["julia", "--startup-file=no", "-e", INSTANTIATE], policy: { network: true },
   });
   try {
-    for (let state = lease.state, shown = ""; state !== "exited" && state !== "failed";) {   // polls: exec leases report no progress event
+    let state = lease.state, error = lease.error;
+    for (let shown = ""; state !== "exited" && state !== "failed";) {   // polls: exec leases report no progress event
       signal?.throwIfAborted();
+      if (Date.now() > deadline) {
+        const { text } = await control.call<{ text: string }>("logs", { lease: lease.id, tail: 4000 }).catch(() => ({ text: "" }));
+        throw new PackageError(`Julia's package manager didn't finish within ${LIMIT_MS / 60_000} minutes:\n${text.slice(-1500)}`);
+      }
       await new Promise((z) => setTimeout(z, 400));
-      state = (await control.call<Lease[]>("ps")).find((l) => l.id === lease.id)?.state ?? "exited";
+      const now = (await control.call<Lease[]>("ps")).find((l) => l.id === lease.id);
+      state = now?.state ?? "exited";
+      error = now?.error;
       if (progress) {
         const line = latest((await control.call<{ text: string }>("logs", { lease: lease.id, tail: 20 }).catch(() => ({ text: "" }))).text);
         if (line && line !== shown) progress(shown = line);
       }
     }
     const { text } = await control.call<{ text: string }>("logs", { lease: lease.id, tail: 4000 });
-    if (!text.split(/\r?\n/).includes(DONE)) throw new PackageError(`Julia's package manager stopped:\n${text.slice(-1500)}`);
+    if (text.split(/\r?\n/).includes(DONE)) return "";
+    return text.trim() ? text.slice(-1500) : `it ended (${error || state}) before writing anything`;
   } finally {
     control.call("release", { lease: lease.id, stop: true }).catch(() => {});
   }

@@ -45,10 +45,10 @@ function fakeRuntime(sock: string, evals: string[]) {
 }
 
 /** paperboatd: session leases on the fake runtime; exec leases end on the first `ps` with `execLog` as their
- *  log; `volumes` answers `volumes`. Every request lands in `calls`. */
-function fakeDaemon(sock: string, ipc: string, o: { calls: { op: string; args: any }[]; volumes?: object[]; execLog?: string }) {
+ *  log (the nth exec lease the nth of a list, its last for the rest); `volumes` answers `volumes`. Every request lands in `calls`. */
+function fakeDaemon(sock: string, ipc: string, o: { calls: { op: string; args: any }[]; volumes?: object[]; execLog?: string | string[] }) {
   const leases = new Map<string, any>();
-  let n = 0;
+  let n = 0, execs = 0;
   return net.createServer((c) => {
     let buf = "";
     c.setEncoding("utf8");
@@ -61,12 +61,13 @@ function fakeDaemon(sock: string, ipc: string, o: { calls: { op: string; args: a
         let result: unknown = {};
         if (m.op === "acquire") {
           const id = `l-${++n}`, runtime = m.args.runtime === "julia" ? "julia@1.11.9" : "python@3.12";
-          leases.set(id, { id, runtime, mode: m.args.mode, owner: m.args.owner, backend: "podman", state: "running", ipc, project: m.args.project });
+          const logs = [o.execLog ?? "  Installed Example ─ v0.5.5\nMALACHITE-DONE\n"].flat(), log = m.args.mode === "exec" ? logs[Math.min(execs++, logs.length - 1)] : "Segmentation fault\n";
+          leases.set(id, { id, runtime, mode: m.args.mode, owner: m.args.owner, backend: "podman", state: "running", ipc, project: m.args.project, log });
           result = leases.get(id);
         } else if (m.op === "ps") {
           result = [...leases.values()];
           for (const l of leases.values()) if (l.mode === "exec") l.state = "exited";
-        } else if (m.op === "logs") result = { text: leases.get(m.args.lease)?.mode === "exec" ? o.execLog ?? "  Installed Example ─ v0.5.5\nMALACHITE-DONE\n" : "Segmentation fault\n" };
+        } else if (m.op === "logs") result = { text: leases.get(m.args.lease)?.log ?? "" };
         else if (m.op === "runtimes.list") result = { runtimes: [{ name: "julia", version: "1.11.9", modes: ["session", "exec"] }, { name: "python", version: "3.12", modes: ["session"] }] };
         else if (m.op === "volumes") result = o.volumes ?? [];
         else if (m.op === "release") leases.delete(m.args.lease);
@@ -77,7 +78,7 @@ function fakeDaemon(sock: string, ipc: string, o: { calls: { op: string; args: a
 }
 
 /** A hub with one note of `cells` ([lang, code]); its fakes; `close` ends them all. */
-function rig(cells: [string, string][], o: { volumes?: (hub: string) => object[]; execLog?: string; manifest?: string } = {}) {
+function rig(cells: [string, string][], o: { volumes?: (hub: string) => object[]; execLog?: string | string[]; manifest?: string } = {}) {
   const dir = tmp(), ipc = path.join(dir, "ipc"), calls: { op: string; args: any }[] = [], evals: string[] = [], events: any[] = [];
   fs.mkdirSync(ipc);
   fs.mkdirSync(path.join(dir, "hub"));
@@ -150,6 +151,26 @@ test("a failed install doesn't keep the session from starting: its first cell sa
     assert.equal(run.outputs[0].type, "stream");
     assert.match((run.outputs[0] as any).text, /packages couldn't be installed.*could not download/s);
     assert.deepEqual(run.outputs[1], { type: "stream", name: "stdout", text: "1\n" });
+  } finally { r.close(); }
+});
+
+test("an install that ends at once with no log (paperboatd ending it as it starts, #93) is tried again", async () => {
+  const r = rig([["julia", "1"]], { manifest: MANIFEST, execLog: ["", "  Installed Example ─ v0.5.5\nMALACHITE-DONE\n"] });
+  try {
+    const run = r.s.run(r.p, r.hashes[0]);
+    await until(() => settled(run));
+    assert.deepEqual(run.outputs, [{ type: "stream", name: "stdout", text: "1\n" }], "no notice: the second try installed it");
+    assert.deepEqual(r.calls.filter((c) => c.op === "acquire").map((c) => c.args.mode), ["exec", "exec", "session"]);
+  } finally { r.close(); }
+});
+
+test("an install that never writes anything says so, after its tries", async () => {
+  const r = rig([["julia", "1"]], { manifest: MANIFEST, execLog: "" });
+  try {
+    const run = r.s.run(r.p, r.hashes[0]);
+    await until(() => settled(run));
+    assert.match((run.outputs[0] as any).text, /packages couldn't be installed.*3 tries.*ended \(exited\) before writing anything/s);
+    assert.equal(r.calls.filter((c) => c.op === "acquire" && c.args.mode === "exec").length, 3);
   } finally { r.close(); }
 });
 
