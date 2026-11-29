@@ -7,6 +7,7 @@ import path from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { bodyHash, diagramLinks, join, split } from "./note.ts";
+import { starter } from "./starters.ts";
 
 /** `minor`: not one of the user's own files (`Hub.minor`): All files shows it, Important files leaves it out. */
 export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; minor?: true; children?: Entry[] };
@@ -394,6 +395,20 @@ export class Hub {
     fs.mkdirSync(path.dirname(abs), { recursive: true });
     fs.writeFileSync(abs, join(props, `\n# ${title.trim() || "Untitled"}\n\n`), { flag: "wx" });
     this.log("note.created", rel, { id: props.id });
+    return rel;
+  }
+
+  /** A file a link names but that isn't written yet, at that path (its folders made), from its kind's starter
+   *  (starters.ts; a note with its id, time and author): malachite#98. One of another kind, or one that exists, is refused. */
+  createFile(rel: string): string {
+    this.writable(rel);
+    const text = starter(rel);
+    if (text === undefined) throw new HubError(`${path.posix.basename(rel)} isn't a file Malachite starts: a note, a diagram, a .jl, .py, .psf, .mo or .csv`, 400);
+    const abs = this.resolve(rel), id = rel.toLowerCase().endsWith(".md") ? newId() : undefined;
+    if (fs.existsSync(abs)) throw new HubError(`${rel} exists`, 409);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, id ? join({ id, created: new Date().toISOString().replace(/\.\d+Z$/, "Z"), author: this.author, kind: "note", status: "open" }, text) : text, { flag: "wx" });
+    this.log(id ? "note.created" : "file.created", rel, id ? { id } : {});
     return rel;
   }
 
