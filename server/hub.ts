@@ -246,7 +246,7 @@ export class Hub {
    *  or into `.malachite/` (All files shows it): moving or deleting hub.toml would give the hub a new id. */
   writable(...rels: string[]) {
     if (this.example) throw new HubError(`${this.name} is an example: copy it to change it`, 403);
-    for (const r of rels) if (Hub.own(this.rel(this.resolve(r)))) throw new HubError(`${r} is the hub's own (.malachite/: its id and settings), read-only here: change the settings in Settings › Hub`, 403);
+    for (const r of rels) if (Hub.own(this.rel(this.real(this.resolve(r))))) throw new HubError(`${r} is the hub's own (.malachite/: its id and settings), read-only here: change the settings in Settings › Hub`, 403);
   }
   /** In the hub's own folder, `.malachite/`. */
   static own = (rel: string) => rel === ".malachite" || rel.startsWith(".malachite/");
@@ -256,13 +256,17 @@ export class Hub {
     if (typeof rel !== "string" || rel.includes("\0")) throw new HubError("bad path");
     const abs = path.resolve(this.root, rel.replace(/^\/+/, ""));
     if (abs !== this.root && !abs.startsWith(this.root + path.sep)) throw new HubError("outside the hub");
-    // a symlink may point out: check where it really lands (the last part may not exist yet)
-    let real = abs;
-    try { real = fs.realpathSync.native(abs); } catch { try { real = path.join(fs.realpathSync.native(path.dirname(abs)), path.basename(abs)); } catch { /* a new folder chain */ } }
+    const real = this.real(abs);   // a symlink may point out: check where it really lands
     if (real !== this.root && !real.startsWith(this.root + path.sep)) throw new HubError("outside the hub");
     return abs;
   }
   rel = (abs: string) => path.relative(this.root, abs).split(path.sep).join("/");
+  /** Where `abs` really lands, through symlinks: its nearest existing folder's real path, and what is not there yet. */
+  private real(abs: string): string {
+    for (let head = abs, tail = ""; ; tail = path.join(path.basename(head), tail), head = path.dirname(head)) {
+      try { return path.join(fs.realpathSync.native(head), tail); } catch { if (head === path.dirname(head)) return abs; }
+    }
+  }
 
   private ignoring?: { patterns: string; test: (rel: string, dir?: boolean) => boolean };
   /** What the hub's `ignore` keeps out of the tree, the index and the history (a build folder, what apps export). */
