@@ -46,7 +46,7 @@ function fakeRuntime(sock: string, evals: string[]) {
 
 /** paperboatd: session leases on the fake runtime; exec leases end on the first `ps` with `execLog` as their
  *  log (the nth exec lease the nth of a list, its last for the rest); `volumes` answers `volumes`. Every request lands in `calls`. */
-function fakeDaemon(sock: string, ipc: string, o: { calls: { op: string; args: any }[]; volumes?: object[]; execLog?: string | string[] }) {
+function fakeDaemon(sock: string, ipc: string, o: { calls: { op: string; args: any }[]; volumes?: object[]; execLog?: string | string[]; execError?: string }) {
   const leases = new Map<string, any>();
   let n = 0, execs = 0;
   return net.createServer((c) => {
@@ -66,7 +66,7 @@ function fakeDaemon(sock: string, ipc: string, o: { calls: { op: string; args: a
           result = leases.get(id);
         } else if (m.op === "ps") {
           result = [...leases.values()];
-          for (const l of leases.values()) if (l.mode === "exec") l.state = "exited";
+          for (const l of leases.values()) if (l.mode === "exec") Object.assign(l, o.execError ? { state: "failed", error: o.execError } : { state: "exited" });
         } else if (m.op === "logs") result = { text: leases.get(m.args.lease)?.log ?? "" };
         else if (m.op === "runtimes.list") result = { runtimes: [{ name: "julia", version: "1.11.9", modes: ["session", "exec"] }, { name: "python", version: "3.12", modes: ["session"] }] };
         else if (m.op === "volumes") result = o.volumes ?? [];
@@ -78,14 +78,14 @@ function fakeDaemon(sock: string, ipc: string, o: { calls: { op: string; args: a
 }
 
 /** A hub with one note of `cells` ([lang, code]); its fakes; `close` ends them all. */
-function rig(cells: [string, string][], o: { volumes?: (hub: string) => object[]; execLog?: string | string[]; manifest?: string } = {}) {
+function rig(cells: [string, string][], o: { volumes?: (hub: string) => object[]; execLog?: string | string[]; execError?: string; manifest?: string } = {}) {
   const dir = tmp(), ipc = path.join(dir, "ipc"), calls: { op: string; args: any }[] = [], evals: string[] = [], events: any[] = [];
   fs.mkdirSync(ipc);
   fs.mkdirSync(path.join(dir, "hub"));
   const hub = new Hub(path.join(dir, "hub"));
   if (o.manifest) { fs.writeFileSync(path.join(hub.root, "Project.toml"), '[deps]\nExample = "7876af07-990d-54b4-ab0e-23690620f79a"\n'); fs.writeFileSync(path.join(hub.root, "Manifest.toml"), o.manifest); }
   const rsrv = fakeRuntime(path.join(ipc, "runtime.sock"), evals);
-  const dsrv = fakeDaemon(path.join(dir, "control.sock"), ipc, { calls, volumes: o.volumes?.(hub.root), execLog: o.execLog });
+  const dsrv = fakeDaemon(path.join(dir, "control.sock"), ipc, { calls, volumes: o.volumes?.(hub.root), execLog: o.execLog, execError: o.execError });
   const p = hub.create("", "Cells");
   hub.write(p, hub.read(p) + cells.map(([l, c]) => `\`\`\`${l}\n${c}\n\`\`\`\n`).join("\n"));
   const s = new Sessions(hub, new Control(path.join(dir, "control.sock"), false), (e) => events.push(structuredClone(e)));
@@ -171,6 +171,27 @@ test("an install that ends before writing anything says so, after its tries (#93
     await until(() => settled(run));
     assert.match((run.outputs[0] as any).text, /packages couldn't be installed.*3 tries.*ended \(exited\) before writing anything/s);
     assert.equal(r.calls.filter((c) => c.op === "acquire" && c.args.mode === "exec").length, 3);
+  } finally { r.close(); }
+});
+
+test("an install that can't succeed (the resolver says so) isn't tried again: its own error shows", async () => {
+  const r = rig([["julia", "1"]], { manifest: MANIFEST, execLog: "ERROR: Unsatisfiable requirements detected for package Example [7876af07]:\n" });
+  try {
+    const run = r.s.run(r.p, r.hashes[0]);
+    await until(() => settled(run));
+    assert.match((run.outputs[0] as any).text, /stopped \(1 try\):\nERROR: Unsatisfiable requirements/);
+    assert.equal(r.calls.filter((c) => c.op === "acquire" && c.args.mode === "exec").length, 1);
+  } finally { r.close(); }
+});
+
+test("an install paperboatd says was killed shows that and the end of Pkg's log", async () => {
+  const oom = "julia@1.11.9 exited with code 137 (killed: out of memory or SIGKILL)";
+  const r = rig([["julia", "1"]], { manifest: MANIFEST, execLog: "Precompiling project...\n  ◐ Cairo\n", execError: oom });
+  try {
+    const run = r.s.run(r.p, r.hashes[0]);
+    await until(() => settled(run));
+    const text = (run.outputs[0] as any).text;
+    assert.ok(text.includes(`${oom}\nPrecompiling project...`), text);
   } finally { r.close(); }
 });
 

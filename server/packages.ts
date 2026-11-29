@@ -70,22 +70,26 @@ export function latest(log: string): string | undefined {
 /** Installs the hub's Manifest into its deps volume; `progress` gets Pkg's latest line. `signal` stops it (the
  *  session was stopped before it started): its lease is released either way. An install that ends without
  *  saying it finished (a download that failed, a registry that didn't answer) is tried again, up to ATTEMPTS
- *  times, Pkg picking up where it left off; one that outlasts LIMIT_MS is stopped. */
+ *  times, Pkg picking up where it left off; one that can't succeed (PERMANENT) is not. All of them together are
+ *  stopped after LIMIT_MS, with why the last one before ended. */
 export async function instantiate(control: Control, hub: Hub, owner: string, signal?: AbortSignal, progress?: (line: string) => void): Promise<void> {
   const deadline = Date.now() + LIMIT_MS;
-  let why = "";
-  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-    if (attempt > 1) progress?.(`trying again (${attempt} of ${ATTEMPTS})`);
-    why = await once(control, hub, owner, deadline, signal, progress);
+  let why = "", attempt = 0;
+  while (attempt < ATTEMPTS && Date.now() < deadline && !PERMANENT.test(why)) {
+    if (++attempt > 1) progress?.(`trying again (${attempt} of ${ATTEMPTS})`);
+    why = await once(control, hub, owner, deadline, why, signal, progress);
     if (!why) return;
   }
-  throw new PackageError(`Julia's package manager stopped (${ATTEMPTS} tries):\n${why}`);
+  throw new PackageError(`Julia's package manager stopped (${attempt} ${attempt === 1 ? "try" : "tries"}):\n${why}`);
 }
 
 const ATTEMPTS = 3, LIMIT_MS = 30 * 60_000;
+/** What Pkg says when trying again can't help: the resolver, a package no registry has, a Manifest it can't read. */
+const PERMANENT = /Unsatisfiable requirements|ResolverError|to be registered|could not be resolved|ParseError|ParserError/;
 
-/** One install: "" once Pkg says it finished, else why not (the end of its log). */
-async function once(control: Control, hub: Hub, owner: string, deadline: number, signal?: AbortSignal, progress?: (line: string) => void): Promise<string> {
+/** One install: "" once Pkg says it finished, else why not (paperboatd's reason and the end of Pkg's log).
+ *  `before`: why the try before it ended, which the time limit's error names too. */
+async function once(control: Control, hub: Hub, owner: string, deadline: number, before: string, signal?: AbortSignal, progress?: (line: string) => void): Promise<string> {
   const lease = await control.call<Lease>("acquire", {
     runtime: "julia", mode: "exec", project: hub.root, ...readonly(hub), owner, command: ["julia", "--startup-file=no", "-e", INSTANTIATE], policy: { network: true },
   });
@@ -95,7 +99,7 @@ async function once(control: Control, hub: Hub, owner: string, deadline: number,
       signal?.throwIfAborted();
       if (Date.now() > deadline) {
         const { text } = await control.call<{ text: string }>("logs", { lease: lease.id, tail: 4000 }).catch(() => ({ text: "" }));
-        throw new PackageError(`Julia's package manager didn't finish within ${LIMIT_MS / 60_000} minutes:\n${text.slice(-1500)}`);
+        throw new PackageError(`Julia's package manager didn't finish within ${LIMIT_MS / 60_000} minutes:\n${text.slice(-1500)}${before && `\nThe try before it ended:\n${before}`}`);
       }
       await new Promise((z) => setTimeout(z, 400));
       const now = (await control.call<Lease[]>("ps")).find((l) => l.id === lease.id);
@@ -108,7 +112,7 @@ async function once(control: Control, hub: Hub, owner: string, deadline: number,
     }
     const { text } = await control.call<{ text: string }>("logs", { lease: lease.id, tail: 4000 });
     if (text.split(/\r?\n/).includes(DONE)) return "";
-    return text.trim() ? text.slice(-1500) : `it ended (${error || state}) before writing anything`;
+    return text.trim() ? (error ? `${error}\n` : "") + text.slice(-1500) : `it ended (${error || state}) before writing anything`;
   } finally {
     control.call("release", { lease: lease.id, stop: true }).catch(() => {});
   }
