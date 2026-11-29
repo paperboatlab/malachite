@@ -278,7 +278,7 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
    table while a cell has the focus, a column's ⌄ menu and its edge to drag */
 .cm-table { padding: 2px 0 12px; white-space: normal; font-family: var(--font-sans); }
 .cm-table .tbw { position: relative; width: max-content; max-width: 100%; }
-.cm-table .tbw.on { margin-top: 40px; }
+/* the toolbar floats over the line above: no room made for it, so leaving the table moves nothing under the pointer */
 .cm-table table.gt { border-collapse: collapse; font-size: inherit; }
 .cm-table .gt th, .cm-table .gt td { border: 1px solid var(--line); padding: 0; text-align: left; position: relative; vertical-align: top; }
 .cm-table .gt th { font-weight: 600; background: var(--surface-panel); }

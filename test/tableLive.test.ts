@@ -164,6 +164,14 @@ test("Live: a pipe table edits as a grid, and the note keeps an aligned GFM tabl
     await shoot(page, "edit");
     await page.getByRole("radio", { name: "Live", exact: true }).click();
 
+    // leaving the grid moves nothing: a click just below the table, while a cell has the focus, lands where it was aimed
+    await grid.locator("td").first().click();
+    await page.locator(".cm-table .tbar").waitFor();
+    const before = (await page.locator(".cm-line", { hasText: "After the table." }).boundingBox())!;
+    await page.mouse.click(before.x + 40, before.y + before.height / 2);
+    await page.locator(".cm-table .tbar").waitFor({ state: "detached" });
+    assert.deepEqual(await page.locator(".cm-line", { hasText: "After the table." }).boundingBox(), before, "the text after the table stays put");
+
     // Insert table (the note's menu): a 3 × 3, its first header cell typed in
     await page.getByRole("treeitem", { name: /^new/ }).click();
     await page.locator(".cm-line", { hasText: "A line." }).click({ button: "right" });
