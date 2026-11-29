@@ -9,7 +9,7 @@ import { BaseEdge, ConnectionMode, applyEdgeChanges, applyNodeChanges, EdgeLabel
   type Edge, type EdgeProps, type Node, type NodeChange, type NodeProps, type OnConnect } from "@xyflow/react";
 import { Key } from "@paperboatlab/ui";
 import { useUndo } from "@paperboatlab/ui/canvas";
-import { createContext, useContext, useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { GRID, SIZE, align, distribute, fromSvg, route, wrap, type Diagram, type Kind, type Shape } from "./diagram.ts";
 
 type SN = Node<{ kind: Kind; text: string }, "shape">;
@@ -79,6 +79,8 @@ function Surface({ diagram, path, readOnly = false, done, onDone, onCancel }: Su
   const flow = useReactFlow<SN, AE>();
   const { undo, redo, canUndo, canRedo } = useUndo(nodes, edges, setNodes, setEdges, path, !readOnly);
   const sel = nodes.filter((n) => n.selected).map((n) => n.id);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { box.current?.scrollIntoView?.({ block: "nearest" }); }, []);   // opened under a line or on a figure: in sight
 
   const set = (id: string, text: string | null) => {
     setEditing(null);
@@ -144,7 +146,7 @@ function Surface({ diagram, path, readOnly = false, done, onDone, onCancel }: Su
 
   const n = nodes.length, AL: [Parameters<typeof align>[2], string][] = [["left", "Left"], ["hcenter", "Centres"], ["right", "Right"], ["top", "Tops"], ["vcenter", "Middles"], ["bottom", "Bottoms"]];
   return (
-    <div className={`dg-surf${readOnly ? " ro" : ""}`} data-keep tabIndex={0} onKeyDown={keys} role="group" aria-label={`Diagram ${path}`}
+    <div ref={box} className={`dg-surf${readOnly ? " ro" : ""}`} data-keep tabIndex={0} onKeyDown={keys} role="group" aria-label={`Diagram ${path}`}
       onPointerDown={(e) => { if (!(e.target as HTMLElement).closest("input, button")) e.currentTarget.focus({ preventScroll: true }); }}>
       <div className="dg-head">
         <span className="dg-path">{path}</span>
