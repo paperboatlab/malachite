@@ -145,7 +145,9 @@ flowchart LR
   in one `<!-- table widths: … -->` comment after it, which Read hides); `client/TableGrid.tsx` draws each table in Live
   as a block widget, edited in place (Tab, Shift Tab, Enter, a tab-separated paste, the column's menu, its edge
   dragged, the toolbar), every edit the smallest change to the editor's text, so Ctrl Z is the editor's history. An
-  example's or a sealed note's table is drawn plainly. Note › Insert table.
+  example's or a sealed note's table is drawn plainly. Note › Insert table. `client/tableEdit.tsx`: in Edit, the cell under
+  the cursor is marked and the same toolbar (`TableBar`) sits over the table; Tab, Shift Tab and Enter move between cells
+  and write the table back aligned.
 - **From the kit** (`@paperboatlab/ui`): the shell's parts (the bar `.win > .bar`, MenuBar and the command
   registry, WindowKeys, Rail, Panel, PanelsKey, Search, Menu, Dialog, Settings, ThemeSetting, ShortcutList, Toasts, Notifications,
   RuntimesKey), the one file workflow (`/workspace`: Start, WorkspaceWell, fileMenu, recentMenu, NotAHub,

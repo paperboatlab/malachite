@@ -70,3 +70,13 @@ test("tables are found outside code fences, with their widths comment", () => {
   assert.deepEqual(cells("| a | b |"), ["a", "b"]);
   assert.equal(formatTable(newTable(3, 2)), "| Column 1 | Column 2 |\n| -------- | -------- |\n|          |          |\n|          |          |");
 });
+
+test("Edit's text: the cell a position is in, and where its text is", async () => {
+  const { cellAt, cellSpan } = await import("../client/table.ts");
+  const row = "| Fill | open  |         42 |";
+  assert.deepEqual([0, 3, 8, 11, 27].map((ch) => cellAt(row, ch)), [0, 0, 1, 1, 2]);
+  assert.deepEqual(cellSpan(row, 0), [2, 6]);
+  assert.deepEqual(cellSpan(row, 2), [25, 27]);
+  assert.deepEqual(cellSpan("| a \\| b |   |", 1), [11, 11], "an escaped pipe is in the cell; an empty cell: where to type");
+  assert.deepEqual(cellSpan("a|b", 1), [2, 3]);
+});

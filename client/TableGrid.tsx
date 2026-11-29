@@ -25,7 +25,7 @@ const wanted = new WeakMap<EditorView, { from: number; cur: Cur }>();
 export const focusTable = (view: EditorView, from: number, cur: Cur) => wanted.set(view, { from, cur });
 
 /** The table's text into the editor, as the smallest change, so the caret and the history map through it. */
-function write(view: EditorView, from: number, old: string, next: string) {
+export function write(view: EditorView, from: number, old: string, next: string) {
   if (old === next) return;
   let a = 0, b = 0;
   while (a < old.length && a < next.length && old[a] === next[a]) a++;
@@ -37,7 +37,7 @@ function Grid({ text, view, el, o }: { text: string; view: EditorView; el: HTMLE
   const t = T.parseTable(text.split("\n")), ro = view.state.readOnly;
   const [cur, setCur] = useState<Cur | null>(null);
   const [draft, setDraft] = useState("");
-  const [menu, setMenu] = useState<number | "more" | null>(null);
+  const [menu, setMenu] = useState<number | null>(null);
   const [drag, setDrag] = useState<{ c: number; w: number } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const textRef = useRef(text);
@@ -61,7 +61,8 @@ function Grid({ text, view, el, o }: { text: string; view: EditorView; el: HTMLE
     }
     if (cur && document.activeElement !== input.current) input.current?.focus();
   });
-  // the text changed under the cell (Ctrl Z): the cell shows what the table holds
+  // the text changed under the cell (Ctrl Z): the cell is still in the table, and shows what the table holds
+  if (cur && (cur.r >= t.rows.length || cur.c >= t.head.length)) setCur({ r: Math.min(cur.r, t.rows.length - 1), c: Math.min(cur.c, t.head.length - 1) });
   const held = cur ? T.getCell(t, cur.r, cur.c) : "";
   if (cur && held !== draft.trim() && held !== draft.replace(/[\r\n]+/g, " ").trim()) setDraft(held);
 
@@ -109,15 +110,6 @@ function Grid({ text, view, el, o }: { text: string; view: EditorView; el: HTMLE
     ...(t.width[c] ? ["-" as const, { id: "fit", label: "Width: fit the text", run: () => commit(T.setWidth(t, c, 0)) }] : []),
   ];
   const r0 = cur?.r ?? top;
-  const more: MenuEntry[] = [
-    { id: "above", label: "Insert a row above", icon: "arrow-up", run: () => commit(T.insertRow(t, Math.max(r0, 0)), { r: Math.max(r0, 0), c: col }) },
-    { id: "below", label: "Insert a row below", icon: "arrow-down", run: () => commit(T.insertRow(t, r0 + 1), { r: r0 + 1, c: col }) },
-    { id: "delrow", label: "Delete the row", icon: "trash", disabled: r0 < 0 || R < 2, why: r0 < 0 ? "The header" : "The only row", run: () => commit(T.deleteRow(t, r0), { r: Math.min(r0, R - 2), c: col }) },
-    "-",
-    { id: "tsv", label: "Copy as tab-separated", icon: "copy", run: () => { void navigator.clipboard?.writeText(T.toTsv(t)).then(() => o.say(`Copied ${R + (t.header ? 1 : 0)} rows as tab-separated`, "paste them into a spreadsheet"), () => o.say("Couldn't copy")); } },
-    { id: "deltable", label: "Delete the table", icon: "trash", run: () => { const at = from(), end = Math.min(at + textRef.current.length + 1, view.state.doc.length); setCur(null); view.dispatch({ changes: { from: at, to: end }, userEvent: "delete.table" }); view.focus(); o.say("Deleted the table", "Ctrl Z brings it back"); } },
-  ];
-
   // a column's edge dragged: its width in characters, kept in the comment after the table
   const resize = (e: RPointerEvent, c: number) => {
     e.preventDefault(); e.stopPropagation();
@@ -165,22 +157,51 @@ function Grid({ text, view, el, o }: { text: string; view: EditorView; el: HTMLE
     <div className={`tbw${ro ? "" : " ed"}${cur ? " on" : ""}`}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null) && !wanted.has(view)) { setCur(null); setMenu(null); } }}>
       {cur && !ro && (
-        <div className="tbar" role="toolbar" aria-label="Table" onMouseDown={(e) => { if (!(e.target as HTMLElement).closest(".tmenu")) e.preventDefault(); }}>
-          <span className="tsz">{R + 1} × {C}</span>
-          <Key size="sm" kind="quiet" icon="add" title="Add a row below this one (Enter on the last row)" onClick={() => commit(T.insertRow(t, r0 + 1), { r: r0 + 1, c: col })}>Row</Key>
-          <Key size="sm" kind="quiet" icon="add" title="Add a column right of this one" onClick={() => commit(T.insertCol(t, col + 1), { r: r0, c: col + 1 })}>Column</Key>
-          <Key size="sm" kind="quiet" className={t.header ? "on" : ""} aria-pressed={t.header} title="The first row is the header" onClick={() => commit(T.toggleHeader(t), { r: t.header ? Math.max(r0 + 1, 0) : Math.max(r0 - 1, -1), c: col })}>Header</Key>
-          <span className="menuw">
-            <Key size="sm" kind="quiet" icon="kebab-vertical" round label="More" onClick={() => setMenu(menu === "more" ? null : "more")} />
-            {menu === "more" && <div className="tmenu"><Menu label="Table" items={more} onClose={() => setMenu(null)} /></div>}
-          </span>
-          <span className="thint">Tab · Shift Tab · Enter · Esc</span>
-        </div>
+        <TableBar t={t} cur={{ r: r0, c: col }} commit={commit} say={o.say} hint="Tab · Shift Tab · Enter · Esc"
+          remove={() => { const at = from(), end = Math.min(at + textRef.current.length + 1, view.state.doc.length); setCur(null); view.dispatch({ changes: { from: at, to: end }, userEvent: "delete.table" }); view.focus(); }} />
       )}
       <table className={`gt${ro ? "" : " ed"}`}>
         {t.header && <thead><tr>{t.head.map((_, c) => cell(-1, c))}</tr></thead>}
         <tbody>{t.rows.map((row, r) => <tr key={r}>{row.map((_, c) => cell(r, c))}</tr>)}</tbody>
       </table>
+    </div>
+  );
+}
+
+/** The toolbar over a table while a cell has the focus (Live's grid, Edit's text): its size, a row or a column
+ *  more, the column's alignment, sort (again: reversed), the header, and ⋮ (rows, columns, a copy, delete). */
+export function TableBar({ t, cur, commit, remove, say, hint }: { t: T.Table; cur: Cur; commit: (n: T.Table, next?: Cur) => void; remove: () => void; say: TableOptions["say"]; hint: string }) {
+  const [more, setMore] = useState(false);
+  const R = t.rows.length, C = t.head.length, top = t.header ? -1 : 0, r0 = Math.min(cur.r, R - 1), col = Math.min(cur.c, C - 1);
+  const asc = JSON.stringify(T.sortBy(t, col, 1).rows) === JSON.stringify(t.rows) && JSON.stringify(T.sortBy(t, col, -1).rows) !== JSON.stringify(t.rows);
+  const items: MenuEntry[] = [
+    { id: "above", label: "Insert a row above", icon: "arrow-up", run: () => commit(T.insertRow(t, Math.max(r0, 0)), { r: Math.max(r0, 0), c: col }) },
+    { id: "below", label: "Insert a row below", icon: "arrow-down", run: () => commit(T.insertRow(t, r0 + 1), { r: r0 + 1, c: col }) },
+    { id: "delrow", label: "Delete the row", icon: "trash", disabled: r0 < 0 || R < 2, why: r0 < 0 ? "The header" : "The only row", run: () => commit(T.deleteRow(t, r0), { r: Math.min(r0, R - 2), c: col }) },
+    "-",
+    { id: "left", label: "Insert a column left", icon: "add", run: () => commit(T.insertCol(t, col), { r: r0, c: col }) },
+    { id: "right", label: "Insert a column right", icon: "add", run: () => commit(T.insertCol(t, col + 1), { r: r0, c: col + 1 }) },
+    { id: "delcol", label: "Delete the column", icon: "trash", disabled: C < 2, why: "The only column", run: () => commit(T.deleteCol(t, col), { r: r0, c: Math.min(col, C - 2) }) },
+    "-",
+    { id: "tsv", label: "Copy as tab-separated", icon: "copy", run: () => { void navigator.clipboard?.writeText(T.toTsv(t)).then(() => say(`Copied ${R + (t.header ? 1 : 0)} rows as tab-separated`, "paste them into a spreadsheet"), () => say("Couldn't copy")); } },
+    { id: "deltable", label: "Delete the table", icon: "trash", run: () => { remove(); say("Deleted the table", "Ctrl Z brings it back"); } },
+  ];
+  const AL: [T.Align, string, string][] = [["l", "Left", "Align the column left  :---"], ["c", "Center", "Center the column  :---:"], ["r", "Right", "Align the column right  ---:"]];
+  return (
+    <div className="tbar" role="toolbar" aria-label="Table" onMouseDown={(e) => { if (!(e.target as HTMLElement).closest(".tmenu")) e.preventDefault(); }}>
+      <span className="tsz">{R + 1} × {C}</span>
+      <Key size="sm" kind="quiet" icon="add" title="Add a row below this one (Enter on the last row)" onClick={() => commit(T.insertRow(t, r0 + 1), { r: r0 + 1, c: col })}>Row</Key>
+      <Key size="sm" kind="quiet" icon="add" title="Add a column right of this one" onClick={() => commit(T.insertCol(t, col + 1), { r: r0, c: col + 1 })}>Column</Key>
+      <span className="tsep" />
+      {AL.map(([a, label, title]) => <Key key={a} size="sm" kind="quiet" className={t.align[col] === a ? "on" : ""} aria-pressed={t.align[col] === a} title={title} onClick={() => commit(T.align(t, col, t.align[col] === a ? "" : a))}>{label}</Key>)}
+      <span className="tsep" />
+      <Key size="sm" kind="quiet" icon="sort-precedence" className={asc ? "on" : ""} title="Sort the rows by this column; again to reverse" onClick={() => commit(T.sortBy(t, col, asc ? -1 : 1), { r: top, c: col })}>{asc ? "Sort Z–A" : "Sort A–Z"}</Key>
+      <Key size="sm" kind="quiet" className={t.header ? "on" : ""} aria-pressed={t.header} title="The first row is the header" onClick={() => commit(T.toggleHeader(t), { r: t.header ? Math.max(r0 + 1, 0) : Math.max(r0 - 1, -1), c: col })}>Header</Key>
+      <span className="menuw">
+        <Key size="sm" kind="quiet" icon="kebab-vertical" round label="More" onClick={() => setMore(!more)} />
+        {more && <div className="tmenu"><Menu label="Table" items={items} onClose={() => setMore(false)} /></div>}
+      </span>
+      <span className="thint">{hint}</span>
     </div>
   );
 }

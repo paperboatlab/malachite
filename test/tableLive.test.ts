@@ -134,6 +134,36 @@ test("Live: a pipe table edits as a grid, and the note keeps an aligned GFM tabl
     await page.locator(".cm-table .tbar").waitFor({ state: "detached" });
     assert.match(read(), /\n\nAfter the table\.\n$/, "the text around the table as it was");
 
+    // the toolbar's own keys: the column's alignment and sort
+    await grid.locator("td").first().click();
+    await page.locator(".cm-table .tbar").getByRole("button", { name: "Right" }).click();
+    await saved(({ src }) => /^\| -+: \| :-+: \| -+: \|$/m.test(src), "the toolbar's Right: ---:");
+    await page.locator(".cm-table .tbar").getByRole("button", { name: /^Sort A–Z/ }).click();
+    await saved(({ t }) => t.rows.map((r) => r[0]).join() === ",Fill to the line,Hold", "the toolbar's Sort A–Z");
+    await page.locator(".cm-table .tbar").getByRole("button", { name: /^Sort Z–A/ }).waitFor();   // again: reversed
+    await page.keyboard.press("Escape");
+
+    // Edit: the pipe text, the cell under the cursor marked, the same toolbar over the table; Tab writes it back
+    // aligned, Enter on the last row adds one
+    await page.getByRole("radio", { name: "Edit", exact: true }).click();
+    const hold = page.locator(".cm-line", { hasText: "Hold" }), hb = (await hold.boundingBox())!;
+    await page.mouse.click(hb.x + 30, hb.y + hb.height / 2);
+    const bar = page.locator(".cm-tbar .tbar");
+    await bar.waitFor();
+    assert.equal((await page.locator(".cm-tcell").innerText()).trim(), "Hold");
+    await page.keyboard.press("Tab");
+    assert.equal((await page.locator(".cm-tcell").innerText()).trim(), "shut");
+    await page.keyboard.type(" tight");
+    await page.keyboard.press("Tab");
+    await saved(({ t }) => t.rows.some((r) => r[1] === "shut tight"), "Tab writes the table back aligned");
+    assert.equal((await page.locator(".cm-tcell").innerText()).trim(), "9");
+    await page.keyboard.press("Enter");   // Hold is the last row
+    await saved(({ t }) => t.rows.length === 4, "Enter on the last row adds one");
+    await bar.getByRole("button", { name: "Left" }).click();
+    await saved(({ src }) => /^\| -+: \| :-+: \| :-+ \|$/m.test(src), "Edit's toolbar: Left on the cursor's column");
+    await shoot(page, "edit");
+    await page.getByRole("radio", { name: "Live", exact: true }).click();
+
     // Insert table (the note's menu): a 3 × 3, its first header cell typed in
     await page.getByRole("treeitem", { name: /^new/ }).click();
     await page.locator(".cm-line", { hasText: "A line." }).click({ button: "right" });

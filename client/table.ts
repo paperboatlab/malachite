@@ -134,3 +134,24 @@ export function paste(t: Table, r: number, c: number, grid: string[][]): { table
 }
 /** The grid as tab-separated rows, for a spreadsheet. */
 export const toTsv = (t: Table) => (t.header ? [t.head, ...t.rows] : t.rows).map((r) => r.join("\t")).join("\n");
+
+// ── Edit's table, as text: which cell a position is in, and where a cell's text is in its line ──
+/** The unescaped pipes of a row, as cell boundaries (a row without a leading pipe starts at -1). */
+function bounds(line: string): number[] {
+  const p: number[] = [];
+  for (let i = 0; i < line.length; i++) { if (line[i] === "\\") i++; else if (line[i] === "|") p.push(i); }
+  return line.trimStart().startsWith("|") ? p : [-1, ...p];
+}
+/** The column the position `ch` of a row is in. */
+export function cellAt(line: string, ch: number): number {
+  const b = bounds(line);
+  let c = 0;
+  while (c + 1 < b.length && b[c + 1] < ch) c++;
+  return Math.min(c, Math.max(0, b.length - 2));
+}
+/** Where the text of the column `c` is in a row: [from, to], its padding left out (an empty cell: where to type). */
+export function cellSpan(line: string, c: number): [number, number] {
+  const b = bounds(line), a = (b[c] ?? line.length) + 1, z = b[c + 1] ?? line.length, s = line.slice(a, z);
+  const lead = s.length - s.trimStart().length, text = s.trim();
+  return text ? [a + lead, a + lead + text.length] : [Math.min(a + 1, z), Math.min(a + 1, z)];
+}

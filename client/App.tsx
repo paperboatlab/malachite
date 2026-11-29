@@ -32,6 +32,7 @@ import { useFilesShown } from "./filesShown.ts";
 import { NOTE_SIZES, useNoteSize } from "./noteSize.ts";
 import { renderer } from "./markdown.ts";
 import { insertTable, tableGrid } from "./TableGrid.tsx";
+import { tableEdit } from "./tableEdit.tsx";
 
 declare const __VERSION__: string, __COMMIT__: string;   // scripts/build.ts
 /** What Malachite ships beyond the kit (the kit names its own: React, CodeMirror, the canvas…). */
@@ -503,6 +504,7 @@ export function App() {
   const inline = useMemo(() => renderer(resolve, current ?? "").inline, [resolve, current]);
   tableAct.current = { inline, say: (title, detail) => show({ title, detail }), locked: () => lockedRef.current };
   const tables = useMemo(() => tableGrid({ inline: (s) => tableAct.current.inline(s), say: (t, d) => tableAct.current.say(t, d), locked: () => tableAct.current.locked() }), []);
+  const editTables = useMemo(() => tableEdit({ inline: (s) => tableAct.current.inline(s), say: (t, d) => tableAct.current.say(t, d), locked: () => tableAct.current.locked() }), []);
 
   /** A picture, a video or a sound, wherever a note embeds one (Read, Live) and in the file view. */
   const mediaFor = (path: string | null, alt: string) => (
@@ -554,7 +556,8 @@ export function App() {
   }), []);
   const liveExt = useMemo(() => [live, tables, dropExt], [live, tables, dropExt]);
   const fixed = !!note?.sealed || ro;
-  const noteExt = useMemo(() => [mode === "live" ? liveExt : dropExt, fixed ? FOCUSABLE : []], [mode, liveExt, dropExt, fixed]);
+  const editExt = useMemo(() => [editTables, dropExt], [editTables, dropExt]);
+  const noteExt = useMemo(() => [mode === "live" ? liveExt : mode === "edit" ? editExt : dropExt, fixed ? FOCUSABLE : []], [mode, liveExt, editExt, dropExt, fixed]);
   /** The properties table's change, made in the editor (so it undoes, and saves like typing). */
   const setProps = (next: Props) => {
     const v = liveView.current;
