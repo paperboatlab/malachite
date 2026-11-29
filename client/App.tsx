@@ -31,7 +31,7 @@ import { TrashList } from "./Trash.tsx";
 import { useFilesShown } from "./filesShown.ts";
 import { NOTE_SIZES, useNoteSize } from "./noteSize.ts";
 import { renderer } from "./markdown.ts";
-import { insertTable, tableGrid } from "./TableGrid.tsx";
+import { TableSize, insertTable, tableGrid } from "./TableGrid.tsx";
 import { tableEdit } from "./tableEdit.tsx";
 import { DiagramEmbed, DiagramFile, DiagramSurface } from "./Diagram.tsx";
 import { diagramPath, fromMermaid, isDiagram, toSvg, type Diagram } from "./diagram.ts";
@@ -144,7 +144,7 @@ export function App() {
   const [cellEls, setCellEls] = useState<{ el: HTMLElement; lang: string; code: string }[]>([]);
   const [embedEls, setEmbedEls] = useState<{ el: HTMLElement; target: string; alt: string; wiki: boolean }[]>([]);
   const [drawEls, setDrawEls] = useState<HTMLElement[]>([]);   // a new diagram's surface, under its line (Live)
-  const [ctx, setCtx] = useState<{ x: number; y: number; at: number | null } | null>(null);
+  const [ctx, setCtx] = useState<{ x: number; y: number; at: number | null; plus?: boolean } | null>(null);
   // what is typed and not yet saved, and in which file: kept out of React state, so a key redraws the editor
   // only (not the whole page); the page hears that there is some (`dirty`), and saves 700 ms after the last key
   const draft = useRef<{ path: string; text: string } | null>(null);
@@ -593,7 +593,7 @@ export function App() {
     },
   };
   const lines = useMemo(() => lineKeys({
-    plus: (pos, at) => setCtx({ x: at.left, y: at.bottom + 4, at: pos }),
+    plus: (pos, at) => setCtx({ x: at.left, y: Math.max(8, Math.min(at.bottom + 4, window.innerHeight - 340)), at: pos, plus: true }),   // in the window: the menu is about 330 px
     draw: { mount: (el) => setDrawEls((l) => [...l, el]), unmount: (el) => setDrawEls((l) => l.filter((x) => x !== el)) },
     convert: (f, t, src) => { void diagramAct.current.convert(f, t, src); },
   }), []);
@@ -620,15 +620,17 @@ export function App() {
     v.dispatch({ changes: { from, to: blank ? line.to : from, insert: text }, selection: { anchor: from + lead.length + 4 + lang.length } });
     v.focus();
   };
+  /** A table of `rows` (its header row counted) × `cols` on the line at `at` (else the caret's), in Live. */
+  const tableHere = (at?: number | null, rows = 3, cols = 3) => {
+    const v = liveView.current;
+    if (!v || mode !== "live" || ro || note?.sealed) return;
+    const text0 = v.state.doc.toString(), front = text0.length - split(text0).body.length, want = at ?? v.state.selection.main.head;
+    insertTable(v, want < front ? v.state.doc.length : want, rows, cols);   // never inside the (hidden) front matter
+  };
   const noteMenu = (at?: number | null): MenuEntry[] => [
     { id: "jl", label: "Insert Julia cell", icon: "add", disabled: !!note?.sealed || ro, why: locked ?? "It is sealed", run: () => insertCell("julia", at) },
     { id: "py", label: "Insert Python cell", icon: "add", disabled: !!note?.sealed || ro, why: locked ?? "It is sealed", run: () => insertCell("python", at) },
-    { id: "table", label: "Insert table", icon: "table", disabled: !!note?.sealed || ro || mode !== "live", why: locked ?? (note?.sealed ? "It is sealed" : "In Live"), run: () => {
-      const v = liveView.current;
-      if (!v || mode !== "live") return;
-      const text0 = v.state.doc.toString(), front = text0.length - split(text0).body.length, want = at ?? v.state.selection.main.head;
-      insertTable(v, want < front ? v.state.doc.length : want);   // never inside the (hidden) front matter
-    } },
+    { id: "table", label: "Insert table", icon: "table", disabled: !!note?.sealed || ro || mode !== "live", why: locked ?? (note?.sealed ? "It is sealed" : "In Live"), run: () => tableHere(at) },
     { id: "diagram", label: "Insert diagram", icon: "edit", disabled: !!note?.sealed || ro || mode !== "live", why: locked ?? (note?.sealed ? "It is sealed" : "In Live"), run: () => {
       const v = liveView.current;
       if (!v || mode !== "live") return;
@@ -745,6 +747,9 @@ export function App() {
   const searchItems = (): SearchItem[] => [
     ...shownItems.filter((i) => i.type === "md").map((i): SearchItem => ({ id: `n:${i.path}`, label: i.title, detail: i.path, group: "Notes", scope: "Notes", icon: "markdown", run: () => open(i.path) })),
     ...shownItems.filter((i) => i.type !== "md").map((i): SearchItem => ({ id: `f:${i.path}`, label: nameOf(i.path), detail: dirOf(i.path), group: "Files", scope: "Files", icon: "file", run: () => open(i.path) })),
+    // a note's diagrams' labels (malachite#45): "Retune" finds the note whose diagram says it
+    ...shownItems.filter((i) => i.diagrams).flatMap((i) => [...new Set(i.diagrams!.flatMap((d) => items.find((x) => x.path === d)?.labels ?? []))]
+      .map((l): SearchItem => ({ id: `d:${i.path}:${l}`, label: l, detail: `${i.title} · in its diagram`, group: "Diagrams", scope: "Notes", icon: "markdown", run: () => open(i.path) }))),
     ...[...new Set(shownItems.flatMap((i) => i.tags))].sort().map((t): SearchItem => ({ id: `t:${t}`, label: `#${t}`, detail: `${shownItems.filter((i) => i.tags.includes(t)).length} notes`, group: "Tags", scope: "Notes", icon: "tag", run: () => setPage("views") })),
     ...commands.filter((c) => !c.quiet && !c.sub).map((c): SearchItem => ({
       id: `c:${c.id}`, label: c.label, shortcut: c.shortcut, group: MENUS.find((m) => m.id === c.menu)?.label ?? "Commands", scope: "Commands", icon: c.icon, disabled: !isEnabled(c), why: c.why, run: c.run,
@@ -863,7 +868,8 @@ export function App() {
                         onDone={(d) => { void diagramAct.current.insert(d); }} onCancel={() => liveView.current?.dispatch({ effects: drawAt.of(null) })} />, el))}
                       {mode === "live" && cellEls.map((c) => createPortal(
                         <LiveCell key="cell" lang={c.lang} code={c.code} note={note} runs={runs} look={look} onRun={(cell) => liveAct.current.run(cell)} onStop={stopCell} />, c.el))}
-                      {ctx && <div className="ctxmenu" style={{ left: ctx.x, top: ctx.y }}><Menu label="Note" items={noteMenu(ctx.at)} onClose={() => setCtx(null)} /></div>}
+                      {ctx && <div className="ctxmenu" style={{ left: ctx.x, top: ctx.y }}><Menu label="Note" items={noteMenu(ctx.at)} onClose={() => setCtx(null)}
+                        head={ctx.plus && mode === "live" && !fixed ? <TableSize onPick={(r, c) => { setCtx(null); tableHere(ctx.at, r, c); }} /> : undefined} /></div>}
                     </div>
                   );
                 })()}

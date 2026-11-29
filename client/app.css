@@ -331,7 +331,7 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .dg-fig figcaption { display: flex; align-items: center; gap: var(--space-2); font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 .dg-fig figcaption b { font: 500 var(--size-sm) var(--font-sans); color: var(--text); }
 .dg-ro { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
-.dg-surf { margin: 4px 0 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); box-shadow: var(--shadow-1); display: flex; flex-direction: column; font-family: var(--font-sans); white-space: normal; outline: none; }
+.dg-surf { max-width: 100cqw; box-sizing: border-box; margin: 4px 0 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); box-shadow: var(--shadow-1); display: flex; flex-direction: column; font-family: var(--font-sans); white-space: normal; outline: none; }
 .dg-surf:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
 .dg-head { display: flex; align-items: center; gap: var(--space-2); padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--line); font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 .dg-head .dg-path { color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -370,3 +370,14 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 .dg-empty b { font: 600 var(--size-md) var(--font-display); color: var(--text); }
 .dg-empty .dg-acts { display: flex; gap: 6px; pointer-events: auto; }
 .dg-empty small { font: var(--size-3xs) var(--font-mono); }
+/* the line's + menu: Table, its size picked on a grid (TableGrid.tsx TableSize) */
+.tsize { padding: 4px 6px 6px; }
+.tsize-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: var(--size-sm); }
+.tsize-head span { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+.tsize-head small { flex-basis: 100%; font-size: var(--size-3xs); color: var(--text-muted); }
+.tgrid { display: grid; grid-template-columns: repeat(6, 22px); gap: 3px; padding-top: 6px; }
+.tgrid button { height: 18px; padding: 0; border: 1px solid var(--line-strong, var(--line)); border-radius: 3px; background: none; cursor: pointer; }
+.tgrid button:disabled { opacity: .35; cursor: default; }
+.tgrid button.on { background: color-mix(in srgb, var(--accent) 22%, transparent); border-color: var(--accent); }
+.dg-n .dg-body.react-flow__handle { position: absolute; border: 0; border-radius: 6px; background: transparent; opacity: 1; cursor: crosshair; z-index: 1; }
+.dg-n .dg-body.connectingto, .dg-n .dg-body.valid { box-shadow: 0 0 0 2px var(--accent); }

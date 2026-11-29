@@ -142,6 +142,24 @@ test("a note moved to another folder takes its diagrams along (malachite#45); re
   assert.match(v.read("archive/tank-v2.md"), /!\[Each step\]\(diagrams\/tank-1\.diagram\.svg\)/, "its line unchanged, still right");
 });
 
+test("the index has a note's diagrams and their labels, for Search (malachite#45)", () => {
+  const v = new Hub(tmp());
+  const p = v.create("notes", "Tank");
+  v.write(p, `${v.read(p)}![Each step](diagrams/tank-1.diagram.svg)\n![A photo](tank.png)\n`);
+  const meta = (texts: string[]) => `<svg xmlns="http://www.w3.org/2000/svg"><metadata id="malachite-diagram">\n{"malachite-diagram":1,"shapes":[\n${texts.map((t, i) => JSON.stringify({ id: `n${i}`, kind: "box", x: 0, y: 0, w: 120, h: 44, text: t })).join(",\n")}\n],"arrows":[\n{"from":"n0","to":"n1","text":"no"}\n]}\n</metadata></svg>\n`;
+  fs.mkdirSync(path.join(v.root, "notes", "diagrams"));
+  fs.writeFileSync(path.join(v.root, "notes", "diagrams", "tank-1.diagram.svg"), meta(["Step", "Retune the gains", "Step"]));
+  fs.writeFileSync(path.join(v.root, "plain.svg"), meta(["Not a diagram's name"]));
+  const ix = new Index(v);
+  ix.build();
+  assert.deepEqual(ix.items.get(p)!.diagrams, ["notes/diagrams/tank-1.diagram.svg"]);
+  assert.deepEqual(ix.items.get("notes/diagrams/tank-1.diagram.svg")!.labels, ["Step", "Retune the gains", "no"]);
+  assert.equal(ix.items.get("plain.svg")!.labels, undefined, "only a .diagram.svg is read");
+  fs.writeFileSync(path.join(v.root, "notes", "diagrams", "tank-1.diagram.svg"), meta(["Drain"]));
+  ix.apply(["notes/diagrams/tank-1.diagram.svg"]);
+  assert.deepEqual(ix.items.get("notes/diagrams/tank-1.diagram.svg")!.labels, ["Drain", "no"]);
+});
+
 test("the index follows what changed, and only that: files, a moved folder, a removed one", () => {
   const v = new Hub(tmp());
   const w = (p: string, t: string) => { fs.mkdirSync(path.dirname(path.join(v.root, p)), { recursive: true }); fs.writeFileSync(path.join(v.root, p), t); };

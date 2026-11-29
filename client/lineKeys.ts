@@ -103,11 +103,14 @@ const plus = (o: LineKeyOptions) => ViewPlugin.fromClass(class {
   }
   move = (e: MouseEvent) => {
     const v = this.view;
-    if (v.state.readOnly || (e.target as HTMLElement).closest(".cm-plus")) return;
+    if (v.state.readOnly || (e.target as Element).closest(".cm-plus")) return;
     if ((e.target as HTMLElement).closest(".cm-draw, .cm-table, .dg-surf")) { this.key.classList.remove("on"); return; }
-    const block = v.lineBlockAtHeight(e.clientY - v.documentTop), top = v.documentTop + block.top - v.dom.getBoundingClientRect().top;
-    this.pos = block.from;
-    this.key.style.top = `${top + Math.min(block.height, 28) / 2 - 11}px`;
+    // the line under the pointer as drawn: its element (CodeMirror's height map lags a picture that just loaded)
+    const line = (e.target as Element).closest(".cm-line, .cm-lp-embed, .cm-lp-cell, .cm-table");
+    if (!line || !v.contentDOM.contains(line)) return;
+    const r = line.getBoundingClientRect();
+    this.pos = v.state.doc.lineAt(v.posAtDOM(line)).from;
+    this.key.style.top = `${r.top - v.dom.getBoundingClientRect().top + Math.min(r.height, 28) / 2 - 11}px`;
     this.key.classList.add("on");
   };
   leave = (e: MouseEvent) => { if (!this.key.contains(e.relatedTarget as Node | null)) this.key.classList.remove("on"); };

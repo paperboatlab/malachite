@@ -89,6 +89,13 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
     await page.mouse.move(port.x + 4, port.y + 4); await page.mouse.down();
     await page.mouse.move(to.x + to.width / 2, to.y + 10, { steps: 8 }); await page.mouse.up();
     await surf.getByText("4 shapes · 3 arrows").waitFor();
+    // the Arrow tool (A): from anywhere on Plan to anywhere on Retune
+    await surf.getByRole("button", { name: /^Arrow/ }).click();
+    const from = (await node("Plan").boundingBox())!, onto = (await node("Retune").boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await page.mouse.down();
+    await page.mouse.move(onto.x + onto.width / 2 + 20, onto.y + onto.height / 2, { steps: 8 }); await page.mouse.up();
+    await surf.getByText("4 shapes · 4 arrows").waitFor();
+    await surf.getByRole("button", { name: /^Select/ }).click();
     await node("Check").click(); await node("Retune").click({ modifiers: ["Shift"] });
     await page.waitForTimeout(400);   // a user's pace: the kit's undo makes changes within 300 ms one step
     await surf.getByRole("button", { name: "Centres" }).click();
@@ -108,10 +115,17 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
     await waitFor(() => read(note).includes("The steps, in order.\n\n![Diagram](diagrams/tank-1.diagram.svg)\n"), "the image line", () => read(note));
     const file = read(svg1), d = fromSvg(file)!;
     assert.deepEqual(d.shapes.map((s) => s.text), ["Plan", "Do", "Check", "Retune"]);
-    assert.deepEqual(d.arrows.map((a) => `${a.from}>${a.to}`), ["n1>n2", "n2>n3", "n3>n4"]);
+    assert.deepEqual(d.arrows.map((a) => `${a.from}>${a.to}`), ["n1>n2", "n2>n3", "n3>n4", "n1>n4"]);
     assert.equal(d.shapes[2].x + d.shapes[2].w / 2, d.shapes[3].x + d.shapes[3].w / 2, "Check and Retune centred");
     assert.ok(d.shapes[3].y > d.shapes[2].y + 60, "Retune under Check");
     assert.equal(toSvg(d), file, "saved and read again, byte for byte");
+
+    // Search finds the note by its diagram's label
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("Retune");
+    await page.getByRole("option", { name: /Retune.*Tank · in its diagram/ }).waitFor();
+    await page.keyboard.press("Escape");
 
     // the figure: the picture, and Edit opens it again; Done without a change writes the same bytes
     const fig = page.locator(".cm-lp-embed .dg-fig");
@@ -121,7 +135,7 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
     await shoot(page, "figure");
     await fig.getByRole("button", { name: "Edit" }).click();
     const again = page.locator(".cm-lp-embed .dg-surf");
-    await again.getByText("4 shapes · 3 arrows").waitFor();
+    await again.getByText("4 shapes · 4 arrows").waitFor();
     await again.getByRole("button", { name: /^Done/ }).click();
     await fig.locator("img").waitFor();
     assert.equal(read(svg1), file, "reopened and saved: the same bytes");
@@ -149,12 +163,21 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
     await page.getByText("Converted to notes/diagrams/tank-2.diagram.svg").waitFor();
     await waitFor(() => read(note).includes("After.\n\n![Diagram](diagrams/tank-2.diagram.svg)\n\nEnd.") && !read(note).includes("```"), "the fence converted", () => read(note));
     assert.equal(fromSvg(read(path.join(hub, "notes", "diagrams", "tank-2.diagram.svg")))!.shapes.length, 4);
+    // the line's + › Table: its size picked on the grid
+    const end = page.locator(".cm-line", { hasText: "End." });
+    await end.hover();
+    await page.locator(".cm-plus.on").click();
+    await page.locator(".tsize").getByRole("button", { name: "2 × 4 table" }).hover();
+    await page.locator(".tsize").getByText("2 × 4").waitFor();
+    await shoot(page, "plus", ".ctxmenu");
+    await page.locator(".tsize").getByRole("button", { name: "2 × 4 table" }).click();
+    await waitFor(() => /End\.\n\n\| Column 1 \| Column 2 \| Column 3 \| Column 4 \|\n\| -+ \| -+ \| -+ \| -+ \|\n\| +\| +\| +\| +\|\n$/.test(read(note)), "a 2 × 4 table: its header and a row", () => read(note), 15_000);
     assert.deepEqual(errors, []);
 
     // the .diagram.svg from the tree: the editor, Save writes it back; a plain SVG is a picture
     await openIn(page, /^diagrams/, /^tank-1/);
     const fsurf = page.locator(".dg-file .dg-surf");
-    await fsurf.getByText("4 shapes · 3 arrows").waitFor();
+    await fsurf.getByText("4 shapes · 4 arrows").waitFor();
     await fsurf.locator(".dg-n", { hasText: "Retune" }).click();
     await page.keyboard.press("Delete");
     await fsurf.getByText("3 shapes · 2 arrows").waitFor();

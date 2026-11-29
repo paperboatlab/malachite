@@ -158,6 +158,9 @@ flowchart LR
   Insert table, Insert diagram, the cells), the place a new diagram is drawn before Done writes it with one image line
   (nothing drawn, nothing written), and a ```mermaid fence's Convert to a drawing. `Hub.rename` moves a note's
   `diagrams/….diagram.svg` along when the note changes folder, so its lines still show them.
+  The index (`server/index.ts`) reads a `.diagram.svg`'s labels from its metadata (`labels`) and a note's diagram lines
+  (`diagrams`), so Search finds a note by its diagram's text. The line's + menu picks a table's size on a grid
+  (`TableSize`); the surface's Arrow tool (A) joins two shapes dragged across, its drop snapping to the shape under it.
 - **From the kit** (`@paperboatlab/ui`): the shell's parts (the bar `.win > .bar`, MenuBar and the command
   registry, WindowKeys, Rail, Panel, PanelsKey, Search, Menu, Dialog, Settings, ThemeSetting, ShortcutList, Toasts, Notifications,
   RuntimesKey), the one file workflow (`/workspace`: Start, WorkspaceWell, fileMenu, recentMenu, NotAHub,

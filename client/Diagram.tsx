@@ -5,7 +5,7 @@
 // `DiagramEmbed` is a note's figure in Live (Edit opens the surface in place), `DiagramFile` a .diagram.svg opened
 // on its own; both save the file through `save`.
 import "@xyflow/react/dist/base.css";
-import { BaseEdge, ConnectionMode, applyEdgeChanges, applyNodeChanges, EdgeLabelRenderer, Handle, Position, ReactFlow, ReactFlowProvider, ViewportPortal, useInternalNode, useReactFlow,
+import { BaseEdge, ConnectionMode, applyEdgeChanges, applyNodeChanges, EdgeLabelRenderer, Handle, Position, ReactFlow, ReactFlowProvider, ViewportPortal, useInternalNode, useReactFlow, useUpdateNodeInternals,
   type Edge, type EdgeProps, type Node, type NodeChange, type NodeProps, type OnConnect } from "@xyflow/react";
 import { Key } from "@paperboatlab/ui";
 import { useUndo } from "@paperboatlab/ui/canvas";
@@ -14,8 +14,8 @@ import { GRID, SIZE, align, distribute, fromSvg, route, wrap, type Diagram, type
 
 type SN = Node<{ kind: Kind; text: string }, "shape">;
 type AE = Edge<{ text: string }, "arrow">;
-type Tool = "select" | Kind;
-const TOOLS: [Tool, string, string][] = [["select", "Select", "V"], ["box", "Box", "R"], ["dec", "Decision", "D"], ["label", "Label", "T"]];
+type Tool = "select" | Kind | "arrow";
+const TOOLS: [Tool, string, string][] = [["select", "Select", "V"], ["box", "Box", "R"], ["dec", "Decision", "D"], ["arrow", "Arrow", "A"], ["label", "Label", "T"]];
 
 const toFlow = (d: Diagram): [SN[], AE[]] => [
   d.shapes.map((s) => ({ id: s.id, type: "shape", position: { x: s.x, y: s.y }, width: s.w, height: s.h, data: { kind: s.kind, text: s.text } })),
@@ -25,7 +25,7 @@ const shapeOf = (n: SN): Shape => ({ id: n.id, kind: n.data.kind, x: Math.round(
 const fromFlow = (nodes: SN[], edges: AE[]): Diagram => ({ shapes: nodes.map(shapeOf), arrows: edges.map((e) => ({ from: e.source, to: e.target, text: e.data?.text ?? "" })) });
 
 /** What a shape or an arrow needs from the surface: which one is being typed in, and how its text is set. */
-const Edit = createContext<{ editing: string | null; set: (id: string, text: string | null) => void; ro: boolean }>({ editing: null, set: () => {}, ro: true });
+const Edit = createContext<{ editing: string | null; set: (id: string, text: string | null) => void; ro: boolean; arrow: boolean }>({ editing: null, set: () => {}, ro: true, arrow: false });
 
 function TextInput({ value, onDone }: { value: string; onDone: (t: string | null) => void }) {
   return <input className="dg-in nodrag" autoFocus defaultValue={value} aria-label="Text" onFocus={(e) => e.currentTarget.select()}
@@ -34,7 +34,8 @@ function TextInput({ value, onDone }: { value: string; onDone: (t: string | null
 }
 
 function ShapeNode({ id, data, width = 120, height = 44, selected }: NodeProps<SN>) {
-  const { editing, set, ro } = useContext(Edit), w = width, h = height;
+  const { editing, set, ro, arrow } = useContext(Edit), w = width, h = height, measure = useUpdateNodeInternals();
+  useEffect(() => { measure(id); }, [arrow, id, measure]);   // the Arrow tool's handle came or went: React Flow measures it
   const lines = wrap(data.text, data.kind === "dec" ? w * 0.74 : w);
   return (
     <div className={`dg-n ${data.kind}${selected ? " sel" : ""}`} style={{ width: w, height: h }}>
@@ -44,6 +45,8 @@ function ShapeNode({ id, data, width = 120, height = 44, selected }: NodeProps<S
       {editing === id ? <TextInput value={data.text} onDone={(t) => set(id, t)} /> : <div className="dg-t">{lines.map((l, k) => <div key={k}>{l || " "}</div>)}</div>}
       {/* React Flow draws an arrow only between handles: every shape has them, a label's and a read-only one's hidden */}
       {(["top", "right", "bottom", "left"] as const).map((p) => <Handle key={p} id={p} type="source" position={p as Position} className={`dg-port${ro || data.kind === "label" ? " off" : ""}`} isConnectable={!ro && data.kind !== "label"} />)}
+      {/* the Arrow tool: the whole shape is where an arrow starts and where one dropped snaps */}
+      {arrow && !ro && data.kind !== "label" && <Handle id="body" type="source" position={Position.Top} className="dg-body" style={{ left: 0, top: 0, width: "100%", height: "100%", transform: "none" }} />}
     </div>
   );
 }
@@ -165,14 +168,14 @@ function Surface({ diagram, path, readOnly = false, done, onDone, onCancel }: Su
       </div>}
       <div className={`dg-canvas tool-${tool}`}>
         <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true"><defs><marker id="dg-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 9 5 0 9z" /></marker></defs></svg>
-        <Edit.Provider value={{ editing, set, ro: readOnly }}>
+        <Edit.Provider value={{ editing, set, ro: readOnly, arrow: tool === "arrow" }}>
           <ReactFlow<SN, AE> nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange}
             onEdgesChange={(cs) => setEdges((es) => applyEdgeChanges(cs, es))}
             onConnect={onConnect} connectionMode={ConnectionMode.Loose} connectionRadius={40}
-            onPaneClick={(e) => { if (tool !== "select" && !readOnly) add(tool, flow.screenToFlowPosition({ x: e.clientX, y: e.clientY })); }}
+            onPaneClick={(e) => { if (tool !== "select" && tool !== "arrow" && !readOnly) add(tool, flow.screenToFlowPosition({ x: e.clientX, y: e.clientY })); }}
             onNodeDoubleClick={(_, nd) => { if (!readOnly) setEditing(nd.id); }} onEdgeDoubleClick={(_, ed) => { if (!readOnly) setEditing(ed.id); }}
             snapToGrid snapGrid={[GRID, GRID]} selectionOnDrag={!readOnly} panOnDrag={readOnly ? true : [1, 2]} multiSelectionKeyCode="Shift"
-            deleteKeyCode={readOnly ? null : ["Delete", "Backspace"]} nodesDraggable={!readOnly} nodesConnectable={!readOnly} elementsSelectable={!readOnly}
+            deleteKeyCode={readOnly ? null : ["Delete", "Backspace"]} nodesDraggable={!readOnly && tool !== "arrow"} nodesConnectable={!readOnly} elementsSelectable={!readOnly}
             zoomOnScroll={false} preventScrolling={false} zoomOnDoubleClick={false} minZoom={0.3} maxZoom={2}
             fitView={n > 0} fitViewOptions={{ padding: 0.2, maxZoom: 1 }} defaultViewport={{ x: 40, y: 40, zoom: 1 }} proOptions={{ hideAttribution: true }}>
             <ViewportPortal>{guides.map((g, k) => <div key={k} className={`dg-guide ${g.v !== undefined ? "v" : "h"}`} style={g.v !== undefined ? { left: g.v } : { top: g.h }} />)}</ViewportPortal>
@@ -181,7 +184,7 @@ function Surface({ diagram, path, readOnly = false, done, onDone, onCancel }: Su
         {!n && !readOnly && (
           <div className="dg-empty">
             <b>Start a diagram</b>
-            <span>Click with Box (R), Decision (D) or Label (T); drag from a box's dots to join two; Esc to finish.</span>
+            <span>Click with Box (R), Decision (D) or Label (T); drag from a box's dots, or across with Arrow (A), to join two; Esc to finish.</span>
             <span className="dg-acts"><Key size="sm" onClick={() => add("box", flow.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 }))}>Box</Key><Key size="sm" onClick={three}>Three steps</Key></span>
             <small>{done} writes {path}; with nothing drawn, nothing is written.</small>
           </div>

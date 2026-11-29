@@ -18,7 +18,19 @@ export type Item = {
   mtime: number;
   size: number;      // bytes
   minor?: true;      // not one of the user's own files (Hub.minor): Search leaves it out in Important files
+  diagrams?: string[];  // a note's: the .diagram.svg files its image lines show (hub paths), so Search finds their labels
+  labels?: string[];    // a .diagram.svg's: the text of its shapes and arrows (malachite#45)
 };
+
+/** A .diagram.svg's labels, from its metadata (Malachite's own format, client/diagram.ts); none from any other SVG. */
+export function diagramLabels(svg: string): string[] {
+  const m = /<metadata id="malachite-diagram">([\s\S]*?)<\/metadata>/.exec(svg);
+  try {
+    const j = m ? JSON.parse(m[1]) as { shapes?: { text?: unknown }[]; arrows?: { text?: unknown }[] } : {};
+    return [...new Set([...(j.shapes ?? []), ...(j.arrows ?? [])].map((x) => String(x.text ?? "").trim()).filter(Boolean))];
+  } catch { return []; }
+}
+const DIAGRAM_LINE = /!\[[^\]]*\]\(<?([^)\s>]+\.diagram\.svg)>?\)/g;
 export type Resolved = { link: string; path: string | null };
 
 export class Index {
@@ -76,8 +88,15 @@ export class Index {
     const name = path.basename(rel).replace(/\.md$/i, "");
     const base = { path: rel, name, type, mtime: st.mtimeMs, size: st.size, ...(this.hub.minor(rel) ? { minor: true as const } : {}) };
     let it: Item;
-    if (type !== "md") it = { ...base, title: path.basename(rel), props: {}, tags: [], links: [], cells: 0 };
-    else { const n = parse(fs.readFileSync(abs, "utf8"), name); it = { ...base, title: n.title, props: n.props, tags: n.tags, links: n.links, cells: n.cells.length }; }
+    if (type !== "md") {
+      it = { ...base, title: path.basename(rel), props: {}, tags: [], links: [], cells: 0 };
+      if (rel.toLowerCase().endsWith(".diagram.svg")) { const labels = diagramLabels(fs.readFileSync(abs, "utf8")); if (labels.length) it.labels = labels; }
+    } else {
+      const text = fs.readFileSync(abs, "utf8"), n = parse(text, name);
+      it = { ...base, title: n.title, props: n.props, tags: n.tags, links: n.links, cells: n.cells.length };
+      const ds = [...text.matchAll(DIAGRAM_LINE)].flatMap((m) => { try { return [path.posix.normalize(path.posix.join(path.posix.dirname(rel), decodeURI(m[1])))]; } catch { return []; } });
+      if (ds.length) it.diagrams = [...new Set(ds)];
+    }
     if (!this.all.has(rel)) {
       this.came = true;
       for (const k of keys(it)) { let s = this.named.get(k); if (!s) this.named.set(k, (s = new Set())); s.add(rel); }
