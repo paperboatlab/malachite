@@ -8,7 +8,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { bodyHash, join, split } from "./note.ts";
 
-export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; children?: Entry[] };
+/** `minor`: not one of the user's own files (`Hub.minor`): All files shows it, Important files leaves it out. */
+export type Entry = { path: string; name: string; kind: "dir" | "file"; size?: number; mtime?: number; minor?: true; children?: Entry[] };
 export type Event = { time: string; actor: string; action: string; target?: string; details?: Record<string, unknown> };
 export type Trashed = { id: string; path: string; kind: "file" | "folder"; time: string; actor: string };
 export class HubError extends Error { readonly status: number; constructor(message: string, status = 400) { super(message); this.status = status; } }
@@ -46,6 +47,22 @@ export function ignoreTest(patterns: string): (rel: string, dir?: boolean) => bo
     for (let i = 1; i < parts.length; i++) if (one(parts.slice(0, i).join("/"), true)) return true;
     return one(rel, dir);
   };
+}
+
+/** What Important files (the default) leaves out and All files shows (malachite#95), with `ignore`'s meaning: the
+ *  settings and what Malachite, the platform or a build writes. The one list; the tree and the index mark it. */
+export const NOT_IMPORTANT = [
+  ".malachite/",                                                      // the hub's settings, history bundles, outputs
+  "Project.toml Manifest.toml JuliaProject.toml JuliaManifest.toml",  // a Julia environment
+  "station.toml descriptor.toml CMakeLists.txt *.pst",                // a station's build and its package
+  "views/*.toml",                                                     // the Views page writes them
+  "example.toml",                                                     // an example's manifest (its goldens: below)
+  "build/ out/ __pycache__/ *.pyc *.tmp *.lock package-lock.json",    // builds, exports, caches, locks
+].join(" ");
+
+/** The files an example's manifest (`example.toml`) names as its goldens: the platform's, made by its harness. */
+export function goldens(root: string): string[] {
+  try { return [...fs.readFileSync(path.join(root, "example.toml"), "utf8").matchAll(/^\s*golden\s*=\s*"([^"]+)"/gm)].map((m) => m[1]); } catch { return []; }
 }
 
 /** "n_" and 12 base32 letters: stable across renames; time-ordered enough to read. */
@@ -250,14 +267,30 @@ export class Hub {
     return !!rel && this.ignoring.test(rel, dir);
   }
 
+  private minorTest?: (rel: string, dir?: boolean) => boolean;
+  /** Not one of the user's own files: NOT_IMPORTANT, or a golden of the example's manifest (read once per open). */
+  minor(rel: string, dir = false): boolean {
+    this.minorTest ??= ignoreTest([NOT_IMPORTANT, ...goldens(this.root).map((g) => `/${g}`)].join(" "));
+    return !!rel && this.minorTest(rel, dir);
+  }
+
+  /** The tree the page shows: the hub's, and its settings file (`.malachite/hub.toml`, else out of sight). */
+  shown(): Entry[] {
+    const f = configFile(this.root);
+    if (!fs.existsSync(f)) return this.tree();
+    const st = fs.statSync(f);
+    return [{ path: ".malachite", name: ".malachite", kind: "dir", minor: true, children: [{ path: ".malachite/hub.toml", name: "hub.toml", kind: "file", size: st.size, mtime: st.mtimeMs, minor: true }] }, ...this.tree()];
+  }
+
   tree(dir = this.root, rel = this.rel(dir)): Entry[] {
     const out: Entry[] = [];
     for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
       if (HIDDEN.has(d.name) || d.name.startsWith(".") || d.name.endsWith(".tmp")) continue;   // a write in progress
       const abs = path.join(dir, d.name), p = rel ? `${rel}/${d.name}` : d.name;
       if (this.ignored(p, d.isDirectory())) continue;
-      if (d.isDirectory()) out.push({ path: p, name: d.name, kind: "dir", children: this.tree(abs, p) });
-      else if (d.isFile()) { const st = fs.statSync(abs); out.push({ path: p, name: d.name, kind: "file", size: st.size, mtime: st.mtimeMs }); }
+      const minor = this.minor(p, d.isDirectory()) ? { minor: true as const } : {};
+      if (d.isDirectory()) out.push({ path: p, name: d.name, kind: "dir", ...minor, children: this.tree(abs, p) });
+      else if (d.isFile()) { const st = fs.statSync(abs); out.push({ path: p, name: d.name, kind: "file", size: st.size, mtime: st.mtimeMs, ...minor }); }
     }
     return out.sort((a, b) => (a.kind === b.kind ? byName(a.name, b.name) : a.kind === "dir" ? -1 : 1));
   }
@@ -486,6 +519,7 @@ export class Hub {
 function readToml(text: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const line of text.split("\n")) {
+    if (/^\s*\[/.test(line)) break;   // the top-level keys only: an example's [[check]] has a name of its own
     const m = /^\s*([\w-]+)\s*=\s*(.+?)\s*$/.exec(line);
     if (!m) continue;
     let v = m[2].replace(/\s+#.*$/, "");
