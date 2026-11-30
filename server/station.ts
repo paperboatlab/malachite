@@ -33,8 +33,12 @@ export function unzip(buf: Buffer, names: string[]): Record<string, string> {
 type Value = string | number | boolean | Value[] | { [k: string]: Value };
 type Table = { [k: string]: Value };
 const UNSAFE = new Set(["__proto__", "constructor", "prototype"]);
-// a package is anyone's file: tables have no prototype, so no key (toString, hasOwnProperty.call…) reaches a built-in
-const fresh = (): Table => Object.create(null) as Table;
+// a package is anyone's file: tables have no prototype, so no key (toString, hasOwnProperty.call…) reaches a built-in,
+// and a key's walk steps only into the tables and [[ ]] lists the reader made itself, never into a value (a string's
+// `at`, an array's `map`) the file wrote
+const tables = new WeakSet<object>(), lists = new WeakSet<object>();
+const fresh = (): Table => { const t = Object.create(null) as Table; tables.add(t); return t; };
+const list = (): Table[] => { const l: Table[] = []; lists.add(l); return l; };
 
 /** TOML as a station descriptor writes it: tables, dotted keys, strings, numbers, booleans, arrays and inline tables
  *  over several lines. shortcut: no dates and no multi-line strings (descriptors have neither); upgrade to a full
@@ -99,18 +103,26 @@ export function parseToml(text: string): Table {
     const n = m[0].replace(/_/g, "");
     return /inf/.test(n) ? (n.startsWith("-") ? -Infinity : Infinity) : n.endsWith("nan") ? NaN : Number(n);
   };
+  /** The table at `p` in `o`, made if absent: one of the reader's tables, or the last of a [[ ]] list it made. */
+  const step = (o: Table, p: string): Table => {
+    const x = (o[p] ??= fresh()) as object;
+    if (lists.has(x)) return (x as Table[])[(x as Table[]).length - 1];
+    return tables.has(x) ? (x as Table) : fail(`${p} is already a value`);
+  };
   const put = (t: Table, k: string[], v: Value) => {
     let o = t;
-    for (const p of k.slice(0, -1)) o = (o[p] ??= fresh()) as Table;
+    for (const p of k.slice(0, -1)) o = step(o, p);
     o[k[k.length - 1]] = v;
   };
   const table = (k: string[], many: boolean): Table => {
     let o = root;
     for (const [n, p] of k.entries()) {
-      const last = n === k.length - 1;
-      if (last && many) { const l = (o[p] ??= []) as Table[]; const t = fresh(); l.push(t); return t; }
-      const x = (o[p] ??= fresh()) as Table | Table[];
-      o = Array.isArray(x) ? x[x.length - 1] : x;
+      if (n < k.length - 1 || !many) { o = step(o, p); continue; }
+      const l = (o[p] ??= list()) as Table[];
+      if (!lists.has(l)) fail(`${p} is already a value`);
+      const t = fresh();
+      l.push(t);
+      return t;
     }
     return o;
   };
