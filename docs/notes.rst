@@ -15,7 +15,8 @@ starter: a note with its title, an empty diagram, a ``.jl`` or ``.py`` module st
 (``.psf``), an empty Modelica model (``.mo``), or a ``.csv`` with a header row. A link opens its new file; an embed
 shows it in place (a ``.jl`` as a run card). ``[[name]]`` makes a note beside this one; a path in ``[[…]]`` is
 from the hub's root; a Markdown link's path is from the note's folder. **Note › Create all missing** creates
-every one at once. The toast's **Undo** moves what was created to the trash. Other kinds of files are
+every one at once. The toast's **Undo** moves what was created to the trash, and removes the folders made for it
+while they are empty. Other kinds of files are
 not offered, and an example offers none of this.
 
 Callouts

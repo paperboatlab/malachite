@@ -5,7 +5,7 @@ import { ICONS, INLINE_MATH, mathHtml, type IconName } from "@paperboatlab/ui";
 import { calloutKind } from "./callouts.ts";
 import { Marked, type Tokens } from "marked";
 import { OWNER, mediaOf, typeOf } from "./files.tsx";
-import { createPath, startable } from "./create.ts";
+import { createPath, decoded, startable } from "./create.ts";
 
 export type Resolve = (link: string) => string | null;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -18,8 +18,6 @@ const icon = (name: IconName, cls = "") => {
   const [box, body, line] = ICONS[name] as readonly [string, string, true?];
   return `<svg class="pb-icon${line ? " line" : ""}${cls ? ` ${cls}` : ""}" viewBox="${box}" aria-hidden="true">${body}</svg>`;
 };
-/** A link's path decoded (`%20`, `%23` too); one that doesn't decode (a stray `%`) as written. */
-const decoded = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 /** a/b/../c → a/c */
 const normal = (p: string) => p.split("/").reduce<string[]>((o, s) => (s === ".." ? o.slice(0, -1) : s && s !== "." ? [...o, s] : o), []).join("/");
 

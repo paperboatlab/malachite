@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { chromium, type Page } from "playwright-core";
-import { createPath, missingIn } from "../client/create.ts";
+import { createPath, decoded, missingIn } from "../client/create.ts";
 import { Control } from "../server/control.ts";
 import { Hub } from "../server/hub.ts";
 import { serve } from "../server/main.ts";
@@ -39,6 +39,14 @@ test("where a link makes its file; a note's links that could be created", () => 
   const body = "[[here]] [[gone]] ![[models/plant.jl]] [[data.xlsx]] [t](sub/x.csv) ![d](d/loop.diagram.svg) [w](https://x.org/a.md)\n`[[code]]`\n```\n[[fenced]]\n```\n[[gone]]\n";
   const resolve = (l: string) => (l === "here" ? "notes/here.md" : null);
   assert.deepEqual(missingIn(body, "notes/a.md", resolve), ["notes/gone.md", "models/plant.jl", "notes/sub/x.csv", "notes/d/loop.diagram.svg"]);
+  assert.deepEqual(missingIn("[[.malachite/x.py]] [[~/x.md]] [o](../.malachite/y.csv)", "notes/a.md", resolve), [], "the hub's own and a home path are never offered");
+});
+
+test("a link's % that isn't an escape stays as written: never an error (it blanked the page)", () => {
+  assert.equal(decoded("results-50%.csv"), "results-50%.csv");
+  assert.equal(decoded("a%20b.csv"), "a b.csv");
+  assert.equal(createPath("results-50%.csv", false, "notes/a.md"), "notes/results-50%.csv");
+  assert.deepEqual(missingIn("The [results](results-50%.csv) and ![p](50%25.diagram.svg).", "notes/a.md", () => null), ["notes/results-50%.csv", "notes/50%.diagram.svg"]);
 });
 
 test("the hub creates a linked file at its path, folders and all; refuses one that exists or isn't ours", () => {
@@ -46,21 +54,41 @@ test("the hub creates a linked file at its path, folders and all; refuses one th
   process.env.PAPERBOAT_HOME = path.join(dir, "home");
   fs.mkdirSync(path.join(dir, "hub"));
   const hub = new Hub(path.join(dir, "hub"));
-  assert.equal(hub.createFile("models/deep/plant.jl"), "models/deep/plant.jl");
+  assert.deepEqual(hub.createFile("models/deep/plant.jl"), { path: "models/deep/plant.jl", dirs: ["models/deep", "models"] }, "the folders it made, deepest first");
   assert.equal(hub.read("models/deep/plant.jl"), starter("models/deep/plant.jl"));
-  const note = split(hub.read(hub.createFile("notes/pump-check.md")));
+  const note = split(hub.read(hub.createFile("notes/pump-check.md").path));
   assert.match(String(note.props.id), /^n_/);
   assert.equal(note.body, "\n# pump check\n\n");
   assert.throws(() => hub.createFile("models/deep/plant.jl"), /exists/);
   assert.throws(() => hub.createFile("a.xlsx"), /isn't a file Malachite starts/);
   assert.throws(() => hub.createFile(".malachite/x.md"), /the hub's own/);
   assert.deepEqual(hub.events(3).map((e) => (e as { action?: string }).action), ["note.created", "file.created", "hub.created"]);
+  // the path as the hub writes paths, whatever the link wrote
+  assert.deepEqual(hub.createFile("a/../b.md"), { path: "b.md", dirs: [] });
+  assert.equal(hub.createFile("./c.csv").path, "c.csv");
+  assert.equal(hub.createFile("d//e.jl").path, "d/e.jl");
+  assert.equal((hub.events(1)[0] as { target?: string }).target, "d/e.jl");
+  // made by something else between the check and the write: a 409 that says so, and its text kept
+  fs.writeFileSync(path.join(hub.root, "race.py"), "theirs\n");
+  const exists = fs.existsSync;
+  fs.existsSync = ((p: fs.PathLike) => (String(p).endsWith("race.py") ? false : exists(p))) as typeof fs.existsSync;
+  try { assert.throws(() => hub.createFile("race.py"), (e: any) => e.status === 409 && /race\.py exists: something else made it just now/.test(e.message)); }
+  finally { fs.existsSync = exists; }
+  assert.equal(hub.read("race.py"), "theirs\n");
+  // Undo: the files to the trash, the folders made for them gone while empty
+  const made = hub.createFile("x/y/z.py");
+  fs.mkdirSync(path.join(hub.root, "x", "keep"));
+  hub.uncreate([made.path], made.dirs);
+  assert.ok(!fs.existsSync(path.join(hub.root, "x/y")), "an empty folder it made goes");
+  assert.ok(fs.existsSync(path.join(hub.root, "x/keep")), "one that holds something stays");
+  hub.uncreate(["models/deep/plant.jl"], ["models/deep", "models"]);
+  assert.ok(!fs.existsSync(path.join(hub.root, "models")));
 });
 
 const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
 const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
-const NOTE = "# Draft\n\nThe plan: [[pump check]], the model below, [the data](data/run.csv) and the loop:\n\n![[models/plant.jl]]\n\n![loop](diagrams/loop.diagram.svg)\n\n[[sheet.xlsx]]\n";
+const NOTE = "# Draft\n\nThe plan: [[pump check]], the model below, [the data](data/run.csv), [the 50 % run](results-50%.csv) and the loop:\n\n![[models/plant.jl]]\n\n![loop](diagrams/loop.diagram.svg)\n\n[[sheet.xlsx]]\n";
 
 test("in the page: a missing link or embed creates in one click, Undo trashes it, Create all missing; an example never offers it", { skip, timeout: 120_000 }, async () => {
   const dir = tmp(), hub = path.join(dir, "hub"), shots = process.env.PB_SHOTS;
@@ -88,6 +116,11 @@ test("in the page: a missing link or embed creates in one click, Undo trashes it
     const noteMenu = async (page: Page) => { await page.getByRole("menubar").getByRole("menuitem", { name: "Note", exact: true }).click(); };
 
     const one = await open();
+    const errors: string[] = [];
+    one.on("pageerror", (e) => errors.push(e.message));
+    // a % that isn't an escape ([the 50 % run](results-50%.csv)) is a link like any other: the page stays up (it blanked)
+    assert.equal(await doc(one).getByText("the 50 % run").getAttribute("title"), "Not written yet: click to create results-50%.csv");
+    for (const mode of ["Live", "Edit", "Read"]) { await one.getByRole("radio", { name: mode }).click(); await one.locator(".crumb").getByText("a.md").waitFor(); }
     // what isn't ours to start says so, and offers nothing
     assert.equal(await doc(one).getByText("sheet.xlsx").getAttribute("title"), "Not written yet");
     if (shots) await doc(one).screenshot({ path: path.join(shots, "create-missing.png") });
@@ -99,7 +132,7 @@ test("in the page: a missing link or embed creates in one click, Undo trashes it
     // Undo: in the trash, the card a missing embed again
     await one.getByRole("button", { name: "Undo" }).click();
     await doc(one).getByTitle("Create models/plant.jl").waitFor();
-    assert.ok(!has("models/plant.jl"));
+    await waitFor(() => !has("models"));   // the file in the trash, the folder made for it gone
 
     // a link: created beside the note, and opened
     await doc(one).getByText("pump check").click();
@@ -111,7 +144,7 @@ test("in the page: a missing link or embed creates in one click, Undo trashes it
     await one.getByRole("radio", { name: "Read" }).click();
     await noteMenu(one);
     await one.getByRole("menuitem", { name: /^Create all missing/ }).click();
-    await waitFor(() => has("models/plant.jl") && has("data/run.csv") && has("diagrams/loop.diagram.svg"));
+    await waitFor(() => has("models/plant.jl") && has("data/run.csv") && has("diagrams/loop.diagram.svg") && has("results-50%.csv"));
     await one.getByRole("group", { name: "Run card models/plant.jl" }).waitFor();
     await doc(one).locator('.media-slot[data-path="diagrams/loop.diagram.svg"] img').waitFor();
     assert.ok(!has("sheet.xlsx"));
@@ -119,9 +152,10 @@ test("in the page: a missing link or embed creates in one click, Undo trashes it
     await noteMenu(one);
     assert.equal(await one.getByRole("menuitem", { name: /^Create all missing/ }).getAttribute("aria-disabled"), "true", "nothing left to create");
     await one.keyboard.press("Escape");
-    // its Undo takes all three
+    // its Undo takes all four, and the folders made for them
     await one.getByRole("button", { name: "Undo" }).last().click();
-    await waitFor(() => !has("models/plant.jl") && !has("data/run.csv") && !has("diagrams/loop.diagram.svg"));
+    await waitFor(() => !has("models") && !has("data") && !has("diagrams") && !has("results-50%.csv"));
+    assert.deepEqual(errors, [], "no error in the page");
 
     // an example: the links say "not written yet" and offer nothing, and the menu has no Create all missing
     const r = await fetch(`${url}api/workspace`, { method: "POST", headers: { "content-type": "application/json", origin: url.slice(0, -1) }, body: JSON.stringify({ path: ex }) });

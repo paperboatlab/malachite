@@ -24,7 +24,7 @@ import { FileGlyph, OWNER, TEXT, mediaOf, typeOf } from "./files.tsx";
 import { MediaEmbed } from "./Media.tsx";
 import { CellView, PropsEditor, ReadView, RunCard, type CardActs, type CodeLook } from "./Note.tsx";
 import { valuesIn } from "./views.ts";
-import { createPath, missingIn, startable } from "./create.ts";
+import { createPath, decoded, missingIn, startable } from "./create.ts";
 import { Ev, LinksCard, Runtimes } from "./Side.tsx";
 import { HubGraph, hubLinks } from "./Graph.tsx";
 import { ViewsPage } from "./Views.tsx";
@@ -84,8 +84,6 @@ const isTheme = (v: unknown): v is Theme => v === "light" || v === "dark" || v =
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
-/** A link's path decoded (`%20`, `%23` too); one that doesn't decode (a stray `%`) as written. */
-const decoded = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 // a read-only editor (an example, a sealed note) the kit leaves unfocusable; this one takes the focus and its
 // state stays read-only, so Vim's and Helix's keys move about it and `:w` reaches Malachite's Save, which says why
@@ -466,16 +464,20 @@ export function App() {
     api.runAll(current).catch(fail);
   };
   /** Files links name that aren't written yet, made from their starters (malachite#98); a link's opens, an embed's
-   *  draws in place. Undo moves them to the trash. */
+   *  draws in place. One that can't be made says why, and the rest are still made. Undo moves them to the trash and
+   *  removes the folders made for them while they are empty. */
   const createFiles = async (paths: string[], openIt: boolean) => {
-    const made: string[] = [];
-    try { for (const p of paths) made.push((await api.createFile(p)).path); } catch (e) { fail(e); }
+    const made: string[] = [], dirs = new Set<string>();
+    for (const p of paths) {
+      try { const r = await api.createFile(p); made.push(r.path); r.dirs.forEach((d) => dirs.add(d)); } catch (e) { fail(e); }
+    }
     if (!made.length) return;
     reload();
     if (openIt && made.length === 1) open(made[0]);
+    const deepest = [...dirs].sort((a, b) => b.split("/").length - a.split("/").length);
     const id = show({ title: made.length === 1 ? `Created ${made[0]}` : `Created ${made.length} files`, detail: made.length === 1 ? undefined : made.join(", "), state: "done",
       actions: [{ label: "Undo", run: () => {
-        Promise.all(made.map((p) => api.trash(p))).then(() => { reload(); closeTabs(made); setTrashVersion((n) => n + 1); show({ id, title: `Removed ${made.length === 1 ? made[0] : `${made.length} files`}`, detail: "in the trash", state: "done" }); }, fail);
+        api.uncreate(made, deepest).then(() => { reload(); closeTabs(made); setTrashVersion((n) => n + 1); show({ id, title: `Removed ${made.length === 1 ? made[0] : `${made.length} files`}`, detail: "in the trash", state: "done" }); }, fail);
       } }] });
   };
   const onLink = (target: string, missing: boolean, embed = false) => {
