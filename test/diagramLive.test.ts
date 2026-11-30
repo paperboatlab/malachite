@@ -68,6 +68,8 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
     await plus();
     const surf = page.locator(".cm-draw .dg-surf");
     await surf.getByText("Start a diagram").waitFor();
+    assert.equal(await surf.getByRole("button", { name: /^Done/ }).count(), 0, "nothing drawn: Cancel, not Done");
+    await surf.getByRole("button", { name: /^Cancel/ }).waitFor();
     await shoot(page, "empty");
     await surf.focus();
     await page.keyboard.press("Escape");

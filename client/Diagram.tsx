@@ -140,7 +140,7 @@ function Surface({ diagram, path, readOnly = false, done, onDone, onCancel }: Su
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = TOOLS.find(([, , key]) => key === e.key.toUpperCase());
     if (k) { setTool(k[0]); e.preventDefault(); }
-    else if (e.key === "Escape") { e.preventDefault(); finish(); }
+    else if (e.key === "Escape") { e.preventDefault(); if (!nodes.length && onCancel) onCancel(); else finish(); }
     else if (e.key === "Enter" && sel.length === 1) { e.preventDefault(); setEditing(sel[0]); }
   };
 
@@ -152,8 +152,11 @@ function Surface({ diagram, path, readOnly = false, done, onDone, onCancel }: Su
         <span className="dg-path">{path}</span>
         <span className="dg-count">{n} shape{n === 1 ? "" : "s"} · {edges.length} arrow{edges.length === 1 ? "" : "s"}</span>
         {readOnly ? <span className="dg-ro">read-only</span> : <>
-          {onCancel && <Key size="sm" kind="quiet" onClick={onCancel}>Cancel</Key>}
-          <Key size="sm" kind="primary" shortcut="Esc" onClick={finish}>{done}</Key>
+          {/* nothing drawn yet: Cancel is the only way out, and writes nothing */}
+          {onCancel && !n ? <Key size="sm" kind="quiet" shortcut="Esc" onClick={onCancel}>Cancel</Key> : <>
+            {onCancel && <Key size="sm" kind="quiet" onClick={onCancel}>Cancel</Key>}
+            <Key size="sm" kind="primary" shortcut="Esc" onClick={finish}>{done}</Key>
+          </>}
         </>}
       </div>
       {!readOnly && <div className="dg-tools" role="toolbar" aria-label="Drawing">

@@ -189,6 +189,20 @@ test("a note's move whose diagrams can't follow is undone, note and diagrams bac
   assert.ok(!v.events().some((e: any) => e.action === "file.moved"), "no move logged");
 });
 
+test("a diagram another note also shows is copied with a note that moves, so both lines still show it (malachite#45)", () => {
+  const v = new Hub(tmp());
+  fs.mkdirSync(path.join(v.root, "notes", "diagrams"), { recursive: true });
+  for (const n of ["shared-1", "own-1"]) fs.writeFileSync(path.join(v.root, "notes", "diagrams", `${n}.diagram.svg`), `<svg>${n}</svg>`);
+  fs.writeFileSync(path.join(v.root, "notes", "tank.md"), "# Tank\n\n![S](diagrams/shared-1.diagram.svg)\n![O](diagrams/own-1.diagram.svg)\n");
+  fs.writeFileSync(path.join(v.root, "notes", "pump.md"), "# Pump\n\n![S](diagrams/shared-1.diagram.svg)\n");
+  v.rename("notes/tank.md", "archive/tank.md");
+  const at = (...p: string[]) => path.join(v.root, ...p);
+  assert.equal(fs.readFileSync(at("archive", "diagrams", "shared-1.diagram.svg"), "utf8"), "<svg>shared-1</svg>", "copied for the note that moved");
+  assert.ok(fs.existsSync(at("notes", "diagrams", "shared-1.diagram.svg")), "and left for the note that still shows it");
+  assert.ok(fs.existsSync(at("archive", "diagrams", "own-1.diagram.svg")) && !fs.existsSync(at("notes", "diagrams", "own-1.diagram.svg")), "its own one moved");
+  assert.deepEqual(v.events().slice(0, 3).map((e: any) => e.action).sort(), ["file.copied", "file.moved", "file.moved"]);
+});
+
 test("the index follows what changed, and only that: files, a moved folder, a removed one", () => {
   const v = new Hub(tmp());
   const w = (p: string, t: string) => { fs.mkdirSync(path.dirname(path.join(v.root, p)), { recursive: true }); fs.writeFileSync(path.join(v.root, p), t); };

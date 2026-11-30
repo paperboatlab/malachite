@@ -157,7 +157,9 @@ flowchart LR
   an example; else a picture). `client/lineKeys.ts`: Live's + beside the line under the pointer (the note's menu:
   Insert table, Insert diagram, the cells), the place a new diagram is drawn before Done writes it with one image line
   (nothing drawn, nothing written), and a ```mermaid fence's Convert to a drawing. `Hub.rename` moves a note's
-  `diagrams/….diagram.svg` along when the note changes folder, so its lines still show them.
+  `diagrams/….diagram.svg` along when the note changes folder, so its lines still show them (a copy when another
+  note shows it too; everything put back if one can't follow). `fromSvg` keeps a file's numbers in bounds and drops
+  arrows to nothing or to their own shape, and labels lose control characters, as a hub can come from anyone.
   The index (`server/index.ts`) reads a `.diagram.svg`'s labels from its metadata (`labels`) and a note's diagram lines
   (`diagrams`), so Search finds a note by its diagram's text. The line's + menu picks a table's size on a grid
   (`TableSize`); the surface's Arrow tool (A) joins two shapes dragged across, its drop snapping to the shape under it.

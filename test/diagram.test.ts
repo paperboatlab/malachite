@@ -84,3 +84,25 @@ test("a note named with spaces, parentheses, % or other letters gets an image li
   assert.equal(linkPath("diagrams/Café-1.diagram.svg"), "diagrams/Café-1.diagram.svg", "other letters as they are");
   assert.equal(backupPath("notes/diagrams/tank-1.diagram.svg", new Date("2026-11-30T09:05:07Z")), "notes/diagrams/tank-1.backup-20261130-090507.svg");
 });
+
+test("a file from someone else: impossible numbers clamped, self, dangling and repeated arrows dropped, control characters gone", () => {
+  const meta = (j: unknown) => `<svg xmlns="http://www.w3.org/2000/svg"><metadata id="malachite-diagram">${JSON.stringify(j)}</metadata></svg>`;
+  const d = fromSvg(meta({
+    shapes: [
+      { id: "a", kind: "box", x: -1e308, y: 5, w: -5, h: 1e308, text: "A\u0001\u0007b\u001F" },
+      { id: "b", kind: "nope", x: "3", y: null, w: Infinity, text: 7 },
+      { id: "a", kind: "dec", x: 0, y: 0, w: 1, h: 1, text: "the same id again" },
+      null, 3, { kind: "box" },
+    ],
+    arrows: [{ from: "a", to: "a" }, { from: "a", to: "b", text: "go\u0000" }, { from: "a", to: "b" }, { from: "a", to: "zz" }, null],
+  }))!;
+  assert.deepEqual(d.shapes, [
+    { id: "a", kind: "box", x: -100000, y: 5, w: 8, h: 4000, text: "Ab" },
+    { id: "b", kind: "box", x: 0, y: 0, w: 120, h: 44, text: "7" },
+  ]);
+  assert.deepEqual(d.arrows, [{ from: "a", to: "b", text: "go" }]);
+  const svg = toSvg({ shapes: [{ id: "n1", kind: "box", x: 0, y: 0, w: 120, h: 44, text: "bell\u0007 tab\u000B" }], arrows: [] });
+  assert.ok(!/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(svg), "no control characters in the file: it stays valid XML");
+  assert.match(svg, /<tspan x="60">bell tab<\/tspan>/);
+  assert.equal(fromSvg(meta({ shapes: {}, arrows: "x" }))!.shapes.length, 0, "a list that isn't one: nothing, not an error");
+});

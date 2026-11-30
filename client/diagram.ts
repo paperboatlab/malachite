@@ -10,9 +10,13 @@ export type Diagram = { shapes: Shape[]; arrows: Arrow[] };
 
 export const SIZE: Record<Kind, [number, number]> = { box: [120, 44], dec: [128, 72], label: [110, 28] };
 export const GRID = 8;
+/** How far a shape may be from the origin, and how long a side; beyond that a file's numbers are clamped. */
+const MAX = 100_000, LONG = 4_000;
 const PAD = 16;
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+/** Control characters XML doesn't allow (a label pasted from elsewhere): dropped, so the file stays a picture. */
+const CTRL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
+const esc = (s: string) => s.replace(CTRL, "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 /** JSON inside XML: no <, > or & to escape, so the metadata is JSON as written. */
 const json = (v: unknown) => JSON.stringify(v).replace(/[<>&]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 const r = Math.round;
@@ -95,12 +99,19 @@ export function fromSvg(svg: string): Diagram | null {
   try {
     const j = JSON.parse(m[1]) as { shapes?: Partial<Shape>[]; arrows?: Partial<Arrow>[] };
     const kinds = Object.keys(SIZE) as Kind[];
-    const shapes = (j.shapes ?? []).filter((n) => typeof n.id === "string").map((n): Shape => {
-      const kind = kinds.includes(n.kind as Kind) ? n.kind as Kind : "box", num = (v: unknown, or: number) => (typeof v === "number" && Number.isFinite(v) ? v : or);
-      return { id: n.id!, kind, x: num(n.x, 0), y: num(n.y, 0), w: num(n.w, SIZE[kind][0]), h: num(n.h, SIZE[kind][1]), text: String(n.text ?? "") };
+    // a hub can come from someone else: what the file says is kept in bounds, so a save writes a valid picture
+    const list = <T,>(v: unknown) => (Array.isArray(v) ? v.filter((x): x is Partial<T> => !!x && typeof x === "object") : []);
+    const num = (v: unknown, or: number, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or);
+    const text = (v: unknown) => String(v ?? "").replace(CTRL, "");
+    const ids = new Set<string>();
+    const shapes = list<Shape>(j.shapes).filter((n) => typeof n.id === "string" && !ids.has(n.id) && ids.add(n.id)).map((n): Shape => {
+      const kind = kinds.includes(n.kind as Kind) ? n.kind as Kind : "box";
+      return { id: n.id!, kind, x: num(n.x, 0, -MAX, MAX), y: num(n.y, 0, -MAX, MAX), w: num(n.w, SIZE[kind][0], 8, LONG), h: num(n.h, SIZE[kind][1], 8, LONG), text: text(n.text) };
     });
-    const ids = new Set(shapes.map((n) => n.id));
-    const arrows = (j.arrows ?? []).filter((a) => ids.has(a.from!) && ids.has(a.to!)).map((a) => ({ from: a.from!, to: a.to!, text: String(a.text ?? "") }));
+    const seen = new Set<string>();
+    const arrows = list<Arrow>(j.arrows)
+      .filter((a) => ids.has(a.from!) && ids.has(a.to!) && a.from !== a.to && !seen.has(`${a.from}>${a.to}`) && seen.add(`${a.from}>${a.to}`))
+      .map((a) => ({ from: a.from!, to: a.to!, text: text(a.text) }));
     return { shapes, arrows };
   } catch { return null; }
 }

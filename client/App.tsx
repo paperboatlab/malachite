@@ -872,7 +872,7 @@ export function App() {
                           : mediaFor(p, e.alt || (p ? "" : e.target)), e.el);
                       })}
                       {mode === "live" && current && drawEls.map((el) => createPortal(<DiagramSurface diagram={{ shapes: [], arrows: [] }} path={diagramPath(current, (x) => items.some((i) => i.path === x))} done="Done"
-                        onDone={(d) => { void diagramAct.current.insert(d); }} onCancel={() => liveView.current?.dispatch({ effects: drawAt.of(null) })} />, el))}
+                        onDone={(d) => { void diagramAct.current.insert(d); }} onCancel={() => { void diagramAct.current.insert({ shapes: [], arrows: [] }); }} />, el))}
                       {mode === "live" && cellEls.map((c) => createPortal(
                         <LiveCell key="cell" lang={c.lang} code={c.code} note={note} runs={runs} look={look} onRun={(cell) => liveAct.current.run(cell)} onStop={stopCell} />, c.el))}
                       {ctx && <div className="ctxmenu" style={{ left: ctx.x, top: ctx.y }}><Menu label="Note" items={noteMenu(ctx.at)} onClose={() => setCtx(null)}
