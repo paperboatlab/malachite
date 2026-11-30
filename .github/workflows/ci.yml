@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       # a real hub layout for test/important.test.ts (and example.test.ts): pinned, so a new example never breaks CI
       - uses: actions/checkout@v4
-        with: { repository: paperboatlab/paperboat-examples, ref: 0da040fe077b1fab952e1a7c6b64c2c8c97dc9a5, path: .examples }
+        with: { repository: paperboatlab/paperboat-examples, ref: 94ce6b5df52f7b0b4b5500139a795bf2c2677281, path: .examples }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
