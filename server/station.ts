@@ -31,14 +31,17 @@ export function unzip(buf: Buffer, names: string[]): Record<string, string> {
 }
 
 type Value = string | number | boolean | Value[] | { [k: string]: Value };
-const UNSAFE = new Set(["__proto__", "constructor", "prototype"]);
 type Table = { [k: string]: Value };
+const UNSAFE = new Set(["__proto__", "constructor", "prototype"]);
+// a package is anyone's file: tables have no prototype, so no key (toString, hasOwnProperty.call…) reaches a built-in
+const fresh = (): Table => Object.create(null) as Table;
 
 /** TOML as a station descriptor writes it: tables, dotted keys, strings, numbers, booleans, arrays and inline tables
  *  over several lines. shortcut: no dates and no multi-line strings (descriptors have neither); upgrade to a full
- *  TOML reader if a descriptor needs them. */
+ *  TOML reader if a descriptor needs them. Not the kit's parseToml: that reads one scalar per line (no arrays of
+ *  inline tables, no [[tables]], which every starter [graph] uses), and this server can't load the kit's TypeScript. */
 export function parseToml(text: string): Table {
-  const root: Table = {};
+  const root = fresh();
   let i = 0, cur = root;
   const fail = (why: string): never => { throw new Error(`descriptor.toml, line ${text.slice(0, i).split("\n").length}: ${why}`); };
   const space = (lines: boolean) => {
@@ -53,7 +56,7 @@ export function parseToml(text: string): Table {
       space(false);
       if (text[i] === '"' || text[i] === "'") parts.push(str());
       else { const m = /^[\w-]+/.exec(text.slice(i)); if (!m) fail("a key"); parts.push(m![0]); i += m![0].length; }
-      // a package is anyone's file: a key that names an object's own machinery would write into every object here
+      // and the names of an object's own machinery are refused outright, with their line
       if (UNSAFE.has(parts[parts.length - 1])) fail(`a key named ${parts[parts.length - 1]}`);
       space(false);
       if (text[i] !== ".") return parts;
@@ -86,7 +89,7 @@ export function parseToml(text: string): Table {
     }
     if (c === "{") {
       i++;
-      const out: Table = {};
+      const out = fresh();
       for (;;) { space(false); if (text[i] === "}") { i++; return out; } const k = key(); if (text[i++] !== "=") fail("an ="); put(out, k, value()); space(false); if (text[i] === ",") i++; }
     }
     const m = /^(true|false|[+-]?(?:inf|nan)|[+-]?[\d_]+(?:\.[\d_]+)?(?:[eE][+-]?\d+)?|0x[\da-fA-F_]+)/.exec(text.slice(i));
@@ -98,15 +101,15 @@ export function parseToml(text: string): Table {
   };
   const put = (t: Table, k: string[], v: Value) => {
     let o = t;
-    for (const p of k.slice(0, -1)) o = (o[p] ??= {}) as Table;
+    for (const p of k.slice(0, -1)) o = (o[p] ??= fresh()) as Table;
     o[k[k.length - 1]] = v;
   };
   const table = (k: string[], many: boolean): Table => {
     let o = root;
     for (const [n, p] of k.entries()) {
       const last = n === k.length - 1;
-      if (last && many) { const l = (o[p] ??= []) as Table[]; const t: Table = {}; l.push(t); return t; }
-      const x = (o[p] ??= {}) as Table | Table[];
+      if (last && many) { const l = (o[p] ??= []) as Table[]; const t = fresh(); l.push(t); return t; }
+      const x = (o[p] ??= fresh()) as Table | Table[];
       o = Array.isArray(x) ? x[x.length - 1] : x;
     }
     return o;

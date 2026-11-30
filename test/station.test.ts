@@ -9,6 +9,9 @@ import { serve } from "../server/main.ts";
 import { flowStation, parseToml, stationInfo, unzip } from "../server/station.ts";
 import { zip } from "./fakes.ts";
 
+/** A table as plain objects: the reader's have no prototype (so strict deepEqual tells them apart). */
+const plain = (v: unknown) => JSON.parse(JSON.stringify(v));
+
 // the page server remembers the hub it opens: in a store of the test's own, never the user's
 const own = fs.mkdtempSync(path.join(os.tmpdir(), "mlc-pst-home-"));
 Object.assign(process.env, { PAPERBOAT_HOME: path.join(own, "pb"), XDG_CONFIG_HOME: path.join(own, "config"), PAPERBOAT_BIN: path.join(own, "no-paperboat") });
@@ -44,7 +47,7 @@ name = "Second"
 `;
 
 test("a descriptor's TOML: tables, inline tables over lines, comments, numbers, strings, arrays of tables", () => {
-  const t = parseToml(DESCRIPTOR) as Record<string, any>;
+  const t = plain(parseToml(DESCRIPTOR)) as Record<string, any>;
   assert.deepEqual(t.import, ["base", "step"]);
   assert.deepEqual(t.connectors, { RealInput: { kind: "input", size: 8 } });
   assert.deepEqual(t.station.objects, [{ id: "bar", type: "barista" }]);
@@ -59,8 +62,15 @@ test("a package is anyone's file: a key that would reach every object's prototyp
   for (const text of ['[__proto__]\npolluted = "yes"\n', 'constructor.prototype.p2 = 1\n', 'a = { __proto__ = { p3 = 1 } }\n', '[[x.prototype]]\np4 = 1\n', '"__proto__" = { p5 = 1 }\n']) {
     assert.throws(() => parseToml(text), /a key named (__proto__|constructor|prototype)/, text);
   }
-  const plain = {} as Record<string, unknown>;
-  assert.deepEqual([plain.polluted, plain.p2, plain.p3, plain.p4, plain.p5], [undefined, undefined, undefined, undefined, undefined]);
+  const o = {} as Record<string, unknown>;
+  assert.deepEqual([o.polluted, o.p2, o.p3, o.p4, o.p5], [undefined, undefined, undefined, undefined, undefined]);
+  // an inherited name is only data: the shared built-ins stay as they were
+  const builtins = [Object.prototype.hasOwnProperty, Object.prototype.toString, Object.prototype.valueOf, Object.prototype.isPrototypeOf, Function.prototype.call, Function.prototype.apply];
+  const read: unknown[] = ['hasOwnProperty.call = "x"\n', '[toString]\nx = 1\n', "a = { valueOf.apply = 1 }\n", "[[isPrototypeOf.x]]\ny = 2\n"].map((text) => plain(parseToml(text)));
+  assert.deepEqual(read, [{ hasOwnProperty: { call: "x" } }, { toString: { x: 1 } }, { a: { valueOf: { apply: 1 } } }, { isPrototypeOf: { x: [{ y: 2 }] } }] as unknown[]);
+  assert.deepEqual([Object.prototype.hasOwnProperty, Object.prototype.toString, Object.prototype.valueOf, Object.prototype.isPrototypeOf, Function.prototype.call, Function.prototype.apply], builtins);
+  assert.equal(typeof ({} as Record<string, unknown>).hasOwnProperty, "function");
+  assert.equal(Object.prototype.hasOwnProperty.call({ a: 1 }, "a"), true);
 });
 
 test("a .pst read: its package, objects, toolkits and starter flow; what isn't one says why", () => {
