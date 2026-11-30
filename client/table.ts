@@ -137,9 +137,23 @@ export function toggleHeader(t: Table): Table {
 
 /** Text pasted into a cell that has a tab or a line break: a spreadsheet's tab-separated rows; else null (a plain paste). */
 export function tsv(text: string): string[][] | null {
-  const s = text.replace(/\r/g, "").replace(/\n+$/, "");
+  const s = text.replace(/\r\n?/g, "\n").replace(/\n+$/, "");
   if (!/[\t\n]/.test(s)) return null;
-  return s.split("\n").map((l) => l.split("\t").map((x) => x.trim()));
+  // Excel and Sheets quote a cell that holds a tab, a line break or a quote: "a<newline>b", "say ""hi"""
+  const rows: string[][] = [[]];
+  for (let i = 0; i <= s.length; i++) {
+    let cell = "";
+    if (s[i] === '"') {
+      for (i++; i < s.length; i++) {
+        if (s[i] !== '"') cell += s[i];
+        else if (s[i + 1] === '"') { cell += '"'; i++; } else { i++; break; }
+      }
+    }
+    for (; i < s.length && s[i] !== "\t" && s[i] !== "\n"; i++) cell += s[i];
+    rows.at(-1)!.push(cell.trim());
+    if (s[i] === "\n") rows.push([]);
+  }
+  return rows;
 }
 /** The grid pasted from the cell (r, c) on, the table grown to hold it; says how many rows and columns it added. */
 export function paste(t: Table, r: number, c: number, grid: string[][]): { table: Table; rows: number; cols: number } {

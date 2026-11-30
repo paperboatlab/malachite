@@ -110,3 +110,12 @@ test("a pipe in a cell, after backslashes or in inline code, reads as GFM reads 
   assert.deepEqual(cells("| a\\\\| b |"), ["a\\\\", "b"], "an even run: the pipe splits, as in GFM");
   assert.deepEqual(cells("| a\\\\\\| b |"), ["a\\\\| b"], "an odd run: an escaped pipe, one backslash less");
 });
+
+test("a spreadsheet's quoted cells (a tab, a line break or a quote in a cell) paste as one cell each", () => {
+  assert.deepEqual(tsv('"a\nb"\tc\r\nd\t"say ""hi"""\n'), [["a\nb", "c"], ["d", 'say "hi"']]);
+  assert.deepEqual(tsv('"x\ty"\tz'), [["x\ty", "z"]], "a tab inside quotes");
+  assert.deepEqual(tsv('a\t\tb\n\tc'), [["a", "", "b"], ["", "c"]], "empty cells kept");
+  const p = paste(parseTable(lines(T)), 0, 0, tsv('"Fill\nslowly"\topen')!);
+  assert.equal(p.table.rows[0][0], "Fill slowly", "a line break in a cell is a space in the row");
+  assert.ok(aligned(formatTable(p.table)));
+});
