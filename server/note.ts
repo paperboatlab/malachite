@@ -47,7 +47,8 @@ export function parse(text: string, name = ""): Note {
 export function diagramLinks(text: string): string[] {
   const out = new Set<string>();
   for (const m of text.matchAll(/!\[[^\]\n]*\]\(\s*(?:<(diagrams\/[^>/\n]+\.diagram\.svg)>|(diagrams\/[^)\s/]+\.diagram\.svg))/g)) {
-    try { out.add(decodeURI(m[1] ?? m[2])); } catch { /* a stray % */ }
+    // the name decoded whole (%23 #, %3F ? too), never into another folder
+    try { const l = m[1] ?? m[2], name = decodeURIComponent(l.slice("diagrams/".length)); if (!/[/\\]/.test(name)) out.add(`diagrams/${name}`); } catch { /* a stray % */ }
   }
   return [...out];
 }

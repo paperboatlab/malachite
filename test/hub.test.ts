@@ -163,11 +163,11 @@ test("the index has a note's diagrams and their labels, for Search (malachite#45
 test("a note's diagram lines with spaces, parentheses, other letters or a stray %: indexed and moved, never thrown (malachite#45)", () => {
   const v = new Hub(tmp());
   fs.mkdirSync(path.join(v.root, "notes", "diagrams"), { recursive: true });
-  const names = ["Tank run (v2)-1", "Café 水位-1", "angle (old)-1"];
+  const names = ["Tank run (v2)-1", "Café 水位-1", "angle (old)-1", "Q&A #2?-1"];
   for (const n of names) fs.writeFileSync(path.join(v.root, "notes", "diagrams", `${n}.diagram.svg`), "<svg/>");
   fs.writeFileSync(path.join(v.root, "notes", "diagrams", "50%.diagram.svg"), "<svg/>");
   const p = "notes/Tank run (v2).md";
-  fs.writeFileSync(path.join(v.root, p), "# Tank\n\n![A](diagrams/Tank%20run%20%28v2%29-1.diagram.svg)\n![B](diagrams/Café%20水位-1.diagram.svg)\n![C](<diagrams/angle (old)-1.diagram.svg>)\n![D](diagrams/50%.diagram.svg)\n");
+  fs.writeFileSync(path.join(v.root, p), "# Tank\n\n![A](diagrams/Tank%20run%20%28v2%29-1.diagram.svg)\n![B](diagrams/Café%20水位-1.diagram.svg)\n![C](<diagrams/angle (old)-1.diagram.svg>)\n![E](diagrams/Q&A%20%232%3F-1.diagram.svg)\n![D](diagrams/50%.diagram.svg)\n![F](diagrams/..%2F..%2Fescape.diagram.svg)\n");
   const ix = new Index(v);
   ix.build();
   assert.deepEqual(ix.items.get(p)!.diagrams, names.map((n) => `notes/diagrams/${n}.diagram.svg`), "the stray % left out, not thrown");
@@ -201,6 +201,14 @@ test("a diagram another note also shows is copied with a note that moves, so bot
   assert.ok(fs.existsSync(at("notes", "diagrams", "shared-1.diagram.svg")), "and left for the note that still shows it");
   assert.ok(fs.existsSync(at("archive", "diagrams", "own-1.diagram.svg")) && !fs.existsSync(at("notes", "diagrams", "own-1.diagram.svg")), "its own one moved");
   assert.deepEqual(v.events().slice(0, 3).map((e: any) => e.action).sort(), ["file.copied", "file.moved", "file.moved"]);
+});
+
+test("a diagram's labels read whatever its metadata holds: nulls, odd entries and odd lists skipped, never thrown", async () => {
+  const { diagramLabels } = await import("../server/index.ts");
+  const meta = (j: string) => `<svg><metadata id="malachite-diagram">${j}</metadata></svg>`;
+  assert.deepEqual(diagramLabels(meta('{"shapes":[null,{"text":"Fill"},3,"x",{"text":null},{"text":{"a":1}},{"text":42}],"arrows":[null,{"text":"yes"}]}')), ["Fill", "42", "yes"]);
+  for (const j of ["null", "3", '"x"', '{"shapes":{},"arrows":"no"}', "[1,2]", "{oops"]) assert.deepEqual(diagramLabels(meta(j)), [], j);
+  assert.deepEqual(diagramLabels("<svg/>"), []);
 });
 
 test("the index follows what changed, and only that: files, a moved folder, a removed one", () => {

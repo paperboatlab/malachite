@@ -17,8 +17,8 @@ const icon = (name: IconName, cls = "") => {
   const [box, body, line] = ICONS[name] as readonly [string, string, true?];
   return `<svg class="pb-icon${line ? " line" : ""}${cls ? ` ${cls}` : ""}" viewBox="${box}" aria-hidden="true">${body}</svg>`;
 };
-/** A link's path decoded (`%20`); one that doesn't decode (a stray `%`) as written. */
-const decoded = (s: string) => { try { return decodeURI(s); } catch { return s; } };
+/** A link's path decoded (`%20`, `%23` too); one that doesn't decode (a stray `%`) as written. */
+const decoded = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 /** a/b/../c → a/c */
 const normal = (p: string) => p.split("/").reduce<string[]>((o, s) => (s === ".." ? o.slice(0, -1) : s && s !== "." ? [...o, s] : o), []).join("/");
 

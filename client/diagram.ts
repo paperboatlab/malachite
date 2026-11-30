@@ -6,7 +6,18 @@
 export type Kind = "box" | "dec" | "label";
 export type Shape = { id: string; kind: Kind; x: number; y: number; w: number; h: number; text: string };
 export type Arrow = { from: string; to: string; text: string };
-export type Diagram = { shapes: Shape[]; arrows: Arrow[] };
+/** `over`: the file had more than MAX_SHAPES shapes (or 4× as many arrows); only the first are read, and it opens
+ *  view-only, so a save never drops the rest. */
+export type Diagram = { shapes: Shape[]; arrows: Arrow[]; over?: number };
+/** The most shapes a diagram is read with: a quick diagram is far smaller; a file with more is someone else's. */
+export const MAX_SHAPES = 5000;
+
+/** The box around the shapes: a loop, as a spread of a long list into Math.min overflows the stack. */
+function bounds(shapes: readonly Shape[]) {
+  let L = Infinity, T = Infinity, R = -Infinity, B = -Infinity;
+  for (const n of shapes) { L = Math.min(L, n.x); T = Math.min(T, n.y); R = Math.max(R, n.x + n.w); B = Math.max(B, n.y + n.h); }
+  return shapes.length ? { L, T, R, B } : { L: 0, T: 0, R: 0, B: 0 };
+}
 
 export const SIZE: Record<Kind, [number, number]> = { box: [120, 44], dec: [128, 72], label: [110, 28] };
 export const GRID = 8;
@@ -59,9 +70,7 @@ text{fill:#1c2321;font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif
 /** The diagram as its file: the picture and its metadata. */
 export function toSvg(d: Diagram): string {
   const by = new Map(d.shapes.map((n) => [n.id, n]));
-  const xs = d.shapes.flatMap((n) => [n.x, n.x + n.w]), ys = d.shapes.flatMap((n) => [n.y, n.y + n.h]);
-  const x0 = (xs.length ? Math.min(...xs) : 0) - PAD, y0 = (ys.length ? Math.min(...ys) : 0) - PAD;
-  const w = (xs.length ? Math.max(...xs) : 0) + PAD - x0, h = (ys.length ? Math.max(...ys) : 0) + PAD - y0;
+  const bx = bounds(d.shapes), x0 = bx.L - PAD, y0 = bx.T - PAD, w = bx.R + PAD - x0, h = bx.B + PAD - y0;
   const meta = [
     `{"malachite-diagram":1,"shapes":[`,
     d.shapes.map((n) => json({ id: n.id, kind: n.kind, x: n.x, y: n.y, w: n.w, h: n.h, text: n.text })).join(",\n"),
@@ -103,16 +112,17 @@ export function fromSvg(svg: string): Diagram | null {
     const list = <T,>(v: unknown) => (Array.isArray(v) ? v.filter((x): x is Partial<T> => !!x && typeof x === "object") : []);
     const num = (v: unknown, or: number, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or);
     const text = (v: unknown) => String(v ?? "").replace(CTRL, "");
-    const ids = new Set<string>();
-    const shapes = list<Shape>(j.shapes).filter((n) => typeof n.id === "string" && !ids.has(n.id) && ids.add(n.id)).map((n): Shape => {
+    const ids = new Set<string>(), all = list<Shape>(j.shapes), lines = list<Arrow>(j.arrows);
+    const over = all.length > MAX_SHAPES || lines.length > 4 * MAX_SHAPES ? all.length : undefined;
+    const shapes = all.slice(0, MAX_SHAPES).filter((n) => typeof n.id === "string" && !ids.has(n.id) && ids.add(n.id)).map((n): Shape => {
       const kind = kinds.includes(n.kind as Kind) ? n.kind as Kind : "box";
       return { id: n.id!, kind, x: num(n.x, 0, -MAX, MAX), y: num(n.y, 0, -MAX, MAX), w: num(n.w, SIZE[kind][0], 8, LONG), h: num(n.h, SIZE[kind][1], 8, LONG), text: text(n.text) };
     });
     const seen = new Set<string>();
-    const arrows = list<Arrow>(j.arrows)
+    const arrows = lines.slice(0, 4 * MAX_SHAPES)
       .filter((a) => ids.has(a.from!) && ids.has(a.to!) && a.from !== a.to && !seen.has(`${a.from}>${a.to}`) && seen.add(`${a.from}>${a.to}`))
       .map((a) => ({ from: a.from!, to: a.to!, text: text(a.text) }));
-    return { shapes, arrows };
+    return over === undefined ? { shapes, arrows } : { shapes, arrows, over };
   } catch { return null; }
 }
 
@@ -120,7 +130,7 @@ export function fromSvg(svg: string): Diagram | null {
 export function align(d: Diagram, ids: readonly string[], k: "left" | "hcenter" | "right" | "top" | "vcenter" | "bottom"): Diagram {
   const S = d.shapes.filter((n) => ids.includes(n.id));
   if (S.length < 2) return d;
-  const L = Math.min(...S.map((n) => n.x)), R = Math.max(...S.map((n) => n.x + n.w)), T = Math.min(...S.map((n) => n.y)), B = Math.max(...S.map((n) => n.y + n.h));
+  const { L, R, T, B } = bounds(S);
   return { ...d, shapes: d.shapes.map((n) => !ids.includes(n.id) ? n : {
     ...n,
     x: k === "left" ? L : k === "right" ? R - n.w : k === "hcenter" ? r((L + R) / 2 - n.w / 2) : n.x,
@@ -199,8 +209,8 @@ export function diagramPath(note: string, taken: (p: string) => boolean): string
   for (let n = 1; ; n++) { const p = `${dir}diagrams/${stem}-${n}.diagram.svg`; if (!taken(p)) return p; }
 }
 export const isDiagram = (p: string) => p.toLowerCase().endsWith(".diagram.svg");
-/** A path as an image line's destination: a space, a parenthesis, `<`, `>` or `%` percent-encoded, so CommonMark, GitHub
+/** A path as an image line's destination: a space, a parenthesis, `<`, `>`, `#`, `?` or `%` percent-encoded, so CommonMark, GitHub
  *  and Live all read `![…](diagrams/Tank run (v2)-1.diagram.svg)` as a picture; other letters (é, 水) stay as they are. */
-export const linkPath = (p: string) => p.replace(/[%\s()<>]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
+export const linkPath = (p: string) => p.replace(/[%\s()<>#?]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
 /** Where Start over keeps a diagram it can't read: beside it, `<name>.backup-YYYYMMDD-HHMMSS.svg` (a plain picture). */
 export const backupPath = (p: string, at = new Date()) => `${p.replace(/(\.diagram)?\.svg$/i, "")}.backup-${at.toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-")}.svg`;

@@ -10,7 +10,7 @@ import { BaseEdge, ConnectionMode, applyEdgeChanges, applyNodeChanges, EdgeLabel
 import { Key } from "@paperboatlab/ui";
 import { useUndo } from "@paperboatlab/ui/canvas";
 import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { GRID, SIZE, align, distribute, fromSvg, route, wrap, type Diagram, type Kind, type Shape } from "./diagram.ts";
+import { GRID, MAX_SHAPES, SIZE, align, distribute, fromSvg, route, wrap, type Diagram, type Kind, type Shape } from "./diagram.ts";
 
 type SN = Node<{ kind: Kind; text: string }, "shape">;
 type AE = Edge<{ text: string }, "arrow">;
@@ -69,7 +69,8 @@ const nodeTypes = { shape: ShapeNode }, edgeTypes = { arrow: ArrowEdge };
 
 type SurfaceProps = { diagram: Diagram; path: string; readOnly?: boolean; done: string; onDone: (d: Diagram) => void; onCancel?: () => void };
 
-function Surface({ diagram, path, readOnly = false, done, onDone, onCancel }: SurfaceProps) {
+function Surface({ diagram, path, readOnly: ro = false, done, onDone, onCancel }: SurfaceProps) {
+  const readOnly = ro || diagram.over !== undefined;   // more shapes than it reads: a save would drop the rest
   const [init] = useState(() => toFlow(diagram));
   const [nodes, setNodes] = useState<SN[]>(init[0]);
   const [edges, setEdges] = useState<AE[]>(init[1]);
@@ -133,7 +134,8 @@ function Surface({ diagram, path, readOnly = false, done, onDone, onCancel }: Su
 
   const finish = () => onDone(fromFlow(nodes, edges));
   const keys = (e: KeyboardEvent) => {
-    if ((e.target as HTMLElement).tagName === "INPUT" || readOnly) return;
+    if ((e.target as HTMLElement).tagName === "INPUT") return;
+    if (readOnly) { if (e.key === "Escape" && onCancel) { e.preventDefault(); onCancel(); } return; }
     // Ctrl Z is the drawing's here, not the note's (whose editor the surface sits in): once, not again at the window
     const k0 = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && (k0 === "z" || k0 === "y")) { e.preventDefault(); e.stopPropagation(); if (k0 === "y" || e.shiftKey) redo(); else undo(); return; }
@@ -151,7 +153,8 @@ function Surface({ diagram, path, readOnly = false, done, onDone, onCancel }: Su
       <div className="dg-head">
         <span className="dg-path">{path}</span>
         <span className="dg-count">{n} shape{n === 1 ? "" : "s"} · {edges.length} arrow{edges.length === 1 ? "" : "s"}</span>
-        {readOnly ? <span className="dg-ro">read-only</span> : <>
+        {readOnly ? <span className="dg-ro">{diagram.over !== undefined ? `too many shapes (${diagram.over}; ${MAX_SHAPES} shown): opened view-only` : "read-only"}</span> : null}
+        {readOnly ? onCancel && <Key size="sm" kind="quiet" shortcut="Esc" onClick={onCancel}>Close</Key> : <>
           {/* nothing drawn yet: Cancel is the only way out, and writes nothing */}
           {onCancel && !n ? <Key size="sm" kind="quiet" shortcut="Esc" onClick={onCancel}>Cancel</Key> : <>
             {onCancel && <Key size="sm" kind="quiet" onClick={onCancel}>Cancel</Key>}

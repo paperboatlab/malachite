@@ -73,12 +73,12 @@ test("a note named with spaces, parentheses, % or other letters gets an image li
   const { linkPath, backupPath } = await import("../client/diagram.ts");
   // the kit's Live embed line (livePreview.ts EMBED_MD), which draws the picture in Live
   const EMBED_MD = /^\s*!\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)\s*$/;
-  for (const note of ["notes/Tank run (v2).md", "notes/Café 水位.md", "notes/50% done.md", "notes/a<b>.md"]) {
+  for (const note of ["notes/Tank run (v2).md", "notes/Café 水位.md", "notes/50% done.md", "notes/a<b>.md", "notes/Q&A #2?.md"]) {
     const p = diagramPath(note, () => false), rel = p.slice("notes/".length), line = `![Diagram](${linkPath(rel)})`;
     const img = /<img src="([^"]*)"/.exec(marked.parse(line, { async: false }) as string);
     assert.ok(img, `${note}: an image in CommonMark: ${line}`);
-    assert.equal(decodeURI(img![1].replace(/&amp;/g, "&")), rel, `${note}: its path`);
-    assert.equal(decodeURI(EMBED_MD.exec(line)![2]), rel, `${note}: Live draws it`);
+    assert.equal(decodeURIComponent(img![1].replace(/&amp;/g, "&")), rel, `${note}: its path`);
+    assert.equal(decodeURIComponent(EMBED_MD.exec(line)![2]), rel, `${note}: Live draws it`);
   }
   assert.equal(linkPath("diagrams/Tank run (v2)-1.diagram.svg"), "diagrams/Tank%20run%20%28v2%29-1.diagram.svg");
   assert.equal(linkPath("diagrams/Café-1.diagram.svg"), "diagrams/Café-1.diagram.svg", "other letters as they are");
@@ -105,4 +105,16 @@ test("a file from someone else: impossible numbers clamped, self, dangling and r
   assert.ok(!/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(svg), "no control characters in the file: it stays valid XML");
   assert.match(svg, /<tspan x="60">bell tab<\/tspan>/);
   assert.equal(fromSvg(meta({ shapes: {}, arrows: "x" }))!.shapes.length, 0, "a list that isn't one: nothing, not an error");
+});
+
+test("a file with too many shapes: the first 5000 read, marked to open view-only; a huge one is still written without a stack overflow", async () => {
+  const { MAX_SHAPES } = await import("../client/diagram.ts");
+  const many = (n: number) => ({ shapes: Array.from({ length: n }, (_, i) => ({ id: `n${i}`, kind: "box" as const, x: i * 8, y: -i, w: 120, h: 44, text: "" })), arrows: [] });
+  const d = fromSvg(toSvg(many(MAX_SHAPES + 1)))!;
+  assert.equal(d.shapes.length, MAX_SHAPES);
+  assert.equal(d.over, MAX_SHAPES + 1, "how many the file has, for the view-only note");
+  assert.equal(fromSvg(toSvg(many(MAX_SHAPES)))!.over, undefined, "at the cap: editable");
+  const big = toSvg(many(200_000));   // the spread into Math.min threw RangeError here
+  assert.match(big.slice(0, 200), /viewBox="-16 -200015 1600144 200075"/);
+  assert.deepEqual(align(many(3), ["n0", "n1", "n2"], "top").shapes.map((n) => n.y), [-2, -2, -2]);
 });

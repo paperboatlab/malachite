@@ -83,8 +83,8 @@ const isTheme = (v: unknown): v is Theme => v === "light" || v === "dark" || v =
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
-/** A link's path decoded (`%20`); one that doesn't decode (a stray `%`) as written. */
-const decoded = (s: string) => { try { return decodeURI(s); } catch { return s; } };
+/** A link's path decoded (`%20`, `%23` too); one that doesn't decode (a stray `%`) as written. */
+const decoded = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 // a read-only editor (an example, a sealed note) the kit leaves unfocusable; this one takes the focus and its
 // state stays read-only, so Vim's and Helix's keys move about it and `:w` reaches Malachite's Save, which says why

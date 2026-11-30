@@ -25,10 +25,16 @@ export type Item = {
 /** A .diagram.svg's labels, from its metadata (Malachite's own format, client/diagram.ts); none from any other SVG. */
 export function diagramLabels(svg: string): string[] {
   const m = /<metadata id="malachite-diagram">([\s\S]*?)<\/metadata>/.exec(svg);
-  try {
-    const j = m ? JSON.parse(m[1]) as { shapes?: { text?: unknown }[]; arrows?: { text?: unknown }[] } : {};
-    return [...new Set([...(j.shapes ?? []), ...(j.arrows ?? [])].map((x) => String(x.text ?? "").trim()).filter(Boolean))];
-  } catch { return []; }
+  let j: unknown;
+  try { j = m ? JSON.parse(m[1]) : null; } catch { return []; }
+  // a hub can come from anyone: a list that isn't one, a null or a number among the shapes, a text that isn't one
+  const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 25_000) : []), o = (j && typeof j === "object" ? j : {}) as Record<string, unknown>;
+  const out = new Set<string>();
+  for (const x of [...list(o.shapes), ...list(o.arrows)]) {
+    const t = x && typeof x === "object" ? (x as { text?: unknown }).text : undefined;
+    if (typeof t === "string" || typeof t === "number") { const s = String(t).trim(); if (s) out.add(s); }
+  }
+  return [...out];
 }
 export type Resolved = { link: string; path: string | null };
 
