@@ -1,0 +1,94 @@
+// A station package (.pst) a note embeds (malachite#103): the zip read, its descriptor's TOML, what /api/station says.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { Control } from "../server/control.ts";
+import { serve } from "../server/main.ts";
+import { flowStation, parseToml, stationInfo, unzip } from "../server/station.ts";
+import { zip } from "./fakes.ts";
+
+// the page server remembers the hub it opens: in a store of the test's own, never the user's
+const own = fs.mkdtempSync(path.join(os.tmpdir(), "mlc-pst-home-"));
+Object.assign(process.env, { PAPERBOAT_HOME: path.join(own, "pb"), XDG_CONFIG_HOME: path.join(own, "config"), PAPERBOAT_BIN: path.join(own, "no-paperboat") });
+
+const DESCRIPTOR = `# the bar, its station and its starter flow
+domain = "barista"
+import = ["base", "step"]   # toolkits
+
+[connectors.RealInput]
+kind = "input"
+size = 8
+
+[station]
+view = "scene"
+objects = [{ id = "bar", type = "barista" }]
+
+[graph]
+nodes = [
+  { id = "start-1", type = "start", pos = [0, 180] },
+  { id = "pour-1", type = "dispense", params = { stage = 1, label = "Gin \\"dry\\"", t = 1.5e-1, on = true }, pos = [-380, 180] },
+]
+edges = [
+  { from = ["start-1", "next"], to = ["pour-1", "in"] },
+]
+groups = [
+  { id = "pour", kind = "visual", label = "Pour Base", nodes = ["pour-1"] },
+]
+
+[[board.tabs]]
+name = 'Main'
+[[board.tabs]]
+name = "Second"
+`;
+
+test("a descriptor's TOML: tables, inline tables over lines, comments, numbers, strings, arrays of tables", () => {
+  const t = parseToml(DESCRIPTOR) as Record<string, any>;
+  assert.deepEqual(t.import, ["base", "step"]);
+  assert.deepEqual(t.connectors, { RealInput: { kind: "input", size: 8 } });
+  assert.deepEqual(t.station.objects, [{ id: "bar", type: "barista" }]);
+  assert.deepEqual(t.graph.nodes[1], { id: "pour-1", type: "dispense", params: { stage: 1, label: 'Gin "dry"', t: 0.15, on: true }, pos: [-380, 180] });
+  assert.deepEqual(t.graph.edges, [{ from: ["start-1", "next"], to: ["pour-1", "in"] }]);
+  assert.deepEqual(t.board.tabs, [{ name: "Main" }, { name: "Second" }]);
+  assert.throws(() => parseToml("a = [1, 2"), /descriptor\.toml, line 1/);
+  assert.throws(() => parseToml('a = "x\nb = 1'), /doesn't end/);
+});
+
+test("a .pst read: its package, objects, toolkits and starter flow; what isn't one says why", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mlc-pst-")), f = path.join(dir, "bar.pst");
+  fs.writeFileSync(f, zip({ "PACKAGE.json": JSON.stringify({ format: 0, name: "barista", version: "0.2.0", language: "python" }), "descriptor.toml": DESCRIPTOR, "domain/big.py": "x".repeat(5000) }));
+  const s = stationInfo(f);
+  assert.deepEqual([s.name, s.version, s.language, s.objects, s.toolkits], ["barista", "0.2.0", "python", [{ id: "bar", type: "barista" }], ["base", "step"]]);
+  assert.equal((s.graph as { nodes: unknown[] }).nodes.length, 2);
+  assert.deepEqual(Object.keys(unzip(fs.readFileSync(f), ["descriptor.toml", "nope"])), ["descriptor.toml"]);
+  fs.writeFileSync(f, "not a zip");
+  assert.throws(() => stationInfo(f), /isn't a station package \(not a zip\)/);
+  fs.writeFileSync(f, zip({ "station.toml": "" }));
+  assert.throws(() => stationInfo(f), /no PACKAGE\.json/);
+  fs.writeFileSync(f, zip({ "PACKAGE.json": JSON.stringify({ name: "x" }) }));
+  assert.deepEqual(stationInfo(f), { name: "x", version: undefined, language: undefined, objects: [], toolkits: [] });   // no descriptor: no starter flow
+  assert.equal(flowStation(JSON.stringify({ paperboat: 1, station: { name: "barista" } })), "barista");
+  assert.equal(flowStation(JSON.stringify({ paperboat: 0, station: "old" })), "old");
+  assert.equal(flowStation("nope"), null);
+});
+
+test("GET /api/station: what the package holds and the hub's flows on it; 404 and 422 with a reason", async () => {
+  const hub = fs.mkdtempSync(path.join(os.tmpdir(), "mlc-pst-hub-"));
+  fs.mkdirSync(path.join(hub, ".malachite")); fs.writeFileSync(path.join(hub, ".malachite/hub.toml"), 'id = "h_psttest"\nname = "pst"\nschema = 3\n');
+  fs.mkdirSync(path.join(hub, "flows")); fs.mkdirSync(path.join(hub, "stations"));
+  fs.writeFileSync(path.join(hub, "stations/bar.pst"), zip({ "PACKAGE.json": JSON.stringify({ name: "barista", version: "0.2.0" }), "descriptor.toml": DESCRIPTOR }));
+  fs.writeFileSync(path.join(hub, "stations/bad.pst"), "nope");
+  fs.writeFileSync(path.join(hub, "flows/a.psf"), JSON.stringify({ paperboat: 1, station: { name: "barista" }, flow: { nodes: [], edges: [] } }));
+  fs.writeFileSync(path.join(hub, "flows/b.psf"), JSON.stringify({ paperboat: 1, station: { name: "other" }, flow: { nodes: [], edges: [] } }));
+  const { server } = serve(hub, 0, new Control(path.join(hub, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  try {
+    const get = (p: string) => fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/api/station?path=${encodeURIComponent(p)}`).then(async (r) => ({ status: r.status, json: await r.json() }));
+    const ok = await get("stations/bar.pst");
+    assert.equal(ok.status, 200);
+    assert.deepEqual([ok.json.name, ok.json.flows, ok.json.graph.groups[0].label], ["barista", ["flows/a.psf"], "Pour Base"]);
+    assert.deepEqual(await get("stations/none.pst"), { status: 404, json: { error: "stations/none.pst not found" } });
+    assert.deepEqual(await get("stations/bad.pst"), { status: 422, json: { error: "it isn't a station package (not a zip)" } });
+  } finally { server.close(); }
+});
