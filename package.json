@@ -20,7 +20,7 @@
     "dev": "node scripts/build.ts --watch",
     "start": "node server/main.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.ts"
+    "test": "scripts/sandbox.sh -- node --test test/*.test.ts"
   },
   "devDependencies": {
     "@codemirror/commands": "^6.11.2",
