@@ -46,6 +46,8 @@ const NAME: Record<Lang, string> = { julia: "Julia", python: "Python" };
 const FIGURE = "application/vnd.paperboat.figure+json";
 const FIGURE_SVG = 'let x = ans; showable(MIME"image/svg+xml"(), x) && print(sprint(show, MIME"image/svg+xml"(), x)) end; nothing';
 const INTERRUPT_GRACE_MS = 3000;   // after an interrupt with no reply, the session restarts (docs/runtime.md)
+/** The largest file a run card reads (malachite#91): above it the card says the file is too big to run in a note. */
+export const CARD_MAX = 1_000_000;
 const safe = (id: string) => id.replace(/[^\w-]+/g, "_");
 export class NoSession extends Error {}
 
@@ -164,7 +166,12 @@ export class Sessions {
   cells(rel: string, n: Note): Cell[] {
     return withFiles(n, (t) => {
       const p = this.resolve(t, rel);
-      try { return p ? { path: p, text: this.hub.read(p) } : null; } catch { return null; }
+      try {
+        if (!p) return null;
+        const st = fs.statSync(this.hub.resolve(p)), mtime = Math.round(st.mtimeMs);
+        // a data dump or a generated file isn't read, hashed and sent with the note: its card says so
+        return st.size > CARD_MAX ? { path: p, text: "", mtime, big: st.size } : { path: p, text: this.hub.read(p), mtime };
+      } catch { return null; }
     });
   }
 
@@ -173,6 +180,7 @@ export class Sessions {
     const n = parse(this.hub.read(rel), path.basename(rel, ".md"));
     const cell = this.cells(rel, n).find((c) => c.hash === hash);
     if (!cell) throw new Error("that cell changed or is gone: run it again");
+    if (cell.big) throw new Error(`${cell.file} is too big to run in a note (over ${CARD_MAX / 1e6} MB)`);
     return this.queue(rel, n, cell).run;
   }
 
@@ -181,7 +189,7 @@ export class Sessions {
   runAll(rel: string): Run[] {
     const n = parse(this.hub.read(rel), path.basename(rel, ".md"));
     let after: Promise<Run> | undefined;
-    return this.cells(rel, n).map((cell) => { const q = this.queue(rel, n, cell, after); after = q.done; return q.run; });
+    return this.cells(rel, n).filter((c) => !c.big).map((cell) => { const q = this.queue(rel, n, cell, after); after = q.done; return q.run; });
   }
 
   /** Queues a cell behind its language's queue and `after` (the cell before it in a Run all). */
@@ -231,7 +239,7 @@ export class Sessions {
       run.ms = Date.now() - t0;
       this.running.delete(cell.lang);
       fs.mkdirSync(this.outDir(noteId), { recursive: true });
-      if (cell.file) this.clear(noteId, cell.file);   // a run card keeps its last run only: an older file's is stale
+      if (cell.file) this.keep(noteId, cell.file, run);
       fs.writeFileSync(path.join(this.outDir(noteId), `${hash}.json`), JSON.stringify(run));
       this.hub.log("cell.ran", rel, { lang: cell.lang, hash, ok: run.state === "done", ms: run.ms, ...(cell.file && { file: cell.file }) });
       send();
@@ -247,6 +255,15 @@ export class Sessions {
     try { await s.rt.request("eval", { code: FIGURE_SVG, cell: "malachite: the figure as a picture" }, (n) => { if (n.type === "stream" && n.name === "stdout") svg += n.text; }); }
     catch { return data; }   // the text stands in
     return svg.trimStart().startsWith("<") ? { ...data, "image/svg+xml": svg } : data;
+  }
+
+  /** Before a run card's run is saved: a run that worked is its only one (an older file's is the page's stale); one that
+   *  failed or was stopped keeps the last good run beside it, as `<its hash>.good.json` (the page shows it under the error). */
+  private keep(noteId: string, file: string, run: Run) {
+    const dir = this.outDir(noteId), mine = Object.entries(this.outputs(noteId)).filter(([, r]) => r.file === file && r.state !== "running" && r.state !== "queued");
+    const good = run.state === "done" ? undefined : mine.filter(([, r]) => r.state === "done").sort(([, a], [, b]) => (b.ran ?? "").localeCompare(a.ran ?? ""))[0];
+    for (const [key] of mine) fs.rmSync(path.join(dir, `${key}.json`), { force: true });
+    if (good) fs.writeFileSync(path.join(dir, `${good[1].hash}.good.json`), JSON.stringify(good[1]));
   }
 
   /** Clears a note's saved outputs of the run card for `file` (every text of it): the card is never run again. */

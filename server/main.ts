@@ -292,6 +292,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         case "POST /api/run": return send(res, 200, sessions.run(String(body.path), String(body.hash)));
         case "POST /api/clear": {   // a run card's Clear output; an example's is in its state folder, as its runs are
           const p = String(body.path), n = parse(hub.read(p), path.basename(p, ".md"));
+          if (n.props.sealed) throw new HubError(`${p} is sealed: its cards keep their outputs`, 409);
           sessions.clear(typeof n.props.id === "string" ? n.props.id : p, String(body.file));
           return send(res, 200, {});
         }

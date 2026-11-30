@@ -21,7 +21,9 @@ const write = (root: string, files: Record<string, string>) => {
   for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), text); }
 };
 const FILES = {
-  "a.md": "# Step\n\nThe model and the fit, as run cards:\n\n![[models/step.jl]]\n\n![[fit.py]]\n",
+  "a.md": "# Step\n\nThe model and the fit, as run cards:\n\n![[models/step.jl]]\n\n![[fit.py]]\n\n![[dump.py]]\n",
+  "dump.py": "x".repeat(1_000_001),   // over a card's limit
+  "sealed.md": "---\nid: n_sealed\nsealed: 2026-11-29T10:00:00Z\n---\n# Sealed\n\n![[fit.py]]\n",
   "models/step.jl": "step_one\n",
   "fit.py": "fit_one\n",
 };
@@ -84,10 +86,16 @@ test("run cards: never run, Run and Ctrl Enter, cached, stale, Run all, Clear, s
     await card(one, "models/step.jl").locator(".cm-content").getByText("step_one").waitFor();
     await shoot(one, "fresh");
 
-    // the file changes: stale, the last output kept, dimmed
+    // a file over the limit: never read, its card says so, no Run
+    await card(one, "dump.py").getByText("Too big to run in a note").waitFor();
+    assert.equal(await card(one, "dump.py").getByRole("button", { name: /^Run/ }).count(), 0);
+
+    // the file changes: stale, the banner says when with Rerun, the last output kept, dimmed
     fs.writeFileSync(path.join(hub, "models/step.jl"), "step_two\n");
-    await pill(one, "models/step.jl").getByText("stale").waitFor();
+    await pill(one, "models/step.jl").getByText("stale · file changed").waitFor();
+    assert.match(await card(one, "models/step.jl").getByRole("status").innerText(), /step\.jl changed at \d\d:\d\d, after this ran\. The output below is from \d\d:\d\d\.\s*\w{7} → \w{7}[\s\S]*Rerun/);
     assert.ok(await card(one, "models/step.jl").locator(".out.prev").getByText("step_one").isVisible());
+    assert.equal(await card(one, "models/step.jl").locator(".chd").getByRole("button", { name: /^Rerun/ }).count(), 1, "the head's key is Rerun");
     await shoot(one, "stale");
 
     // Note › Run all cells runs the cards, in the note's order
@@ -99,7 +107,18 @@ test("run cards: never run, Run and Ctrl Enter, cached, stale, Run all, Clear, s
     await waitFor(() => evals.length === 2);
     assert.deepEqual(evals, ["step_two\n", "fit_one\n"]);
 
-    // the menu: Clear output makes it never run; Copy path, Rerun, Open are there
+    // a run that fails: failed, the runtime's error, and the last good result kept below it, dimmed
+    const hash = await card(one, "fit.py").locator(".rsrc .row-end").innerText();
+    fs.writeFileSync(path.join(hub, "fit.py"), "fail");
+    await one.waitForFunction((h) => document.querySelector('[aria-label="Run card fit.py"] .rsrc .row-end')?.textContent !== h, hash);   // the new text, read again
+    await card(one, "fit.py").getByRole("status").getByRole("button", { name: /^Rerun/ }).click();
+    await pill(one, "fit.py").getByText(/^failed · \d\d:\d\d$/).waitFor();
+    await card(one, "fit.py").locator(".out pre.err").getByText(/ValueError: no/).waitFor();
+    await card(one, "fit.py").getByText(/^the last good result \(\d\d:\d\d, \w{7}\) is kept: Clear output forgets it$/).waitFor();
+    assert.ok(await card(one, "fit.py").locator(".out.prev").getByText("fit_one").isVisible());
+    await shoot(one, "error");
+
+    // the menu: Clear output forgets every run, the good one too; Copy path, Rerun, Open are there
     await card(one, "fit.py").getByRole("button", { name: "fit.py actions" }).click();
     for (const name of [/^Open/, /^Copy path/, /^Rerun/]) await one.getByRole("menuitem", { name }).waitFor();
     if (shots) await one.screenshot({ path: path.join(shots, "runcards-menu.png") });
@@ -107,14 +126,9 @@ test("run cards: never run, Run and Ctrl Enter, cached, stale, Run all, Clear, s
     await pill(one, "fit.py").getByText("not run").waitFor();
     assert.equal(await card(one, "fit.py").locator(".out").count(), 0);
 
-    // a run that fails: error, with the runtime's error below
-    const hash = await card(one, "fit.py").locator(".rsrc .row-end").innerText();
-    fs.writeFileSync(path.join(hub, "fit.py"), "fail");
-    await one.waitForFunction((h) => document.querySelector('[aria-label="Run card fit.py"] .rsrc .row-end')?.textContent !== h, hash);   // the new text, read again
-    await card(one, "fit.py").getByRole("button", { name: /^Run/ }).first().click();
-    await pill(one, "fit.py").getByText("error").waitFor();
-    await card(one, "fit.py").locator(".out pre.err").getByText(/ValueError: no/).waitFor();
-    await shoot(one, "error");
+    // the server keeps a sealed note's outputs, whatever asks
+    const sealed = await fetch(`${url}api/clear`, { method: "POST", headers: { "content-type": "application/json", origin: url.slice(0, -1) }, body: JSON.stringify({ path: "sealed.md", file: "fit.py" }) });
+    assert.equal(sealed.status, 409);
 
     // Live draws them too; Open opens the file in a tab
     await one.getByRole("radio", { name: "Live" }).click();

@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { Control } from "../server/control.ts";
 import { parse } from "../server/note.ts";
 import { INSTANTIATE, missing, recorded, slug } from "../server/packages.ts";
-import { Sessions, type Run } from "../server/sessions.ts";
+import { CARD_MAX, Sessions, type Run } from "../server/sessions.ts";
 import { Hub } from "../server/hub.ts";
 import { fakeDaemon, fakeRuntime } from "./fakes.ts";
 
@@ -232,7 +232,35 @@ test("a run card runs its file's text in its folder, is in Run all, keeps its la
     const again = r.s.run(r.p, card2.hash);
     await until(() => settled(again));
     assert.deepEqual(Object.keys(r.s.outputs(id)).sort(), [cell.hash, card2.hash].sort(), "one run per card: the stale one goes");
+    // a run that fails keeps the last good one beside it (the page shows it under the error); the next good run is the only one
+    fs.writeFileSync(path.join(r.hub.root, "models", "fit.py"), "fail");
+    const bad = r.s.cells(r.p, n)[1], failed = r.s.run(r.p, bad.hash);
+    await until(() => settled(failed));
+    assert.equal(failed.state, "failed");
+    const kept = r.s.outputs(id);
+    assert.deepEqual(Object.keys(kept).sort(), [cell.hash, bad.hash, `${card2.hash}.good`].sort());
+    assert.equal(kept[`${card2.hash}.good`].state, "done");
+    assert.deepEqual(kept[`${card2.hash}.good`].outputs, [{ type: "stream", name: "stdout", text: "two\n" }]);
+    fs.writeFileSync(path.join(r.hub.root, "models", "fit.py"), "two");
+    const back = r.s.run(r.p, card2.hash);
+    await until(() => settled(back));
+    assert.deepEqual(Object.keys(r.s.outputs(id)).sort(), [cell.hash, card2.hash].sort());
     r.s.clear(id, "models/fit.py");
     assert.deepEqual(Object.keys(r.s.outputs(id)), [cell.hash], "Clear takes the card's runs only");
+  } finally { r.close(); }
+});
+
+test("a run card's file over the limit is never read: its card says so, Run refuses it, Run all leaves it out", async () => {
+  const r = rig([["python", "a"]]);
+  try {
+    fs.writeFileSync(path.join(r.hub.root, "dump.py"), "x".repeat(CARD_MAX + 1));
+    r.hub.write(r.p, r.hub.read(r.p) + "\n![[dump.py]]\n");
+    const card = r.s.cells(r.p, parse(r.hub.read(r.p)))[1];
+    assert.equal(card.big, CARD_MAX + 1);
+    assert.equal(card.code, "");
+    assert.throws(() => r.s.run(r.p, card.hash), /too big to run in a note/);
+    const runs = r.s.runAll(r.p);
+    await until(() => runs.every(settled));
+    assert.deepEqual(r.evals, ["a"]);
   } finally { r.close(); }
 });

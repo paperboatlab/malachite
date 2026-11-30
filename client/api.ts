@@ -11,8 +11,9 @@ export type Output =
   | { type: "error"; error: { type?: string; message: string; traceback?: string } };
 export type Lang = "julia" | "python";
 export type Run = { note: string; hash: string; lang: Lang; file?: string; state: "queued" | "running" | "done" | "failed" | "skipped"; ran?: string; ms?: number; outputs: Output[]; runtime?: { name: string; version: string; backend: string } };
-/** `file`: a run card, a `.jl` or `.py` file the note embeds (server/note.ts withFiles). */
-export type Cell = { lang: Lang; code: string; hash: string; line: number; file?: string };
+/** `file`: a run card, a `.jl` or `.py` file the note embeds (server/note.ts withFiles); `mtime` when it changed, `big`
+ *  its size when it is too big to run in a note. */
+export type Cell = { lang: Lang; code: string; hash: string; line: number; file?: string; mtime?: number; big?: number };
 export type NoteData = { path: string; text: string; props: Props; body: string; title: string; cells: Cell[]; sealed: boolean; intact?: boolean; outputs: Record<string, Run> };
 export type LogEvent = { time: string; actor: string; action: string; target?: string; details?: Record<string, unknown> } | { damaged: string };
 export type Links = { links: { link: string; path: string | null }[]; backlinks: { path: string; title: string; context: string }[]; history: LogEvent[] };

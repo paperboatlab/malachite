@@ -8,8 +8,9 @@ import { join, split, type Props } from "./frontmatter.ts";
 export { join, split, type Props };
 
 export type Lang = "julia" | "python";
-/** `file`: a run card, a `.jl` or `.py` file the note embeds (`![[models/step.jl]]`, malachite#91): its code is the file's. */
-export type Cell = { lang: Lang; code: string; hash: string; line: number; file?: string };
+/** `file`: a run card, a `.jl` or `.py` file the note embeds (`![[models/step.jl]]`, malachite#91): its code is the file's,
+ *  `mtime` when the file last changed; `big`: its size, when it is too big to run in a note (no code then). */
+export type Cell = { lang: Lang; code: string; hash: string; line: number; file?: string; mtime?: number; big?: number };
 /** `embeds`: the `.jl` and `.py` files the note embeds, as written, with their line (its run cards). */
 export type Note = { props: Props; body: string; title: string; tags: string[]; links: string[]; cells: Cell[]; embeds: { target: string; line: number }[] };
 
@@ -54,11 +55,11 @@ export function parse(text: string, name = ""): Note {
 /** The note's cells and run cards in the note's order: each embed `read` finds (its hub path and text) is a
  *  cell of the file's language whose code is the file's; one it doesn't find (not written yet) is none, and a
  *  file embedded twice is one card. */
-export function withFiles(n: Note, read: (target: string) => { path: string; text: string } | null): Cell[] {
+export function withFiles(n: Note, read: (target: string) => { path: string; text: string; mtime?: number; big?: number } | null): Cell[] {
   const seen = new Set<string>();   // a file embedded twice runs once
   const cards = n.embeds.flatMap(({ target, line }): Cell[] => {
     const f = read(target), lang = f && fileLang(f.path);
-    return f && lang && !seen.has(f.path) && seen.add(f.path) ? [{ lang, code: f.text, hash: cellHash(lang, f.text, f.path), line, file: f.path }] : [];
+    return f && lang && !seen.has(f.path) && seen.add(f.path) ? [{ lang, code: f.text, hash: cellHash(lang, f.text, f.path), line, file: f.path, ...(f.mtime !== undefined && { mtime: f.mtime }), ...(f.big !== undefined && { big: f.big }) }] : [];
   });
   return [...n.cells, ...cards].sort((a, b) => a.line - b.line);
 }
