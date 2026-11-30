@@ -221,7 +221,9 @@ test("in the page: New file lets you pick a type, Malachite's or an installed ap
   const browser = await chromium.launch({ executablePath: chrome });
   try {
     const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
+    const apps = page.waitForResponse((r) => r.url().endsWith("/api/apps"));  // New file offers what it says
     await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await apps;
     await page.getByRole("treeitem", { name: /^a\.md/ }).waitFor();
     const make = async (name: string, type: string) => {
       await page.getByRole("button", { name: "New file (Ctrl N)" }).click();
