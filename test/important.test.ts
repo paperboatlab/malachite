@@ -30,12 +30,12 @@ test("my-hub: the settings, the Julia environment, the view and the goldens are 
   const { minor, important } = split("hubs/my-hub");
   assert.deepEqual(minor, [
     ".malachite/hub.toml", "Manifest.toml", "Project.toml", "example.toml",
-    // the goldens example.toml names; the harness's own script (golden/simulate.mos) is not minor
-    "golden/cooling.json", "golden/index.json", "golden/survey.json", "golden/tone-filter.json", "golden/tone.json", "golden/watering.json",
+    // the goldens example.toml names; the harness's own scripts (golden/simulate.mos, golden/plot.jl) are not minor
+    "golden/cooling.json", "golden/index.json", "golden/plot.json", "golden/survey.json", "golden/tone-filter.json", "golden/tone.json", "golden/watering.json",
     "views/todo.toml",
   ]);
   for (const f of ["start-here.md", "todo.md", "README.md", "uni/numerics-hw4/cooling.jl", "uni/stats-hw2/survey.csv", "pedal/ToneFilter.mo",
-    "pedal/tone.psf", "pedal/diagrams/pedal-1.diagram.svg", "balcony/watering.psf", "golden/simulate.mos"]) assert.ok(important.includes(f), `${f} is important`);
+    "pedal/tone.psf", "pedal/diagrams/pedal-1.diagram.svg", "balcony/watering.psf", "golden/simulate.mos", "golden/plot.jl"]) assert.ok(important.includes(f), `${f} is important`);
 });
 
 test("tank-lab: its goldens (index.json, cells.json) and its view are minor; the notes, scripts, media and runs are not", { skip }, () => {
