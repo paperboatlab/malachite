@@ -55,6 +55,14 @@ test("a descriptor's TOML: tables, inline tables over lines, comments, numbers, 
   assert.throws(() => parseToml('a = "x\nb = 1'), /doesn't end/);
 });
 
+test("a package is anyone's file: a key that would reach every object's prototype is refused, nothing polluted", () => {
+  for (const text of ['[__proto__]\npolluted = "yes"\n', 'constructor.prototype.p2 = 1\n', 'a = { __proto__ = { p3 = 1 } }\n', '[[x.prototype]]\np4 = 1\n', '"__proto__" = { p5 = 1 }\n']) {
+    assert.throws(() => parseToml(text), /a key named (__proto__|constructor|prototype)/, text);
+  }
+  const plain = {} as Record<string, unknown>;
+  assert.deepEqual([plain.polluted, plain.p2, plain.p3, plain.p4, plain.p5], [undefined, undefined, undefined, undefined, undefined]);
+});
+
 test("a .pst read: its package, objects, toolkits and starter flow; what isn't one says why", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mlc-pst-")), f = path.join(dir, "bar.pst");
   fs.writeFileSync(f, zip({ "PACKAGE.json": JSON.stringify({ format: 0, name: "barista", version: "0.2.0", language: "python" }), "descriptor.toml": DESCRIPTOR, "domain/big.py": "x".repeat(5000) }));
@@ -66,6 +74,11 @@ test("a .pst read: its package, objects, toolkits and starter flow; what isn't o
   assert.throws(() => stationInfo(f), /isn't a station package \(not a zip\)/);
   fs.writeFileSync(f, zip({ "station.toml": "" }));
   assert.throws(() => stationInfo(f), /no PACKAGE\.json/);
+  fs.writeFileSync(f, zip({ "PACKAGE.json": JSON.stringify({ name: "x" }), "descriptor.toml": '[__proto__]\npolluted = "yes"\n' }));
+  assert.throws(() => stationInfo(f), /a key named __proto__/);
+  assert.equal(({} as Record<string, unknown>).polluted, undefined);
+  fs.writeFileSync(f, ""); fs.truncateSync(f, 65 << 20);   // sparse: a package too big to read whole
+  assert.throws(() => stationInfo(f), /it is 68 MB; Malachite reads station packages up to 64 MB/);
   fs.writeFileSync(f, zip({ "PACKAGE.json": JSON.stringify({ name: "x" }) }));
   assert.deepEqual(stationInfo(f), { name: "x", version: undefined, language: undefined, objects: [], toolkits: [] });   // no descriptor: no starter flow
   assert.equal(flowStation(JSON.stringify({ paperboat: 1, station: { name: "barista" } })), "barista");
@@ -90,5 +103,9 @@ test("GET /api/station: what the package holds and the hub's flows on it; 404 an
     assert.deepEqual([ok.json.name, ok.json.flows, ok.json.graph.groups[0].label], ["barista", ["flows/a.psf"], "Pour Base"]);
     assert.deepEqual(await get("stations/none.pst"), { status: 404, json: { error: "stations/none.pst not found" } });
     assert.deepEqual(await get("stations/bad.pst"), { status: 422, json: { error: "it isn't a station package (not a zip)" } });
+    // a malicious descriptor: refused with a reason, and the server's objects untouched
+    fs.writeFileSync(path.join(hub, "stations/evil.pst"), zip({ "PACKAGE.json": JSON.stringify({ name: "evil" }), "descriptor.toml": 'constructor.prototype.sealed = true\n[__proto__]\npolluted = "yes"\n' }));
+    assert.deepEqual(await get("stations/evil.pst"), { status: 422, json: { error: "descriptor.toml, line 1: a key named constructor" } });
+    assert.deepEqual([({} as Record<string, unknown>).sealed, ({} as Record<string, unknown>).polluted], [undefined, undefined]);
   } finally { server.close(); }
 });

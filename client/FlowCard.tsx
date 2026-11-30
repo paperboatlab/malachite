@@ -17,22 +17,30 @@ export type FlowActs = {
   open: (p: string) => void;
 };
 
+const FLOW_MAX = 1 << 20;
 const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const num = (v: unknown) => (typeof v === "number" ? String(+v.toFixed(4)) : JSON.stringify(v));
 type Loaded = { kind: "psf"; file: FlowFile } | { kind: "pst"; station: Station; problem: string | null } | { kind: "error"; why: string };
 
 /** The card for `path` (a .psf or .pst), or for its part `part`; `version` reloads it when the file changes. */
-export function FlowCard({ path, part, version, example, acts }: { path: string; part?: string; version?: number; example: boolean; acts: FlowActs }) {
+export function FlowCard({ path, part, version, size, example, acts }: { path: string; part?: string; version?: number; size?: number; example: boolean; acts: FlowActs }) {
   const [got, setGot] = useState<Loaded | null>(null);
   const pst = path.toLowerCase().endsWith(".pst");
   useEffect(() => {
     let live = true;
     const load: Promise<Loaded> = pst
       ? api.station(path).then((station) => ({ kind: "pst" as const, station, problem: station.graph === undefined ? null : graphProblem(station.graph) }))
-      : fetch(api.raw(path, version)).then(async (r) => { if (!r.ok) throw new Error(`it can't be read (${r.status})`); return { kind: "psf" as const, file: parseFlow(await r.text()) }; });
+      // as a run card: a flow file over 1 MB is named, never fetched or parsed (the size is the file listing's)
+      : size !== undefined && size > FLOW_MAX ? Promise.reject(new Error(`it is ${(size / 1e6).toFixed(1)} MB; a note draws flow files up to 1 MB`))
+      : fetch(api.raw(path, version)).then(async (r) => {
+        if (!r.ok) throw new Error(`it can't be read (${r.status})`);
+        const text = await r.text();
+        if (text.length > FLOW_MAX) throw new Error(`it is ${(text.length / 1e6).toFixed(1)} MB; a note draws flow files up to 1 MB`);
+        return { kind: "psf" as const, file: parseFlow(text) };
+      });
     load.then((x) => live && setGot(x), (e: Error) => live && setGot({ kind: "error", why: e.message }));
     return () => { live = false; };
-  }, [path, pst, version]);
+  }, [path, pst, version, size]);
 
   const graph: FlowFileGraph | undefined = got?.kind === "psf" ? got.file.flow : got?.kind === "pst" && !got.problem ? got.station.graph as FlowFileGraph | undefined : undefined;
   const found = part && graph ? findPart(graph, part) : part ? null : undefined;

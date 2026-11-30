@@ -562,7 +562,7 @@ export function App() {
   /** A .psf or .pst a note embeds, drawn read-only (FlowCard); Open in Simplicial when it is installed. */
   const flowFor = (p: string, part?: string) => {
     const app = apps.find((a) => a.label === OWNER[typeOf(p)]);
-    return <FlowCard path={p} part={part} version={items.find((i) => i.path === p)?.mtime} example={ro}
+    return <FlowCard path={p} part={part} version={items.find((i) => i.path === p)?.mtime} size={items.find((i) => i.path === p)?.size} example={ro}
       acts={{ app, onApp: (copy) => { if (app) openApp(app.name, p, copy); }, open: (x) => open(x) }} />;
   };
   /** An embed as Live found it: a wikilink's target resolved, a Markdown path from the note's folder. */

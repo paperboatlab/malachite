@@ -5,6 +5,9 @@ import fs from "node:fs";
 import zlib from "node:zlib";
 
 const MAX = 4 << 20;   // a member read whole: PACKAGE.json and descriptor.toml are a few kB
+// shortcut: the package is read whole to find its two members; a bigger one is refused rather than read. Read the
+// zip's directory and the members through a file handle if packages this big turn up in hubs
+const PACKAGE_MAX = 64 << 20;
 
 /** The named members of a zip, as text (stored or deflated); one that isn't there is absent. Throws on what isn't a zip. */
 export function unzip(buf: Buffer, names: string[]): Record<string, string> {
@@ -28,6 +31,7 @@ export function unzip(buf: Buffer, names: string[]): Record<string, string> {
 }
 
 type Value = string | number | boolean | Value[] | { [k: string]: Value };
+const UNSAFE = new Set(["__proto__", "constructor", "prototype"]);
 type Table = { [k: string]: Value };
 
 /** TOML as a station descriptor writes it: tables, dotted keys, strings, numbers, booleans, arrays and inline tables
@@ -49,6 +53,8 @@ export function parseToml(text: string): Table {
       space(false);
       if (text[i] === '"' || text[i] === "'") parts.push(str());
       else { const m = /^[\w-]+/.exec(text.slice(i)); if (!m) fail("a key"); parts.push(m![0]); i += m![0].length; }
+      // a package is anyone's file: a key that names an object's own machinery would write into every object here
+      if (UNSAFE.has(parts[parts.length - 1])) fail(`a key named ${parts[parts.length - 1]}`);
       space(false);
       if (text[i] !== ".") return parts;
       i++;
@@ -134,6 +140,8 @@ export type StationInfo = {
 
 /** What a .pst holds, or an error that says why it can't be read. */
 export function stationInfo(abs: string): StationInfo {
+  const size = fs.statSync(abs).size;
+  if (size > PACKAGE_MAX) throw new Error(`it is ${(size / 1e6).toFixed(0)} MB; Malachite reads station packages up to ${PACKAGE_MAX >> 20} MB`);
   const m = unzip(fs.readFileSync(abs), ["PACKAGE.json", "station.toml", "descriptor.toml"]);
   if (!m["PACKAGE.json"]) throw new Error("it isn't a station package (no PACKAGE.json)");
   let pkg: { name?: unknown; version?: unknown; language?: unknown };

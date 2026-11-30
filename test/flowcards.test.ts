@@ -44,9 +44,10 @@ const MIX = {
 };
 const DESCRIPTOR = `domain = "barista"\nimport = ["base", "step"]\n[station]\nobjects = [{ id = "bar", type = "barista" }]\n[graph]\nnodes = [\n  { id = "start-1", type = "start", pos = [0, 0] },\n  { id = "pour-1", type = "dispense", pos = [200, 0] },\n]\nedges = [{ from = ["start-1", "next"], to = ["pour-1", "in"] }]\n`;
 const FILES = {
-  "a.md": "# Bar\n\nThe mixer is [[flows/mix.psf#Shake & Chill]].\n\n![[flows/mix.psf]]\n\n![[flows/mix.psf#shake & chill]]\n\n![[flows/mix.psf#Nope]]\n\n![[flows/broken.psf]]\n\n![[stations/bar.pst]]\n",
+  "a.md": "# Bar\n\nThe mixer is [[flows/mix.psf#Shake & Chill]].\n\n![[flows/mix.psf]]\n\n![[flows/mix.psf#shake & chill]]\n\n![[flows/mix.psf#Nope]]\n\n![[flows/broken.psf]]\n\n![[stations/bar.pst]]\n\n![the big one](flows/big.psf)\n",
   "flows/mix.psf": JSON.stringify(MIX, null, 2),
   "flows/broken.psf": JSON.stringify({ paperboat: 1, station: { name: "barista" }, flow: { nodes: [{ id: "a", type: "t" }, { id: "b" }], edges: [] } }),
+  "flows/big.psf": JSON.stringify({ ...MIX, pad: "x".repeat(1_100_000) }),
   "stations/bar.pst": zip({ "PACKAGE.json": JSON.stringify({ format: 0, name: "barista", version: "0.2.0", language: "python" }), "descriptor.toml": DESCRIPTOR }),
 };
 
@@ -67,8 +68,10 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
   const browser = await chromium.launch({ executablePath: chrome });
   try {
     const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+    const raws: string[] = [];   // every file the pages fetched
     const open = async (): Promise<Page> => {
       const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
+      page.on("request", (r) => { if (r.url().includes("/api/raw")) raws.push(decodeURIComponent(r.url())); });
       await page.goto(url);
       await page.getByRole("treeitem", { name: /^a\.md/ }).click();
       await page.getByRole("radio", { name: "Read" }).click();
@@ -116,6 +119,10 @@ test("flow cards: a .psf, a part, a missing part, a damaged file, a .pst; the li
     assert.match(await pst.innerText(), /station[\s\S]*barista 0\.2\.0 python[\s\S]*Objects bar barista[\s\S]*Toolkits base, step[\s\S]*its starter flow/);
     assert.deepEqual(await blocks(one, "stations/bar.pst"), ["pour-1: dispense", "start-1: start"]);
     await shoot(one, "stations/bar.pst", "station");
+
+    // ![](x.psf) draws a card as ![[x.psf]] does; one over 1 MB says so and is never fetched
+    assert.match(await card(one, "flows/big.psf").innerText(), /can't read[\s\S]*it is 1\.1 MB; a note draws flow files up to 1 MB/);
+    assert.equal(raws.filter((u) => u.includes("big.psf")).length, 0, "the big flow file isn't fetched");
 
     // a link stays a link and names its part
     assert.equal(await one.locator("article.doc a.wl").first().innerText(), "flows/mix.psf › Shake & Chill");
