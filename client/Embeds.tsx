@@ -14,16 +14,23 @@ export type EmbedActs = { app?: { name: string; label: string }; onApp: (copy: b
 
 const MAX = 1 << 20;   // as a run card: a bigger file is named, not read into the note
 
-/** A file's text, read again when `version` changes; null while it loads, an Error when it can't be read. */
-function useText(path: string, version?: number): string | Error | null {
+/** A file's text, read again when `version` changes; null while it loads (or when the file listing's `size` is over
+ *  the limit: never fetched), an Error when it can't be read or is bigger than it said. */
+function useText(path: string, version?: number, size?: number): string | Error | null {
   const [text, setText] = useState<string | Error | null>(null);
+  const big = size !== undefined && size > MAX;
   useEffect(() => {
+    if (big) return;
     let live = true;
-    fetch(api.raw(path, version)).then(async (r) => { if (!r.ok) throw new Error(`it can't be read (${r.status})`); return r.text(); })
-      .then((t) => live && setText(t), (e: Error) => live && setText(e));
+    fetch(api.raw(path, version)).then(async (r) => {
+      if (!r.ok) throw new Error(`it can't be read (${r.status})`);
+      const t = await r.text();
+      if (t.length > MAX) throw new Error(`it is ${(t.length / 1e6).toFixed(1)} MB; an embed reads files up to 1 MB`);
+      return t;
+    }).then((t) => live && setText(t), (e: Error) => live && setText(e));
     return () => { live = false; };
-  }, [path, version]);
-  return text;
+  }, [path, version, big]);
+  return big ? null : text;
 }
 
 /** The card every embed sits in: the file (opens it), what it is, the app's Open, and the body. */
@@ -99,7 +106,7 @@ export function CsvPlot({ text }: { text: string }) {
 
 /** A CSV in a note: its plot when its columns are numbers, else its first rows. */
 export function CsvEmbed({ path, version, size, example, acts }: { path: string; version?: number; size?: number; example: boolean; acts: EmbedActs }) {
-  const text = useText(path, version), big = tooBig(path, size);
+  const big = tooBig(path, size), text = useText(path, version, size);
   const t = typeof text === "string" ? csvRows(text) : null;
   const tag = t ? `${t.count} ${t.count === 1 ? "row" : "rows"} · ${t.head.length} columns` : "table";
   return (
@@ -120,7 +127,7 @@ function Plotted({ text, rows }: { text: string; rows: ReturnType<typeof csvRows
 
 /** A Modelica file in a note: the class it declares, its description, the classes inside; Articula opens and draws it. */
 export function ModelicaEmbed({ path, version, size, example, acts }: { path: string; version?: number; size?: number; example: boolean; acts: EmbedActs }) {
-  const text = useText(path, version), big = tooBig(path, size), m = typeof text === "string" ? modelica(text) : null;
+  const big = tooBig(path, size), text = useText(path, version, size), m = typeof text === "string" ? modelica(text) : null;
   return (
     <Frame path={path} tag={m ? m.kind : "Modelica"} example={example} acts={acts} bad={!!big || text instanceof Error || (typeof text === "string" && !m)}>
       {big ?? (text === null ? <div className="fwait">Reading {path}…</div>

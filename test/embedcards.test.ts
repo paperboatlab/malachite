@@ -15,11 +15,13 @@ const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
 const skip = process.platform !== "linux" ? "Linux only" : !built ? "no dist/ (npm run build)" : !chrome && "no Chrome (set CHROME)";
 
 const FILES: Record<string, string> = {
-  "a.md": "# Report\n\nSee [[e1#Result]] and [[runs/run.csv]].\n\n![[e1#result]]\n\n![[e1]]\n\n![[e1#Nope]]\n\n![[runs/run.csv]]\n\n![[runs/names.csv]]\n\n![[model/Rig.mo]]\n",
+  "a.md": "# Report\n\nSee [[e1#Result]] and [[runs/run.csv]].\n\n![[e1#result]]\n\n![[e1]]\n\n![[e1#Nope]]\n\n![[runs/run.csv]]\n\n![names](runs/names.csv)\n\n![[model/Rig.mo]]\n\n![[runs/big.csv]]\n\n![[model/Big.mo]]\n",
   "e1.md": "---\nid: n_e1\n---\n# E1 on the rig\n\nThe baseline.\n\n## Result\n\nIt **held**, see [[a]].\n\n![[fit.py]]\n\n## Next\n\nE2.\n",
   "fit.py": "print(1)\n",
   "runs/run.csv": "t,theta,alpha\n0,0,0\n0.1,1.5,0.2\n0.2,2.8,0.1\n0.3,3.2,-0.1\n",
   "runs/names.csv": "name,role\nada,bench\nbo,model\n",
+  "runs/big.csv": "t,x\n" + "0.1,2.5\n".repeat(150_000),
+  "model/Big.mo": 'model Big\n' + "  Real x;\n".repeat(120_000) + "end Big;\n",
   "model/Rig.mo": 'within Furuta;\nmodel Rig "The rig as the lab has it"\n  model Arm end Arm;\nend Rig;\n',
 };
 
@@ -35,6 +37,8 @@ test("embeds: a note's section, a note, a heading it hasn't, a CSV's plot and ro
   const browser = await chromium.launch({ executablePath: chrome });
   try {
     const page: Page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
+    const raws: string[] = [];   // every file the page fetched
+    page.on("request", (r) => { if (r.url().includes("/api/raw")) raws.push(decodeURIComponent(r.url())); });
     await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
     await page.getByRole("treeitem", { name: /^a\.md/ }).click();
     await page.getByRole("radio", { name: "Read" }).click();
@@ -70,6 +74,10 @@ test("embeds: a note's section, a note, a heading it hasn't, a CSV's plot and ro
     assert.match(await card("runs/run.csv").locator(".chd").innerText(), /4 rows · 3 columns/);
     await shoot("runs/run.csv", "csv");
     assert.deepEqual(await card("runs/names.csv").locator("td").allInnerTexts(), ["ada", "bench", "bo", "model"]);
+
+    // over 1 MB: named, never fetched or read
+    for (const f of ["runs/big.csv", "model/Big.mo"]) assert.match(await card(f).innerText(), new RegExp(`${f.replace(".", "\\.")} is 1\\.\\d MB; an embed reads files up to 1 MB`));
+    assert.deepEqual(raws.filter((u) => /big\.csv|Big\.mo/.test(u)), [], "the big files aren't fetched");
 
     // a Modelica class: its name in its package, its description, the classes inside, Open in Articula
     const mo = card("model/Rig.mo");
