@@ -10,6 +10,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { chromium, type Page } from "playwright-core";
 import { createPath, decoded, missingIn } from "../client/create.ts";
+import { fromSvg, toSvg } from "../client/diagram.ts";
 import { Control } from "../server/control.ts";
 import { Hub } from "../server/hub.ts";
 import { serve } from "../server/main.ts";
@@ -28,7 +29,8 @@ test("a starter per kind of our apps' files, and none for any other", () => {
   assert.equal(starter("Plant.mo"), "model Plant\nend Plant;\n");
   assert.equal(starter("data/run.csv"), "time,value\n");
   assert.deepEqual(JSON.parse(starter("flows/step.psf")!), { paperboat: 1, station: { name: "" }, flow: { nodes: [], edges: [] } });
-  assert.match(starter("diagrams/loop.diagram.svg")!, /^<svg [\s\S]*<metadata id="malachite-diagram">\n\{"malachite-diagram":1,"shapes":\[\n\],"arrows":\[\n\]\}\n<\/metadata>/);
+  assert.equal(starter("diagrams/loop.diagram.svg"), toSvg({ shapes: [], arrows: [] }), "byte for byte what the diagram editor writes");
+  assert.deepEqual(fromSvg(starter("diagrams/loop.diagram.svg")!), { shapes: [], arrows: [] }, "and it opens as an empty diagram");
   for (const p of ["a.svg", "a.png", "a.toml", "a.xlsx", "a", ".md"]) assert.equal(starter(p), undefined, p);
 });
 

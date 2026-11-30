@@ -1,5 +1,6 @@
 // A linked file that isn't written yet, started from a link (malachite#98): what each of our apps' files starts
 // with. Only these are offered; anything else stays "not written yet". A note's front matter is the hub's (Hub.createFile).
+import { toSvg } from "../client/diagram.ts";
 
 /** The starters' kinds, by the end of a file's name: `.diagram.svg` before any other `.svg`, which isn't one. */
 export const STARTABLE = [".md", ".diagram.svg", ".jl", ".py", ".psf", ".mo", ".csv"] as const;
@@ -21,7 +22,7 @@ export function starter(p: string): string | undefined {
     case ".psf": return `${JSON.stringify({ paperboat: 1, station: { name: "" }, flow: { nodes: [], edges: [] } })}\n`;
     case ".mo": return `model ${ident(p)}\nend ${ident(p)};\n`;
     case ".csv": return "time,value\n";
-    // an empty diagram as the diagram editor (malachite#45) writes one: its metadata holds what it edits
-    case ".diagram.svg": return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 32 32" width="32" height="32">\n<metadata id="malachite-diagram">\n{"malachite-diagram":1,"shapes":[\n],"arrows":[\n]}\n</metadata>\n</svg>\n`;
+    // an empty diagram, written by the diagram editor's own writer (malachite#45): the file it would save
+    case ".diagram.svg": return toSvg({ shapes: [], arrows: [] });
   }
 }
