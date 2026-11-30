@@ -35,7 +35,7 @@ import { renderer } from "./markdown.ts";
 import { TableSize, insertTable, tableGrid } from "./TableGrid.tsx";
 import { tableEdit } from "./tableEdit.tsx";
 import { DiagramEmbed, DiagramFile, DiagramSurface } from "./Diagram.tsx";
-import { backupPath, diagramPath, fromMermaid, isDiagram, linkPath, toSvg, type Diagram } from "./diagram.ts";
+import { backupPath, diagramPath, fromMermaid, isDiagram, linkPath, toSvg, type Diagram } from "../server/diagram.ts";
 import { drawAt, drawPos, lineKeys } from "./lineKeys.ts";
 
 declare const __VERSION__: string, __COMMIT__: string;   // scripts/build.ts

@@ -10,7 +10,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { chromium, type Page } from "playwright-core";
 import { createPath, decoded, missingIn } from "../client/create.ts";
-import { fromSvg, toSvg } from "../client/diagram.ts";
+import { fromSvg, toSvg } from "../server/diagram.ts";
 import { Control } from "../server/control.ts";
 import { Hub } from "../server/hub.ts";
 import { serve } from "../server/main.ts";

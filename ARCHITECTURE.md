@@ -153,7 +153,7 @@ flowchart LR
   example's or a sealed note's table is drawn plainly. Note › Insert table. `client/tableEdit.tsx`: in Edit, the cell under
   the cursor is marked and the same toolbar (`TableBar`) sits over the table; Tab, Shift Tab and Enter move between cells
   and write the table back aligned.
-- **Quick diagrams** (malachite#45): `client/diagram.ts` is a diagram's file, `diagrams/<note>-<n>.diagram.svg` beside
+- **Quick diagrams** (malachite#45): `server/diagram.ts` (pure, so the server's starters write with it and the page draws with it) is a diagram's file, `diagrams/<note>-<n>.diagram.svg` beside
   the note: the SVG is the picture (any viewer draws it; its own `<style>` has a `prefers-color-scheme: dark` block), and
   `<metadata id="malachite-diagram">` holds the shapes and arrows as JSON, one line each, written the same every time;
   also the arrows' routing (one or two right-angle bends), align, distribute, and a Mermaid flowchart converted.

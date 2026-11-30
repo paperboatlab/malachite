@@ -1,6 +1,6 @@
 // A linked file that isn't written yet, started from a link (malachite#98): what each of our apps' files starts
 // with. Only these are offered; anything else stays "not written yet". A note's front matter is the hub's (Hub.createFile).
-import { toSvg } from "../client/diagram.ts";
+import { toSvg } from "./diagram.ts";
 
 /** The starters' kinds, by the end of a file's name: `.diagram.svg` before any other `.svg`, which isn't one. */
 export const STARTABLE = [".md", ".diagram.svg", ".jl", ".py", ".psf", ".mo", ".csv"] as const;
