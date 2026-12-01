@@ -466,9 +466,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const showFiles = () => { setPage("notes"); setTrashOpen(false); setHideL(false); focusFiles(); };
   const [switcher, setSwitcher] = useState<SwitchItem[] | null>(null);
   const openSwitcher = () => { if (ws) void api.sessions().catch(() => []).then((s) => setSwitcher(switchItems(s, recent, ws.root, "malachite"))); };
+  /** What is typed saved first (Switch app…, Back through a morph); a save that didn't go through stays here. */
+  const settle = async () => { if (draft.current) await flush.current(); return !draft.current; };
   const switchTo = async (it: Extract<SwitchItem, { kind: "app" }>) => {
-    if (draft.current) await flush.current();
-    if (draft.current) return;
+    if (!(await settle())) return;
     openElsewhere(it.url, { app: it.app, label: apps.find((a) => a.name === it.app)?.label ?? it.app, file: it.file }, shared.open).catch(fail);
   };
   /** The installed app that opens a file, if another does. */
@@ -870,7 +871,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
 
   return (
     <div className={`win frame${ws ? "" : " start"}`}>
-      <Morph app="malachite" label="Malachite" />
+      <Morph app="malachite" label="Malachite" before={settle} />
       <header className="bar">
         <span className="lk"><AppMark app="malachite" size={26} idle label="Malachite" /><span className="wm">Malachite</span></span>
         <MenuBar commands={commands} menus={MENUS} />
