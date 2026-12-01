@@ -16,7 +16,7 @@ import { NoSession, Sessions } from "./sessions.ts";
 import { flowStation, stationInfo, type StationInfo } from "./station.ts";
 import { History } from "./history.ts";
 import { Hub, HubError, SCHEMA, detach, exampleAbove, launched, type Example, type HubKey } from "./hub.ts";
-import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, infos, placeOf, recent, readConfigFile, remember, settings, tilde, watchSettings, writeConfigFile } from "./hubs.ts";
+import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, infos, placeOf, recent, readConfigFile, remember, settings, tilde, watchSettings } from "./hubs.ts";
 
 export const DEFAULT_PORT = 30474;   // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
@@ -187,12 +187,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           if (!body || typeof body !== "object" || Array.isArray(body)) throw new HubError("a patch: the settings that changed");
           return send(res, 200, await paperboat(["settings", "set", JSON.stringify(body)]));
         }
-        case "GET /api/config": return send(res, 200, readConfigFile());   // malachite.toml: the editor settings (the kit's ConfigStore)
-        case "PUT /api/config": {
-          if (typeof body.text !== "string") throw new HubError("text is the file's text");
-          writeConfigFile(body.text);
-          return send(res, 200, {});
-        }
+        case "GET /api/config": return send(res, 200, readConfigFile());   // malachite.toml: the editor settings and Files' choice as kept before settings.json, read once to move them
         // About: the hub format and Paperboat's version (null: not installed); never starts paperboatd
         case "GET /api/about": return send(res, 200, { format: SCHEMA, paperboat: await paperboatVersion() });
         case "POST /api/launcher": { await paperboat(["launcher", "--page", "runtimes"]); return send(res, 200, {}); }   // Manage runtimes… (paperboat#69)

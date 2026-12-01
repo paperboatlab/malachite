@@ -193,10 +193,3 @@ export function readConfigFile(): { path: string; text: string | null } {
   const f = configFile();
   try { return { path: tilde(f), text: fs.readFileSync(f, "utf8") }; } catch { return { path: tilde(f), text: null }; }
 }
-/** The whole file, written to a temp file and renamed. */
-export function writeConfigFile(text: string) {
-  const f = configFile(), tmp = `${f}.${process.pid}.tmp`;
-  fs.mkdirSync(path.dirname(f), { recursive: true });
-  fs.writeFileSync(tmp, text);
-  fs.renameSync(tmp, f);
-}

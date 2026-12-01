@@ -1,6 +1,7 @@
 // The app server's API (server/main.ts), typed for the page.
 import type { Example } from "@paperboatlab/ui";
-import type { ConfigStore } from "@paperboatlab/ui/editor";
+import { editorFromToml } from "@paperboatlab/ui/editor";
+import { shownIn } from "./filesShown.ts";
 import type { HubPlace as Place } from "@paperboatlab/ui/hub";
 import type { RecentStore, SettingsIO } from "@paperboatlab/ui/workspace";
 import type { RegistryApp } from "./files.tsx";
@@ -57,8 +58,8 @@ export const api = {
   opened: (p: string) => call("POST", "/api/recent", { path: p }),
   clearRecent: () => call("POST", "/api/recent/clear", {}),
   /** malachite.toml, the editor settings file: its path as shown and its text (null while there is none). */
+  /** malachite.toml, where the editor settings and Files' choice were kept before settings.json: read once, to move them. */
   config: () => call<{ path: string; text: string | null }>("GET", "/api/config"),
-  setConfig: (text: string) => call("PUT", "/api/config", { text }),
   hubForget: (id: string) => call("POST", "/api/hubs/remove", { id }),
   /** The registry's apps: the types each opens (apps.toml `opens`) and whether it is installed. */
   apps: () => call<RegistryApp[]>("GET", "/api/apps"),
@@ -126,10 +127,10 @@ export const settingsIO: SettingsIO = {
   get: () => call("GET", "/api/settings"),
   put: (patch) => call("PUT", "/api/settings", patch),
   watch: (on) => listen((e) => { if (e.type === "settings") on(e.settings); }),
+  // malachite.toml's [editor], [themes.*] and [files] show, what the user set there: moved into settings.json once
+  legacy: () => api.config().then((c) => ({ ...editorFromToml(c.text), ...(c.text && /^\s*\[files\]/m.test(c.text) ? { "malachite.files": shownIn(c.text) } : {}) })),
 };
 
-/** malachite.toml as the kit's editor settings read and write it (useEditorSettings). */
-export const config: ConfigStore = { read: () => api.config(), write: (text) => api.setConfig(text).then(() => undefined) };
 
 export function patchItems(items: Item[], updated: Item[], gone: string[]): Item[] {
   const upd = new Map(updated.map((i) => [i.path, i])), out = new Set(gone);

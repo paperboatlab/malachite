@@ -8,7 +8,7 @@ import {
   About, AppMark, AppSettings, GeneralSettings, Dialog, Select, ExampleBanner, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, Segmented, SettingRow, Settings, SettingsSection, ShortcutList, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Command, type CommandMenu, type Credit, type Example, type MenuEntry, type SearchItem, type Theme,
 } from "@paperboatlab/ui";
-import { Editor, EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, languageFor, livePreview, markdown, orderTabs, tabMenu, useEditorSettings, type Session } from "@paperboatlab/ui/editor";
+import { Editor, EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, languageFor, livePreview, markdown, orderTabs, tabMenu, editorOf, editorPatch, type EditorSettings, type Session } from "@paperboatlab/ui/editor";
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import { FileTree, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubSettings, OpenFile, SaveFile, folderOf, type Hub as KitHub } from "@paperboatlab/ui/hub";
@@ -17,7 +17,7 @@ import { redo, undo } from "@codemirror/commands";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { join, patch, split } from "../server/frontmatter.ts";
-import { api, config, listen, settingsIO, patchItems, type Cell, type Entered, type HubConf, type KnownHub, type Place, type Workspace, type Entry, type Item, type Lang, type Links, type LogEvent, type NoteData, type Props, type Run } from "./api.ts";
+import { api, listen, settingsIO, patchItems, type Cell, type Entered, type HubConf, type KnownHub, type Place, type Workspace, type Entry, type Item, type Lang, type Links, type LogEvent, type NoteData, type Props, type Run } from "./api.ts";
 import { fileMenu, type FileActions } from "./fileMenu.ts";
 import { FileGlyph, TEXT, knowApps, mediaOf, ownerOf, typeOf, type RegistryApp } from "./files.tsx";
 import { MediaEmbed } from "./Media.tsx";
@@ -28,7 +28,6 @@ import { Ev, LinksCard, Runtimes } from "./Side.tsx";
 import { HubGraph, hubLinks } from "./Graph.tsx";
 import { ViewsPage } from "./Views.tsx";
 import { TrashList } from "./Trash.tsx";
-import { useFilesShown } from "./filesShown.ts";
 import { NOTE_SIZES, noteSizeKeys } from "./noteSize.ts";
 import { renderer } from "./markdown.ts";
 import { TableSize, insertTable, tableGrid } from "./TableGrid.tsx";
@@ -112,9 +111,10 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // Settings › Editor: the note's editor, its cells and the other files
   // in malachite.toml (the kit's ConfigStore), so every Malachite window has them whatever its port; this browser's
   // copy (malachite.editor) paints the first frame and seeds a first file, which is how an older choice carries over
-  const [editor, setEditor, editorFile] = useEditorSettings(config, "malachite.editor");
+  const editor = useMemo(() => editorOf(shared), [shared]);
+  const setEditor = useCallback((next: EditorSettings) => { for (const [k, v] of Object.entries(editorPatch(next, editor))) set(k, v); }, [editor, set]);
   const look: CodeLook = useMemo(() => ({ settings: editor, appTheme: shown }), [editor, shown]);
-  const [shownFiles, setShownFiles] = useFilesShown(config);   // Important files (the default) or All files
+  const shownFiles = shared["malachite.files"], setShownFiles = (v: "important" | "all") => set("malachite.files", v);   // Important files (the default) or All files
   const allFiles = shownFiles === "all";
   const noteSize = noteSizeKeys(Number(shared["malachite.noteSize"]), (n) => set("malachite.noteSize", n));   // the note text's size (the status bar's − 100 % +, Ctrl = and Ctrl -)
   // a note's text always wraps, at the note text's size
@@ -1007,7 +1007,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
           </SettingsSection>
           <p className="settings-note">Nothing here to change yet: this is how Malachite works today.</p>
         </> },
-        { id: "editor", label: "Editor", icon: "file-code", body: <EditorSettingsPane settings={editor} onSettings={setEditor} lintNote="Julia and Python, by the hub's running session" file={editorFile} /> },
+        { id: "editor", label: "Editor", icon: "file-code", body: <EditorSettingsPane settings={editor} onSettings={setEditor} lintNote="Julia and Python, by the hub's running session" /> },
         { id: "hub", label: "Hub", icon: "folder", body: hub && ro
           ? <SettingsSection title={hub.name}>
             <SettingRow label="An example" hint={`${locked}: its settings are the example's own, and it keeps no versions`}>
