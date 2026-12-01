@@ -153,6 +153,13 @@ export function App() {
   // only (not the whole page); the page hears that there is some (`dirty`), and saves 700 ms after the last key
   const draft = useRef<{ path: string; text: string } | null>(null);
   const [dirty, setDirty] = useState(false);
+  // leaving the page (a reload, a morph, the window closing) asks while something typed isn't saved
+  useEffect(() => {
+    if (!dirty) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", ask);
+    return () => removeEventListener("beforeunload", ask);
+  }, [dirty]);
   const [front, setFrontState] = useState<{ path: string; text: string } | null>(null);   // the front matter as typed: Live's properties
   const frontRef = useRef(front);
   const setFront = (f: { path: string; text: string } | null) => { frontRef.current = f; setFrontState(f); };
@@ -456,10 +463,12 @@ export function App() {
   const runCell = (c: Cell) => { if (current) api.run(current, c.hash).catch(fail); };
   const stopCell = (c: Cell) => { api.interrupt(c.lang).catch(fail); };
   /** An app's own file opened in it (it works in the hub), or copied out to its folder: this window morphs into it, or
-   *  it opens in a new one (Settings › General), once what is typed here is saved. */
+   *  it opens in a new one (Settings › General), once what is typed here is saved; a save that didn't go through
+   *  keeps the window here (its toast says why). */
   const openApp = async (app: string, p: string, copy: boolean) => {
     const label = apps.find((a) => a.name === app)?.label ?? app;
     if (draft.current) await flush.current();
+    if (draft.current) return;
     api.openIn(app, p, copy).then(async (r) => {
       await openElsewhere(r.url, { app, label, file: r.file }, shared.open);
       if (shared.open === "window") show({ title: copy ? `Copied to ${label}` : `Opened in ${label}`, detail: copy ? `${r.folder}/${r.file} · not in the hub` : `${label} works in ${hub?.name ?? "the hub"}`, state: "done" });
