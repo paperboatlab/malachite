@@ -16,7 +16,7 @@ import { NoSession, Sessions } from "./sessions.ts";
 import { flowStation, stationInfo, type StationInfo } from "./station.ts";
 import { History } from "./history.ts";
 import { Hub, HubError, SCHEMA, detach, exampleAbove, launched, type Example, type HubKey } from "./hub.ts";
-import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, infos, placeOf, recent, readConfigFile, remember, saveSettings, settings, tilde, writeConfigFile, isKeepMinutes, isOpen, isScale, isTheme } from "./hubs.ts";
+import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, infos, placeOf, recent, readConfigFile, remember, saveSettings, settings, tilde, watchSettings, writeConfigFile } from "./hubs.ts";
 
 export const DEFAULT_PORT = 30474;   // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
@@ -181,13 +181,9 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         }
         case "POST /api/recent/clear": { dropRecent(); return send(res, 200, {}); }
         case "GET /api/settings": return send(res, 200, settings());
-        case "PUT /api/settings": {
-          const { theme, scale, open, keepMinutes } = body;   // any of them
-          if (theme !== undefined && !isTheme(theme)) throw new HubError("theme is light, dark or system");
-          if (scale !== undefined && !isScale(scale)) throw new HubError("scale is 0.75, 1 or 1.25");
-          if (open !== undefined && !isOpen(open)) throw new HubError("open is morph or window");
-          if (keepMinutes !== undefined && !isKeepMinutes(keepMinutes)) throw new HubError("keepMinutes is 0 to 1440");
-          saveSettings({ ...(theme !== undefined ? { theme } : {}), ...(scale !== undefined ? { scale } : {}), ...(open !== undefined ? { open } : {}), ...(keepMinutes !== undefined ? { keepMinutes } : {}) });
+        case "PUT /api/settings": {   // a patch: the keys that changed (the kit's schema checks them as the page reads them)
+          if (!body || typeof body !== "object") throw new HubError("a patch: the settings that changed");
+          saveSettings(body);
           return send(res, 200, settings());
         }
         case "GET /api/config": return send(res, 200, readConfigFile());   // malachite.toml: the editor settings (the kit's ConfigStore)
@@ -331,7 +327,9 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
   });
 
   server.listen(port, "127.0.0.1");
-  server.on("close", () => { cur?.close(); cur = null; control.close(); for (const c of clients) c.end(); });
+  // settings.json changed (another app, the Launcher, another window): every page takes it at once
+  const unwatch = watchSettings(() => emit({ type: "settings", settings: settings() }));
+  server.on("close", () => { unwatch(); cur?.close(); cur = null; control.close(); for (const c of clients) c.end(); });
   return { server, get hub() { return cur?.hub; }, workspace };
 }
 
