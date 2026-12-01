@@ -16,8 +16,10 @@ test("settings.json: the file as it is, a per-key patch, and every change pushed
   const cli = path.join(tmp, "paperboat"), seen = path.join(tmp, "args");
   fs.writeFileSync(cli, `#!/usr/bin/env node
 const fs = require("node:fs"), f = ${JSON.stringify(file)};
-fs.appendFileSync(${JSON.stringify(seen)}, process.argv.slice(2).join(" ") + "\\n");
-const s = JSON.parse(fs.readFileSync(f, "utf8")), p = JSON.parse(process.argv[4]);
+const input = process.argv[2] === "settings" ? fs.readFileSync(0, "utf8") : "";
+fs.appendFileSync(${JSON.stringify(seen)}, process.argv.slice(2).join(" ") + " < " + input + "\\n");
+if (process.argv[2] !== "settings") { console.log("[]"); process.exit(0); }
+const s = JSON.parse(fs.readFileSync(f, "utf8")), p = JSON.parse(input);
 for (const [k, v] of Object.entries(p)) if (["string", "number", "boolean"].includes(typeof v)) s[k] = v;
 s.rev = (s.rev ?? 0) + 1;
 fs.writeFileSync(f, JSON.stringify(s));
@@ -34,11 +36,16 @@ console.log(JSON.stringify(s));
     const put = (b: object) => fetch(`${base}/api/settings`, { method: "PUT", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify(b) });
     assert.deepEqual(await (await fetch(`${base}/api/settings`)).json(), { version: 1, theme: "dark", "malachite.noteSize": 1.25 });
 
-    // a patch goes to the CLI as it came (the CLI merges it under its lock), and the answer is the file as written
+    // a patch goes to the CLI as it came, on its stdin (no argv limit) (the CLI merges it under its lock), and the answer is the file as written
     const r0 = await put({ scale: 1.25, open: "window" });
     assert.equal(r0.status, 200);
-    assert.ok(fs.readFileSync(seen, "utf8").split("\n").includes(`settings set {"scale":1.25,"open":"window"} --json`));
+    assert.ok(fs.readFileSync(seen, "utf8").split("\n").includes(`settings set --json < {"scale":1.25,"open":"window"}`));   // the patch on stdin
     assert.deepEqual(await r0.json(), { version: 1, theme: "dark", "malachite.noteSize": 1.25, scale: 1.25, open: "window", rev: 1 });
+
+    // the page's first frame is in the user's theme: the server puts it on <html> before the script runs
+    if (fs.existsSync(new URL("../dist/index.html", import.meta.url))) {
+      assert.match(await (await fetch(`${base}/`)).text(), /<html[^>]* data-theme="dark"/);
+    }
 
     // another app writes the file (as the servers do: a temp file renamed over it): the page hears the file as it is
     const got: unknown[] = [];

@@ -140,7 +140,12 @@ export function patchItems(items: Item[], updated: Item[], gone: string[]): Item
 
 /** Server-Sent Events: files, cells, runtimes, the log. Reconnects by itself (EventSource does). */
 export function listen(on: (e: any) => void): () => void {
-  const es = new EventSource("/events");
-  es.onmessage = (m) => { try { on(JSON.parse(m.data)); } catch { /* not ours */ } };
-  return () => es.close();
+  handlers.add(on);
+  if (!source) {   // one stream for the page, however many listen (a browser allows six to a host)
+    source = new EventSource("/events");
+    source.onmessage = (m) => { let e: unknown; try { e = JSON.parse(m.data); } catch { return; /* not ours */ } for (const h of handlers) h(e); };
+  }
+  return () => { handlers.delete(on); if (!handlers.size) { source?.close(); source = undefined; } };
 }
+let source: EventSource | undefined;
+const handlers = new Set<(e: any) => void>();

@@ -9,7 +9,7 @@ export function standInCli(tmp: string, other: unknown = []): string {
 const fs = require("node:fs"), f = ${JSON.stringify(file)};
 if (process.argv[2] !== "settings") { console.log(${JSON.stringify(JSON.stringify(other))}); process.exit(0); }
 let s = {}; try { s = JSON.parse(fs.readFileSync(f, "utf8")); } catch {}
-for (const [k, v] of Object.entries(JSON.parse(process.argv[4] || "{}"))) s[k] = v;
+for (const [k, v] of Object.entries(JSON.parse(require("node:fs").readFileSync(0, "utf8") || "{}"))) s[k] = v;
 s.rev = (s.rev || 0) + 1;
 fs.mkdirSync(require("node:path").dirname(f), { recursive: true });
 fs.writeFileSync(f + ".tmp", JSON.stringify(s)); fs.renameSync(f + ".tmp", f);

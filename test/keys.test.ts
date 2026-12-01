@@ -45,10 +45,13 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Ctrl Ent
     const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
     const open = async (): Promise<Page> => {   // a window of its own (no storage shared with the others)
       const page = await (await browser.newContext()).newPage();
+      let streams = 0;
+      page.on("request", (q) => { if (new URL(q.url()).pathname === "/events") streams++; });
       await page.goto(url);
       await page.getByRole("treeitem", { name: /^a/ }).first().click();
       await page.getByRole("radio", { name: "Edit" }).click();   // the Markdown as it is: the cell is text the cursor goes in
       await page.locator(".cm-content").waitFor();
+      assert.equal(streams, 1, "one /events stream per page, however many listen");
       return page;
     };
     const choose = async (page: Page, keys: string) => {   // Settings › Editor › Keys
