@@ -176,6 +176,7 @@ export function settings(): { version: 1; theme: Theme; scale: Scale; open?: unk
 }
 /** Morph mode's two (paperboat-ui#116): how another app's file opens, and minutes the app left keeps running (a day at most). */
 export const isOpen = (v: unknown) => v === "morph" || v === "window";
+// a copy of the kit's isKeepMinutes and KEEP_MINUTES_MAX (paperboat-ui src/workspace/morph.ts): this server runs without the kit
 export const isKeepMinutes = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 24 * 60;
 
 /** A change in one app, for every app's next start; what else the file holds stays. */
