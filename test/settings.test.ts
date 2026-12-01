@@ -59,6 +59,13 @@ console.log(JSON.stringify(s));
     const theirs = { type: "settings", settings: { version: 1, theme: "light", scale: 1.25 } };
     while (!got.some((e) => JSON.stringify(e) === JSON.stringify(theirs)) && Date.now() < deadline) await new Promise((z) => setTimeout(z, 50));
     assert.deepEqual(got.at(-1), theirs);   // (this page's own PUT is heard too, before it)
+
+    // a CLI that never answers (its lock held for ever): the PUT fails in time, and says why
+    fs.writeFileSync(cli, "#!/bin/sh\nsleep 60\n", { mode: 0o755 });
+    const t0 = Date.now(), stuck = await put({ theme: "dark" });
+    assert.equal(stuck.status, 504);
+    assert.match((await stuck.json()).error, /no answer in 10 s/);
+    assert.ok(Date.now() - t0 < 15_000);
   } finally {
     events.abort();
     server.close();
