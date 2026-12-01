@@ -1,5 +1,6 @@
-// settings.json, every app's (paperboat-ui#124): GET is the file as it is, PUT a patch of the keys that changed (another
-// app's keys stay; plain values only), and a change made anywhere reaches the page on /events at once.
+// settings.json, every app's (paperboat-ui#124): GET is the file as it is, PUT a patch of the keys that changed, written
+// by `paperboat settings set` (the CLI's lock; here a stand-in that merges as it does), and a change made anywhere
+// reaches the page on /events at once.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -11,8 +12,18 @@ import { serve } from "../server/main.ts";
 test("settings.json: the file as it is, a per-key patch, and every change pushed to the page", { skip: process.platform === "win32" }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-settings-")));
   const home = path.join(tmp, "home"), file = path.join(home, "settings.json");
-  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME };
-  process.env.PAPERBOAT_HOME = home;
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
+  const cli = path.join(tmp, "paperboat"), seen = path.join(tmp, "args");
+  fs.writeFileSync(cli, `#!/usr/bin/env node
+const fs = require("node:fs"), f = ${JSON.stringify(file)};
+fs.appendFileSync(${JSON.stringify(seen)}, process.argv.slice(2).join(" ") + "\\n");
+const s = JSON.parse(fs.readFileSync(f, "utf8")), p = JSON.parse(process.argv[4]);
+for (const [k, v] of Object.entries(p)) if (["string", "number", "boolean"].includes(typeof v)) s[k] = v;
+s.rev = (s.rev ?? 0) + 1;
+fs.writeFileSync(f, JSON.stringify(s));
+console.log(JSON.stringify(s));
+`, { mode: 0o755 });
+  process.env.PAPERBOAT_HOME = home; process.env.PAPERBOAT_BIN = cli;
   fs.mkdirSync(home);
   fs.writeFileSync(file, JSON.stringify({ version: 1, theme: "dark", "malachite.noteSize": 1.25 }));
   const { server } = serve(null, 0, new Control(path.join(tmp, "none.sock"), false));
@@ -23,9 +34,11 @@ test("settings.json: the file as it is, a per-key patch, and every change pushed
     const put = (b: object) => fetch(`${base}/api/settings`, { method: "PUT", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify(b) });
     assert.deepEqual(await (await fetch(`${base}/api/settings`)).json(), { version: 1, theme: "dark", "malachite.noteSize": 1.25 });
 
-    // a patch: its keys over the file as it is; another app's key stays; nothing but plain values
-    assert.equal((await put({ scale: 1.25, open: "window", nested: { x: 1 } })).status, 200);
-    assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), { version: 1, theme: "dark", "malachite.noteSize": 1.25, scale: 1.25, open: "window" });
+    // a patch goes to the CLI as it came (the CLI merges it under its lock), and the answer is the file as written
+    const r0 = await put({ scale: 1.25, open: "window" });
+    assert.equal(r0.status, 200);
+    assert.ok(fs.readFileSync(seen, "utf8").split("\n").includes(`settings set {"scale":1.25,"open":"window"} --json`));
+    assert.deepEqual(await r0.json(), { version: 1, theme: "dark", "malachite.noteSize": 1.25, scale: 1.25, open: "window", rev: 1 });
 
     // another app writes the file (as the servers do: a temp file renamed over it): the page hears the file as it is
     const got: unknown[] = [];

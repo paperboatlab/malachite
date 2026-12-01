@@ -170,12 +170,6 @@ export function settings(): Record<string, unknown> {
   const s = readJson("settings.json");
   return s && typeof s === "object" && !Array.isArray(s) ? s : {};
 }
-/** A change: the page's patch (its keys alone, plain values) over the file as it is now, so another app's change to
- *  another key stays; the last writer wins per key. */
-export function saveSettings(patch: Record<string, unknown>) {
-  const plain = Object.entries(patch).filter(([k, v]) => k !== "version" && ["string", "number", "boolean"].includes(typeof v));
-  writeJson("settings.json", { ...settings(), ...Object.fromEntries(plain), version: 1 });
-}
 /** Calls `on` after settings.json changes (any app, the Launcher, a hand edit), once its writes settle. */
 export function watchSettings(on: () => void): () => void {
   const dir = paperboatHome();

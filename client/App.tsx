@@ -12,7 +12,7 @@ import { Editor, EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, 
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import { FileTree, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubSettings, OpenFile, SaveFile, folderOf, type Hub as KitHub } from "@paperboatlab/ui/hub";
-import { Morph, NotAHub, useSettings, Start, openElsewhere, type SharedSettings, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu as fileCommands, recentFor, recentMenu, shell, tilde, useOpening, type RecentEntry } from "@paperboatlab/ui/workspace";
+import { Morph, NotAHub, useSettings, Start, openElsewhere, type LoadedSettings, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu as fileCommands, recentFor, recentMenu, shell, tilde, useOpening, type RecentEntry } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -103,9 +103,9 @@ const LAYOUT = { l: [4, 4, 14, 36], m: [20, 4, 26, 36], r: [48, 4, 12, 36] } as 
 
 const OWN = "the hub's own (.malachite/: its id and settings), read-only here: change the settings in Settings › Hub";
 
-export function App({ settings: first }: { settings: SharedSettings }) {
+export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // every app's settings ($PAPERBOAT_HOME/settings.json through the kit's schema), live: a change anywhere shows here
-  const [shared, set] = useSettings(settingsIO, first);
+  const [shared, set] = useSettings(settingsIO, loaded);
   const theme = shared.theme;
   const shown = useTheme(theme);
   useScale(shared.scale);
@@ -996,7 +996,7 @@ export function App({ settings: first }: { settings: SharedSettings }) {
       {settings && <Settings app="Malachite" key={settings} page={settings} onClose={() => setSettings(null)} pages={[
         { id: "general", label: "General", icon: "settings-gear", body: <GeneralSettings settings={shared} set={set} /> },
         { id: "malachite", label: "Malachite", icon: "mark-malachite", body: <>
-          <AppSettings app="malachite" title="Note text" settings={shared} set={set} />
+          <AppSettings app="malachite" settings={shared} set={set} />
           <SettingsSection title="Notes">
             <SettingRow label="A note opens in" hint="Read and Edit are in the note's foot and in View"><span className="set-fact">Live</span></SettingRow>
             <SettingRow label="Lines" hint="A note's text always wraps; Editor › Wrap lines is for its cells and other files"><span className="set-fact">Wrapped</span></SettingRow>

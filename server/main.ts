@@ -16,7 +16,7 @@ import { NoSession, Sessions } from "./sessions.ts";
 import { flowStation, stationInfo, type StationInfo } from "./station.ts";
 import { History } from "./history.ts";
 import { Hub, HubError, SCHEMA, detach, exampleAbove, launched, type Example, type HubKey } from "./hub.ts";
-import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, infos, placeOf, recent, readConfigFile, remember, saveSettings, settings, tilde, watchSettings, writeConfigFile } from "./hubs.ts";
+import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, infos, placeOf, recent, readConfigFile, remember, settings, tilde, watchSettings, writeConfigFile } from "./hubs.ts";
 
 export const DEFAULT_PORT = 30474;   // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
@@ -181,10 +181,11 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         }
         case "POST /api/recent/clear": { dropRecent(); return send(res, 200, {}); }
         case "GET /api/settings": return send(res, 200, settings());
-        case "PUT /api/settings": {   // a patch: the keys that changed (the kit's schema checks them as the page reads them)
-          if (!body || typeof body !== "object") throw new HubError("a patch: the settings that changed");
-          saveSettings(body);
-          return send(res, 200, settings());
+        // a patch, the keys that changed: `paperboat settings set` merges it under the lock every app's writes share
+        // (another app's keys stay; last writer wins per key); the kit's schema checks the values as the page reads them
+        case "PUT /api/settings": {
+          if (!body || typeof body !== "object" || Array.isArray(body)) throw new HubError("a patch: the settings that changed");
+          return send(res, 200, await paperboat(["settings", "set", JSON.stringify(body)]));
         }
         case "GET /api/config": return send(res, 200, readConfigFile());   // malachite.toml: the editor settings (the kit's ConfigStore)
         case "PUT /api/config": {
