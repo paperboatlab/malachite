@@ -1574,7 +1574,7 @@ async function gapHub(name: string, body: (h: { page: import("playwright-core").
     page.on("pageerror", (e) => errors.push(String(e)));
     page.on("request", (r) => { if (r.method() === "PUT" && r.url().includes("/api/note")) writes.push(r.url()); });
     const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
-    const open = async (f: string) => { await page.goto(`${base}?open=notes/${f}&mode=blocks`); await page.locator(".pm-doc h1").waitFor(); await page.waitForTimeout(500); };
+    const open = async (f: string) => { await page.goto(`${base}?open=notes/${f}&mode=blocks`); await page.locator(".pm-doc > h1").waitFor(); await page.waitForTimeout(500); };
     await body({ page, base, dir, ex, open, saved, writes });
     assert.deepEqual(errors, []);
   } finally {
