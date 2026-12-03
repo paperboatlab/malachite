@@ -419,6 +419,11 @@ test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the tool
     const grip = grid.locator(".pm-grips .rsz").first();
     await grip.waitFor();
     const g = (await grip.boundingBox())!;
+    // a click on it, no drag: nothing written, the column as drawn (malachite#187)
+    const was = read();
+    await page.mouse.click(g.x + 3, g.y + 10); await page.waitForTimeout(1200);
+    assert.equal(read(), was, "a click on the grip writes nothing");
+    assert.equal(await grid.locator("col").first().evaluate((c) => (c as HTMLElement).style.width), "", "nor sets a width");
     await page.mouse.move(g.x + 3, g.y + 10); await page.mouse.down(); await page.mouse.move(g.x + 90, g.y + 10, { steps: 5 }); await page.mouse.up();
     await until((t) => /\n<!-- table widths: \d+ auto -->$/.test(t), "the step column's width kept");
     assert.ok(await grid.locator("col").first().evaluate((c) => (c as HTMLElement).style.width.endsWith("ch")), "drawn that wide");
