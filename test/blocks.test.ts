@@ -1547,7 +1547,7 @@ const GAP_NOTES: Record<string, string> = {
   "gap.md": "# T\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n$$\nx\n$$\n\n```toml\nx = 1\n```\n\nEnd.\n",
   "sealed.md": "---\nid: n_s\nsealed: 2026-11-29T10:00:00Z\n---\n# T\n\n| a | b |\n| - | - |\n| 1 | 2 |\n",
 };
-async function gapHub(name: string, body: (h: { page: import("playwright-core").Page; base: string; dir: string; ex: string; open: (f: string) => Promise<void>; saved: (f: string, want: string) => Promise<void>; writes: string[] }) => Promise<void>) {
+async function gapHub(name: string, body: (h: { page: import("playwright-core").Page; base: string; dir: string; ex: string; open: (f: string) => Promise<void>; saved: (f: string, want: string) => Promise<void>; writes: string[] }) => Promise<void>, touch = false) {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `malachite-${name}-`)));
   const hub = path.join(tmp, "hub"), dir = path.join(hub, "notes");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(dir, "diagrams"), { recursive: true });
@@ -1569,7 +1569,7 @@ async function gapHub(name: string, body: (h: { page: import("playwright-core").
   const read = (f: string) => fs.readFileSync(path.join(dir, f), "utf8");
   const saved = async (f: string, want: string) => { const end = Date.now() + 8000; while (read(f) !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(f), want); };
   try {
-    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 }, hasTouch: touch })).newPage();
     const errors: string[] = [], writes: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     page.on("request", (r) => { if (r.method() === "PUT" && r.url().includes("/api/note")) writes.push(r.url()); });
@@ -1717,4 +1717,30 @@ test("Blocks: read-only (a sealed note, an example): a click under the last bloc
     assert.equal(fs.readFileSync(path.join(ex, "table.md"), "utf8"), GAP_NOTES["table.md"], "the example as it was");
     assert.deepEqual(writes, [], "no save asked for");
   });
+});
+
+test("Blocks: a tap (touch) under a final table or in the gap puts the gap cursor there, as a click does; a tap in a cell keeps the caret there", { skip, timeout: 120_000 }, async () => {
+  await gapHub("gaptap", async ({ page, open, saved, dir }) => {
+    const doc = page.locator(".pm-doc");
+    await open("table.md");
+    const tb = (await doc.locator(".pm-grid").boundingBox())!;
+    await page.touchscreen.tap(tb.x + 40, tb.y + tb.height + 24);
+    const g = await gapAt(page);
+    assert.ok(g && /pm-grid/.test(g[0]) && g[1] === "", `a tap under the table: the gap cursor after it (${JSON.stringify(g)})`);
+    await page.waitForTimeout(1000);
+    assert.equal(fs.readFileSync(path.join(dir, "table.md"), "utf8"), GAP_NOTES["table.md"], "tapped, nothing typed: byte for byte");
+    await page.keyboard.type("After it");
+    await saved("table.md", `${GAP_NOTES["table.md"]}\nAfter it\n`);
+    await open("gap.md");
+    const t0 = (await doc.locator(".pm-grid").boundingBox())!, mb = (await doc.locator(".pm-math").boundingBox())!;
+    await page.touchscreen.tap(t0.x + 60, (t0.y + t0.height + mb.y) / 2);
+    const g2 = await gapAt(page);
+    assert.ok(g2 && /pm-grid/.test(g2[0]) && /pm-math/.test(g2[1]), `a tap in the gap: the gap cursor there (${JSON.stringify(g2)})`);
+    await page.keyboard.type("Tapped");
+    await saved("gap.md", GAP_NOTES["gap.md"].replace("| 1 | 2 |\n\n", "| 1 | 2 |\n\nTapped\n\n"));
+    const cell = (await doc.locator("td", { hasText: "2" }).boundingBox())!;
+    await page.touchscreen.tap(cell.x + cell.width / 2, cell.y + cell.height / 2);
+    assert.equal(await gapAt(page), null, "a tap in a cell: no gap cursor");
+    assert.ok(await page.evaluate(() => !!document.getSelection()?.anchorNode?.parentElement?.closest("td")), "the caret in the cell");
+  }, true);
 });

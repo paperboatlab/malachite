@@ -52,6 +52,15 @@ export const gapPlugins = [
           return false;
         },
         mouseleave(view) { if (hover.getState(view.state) !== null) view.dispatch(view.state.tr.setMeta(hover, null)); return false; },
+        // a tap (touch, pen): ProseMirror ignores its mousedown (the browser places the caret), so handleClick never runs
+        click(view, e) {
+          const type = (e as PointerEvent).pointerType;
+          if (!view.editable || !type || type === "mouse") return false;
+          const at = gapAt(view, e.clientX, e.clientY);
+          if (at === null) return false;
+          view.dispatch(view.state.tr.setSelection(new GapCursor(view.state.doc.resolve(at))).setMeta(hover, null)); view.focus();
+          return true;
+        },
       },
       decorations(state) {
         const at = hover.getState(state) ?? null;
