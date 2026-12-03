@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { chromium } from "playwright-core";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
+import { fromSvg, toSvg } from "../server/diagram.ts";
 
 const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/lib64/chromium-browser/chromium-browser", "/usr/lib/chromium/chromium", "/usr/bin/chromium"].find((p) => p && fs.existsSync(p));
 const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
@@ -42,13 +43,13 @@ test("Blocks: the line shortcuts make headings, lists, to-dos and quotes, and th
     // drawn, no syntax: the heading, the link's words, the math drawn, the table kept as written
     await doc.locator("h1", { hasText: "Tank fill" }).waitFor();
     assert.equal(await doc.locator(".cm-lp-wiki").innerText(), "Pump notes");
-    assert.equal(await doc.locator(".pm-raw").count(), 1, "the table, not drawn yet, kept as written");
+    assert.equal(await doc.locator(".pm-grid").count(), 1, "the table drawn as a grid (#147)");
     assert.doesNotMatch(await doc.locator("p").first().innerText(), /\[\[|\$/, "no [[ or $ showing");
     await page.waitForTimeout(1200);
     assert.equal(read(), NOTE, "opened, nothing typed: nothing written");
 
-    // the end of the note, then the shortcuts, one per line
-    await doc.locator("p").first().click(); await page.keyboard.press("End");
+    // the end of the note, then the shortcuts, one per line (a click on the line's first word: one on its math or link opens that)
+    await doc.locator("p").first().click({ position: { x: 4, y: 8 } }); await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     for (const s of ["## Readings", "### Setup", "- zero the gauge", "open the valve"]) { await page.keyboard.type(s); await page.keyboard.press("Enter"); }
     await page.keyboard.press("Enter");   // an empty item ends the list
@@ -300,6 +301,620 @@ test("Blocks: out of an equation that ends (or starts) the note; read-only never
   }
 });
 
+test("Blocks: a snippet's code is edited in place; a julia one has Run (Ctrl Enter, after a save) and its cell below", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-code-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "fit.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_codetest"\nname = "code"\nschema = 3\n');
+  const NOTE_C = "# Fit\n\n```julia\nh = [0.42, 0.57]\n```\n\n```toml\ntolerance = 1e-6\n```\n\nEnd.\n";
+  fs.writeFileSync(file, NOTE_C);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    const runs: { hash: string; text: string }[] = [];
+    // the manifest has a julia session and no python one (runtimes.list): '/' offers a Julia snippet only
+    await page.route("**/api/runtimes", (route) => route.fulfill({ json: { sessions: [], runtimes: [{ name: "julia", version: "1.11.9" }, { name: "modelica", version: "4.0" }] } }));
+    await page.route("**/api/run", async (route) => { runs.push({ hash: JSON.parse(route.request().postData()!).hash, text: read() }); await route.fulfill({ json: { state: "queued", outputs: [] } }); });
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/fit.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), jl = doc.locator(".pm-code").first(), toml = doc.locator(".pm-code").nth(1);
+    await jl.locator(".pm-code-out .chd").waitFor();
+    assert.equal(await jl.locator(".pm-code-src").innerText(), "h = [0.42, 0.57]");
+    assert.equal(await jl.locator(".pm-lang").inputValue(), "julia");
+    assert.equal(await toml.locator(".pm-code-out").count(), 0, "a toml block isn't run: no cell");
+    // the code edited in place
+    await jl.locator(".pm-code-src").click(); await page.keyboard.press("End"); await page.keyboard.press("Enter"); await page.keyboard.type("sum(h) / length(h)");
+    const after = NOTE_C.replace("h = [0.42, 0.57]\n", "h = [0.42, 0.57]\nsum(h) / length(h)\n");
+    assert.equal(await page.locator(".search.line").count(), 0, "a '/' in code is a slash, not the menu");
+    // Ctrl Enter: saved first, then run, by the code's hash
+    await page.keyboard.press("Control+Enter");
+    const end = Date.now() + 8000; while (!runs.length && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
+    const crypto = await import("node:crypto");
+    assert.equal(runs[0]?.hash, crypto.createHash("sha256").update("julia\nh = [0.42, 0.57]\nsum(h) / length(h)").digest("hex").slice(0, 16));
+    assert.equal(runs[0].text, after, "the note was saved before the run");
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `snippet-${scheme}.png`) }); }
+    await page.emulateMedia({ colorScheme: "light" });
+    // the language: toml → python makes it a cell
+    await toml.locator(".pm-lang").fill("python"); await page.keyboard.press("Enter");
+    await toml.locator(".pm-code-out .chd").waitFor();
+    await saved(after.replace("```toml", "```python"));
+    // '/' Julia snippet: a fence with its language, the caret in it
+    await doc.locator("p", { hasText: "End." }).click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
+    await page.keyboard.type("/"); await page.locator(".search.line").waitFor(); await page.keyboard.type("snippet");
+    await page.getByRole("option", { name: /Julia snippet/ }).waitFor();
+    assert.deepEqual(await page.getByRole("option", { name: /snippet/i }).allInnerTexts().then((l) => l.filter((t) => /python|modelica/i.test(t))), [], "no snippet in a runtime the manifest hasn't");
+    for (let i = 0; i < "snippet".length; i++) await page.keyboard.press("Backspace");
+    await page.keyboard.type("julia snip"); await page.keyboard.press("Enter");
+    await page.keyboard.type("x = 1");
+    await saved(after.replace("```toml", "```python").replace("End.\n", "End.\n\n```julia\nx = 1\n```\n"));
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the toolbar's column, alignment and delete; '/' Table", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-grid-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "r.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_gridtest"\nname = "grid"\nschema = 3\n');
+  const NOTE_T = "## Readings\n\n| step | level |\n| ---- | ----: |\n| 1    |  0.42 |\n\nEnd.\n";
+  fs.writeFileSync(file, NOTE_T);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/r.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), grid = doc.locator(".pm-grid").first();
+    await grid.locator("td", { hasText: "0.42" }).waitFor();
+    assert.equal(await grid.locator(".tbw.on").count(), 0, "no toolbar until the caret is in it");
+    assert.equal(await grid.locator("td").nth(1).evaluate((e) => getComputedStyle(e).textAlign), "right", "the level column is right-aligned, as its ----:");
+    // type in a cell: the table rewritten aligned, the toolbar shown
+    await grid.locator("td", { hasText: "0.42" }).click(); await page.keyboard.press("End"); await page.keyboard.type("5");
+    await grid.locator(".tbw.on .tbar").waitFor();
+    await saved(NOTE_T.replace("| 1    |  0.42 |", "| 1    | 0.425 |"));
+    // Enter on the last row: a new row, the caret in it, same column
+    await page.keyboard.press("Enter"); await page.keyboard.type("0.57");
+    await saved(NOTE_T.replace("| 1    |  0.42 |", "| 1    | 0.425 |\n|      |  0.57 |"));
+    // Shift Tab back to the step column: the new row's
+    await page.keyboard.press("Shift+Tab"); await page.keyboard.type("2");
+    await saved(NOTE_T.replace("| 1    |  0.42 |", "| 1    | 0.425 |\n| 2    |  0.57 |"));
+    // the toolbar: center the column, add a column, delete it again
+    await grid.locator(".tbar button", { hasText: "Center" }).click();
+    await saved("## Readings\n\n| step | level |\n| :--: | ----: |\n|  1   | 0.425 |\n|  2   |  0.57 |\n\nEnd.\n");
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `table-${scheme}.png`) }); }
+    await page.emulateMedia({ colorScheme: "light" });
+    await grid.locator(".tbar button", { hasText: "+ Column" }).click();
+    assert.equal(await grid.locator("tr").first().locator("th").count(), 3);
+    await grid.locator(".tbar button", { hasText: "× Column" }).click();
+    assert.equal(await grid.locator("tr").first().locator("th").count(), 2);
+    await saved("## Readings\n\n| step | level |\n| :--: | ----: |\n|  1   | 0.425 |\n|  2   |  0.57 |\n\nEnd.\n");
+    // '/' Table: a 3 × 3 grid, its first header selected to type over
+    await doc.locator("p", { hasText: "End." }).click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
+    await page.keyboard.type("/"); await page.locator(".search.line").waitFor(); await page.keyboard.type("table"); await page.keyboard.press("Enter");
+    await page.keyboard.type("h");
+    await saved("## Readings\n\n| step | level |\n| :--: | ----: |\n|  1   | 0.425 |\n|  2   |  0.57 |\n\nEnd.\n\n| h   | Column 2 | Column 3 |\n| --- | -------- | -------- |\n|     |          |          |\n|     |          |          |\n");
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks: a diagram draws in place and Edit opens it there; '/' Diagram draws a new one, Done writes the file and its line, Cancel writes nothing", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bdiag-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "tank.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes", "diagrams"), { recursive: true });
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bdiagtest"\nname = "bdiag"\nschema = 3\n');
+  const loop = toSvg({ shapes: [{ id: "n1", kind: "box", text: "Fill", x: 0, y: 0, w: 120, h: 48 }, { id: "n2", kind: "box", text: "Drain", x: 200, y: 0, w: 120, h: 48 }], arrows: [{ from: "n1", to: "n2", text: "" }] });
+  fs.writeFileSync(path.join(hub, "notes", "diagrams", "loop.diagram.svg"), loop);
+  const NOTE_D = "# Tank\n\n![The loop](diagrams/loop.diagram.svg)\n\nThe steps.\n";
+  fs.writeFileSync(file, NOTE_D);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8"), svg1 = path.join(hub, "notes", "diagrams", "tank-1.diagram.svg");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/tank.md&mode=blocks`);
+    const doc = page.locator(".pm-doc");
+    // the diagram drawn in place, as Live draws it; Edit opens its surface there, Done unchanged writes the same bytes
+    const fig = doc.locator(".pm-embed .dg-fig");
+    await fig.locator("img").waitFor();
+    assert.ok(await fig.locator("img").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 100), "the picture draws");
+    if (shots) await page.locator(".note").screenshot({ path: path.join(shots, "diagram-figure.png") });
+    await fig.getByRole("button", { name: "Edit" }).click();
+    const again = doc.locator(".pm-embed .dg-surf");
+    await again.getByText("2 shapes · 1 arrow").waitFor();
+    await again.getByRole("button", { name: /^Done/ }).click();
+    await fig.locator("img").waitFor();
+    assert.equal(fs.readFileSync(path.join(hub, "notes", "diagrams", "loop.diagram.svg"), "utf8"), loop, "reopened and Done: the same bytes");
+    assert.equal(read(), NOTE_D, "and the note unchanged");
+    // '/' Diagram: the surface in place of the line; Cancel takes it away and writes nothing
+    const slashDiagram = async () => {
+      await doc.locator("p", { hasText: "The steps." }).click(); await page.keyboard.press("End"); await page.keyboard.press("Enter");
+      await page.keyboard.type("/"); await page.locator(".search.line").waitFor(); await page.keyboard.type("diagram"); await page.keyboard.press("Enter");
+    };
+    await slashDiagram();
+    const surf = doc.locator(".pm-embed .dg-surf");
+    await surf.getByText("Start a diagram").waitFor();
+    await surf.getByRole("button", { name: /^Cancel/ }).click();
+    await surf.waitFor({ state: "detached" });
+    await page.waitForTimeout(500);
+    assert.equal(read(), NOTE_D, "Cancel: the note as it was");
+    assert.ok(!fs.existsSync(svg1), "and no file");
+    // again, Three steps, Done: the file beside the note and its image line where '/' was
+    await slashDiagram();
+    await surf.getByRole("button", { name: "Three steps" }).click();
+    await surf.locator(".dg-n").nth(2).waitFor();
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `diagram-${scheme}.png`) }); }
+    await page.emulateMedia({ colorScheme: "light" });
+    await surf.getByRole("button", { name: /^Done/ }).click();
+    await page.getByText("Saved notes/diagrams/tank-1.diagram.svg").waitFor();
+    await saved(NOTE_D + "\n![Diagram](diagrams/tank-1.diagram.svg)\n");
+    assert.deepEqual(fromSvg(fs.readFileSync(svg1, "utf8"))!.shapes.length, 3);
+    await doc.locator(".pm-embed .dg-fig img").nth(1).waitFor();
+    // one undo takes the '/' pick back, the '/' as typed (as any kind's); the file stays, as Live's
+    await doc.locator("p", { hasText: "The steps." }).click();
+    await page.keyboard.press("Control+z");
+    await saved(NOTE_D + "\n/\n");
+    assert.ok(fs.existsSync(svg1));
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks: '/' Note or file embeds one with a picker under the block: a section, a flow, Create “…”; a click picks another; Esc leaves nothing", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bembed-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "test.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes")); fs.mkdirSync(path.join(hub, "flows"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bembedtest"\nname = "bembed"\nschema = 3\n');
+  fs.writeFileSync(path.join(hub, "notes", "Pump notes.md"), "# Pump notes\n\nIntro.\n\n## Curve\n\nThe head falls with flow.\n");
+  fs.writeFileSync(path.join(hub, "flows", "mix.psf"), JSON.stringify({ paperboat: 1, station: { name: "barista" }, flow: { nodes: [], edges: [] } }));
+  const NOTE_E = "# Pump test\n\nThe run.\n";
+  fs.writeFileSync(file, NOTE_E);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/test.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), picker = page.locator(".search.line");
+    await doc.locator("p", { hasText: "The run." }).waitFor();
+    const slashEmbed = async () => {
+      // the note's end by keys (a click there can land on the embed card over it): the empty line a pick leaves, else a new one
+      await doc.locator("p").first().click({ position: { x: 4, y: 8 } }); await page.keyboard.press("Control+End");
+      if (await doc.locator("p").last().innerText().then((t) => t.trim() !== "")) await page.keyboard.press("Enter");
+      await page.keyboard.type("/"); await picker.waitFor(); await page.keyboard.type("note or file"); await page.keyboard.press("Enter");
+      await picker.locator("input[placeholder^='A note']").waitFor();
+    };
+    // a section: the picker under the empty block, on its left edge; the section drawn in place
+    await slashEmbed();
+    await page.waitForTimeout(400);   // the box's opening animation
+    const box = (await doc.locator(".pm-embed").last().boundingBox())!, field = (await picker.locator(".search-box").boundingBox())!;
+    assert.ok(Math.abs(field.x - box.x) < 2 && Math.abs(field.y - (box.y + box.height)) < 8, `the picker under the block, on its left edge: ${JSON.stringify({ box, field })}`);
+    await page.keyboard.type("curve");
+    await picker.getByRole("option", { name: /Pump notes › Curve/ }).waitFor();
+    assert.equal(await picker.getByRole("option", { name: /^Create/ }).count(), 0, "a match: no Create");
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `embed-pick-${scheme}.png`) }); }
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.keyboard.press("Enter");
+    await saved(NOTE_E + "\n![[Pump notes#Curve]]\n");
+    await doc.locator(".pm-embed .notebody", { hasText: "The head falls with flow." }).waitFor();
+    // a flow: its card, as Live draws it
+    await slashEmbed(); await page.keyboard.type("mix"); await picker.getByRole("option", { name: /mix\.psf/ }).waitFor(); await page.keyboard.press("Enter");
+    await saved(NOTE_E + "\n![[Pump notes#Curve]]\n\n![[mix.psf]]\n");
+    await doc.locator(".pm-embed .flowcard").waitFor();
+    // a name nothing has: Create “…” writes the line and the note beside this one
+    await slashEmbed(); await page.keyboard.type("Valve log"); await picker.getByRole("option", { name: "Create “Valve log”" }).click();
+    await saved(NOTE_E + "\n![[Pump notes#Curve]]\n\n![[mix.psf]]\n\n![[Valve log]]\n");
+    { const end = Date.now() + 8000; while (!fs.existsSync(path.join(hub, "notes", "Valve log.md")) && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); }
+    assert.ok(fs.existsSync(path.join(hub, "notes", "Valve log.md")), "the note created");
+    if (shots) await page.locator(".note").screenshot({ path: path.join(shots, "embed-drawn.png") });
+    // a click on the section's block: the picker again, a pick changes it
+    await doc.locator(".pm-embed .embedcard").first().click({ position: { x: 4, y: 4 } });
+    await picker.waitFor(); await page.keyboard.type("pump notes"); await picker.getByRole("option", { name: /^Pump notes/ }).first().waitFor(); await page.keyboard.press("Enter");
+    const now = NOTE_E + "\n![[Pump notes]]\n\n![[mix.psf]]\n\n![[Valve log]]\n";
+    await saved(now);
+    // Esc with nothing picked: no block, the note as it was
+    await slashEmbed(); await page.keyboard.press("Escape");
+    await picker.waitFor({ state: "detached" });
+    await page.waitForTimeout(500);
+    assert.equal(await doc.locator(".pm-embed").count(), 3, "the empty embed gone");
+    assert.equal(read(), now);
+    // no Create for a name a file has (this note's own, a diagram's) or for one outside the hub
+    for (const name of ["test", "../../../outside", "../outside", "a#b", "x]]y"]) {
+      await slashEmbed(); await page.keyboard.type(name);
+      await page.waitForTimeout(200);
+      assert.equal(await picker.getByRole("option", { name: /^Create/ }).count(), 0, `no Create for ${name}`);
+      await page.keyboard.press("Escape"); await picker.waitFor({ state: "detached" });
+    }
+    await page.waitForTimeout(300);
+    assert.equal(read(), now, "nothing written");
+    assert.ok(!fs.existsSync(path.join(tmp, "outside.md")) && !fs.existsSync(path.join(hub, "outside.md")));
+    // a create that fails writes no line and leaves no block
+    await page.route("**/api/create", (route) => route.fulfill({ status: 409, json: { error: "exists" } }));
+    await slashEmbed(); await page.keyboard.type("Flow log"); await picker.getByRole("option", { name: "Create “Flow log”" }).click();
+    await page.waitForTimeout(800);
+    assert.equal(read(), now, "no line");
+    assert.equal(await doc.locator(".pm-embed").count(), 3, "no block");
+    await page.unroute("**/api/create");
+    // a name with a path is normalised: the file where the link finds it, the line with the resolved name
+    await slashEmbed(); await page.keyboard.type("logs/../Pump log"); await picker.getByRole("option", { name: /^Create/ }).click();
+    await saved(now + "\n![[Pump log]]\n");
+    assert.ok(fs.existsSync(path.join(hub, "Pump log.md")));
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks: '/' Image picks a picture (the hub's, or from this computer) with a caption under it; a file pasted or dropped becomes a block", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bmedia-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "photos.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes")); fs.mkdirSync(path.join(hub, "media"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bmediatest"\nname = "bmedia"\nschema = 3\n');
+  // a 64 × 40 PNG, drawn by the browser itself
+  const probe = await chromium.launch({ executablePath: chrome });
+  const png = Buffer.from(await (await probe.newPage()).evaluate(() => { const c = document.createElement("canvas"); c.width = 64; c.height = 40; const g = c.getContext("2d")!; g.fillStyle = "#3a7"; g.fillRect(0, 0, 64, 40); return c.toDataURL("image/png").split(",")[1]; }), "base64");
+  await probe.close();
+  fs.writeFileSync(path.join(hub, "media", "tank.png"), png);
+  fs.writeFileSync(path.join(hub, "media", "log.csv"), "t\n1\n");   // a name a dropped file will share
+  const NOTE_M = "# Photos\n\nThe rig.\n";
+  fs.writeFileSync(file, NOTE_M);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/photos.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), picker = page.locator(".search.line");
+    await doc.locator("p", { hasText: "The rig." }).waitFor();
+    const slashImage = async () => {
+      // the note's end by keys (a click there can land on the embed card over it): the empty line a pick leaves, else a new one
+      await doc.locator("p").first().click({ position: { x: 4, y: 8 } }); await page.keyboard.press("Control+End");
+      if (await doc.locator("p").last().innerText().then((t) => t.trim() !== "")) await page.keyboard.press("Enter");
+      await page.keyboard.type("/"); await picker.waitFor(); await page.keyboard.type("image"); await page.keyboard.press("Enter");
+      await picker.locator("input[placeholder='Pick image']").waitFor();
+    };
+    // the hub's picture, from the note's folder; drawn, its caption typed in the field under it
+    await slashImage();
+    assert.deepEqual(await picker.getByRole("option").evaluateAll((rows) => rows.map((r) => r.querySelector("span")?.firstChild?.textContent)), ["From this computer…", "tank.png"], "images only: no note, no other file");
+    await page.keyboard.type("tank"); await page.keyboard.press("Enter");
+    await saved(NOTE_M + "\n![](../media/tank.png)\n");
+    const fig = doc.locator(".pm-embed .pm-media").first();
+    await fig.locator("img").waitFor();
+    await fig.locator(".pm-caption").click(); await page.keyboard.type("The tank [at] 0.42 m");
+    await saved(NOTE_M + "\n![The tank \\[at\\] 0.42 m](../media/tank.png)\n");
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `media-${scheme}.png`) }); }
+    await page.emulateMedia({ colorScheme: "light" });
+    // From this computer…: copied in beside the note
+    await slashImage();
+    const chooser = page.waitForEvent("filechooser");
+    await page.keyboard.type("computer"); await page.keyboard.press("Enter");
+    await (await chooser).setFiles({ name: "valve.png", mimeType: "image/png", buffer: png });
+    await saved(NOTE_M + "\n![The tank \\[at\\] 0.42 m](../media/tank.png)\n\n![](valve.png)\n");
+    assert.ok(fs.existsSync(path.join(hub, "notes", "valve.png")));
+    // a click on the picture: the picker again; a pick changes the file, the caption kept
+    const img = (await fig.locator("img").boundingBox())!;
+    await page.mouse.click(img.x + 3, img.y + img.height - 3);   // off its keys (a small picture: they cover its middle)
+    await picker.waitFor(); await page.keyboard.type("valve"); await page.keyboard.press("Enter");
+    await saved(NOTE_M + "\n![The tank \\[at\\] 0.42 m](valve.png)\n\n![](valve.png)\n");
+    // a picture pasted: under the caret's block; a CSV dropped on the first line: a link under it
+    const now = read();
+    await doc.locator("p", { hasText: "The rig." }).click();
+    await doc.evaluate((el, b64) => {
+      const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], "image.png", { type: "image/png" }));
+      el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    }, png.toString("base64"));
+    { const end = Date.now() + 8000; while (!/!\[\]\(pasted-[\d-]+\.png\)/.test(read()) && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); }
+    const pasted = /!\[\]\((pasted-[\d-]+\.png)\)/.exec(read())![1];
+    assert.equal(read(), now.replace("The rig.\n", `The rig.\n\n![](${pasted})\n`));
+    assert.ok(fs.existsSync(path.join(hub, "notes", pasted)));
+    const h = (await doc.locator("h1").boundingBox())!;
+    await doc.evaluate((el, at) => {
+      const dt = new DataTransfer(); dt.items.add(new File(["a,b\n1,2\n"], "data.csv", { type: "text/csv" }));
+      el.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, clientX: at.x, clientY: at.y, bubbles: true, cancelable: true }));
+    }, { x: h.x + 20, y: h.y + h.height / 2 });
+    await saved(now.replace("# Photos\n", "# Photos\n\n[[data.csv]]\n").replace("The rig.\n", `The rig.\n\n![](${pasted})\n`));
+    // a dropped file whose name another file has: linked by its path, as Live links it
+    const now2 = read();
+    await doc.evaluate((el, at) => {
+      const dt = new DataTransfer(); dt.items.add(new File(["t\n2\n"], "log.csv", { type: "text/csv" }));
+      el.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, clientX: at.x, clientY: at.y, bubbles: true, cancelable: true }));
+    }, { x: h.x + 20, y: h.y + h.height / 2 });
+    await saved(now2.replace("# Photos\n", "# Photos\n\n[[notes/log.csv]]\n"));
+    // Live's paste shares the upload: still a ![[…]] line of its own
+    const before = read();
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/photos.md&mode=live`);
+    await page.locator(".cm-line", { hasText: "The rig." }).click();
+    await page.locator(".cm-content").evaluate((el, b64) => {
+      const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], "rig.png", { type: "image/png" }));
+      el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    }, png.toString("base64"));
+    await saved(before.replace("The rig.\n", "The rig.\n![[rig.png]]\n\n"));   // Live's line, as it always wrote it
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks: '$' opens a formula popover at the caret, '[[' the link picker; afterwards only the drawn math or the link shows", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-binline-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "tank.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_binlinetest"\nname = "binline"\nschema = 3\n');
+  fs.writeFileSync(path.join(hub, "notes", "Pump notes.md"), "# Pump notes\n\n## Curve\n\nThe head falls.\n");
+  fs.writeFileSync(path.join(hub, "notes", "Valve log.md"), "# Valve log\n");
+  const NOTE_I = "# Tank\n\nThe level\n";
+  fs.writeFileSync(file, NOTE_I);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`${base}/?open=notes/tank.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), para = doc.locator("p").first(), pop = page.locator(".pm-mathpop"), picker = page.locator(".search.line");
+    await para.waitFor();
+    // '$': the popover under the caret, the line updated as the LaTeX is typed; Enter puts it in, the caret after it
+    await para.click(); await page.keyboard.press("End"); await page.keyboard.type(" is ");
+    const caret = (await doc.evaluate(() => { const r = getSelection()!.getRangeAt(0).getBoundingClientRect(); return { x: r.left, y: r.bottom }; }));
+    await page.keyboard.type("$");
+    await pop.waitFor(); await page.waitForTimeout(100);
+    const box = (await pop.boundingBox())!;
+    assert.ok(Math.abs(box.x - caret.x) < 3 && box.y >= caret.y && box.y - caret.y < 10, `the popover at the caret: ${JSON.stringify({ box, caret })}`);
+    await page.keyboard.type("\\frac{a}{b}");
+    await saved("# Tank\n\nThe level is $\\frac{a}{b}$\n");
+    await pop.locator(".pm-mathout .katex").waitFor();
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `inline-math-${scheme}.png`) }); }
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.keyboard.press("Enter");
+    await pop.waitFor({ state: "detached" });
+    await page.keyboard.type(" high");
+    await saved("# Tank\n\nThe level is $\\frac{a}{b}$ high\n");
+    assert.equal(await para.locator(".pm-imath .katex").count(), 1, "only the drawn math shows");
+    assert.ok(!(await para.innerText()).includes("$"), "no $ in sight");
+    // a click on the formula: its popover again, with its LaTeX
+    await para.locator(".pm-imath").click();
+    await pop.waitFor();
+    assert.equal(await pop.locator("input").inputValue(), "\\frac{a}{b}");
+    await pop.locator("input").fill("x^2");
+    await saved("# Tank\n\nThe level is $x^2$ high\n");
+    await page.keyboard.press("Escape"); await pop.waitFor({ state: "detached" });
+    // Esc on an empty one: a '$' as typed, written \$
+    await para.click(); await page.keyboard.press("End"); await page.keyboard.type(" at $");
+    await pop.waitFor(); await page.keyboard.press("Escape"); await pop.waitFor({ state: "detached" });
+    await page.keyboard.type("5");
+    await saved("# Tank\n\nThe level is $x^2$ high at \\$5\n");
+    // '[[': the picker at the caret; a section picked shows as a link (its words), written [[Pump notes#Curve]]
+    await page.keyboard.type(", see [[");
+    await picker.waitFor(); await page.keyboard.type("curve");
+    await picker.getByRole("option", { name: /Pump notes › Curve/ }).waitFor();
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `inline-link-${scheme}.png`) }); }
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.keyboard.press("Enter");
+    await saved("# Tank\n\nThe level is $x^2$ high at \\$5, see [[Pump notes#Curve]]\n");
+    const link = para.locator(".cm-lp-wiki");
+    assert.equal(await link.evaluate((e) => e.firstChild!.textContent), "Pump notes › Curve");
+    // Backspace selects it, Enter opens the picker on it: another note
+    await page.keyboard.press("Backspace"); await page.keyboard.press("Enter");
+    await picker.waitFor(); await page.keyboard.type("valve"); await page.keyboard.press("Enter");
+    await saved("# Tank\n\nThe level is $x^2$ high at \\$5, see [[Valve log]]\n");
+    // Alt-click: the picker, Remove the link keeps its words
+    await link.click({ modifiers: ["Alt"] });
+    await picker.waitFor(); await picker.getByRole("option", { name: "Remove the link" }).click();
+    await saved("# Tank\n\nThe level is $x^2$ high at \\$5, see Valve log\n");
+    // '[[' then Esc: the brackets as typed
+    await para.click(); await page.keyboard.press("End"); await page.keyboard.type(" [[");
+    await picker.waitFor(); await page.keyboard.press("Escape"); await picker.waitFor({ state: "detached" });
+    await page.keyboard.type("x");
+    await saved("# Tank\n\nThe level is $x^2$ high at \\$5, see Valve log [[x\n");
+    // a link clicked follows it
+    await page.keyboard.press("Control+z"); await page.keyboard.press("Control+z"); await page.keyboard.press("Control+z");
+    await page.keyboard.type("[["); await picker.waitFor(); await page.keyboard.type("pump notes"); await page.keyboard.press("Enter");
+    await para.locator(".cm-lp-wiki").click();
+    await page.locator(".crumb b", { hasText: "Pump notes.md" }).waitFor();
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks: over the line, the formula popover's field sits at the bottom touching the line and never moves; a re-picked link keeps its words", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bmathup-")));
+  const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "long.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bmathuptest"\nname = "bmathup"\nschema = 3\n');
+  fs.writeFileSync(path.join(hub, "notes", "Valve log.md"), "# Valve log\n");
+  const NOTE_L = "# Long\n\n" + Array.from({ length: 30 }, (_, i) => `Line ${i + 1}.`).join("\n\n") + "\n\nSee [[Pump notes|the pump]].\n\nLast\n";
+  fs.writeFileSync(file, NOTE_L);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 700 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/long.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), pop = page.locator(".pm-mathpop"), last = doc.locator("p", { hasText: "Last" });
+    await last.scrollIntoViewIfNeeded();
+    await last.click({ position: { x: 4, y: 8 } }); await page.keyboard.press("End"); await page.keyboard.type(" ");
+    const caret = await doc.evaluate(() => { const r = getSelection()!.getRangeAt(0).getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+    await page.keyboard.type("$"); await pop.waitFor(); await page.waitForTimeout(150);
+    assert.match((await pop.getAttribute("class"))!, /\babove\b/, "no room under the last line: over it");
+    const field = () => pop.locator("input").boundingBox().then((b) => b!);
+    const f0 = await field();
+    assert.ok(Math.abs(f0.y + f0.height - caret.top) <= 8, `the field touches the line: ${JSON.stringify({ f0, caret })}`);
+    const p0 = (await pop.locator(".pm-mathout").boundingBox())!;
+    assert.ok(p0.y + p0.height <= f0.y + 1, "the drawn formula over the field");
+    for (const tex of ["x", "\\frac{a}{b}", "\\frac{a}{\\frac{b}{\\frac{c}{\\sum_{i=1}^{n} d_i}}}"]) {
+      await pop.locator("input").fill(tex); await page.waitForTimeout(250);
+      const f = await field();
+      assert.ok(Math.abs(f.y - f0.y) <= 1 && Math.abs(f.x - f0.x) <= 1, `the field never moves (${tex}): ${f.y} vs ${f0.y}`);
+    }
+    const p1 = (await pop.locator(".pm-mathout").boundingBox())!;
+    assert.ok(p1.height > p0.height + 10 && p1.y < p0.y - 10, "the formula grew upward");
+    await page.keyboard.press("Enter");
+    // a re-picked link keeps its words (its |alias)
+    await doc.locator(".cm-lp-wiki").click({ modifiers: ["Alt"] });
+    const picker = page.locator(".search.line");
+    await picker.waitFor(); await page.keyboard.type("valve"); await page.keyboard.press("Enter");
+    { const end = Date.now() + 8000; while (!read().includes("[[Valve log") && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); }
+    assert.match(read(), /See \[\[Valve log\|the pump\]\]\./);
+    assert.equal(await doc.locator(".cm-lp-wiki").evaluate((e) => e.firstChild!.textContent), "the pump");
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks: a block's kind glyph is its handle: its menu, a drag moves it, Esc / Shift click / the margin select blocks, the keys move, delete and duplicate them", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-bhandle-")));
+  const hub = path.join(tmp, "hub"), shots = process.env.PB_SHOTS, file = path.join(hub, "notes", "h.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_bhandletest"\nname = "bhandle"\nschema = 3\n');
+  const NOTE_H = "# Tank\n\nFirst.\n\nSecond.\n\n$$\nx^2\n$$\n\n- a\n- b\n";
+  fs.writeFileSync(file, NOTE_H);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = () => fs.readFileSync(file, "utf8");
+  const saved = async (want: string) => { const end = Date.now() + 8000; while (read() !== want && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); assert.equal(read(), want); };
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/h.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"), handle = page.locator(".pm-handle");
+    // the note's blocks by their place: Tank, First., Second., the equation, the list
+    const NAMES = ["Tank", "First.", "Second.", "x", "a"];
+    const block = (t: string) => doc.locator("> *").nth(NAMES.indexOf(t));
+    await block("Second.").waitFor();
+    const hover = async (t: string) => { const b = (await block(t).boundingBox())!; await page.mouse.move(b.x + 30, b.y + 6); await handle.waitFor(); return b; };
+    // the glyph is the block's kind, on its first line, in the margin before it
+    for (const [t, kind] of [["Tank", "Heading 1"], ["Second.", "Text"], ["x", "Equation"], ["a", "Bulleted list"]] as const) {
+      const b = await hover(t);
+      assert.match((await handle.getAttribute("aria-label"))!, new RegExp(`^${kind}:`), t);
+      const h = (await handle.boundingBox())!;
+      assert.ok(h.x + h.width <= b.x && h.y >= b.y - 4 && h.y < b.y + 24, `${t}: the handle before its first line ${JSON.stringify({ h, b })}`);
+    }
+    // a click: the block's menu (the block selected); Move up
+    await hover("Second."); await handle.click();
+    const menu = page.locator(".pm-bmenu .menu");
+    await menu.waitFor();
+    assert.equal(await doc.locator(".pm-bsel").count(), 1);
+    if (shots) for (const scheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); await page.locator(".note").screenshot({ path: path.join(shots, `handle-menu-${scheme}.png`) }); }
+    await page.emulateMedia({ colorScheme: "light" });
+    await menu.getByRole("menuitem", { name: /Move up/ }).click();
+    await saved("# Tank\n\nSecond.\n\nFirst.\n\n$$\nx^2\n$$\n\n- a\n- b\n");
+    await page.keyboard.press("Control+z");
+    await saved(NOTE_H);
+    // Turn into: Heading 2, its words kept
+    await hover("Second."); await handle.click();
+    await menu.getByRole("menuitem", { name: /Turn into/ }).hover();   // the kit opens a submenu on hover
+    await page.locator(".menu-sub").getByText("Heading 2", { exact: true }).click();
+    await saved(NOTE_H.replace("Second.", "## Second."));
+    await page.keyboard.press("Control+z");
+    await saved(NOTE_H);
+    // a drag: Second. under the equation, one undo step
+    const from = (await hover("Second.")), h = (await handle.boundingBox())!, list = (await block("a").boundingBox())!;
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await page.mouse.down();
+    await page.mouse.move(h.x + 5, from.y + 40, { steps: 4 }); await page.mouse.move(h.x + 5, list.y + 3, { steps: 6 });
+    await page.locator(".pm-dropline").waitFor();
+    if (shots) await page.locator(".note").screenshot({ path: path.join(shots, "handle-drag.png") });
+    await page.mouse.up();
+    await saved("# Tank\n\nFirst.\n\n$$\nx^2\n$$\n\nSecond.\n\n- a\n- b\n");
+    await page.keyboard.press("Control+z");
+    await saved(NOTE_H);
+    // Esc selects the caret's block, Shift ↓ one more, Alt Shift ↓ moves them, Backspace deletes them
+    await block("First.").click({ position: { x: 4, y: 8 } });
+    await page.keyboard.press("Escape"); await page.keyboard.press("Shift+ArrowDown");
+    assert.equal(await doc.locator(".pm-bsel").count(), 2);
+    await page.keyboard.press("Alt+Shift+ArrowDown");
+    await saved("# Tank\n\n$$\nx^2\n$$\n\nFirst.\n\nSecond.\n\n- a\n- b\n");
+    assert.equal(await doc.locator(".pm-bsel").count(), 2, "still selected after the move");
+    await page.keyboard.press("Backspace");
+    await saved("# Tank\n\n$$\nx^2\n$$\n\n- a\n- b\n");
+    await page.keyboard.press("Control+z"); await page.keyboard.press("Control+z");
+    await saved(NOTE_H);
+    // Ctrl D at the caret: the block again, under it
+    await block("Second.").click({ position: { x: 4, y: 8 } });
+    await page.keyboard.press("Control+d");
+    await saved(NOTE_H.replace("Second.\n\n", "Second.\n\nSecond.\n\n"));
+    await page.keyboard.press("Control+z");
+    await saved(NOTE_H);
+    // Shift click on a handle grows the selection to its block; a drag down the margin selects what it crosses
+    await block("First.").click({ position: { x: 4, y: 8 } }); await page.keyboard.press("Escape");
+    await hover("x"); await handle.click({ modifiers: ["Shift"] });
+    assert.equal(await doc.locator(".pm-bsel").count(), 3, "First, Second and the equation");
+    const t1 = (await block("Tank").boundingBox())!, s2 = (await block("Second.").boundingBox())!;
+    await page.mouse.move(t1.x - 50, t1.y + 10); await page.mouse.down(); await page.mouse.move(t1.x - 50, s2.y + 8, { steps: 6 }); await page.mouse.up();
+    assert.equal(await doc.locator(".pm-bsel").count(), 3, "Tank, First and Second");
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("Blocks is hidden unless Settings › Malachite › Blocks view is on: no fourth view, and ?mode=blocks opens Live", { skip, timeout: 120_000 }, async () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-noblocks-")));
   const hub = path.join(tmp, "hub");
@@ -319,6 +934,48 @@ test("Blocks is hidden unless Settings › Malachite › Blocks view is on: no f
     assert.equal(await page.locator(".pm-doc").count(), 0, "no Blocks editor");
     assert.deepEqual(await page.locator('.efoot [role="radio"]').allInnerTexts(), ["Read", "Live", "Edit"], "three views in the foot");
     assert.equal(await page.locator('.efoot [role="radio"][aria-checked="true"]').innerText(), "Live");
+  } finally {
+    await browser.close(); server.close();
+    Object.assign(process.env, env);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Blocks: read-only (a sealed note, as an example's): a snippet's language field can't change, and nothing is saved", { skip, timeout: 120_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-rocode-")));
+  const hub = path.join(tmp, "hub"), file = path.join(hub, "notes", "s.md");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true }); fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_rocode"\nname = "rocode"\nschema = 3\n');
+  const SEALED = "---\nid: n_s\nsealed: 2026-11-29T10:00:00Z\n---\n```toml\nx = 1\n```\n";
+  fs.writeFileSync(file, SEALED);
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
+  blocksOn(tmp);
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    const writes: string[] = [];
+    page.on("request", (r) => { if (r.method() === "PUT" && r.url().includes("/api/note")) writes.push(r.url()); });
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/?open=notes/s.md&mode=blocks`);
+    const lang = page.locator(".pm-doc .pm-lang");
+    await lang.waitFor();
+    assert.equal(await lang.getAttribute("readonly"), "", "the language field is read-only");
+    await lang.click(); await page.keyboard.press("End"); await page.keyboard.type("x"); await page.keyboard.press("Enter");
+    await page.waitForTimeout(1200);
+    assert.equal(await lang.inputValue(), "toml");
+    // no handle, and neither a drag down the margin nor Esc selects a block
+    const code = (await page.locator(".pm-doc .pm-code").boundingBox())!;
+    await page.mouse.move(code.x + 40, code.y + 10);
+    await page.mouse.move(code.x - 30, code.y + 4); await page.mouse.down(); await page.mouse.move(code.x - 30, code.y + code.height - 4, { steps: 5 }); await page.mouse.up();
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator(".pm-handle").count(), 0, "no handle");
+    assert.equal(await page.locator(".pm-doc .pm-bsel").count(), 0, "nothing selected");
+    assert.deepEqual(writes, [], "no save asked for");
+    assert.equal(fs.readFileSync(file, "utf8"), SEALED);
+    assert.deepEqual(errors, []);
   } finally {
     await browser.close(); server.close();
     Object.assign(process.env, env);

@@ -7,14 +7,15 @@
 import {
   About, AppMark, AppSettings, GeneralSettings, Dialog, Select, ExampleBanner, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, Segmented, SettingRow, Settings, SettingsSection, ShortcutList, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useScale, useShortcuts, useTheme, useToasts, writeStored,
   type Command, type CommandMenu, type Credit, type Example, type MenuEntry, type SearchItem, type Theme,
+  type IconName,
 } from "@paperboatlab/ui";
 import { Editor, EditorSettingsPane, EditorTabs, afterClose, editorKeyCommands, languageFor, livePreview, markdown, orderTabs, tabMenu, editorOf, editorPatch, type EditorSettings, type Session } from "@paperboatlab/ui/editor";
 import { EditorView, type KeyBinding } from "@codemirror/view";
-import { FileTree, type FileEntry } from "@paperboatlab/ui/files";
+import { FileTree, fileIconFor, type FileEntry } from "@paperboatlab/ui/files";
 import { ConnectHub, HubSettings, OpenFile, SaveFile, folderOf, type Hub as KitHub } from "@paperboatlab/ui/hub";
 import { AppSwitcher, Morph, NotAHub, useSettings, Start, focusFiles, hubCommands, openElsewhere, switchItems, type SwitchItem, type LoadedSettings, TypedPath, Unsaved, WorkspaceWell, baseName, fileMenu as fileCommands, recentFor, recentMenu, shell, tilde, useOpening, type RecentEntry } from "@paperboatlab/ui/workspace";
 import { redo, undo } from "@codemirror/commands";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { join, patch, split } from "../server/frontmatter.ts";
 import { api, listen, settingsIO, patchItems, type Cell, type Entered, type HubConf, type KnownHub, type Place, type Workspace, type Entry, type Item, type Lang, type Links, type LogEvent, type NoteData, type Props, type Run } from "./api.ts";
@@ -23,7 +24,8 @@ import { FileGlyph, TEXT, knowApps, mediaOf, ownerOf, typeOf, type RegistryApp }
 import { MediaEmbed } from "./Media.tsx";
 import { CellView, PropsEditor, ReadView, RunCard, type CardActs, type CodeLook } from "./Note.tsx";
 import { valuesIn } from "./views.ts";
-import { createPath, decoded, missingIn, newFilePath, newFileTypes, startable } from "./create.ts";
+import { createIn, createPath, decoded, missingIn, newFilePath, newFileTypes, startable } from "./create.ts";
+import { headings } from "./embeds.ts";
 import { Ev, LinksCard, Runtimes } from "./Side.tsx";
 import { HubGraph, hubLinks } from "./Graph.tsx";
 import { ViewsPage } from "./Views.tsx";
@@ -31,9 +33,10 @@ import { TrashList } from "./Trash.tsx";
 import { NOTE_SIZES, noteSizeKeys } from "./noteSize.ts";
 import { renderer } from "./markdown.ts";
 import { TableSize, insertTable, tableGrid } from "./TableGrid.tsx";
-import { BlockEditor } from "./editor/BlockEditor.tsx";
+import { BlockEditor, type Dropped, type EmbedTarget } from "./editor/BlockEditor.tsx";
 import { tableEdit } from "./tableEdit.tsx";
 import { DiagramEmbed, DiagramFile, DiagramSurface } from "./Diagram.tsx";
+import { LANGS } from "../server/langs.ts";
 import { CsvEmbed, CsvPlot, ModelicaEmbed, NoteEmbed } from "./Embeds.tsx";
 import { FlowCard } from "./FlowCard.tsx";
 import { backupPath, diagramPath, fromMermaid, isDiagram, linkPath, toSvg, type Diagram } from "../server/diagram.ts";
@@ -46,6 +49,10 @@ const CREDITS: Credit[] = [["marked", "Markdown", "MIT", "https://marked.js.org"
 type Page = "notes" | "views" | "graph" | "log";
 /** The note's view. Blocks is the one-mode editor (malachite#141), in preview beside Read, Live and Edit until it does all they do. */
 type Mode = "read" | "live" | "edit" | "blocks";
+/** The fences that are cells (run in the hub's session), in Live and in Blocks: each language by its name, and the
+ *  other names a fence may give it. */
+/** The fence languages a cell runs in, as the server reads them (its short names too). */
+const CELL_LANGS = Object.keys(LANGS);
 
 /** A cell drawn into Live: Read's cell, known by its hash as the server knows it (the code may be unsaved). */
 function LiveCell({ lang, code, note, runs, look, onRun, onStop }: {
@@ -150,6 +157,9 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   noteRef.current = note;
   const [plain, setPlain] = useState<string | null>(null);   // a text file that isn't a note
   const [mode, setMode] = useState<Mode>("live");
+  // the runtimes the manifest has a session for (runtimes.list): '/' offers a snippet in each, no other
+  const [installed, setInstalled] = useState<string[]>([]);
+  useEffect(() => { if (mode === "blocks") api.runtimes().then((p) => setInstalled(p.runtimes.map((r) => r.name).filter((n) => n in LANGS)), () => setInstalled([])); }, [mode]);
   useEffect(() => { if (mode === "blocks" && !blocksOn) setMode("live"); }, [mode, blocksOn]);   // the setting off: Live
   const [cellEls, setCellEls] = useState<{ el: HTMLElement; lang: string; code: string }[]>([]);
   const [embedEls, setEmbedEls] = useState<{ el: HTMLElement; target: string; part?: string; alt: string; wiki: boolean }[]>([]);
@@ -498,7 +508,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     for (const p of paths) {
       try { const r = await api.createFile(p); made.push(r.path); r.dirs.forEach((d) => dirs.add(d)); } catch (e) { fail(e); }
     }
-    if (!made.length) return;
+    if (!made.length) return made;
     reload();
     if (openIt && made.length === 1) open(made[0]);
     const deepest = [...dirs].sort((a, b) => b.split("/").length - a.split("/").length);
@@ -506,6 +516,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       actions: [{ label: "Undo", run: () => {
         api.uncreate(made, deepest).then(() => { reload(); closeTabs(made); setTrashVersion((n) => n + 1); show({ id, title: `Removed ${made.length === 1 ? made[0] : `${made.length} files`}`, detail: "in the trash", state: "done" }); }, fail);
       } }] });
+    return made;
   };
   const onLink = (target: string, missing: boolean, embed = false) => {
     if (!missing) return open(target);
@@ -563,7 +574,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const live = useMemo(() => livePreview({
     onLink: (t, w) => liveAct.current.link(t, w), frontMatter: "hide",
     cells: {
-      langs: ["julia", "jl", "python", "py"],
+      langs: CELL_LANGS,
       mount: (el, c) => setCellEls((l) => [...l, { el, ...c }]),
       unmount: (el) => setCellEls((l) => l.filter((x) => x.el !== el)),
     },
@@ -599,21 +610,28 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   /** An embed as Live found it: a wikilink's target resolved, a Markdown path from the note's folder. */
   const embedPath = (target: string, wiki: boolean) => (wiki ? resolve(target) : /^[a-z][\w+.-]*:/i.test(target) ? null : resolve(normalise(current ? `${folderOf(current)}/${decoded(target)}` : decoded(target))));
 
+  /** Files dropped, pasted or picked into a note, uploaded beside it (a pasted picture named by the time): their paths. */
+  const uploadBeside = async (files: File[]) => {
+    const dir = folderOf(current!), stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-"), paths: string[] = [];
+    for (const [i, f] of files.entries()) {
+      const ext = f.name.includes(".") ? "" : `.${(f.type.split("/")[1] ?? "bin").replace("jpeg", "jpg").replace(/\W.*/, "")}`;
+      const name = !f.name || f.name === "image.png" ? `pasted-${stamp}${files.length > 1 ? `-${i + 1}` : ""}.${f.type.split("/")[1]?.replace("jpeg", "jpg") ?? "png"}` : f.name + ext;
+      paths.push((await api.upload(dir ? `${dir}/${name}` : name, f)).path);
+    }
+    return paths;
+  };
   // files dropped or pasted into a note: uploaded beside it, embedded on the line where they fell
   const dropAct = useRef(async (_files: File[], _at: number | null) => {});
   dropAct.current = async (files, at) => {
     const v = liveView.current;
     if (!v || !current || note?.sealed) return;
     if (lockedRef.current) { show({ title: "Not added", detail: lockedRef.current, state: "failed" }); return; }
-    const dir = folderOf(current), stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-"), lines: string[] = [];
+    const dir = folderOf(current), lines: string[] = [];
     const id = show({ title: `Adding ${files.length === 1 ? files[0].name || "a file" : `${files.length} files`}`, state: "working" });
     try {
-      for (const [i, f] of files.entries()) {
-        const ext = f.name.includes(".") ? "" : `.${(f.type.split("/")[1] ?? "bin").replace("jpeg", "jpg").replace(/\W.*/, "")}`;
-        const name = !f.name || f.name === "image.png" ? `pasted-${stamp}${files.length > 1 ? `-${i + 1}` : ""}.${f.type.split("/")[1]?.replace("jpeg", "jpg") ?? "png"}` : f.name + ext;
-        const r = await api.upload(dir ? `${dir}/${name}` : name, f);
-        const short = nameOf(r.path), clash = items.some((x) => x.path !== r.path && nameOf(x.path) === short);
-        lines.push(`${mediaOf(r.path) ? "!" : ""}[[${clash ? r.path : short}]]`);
+      for (const p of await uploadBeside(files)) {
+        const short = nameOf(p), clash = items.some((x) => x.path !== p && nameOf(x.path) === short);
+        lines.push(`${mediaOf(p) ? "!" : ""}[[${clash ? p : short}]]`);
       }
       const text0 = v.state.doc.toString(), front = text0.length - split(text0).body.length;
       const want = at ?? v.state.selection.main.head, line = v.state.doc.lineAt(want < front ? v.state.doc.length : want);
@@ -685,6 +703,91 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   }), []);
   const liveExt = useMemo(() => [live, tables, lines, dropExt], [live, tables, lines, dropExt]);
   const fixed = !!note?.sealed || ro;
+  /** What Blocks' embed picker offers: the hub's notes (by name, as a wikilink finds them), their sections, its other
+   *  files (a flow, a run card's .jl, a table); not this note, and not diagrams ('/' Diagram draws those). */
+  const embedTargets = async (e: { wiki: boolean; target: string; accept: string | null }): Promise<EmbedTarget[]> => {
+    if (!e.wiki) return mediaTargets(e.accept ?? mediaOf(e.target) ?? "image");
+    const here = current, files = items.filter((i) => i.path !== here && !isDiagram(i.path) && !i.path.startsWith("."));
+    const link = (p: string, short: string) => (files.some((x) => x.path !== p && nameOf(x.path).replace(/\.md$/, "") === short) ? p.replace(/\.md$/, "") : short);
+    const notes = files.filter((i) => i.type === "md");
+    // a note's sections from its text: fetched as the picker opens (shortcut: every note's text, the first 200; an index of headings when hubs grow)
+    const texts = await Promise.all(notes.slice(0, 200).map((n) => api.text(n.path).catch(() => "")));
+    const out: EmbedTarget[] = [];
+    notes.forEach((n) => out.push({ id: n.path, label: n.title || nameOf(n.path).replace(/\.md$/, ""), group: "Notes", icon: "note", detail: n.path, target: link(n.path, nameOf(n.path).replace(/\.md$/, "")), part: "", wiki: true }));
+    notes.slice(0, 200).forEach((n, k) => { for (const h of headings(split(texts[k]).body)) out.push({ id: `${n.path}#${h.text}`, label: `${nameOf(n.path).replace(/\.md$/, "")} › ${h.text}`, group: "Sections", icon: "list-flat", detail: n.path, target: link(n.path, nameOf(n.path).replace(/\.md$/, "")), part: h.text, wiki: true }); });
+    files.filter((i) => i.type !== "md").forEach((f) => out.push({ id: f.path, label: nameOf(f.path), group: "Files", icon: fileIconFor(nameOf(f.path), "file", false).icon, detail: f.path, target: link(f.path, nameOf(f.path)), part: "", wiki: true }));
+    return out;
+  };
+  /** A hub path as a Markdown link from this note's folder (../ where it is elsewhere), encoded as Live writes one. */
+  const linkFromNote = (p: string) => {
+    const from = folderOf(current!).split("/").filter(Boolean), to = p.split("/");
+    let k = 0; while (k < from.length && k < to.length - 1 && from[k] === to[k]) k++;
+    return linkPath([...from.slice(k).map(() => ".."), ...to.slice(k)].join("/"));
+  };
+  /** A media embed's picker: From this computer… (copied in beside the note), then the hub's files of its kind. */
+  const mediaTargets = (kind: string): EmbedTarget[] => [
+    { id: "pc", label: "From this computer…", group: "Add", icon: "desktop-download", detail: "copied into the hub, beside the note", target: "", part: "", wiki: false,
+      choose: () => new Promise<string | null>((done) => {
+        const input = document.createElement("input");
+        input.type = "file"; input.accept = `${kind}/*`;
+        input.onchange = () => { const f = [...(input.files ?? [])]; if (!f.length) return done(null); uploadBeside(f).then((ps) => { reload(); done(linkFromNote(ps[0])); }, (err) => { fail(err); done(null); }); };
+        input.oncancel = () => done(null);
+        input.click();
+      }) },
+    ...items.filter((i) => mediaOf(i.path) === kind).map((f) => ({ id: f.path, label: nameOf(f.path), group: "Files", icon: (kind === "audio" ? "volume" : "file-media") as IconName, detail: f.path, target: linkFromNote(f.path), part: "", wiki: false })),
+  ];
+  /** Files pasted or dropped into the note in Blocks: copied in beside it; media an embed block, others a link. */
+  const dropBlocks = async (files: File[]): Promise<Dropped[]> => {
+    if (lockedRef.current) { show({ title: "Not added", detail: lockedRef.current, state: "failed" }); return []; }
+    const id = show({ title: `Adding ${files.length === 1 ? files[0].name || "a file" : `${files.length} files`}`, state: "working" });
+    try {
+      const paths = await uploadBeside(files);
+      reload();
+      show({ id, title: `Added ${paths.length === 1 ? "a file" : `${paths.length} files`}`, detail: folderOf(current!) || "the hub's root", state: "done" });
+      // another file: a [[link]] by its name, or its path where another file has that name (as Live writes it)
+      return paths.map((p) => (mediaOf(p) ? { target: linkFromNote(p), embed: true } : { target: items.some((x) => x.path !== p && nameOf(x.path) === nameOf(p)) ? p : nameOf(p), embed: false }));
+    } catch (e) { show({ id, title: "Couldn't add it", detail: `${(e as Error).message ?? e} · the note is unchanged`, state: "failed" }); return []; }
+  };
+  /** Blocks' picker offers Create “name” only for a name no file in the hub has (this note's, a diagram's) that
+   *  stays in the hub (createIn), and not in an example. */
+  const embedCreatable = (name: string) => {
+    const p = current && createIn(name, current), n = name.trim().toLowerCase(), stem = (x: string) => nameOf(x).replace(/\.md$/i, "").toLowerCase();
+    return !!p && !locked && !items.some((i) => i.path === p || nameOf(i.path).toLowerCase() === n || stem(i.path) === stem(p));
+  };
+  /** The file made, then the name its line is written with (resolved: never a path climbing out); null when it wasn't. */
+  const embedCreate = async (name: string) => {
+    const p = current && embedCreatable(name) ? createIn(name, current) : null;
+    const made = p ? await createFiles([p], false) : [];
+    if (!made[0]) return null;
+    const short = nameOf(made[0]).replace(/\.md$/i, "");
+    return items.some((x) => x.path !== made[0] && nameOf(x.path).replace(/\.md$/i, "").toLowerCase() === short.toLowerCase()) ? made[0].replace(/\.md$/i, "") : short;
+  };
+  /** A run from Blocks: the note as typed is saved first, so the cell runs what shows. */
+  const blockRun = async (c: Cell) => { if (draft.current) await flush.current(); runCell(c); };
+  /** An embed in a note, as Live and Blocks draw it: a cell's run card, a flow card, a note's section, a diagram
+   *  (Edit opens its surface), media; a file not written yet, a card that creates it; a draft (Blocks' new diagram),
+   *  the drawing surface until Done writes it. */
+  const renderEmbed = (e: { target: string; part?: string; alt: string; wiki: boolean; draft?: boolean; accept?: string | null; set?: (a: { draft?: boolean; alt?: string }) => void; remove?: () => void }, run: (c: Cell) => void): ReactNode => {
+    if (!note) return null;
+    if (e.draft && !e.target) return <div className="embed-card pick"><b>{e.accept ? `Add ${e.accept === "image" ? "an image" : e.accept === "audio" ? "a sound" : "a video"}` : "Embed a note or a file"}</b><small>pick one below{e.accept ? ", or drop a file here" : ""} · a click on an embed picks another</small></div>;
+    if (e.draft && current) {
+      const dir = folderOf(current), p = normalise(dir ? `${dir}/${decoded(e.target)}` : decoded(e.target));
+      return <DiagramSurface diagram={{ shapes: [], arrows: [] }} path={p} done="Done" onCancel={() => e.remove?.()}
+        onDone={(d) => { if (!d.shapes.length) { e.remove?.(); show({ title: "Nothing drawn", detail: "no file written, the note unchanged" }); return; }
+          void api.save(p, toSvg(d)).then(() => { reload(); e.set?.({ draft: false }); show({ title: `Saved ${p}`, detail: `${d.shapes.length} shapes, ${d.arrows.length} arrows · Edit on its picture changes it`, state: "done" }); }, fail); }} />;
+    }
+    const p = embedPath(e.target, e.wiki), c = p ? note.cells.find((x) => x.file === p) : undefined, to = p ? "" : createPath(e.target, e.wiki, note.path);
+    if (to && startable(to) && !ro) return <button type="button" className="embed-card miss" title={`Create ${to}`} onClick={() => onLink(to, true, true)}><b>{e.target}</b><small>not written yet · click to create {to}</small></button>;
+    return c ? <RunCard cell={c} runs={runs} saved={note.outputs} sealed={note.sealed} look={look} acts={{ ...card, run, stop: stopCell }} />
+      : p && /\.(ps[ft]|md|csv|mo)$/i.test(p) ? embedFor(p, e.part)
+      : p && isDiagram(p)
+      ? <DiagramEmbed path={p} alt={e.alt} src={api.raw(p, items.find((i) => i.path === p)?.mtime)} readOnly={fixed} why={locked}
+        load={() => api.text(p)} backup={keepBackup(p)} save={(d) => api.save(p, toSvg(d)).then(() => { reload(); show({ title: `Saved ${p}`, state: "done" }); }, (err) => { fail(err); throw err; })} />
+      // in Blocks, a picture, a video or a sound has its caption (the alt text) as a field right under it
+      : e.set && !e.wiki && p && mediaOf(p) && !fixed
+      ? <div className="pm-media">{mediaFor(p, "")}<input className="pm-caption" placeholder="Write a caption…" aria-label="Caption" value={e.alt} onChange={(ev) => e.set!({ alt: ev.target.value })} /></div>
+      : mediaFor(p, e.alt || (p ? "" : e.target));
+  };
   const editExt = useMemo(() => [editTables, dropExt], [editTables, dropExt]);
   const noteExt = useMemo(() => [mode === "live" ? liveExt : mode === "edit" ? editExt : dropExt, fixed ? FOCUSABLE : []], [mode, liveExt, editExt, dropExt, fixed]);
   /** The properties table's change, made in the editor (so it undoes, and saves like typing). */
@@ -946,7 +1049,12 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                     choices={(k) => valuesIn(items.filter((i) => i.type === "md"), k)}
                     ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
                   <BlockEditor key={`${note.path}:${note.sealed}:${restored}:${blocksGen}`} text={draft.current?.path === note.path ? draft.current.text : note.text}
-                    readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)} />
+                    readOnly={note.sealed || ro} ariaLabel={`${note.title}, the note`} onChange={(text) => typed(note.path, text)}
+                    links={{ targets: () => embedTargets({ wiki: true, target: "", accept: null }), creatable: embedCreatable, create: embedCreate,
+                      follow: (t) => { const p = resolve(t); if (p) open(p); else onLink(createPath(t, true, note.path), true); } }}
+                    embeds={{ render: (e) => renderEmbed(e, blockRun), targets: embedTargets, creatable: embedCreatable, create: embedCreate, upload: dropBlocks, newDiagram: () => { const p = diagramPath(note.path, (x) => items.some((i) => i.path === x)), dir = folderOf(note.path); return linkPath(dir ? p.slice(dir.length + 1) : p); } }}
+                    cells={{ langs: CELL_LANGS, names: installed, render: (lang, code) => <LiveCell lang={lang} code={code} note={note} runs={runs} look={look} onStop={stopCell}
+                      onRun={blockRun} /> }} />
                 </div></div>}
                 {note && mode !== "read" && !(mode === "blocks" && blocksOn) && (() => {
                   const editor = <Editor key={`${note.path}:${note.sealed}:${mode}:${restored}`} value={draft.current?.path === note.path ? draft.current.text : note.text} language={markdown} settings={prose} appTheme={look.appTheme}
@@ -960,16 +1068,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
                           ask={(title, value, ok, run) => setAsk({ title, label: "Value", value, ok, run: (v) => v.trim() && run(v.trim()) })} />
                         {editor}
                       </div> : editor}
-                      {mode === "live" && embedEls.map((e) => {
-                        const p = embedPath(e.target, e.wiki), c = p ? note.cells.find((x) => x.file === p) : undefined, to = p ? "" : createPath(e.target, e.wiki, note.path);
-                        if (to && startable(to) && !ro) return createPortal(<button type="button" className="embed-card miss" title={`Create ${to}`} onClick={() => onLink(to, true, true)}><b>{e.target}</b><small>not written yet · click to create {to}</small></button>, e.el);
-                        return createPortal(c ? <RunCard cell={c} runs={runs} saved={note.outputs} sealed={note.sealed} look={look} acts={{ ...card, run: (x) => liveAct.current.run(x), stop: stopCell }} />
-                          : p && /\.(ps[ft]|md|csv|mo)$/i.test(p) ? embedFor(p, e.part)
-                          : p && isDiagram(p)
-                          ? <DiagramEmbed path={p} alt={e.alt} src={api.raw(p, items.find((i) => i.path === p)?.mtime)} readOnly={fixed} why={locked}
-                            load={() => api.text(p)} backup={keepBackup(p)} save={(d) => api.save(p, toSvg(d)).then(() => { reload(); show({ title: `Saved ${p}`, state: "done" }); }, (err) => { fail(err); throw err; })} />
-                          : mediaFor(p, e.alt || (p ? "" : e.target)), e.el);
-                      })}
+                      {mode === "live" && embedEls.map((e) => createPortal(renderEmbed(e, (x) => liveAct.current.run(x)), e.el))}
                       {mode === "live" && current && drawEls.map((el) => createPortal(<DiagramSurface diagram={{ shapes: [], arrows: [] }} path={diagramPath(current, (x) => items.some((i) => i.path === x))} done="Done"
                         onDone={(d) => { void diagramAct.current.insert(d); }} onCancel={() => { void diagramAct.current.insert({ shapes: [], arrows: [] }); }} />, el))}
                       {mode === "live" && cellEls.map((c) => createPortal(
