@@ -206,7 +206,12 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     const at = (w: HubNeedRow["work"]) => setRows((rows) => rows.map((x) => (x.kind === r.kind && x.name === r.name ? { ...x, work: w } : x)));
     at(working(r));
     try {
-      await api.hubPackagesInstall({ package: r.install!.package, version: r.install!.version, ...(r.path ?? r.install!.path ? { path: r.install!.path ?? r.path } : {}) });
+      const done = await api.hubPackagesInstall({ package: r.install!.package, version: r.install!.version, ...(r.path ?? r.install!.path ? { path: r.install!.path ?? r.path } : {}) });
+      if (done?.ask) {   // the hub's own in a hub you don't trust: its question again
+        at(undefined);
+        if (done.ask.ask.length) setHubAsk(done.ask);
+        return false;
+      }
       at(workDone(r));
       return true;
     } catch (e) {
@@ -1074,7 +1079,15 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         {example && <ExampleBanner name={exampleName!} folder={opened?.to && tilde(opened.to, home)} onCopy={copyTo} />}
         {needs && !needs.hidden && !ro && <NeedsNotice {...noticeWords(needs.hub, needs.rows.length)} needs={hubNeedRows(needs.rows)} allFrom={1}
           onInstall={(r) => void installNeed(r).then((ok) => ok && recheck())}
-          onInstallAll={async (all) => { let any = false; for (const r of all) any = (await installNeed(r)) || any; if (any) recheck(); }}
+          onInstallAll={async (all) => {
+            // the index's install here; the hub's own, in a hub you don't trust, ask the question again (a toolkit unticked)
+            const own = all.filter((r) => r.path ?? r.install?.path), index = all.filter((r) => !own.includes(r));
+            const again = own.length ? await api.hubPackagesAsk(own.map((r) => r.name)).catch((e) => { fail(e); return null; }) : null;
+            let any = false;
+            for (const r of again?.trusted ? all : index) any = (await installNeed(r)) || any;
+            if (any) recheck();
+            if (again && !again.trusted && again.ask.length) setHubAsk(again);
+          }}
           onDetails={(r) => show({ title: `${r.install?.package ?? r.name} isn't installed`, detail: r.work?.why ?? "", state: "failed" })}
           onHide={() => setNeeds((n) => n && { ...n, hidden: true })} />}
         {page === "notes" && (

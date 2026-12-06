@@ -65,3 +65,30 @@ test("opening a hub you trust installs its own packages; the notice's install ta
     server.close();
   }
 });
+
+test("in a hub you don't trust, the notice's install of its own package asks the question again instead", async () => {
+  const dir = tmp("hubpk-hub-");
+  fs.mkdirSync(path.join(dir, ".malachite"));
+  fs.mkdirSync(path.join(dir, "packages", "mytools"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".malachite", "hub.toml"), 'id = "h_other"\nname = "Pump study"\nauthor = "Mara Lind"\nschema = 3\n');
+  const { server } = serve(dir, 0, new Control(path.join(dir, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const port = (server.address() as import("node:net").AddressInfo).port;
+  const post = (url: string, body: object) => fetch(`http://127.0.0.1:${port}${url}`, { method: "POST", headers: { "content-type": "application/json", origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) })
+    .then(async (r) => ({ status: r.status, json: await r.json() }));
+  try {
+    fs.writeFileSync(said, "");
+    const i = await post("/api/hub/packages/install", { package: "mytools", version: "0.2.0", path: path.join(dir, "packages", "mytools") });
+    assert.equal(i.status, 200, JSON.stringify(i.json));
+    assert.deepEqual(i.json.ask?.ask?.map((a: { name: string }) => a.name), ["mytools"], "the question, not an install");
+    const a = await post("/api/hub/packages/ask", { packages: ["mytools", "optimization"] });
+    assert.equal(a.status, 200, JSON.stringify(a.json));
+    assert.deepEqual(a.json.ask.map((x: { name: string }) => x.name), ["mytools"]);
+    const installs = fs.readFileSync(said, "utf8").split("\n").filter((l) => l.startsWith("package install") && !l.includes("--dry-run"));
+    assert.deepEqual(installs, [], "nothing installed");
+    // an index package is still your click: it installs
+    assert.equal((await post("/api/hub/packages/install", { package: "optimization", version: "0.2.0" })).status, 200);
+  } finally {
+    server.close();
+  }
+});

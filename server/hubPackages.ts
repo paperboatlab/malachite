@@ -103,14 +103,33 @@ export async function openHub(root: string, run: Run): Promise<Opened> {
     return { ...out, ...done, notice: done.installed.length ? await needsOf(root, run) : noticeOf(root, rows) };
   }
   for (const r of wanted) {
-    const from = ownFolder(root, r.install!.path!);
-    if (!from) { out.failed.push({ name: r.name, version: r.install!.version, why: OUTSIDE }); continue; }
+    if (!ownFolder(root, r.install!.path!)) { out.failed.push({ name: r.name, version: r.install!.version, why: OUTSIDE }); continue; }
     if (askedBefore(id, root, r.name, r.install!.version)) continue;  // offered in the notice
-    const plan = await run(["package", "install", "--from", from, "--hub", root, "--dry-run"]).catch(() => ({ addons: [] }));
-    const { adds, native } = addsWords(Array.isArray(plan?.addons) ? plan.addons : []);
-    out.ask.push({ name: r.name, version: r.install!.version, update: r.install!.update, adds, native, ticked: !native, folder: path.relative(canonical(root), from) });
+    out.ask.push(await askOf(root, run, r));
   }
   out.notice = noticeOf(root, rows, out.ask.map((a) => a.name));
+  return out;
+}
+
+/** One of the hub's own packages as the question lists it: what it adds, a toolkit unticked. */
+async function askOf(root: string, run: Run, r: HubRow): Promise<Ask> {
+  const from = ownFolder(root, r.install!.path!)!;
+  const plan = await run(["package", "install", "--from", from, "--hub", root, "--dry-run"]).catch(() => ({ addons: [] }));
+  const { adds, native } = addsWords(Array.isArray(plan?.addons) ? plan.addons : []);
+  return { name: r.name, version: r.install!.version, update: r.install!.update, adds, native, ticked: !native, folder: path.relative(canonical(root), from) };
+}
+
+/** The notice's or Settings' install of the hub's own `names` in a hub you don't trust: never straight in, the question
+ *  again, as it opens (a toolkit unticked, unverified, the author; "a toolkit from a hub that isn't yours always asks").
+ *  In a hub you trust, `ask` is empty: they install as they would on opening. */
+export async function askAgain(root: string, run: Run, names: string[]): Promise<Opened> {
+  const conf = peek(root) ?? { schema: 0 }, id = conf.id ?? "";
+  const trusted = !!id && isTrusted(id, root);
+  const out: Opened = { hub: conf.name ?? path.basename(root), author: conf.author ?? "", trusted, installed: [], failed: [], ask: [], clash: [], notice: [] };
+  if (trusted) return out;
+  const rows: HubRow[] = await run(["package", "check", root]);
+  for (const r of rows)
+    if (names.includes(r.name) && ownOf(r) && unmet(r) && !r.clash && ownFolder(root, r.install!.path!)) out.ask.push(await askOf(root, run, r));
   return out;
 }
 

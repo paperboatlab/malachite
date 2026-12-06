@@ -63,7 +63,10 @@ export const api = {
     call<{ installed: Installed[]; failed: { name: string; version: string; why: string }[]; notice: HubNeedRow[] }>("POST", "/api/hub/packages/answer", a),
   /** The NeedsNotice's rows checked again, and its Install: the hub's own from its folder (`path`), else from an index. */
   hubPackagesCheck: () => call<{ notice: HubNeedRow[] }>("POST", "/api/hub/packages/check", {}),
-  hubPackagesInstall: (i: { package: string; version: string; path?: string }) => call<unknown>("POST", "/api/hub/packages/install", i),
+  /** `ask`: the hub's own in a hub you don't trust, not installed: its question again. */
+  hubPackagesInstall: (i: { package: string; version: string; path?: string }) => call<{ ask?: HubPackages }>("POST", "/api/hub/packages/install", i),
+  /** Install all's hub packages: the question again, unless you trust the hub. */
+  hubPackagesAsk: (packages: string[]) => call<HubPackages>("POST", "/api/hub/packages/ask", { packages }),
   workspace: () => call<{ workspace: Workspace | null; home: string; notHub?: { name: string; path: string } }>("GET", "/api/workspace"),
   /** { id }: a known hub; { path }: a folder or a file (a plain folder throws with `body.notHub`), `make` makes it a hub; {}: close. */
   enter: (to: { id: string } | { path: string; make?: boolean } | Record<string, never>) => call<Entered>("POST", "/api/workspace", to),

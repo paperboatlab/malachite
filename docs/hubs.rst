@@ -112,4 +112,8 @@ optimization 0.2.0: checking it fits…*, then *installed 0.2.0*, or *can't be i
 changed* with **Details**), and the hub is checked again: once every need is met, the notice goes. The **×** hides
 it until the hub opens again. A clash, and a package the question is asking about, aren't in it.
 
+In a hub that isn't yours, the notice offers the hub's own packages you opened without, but installing one never
+skips the question: its **Install**, and **Install all** for the hub's own, bring the question back (each with what
+it adds and *unverified*, a toolkit unticked). **Install all** still installs the index packages straight away.
+
 An example hub opened where it is installs nothing.
