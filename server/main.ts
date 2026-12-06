@@ -239,8 +239,10 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           hub.writable();
           const name = String(body.package ?? ""), version = String(body.version ?? ""), from = typeof body.path === "string" ? body.path : "";
           if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name) || (!from && !/^[0-9A-Za-z.+-]{1,64}$/.test(version))) throw new HubError(`${name}@${version} isn't a package`, 400);
-          if (from && (path.isAbsolute(from) || from.split(/[\\/]/).includes(".."))) throw new HubError(`${from} isn't in the hub`, 400);
-          const args = from ? ["package", "install", "--from", path.join(hub.root, from), "--hub", hub.root] : ["package", "install", `${name}@${version}`];
+          // the row's path as the CLI says it (absolute), or one relative to the hub: inside the hub, never out of it
+          const folder = path.resolve(hub.root, from);
+          if (from && (from.split(/[\\/]/).includes("..") || !folder.startsWith(hub.root + path.sep))) throw new HubError(`${from} isn't in the hub`, 400);
+          const args = from ? ["package", "install", "--from", folder, "--hub", hub.root] : ["package", "install", `${name}@${version}`];
           return send(res, 200, await paperboat(args, undefined, 30 * 60_000));
         }
         case "GET /api/versions": return send(res, 200, { ok: history.ok, example: !!hub.example, versions: history.versions(url.searchParams.get("path") ?? "") });

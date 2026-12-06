@@ -15,7 +15,7 @@ const bin = path.join(tmp("hubpk-bin-"), "paperboat"), said = path.join(path.dir
 fs.writeFileSync(bin, `#!/bin/sh
 printf '%s\\n' "$*" >> "${said}"
 case "$1 $2" in
-  "package check") printf '[{"kind":"package","name":"mytools","range":"0.2.0","state":"missing","have":null,"from":null,"install":{"package":"mytools","version":"0.2.0","update":false,"path":"packages/mytools"}},{"kind":"package","name":"optimization","range":"^0.2","state":"missing","have":null,"from":null,"install":{"package":"optimization","version":"0.2.0","update":false}}]' ;;
+  "package check") printf '[{"kind":"package","name":"mytools","range":"0.2.0","state":"missing","have":null,"from":null,"install":{"package":"mytools","version":"0.2.0","update":false,"path":"%s/packages/mytools"}},{"kind":"package","name":"optimization","range":"^0.2","state":"missing","have":null,"from":null,"install":{"package":"optimization","version":"0.2.0","update":false}}]' "$3" ;;
   "package install") echo '{"name":"x","addons":[{}]}' ;;
   *) echo '{"error":"no"}'; exit 2 ;;
 esac
@@ -38,7 +38,9 @@ test("opening a hub you trust installs its own packages; the notice's install ta
     assert.deepEqual(o.json.installed, [{ name: "mytools", version: "0.2.0", update: false, addons: 1 }]);
     assert.deepEqual(o.json.notice.map((r: { name: string }) => r.name), ["optimization"]);
     assert.equal((await post("/api/hub/packages/install", { package: "optimization", version: "0.2.0" })).status, 200);
-    assert.equal((await post("/api/hub/packages/install", { package: "mytools", version: "0.2.0", path: "packages/mytools" })).status, 200);
+    // the row's path as the CLI says it, absolute; one outside the hub is refused
+    assert.equal((await post("/api/hub/packages/install", { package: "mytools", version: "0.2.0", path: path.join(dir, "packages", "mytools") })).status, 200);
+    assert.equal((await post("/api/hub/packages/install", { package: "mytools", version: "1", path: path.join(path.dirname(dir), "elsewhere") })).status, 400);
     assert.equal((await post("/api/hub/packages/install", { package: "--from", version: "1" })).status, 400);
     assert.equal((await post("/api/hub/packages/install", { package: "mytools", version: "1", path: "../elsewhere" })).status, 400);
     const lines = fs.readFileSync(said, "utf8").split("\n").filter((l) => l.startsWith("package "));

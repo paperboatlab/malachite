@@ -3,7 +3,7 @@
 // package with what it adds and "unverified" (it comes from the hub's folder, not an index), a toolkit's native-code
 // line, Trust this hub; and the toasts for what installed, a clash that changed nothing, and a refusal.
 
-export type Ask = { name: string; version: string; update: boolean; adds: string; native: boolean; ticked: boolean };
+export type Ask = { name: string; version: string; update: boolean; adds: string; native: boolean; ticked: boolean; folder?: string };
 export type Installed = { name: string; version: string; update: boolean; addons: number };
 export type ToastWords = { title: string; detail: string; state: "done" | "failed" };
 
@@ -15,7 +15,7 @@ export function askLines(hub: string, author: string, ask: Ask[], picked: string
   return {
     title: `${hub} brings ${count(ask.length, "package")}`,
     text: `This hub was made ${author ? `by ${author}` : "elsewhere"}. Its packages install for you, like any package, and stay after the hub closes. They come from the hub's folder, not an index, so nobody has checked them.`,
-    rows: ask.map((a) => ({ name: a.name, head: `${a.name} ${a.version}`, sub: `packages/${a.name} · ${a.adds ? `${a.adds} · ` : ""}unverified` })),
+    rows: ask.map((a) => ({ name: a.name, head: `${a.name} ${a.version}`, sub: `${a.folder ?? `packages/${a.name}`} · ${a.adds ? `${a.adds} · ` : ""}unverified` })),
     native: ask.some((a) => a.native)
       ? `A toolkit is native code: it is built and runs on this computer with your rights. Install it only if you trust ${author || "who made this hub"}.` : undefined,
     trust: "Trust this hub: install and update its packages without asking",

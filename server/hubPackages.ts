@@ -1,6 +1,6 @@
 // A hub's packages when it opens (paperboat#259, P7; malachite#204). `paperboat package check <hub>` reads
 // `.malachite/hub.toml [packages]` and answers a row each: an index package (`optimization = "^0.2"`), or one of the
-// hub's own (`mytools = { path = "packages/mytools" }`, its row's `install.path`). The hub's own install for you,
+// hub's own (`mytools = { path = "packages/mytools" }`, its row's `install.path`, the folder made absolute). The hub's own install for you,
 // recorded "from hub <name>" (`package install --from <hub>/packages/<name> --hub <hub>`): silently in a hub you
 // trust (trust.ts), else after one question per new version, with what each adds and a toolkit unticked (native code).
 // A clash (that name from elsewhere: `clash`) changes nothing until you choose. Index packages are never installed by
@@ -18,7 +18,7 @@ export type HubRow = {
   install: { package: string; version: string; update: boolean; path?: string } | null; clash?: boolean; why?: string;
 };
 /** One of the hub's own packages the question lists. */
-export type Ask = { name: string; version: string; update: boolean; adds: string; native: boolean; ticked: boolean };
+export type Ask = { name: string; version: string; update: boolean; adds: string; native: boolean; ticked: boolean; folder: string };
 export type Installed = { name: string; version: string; update: boolean; addons: number };
 export type Failed = { name: string; version: string; why: string };
 export type Opened = {
@@ -43,7 +43,7 @@ function addsWords(addons: { kind: string; handler?: { label?: string } | null }
 }
 
 async function install(root: string, run: Run, r: HubRow): Promise<Installed> {
-  const done = await run(["package", "install", "--from", path.join(root, r.install!.path!), "--hub", root]);
+  const done = await run(["package", "install", "--from", path.resolve(root, r.install!.path!), "--hub", root]);
   return { name: r.name, version: r.install!.version, update: r.install!.update, addons: Array.isArray(done?.addons) ? done.addons.length : 0 };
 }
 
@@ -67,9 +67,9 @@ export async function openHub(root: string, run: Run): Promise<Opened> {
   if (trusted) return { ...out, ...(await installAll(root, run, wanted)) };
   for (const r of wanted) {
     if (askedBefore(id, root, r.name, r.install!.version)) { out.notice.push(r); continue; }
-    const plan = await run(["package", "install", "--from", path.join(root, r.install!.path!), "--hub", root, "--dry-run"]).catch(() => ({ addons: [] }));
+    const plan = await run(["package", "install", "--from", path.resolve(root, r.install!.path!), "--hub", root, "--dry-run"]).catch(() => ({ addons: [] }));
     const { adds, native } = addsWords(Array.isArray(plan?.addons) ? plan.addons : []);
-    out.ask.push({ name: r.name, version: r.install!.version, update: r.install!.update, adds, native, ticked: !native });
+    out.ask.push({ name: r.name, version: r.install!.version, update: r.install!.update, adds, native, ticked: !native, folder: path.relative(root, path.resolve(root, r.install!.path!)) });
   }
   return out;
 }
