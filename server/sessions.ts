@@ -76,7 +76,10 @@ export class Sessions {
     control.onEvent = (e) => {
       this.emit({ type: "runtime", event: e });
       const news = packageNews(e, KINDS);   // a package of a kind Malachite uses, installed or removed anywhere
-      if (news) this.emit({ ...news, ...newsNote(news) });
+      if (news) {
+        if (news.ready.some((a) => a.kind === "python-package")) this.importsChanged();
+        this.emit({ ...news, ...newsNote(news) });
+      }
       // a first start pulls the runtime's image inside acquire (minutes for Julia): the page's toast says so
       const lang = String(e.runtime ?? "").split("@")[0] as Lang, starting = this.sessions.get(lang);
       if (starting && !starting.session && (e.event === "runtime.pulling" || e.event === "runtime.pulled")) {
@@ -323,6 +326,18 @@ export class Sessions {
 
   /** Ends every session and the daemon connection (which releases the leases). */
   close() { this.stop(); this.control.close(); }
+
+  /** A Python package came while the session runs (paperboat#258): Python's import caches are cleared, so the next
+   *  `import` finds it even in a site-packages that didn't exist when the session started. Behind the queue's cells. */
+  private importsChanged() {
+    const x = this.sessions.get("python");
+    if (!x) return;
+    const prev = this.queues.get("python") ?? Promise.resolve();
+    this.queues.set("python", prev.catch(() => {}).then(async () => {
+      const s = await x.ready;
+      await s.rt.request("eval", { code: "import importlib; importlib.invalidate_caches()", cell: "malachite: a package was installed" });
+    }).catch(() => {}));
+  }
 
   /** A fresh session: the namespace is lost; the next cell starts a new one. */
   restart(lang: Lang) { this.drop(lang, `The ${NAME[lang]} session restarted while the cell ran.`); return {}; }
