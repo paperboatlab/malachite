@@ -66,3 +66,55 @@ test("a hub's NeedsNotice: its needs as it opens, an install from it, and gone o
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+// "A toolkit from a hub that isn't yours always asks": after Open without them, the notice offers the hub's own again,
+// but its Install and Install all bring back the question (pumpkit unticked); only the index package installs.
+test("a hub you don't trust: the notice's Install all installs the index's and asks about the hub's own", { skip, timeout: 60_000 }, async () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-needs-")));
+  const hub = path.join(tmp, "hub"), kit = path.join(hub, "packages", "pumpkit"), log = path.join(tmp, "said");
+  fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
+  fs.mkdirSync(kit, { recursive: true });
+  fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_theirs"\nname = "Pump study"\nauthor = "Mara Lind"\nschema = 3\n');
+  fs.writeFileSync(path.join(hub, "sizing.md"), "# Sizing the pumps\n");
+  const bin = path.join(tmp, "paperboat-standin");
+  fs.writeFileSync(bin, `#!/usr/bin/env node
+const fs = require("node:fs"), args = process.argv.slice(2), [a, b] = args;
+fs.appendFileSync(${JSON.stringify(log)}, args.join(" ") + "\\n");
+if (a === "package" && b === "check") console.log(JSON.stringify([
+  { kind: "package", name: "optimization", range: "^0.2", state: "missing", have: null, from: null, install: { package: "optimization", version: "0.2.0", update: false, index: "paperboat-index" } },
+  { kind: "package", name: "pumpkit", range: "0.1.0", state: "missing", have: null, from: null, install: { package: "pumpkit", version: "0.1.0", update: false, path: ${JSON.stringify(kit)} }, path: ${JSON.stringify(kit)} },
+]));
+else if (args.includes("--dry-run")) console.log(JSON.stringify({ ok: true, addons: [{ kind: "toolkit", name: "pumpkit" }] }));
+else if (a === "package" && b === "install") console.log(JSON.stringify({ name: "x", addons: [{}] }));
+else console.log("[]");
+`, { mode: 0o755 });
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = bin;
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    await page.getByRole("button", { name: "Open without them" }).click();
+    const notice = page.getByRole("note", { name: "Pump study needs 2 packages." });
+    await notice.waitFor({ timeout: 10_000 });
+    await notice.getByRole("button", { name: "Install all (2)" }).click();
+    const question = page.getByRole("dialog");
+    await question.waitFor({ timeout: 10_000 });
+    const box = question.locator("li", { hasText: "pumpkit" }).getByRole("checkbox");
+    assert.equal(await box.isChecked(), false, "a toolkit, unticked");
+    await notice.locator('[data-need="optimization"]').getByText("installed 0.2.0").waitFor({ timeout: 10_000 });
+    const installs = () => fs.readFileSync(log, "utf8").split("\n").filter((l) => l.startsWith("package install") && !l.includes("--dry-run"));
+    assert.deepEqual(installs(), ["package install optimization@0.2.0 --json"], "only the index's");
+    await question.getByRole("button", { name: "Open without them" }).click();
+    await notice.locator('[data-need="pumpkit"]').getByRole("button", { name: "Install pumpkit 0.1.0" }).click();
+    await question.waitFor({ timeout: 10_000 });
+    assert.deepEqual(installs(), ["package install optimization@0.2.0 --json"], "its own Install asks too");
+  } finally {
+    await browser.close();
+    server.close();
+    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

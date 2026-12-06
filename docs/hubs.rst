@@ -45,12 +45,22 @@ then renamed):
 - ``recent.json``: what was opened, newest first, 40 at most: folders, hubs and files, each with the
   app that opened it. Malachite's Open recent and Start page show the hubs and its own notes; Clear
   recent takes those off and leaves the other apps' entries.
-- ``settings.json``: the theme every app starts in (``light``, ``dark`` or ``system``). Changing it in
-  one app writes it here.
+- ``settings.json``: the settings of every app and the Launcher. Settings › General (``theme``,
+  ``scale``, ``open``, ``keepMinutes``) and Settings › Editor (``editor.*``: colours, font, keys, preview
+  tabs, your own themes) apply to every app that has them; Malachite's own are ``malachite.files`` and
+  ``malachite.noteSize``. Changing one in any app, the Launcher or by hand shows at once in every open
+  window.
 
-Malachite's editor settings (Settings › Editor: colours, font, keys…) are in ``malachite.toml`` under
-``$XDG_CONFIG_HOME/paperboat`` (``~/.config/paperboat``; ``%APPDATA%\paperboat`` on Windows), as
-Julix keeps ``julix.toml``.
+These files are in ``$PAPERBOAT_HOME``: by default ``$XDG_DATA_HOME/paperboat``
+(``~/.local/share/paperboat``), ``%LOCALAPPDATA%\paperboat`` on Windows.
+
+Before ``settings.json``, Malachite kept its editor settings and Files' choice in ``malachite.toml``
+(``~/.config/paperboat/``; ``%APPDATA%\paperboat`` on Windows). On its first start with
+``settings.json``, Malachite moves ``[editor]``, ``[themes.<name>]`` and ``[files] show`` from it into
+``settings.json``, only where ``settings.json`` has no value yet, and marks it moved
+(``"moved.malachite.toml": true``). It then never reads ``malachite.toml`` again; the file stays where it
+is, and you can delete it. A ``malachite.toml`` it can't read is not marked, and Malachite tries again on
+the next start.
 
 Cloud hubs
 ----------
@@ -112,8 +122,13 @@ optimization 0.2.0: checking it fits…*, then *installed 0.2.0*, or *can't be i
 changed* with **Details**), and the hub is checked again: once every need is met, the notice goes. The **×** hides
 it until the hub opens again. A clash, and a package the question is asking about, aren't in it.
 
+In a hub that isn't yours, the notice offers the hub's own packages you opened without, but installing one never
+skips the question: its **Install**, and **Install all** for the hub's own, bring the question back (each with what
+it adds and *unverified*, a toolkit unticked). **Install all** still installs the index packages straight away.
+
 **Settings › Hub › Packages** lists them all, what the hub wants and what you have: *optimization · ^0.2 ·
 paperboat-index · 0.2.0 ✓*, *pumpkit · 0.1.0 · this hub · packages/pumpkit · not installed* with **Install**.
+In a hub that isn't yours, its **Install** of the hub's own asks the question first, as the notice's does.
 **Trust this hub** is there too, on or off: kept in your settings (``paperboat hub trust``), never in the hub, so a
 hub can't trust itself.
 

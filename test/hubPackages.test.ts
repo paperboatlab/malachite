@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { answer, needsOf, openHub, type Run } from "../server/hubPackages.ts";
+import { answer, askAgain, needsOf, openHub, type Run } from "../server/hubPackages.ts";
 import { trust } from "../server/trust.ts";
 
 process.env.PAPERBOAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "hubpk-home-"));
@@ -135,4 +135,20 @@ test("the notice: the hub's needs as they are after opening, the hub's own with 
   assert.deepEqual(asking.notice.map((x) => x.name), ["optimization"], "pumpkit is being asked about");
   const after = await answer(other.root, other.run, { install: [], trust: false, asked: asking.ask.map((x) => ({ name: x.name, version: x.version })) });
   assert.deepEqual(after.notice.map((x) => [x.name, x.folder ?? null]), [["optimization", null], ["pumpkit", "packages/pumpkit"]], "declined: offered in the notice");
+});
+
+// "A toolkit from a hub that isn't yours always asks": the notice's Install, its Install all and Settings' Install of
+// the hub's own package, in a hub you don't trust, ask the question again; never a straight install.
+test("installing a declined package of someone else's hub asks again, a toolkit unticked; in your hub nothing is asked", async () => {
+  const { root, asked, run } = setup([index("optimization"), own("mytools", "0.2.0"), own("pumpkit", "0.1.0")]);
+  const r = await openHub(root, run);
+  await answer(root, run, { install: [], trust: false, asked: r.ask.map((x) => ({ name: x.name, version: x.version })) });
+  const again = await askAgain(root, run, ["mytools", "pumpkit", "optimization"]);
+  assert.equal(again.trusted, false);
+  assert.equal(again.author, "Mara Lind");
+  assert.deepEqual(again.ask.map((x) => [x.name, x.native, x.ticked]), [["mytools", false, true], ["pumpkit", true, false]], "asked again though asked before; an index package isn't the question's");
+  assert.ok(!asked.some((a) => a[1] === "install" && !a.includes("--dry-run")), "nothing installed");
+
+  trust("h_pump", root);
+  assert.deepEqual((await askAgain(root, run, ["mytools"])).ask, [], "your hub: no question");
 });
