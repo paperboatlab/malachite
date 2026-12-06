@@ -69,7 +69,9 @@ test("the picker's words: a group's head, the foot, the filter, the name prompt'
   assert.deepEqual(templateRows([lab, mine], "plan.md").map((r) => r.title), ["Experiment plan"]);
   assert.equal(templateRows([lab, mine], "").find((r) => r.title === "Pump sizing")!.key, "pumps/sizing.md");
 
-  assert.equal(templateAskNote("runs", lab, "Run log"), "In runs/. Its properties and body come from labnotes' Run log; it gets its own id.");
-  assert.equal(templateAskNote("", { ...lab, package: "control" }, "Plan"), "At the top of the hub. Its properties and body come from control's Plan; it gets its own id.");
+  // said as the name is typed: the file it becomes, as the server names it
+  assert.equal(templateAskNote("runs", lab, "Run log", "Pump 3 at 40 %"), "In runs/ as pump-3-at-40.md. Its properties and body come from labnotes' Run log; it gets its own id.");
+  assert.equal(templateAskNote("runs", lab, "Run log", ""), "In runs/ as untitled.md. Its properties and body come from labnotes' Run log; it gets its own id.");
+  assert.equal(templateAskNote("", { ...lab, package: "control" }, "Plan", "Größe Ölpumpe"), "At the top of the hub as größe-ölpumpe.md. Its properties and body come from control's Plan; it gets its own id.");
   assert.equal(NO_TEMPLATES, "no templates: Make a package from these… makes some");
 });

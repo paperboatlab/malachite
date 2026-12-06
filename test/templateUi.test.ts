@@ -79,8 +79,9 @@ else console.log("[]");
     // Next… asks the name; the note is made in the open folder and opened
     await dlg.getByRole("button", { name: "Next…" }).click();
     const ask = page.getByRole("dialog", { name: "New note from Run log" });
-    await ask.getByText("In runs/. Its properties and body come from labnotes' Run log; it gets its own id.").waitFor({ timeout: 5000 });
+    await ask.getByText("In runs/ as untitled.md. Its properties and body come from labnotes' Run log; it gets its own id.").waitFor({ timeout: 5000 });
     await ask.getByRole("textbox", { name: "Name" }).fill("Pump 3 at 40 %");
+    await ask.getByText("In runs/ as pump-3-at-40.md.", { exact: false }).waitFor({ timeout: 5000 });   // as it is typed
     await ask.getByRole("button", { name: "Make the note" }).click();
     const made = path.join(hub, "runs", "pump-3-at-40.md");
     for (let i = 0; i < 50 && !fs.existsSync(made); i++) await new Promise((r) => setTimeout(r, 100));

@@ -549,7 +549,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const nameFromTemplate = (t: TemplateRow) => {
     const dir = current ? folderOf(current) : "";
     setAsk({
-      title: `New note from ${t.title}`, note: templateAskNote(dir, { name: t.name, package: t.from }, t.title), label: "Name", ok: "Make the note",
+      title: `New note from ${t.title}`, note: (name) => templateAskNote(dir, { name: t.name, package: t.from }, t.title, name), label: "Name", ok: "Make the note",
       run: (name) => api.createFrom(dir, name, { name: t.name, file: t.file })
         .then((r) => { reload(); open(r.path); step({ kind: "create", items: [{ path: r.path, expect: r.expect }] }); }, fail),
     });

@@ -31,9 +31,13 @@ export function templateRows(ts: TemplateShelf[], filter: string): TemplateRow[]
   }).filter((r) => !f || [r.title, r.file, r.group].some((s) => s.toLowerCase().includes(f)));
 }
 
-/** The name prompt's note: where it goes, what it brings. "In runs/. Its properties and body come from labnotes' Run
- *  log; it gets its own id." */
-export function templateAskNote(dir: string, t: Pick<TemplateShelf, "name" | "package">, title: string): string {
+/** The file a note of this name becomes, as the server names it (Hub.create; one taken gets -2, -3). */
+export const noteFileOf = (name: string) => `${name.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "untitled"}.md`;
+
+/** The name prompt's note, said again as the name is typed (the kit AskDialog's live note): where it goes, the file it
+ *  becomes, what it brings. "In runs/ as pump-3-at-40.md. Its properties and body come from labnotes' Run log; it
+ *  gets its own id." */
+export function templateAskNote(dir: string, t: Pick<TemplateShelf, "name" | "package">, title: string, name: string): string {
   const from = t.package ?? t.name;
-  return `${dir ? `In ${dir}/.` : "At the top of the hub."} Its properties and body come from ${from}${from.endsWith("s") ? "'" : "'s"} ${title}; it gets its own id.`;
+  return `${dir ? `In ${dir}/` : "At the top of the hub"} as ${noteFileOf(name)}. Its properties and body come from ${from}${from.endsWith("s") ? "'" : "'s"} ${title}; it gets its own id.`;
 }
