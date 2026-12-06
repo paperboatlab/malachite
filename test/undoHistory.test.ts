@@ -75,6 +75,43 @@ test("back to a note or a file, Ctrl Z still takes back the typing; a change on 
     await page.locator(".cm-content").click();
     await page.keyboard.press("Control+z");
     await waitFor(async () => !(await page.locator(".cm-content").innerText()).includes("y = 2"));
+
+    // renamed while it shows: its history goes with it (it stayed under the old name, and the new one started afresh)
+    await show("b.md", ".pm-doc h1:text('Beta')");
+    await doc.getByText("other").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" more");
+    await waitFor(() => read("b.md").includes("other more"));
+    await page.getByRole("treeitem", { name: /^b\.md/ }).focus();
+    await page.keyboard.press("F2");
+    await page.getByLabel("Path in the hub").fill("c.md");
+    await page.keyboard.press("Enter");
+    await waitFor(() => fs.existsSync(path.join(hub, "c.md")));
+    await page.locator(".crumb").getByText("c.md").waitFor();
+    await doc.getByText("other more").click();
+    await page.keyboard.press("Control+z");
+    await doc.getByText("other", { exact: true }).waitFor({ timeout: 4000 });
+
+    // trashed while it shows, then restored: it starts a new history (its old one was kept again as its tab closed)
+    await doc.getByText("other", { exact: true }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" again");
+    await waitFor(() => read("c.md").includes("other again"));
+    await page.getByRole("treeitem", { name: /^c\.md/ }).focus();
+    await page.keyboard.press("Delete");
+    if (await page.getByRole("dialog").count()) await page.getByRole("dialog").getByRole("button", { name: "Move to trash" }).click();
+    await waitFor(() => !fs.existsSync(path.join(hub, "c.md")));
+    await page.getByRole("button", { name: "Trash", exact: true }).click();
+    const trashed = page.locator(".trow, .trash-row", { hasText: "c.md" });
+    await trashed.hover();   // its keys show on hover
+    await trashed.getByRole("button", { name: "Restore" }).click();
+    await waitFor(() => fs.existsSync(path.join(hub, "c.md")));
+    await page.getByRole("button", { name: "Back to the hub" }).click();
+    await show("c.md", ".pm-doc h1:text('Beta')");
+    await doc.getByText("other again").click();
+    await page.keyboard.press("Control+z");
+    await new Promise((r) => setTimeout(r, 800));
+    assert.equal(await doc.getByText("other again").count(), 1, "nothing to undo: a new history");
     assert.deepEqual(errors, [], "no error in the page");
   } catch (e) {
     if (shots) for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: path.join(shots, "undo-failed.png") }).catch(() => {});

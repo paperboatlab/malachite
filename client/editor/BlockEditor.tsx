@@ -425,8 +425,10 @@ export function BlockEditor({ text, readOnly, ariaLabel, onChange, cells, embeds
       reload: (t) => { if (view.isDestroyed) return false; const tr = reloadStep(view.state, t); if (tr) view.dispatch(tr); return !!tr; },
     });
     if (kept) view.dispatch(view.state.tr.scrollIntoView());   // the caret where it was, in sight
+    // live in the window's store while it shows: a rename moves it, a trash means it keeps nothing as its tab closes
+    const detach = path && states ? states.attach(`${path}#blocks`, () => ({ text: serialize(view.state.doc), data: { state: view.state } satisfies KeptBlocks })) : undefined;
     return () => {
-      if (path && states) states.keep(`${path}#blocks`, serialize(view.state.doc), { state: view.state } satisfies KeptBlocks);
+      detach?.();
       viewRef.current = null; view.destroy();
     };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- the note's key remounts it
