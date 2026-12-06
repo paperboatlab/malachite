@@ -91,6 +91,9 @@ When the hub opens, Malachite asks ``paperboat package check <hub>`` what is met
     hub**. The hub opens either way: **Open without them**, or **Install n and open**.
   - **A clash**, a package of that name you have from elsewhere, changes nothing, and a toast says so: *mytools
     from Pump study isn't installed · you have mytools 0.4.0 from git (github.com/ana/mytools)*.
+  - **Only from inside the hub:** a package whose folder leads out of the hub, through ``..`` or a link, isn't
+    installed or even read, and a toast says so. What you tick installs only at the version the question showed: a
+    newer one the hub got meanwhile asks again.
 
 - **Index packages** are never installed by opening a hub, not even yours: installing from an index stays your
   click.

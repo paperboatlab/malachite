@@ -7,7 +7,7 @@
 // opening: the NeedsNotice offers them, with Install all.
 import path from "node:path";
 import { peek } from "./hub.ts";
-import { askedBefore, isTrusted, markAsked, trust } from "./trust.ts";
+import { askedBefore, canonical, isTrusted, markAsked, trust } from "./trust.ts";
 
 /** The paperboat CLI with --json (main.ts's `paperboat`): its answer, or its words thrown. */
 export type Run = (args: string[]) => Promise<any>;
@@ -42,8 +42,18 @@ function addsWords(addons: { kind: string; handler?: { label?: string } | null }
   return { adds: words.join(", "), native: addons.some((a) => a.kind === "toolkit") };
 }
 
+/** A hub's own package folder, as the CLI says it (absolute) or relative to the hub, with links followed: inside the
+ *  hub, else null. The CLI checks this too; nothing is read from outside the hub, not even for a dry run. */
+export function ownFolder(root: string, p: string): string | null {
+  const at = canonical(path.resolve(root, p)), hub = canonical(root);
+  return at.startsWith(hub + path.sep) ? at : null;
+}
+const OUTSIDE = "its folder isn't in the hub";
+
 async function install(root: string, run: Run, r: HubRow): Promise<Installed> {
-  const done = await run(["package", "install", "--from", path.resolve(root, r.install!.path!), "--hub", root]);
+  const from = ownFolder(root, r.install!.path!);
+  if (!from) throw new Error(OUTSIDE);
+  const done = await run(["package", "install", "--from", from, "--hub", root]);
   return { name: r.name, version: r.install!.version, update: r.install!.update, addons: Array.isArray(done?.addons) ? done.addons.length : 0 };
 }
 
@@ -66,20 +76,23 @@ export async function openHub(root: string, run: Run): Promise<Opened> {
   const out: Opened = { hub: conf.name ?? path.basename(root), author: conf.author ?? "", trusted, installed: [], failed: [], ask: [], clash, notice: rows.filter((r) => !ownOf(r) && unmet(r)) };
   if (trusted) return { ...out, ...(await installAll(root, run, wanted)) };
   for (const r of wanted) {
+    const from = ownFolder(root, r.install!.path!);
+    if (!from) { out.failed.push({ name: r.name, version: r.install!.version, why: OUTSIDE }); continue; }
     if (askedBefore(id, root, r.name, r.install!.version)) { out.notice.push(r); continue; }
-    const plan = await run(["package", "install", "--from", path.resolve(root, r.install!.path!), "--hub", root, "--dry-run"]).catch(() => ({ addons: [] }));
+    const plan = await run(["package", "install", "--from", from, "--hub", root, "--dry-run"]).catch(() => ({ addons: [] }));
     const { adds, native } = addsWords(Array.isArray(plan?.addons) ? plan.addons : []);
-    out.ask.push({ name: r.name, version: r.install!.version, update: r.install!.update, adds, native, ticked: !native, folder: path.relative(root, path.resolve(root, r.install!.path!)) });
+    out.ask.push({ name: r.name, version: r.install!.version, update: r.install!.update, adds, native, ticked: !native, folder: path.relative(canonical(root), from) });
   }
   return out;
 }
 
 /** The question answered: what was asked is remembered (not asked again until a new version), Trust this hub trusts
- *  it, and the ticked ones install. */
+ *  it, and the ticked ones install, each only at the version asked about (a newer one the hub got meanwhile asks). */
 export async function answer(root: string, run: Run, a: { install: string[]; trust: boolean; asked: { name: string; version: string }[] }) {
   const id = peek(root)?.id ?? "";
   if (id) markAsked(id, root, a.asked);
   if (a.trust && id) trust(id, root);
   const rows: HubRow[] = await run(["package", "check", root]);
-  return installAll(root, run, rows.filter((r) => ownOf(r) && unmet(r) && !r.clash && a.install.includes(r.name)));
+  return installAll(root, run, rows.filter((r) => ownOf(r) && unmet(r) && !r.clash && a.install.includes(r.name)
+    && a.asked.some((x) => x.name === r.name && x.version === r.install!.version)));
 }

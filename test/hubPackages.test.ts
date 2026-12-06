@@ -95,3 +95,25 @@ test("a clash changes nothing and is said; an install that fails says the CLI's 
   assert.deepEqual(r.installed, []);
   assert.deepEqual(r.failed, [{ name: "broken", version: "1.0.0", why: "broken can't be installed: it needs Polynomials 4" }]);
 });
+
+test("a hub's own package is installed only from inside the hub: not through .., nor through a link that leads out", async () => {
+  const out = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "hubpk-out-")));
+  const { root, asked, run } = setup([own("up", "1.0.0", { install: { package: "up", version: "1.0.0", update: false, path: "../elsewhere" } }), own("linked", "1.0.0"), own("mytools", "0.2.0")]);
+  fs.mkdirSync(path.join(root, "packages"));
+  fs.symlinkSync(out, path.join(root, "packages", "linked"));
+  trust("h_pump", root);
+  const r = await openHub(root, run);
+  assert.deepEqual(r.installed.map((x) => x.name), ["mytools"]);
+  assert.deepEqual(r.failed.map((x) => [x.name, x.why]), [["up", "its folder isn't in the hub"], ["linked", "its folder isn't in the hub"]]);
+  assert.deepEqual(asked.filter((a) => a[1] === "install").map((a) => a[3]), [path.join(root, "packages", "mytools")], "nothing from outside, not even a dry run");
+});
+
+test("the answer installs only the version that was asked: a newer one the hub got meanwhile asks again", async () => {
+  const { root, run } = setup([own("mytools", "0.2.0")]);
+  const r = await openHub(root, run);
+  const changed = setup([own("mytools", "0.3.0")], [], root);
+  const done = await answer(root, changed.run, { install: ["mytools"], trust: false, asked: r.ask.map((x) => ({ name: x.name, version: x.version })) });
+  assert.deepEqual(done.installed, []);
+  assert.ok(!changed.asked.some((a) => a[1] === "install"), "0.3.0 wasn't asked about");
+  assert.deepEqual((await openHub(root, changed.run)).ask.map((x) => [x.name, x.version]), [["mytools", "0.3.0"]]);
+});

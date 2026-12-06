@@ -41,6 +41,11 @@ test("opening a hub you trust installs its own packages; the notice's install ta
     // the row's path as the CLI says it, absolute; one outside the hub is refused
     assert.equal((await post("/api/hub/packages/install", { package: "mytools", version: "0.2.0", path: path.join(dir, "packages", "mytools") })).status, 200);
     assert.equal((await post("/api/hub/packages/install", { package: "mytools", version: "1", path: path.join(path.dirname(dir), "elsewhere") })).status, 400);
+    // a folder in the hub that is a link leading out is outside too
+    fs.mkdirSync(path.join(dir, "packages"), { recursive: true });
+    fs.symlinkSync(tmp("hubpk-out-"), path.join(dir, "packages", "linked"));
+    assert.equal((await post("/api/hub/packages/install", { package: "linked", version: "1", path: "packages/linked" })).status, 400);
+    assert.equal((await post("/api/hub/packages/install", { package: "linked", version: "1", path: path.join(dir, "packages", "linked") })).status, 400);
     assert.equal((await post("/api/hub/packages/install", { package: "--from", version: "1" })).status, 400);
     assert.equal((await post("/api/hub/packages/install", { package: "mytools", version: "1", path: "../elsewhere" })).status, 400);
     const lines = fs.readFileSync(said, "utf8").split("\n").filter((l) => l.startsWith("package "));
