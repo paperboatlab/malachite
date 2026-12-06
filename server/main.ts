@@ -17,7 +17,7 @@ import { flowStation, stationInfo, type StationInfo } from "./station.ts";
 import { History } from "./history.ts";
 import { Hub, HubError, SCHEMA, detach, exampleAbove, launched, type Example, type HubKey } from "./hub.ts";
 import { addRecent, conflictsIn, defaultFolder, dropRecent, forget, hubAbove, infos, known, placeOf, recent, readConfigFile, remember, settings, tilde, watchSettings } from "./hubs.ts";
-import { answer, broughtBy, needsOf, openHub, ownFolder, removeBrought } from "./hubPackages.ts";
+import { answer, askAgain, broughtBy, needsOf, openHub, ownFolder, removeBrought } from "./hubPackages.ts";
 import { isTrusted, trust, untrust } from "./trust.ts";
 
 export const DEFAULT_PORT = 30474;   // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
@@ -66,6 +66,8 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         catch (e) { console.error(`malachite: history: ${(e as Error).message}`); }
       }, 3000).unref();   // never what keeps the process up: closing saves and packs anyway
     };
+    // what was trashed longer ago than the hub's keep leaves (Settings › Hub › Keep history)
+    try { hub.clearTrash(); } catch (e) { console.error(`malachite: trash: ${(e as Error).message}`); }
     const index = new Index(hub);
     index.build((n) => doing(`Indexing ${n.toLocaleString("en").replace(/,/g, " ")} files`));
     hub.onEvent = (e) => emit({ type: "log", event: e });
@@ -170,14 +172,12 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         // takes back its trust (as `malachite hub remove` does), and removes the packages ticked
         case "POST /api/hubs/brought": {
           const id = String(body.id), k = known().find((h) => h.id === id);
-          const root = k && fs.existsSync(k.path) ? k.path : null;
-          return send(res, 200, await broughtBy(id, root, (a) => paperboat(a, undefined, 60_000)));
+          return send(res, 200, k ? await broughtBy(id, k.path, (a) => paperboat(a, undefined, 60_000)) : { remove: [], stays: [] });
         }
         case "POST /api/hubs/remove": {
           const id = String(body.id), k = known().find((h) => h.id === id);
           const names = Array.isArray(body.packages) ? body.packages.map(String) : [];
-          const root = k && fs.existsSync(k.path) ? k.path : null;
-          const done = names.length ? await removeBrought(id, root, (a) => paperboat(a, undefined, 30 * 60_000), names) : { removed: [], failed: [] };
+          const done = k && names.length ? await removeBrought(id, k.path, (a) => paperboat(a, undefined, 30 * 60_000), names) : { removed: [], failed: [] };
           forget(id);
           if (k) untrust(k.path, id);
           return send(res, 200, done);
@@ -263,6 +263,11 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
             asked: list(body.asked).map((x: any) => ({ name: String(x?.name), version: String(x?.version) })),
           }));
         }
+        case "POST /api/hub/packages/ask": {   // Install all's hub packages in a hub you don't trust: the question again
+          hub.writable();
+          const names = Array.isArray(body.packages) ? body.packages.map(String) : [];
+          return send(res, 200, await askAgain(hub.root, (a) => paperboat(a, undefined, 60_000), names));
+        }
         case "POST /api/hub/packages/install": {   // the NeedsNotice's Install: the hub's own from its folder, else from an index
           hub.writable();
           const name = String(body.package ?? ""), version = String(body.version ?? ""), from = typeof body.path === "string" ? body.path : "";
@@ -270,6 +275,11 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           // the row's path as the CLI says it (absolute), or one relative to the hub: inside the hub with links followed
           const folder = from ? ownFolder(hub.root, from) : null;
           if (from && !folder) throw new HubError(`${from} isn't in the hub`, 400);
+          // the hub's own in a hub you don't trust: the question again (a toolkit unticked), never a straight install
+          if (folder) {
+            const again = await askAgain(hub.root, (a) => paperboat(a, undefined, 60_000), [name]);
+            if (!again.trusted) return send(res, 200, { ask: again });
+          }
           const args = folder ? ["package", "install", "--from", folder, "--hub", hub.root] : ["package", "install", `${name}@${version}`];
           return send(res, 200, await paperboat(args, undefined, 30 * 60_000));
         }
@@ -309,19 +319,35 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
           return send(res, 200, { path: p, text, props: n.props, body: n.body, title: n.title, cells: sessions.cells(p, n), sealed: !!n.props.sealed, intact, outputs: sessions.outputs(id) });
         }
         case "PUT /api/note": { hub.write(q("path"), String(body.text ?? "")); return send(res, 200, { mtime: index.update(q("path"))?.mtime }); }
-        case "POST /api/note": { const p = hub.create(String(body.dir ?? ""), String(body.title ?? "Untitled"), String(body.kind ?? "note")); index.update(p); return send(res, 200, { path: p }); }
-        case "POST /api/create": { const made = hub.createFile(String(body.path)); index.update(made.path); return send(res, 200, made); }
+        // a new note, file or folder says what it left (`expect`), so undoing it can tell whether it changed since
+        case "POST /api/note": { const p = hub.create(String(body.dir ?? ""), String(body.title ?? "Untitled"), String(body.kind ?? "note")); index.update(p); return send(res, 200, { path: p, expect: hub.stamp(p) }); }
+        case "POST /api/create": { const made = hub.createFile(String(body.path)); index.update(made.path); return send(res, 200, { ...made, expect: hub.stamp(made.path) }); }
         case "POST /api/create/undo": {
           const paths = (body.paths ?? []).map(String), dirs = (body.dirs ?? []).map(String);
           hub.uncreate(paths, dirs);
           index.apply([...paths, ...dirs]);
           return send(res, 200, {});
         }
-        case "POST /api/folder": { hub.mkdir(String(body.path)); return send(res, 200, {}); }
-        case "POST /api/move": { hub.rename(String(body.from), String(body.to)); return send(res, 200, {}); }
-        case "POST /api/trash": { hub.trash(String(body.path)); index.update(String(body.path)); return send(res, 200, {}); }
+        case "POST /api/folder": { hub.mkdir(String(body.path)); return send(res, 200, { path: String(body.path), expect: hub.stamp(String(body.path)) }); }
+        // undo in Files (paperboat-ui#205): `expect` the stamp the step left, `undone` an undo or redo (the log says so);
+        // a refusal is 404 (gone), 409 (in the way) or 410 (not in the trash any more), and nothing changes
+        case "POST /api/move": {
+          const from = String(body.from), to = String(body.to), r = hub.rename(from, to, body.expect, body.undone === true);
+          index.apply([from, to, ...r.carried.moved.flatMap((m) => [m.from, m.to]), ...r.carried.copied.map((c) => c.path)]);
+          return send(res, 200, r);
+        }
+        case "POST /api/trash": {
+          const prune = Array.isArray(body.prune) ? body.prune.map(String) : [];
+          const r = hub.trash(String(body.path), body.expect, prune, body.undone === true);
+          index.apply([r.path, ...prune]);
+          return send(res, 200, r);
+        }
         case "GET /api/trash": return send(res, 200, hub.trashed());
-        case "POST /api/trash/restore": { const p = hub.restore(String(body.id)); index.apply([p]); return send(res, 200, { path: p }); }
+        case "POST /api/trash/restore": {
+          const p = hub.restore(String(body.id), body.undone === true, typeof body.to === "string" ? body.to : undefined);
+          index.apply([p]);
+          return send(res, 200, { path: p, expect: hub.stamp(p) });
+        }
         case "POST /api/trash/delete": { hub.purge(String(body.id)); return send(res, 200, {}); }
         case "POST /api/trash/empty": { hub.purge(); return send(res, 200, {}); }
         case "POST /api/prop": { hub.setProp(String(body.path), String(body.key), String(body.value ?? "")); index.update(String(body.path)); return send(res, 200, {}); }

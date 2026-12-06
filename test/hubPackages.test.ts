@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { answer, broughtBy, needsOf, openHub, removeBrought, type Run } from "../server/hubPackages.ts";
+import { answer, askAgain, broughtBy, needsOf, openHub, removeBrought, type Run } from "../server/hubPackages.ts";
 import { trust } from "../server/trust.ts";
 
 process.env.PAPERBOAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "hubpk-home-"));
@@ -137,6 +137,22 @@ test("the notice: the hub's needs as they are after opening, the hub's own with 
   assert.deepEqual(after.notice.map((x) => [x.name, x.folder ?? null]), [["optimization", null], ["pumpkit", "packages/pumpkit"]], "declined: offered in the notice");
 });
 
+// "A toolkit from a hub that isn't yours always asks": the notice's Install, its Install all and Settings' Install of
+// the hub's own package, in a hub you don't trust, ask the question again; never a straight install.
+test("installing a declined package of someone else's hub asks again, a toolkit unticked; in your hub nothing is asked", async () => {
+  const { root, asked, run } = setup([index("optimization"), own("mytools", "0.2.0"), own("pumpkit", "0.1.0")]);
+  const r = await openHub(root, run);
+  await answer(root, run, { install: [], trust: false, asked: r.ask.map((x) => ({ name: x.name, version: x.version })) });
+  const again = await askAgain(root, run, ["mytools", "pumpkit", "optimization"]);
+  assert.equal(again.trusted, false);
+  assert.equal(again.author, "Mara Lind");
+  assert.deepEqual(again.ask.map((x) => [x.name, x.native, x.ticked]), [["mytools", false, true], ["pumpkit", true, false]], "asked again though asked before; an index package isn't the question's");
+  assert.ok(!asked.some((a) => a[1] === "install" && !a.includes("--dry-run")), "nothing installed");
+
+  trust("h_pump", root);
+  assert.deepEqual((await askAgain(root, run, ["mytools"])).ask, [], "your hub: no question");
+});
+
 // Removing a hub from your list offers what only it brought (hub-packages-p7-3a9f.html, section 2): a package recorded
 // from this hub that nothing else you have needs, ticked; what stays says why.
 test("removing a hub: what only it brought, ticked; what stays and why", async () => {
@@ -146,6 +162,8 @@ test("removing a hub: what only it brought, ticked; what stays and why", async (
     { name: "pumpkit", version: "0.1.0", hub: { id: "h_pump", name: "Pump study", path: root }, dependencies: {}, pinned_by: null },
     { name: "rig", version: "1.0.0", hub: null, dependencies: { pumpkit: "^0.1" }, pinned_by: null },
     { name: "other", version: "2.0.0", hub: { id: "h_else", name: "Else", path: "/x" }, dependencies: {}, pinned_by: null },
+    // a copy of the hub in another folder claims the same id: what it brought isn't this hub's (trust is keyed the same way)
+    { name: "copied", version: "1.0.0", hub: { id: "h_pump", name: "Pump study", path: "/elsewhere/pump-copy" }, dependencies: {}, pinned_by: null },
     { name: "optimization", version: "0.2.0", hub: null, dependencies: {}, pinned_by: null },
   ] };
   const rows = [index("optimization"), own("mytools", "0.3.0")].map((r: any) => (r.name === "optimization" ? { ...r, state: "ok", have: "0.2.0", install: null } : r));
@@ -161,9 +179,13 @@ test("removing a hub: what only it brought, ticked; what stays and why", async (
   assert.deepEqual(b.remove, [{ name: "mytools", version: "0.3.0" }]);
   assert.deepEqual(b.stays, [{ name: "pumpkit", why: "rig needs it" }, { name: "optimization", why: "you installed it yourself" }]);
   // the removal takes only what was offered: a name it didn't offer is left
-  const r = await removeBrought("h_pump", root, run, ["mytools", "pumpkit", "other"]);
+  const r = await removeBrought("h_pump", root, run, ["mytools", "pumpkit", "other", "copied"]);
   assert.deepEqual(r, { removed: ["mytools"], failed: [] });
   assert.deepEqual(asked.filter((a) => a[1] === "remove"), [["package", "remove", "mytools"]]);
-  // a hub whose folder is gone: its packages still, no check
-  assert.deepEqual((await broughtBy("h_pump", null, run)).stays, [{ name: "pumpkit", why: "rig needs it" }]);
+  // a hub whose folder is gone: its packages still (by the folder it had), no check
+  fs.rmSync(root, { recursive: true });
+  const before = asked.length, gone = await broughtBy("h_pump", root, run);
+  assert.deepEqual(gone.remove, [{ name: "mytools", version: "0.3.0" }]);
+  assert.deepEqual(gone.stays, [{ name: "pumpkit", why: "rig needs it" }]);
+  assert.ok(!asked.slice(before).some((a) => a[1] === "check"), "no check of a folder that's gone");
 });

@@ -5,6 +5,7 @@
 // trust (trust.ts), else after one question per new version, with what each adds and a toolkit unticked (native code).
 // A clash (that name from elsewhere: `clash`) changes nothing until you choose. Index packages are never installed by
 // opening: the NeedsNotice offers them, with Install all.
+import fs from "node:fs";
 import path from "node:path";
 import { peek } from "./hub.ts";
 import { askedBefore, canonical, isTrusted, markAsked, trust } from "./trust.ts";
@@ -103,14 +104,33 @@ export async function openHub(root: string, run: Run): Promise<Opened> {
     return { ...out, ...done, notice: done.installed.length ? await needsOf(root, run) : noticeOf(root, rows) };
   }
   for (const r of wanted) {
-    const from = ownFolder(root, r.install!.path!);
-    if (!from) { out.failed.push({ name: r.name, version: r.install!.version, why: OUTSIDE }); continue; }
+    if (!ownFolder(root, r.install!.path!)) { out.failed.push({ name: r.name, version: r.install!.version, why: OUTSIDE }); continue; }
     if (askedBefore(id, root, r.name, r.install!.version)) continue;  // offered in the notice
-    const plan = await run(["package", "install", "--from", from, "--hub", root, "--dry-run"]).catch(() => ({ addons: [] }));
-    const { adds, native } = addsWords(Array.isArray(plan?.addons) ? plan.addons : []);
-    out.ask.push({ name: r.name, version: r.install!.version, update: r.install!.update, adds, native, ticked: !native, folder: path.relative(canonical(root), from) });
+    out.ask.push(await askOf(root, run, r));
   }
   out.notice = noticeOf(root, rows, out.ask.map((a) => a.name));
+  return out;
+}
+
+/** One of the hub's own packages as the question lists it: what it adds, a toolkit unticked. */
+async function askOf(root: string, run: Run, r: HubRow): Promise<Ask> {
+  const from = ownFolder(root, r.install!.path!)!;
+  const plan = await run(["package", "install", "--from", from, "--hub", root, "--dry-run"]).catch(() => ({ addons: [] }));
+  const { adds, native } = addsWords(Array.isArray(plan?.addons) ? plan.addons : []);
+  return { name: r.name, version: r.install!.version, update: r.install!.update, adds, native, ticked: !native, folder: path.relative(canonical(root), from) };
+}
+
+/** The notice's or Settings' install of the hub's own `names` in a hub you don't trust: never straight in, the question
+ *  again, as it opens (a toolkit unticked, unverified, the author; "a toolkit from a hub that isn't yours always asks").
+ *  In a hub you trust, `ask` is empty: they install as they would on opening. */
+export async function askAgain(root: string, run: Run, names: string[]): Promise<Opened> {
+  const conf = peek(root) ?? { schema: 0 }, id = conf.id ?? "";
+  const trusted = !!id && isTrusted(id, root);
+  const out: Opened = { hub: conf.name ?? path.basename(root), author: conf.author ?? "", trusted, installed: [], failed: [], ask: [], clash: [], notice: [] };
+  if (trusted) return out;
+  const rows: HubRow[] = await run(["package", "check", root]);
+  for (const r of rows)
+    if (names.includes(r.name) && ownOf(r) && unmet(r) && !r.clash && ownFolder(root, r.install!.path!)) out.ask.push(await askOf(root, run, r));
   return out;
 }
 
@@ -127,15 +147,18 @@ export async function answer(root: string, run: Run, a: { install: string[]; tru
 }
 
 /** What removing a hub from your list offers to remove too (hub-packages-p7-3a9f.html, section 2): a package recorded
- *  from this hub (`package status`'s `hub.id`) that no other package you have needs and no app brought; and what stays,
- *  with why: one another needs, and an index package the hub wants that you installed yourself. `root` null: the
- *  hub's folder is gone, so its wants aren't read. */
+ *  from this hub (`package status`'s `hub.id` and `hub.path`: its id and its folder, as trust is keyed, so a copy of the
+ *  hub elsewhere claiming the same id never offers this one's) that no other package you have needs and no app brought;
+ *  and what stays, with why: one another needs, and an index package the hub wants that you installed yourself. A hub
+ *  whose folder is gone: its packages by the folder it had, its wants not read. */
 export type Brought = { remove: { name: string; version: string }[]; stays: { name: string; why: string }[] };
-type Status = { name: string; version: string; hub: { id: string } | null; dependencies?: Record<string, string>; pinned_by: { label: string } | null };
+type Status = { name: string; version: string; hub: { id: string; path?: string } | null; dependencies?: Record<string, string>; pinned_by: { label: string } | null };
 
-export async function broughtBy(id: string, root: string | null, run: Run): Promise<Brought> {
+export async function broughtBy(id: string, folder: string, run: Run): Promise<Brought> {
   const pk: Status[] = (await run(["package", "status"]))?.packages ?? [];
-  const mine = pk.filter((p) => p.hub?.id === id), names = new Set(mine.map((p) => p.name));
+  // this hub's: its id and its folder, as trust is keyed (a copy of the hub elsewhere claims the same id)
+  const at = canonical(folder), root = fs.existsSync(folder) ? folder : null;
+  const mine = pk.filter((p) => p.hub?.id === id && !!p.hub.path && canonical(p.hub.path) === at), names = new Set(mine.map((p) => p.name));
   const out: Brought = { remove: [], stays: [] };
   for (const p of mine) {
     const needs = pk.find((o) => !names.has(o.name) && o.dependencies && p.name in o.dependencies);
@@ -152,8 +175,8 @@ export async function broughtBy(id: string, root: string | null, run: Run): Prom
 }
 
 /** The hub's packages ticked in that offer removed, one at a time; only ones it offered (asked again, now). */
-export async function removeBrought(id: string, root: string | null, run: Run, names: string[]) {
-  const offered = new Set((await broughtBy(id, root, run)).remove.map((p) => p.name));
+export async function removeBrought(id: string, folder: string, run: Run, names: string[]) {
+  const offered = new Set((await broughtBy(id, folder, run)).remove.map((p) => p.name));
   const removed: string[] = [], failed: { name: string; why: string }[] = [];
   for (const n of names.filter((x) => offered.has(x))) {
     try { await run(["package", "remove", n]); removed.push(n); } catch (e) { failed.push({ name: n, why: String((e as Error).message ?? e) }); }

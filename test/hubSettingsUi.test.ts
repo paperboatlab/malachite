@@ -27,7 +27,7 @@ if (a === "package" && b === "check") {
     { kind: "package", name: "mytools", range: "0.3.0", state: "ok", have: "0.3.0", from: ${JSON.stringify(own)}, install: null, path: ${JSON.stringify(own)} },
   ]));
 } else if (a === "package" && b === "status") {
-  console.log(JSON.stringify({ packages: [{ name: "mytools", version: "0.3.0", hub: { id: "h_hubset", name: "Pump study", path: "x" }, dependencies: {}, pinned_by: null },
+  console.log(JSON.stringify({ packages: [{ name: "mytools", version: "0.3.0", hub: { id: "h_hubset", name: "Pump study", path: ${JSON.stringify(hub)} }, dependencies: {}, pinned_by: null },
     { name: "optimization", version: "0.2.0", hub: null, dependencies: {}, pinned_by: null }] }));
 } else if (a === "package" && b === "remove") {
   fs.writeFileSync(${JSON.stringify(done)} + "-removed", c); console.log("{}");
