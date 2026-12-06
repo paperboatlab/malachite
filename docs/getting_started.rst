@@ -50,6 +50,11 @@ one (back to Start). The keys:
      - Save (notes save themselves as you type), Save as…
    * - Ctrl W
      - Close file
+   * - Ctrl Z, Ctrl Shift Z
+     - Undo, redo: in a note its own steps; with the focus in Files, the last rename, move, trash or new file
+       (Notes › Undo and redo)
+   * - Del, F2
+     - In Files: Move to trash (no question: Ctrl Z brings it back), Rename…
    * - Ctrl K
      - Search the hub, run a command or open an example (on Start too)
    * - Ctrl B, Ctrl Alt B
@@ -72,15 +77,21 @@ Settings (File › Settings…, the rail's Settings, Ctrl ,) is one window with 
 General (the theme, Light, Dark or System, and the interface scale, Compact (75 %), Default or Large (125 %), which sizes text, icons and keys alike;
 both apply to every Paperboat app; View › Theme sets the theme too), Malachite (how notes open and where cells run), Editor (the code's colours, font,
 size, tabs, wrapping, completion and lint, for notes, cells and other files; a note's text always
-wraps; Preview tabs; and the Keys, Standard, Vim or Helix), Hub (the open hub's name, author, history and folder; with no hub open, Connect to a hub…)
+wraps; Preview tabs, on by default (Notes › Tabs and previews); and the Keys, Standard, Vim or Helix), Hub (the open hub's name, author, history and folder; with no hub open, Connect to a hub…)
 and Shortcuts.
 
-The Editor settings are kept in ``malachite.toml`` (``~/.config/paperboat/``), so every Malachite window
-has them, whatever its port, and keeps them after a restart; edit it by hand and Malachite reads it again
-when its window regains focus. With Vim or Helix, the mode and the ``:`` line show under the text, ``:w``
+Settings are kept in Paperboat's ``settings.json`` (Hubs › What every app shares),
+so every Malachite window has them, whatever its port, and keeps them after a restart. The Editor page
+applies to every Paperboat app with an editor. A change made in another window, another app or by hand
+shows at once. With Vim or Helix, the mode and the ``:`` line show under the text, ``:w``
 saves the note (in an example it says the example is read-only), and Malachite's keys still work in every
 mode: :kbd:`Ctrl S` saves, :kbd:`Ctrl Enter` runs the cell the cursor is in (in Edit) and
 :kbd:`Ctrl Shift Enter` runs all the note's cells.
+
+**The Files panel.** Its head has keys for New file, New folder and the trash (the hub's trash, listed in the
+panel). A right click on a file or folder, or the Edit menu for the open file, renames it, moves it to the trash
+or copies its link or path; a drag moves it. Each of these is a step that :kbd:`Ctrl Z` in Files takes back
+(Notes › Undo and redo).
 
 **Important files and All files.** The Files panel shows your own files: notes, scripts, data, figures
 and models. Its filter key (or View › Show all files, or Ctrl K) shows the rest too: the hub's settings
@@ -88,6 +99,6 @@ and models. Its filter key (or View › Show all files, or Ctrl K) shows the res
 ``Manifest.toml``), a station's settings (``station.toml``, ``descriptor.toml``), the views' files, an example's
 manifest and goldens, and what a build or an app makes (a ``build/`` or ``out/`` folder at any depth, caches, lock
 files). Search follows the same choice; a file you open stays in the tree, marked *hidden*. The hub's ``ignore`` hides what it names either way.
-The choice is kept in ``malachite.toml`` (``[files] show = "important"`` or ``"all"``).
+The choice is kept in ``settings.json`` (``"malachite.files": "important"`` or ``"all"``).
 
 .. note:: Not written yet: a first note with a cell, a link and a property, with a screenshot.
