@@ -477,8 +477,23 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   // .malachite/ (All files shows hub.toml): opened to read only; the server refuses a change there too
   const own = (p?: string | null) => !!p && (p === ".malachite" || p.startsWith(".malachite/"));
   const refuse = (p: string) => { fail(new Error(`${p}: ${OWN}`)); return true; };
+  /** Typing not saved yet in what a step takes (the file, or one in the folder) is saved first: the save that was
+   *  waiting would otherwise write it back at the old path once the file has moved or gone to the trash. */
+  const savedFirst = (p: string) => (draft.current && under(draft.current.path, p) ? flush.current() : Promise.resolve());
+  /** How many files a folder holds, by the tree the server sent. */
+  const treeRef = useRef(tree);
+  treeRef.current = tree;
+  const filesIn = (p: string): number => {
+    const count = (e: Entry): number => (e.kind === "file" ? 1 : (e.children ?? []).reduce((n, c) => n + count(c), 0));
+    const find = (es: Entry[]): Entry | undefined => {
+      for (const e of es) { if (e.path === p) return e; if (e.children && p.startsWith(`${e.path}/`)) return find(e.children); }
+      return undefined;
+    };
+    const e = find(treeRef.current);
+    return e ? count(e) : 0;
+  };
   /** A rename or a move (Rename…, a drag): one step, with what it carried (a note's diagrams). */
-  const moveFile = (from: string, to: string) => api.move(from, to).then((r) => {
+  const moveFile = (from: string, to: string) => savedFirst(from).then(() => api.move(from, to)).then((r) => {
     movedTo(from, to); reload();
     step({ kind: "move", items: [{ from, to, expect: r.expect }], carried: r.carried });
   }, fail);
@@ -488,7 +503,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       run: (n) => api.folder(dir ? `${dir}/${n}` : n).then((r) => { reload(); step({ kind: "create", items: [{ path: r.path, expect: r.expect }] }); }, fail) }),
     rename: (p) => own(p) ? refuse(p) : setAsk({ title: "Rename", label: "Path in the hub", value: p, ok: "Rename", run: (to) => { if (to !== p) moveFile(p, to); } }),
     // no question: it goes to the hub's trash, and the toast's Undo (or Ctrl Z in Files) brings it back
-    trash: (p) => own(p) ? refuse(p) : api.trash(p).then((r) => { trashedHere(p); reload(); step({ kind: "trash", items: [{ path: r.path, id: r.id }] }); }, fail),
+    trash: (p) => own(p) ? refuse(p) : savedFirst(p).then(() => api.trash(p)).then((r) => { trashedHere(p); reload(); step({ kind: "trash", items: [{ path: r.path, id: r.id }] }); }, fail),
     seal: (p) => setAsk({
       title: `Seal ${p}?`, ok: "Seal", danger: true,
       note: "Its body is frozen and hashed; afterwards it only takes annotations, and corrections go in a new note.",
@@ -1032,7 +1047,12 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       // an example: no rename, no delete, no drag and drop (its menu greys them, with why)
       ...(ro ? {} : {
         onRename: (e: FileEntry) => act.current.rename(e.path), onDelete: (e: FileEntry) => act.current.trash(e.path),
-        onMove: (src: FileEntry, target?: FileEntry) => { if (own(src.path) || own(target?.path)) return void refuse(src.path); const to = target ? `${target.path}/${src.name}` : src.name; if (to !== src.path) act.current.move(src.path, to); },
+        onMove: (src: FileEntry, target?: FileEntry) => { if (own(src.path) || own(target?.path)) return void refuse(src.path); const to = target ? `${target.path}/${src.name}` : src.name; if (to === src.path) return;
+          // a folder of over 100 files asks first (the owner, 2026-12-06): a drag is easy to make by mistake
+          const n = src.kind === "folder" ? filesIn(src.path) : 0;
+          if (n <= 100) return void act.current.move(src.path, to);
+          setAsk({ title: `Move ${src.name} to ${target ? `${target.path}/` : "the top of the hub"}?`, note: `It holds ${n} files. Undo or Ctrl Z in Files brings it back.`, ok: "Move", run: () => act.current.move(src.path, to) });
+        },
         onUndo: () => { void fileSteps.undo(); }, onRedo: () => { void fileSteps.redo(); },
       }),
     }} /></div>, [entries, revealed, current, reload, fail, ro, fileSteps]);

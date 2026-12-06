@@ -103,3 +103,67 @@ test("undo in Files: rename and move, Move to trash with no question, Ctrl Z and
     for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
   }
 });
+
+test("what is typed goes with a move or Move to trash, never back to the old path; a folder of over 100 files asks before a drag moves it", { skip, timeout: 120_000 }, async () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-fundo2-"))), hub = path.join(dir, "hub");
+  const big = Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`big/f${String(i).padStart(3, "0")}.md`, `# F${i}\n`]));
+  write(hub, { ".malachite/hub.toml": 'id = "h_fundotwo"\nname = "fundo2"\nschema = 3\n', "a.md": "# Alpha\n\none\n", "dest/keep.md": "# Keep\n", ...big });
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(dir, "home"); process.env.XDG_CONFIG_HOME = path.join(dir, "config");
+  const { server } = serve(hub, 0, new Control(path.join(dir, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const browser = await chromium.launch({ executablePath: chrome });
+  const there = (p: string) => fs.existsSync(path.join(hub, p));
+  const read = (p: string) => fs.readFileSync(path.join(hub, p), "utf8");
+  try {
+    const page: Page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    await page.goto(`http://127.0.0.1:${(server.address() as { port: number }).port}/`);
+    const row = (name: string) => page.getByRole("treeitem", { name: new RegExp(`^${name.replace(".", "\\.")}`) });
+    const doc = page.locator(".pm-doc");
+
+    // typed, then renamed before the save comes: the typing goes with it, and a.md isn't written again
+    await row("a.md").click();
+    await doc.getByText("one").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" typed");
+    await row("a.md").focus();
+    await page.keyboard.press("F2");
+    await page.getByLabel("Path in the hub").fill("moved.md");
+    await page.keyboard.press("Enter");
+    await waitFor(() => there("moved.md"));
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.ok(!there("a.md"), "a.md not written again by the save that was waiting");
+    assert.match(read("moved.md"), /one typed/);
+
+    // typed, then moved to the trash before the save comes: the trash has the typing, and moved.md stays gone
+    await page.locator(".crumb").getByText("moved.md").waitFor();
+    await doc.getByText("one typed").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" again");
+    await row("moved.md").focus();
+    await page.keyboard.press("Delete");
+    await waitFor(() => !there("moved.md"));
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.ok(!there("moved.md"), "moved.md not written again");
+    const trash = path.join(hub, ".malachite", "trash");
+    assert.ok(fs.readdirSync(trash).some((id) => fs.existsSync(path.join(trash, id, "moved.md")) && fs.readFileSync(path.join(trash, id, "moved.md"), "utf8").includes("one typed again")));
+
+    // a drag of a folder holding over 100 files asks; Cancel moves nothing, Move moves it
+    const folder = (name: string) => page.locator(`.file-row[title="${name}"]`);
+    await folder("big").click();   // folded, so the tree doesn't scroll under the drag
+    await page.waitForFunction(() => document.querySelector('.file-row[title="big"]')?.getAttribute("aria-expanded") === "false");
+    await folder("big").dragTo(folder("dest"));
+    const ask = page.getByRole("dialog");
+    await ask.getByText(/101 files/).waitFor({ timeout: 4000 });
+    await page.keyboard.press("Escape");
+    await new Promise((r) => setTimeout(r, 500));
+    assert.ok(there("big/f000.md") && !there("dest/big"), "nothing moved");
+    await folder("big").dragTo(folder("dest"));
+    await page.getByRole("dialog").getByRole("button", { name: "Move", exact: true }).click();
+    await waitFor(() => there("dest/big/f100.md") && !there("big"));
+  } finally {
+    await browser.close();
+    await new Promise((r) => server.close(r));
+    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+});
