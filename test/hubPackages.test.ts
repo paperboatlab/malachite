@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { answer, needsOf, openHub, type Run } from "../server/hubPackages.ts";
+import { answer, broughtBy, needsOf, openHub, removeBrought, type Run } from "../server/hubPackages.ts";
 import { trust } from "../server/trust.ts";
 
 process.env.PAPERBOAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "hubpk-home-"));
@@ -135,4 +135,35 @@ test("the notice: the hub's needs as they are after opening, the hub's own with 
   assert.deepEqual(asking.notice.map((x) => x.name), ["optimization"], "pumpkit is being asked about");
   const after = await answer(other.root, other.run, { install: [], trust: false, asked: asking.ask.map((x) => ({ name: x.name, version: x.version })) });
   assert.deepEqual(after.notice.map((x) => [x.name, x.folder ?? null]), [["optimization", null], ["pumpkit", "packages/pumpkit"]], "declined: offered in the notice");
+});
+
+// Removing a hub from your list offers what only it brought (hub-packages-p7-3a9f.html, section 2): a package recorded
+// from this hub that nothing else you have needs, ticked; what stays says why.
+test("removing a hub: what only it brought, ticked; what stays and why", async () => {
+  const { root } = setup([]);
+  const status = { packages: [
+    { name: "mytools", version: "0.3.0", hub: { id: "h_pump", name: "Pump study", path: root }, dependencies: {}, pinned_by: null },
+    { name: "pumpkit", version: "0.1.0", hub: { id: "h_pump", name: "Pump study", path: root }, dependencies: {}, pinned_by: null },
+    { name: "rig", version: "1.0.0", hub: null, dependencies: { pumpkit: "^0.1" }, pinned_by: null },
+    { name: "other", version: "2.0.0", hub: { id: "h_else", name: "Else", path: "/x" }, dependencies: {}, pinned_by: null },
+    { name: "optimization", version: "0.2.0", hub: null, dependencies: {}, pinned_by: null },
+  ] };
+  const rows = [index("optimization"), own("mytools", "0.3.0")].map((r: any) => (r.name === "optimization" ? { ...r, state: "ok", have: "0.2.0", install: null } : r));
+  const asked: string[][] = [];
+  const run: Run = async (args) => {
+    asked.push(args);
+    if (args[1] === "status") return status;
+    if (args[1] === "check") return rows;
+    if (args[1] === "remove") { if (args[2] === "pumpkit") throw new Error("pumpkit is needed by rig"); return { name: args[2], removed: true }; }
+    throw new Error(`not asked for: ${args.join(" ")}`);
+  };
+  const b = await broughtBy("h_pump", root, run);
+  assert.deepEqual(b.remove, [{ name: "mytools", version: "0.3.0" }]);
+  assert.deepEqual(b.stays, [{ name: "pumpkit", why: "rig needs it" }, { name: "optimization", why: "you installed it yourself" }]);
+  // the removal takes only what was offered: a name it didn't offer is left
+  const r = await removeBrought("h_pump", root, run, ["mytools", "pumpkit", "other"]);
+  assert.deepEqual(r, { removed: ["mytools"], failed: [] });
+  assert.deepEqual(asked.filter((a) => a[1] === "remove"), [["package", "remove", "mytools"]]);
+  // a hub whose folder is gone: its packages still, no check
+  assert.deepEqual((await broughtBy("h_pump", null, run)).stays, [{ name: "pumpkit", why: "rig needs it" }]);
 });
