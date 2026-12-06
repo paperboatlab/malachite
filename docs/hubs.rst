@@ -112,4 +112,9 @@ optimization 0.2.0: checking it fits…*, then *installed 0.2.0*, or *can't be i
 changed* with **Details**), and the hub is checked again: once every need is met, the notice goes. The **×** hides
 it until the hub opens again. A clash, and a package the question is asking about, aren't in it.
 
+**Settings › Hub › Packages** lists them all, what the hub wants and what you have: *optimization · ^0.2 ·
+paperboat-index · 0.2.0 ✓*, *pumpkit · 0.1.0 · this hub · packages/pumpkit · not installed* with **Install**.
+**Trust this hub** is there too, on or off: kept in your settings (``paperboat hub trust``), never in the hub, so a
+hub can't trust itself.
+
 An example hub opened where it is installs nothing.
