@@ -122,3 +122,41 @@ test("back to a note or a file, Ctrl Z still takes back the typing; a change on 
     for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
   }
 });
+
+test("another hub in the window keeps nothing of the last one's: Ctrl Z in a note at the same path never brings the other hub's text", { skip, timeout: 120_000 }, async () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mlc-undo2-"))), one = path.join(dir, "one"), two = path.join(dir, "two");
+  write(one, { ".malachite/hub.toml": 'id = "h_undoone"\nname = "one"\nschema = 3\n', "a.md": "# Alpha\n\nfrom hub one\n" });
+  write(two, { ".malachite/hub.toml": 'id = "h_undotwo"\nname = "two"\nschema = 3\n', "a.md": "# Alpha\n\nfrom hub two\n" });
+  const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+  process.env.PAPERBOAT_HOME = path.join(dir, "home"); process.env.XDG_CONFIG_HOME = path.join(dir, "config");
+  const { server } = serve(one, 0, new Control(path.join(dir, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+  const browser = await chromium.launch({ executablePath: chrome });
+  const read = (root: string) => fs.readFileSync(path.join(root, "a.md"), "utf8");
+  try {
+    const page: Page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    await page.goto(url);
+    const doc = page.locator(".pm-doc");
+    await page.getByRole("treeitem", { name: /^a\.md/ }).click();
+    await doc.getByText("from hub one").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" typed");
+    await waitFor(() => read(one).includes("from hub one typed"));
+
+    const r = await fetch(`${url}api/workspace`, { method: "POST", headers: { "content-type": "application/json", origin: url.slice(0, -1) }, body: JSON.stringify({ path: two }) });
+    assert.equal(r.status, 200, await r.text());
+    await page.getByRole("treeitem", { name: /^a\.md/ }).click();
+    await doc.getByText("from hub two").waitFor({ timeout: 8000 });
+    await doc.getByText("from hub two").click();
+    await page.keyboard.press("Control+z");
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.equal(await doc.getByText("from hub one").count(), 0, "nothing of hub one's note in hub two's");
+    assert.equal(read(two), "# Alpha\n\nfrom hub two\n");
+    assert.match(read(one), /from hub one typed/);
+  } finally {
+    await browser.close();
+    await new Promise((r) => server.close(r));
+    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+});
