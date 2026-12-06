@@ -288,6 +288,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       if (e.path === currentRef.current) setRuns((m) => ({ ...m, [r.hash]: r }));
       setRunning((m) => ({ ...m, [r.lang]: r.state === "running" || r.state === "queued" }));
       setPeekVersion((v) => v + 1);
+    } else if (e.type === "packages") {   // a package installed or removed anywhere (paperboat#258): no restart
+      show({ title: String(e.title), detail: String(e.detail), state: "done" });
     } else if (e.type === "session") {
       if (e.state === "stopped") setRunning((m) => ({ ...m, [e.lang]: false }));
       // a session starting is background work (a container may be pulled): one toast, working, then its end

@@ -14,6 +14,9 @@ import { parse, withFiles, type Cell, type Lang, type Note } from "./note.ts";
 import { depsVolume, instantiate, missing, readonly } from "./packages.ts";
 import { Runtime, RuntimeError, type ErrorInfo } from "./runtime.ts";
 import type { Hub } from "./hub.ts";
+import { newsNote, packageNews, usedKinds } from "./changes.ts";
+
+const KINDS = usedKinds();
 
 export type Output =
   | { type: "stream"; name: string; text: string }
@@ -72,6 +75,8 @@ export class Sessions {
     this.resolve = resolve ?? ((l, from) => [l, path.posix.join(path.posix.dirname(from), l)].find((p) => { try { return fs.statSync(hub.resolve(p)).isFile(); } catch { return false; } }) ?? null);
     control.onEvent = (e) => {
       this.emit({ type: "runtime", event: e });
+      const news = packageNews(e, KINDS);   // a package of a kind Malachite uses, installed or removed anywhere
+      if (news) this.emit({ ...news, ...newsNote(news) });
       // a first start pulls the runtime's image inside acquire (minutes for Julia): the page's toast says so
       const lang = String(e.runtime ?? "").split("@")[0] as Lang, starting = this.sessions.get(lang);
       if (starting && !starting.session && (e.event === "runtime.pulling" || e.event === "runtime.pulled")) {
