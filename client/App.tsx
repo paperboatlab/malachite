@@ -236,6 +236,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
     setCurrent(wsId ? readStored(`malachite.tab:${wsId}`, isStr) ?? null : null);
     setPinned(new Set(wsId ? readStored(`malachite.pinned:${wsId}`, isList) ?? [] : []));
     dropDraft(); setLog([]); setRuns({}); setTrashOpen(false);
+    docStates.clear();   // another hub: none of the last one's histories (a note at the same path would take one)
     if (!wsId) { setHub(null); setTree([]); setItems([]); document.title = "Malachite"; return; }
     const go = pending.current;
     pending.current = null;
