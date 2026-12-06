@@ -24,7 +24,7 @@ test("preview tabs: a click looks, the next look takes its place, a double click
   const hub = path.join(tmp, "hub");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
   fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_preview"\nname = "preview"\nschema = 3\n');
-  for (const n of ["a", "b", "c", "d"]) fs.writeFileSync(path.join(hub, `${n}.md`), `# Note ${n}\n\nThe words of ${n}.\n`);
+  for (const n of ["a", "b", "c", "d", "e"]) fs.writeFileSync(path.join(hub, `${n}.md`), `# Note ${n}\n\nThe words of ${n}.\n`);
 
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = standInCli(tmp);
@@ -67,6 +67,19 @@ test("preview tabs: a click looks, the next look takes its place, a double click
     await page.getByRole("tab", { name: "d, preview" }).focus();
     await page.keyboard.press("Enter");
     await until("c a b d");   // Enter on the shown preview keeps it
+
+    // typed in a kept note, then a look at another whose first key comes while the first one's save is still out:
+    // that key keeps the preview too (the draft held is the other file's)
+    await page.route(/\/api\/note\?path=d\.md/, async (r) => { if (r.request().method() === "PUT") await new Promise((ok) => setTimeout(ok, 2000)); await r.fallback(); });
+    await page.locator(".pm-doc", { hasText: "The words of d." }).first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Later.");
+    await row("e").click(); await shows("e");
+    await until("c a b d *e");
+    await page.locator(".pm-doc", { hasText: "The words of e." }).first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Too.");
+    await until("c a b d e");
   } finally {
     await browser.close();
     server.close();

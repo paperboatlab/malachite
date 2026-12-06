@@ -433,7 +433,8 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const typed = useCallback((path: string, text: string) => {
     const was = draft.current;
     draft.current = { path, text };
-    if (!was) { setDirty(true); keep(path); }   // no state set on the other keys: not even one that ends up the same redraws; the first keeps a preview
+    if (!was) setDirty(true);   // no state set on the other keys: not even one that ends up the same redraws
+    if (was?.path !== path) keep(path);   // the first key in this file keeps a preview, even while another file's draft still saves
     if (extOf(path) === "md") {   // Live's properties follow the front matter: redrawn only when it changes
       const m = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---(\r?\n|$)/.exec(text), f = m ? m[0] : "", o = frontRef.current;
       if (!o || o.path !== path || o.text !== f) setFront({ path, text: f });
