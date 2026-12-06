@@ -391,15 +391,22 @@ export class Hub {
   }
 
   /** A new note with its id, time and author set by the app; a free name if this one is taken. */
-  create(dir: string, title: string, kind = "note"): string {
+  /** A new note, or one from a template (`template`, its text: malachite#204): the template's properties and body
+   *  kept, the note's own id, time and author, its first heading the note's title. */
+  create(dir: string, title: string, kind = "note", template?: string): string {
     this.writable(dir);
     const base = title.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "untitled";
     let rel = path.posix.join(dir, `${base}.md`);
     for (let n = 2; fs.existsSync(this.resolve(rel)); n++) rel = path.posix.join(dir, `${base}-${n}.md`);
-    const props = { id: newId(), created: new Date().toISOString().replace(/\.\d+Z$/, "Z"), author: this.author, kind, status: "open" };
+    const t = template === undefined ? null : split(template);
+    const props = { kind, status: "open", ...t?.props, id: newId(), created: new Date().toISOString().replace(/\.\d+Z$/, "Z"), author: this.author };
+    const head = `# ${title.trim() || "Untitled"}`;
+    let body = `\n${head}\n\n`;
+    if (t) body = /^#\s+.*$/m.test(t.body) ? t.body.replace(/^#\s+.*$/m, head) : `${head}\n\n${t.body}`;
+    if (!body.startsWith("\n")) body = `\n${body}`;
     const abs = this.resolve(rel);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
-    fs.writeFileSync(abs, join(props, `\n# ${title.trim() || "Untitled"}\n\n`), { flag: "wx" });
+    fs.writeFileSync(abs, join(props, body), { flag: "wx" });
     this.log("note.created", rel, { id: props.id });
     return rel;
   }
