@@ -36,7 +36,11 @@ test("opening a hub you trust installs its own packages; the notice's install ta
     const o = await post("/api/hub/packages/open", {});
     assert.equal(o.status, 200, JSON.stringify(o.json));
     assert.deepEqual(o.json.installed, [{ name: "mytools", version: "0.2.0", update: false, addons: 1 }]);
-    assert.deepEqual(o.json.notice.map((r: { name: string }) => r.name), ["optimization"]);
+    // the notice: the hub's needs as they are after opening installed, checked again (this stand-in's check says the same)
+    assert.deepEqual(o.json.notice.map((r: { name: string }) => r.name), ["mytools", "optimization"]);
+    const c = await post("/api/hub/packages/check", {});
+    assert.equal(c.status, 200, JSON.stringify(c.json));
+    assert.deepEqual(c.json.notice.map((r: { name: string; folder?: string }) => [r.name, r.folder ?? null]), [["mytools", "packages/mytools"], ["optimization", null]]);
     assert.equal((await post("/api/hub/packages/install", { package: "optimization", version: "0.2.0" })).status, 200);
     // the row's path as the CLI says it, absolute; one outside the hub is refused
     assert.equal((await post("/api/hub/packages/install", { package: "mytools", version: "0.2.0", path: path.join(dir, "packages", "mytools") })).status, 200);
@@ -52,6 +56,8 @@ test("opening a hub you trust installs its own packages; the notice's install ta
     assert.deepEqual(lines, [
       `package check ${dir} --json`,
       `package install --from ${path.join(dir, "packages", "mytools")} --hub ${dir} --json`,
+      `package check ${dir} --json`,
+      `package check ${dir} --json`,
       "package install optimization@0.2.0 --json",
       `package install --from ${path.join(dir, "packages", "mytools")} --hub ${dir} --json`,
     ]);
