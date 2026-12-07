@@ -3,8 +3,7 @@
 // copied whole each install (an update leaves nothing from before). New note › From a template lists them.
 import fs from "node:fs";
 import path from "node:path";
-import { paperboatHome } from "./hub.ts";
-import { HubError } from "./hub.ts";
+import { HubError, NOTE_OWN, paperboatHome } from "./hub.ts";
 import { split } from "./frontmatter.ts";
 
 export const templatesDir = () => path.join(paperboatHome(), "templates");
@@ -71,13 +70,12 @@ export function read(name: string, file: string): string {
   return fs.readFileSync(path.join(dir, file), "utf8");
 }
 
-/** A note's look in the picker, how it starts: its properties but the note's own (a new note gets its own id, time and
- *  author), on one line, then its first lines, the blank ones at its end left. */
-const OWN = new Set(["id", "created", "author"]);
+/** A note's look in the picker, how it starts: its properties but those a new note never takes (`NOTE_OWN`: its own
+ *  id, time, author and title, no seal), on one line, then its first lines, the blank ones at its end left. */
 const LOOK = 8;
 export function lookOf(text: string): string {
   const { props, body } = split(text);
-  const said = Object.entries(props).filter(([k]) => !OWN.has(k)).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join(" · ");
+  const said = Object.entries(props).filter(([k, v]) => !NOTE_OWN.has(k) && !(k === "status" && v === "sealed")).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join(" · ");
   const lines = body.replace(/^\s*\n/, "").split("\n").slice(0, LOOK);
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
   return [...(said ? [said] : []), ...lines].join("\n");

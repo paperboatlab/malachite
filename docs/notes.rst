@@ -57,8 +57,8 @@ New note from a template
 brought them (*labnotes 0.2.0*, *mytools 0.3.0 · from hub Pump study*): each its first heading and file, with a look
 at how the chosen one starts, its properties and its first lines. **Find a template** narrows the list by a title, a
 file or a package. **Next…** asks the name, as New note does, saying the file it becomes as you type (*In runs/ as
-pump-3-at-40.md*), and the note goes where New note puts it: the folder of the note that is open. It gets its own id, time and author; the template's other properties and its body come with
-it, and its first heading becomes the note's name.
+pump-3-at-40.md*), and the note goes where New note puts it: the folder of the note that is open. It gets its own id, time and author, and never the template's title or seal; the template's other properties
+and its body come with it, and its first heading becomes the note's name.
 
 Templates come from packages (the add-on kind ``template``, see :doc:`commands`), installed for you rather than for a
 hub, so the same ones are in every hub. With none installed the item stays, greyed, and says so: **Make a package

@@ -42,6 +42,9 @@ else { console.error("no"); process.exit(2); }
     // its properties but the note's own (id, created, author), then its first lines, the blank ones at its end left
     assert.equal(lab.notes[1].look, "tags: run, pump · kind: experiment\n# Run log\n\nSetpoint:\n\nResult:");
     assert.equal(lab.notes[0].look.split("\n").length, 8, "a look: its first lines");
+    // the look leaves out what the new note won't take: its id, time, author, title and seal
+    const { lookOf } = await import("../server/templates.ts");
+    assert.equal(lookOf("---\nid: n_x\ntitle: Run log\nsealed: \"2026-01-01T00:00:00Z\"\nsealed_by: Mara\nhash: \"sha256:00\"\nauthor: Mara\ntags: [run]\n---\n# Run log\n"), "tags: run\n# Run log");
 
     // the CLI can't say: the templates still, their package unknown
     process.env.PAPERBOAT_BIN = path.join(home, "no-such-paperboat");
