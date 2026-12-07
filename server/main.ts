@@ -347,7 +347,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         }
         case "POST /api/make/install": {   // Install it for me now: a folder this server made, from the hub when it is in it
           const from = madeFolder(String(body.folder ?? ""));
-          const inHub = from.startsWith(`${real(hub.root)}${path.sep}`) ? hub.root : null;
+          const inHub = from.startsWith(`${path.join(real(hub.root), "packages")}${path.sep}`) ? hub.root : null;   // --hub takes only the hub's packages/
           const installed = await installMade((a) => paperboat(a, undefined, 30 * 60_000), from, inHub);
           return send(res, 200, { installed });
         }

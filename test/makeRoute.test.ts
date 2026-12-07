@@ -102,6 +102,13 @@ test("Make a package: the files something takes, what they become, made in the h
     const no = await post("/api/make/install", { folder: half.json.folder });
     assert.equal(no.status, 502);
     assert.match(no.json.error, /nothing takes template/);
+    // a folder picked inside the hub but not its packages/: installed without --hub, which takes only <hub>/packages/
+    fs.mkdirSync(path.join(dir, "out"), { recursive: true });
+    const inside = await post("/api/make", { name: "inside", files: ["notes/run.md"], licence: "CC-BY-4.0", where: "folder", folder: path.join(dir, "out") });
+    assert.equal(inside.status, 200, JSON.stringify(inside.json));
+    assert.equal((await post("/api/make/install", { folder: inside.json.folder })).status, 200);
+    lines = fs.readFileSync(said, "utf8");
+    assert.ok(lines.split("\n").includes(`package install --from ${path.join(dir, "out", "inside")}`), lines);
     assert.equal((await post("/api/make", { name: "x", files: ["notes/run.md"], licence: "CC-BY-4.0", where: "folder" })).status, 400, "a folder to put it in");
     assert.equal((await post("/api/make", { name: "x", files: ["notes/run.md"], licence: "MIT; rm -rf", where: "hub" })).status, 400);
     // only a folder this server's make wrote is installed or packed from here (as Simplicial's and Articula's servers)
