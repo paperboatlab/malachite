@@ -80,6 +80,19 @@ test("a note from a template: its properties and body, the note's own id and tit
     assert.deepEqual(props.tags, ["run", "pump"]);
     assert.equal(props.kind, "experiment");
     assert.equal(body, "\n# Pump 3 at 40 %\n\nSetpoint:\n\nResult:\n");
+    // what makes a note this one and no other is never the template's: its title, and a seal (Seal writes those)
+    fs.writeFileSync(path.join(src, "sealed.md"), "---\ntitle: Run log\nstatus: sealed\nsealed: \"2026-01-01T00:00:00Z\"\nsealed_by: Mara Lind\nhash: \"sha256:00\"\ncreated: \"2026-01-01T00:00:00Z\"\ntags: [run]\n---\n```sh\n# not a heading: a comment in code\n```\n\n# Run log\n\nSetpoint:\n");
+    assert.equal(tpl("install", "labnotes", "--path", src).code, 0);
+    const own = await call("POST", "/api/note", { dir: "runs", title: "Pump 4", template: { name: "labnotes", file: "sealed.md" } });
+    assert.equal(own.status, 200, JSON.stringify(own.json));
+    const o = split(fs.readFileSync(path.join(dir, own.json.path), "utf8"));
+    for (const k of ["title", "sealed", "sealed_by", "hash"]) assert.equal(k in o.props, false, `not the template's ${k}`);
+    assert.equal(o.props.status, "open");
+    assert.notEqual(o.props.created, "2026-01-01T00:00:00Z", "its own time");
+    assert.deepEqual(o.props.tags, ["run"]);
+    assert.equal(o.body, "\n```sh\n# not a heading: a comment in code\n```\n\n# Pump 4\n\nSetpoint:\n", "the first heading outside code is the title");
+    const { parse } = await import("../server/note.ts");
+    assert.equal(parse(fs.readFileSync(path.join(dir, own.json.path), "utf8")).title, "Pump 4");
     for (const t of [{ name: "labnotes", file: "../../trusted-hubs.json" }, { name: "..", file: "x.md" }, { name: "none", file: "run.md" }])
       assert.equal((await call("POST", "/api/note", { dir: "", title: "x", template: t })).status >= 400, true, JSON.stringify(t));
   } finally {

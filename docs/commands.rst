@@ -64,5 +64,6 @@ runs these commands for it; they are Malachite's own, not a ``paperboat`` group:
      - The templates installed, each note with its first heading
 
 They are kept in ``$PAPERBOAT_HOME/templates/<name>/``, copied whole each install, so an update leaves nothing
-from before. A note made from one keeps its properties and body, with its own id, time and author, and its
-first heading is the new note's title.
+from before. A note made from one keeps its properties and body, with its own id, time and author. Its title and
+a seal are never the template's: its first heading (outside code) becomes the new note's title, and the note starts
+unsealed.
