@@ -58,7 +58,7 @@ New note from a template
 from a template…** and :kbd:`Ctrl K`, lists the templates installed, by the package that brought them (*labnotes
 0.2.0*, *mytools 0.3.0 · from hub Pump study*): each its first heading and file, with a look at how the chosen one
 starts, its properties and its first lines. Its foot counts them: *5 templates from 3 packages · in every hub*.
-**Find a template** narrows the list by a title, a file or a package. **Next…** (or :kbd:`Enter`) asks the name, as
+**Find a template** narrows the list by a title, a file or a package. **Next…** (or :kbd:`Enter`, in the find box or on a template) asks the name, as
 New note does, saying the file it becomes as you type (*In runs/ as pump-3-at-40.md*), and **Make the note** puts it
 where New note puts it: the folder of the note that is open. It gets its own id, time and author, and never the
 template's title or seal; the template's other properties and its body come with it, and its first heading becomes
