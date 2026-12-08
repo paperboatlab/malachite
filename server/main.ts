@@ -4,6 +4,7 @@
 // and answers only requests addressed to it (Host) from its own page (Origin), so a web page elsewhere
 // can't drive it.
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import http from "node:http";
@@ -43,6 +44,9 @@ export type Workspace = { kind: "hub"; root: string; name: string; hub: string; 
 export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new Control(), ask?: string) {
   const clients = new Set<http.ServerResponse>();
   const emit = (e: Record<string, unknown>) => { const s = `data: ${JSON.stringify(e)}\n\n`; for (const c of clients) c.write(s); };
+  // who this server is, first on each /events connection (the kit's ServerHello): a page whose stream reconnects to
+  // another id was opened from a server that stopped, and says so (ServerGone) instead of carrying on (QA U2)
+  const hello = `data: ${JSON.stringify({ type: "server", id: randomUUID() })}\n\n`;
   // the folders this server's make wrote, by their real path: Install it for me now and Save as .pbpkg… take only these,
   // so the page installs or packs nothing but what it just made (malachite#226, as Simplicial's and Articula's servers)
   const madeHere = new Set<string>();
@@ -134,6 +138,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
       if (url.pathname === "/events") {
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
         res.write(": malachite\n\n");
+        res.write(hello);
         clients.add(res);
         req.on("close", () => clients.delete(res));
         return;
