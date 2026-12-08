@@ -3,9 +3,9 @@
 // entry in Messages, both at the docs of the version running (`next` for a build that isn't a release: __DOCS__,
 // scripts/build.ts). `npm run docs:export` writes INTERFACE and the catalogue (shared/messages.ts) to
 // docs/export/help-ids.json.
-import { helpUrl, messageToast, type DocsAt, type ToastNews } from "@paperboatlab/ui";
+import { appDocs } from "@paperboatlab/ui";
 import type { HelpEntry } from "@paperboatlab/ui/export";
-import { messageSpec, type MessageId, type Said, type Values } from "../shared/messages.ts";
+import { MESSAGES } from "../shared/messages.ts";
 
 declare const __DOCS__: string;   // scripts/build.ts: a release's version, else "next"
 
@@ -34,7 +34,7 @@ export const INTERFACE = [
   { id: "malachite.dialog.connect-hub", kind: "dialog", title: "Connect to a hub" },
   { id: "malachite.dialog.new-hub", kind: "dialog", title: "New hub" },
   { id: "malachite.dialog.not-a-hub", kind: "dialog", title: "Not a hub" },
-  { id: "malachite.dialog.server-gone", kind: "dialog", title: "Malachite stopped (another took its place)" },
+  { id: "malachite.dialog.server-gone", kind: "dialog", title: "Malachite stopped" },
   { id: "malachite.dialog.typed-path", kind: "dialog", title: "Type a path" },
   { id: "malachite.dialog.open-from-hub", kind: "dialog", title: "Open from the hub" },
   { id: "malachite.dialog.save-to-hub", kind: "dialog", title: "Save as, in the hub" },
@@ -59,24 +59,9 @@ export const INTERFACE = [
   { id: "malachite.dialog.app-switcher", kind: "dialog", title: "Switch app" },
 ] as const satisfies readonly HelpEntry[];
 
-type Name<T extends string> = T extends `malachite.${string}.${infer N}` ? N : never;
-/** The ids by their last part: `HELP.files` is "malachite.panel.files". */
-export const HELP = Object.fromEntries(INTERFACE.map((e) => [e.id.split(".")[2], e.id])) as { [E in (typeof INTERFACE)[number] as Name<E["id"]>]: E["id"] };
-
-/** The version of the docs this Malachite opens: a release's own, else "next". */
-export const DOCS_VERSION = typeof __DOCS__ === "string" && __DOCS__ ? __DOCS__ : "next";
-
-/** Malachite's docs, at this version: what F1 (the kit's helpAtFocus), Learn more and the kit's DocsScope open. */
-export const docsAt = (): DocsAt => ({ app: APP, version: DOCS_VERSION });
-
-/** The docs' page for a help id, at this version's docs. */
-export const docsUrl = (id: string) => helpUrl(APP, DOCS_VERSION, id);
-
-/** Malachite's docs themselves: Help › Malachite docs, and F1 where nothing with a help id has the focus. */
-export const DOCS_HOME = "https://paperboatlab.org/apps/malachite/";
-
-/** A catalogue message as a toast, its words filled in and Learn more on its page. */
-export const toast = (id: MessageId, params: Values = {}): ToastNews => messageToast(messageSpec(id), params, docsAt());
-
-/** A message the server said (its words filled in there: a package's news), as a toast with Learn more. */
-export const news = (s: Said): ToastNews => ({ ...messageToast(messageSpec(s.id), {}, docsAt()), title: s.title, ...(s.detail !== undefined ? { detail: s.detail } : {}) });
+/** The ids by name (`HELP.files`), the docs at this version (a release's own, else "next": __DOCS__, the kit's
+ *  docsVersion in scripts/build.ts), a catalogue message as a toast with Learn more (`toast`, and `news` for one the
+ *  server worded), F1 and Malachite's docs: the kit's appDocs, from Malachite's ids and messages. */
+export const { HELP, docsAt, docsUrl, toast, news, f1Key, openDocs } = appDocs({
+  app: APP, version: typeof __DOCS__ === "string" ? __DOCS__ : undefined, ids: INTERFACE, messages: MESSAGES,
+});

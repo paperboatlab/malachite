@@ -1,8 +1,9 @@
 // Malachite's message catalogue (the kit's MessageSpec, paperboat-ui docs/export.md): every toast the page shows and
 // every refusal the server sends, once, with what it means and what to do. The page and the server take their words
 // from here, so the text lives in one place, and `npm run docs:export` writes it to docs/export/messages.json for the
-// docs' Messages page. Plain data: the server runs this file as it is (the kit's type is erased).
-import type { MessageSpec } from "@paperboatlab/ui";
+// docs' Messages page. Plain data: the server runs this file as it is (the kit's types are erased; its lookups are plain JavaScript).
+import type { MessageParams, MessageSpec } from "@paperboatlab/ui";
+import { catalogue, type Said as KitSaid } from "@paperboatlab/ui/messages-server";
 
 const msg = <const T extends readonly MessageSpec[]>(list: T) => list;
 
@@ -346,18 +347,9 @@ export const MESSAGES = msg([
 ] as const);
 
 export type MessageId = (typeof MESSAGES)[number]["id"];
-export type Said = { id: MessageId; title: string; detail?: string };
-export type Values = Record<string, string | number | null>;
-const BY_ID = new Map<string, MessageSpec>(MESSAGES.map((m) => [m.id, m]));
+export type Said = KitSaid<MessageId>;
+export type Values = MessageParams;
 
-/** A message's words with its values filled in (the kit's fillMessage, here so the server needs no kit). */
-const fill = (text: string, params: Values) => text.replace(/\{(\w+)\}/g, (all, k: string) => (k in params ? String(params[k] ?? "") : all));
-
-/** A message by its id, its words filled in. */
-export function say(id: MessageId, params: Values = {}): Said {
-  const m = BY_ID.get(id)!;
-  return { id, title: fill(m.title, params), ...(m.detail !== undefined ? { detail: fill(m.detail, params) } : {}) };
-}
-
-/** The catalogue entry of an id. */
-export const messageSpec = (id: MessageId): MessageSpec => BY_ID.get(id)!;
+/** The catalogue's lookups (the kit's, plain JavaScript, so the server runs them as the page does): `say(id, values)`,
+ *  its words filled in; `messageSpec(id)`, its entry. */
+export const { say, spec: messageSpec } = catalogue(MESSAGES);

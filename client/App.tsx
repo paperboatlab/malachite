@@ -5,7 +5,7 @@
 // (@paperboatlab/ui): the menus and the command registry, the workspace parts, the file tree, the editor and
 // its languages, the plot, the canvas layout; Malachite brings the hub, its notes and cells. Files are the record.
 import {
-  About, AppMark, AppSettings, AskDialog, DocsScope, GeneralSettings, ExampleBanner, ExampleOffer, EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, HelpScope, exampleLine, examplePackage, helpAtFocus, installOffer, offeredAddons, type OfferedAddon, formatBytes, holdKeys, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, SettingRow, Settings, SettingsSection, ShortcutList, SplitKey, Toasts, WindowKeys, exampleFromUrl, isEnabled, readStored, useFocusMode, usePanelFit, useScale, useShortcuts, useTheme, useToasts, useBarFit, writeStored,
+  About, AppMark, AppSettings, AskDialog, DocsScope, GeneralSettings, ExampleBanner, ExampleOffer, EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, HelpScope, exampleLine, examplePackage, installOffer, offeredAddons, type OfferedAddon, formatBytes, holdKeys, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, SettingRow, Settings, SettingsSection, ShortcutList, SplitKey, Toasts, WindowKeys, exampleFromUrl, isEnabled, readStored, useFocusMode, usePanelFit, useScale, useShortcuts, useTheme, useToasts, useBarFit, writeStored,
   type Ask, type Command, type Example, type MenuEntry, type SearchItem, type Theme,
   type IconName,
 } from "@paperboatlab/ui";
@@ -19,7 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { join, patch, split } from "../server/frontmatter.ts";
 import { HubQuestion } from "./HubQuestion.tsx";
 import { EDITOR_KEYS, MENUS, OWN, malachiteCommands, type Page } from "./commands.ts";
-import { DOCS_HOME, HELP, docsAt, news, toast } from "./help.ts";
+import { HELP, docsAt, f1Key, news, openDocs, toast } from "./help.ts";
 import type { MessageId, Values } from "../shared/messages.ts";
 import { HubPackagesSettings } from "./HubPackagesSettings.tsx";
 import { MakePackage } from "./MakePackage.tsx";
@@ -1133,7 +1133,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
       runtimes: () => { api.manageRuntimes().catch(fail); },
       showTrash: () => { setPage("notes"); setHideL(false); setTrashOpen(true); },
       emptyTrash: () => setAsk({ help: HELP["empty-trash"], title: "Empty the trash?", note: "Everything in it leaves the hub for good; it can't be restored.", danger: true, ok: "Empty trash", run: () => api.emptyTrash().then(() => setTrashVersion((n) => n + 1), fail) }),
-      docs: () => { window.open(DOCS_HOME, "_blank", "noopener"); }, issue: () => { window.open("https://github.com/paperboatlab/malachite/issues/new", "_blank", "noopener"); },
+      docs: openDocs, issue: () => { window.open("https://github.com/paperboatlab/malachite/issues/new", "_blank", "noopener"); },
       keys: () => setSettings("shortcuts"), about: () => openAbout(), keep,
       openExample: (id) => { void openExample(id); }, offerExample: (e) => offerExample({ id: e.id, name: e.name, pkg: e.package!, version: e.version ?? undefined, index: e.index ?? undefined }),
       files: showFiles, switchApp: openSwitcher,
@@ -1142,11 +1142,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   useShortcuts(commands);
   // F1: the docs' page of the panel, page or dialog with the focus (its help id); elsewhere, Malachite's docs
   useEffect(() => {
-    const on = (e: KeyboardEvent) => {
-      if (e.key !== "F1" || e.ctrlKey || e.metaKey || e.altKey) return;
-      e.preventDefault();
-      helpAtFocus(docsAt(), () => { window.open(DOCS_HOME, "_blank", "noopener"); });
-    };
+    const on = f1Key(openDocs);
     addEventListener("keydown", on);
     return () => removeEventListener("keydown", on);
   }, []);

@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
+import { docsVersion } from "@paperboatlab/ui/export/files";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
@@ -27,11 +28,8 @@ fs.writeFileSync(path.join(dist, "index.html"), `<!doctype html>
 const version = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version;
 let commit = "";
 try { commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { /* not a checkout */ }
-// the docs F1 and Learn more open (client/help.ts): this release's, when the commit is its tag (a release's build);
-// else next, main's docs
-let tag = process.env.GITHUB_REF_TYPE === "tag" ? process.env.GITHUB_REF_NAME ?? "" : "";
-if (!tag) try { tag = execFileSync("git", ["describe", "--exact-match", "--tags", "HEAD"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { /* no tag here */ }
-const docs = tag.replace(/-.*$/, "") === `v${version}` ? version : "next";
+// the docs F1 and Learn more open (client/help.ts): this release's, when the commit is its tag, else next (the kit's docsVersion)
+const docs = docsVersion(root, version);
 const options: esbuild.BuildOptions = {
   entryPoints: [path.join(root, "client/main.tsx")],
   bundle: true, format: "esm", outdir: dist, jsx: "automatic", target: "es2022", minify: !process.argv.includes("--watch"),
