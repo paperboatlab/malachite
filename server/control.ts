@@ -14,7 +14,7 @@ export type Lease = {
   ipc: string; digest?: string; verified?: string; uptime_s?: number; idle_s?: number; project?: string;
   /** A read-only project (an example's, pb#91), and the folder the runtime works in and may write. */
   readonly?: boolean; work?: string;
-  /** In a writable project, the paths kept read-only (`.malachite`): a container's; none natively (paperboat#437). */
+  /** In a writable project, the paths kept read-only (`.malachite`): a container's; none natively (paperboat 0.6.0). */
   readonly_paths?: string[];
 };
 export class ControlError extends Error {}

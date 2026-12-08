@@ -33,8 +33,9 @@ into an ``out/`` folder (:doc:`hubs`).
 
 A cell can't write the hub's own folder, ``.malachite/``: its settings, the history bundles, the kept outputs, the
 trash. Writing, adding, removing or renaming anything there fails with *Read-only file system*. Paperboat
-mounts the folder read-only over the hub in the runtime's container, so this needs Paperboat 0.5 or later. Natively,
-with no container engine, the runtime is your own process and nothing stops it.
+mounts the folder read-only over the hub in the runtime's container, which needs Paperboat 0.6.0 or later. With an
+older Paperboat, a cell writes nothing in the hub, as before, and the first write it refuses says so. Natively, with no
+container engine, the runtime is your own process: a cell writes the hub, and nothing keeps it out of ``.malachite/``.
 
 In an example, a cell writes nothing. A write into it fails with *is read-only: it is an example; copy it to change
 it*, whatever path it names. The runtime's working folder and the temporary folder can still be written. Click

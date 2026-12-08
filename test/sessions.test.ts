@@ -18,7 +18,7 @@ const until = async (f: () => boolean, ms = 5000) => { const end = Date.now() + 
 const settled = (r: Run) => r.state === "done" || r.state === "failed" || r.state === "skipped";
 
 /** A hub with one note of `cells` ([lang, code]); its fakes; `close` ends them all. */
-function rig(cells: [string, string][], o: { volumes?: (hub: string) => object[]; execLog?: string | string[]; execError?: string; manifest?: string; example?: boolean } = {}) {
+function rig(cells: [string, string][], o: { volumes?: (hub: string) => object[]; execLog?: string | string[]; execError?: string; manifest?: string; example?: boolean; version?: string; features?: string[]; keeps?: boolean } = {}) {
   const dir = tmp(), ipc = path.join(dir, "ipc"), calls: { op: string; args: any }[] = [], evals: string[] = [], dirs: string[] = [], events: any[] = [];
   fs.mkdirSync(ipc);
   fs.mkdirSync(path.join(dir, "hub"));
@@ -34,7 +34,7 @@ function rig(cells: [string, string][], o: { volumes?: (hub: string) => object[]
   launched(null);
   if (o.manifest) { fs.writeFileSync(path.join(hub.root, "Project.toml"), '[deps]\nExample = "7876af07-990d-54b4-ab0e-23690620f79a"\n'); fs.writeFileSync(path.join(hub.root, "Manifest.toml"), o.manifest); }
   const rsrv = fakeRuntime(path.join(ipc, "runtime.sock"), evals, dirs);
-  const dsrv = fakeDaemon(path.join(dir, "control.sock"), ipc, { calls, volumes: o.volumes?.(hub.root), execLog: o.execLog, execError: o.execError });
+  const dsrv = fakeDaemon(path.join(dir, "control.sock"), ipc, { calls, volumes: o.volumes?.(hub.root), execLog: o.execLog, execError: o.execError, version: o.version, features: o.features, keeps: o.keeps });
   const p = o.example ? "Cells.md" : hub.create("", "Cells");
   if (!o.example) hub.write(p, hub.read(p) + fenced);
   const s = new Sessions(hub, new Control(path.join(dir, "control.sock"), false), (e) => events.push(structuredClone(e)));
@@ -101,6 +101,41 @@ test("a cell's session may write the hub the user opened, but not its .malachite
       }
     } finally { r.close(); }
   }
+});
+
+// paperboat before 0.6.0 ignores readonly_paths: a writable hub there would leave .malachite to the cell. So the hub stays
+// read-only to cells, as before, and a write it refuses says why, once.
+test("with a paperboatd that can't keep .malachite, a cell's hub stays read-only, and a refused write says why once", async () => {
+  const r = rig([["python", "write 1"], ["python", "write 2"]], { version: "0.5.0", features: [] });
+  try {
+    const runs: Run[] = [];
+    for (const h of r.hashes) { const run = r.s.run(r.p, h); await until(() => settled(run)); runs.push(run); }
+    const [a, ...more] = r.calls.filter((c) => c.op === "acquire" && c.args.mode === "session").map((c) => c.args);
+    assert.equal(more.length, 0);
+    assert.equal(a.policy, undefined, "not writable: nothing would keep .malachite");
+    assert.equal(a.readonly_paths, undefined);
+    assert.equal(a.readonly, undefined);
+    assert.deepEqual(runs.map((x) => x.state), ["failed", "failed"]);
+    const said = runs.map((x) => x.outputs.filter((o) => o.type === "stream").map((o) => (o as { text: string }).text).join(""));
+    assert.match(said[0], /read-only to cells: paperboatd 0\.5\.0 can't keep the hub's \.malachite folder safe.*Paperboat 0\.6\.0 or later/);
+    assert.equal(said[0].trim().split("\n").length, 1, "one line");
+    assert.equal(said[1], "", "once a session");
+    assert.match((runs[0].outputs.at(-1) as any).error.message, /Read-only file system/);
+  } finally { r.close(); }
+});
+
+// A paperboatd that has readonly_paths but didn't keep .malachite (a container started before it was there): the
+// writable lease is let go and the hub is read-only to that session.
+test("a lease that doesn't keep .malachite is let go for a read-only one", async () => {
+  const r = rig([["python", "write"]], { keeps: false });
+  try {
+    for (const run of r.s.runAll(r.p)) await until(() => settled(run));
+    const acq = r.calls.filter((c) => c.op === "acquire" && c.args.mode === "session").map((c) => c.args);
+    assert.equal(acq.length, 2);
+    assert.deepEqual(acq[0].policy, { writable_project: true });
+    assert.equal(acq[1].policy, undefined);
+    assert.ok(r.calls.some((c) => c.op === "release" && c.args.lease === "l-1"), "the writable lease is released");
+  } finally { r.close(); }
 });
 
 test("a deps volume that has the Manifest's packages starts the session at once; Python never installs", async () => {
