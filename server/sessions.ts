@@ -2,11 +2,12 @@
 // a live namespace shared by the hub's notes, as a Jupyter kernel is). Malachite runs no code itself
 // (pb#415 §9): it asks paperboatd for the lease and speaks the protocol. Outputs are kept beside the
 // note in `.malachite/out/<note id>/<cell hash>.json` (decision 16), with the runtime that made them; an
-// example's in its state folder outside it (Hub.state). A container mounts the project read-only (paperboatd's
-// default policy: no `writable_project`). An example's runtimes are asked for with `readonly` (pb#91), which
-// paperboatd keeps on every backend (`:ro`, Landlock natively on Linux, else it refuses the backend), so a cell
-// can't write into it however it names the path. A Julia session starts once the hub's Manifest is installed in
-// its deps volume (packages.ts).
+// example's in its state folder outside it (Hub.state). A cell writes into the hub the user opened, beside its
+// note (the owner, 2026-12-08: "Yes, like Julix"): its session asks for `policy.writable_project`, and for the hub's
+// own folder, `.malachite`, to stay read-only (`readonly_paths`, paperboat#437). An example's runtimes are asked for
+// with `readonly` (pb#91), which paperboatd keeps on every backend (`:ro`, Landlock natively on Linux, else it
+// refuses the backend), so a cell can't write into it however it names the path. A Julia session starts once the
+// hub's Manifest is installed in its deps volume (packages.ts), whose lease keeps the project read-only.
 import fs from "node:fs";
 import path from "node:path";
 import { Control, type Lease } from "./control.ts";
@@ -42,6 +43,14 @@ function chdir(lang: Lang, dir: string): string {
   const s = JSON.stringify(dir);
   return lang === "julia" ? `cd(joinpath(ENV["PAPERBOAT_PROJECT"], ${s.replaceAll("$", "\\$")})); nothing` : `import os as _pb_os; _pb_os.chdir(_pb_os.path.join(_pb_os.environ["PAPERBOAT_PROJECT"], ${s})); del _pb_os`;
 }
+
+/** What a cell's session asks for beside its project. A hub the user opened is theirs: a cell writes into it
+ *  (`policy.writable_project`), its files the user's own. Never into the hub's own folder, `.malachite` (its id and
+ *  settings, the history bundles every machine merges in, the kept outputs, the trash, the log): paperboatd mounts it
+ *  read-only over the hub in a container (`readonly_paths`; natively the runtime is the user's own process, and an
+ *  older paperboatd ignores the field). An example is `readonly` (`packages.ts`). */
+export const sessionAccess = (hub: Pick<Hub, "example">) =>
+  hub.example ? readonly(hub) : { policy: { writable_project: true }, readonly_paths: [".malachite"] };
 
 const NAME: Record<Lang, string> = { julia: "Julia", python: "Python" };
 /** A figure the app draws itself (paperboat/docs/runtime.md "Figures": JulixPlot's) comes with no picture.
@@ -112,7 +121,7 @@ export class Sessions {
   private async start(lang: Lang, entry: Entry): Promise<Session> {
     if (lang === "julia") await this.packages(entry);
     entry.abort.signal.throwIfAborted();
-    const lease = await this.control.call<Lease>("acquire", { runtime: lang, mode: "session", project: this.hub.root, ...readonly(this.hub), owner: `malachite:${this.hub.name}` });
+    const lease = await this.control.call<Lease>("acquire", { runtime: lang, mode: "session", project: this.hub.root, ...sessionAccess(this.hub), owner: `malachite:${this.hub.name}` });
     entry.lease = lease.id;
     try {
       if (lease.state === "failed") throw new Error(lease.error ?? `${lang} failed to start`);

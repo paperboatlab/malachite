@@ -10,7 +10,7 @@ import { Control } from "../server/control.ts";
 import { parse } from "../server/note.ts";
 import { INSTANTIATE, missing, recorded, slug } from "../server/packages.ts";
 import { CARD_MAX, Sessions, type Run } from "../server/sessions.ts";
-import { Hub } from "../server/hub.ts";
+import { Hub, launched } from "../server/hub.ts";
 import { fakeDaemon, fakeRuntime } from "./fakes.ts";
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "malachite-")));
@@ -18,16 +18,25 @@ const until = async (f: () => boolean, ms = 5000) => { const end = Date.now() + 
 const settled = (r: Run) => r.state === "done" || r.state === "failed" || r.state === "skipped";
 
 /** A hub with one note of `cells` ([lang, code]); its fakes; `close` ends them all. */
-function rig(cells: [string, string][], o: { volumes?: (hub: string) => object[]; execLog?: string | string[]; execError?: string; manifest?: string } = {}) {
+function rig(cells: [string, string][], o: { volumes?: (hub: string) => object[]; execLog?: string | string[]; execError?: string; manifest?: string; example?: boolean } = {}) {
   const dir = tmp(), ipc = path.join(dir, "ipc"), calls: { op: string; args: any }[] = [], evals: string[] = [], dirs: string[] = [], events: any[] = [];
   fs.mkdirSync(ipc);
   fs.mkdirSync(path.join(dir, "hub"));
+  const fenced = cells.map(([l, c]) => `\`\`\`${l}\n${c}\n\`\`\`\n`).join("\n");
+  if (o.example) {   // an example opened where it is, as `paperboat example open` starts the server: nothing is written in it
+    fs.mkdirSync(path.join(dir, "hub", ".malachite"));
+    fs.writeFileSync(path.join(dir, "hub", "example.toml"), 'app = "malachite"\nname = "Lab"\n');
+    fs.writeFileSync(path.join(dir, "hub", ".malachite", "hub.toml"), 'id = "h_sessionsex"\nname = "lab"\nschema = 3\n');
+    fs.writeFileSync(path.join(dir, "hub", "Cells.md"), `# Cells\n\n${fenced}`);
+    launched(path.join(dir, "hub"), { PAPERBOAT_EXAMPLE: "malachite/lab" });
+  }
   const hub = new Hub(path.join(dir, "hub"));
+  launched(null);
   if (o.manifest) { fs.writeFileSync(path.join(hub.root, "Project.toml"), '[deps]\nExample = "7876af07-990d-54b4-ab0e-23690620f79a"\n'); fs.writeFileSync(path.join(hub.root, "Manifest.toml"), o.manifest); }
   const rsrv = fakeRuntime(path.join(ipc, "runtime.sock"), evals, dirs);
   const dsrv = fakeDaemon(path.join(dir, "control.sock"), ipc, { calls, volumes: o.volumes?.(hub.root), execLog: o.execLog, execError: o.execError });
-  const p = hub.create("", "Cells");
-  hub.write(p, hub.read(p) + cells.map(([l, c]) => `\`\`\`${l}\n${c}\n\`\`\`\n`).join("\n"));
+  const p = o.example ? "Cells.md" : hub.create("", "Cells");
+  if (!o.example) hub.write(p, hub.read(p) + fenced);
   const s = new Sessions(hub, new Control(path.join(dir, "control.sock"), false), (e) => events.push(structuredClone(e)));
   const hashes = parse(hub.read(p)).cells.map((c) => c.hash);
   return { dir, hub, p, s, calls, evals, dirs, events, hashes, close: () => { s.close(); rsrv.close(); dsrv.close(); } };
@@ -66,6 +75,32 @@ test("a hub's Manifest is installed, read-only, before its first Julia session (
     assert.ok(details.includes("Installing Example from the hub's Manifest.toml"), JSON.stringify(details));
     assert.ok(details.some((d) => d.endsWith("Installed Example ─ v0.5.5")), "Pkg's latest line shows");
   } finally { r.close(); }
+});
+
+// The owner, 2026-12-08 ("Yes, like Julix"): a cell writes into the hub the user opened, beside its note; never into
+// the hub's own .malachite; an example stays read-only.
+test("a cell's session may write the hub the user opened, but not its .malachite; an example's may write nothing", async () => {
+  for (const example of [false, true]) {
+    const r = rig([["python", "1"], ["julia", "2"]], { example });
+    try {
+      assert.equal(!!r.hub.example, example);
+      for (const run of r.s.runAll(r.p)) await until(() => settled(run));
+      const sessions = r.calls.filter((c) => c.op === "acquire" && c.args.mode === "session").map((c) => c.args);
+      assert.deepEqual(sessions.map((a) => a.runtime), ["python", "julia"]);
+      for (const a of sessions) {
+        assert.equal(a.project, r.hub.root);
+        if (example) {
+          assert.equal(a.readonly, true, JSON.stringify(a));
+          assert.equal(a.policy, undefined, "an example's is never writable");
+          assert.equal(a.readonly_paths, undefined);
+        } else {
+          assert.deepEqual(a.policy, { writable_project: true }, JSON.stringify(a));
+          assert.deepEqual(a.readonly_paths, [".malachite"], "the hub's own folder stays read-only");
+          assert.equal(a.readonly, undefined);
+        }
+      }
+    } finally { r.close(); }
+  }
 });
 
 test("a deps volume that has the Manifest's packages starts the session at once; Python never installs", async () => {

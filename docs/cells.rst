@@ -20,6 +20,26 @@ cell fails or is stopped, the cells after it are skipped and keep the outputs th
 allocates or yields) restarts its session, and says so. **Note › Restart the Julia session** (or
 Python) starts afresh: the variables are gone.
 
+Where a cell's files go
+-----------------------
+
+A cell runs in its note's folder, and a run card in its file's, so a relative path lands beside the note:
+``plt.savefig("figure.svg")`` or ``CSV.write("results.csv", df)`` in ``notes/tank.md`` writes
+``notes/figure.svg`` or ``notes/results.csv``, and ``out/data.csv`` writes ``notes/out/data.csv``. An absolute
+path, or ``../``, reaches any folder of the hub. The files are yours: written as you, in the hub you opened, and they
+show in the file tree as they appear. The hub's history keeps a version of each a few seconds later, as of a note you
+save; a new hub's ``ignore`` leaves ``out/`` out of the history and the tree, so write what a run makes again
+into an ``out/`` folder (:doc:`hubs`).
+
+A cell can't write the hub's own folder, ``.malachite/``: its settings, the history bundles, the kept outputs, the
+trash. Writing, adding, removing or renaming anything there fails with *Read-only file system*. Paperboat
+mounts the folder read-only over the hub in the runtime's container, so this needs Paperboat 0.5 or later. Natively,
+with no container engine, the runtime is your own process and nothing stops it.
+
+In an example, a cell writes nothing. A write into it fails with *is read-only: it is an example; copy it to change
+it*, whatever path it names. The runtime's working folder and the temporary folder can still be written. Click
+**copy it** to make a hub of your own, where cells write as above.
+
 Run cards
 ---------
 
