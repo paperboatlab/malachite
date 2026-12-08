@@ -5,7 +5,7 @@
 // (@paperboatlab/ui): the menus and the command registry, the workspace parts, the file tree, the editor and
 // its languages, the plot, the canvas layout; Malachite brings the hub, its notes and cells. Files are the record.
 import {
-  About, AppMark, AppSettings, AskDialog, GeneralSettings, ExampleBanner, focusCommand, ExampleOffer, EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, exampleLine, examplePackage, installOffer, offeredAddons, type OfferedAddon, formatBytes, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, SettingRow, Settings, SettingsSection, ShortcutList, SplitKey, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useFocusMode, usePanelFit, useScale, useShortcuts, useTheme, useToasts, writeStored,
+  About, AppMark, AppSettings, AskDialog, GeneralSettings, ExampleBanner, focusCommand, ExampleOffer, EXAMPLES_TO_INSTALL, EXAMPLES_TO_INSTALL_LABEL, exampleLine, examplePackage, installOffer, offeredAddons, type OfferedAddon, formatBytes, Key, Menu, MenuBar, Notifications, Panel, PanelsKey, Rail, Search, SettingRow, Settings, SettingsSection, ShortcutList, SplitKey, THEMES, Toasts, WindowKeys, exampleCommands, exampleFromUrl, isEnabled, readStored, useFocusMode, usePanelFit, useScale, useShortcuts, useTheme, useToasts, useBarFit, writeStored,
   type Ask, type Command, type CommandMenu, type Example, type MenuEntry, type SearchItem, type Theme,
   type IconName,
 } from "@paperboatlab/ui";
@@ -1215,12 +1215,14 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const t = current ? extOf(current) : "";
   const liveProps = useMemo(() => (note ? split(front?.path === note.path ? front.text : note.text).props : {}), [note, front]);
   const nRunning = Object.values(running).filter(Boolean).length;
+  // in a window too narrow for the bar's keys: icons only (the kit's useBarFit; New note's name its .bar-label)
+  const bar = useBarFit();
   const mdCount = items.filter((i) => i.type === "md").length;
 
   return (
     <div className={`win frame${ws ? "" : " start"}`}>
       <Morph app="malachite" label="Malachite" before={settle} />
-      <header className="bar">
+      <header ref={bar} className="bar">
         <span className="lk"><AppMark app="malachite" size={26} idle label="Malachite" /><span className="wm">Malachite</span></span>
         <MenuBar commands={commands} menus={MENUS} />
         {ws && <WorkspaceWell workspace={ws} home={home} recent={recentItems} hubs={hubs.map(kitHub)} opening={opener.opening} onOpenFolder={openFolder} onConnect={() => setDlg("connect")}
@@ -1228,11 +1230,11 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
         <span className="bend">
           {/* New note (the kit SplitKey, the owner's choice 2026-12-07): its press a blank note; its caret Blank note and
               From a template…, greyed with why when there is none */}
-          {ws && page === "notes" && !ro && <SplitKey kind="primary" icon="new-file" menu="New note" onClick={() => newNote()} items={[
+          {ws && page === "notes" && !ro && <SplitKey kind="primary" icon="new-file" menu="New note" aria-label="New note" data-tip-keys="Ctrl N" onClick={() => newNote()} items={[
             { id: "blank", label: "Blank note", shortcut: "Ctrl N", run: () => newNote() },
             shelf.some((t) => t.notes.length)
               ? { id: "template", label: "From a template…", meta: templateCount(shelf), run: fromTemplate }
-              : { id: "template", label: "From a template…", disabled: true, why: NO_TEMPLATES, run: () => {} }]}>New note</SplitKey>}
+              : { id: "template", label: "From a template…", disabled: true, why: NO_TEMPLATES, run: () => {} }]}><span className="bar-label">New note</span></SplitKey>}
           <Runtimes running={nRunning} version={peekVersion} />
           <Notifications {...notes} />
           {ws && page === "notes" && <PanelsKey layout={LAYOUT} onToggle={togglePanel}
