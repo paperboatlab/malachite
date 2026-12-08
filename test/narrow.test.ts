@@ -124,7 +124,7 @@ test("a narrow window: Files and Links fold so the note keeps its width, and not
   const hub = path.join(tmp, "hub");
   fs.mkdirSync(path.join(hub, ".malachite"), { recursive: true });
   fs.writeFileSync(path.join(hub, ".malachite", "hub.toml"), 'id = "h_fittest"\nname = "fit"\nschema = 3\n');
-  fs.writeFileSync(path.join(hub, "pendulum.md"), "# Pendulum\n\nA mass on a string swings back and forth; its period depends on the length of the string. ".repeat(3) + "\n\nSee [[spring]].\n");
+  fs.writeFileSync(path.join(hub, "pendulum.md"), "# Pendulum\n\n" + "A mass on a string swings back and forth; its period depends on the length of the string. ".repeat(3) + "\n\nSee [[spring]].\n");
   fs.writeFileSync(path.join(hub, "spring.md"), "spring links to [[pendulum]]\n");
   const env = { PAPERBOAT_HOME: process.env.PAPERBOAT_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, PAPERBOAT_BIN: process.env.PAPERBOAT_BIN };
   process.env.PAPERBOAT_HOME = path.join(tmp, "home"); process.env.XDG_CONFIG_HOME = path.join(tmp, "config"); process.env.PAPERBOAT_BIN = standInCli(tmp);
@@ -150,6 +150,8 @@ test("a narrow window: Files and Links fold so the note keeps its width, and not
       assert.ok(c.note.w >= NOTE_MIN - 0.5 || (slim(c.files) && slim(c.links)), `at ${width} the note keeps ${NOTE_MIN} px, or Files and Links are slim bars (${JSON.stringify(c)})`);
       assert.deepEqual(overlaps([c.files, c.bay, c.links]), [], `at ${width} no panel covers another`);
       assert.deepEqual(await past(page), [], `at ${width} nothing runs past the window's right edge`);
+      const foot = await box(page, ".efoot");
+      assert.ok(foot.h <= 56, `at ${width} the note's foot takes two rows at most (${foot.h} px)`);
     }
 
     // 720: Files kept, Links folded; Links opened again lies over the note, which keeps its width; a click in the note
