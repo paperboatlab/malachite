@@ -4,12 +4,12 @@
 // and answers only requests addressed to it (Host) from its own page (Origin), so a web page elsewhere
 // can't drive it.
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { reveal, serverHello } from "@paperboatlab/ui/app-server";
 import { Control, ControlError, paperboatVersion } from "./control.ts";
 import { Index } from "./index.ts";
 import { bodyHash, parse, type Lang } from "./note.ts";
@@ -44,9 +44,8 @@ export type Workspace = { kind: "hub"; root: string; name: string; hub: string; 
 export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new Control(), ask?: string) {
   const clients = new Set<http.ServerResponse>();
   const emit = (e: Record<string, unknown>) => { const s = `data: ${JSON.stringify(e)}\n\n`; for (const c of clients) c.write(s); };
-  // who this server is, first on each /events connection (the kit's ServerHello): a page whose stream reconnects to
-  // another id was opened from a server that stopped, and says so (ServerGone) instead of carrying on (QA U2)
-  const hello = `data: ${JSON.stringify({ type: "server", id: randomUUID() })}\n\n`;
+  // who this server is, first on each /events connection (the kit's ServerHello; ServerGone in the page, QA U2)
+  const hello = serverHello();
   // the folders this server's make wrote, by their real path: Install it for me now and Save as .pbpkg… take only these,
   // so the page installs or packs nothing but what it just made (malachite#226, as Simplicial's and Articula's servers)
   const madeHere = new Set<string>();
@@ -461,7 +460,7 @@ export function serve(hubDir: string | null, port = DEFAULT_PORT, control = new 
         }
         case "POST /api/reveal": {   // the folder in the OS file manager (this server runs on the user's machine)
           const abs = hub.resolve(String(body.path)), dir = fs.statSync(abs).isDirectory() ? abs : path.dirname(abs);
-          spawn(process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open", [dir], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+          reveal(dir);   // the kit's: without the session's tag, so its stop leaves the file manager alone
           return send(res, 200, {});
         }
         case "GET /api/log": return send(res, 200, hub.events(Number(url.searchParams.get("limit") ?? 200)));
