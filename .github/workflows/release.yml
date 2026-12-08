@@ -1,7 +1,8 @@
 name: release
 
 # A tag v<version> publishes malachite-<version>.tar.gz (one top folder: bin/, server/, dist/, ...), the asset
-# `paperboat app install malachite` unpacks. The server imports only node: builtins, so no node_modules.
+# `paperboat app install malachite` unpacks. The server imports node: builtins and the kit's node-only trash-server
+# (FolderTrash, malachite#209): the tarball ships that one kit module, and Pack fails if a server import doesn't resolve.
 # A tag with a pre-release part (v0.1.0-beta.1) is a prerelease: only the beta channel sees it.
 
 on:
@@ -31,6 +32,14 @@ jobs:
           mkdir $top
           cp -r bin server dist package.json LICENSE README.md commands.toml addons.toml $top/
           cp node_modules/@paperboatlab/ui/src/marks/malachite/icon.png $top/icon.png  # the desktop entry's icon (paperboat app install)
+          kit=$top/node_modules/@paperboatlab/ui
+          mkdir -p $kit/src
+          cp node_modules/@paperboatlab/ui/{package.json,LICENSE} $kit/
+          cp node_modules/@paperboatlab/ui/src/trash-server.{js,d.ts} $kit/src/
+          # every package the server imports loads from the tarball alone (0.2.0's server didn't start: no kit)
+          for m in $(grep -hE '^(import|export|\}).* from "[^"]+";?$|import\("[^"]+"\)' server/*.ts | grep -oE '"[^"]+"' | tr -d '"' | grep -v -e '^node:' -e '^\.' | sort -u); do
+            (cd $top/server && node --input-type=module -e "await import('$m')") || { echo "the server imports $m, which the tarball lacks"; exit 1; }
+          done
           tar -czf $top.tar.gz $top
           echo "TARBALL=$top.tar.gz" >> $GITHUB_ENV
       - uses: actions/upload-artifact@v4
