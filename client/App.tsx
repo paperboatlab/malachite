@@ -126,6 +126,7 @@ import { clashToast, failedToast, installedToast, unreadToast, type Brought } fr
 import { hubNeedRows, noticeWords, type HubNeedRow } from "./hubNotice.ts";
 import { NeedsNotice, useNeeds } from "@paperboatlab/ui/packages";
 import { useScreenshot } from "@paperboatlab/ui/annotate";
+import { screenshotSave } from "./screenshot.ts";
 import {
   api,
   fileOps,
@@ -2179,12 +2180,7 @@ export function App({ settings: loaded }: { settings: LoadedSettings }) {
   const shot = useScreenshot({
     app: "malachite",
     folder: hub?.name,
-    save:
-      ws && !ro
-        ? async (files) => {
-            for (const f of files) await api.upload(f.path, f.data, true);
-          }
-        : null,
+    save: ws && !ro ? screenshotSave(api.upload) : null,
     notify: show,
   });
 
