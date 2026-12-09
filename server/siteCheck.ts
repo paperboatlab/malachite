@@ -2,7 +2,7 @@
 // pbcheck.py and --check-links failed before the docs moved to hubs. Every problem is listed, an error or a warning:
 // - a link or an embed in a page that names no file of the hub (the renderer says which, as it draws the page);
 // - the contents' checks (shared/reader/contents.ts): a toctree line naming no note, a note in two toctrees, a cycle,
-//   a note of a folder in no toctree, no start note;
+//   no start note; a note of a folder in no toctree only warns (it is an Other page, which the owner allows);
 // - the help ids: one of the hub's `export/help-ids.json` (the app's committed docs/export/) that no page documents
 //   (a `kit.msg.*` id only warns: the platform's guide documents the kit's messages), one a page names that the file
 //   lacks, one whose `id#heading` names a heading its page hasn't;
@@ -125,7 +125,7 @@ export function checkSite(o: {
     }
   };
   for (const p of o.contents.problems)
-    err({
+    (p.kind === "not-listed" ? warn : err)({
       kind: p.kind,
       note: p.note,
       ...("line" in p ? { line: p.line + above(p.note) } : {}),

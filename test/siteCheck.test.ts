@@ -192,7 +192,8 @@ const FIXTURES: {
     name: "a note of a folder in no toctree",
     change: { "stations/placing.md": "# Placing blocks\n" },
     kind: "not-listed",
-    says: /^error: stations\/index\.md: stations\/placing\.md is in no toctree/,
+    level: "warning",
+    says: /^warning: stations\/index\.md: stations\/placing\.md is in no toctree/,
   },
   {
     name: "a help id no note documents",
@@ -234,7 +235,7 @@ const FIXTURES: {
     change: { "reader.md": "# Reader\n" },
     kind: "export-folder",
     says: /^error: reader\.md: reader\.md at the hub's root/,
-    also: "not-listed", // a root note in no toctree, as any
+    also: "not-listed", // a root note in no toctree, as any: a warning
   },
   {
     name: "a link into another guide: a warning until its export is given",
@@ -257,7 +258,7 @@ test("--check: the clean hub passes; each problem's hub fails with its message",
     const r = await siteOf(root, path.join(tmp, `site-${i}`), "/no-dist");
     assert.deepEqual(
       r.problems.map((p: SiteProblem) => [p.level, p.kind]),
-      [[f.level ?? "error", f.kind], ...(f.also ? [["error", f.also]] : [])],
+      [[f.level ?? "error", f.kind], ...(f.also ? [["warning", f.also]] : [])],
       `${f.name}: ${JSON.stringify(r.problems)}`,
     );
     // the CLI says it, and fails on an error only
@@ -265,7 +266,7 @@ test("--check: the clean hub passes; each problem's hub fails with its message",
       env: { ...process.env, HOME: tmp, PAPERBOAT_HOME: path.join(tmp, "home") },
       encoding: "utf8",
     });
-    assert.equal(cli.status, (f.level ?? "error") === "error" || f.also ? 1 : 0, `${f.name}: ${cli.stderr}`);
+    assert.equal(cli.status, (f.level ?? "error") === "error" ? 1 : 0, `${f.name}: ${cli.stderr}`);
     assert.ok(
       cli.stderr.split("\n").some((l) => f.says.test(l)),
       `${f.name}: ${cli.stderr}`,

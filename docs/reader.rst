@@ -119,15 +119,16 @@ an error (the export is written all the same). ``--json`` gives them as ``proble
 - a link or an embed that names no file of the hub (``[[placing]]``, ``![[rig.png]]``, ``[text](ports.md)``,
   ``![](images/rig.png)``); a link's ``#heading`` is not checked;
 - the contents: a toctree line naming no note, a note in two toctrees, an index listing one of its own
-  parents, a note of a folder in no toctree, no start note;
+  parents, no start note;
 - a help id of the hub's ``export/help-ids.json`` (the app's committed ``docs/export/``) that no page
   documents, a page naming an id the file lacks, and an ``id#heading`` whose page has no such heading. A
   ``kit.msg.*`` id no page documents is a warning: the platform's guide documents the kit's messages. A
   hub with no ``export/help-ids.json`` skips these;
 - a note or a folder at the hub's root named ``help`` or ``reader``: those are the export's own.
 
-A link into another guide (``[text](pb:simplicial/blocks)``) is a warning: it isn't checked without that
-guide's export.
+It warns of a note in no toctree (an Other page, allowed, listed apart or hidden as the hub says), of a
+link into another guide (``[text](pb:simplicial/blocks)``: it isn't checked without that guide's export),
+and of a ``kit.msg.*`` id no page documents.
 
 Exporting a note as HTML
 ------------------------
