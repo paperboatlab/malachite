@@ -71,7 +71,7 @@ export async function startApp(
       for (const [k, v] of Object.entries(before))
         if (v === undefined) delete process.env[k];
         else process.env[k] = v;
-      fs.rmSync(o.tmp, { recursive: true, force: true });
+      fs.rmSync(o.tmp, { recursive: true, force: true, maxRetries: 5 }); // the server may still be writing in the hub
     },
   };
 }
