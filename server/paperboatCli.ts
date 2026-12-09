@@ -20,7 +20,6 @@ export function folderArg(v: unknown): string {
   return p;
 }
 
-/** The paperboat CLI with --json: its answer, or its words as an error. */
 /** The examples for Malachite, with those of packages you don't have (paperboat#296); [] without the CLI. */
 export const examples = () =>
   paperboat(["example", "list", "--app", "malachite", "--index"])
@@ -33,6 +32,7 @@ export function packageName(v: unknown): string {
   return name;
 }
 
+/** The paperboat CLI with --json: its answer, or its words as an error. */
 export function paperboat(args: string[], input?: string, timeout = 120_000): Promise<any> {
   return new Promise((resolve, reject) => {
     const p = spawn(process.env.PAPERBOAT_BIN ?? "paperboat", [...args, "--json"], {

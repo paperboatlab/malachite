@@ -895,8 +895,6 @@ function file(res: http.ServerResponse, p: string) {
   stream(res, abs, { "content-type": TYPES[path.extname(abs)] ?? "application/octet-stream" });
 }
 
-/** A file to the response. One that is gone (moved, deleted, mid-checkout) is a 404, never a crash. */
-
 /** A file written from the request's bytes: to a temporary name, then renamed, so a cut-off upload leaves
  *  nothing half-written. `replace` sends what was there to the trash first (it can come back); otherwise
  *  a taken name becomes "<name> (2)". Returns the path written. */

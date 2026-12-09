@@ -43,7 +43,8 @@ export const TYPES: Record<string, string> = {
   ".flac": "audio/flac",
 };
 
-/** A file, whole or (a video seeking) the byte range asked for. */
+/** A file, whole or (a video seeking) the byte range asked for. One that is gone (moved, deleted, mid-checkout) is
+ *  a 404, never a crash. */
 export function stream(res: http.ServerResponse, abs: string, headers: http.OutgoingHttpHeaders, range?: string) {
   let size: number;
   try {
