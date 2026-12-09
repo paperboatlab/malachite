@@ -3,15 +3,21 @@
 // iframe fallback (`?embed`, its keys, the message to the window around it, `?embed&bare`), and an exported page of its
 // own moving between pages without a reload. The export is a fixture in the shape server/site.ts writes (contents.json,
 // search.json, a page per note with its note in <article class="doc reader-doc">), served by a static server with
-// dist/site/ copied in. Needs the built page and a Chrome, as keys.test.ts.
+// dist/site/ copied in; and a hub exported by server/site.ts, read by the same reader. Needs the built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { after, before, test } from "node:test";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { CONTENTS_SCHEMA, SEARCH_SCHEMA, withHeadingIds } from "../shared/reader/book.ts";
-import { chrome, skip, tempDir } from "./browser.ts";
+import { Control } from "../server/control.ts";
+import { Hub } from "../server/hub.ts";
+import { Index } from "../server/noteIndex.ts";
+import { Sessions } from "../server/sessions.ts";
+import { exportSite } from "../server/site.ts";
+import { chrome, makeHub, skip, tempDir } from "./browser.ts";
 import { shoot } from "./shots.ts";
 
 const SITE = new URL("../dist/site/", import.meta.url);
@@ -323,5 +329,54 @@ test("an exported page: the reader over it, moving between pages without a reloa
   await page.goto(`${url}guide/stations/wiring.html`);
   await doc.getByRole("heading", { name: "Wiring a station", level: 1 }).waitFor();
   await page.getByText("page 5 of 5").waitFor();
+  assert.deepEqual(failures(page), []);
+});
+
+test("a hub exported by the site export: the reader over its pages, its contents, a link, the hub's bar", {
+  skip: skipped,
+  timeout: 90_000,
+}, async () => {
+  const hub = makeHub(path.join(dir, "hub"), { id: "h_sitereader", name: "Rig hub" });
+  const notes: Record<string, string> = {
+    ".malachite/reader.toml": 'title = "Rig handbook"\n',
+    "index.md": "# Rig guide\n\nRead this first.\n\n```toctree\n[[getting-started]]\n[[stations/index]]\n```\n",
+    "getting-started.md": "# Getting started\n\n## Install\n\nSee [[stations/wiring|the wiring]].\n",
+    "stations/index.md": "# Stations\n\nA station is one rig.\n\n```toctree\n[[wiring]]\n```\n",
+    "stations/wiring.md": "# Wiring a station\n\n## Ports\n\nA port takes one flange coupling.\n",
+    "glossary.md": "# Glossary\n\nPort: where a wire goes.\n",
+  };
+  for (const [p, t] of Object.entries(notes)) {
+    fs.mkdirSync(path.dirname(path.join(hub, p)), { recursive: true });
+    fs.writeFileSync(path.join(hub, p), t);
+  }
+  const h = new Hub(hub),
+    index = new Index(h);
+  index.build();
+  const sessions = new Sessions(
+    h,
+    new Control(path.join(dir, "none.sock"), false),
+    () => {},
+    (l, f) => index.resolve(l, f),
+  );
+  await exportSite({ hub: h, index, sessions }, path.join(dir, "exported"), fileURLToPath(SITE));
+
+  const page = await opened(1400, 900);
+  await page.goto(`${url}exported/stations/wiring.html`);
+  const doc = page.locator(".reader-doc");
+  const toc = page.getByRole("navigation", { name: "Contents" });
+  await toc.waitFor({ timeout: 15_000 });
+  await doc.getByRole("heading", { name: "Wiring a station", level: 1 }).waitFor();
+  assert.equal(await page.locator(".pb-reader-title").innerText(), "Rig handbook");
+  assert.match(
+    await toc.innerText(),
+    /^Introduction\s*Getting started\s*1\s*Stations\s*2\s*Wiring a station\s*2\.1\s*Other pages\s*Glossary$/i,
+  );
+  await page.getByText("page 4 of 4").waitFor();
+  await toc.getByText("Getting started").click();
+  await doc.getByRole("heading", { name: "Getting started", level: 1 }).waitFor();
+  assert.equal(page.url(), `${url}exported/getting-started.html`);
+  await doc.getByRole("link", { name: "the wiring" }).click();
+  await doc.getByRole("heading", { name: "Wiring a station", level: 1 }).waitFor();
+  assert.equal(page.url(), `${url}exported/stations/wiring.html`);
   assert.deepEqual(failures(page), []);
 });

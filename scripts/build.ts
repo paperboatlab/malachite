@@ -105,7 +105,12 @@ const note: esbuild.BuildOptions = {
 };
 // reader.js, the script of a site export, and its reader.css (client/reader/site.tsx): one file each, the fonts and
 // Malachite's mark in reader/ beside them, as the export takes dist/site/ (server/site.ts)
-fs.cpSync(path.join(dist, "marks"), path.join(dist, "site", "reader", "marks"), { recursive: true });
+// (the bar's still mark only: the reader's lockup doesn't fold)
+fs.mkdirSync(path.join(dist, "site", "reader", "marks", "malachite"), { recursive: true });
+fs.copyFileSync(
+  path.join(dist, "marks", "malachite", "rest.webp"),
+  path.join(dist, "site", "reader", "marks", "malachite", "rest.webp"),
+);
 const site: esbuild.BuildOptions = {
   ...options,
   entryPoints: { reader: path.join(root, "client/reader/site.tsx") },
