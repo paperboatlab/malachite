@@ -47,7 +47,7 @@ export function ReaderSettings({ readOnly, onFail }: { readOnly?: boolean; onFai
   const set = (key: ReaderKey, value: string) =>
     api.readerSet(key, value).then((c) => {
       setConf(c);
-      setTitle(c.written.title);
+      if (key === "title") setTitle(c.written.title); // another row's answer never resets what is typed here
     }, onFail);
   const hint = (text: string, key: ReaderKey): ReactNode => {
     const w = conf.wrong[key];

@@ -90,7 +90,9 @@ test("Settings › Hub › Reader: the four rows write reader.toml; a picture th
     await pane.getByRole("radio", { name: "Listed" }).click();
     await waitForFile(file, (t) => !/other_pages/.test(t));
     await choose("Start", "index.md");
+    await waitForFile(file, (t) => !/^start/m.test(t));
     await choose("Icon", "Malachite's mark");
+    await waitForFile(file, (t) => !/^icon/m.test(t));
     await pane.getByLabel("Title").fill("");
     await pane.getByLabel("Title").press("Enter");
     for (let i = 0; i < 80 && fs.existsSync(file); i++) await new Promise((r) => setTimeout(r, 100));
