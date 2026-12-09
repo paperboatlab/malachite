@@ -7,6 +7,7 @@ import { Search } from "@paperboatlab/ui";
 import { placeOf, Reader, ReaderPage, type ReaderHeading } from "@paperboatlab/ui/reader";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { BookContents, SearchPage } from "../../shared/reader/book.ts";
+import { HELP } from "../help.ts";
 import { inTextItems, searchItems } from "./search.ts";
 import { chapterContents, contentsPages, type EmbedOptions, pageFile, pageOfUrl } from "./siteModel.ts";
 
@@ -213,7 +214,7 @@ export function SiteReader({
     <div className="mr-root" ref={box}>
       {opts.bare ? (
         // F1's docs panel: the page alone, its crumbs and previous and next; the panel's own head and foot say the rest
-        <div className="win frame pb-reader pb-reader-bare mr-bare" data-help="malachite.page.reader">
+        <div className="win frame pb-reader pb-reader-bare mr-bare" data-help={HELP.reader}>
           <div className="pb-reader-row">
             <div className="bay">
               <ReaderPage
@@ -243,7 +244,7 @@ export function SiteReader({
           windowKeys={false}
           keysOn={mode === "element" ? "frame" : "window"}
           width={width}
-          help="malachite.page.reader"
+          help={HELP.reader}
         >
           {note}
         </Reader>
