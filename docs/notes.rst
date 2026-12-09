@@ -1,9 +1,13 @@
 Notes
 =====
 
-A note is a Markdown file. Notes link with ``[[name]]`` and carry their properties in a front matter.
+.. help-id:: malachite.page.notes malachite.panel.note
 
-.. note:: Not written yet: links and backlinks, properties, tags, the canvas, sealing a note.
+A note is a Markdown file. Notes link with ``[[name]]`` and carry their properties in a front matter. The Notes page
+(:kbd:`Alt 1`) has the Files panel at the left (:doc:`getting_started`, The Files panel), the open notes' tabs and the
+note in the middle, and the Links panel at the right (Links, backlinks and versions, below).
+
+.. note:: Not written yet: tags, the canvas.
 
 Blocks and Edit source
 ----------------------
@@ -36,6 +40,11 @@ try again. A step whose file is gone is dropped. A file brought back from the tr
 A new file undone goes to the trash, never away for good, with a warning when it had changed since. A note's
 diagrams that moved with it go back with it.
 
+The trash
+~~~~~~~~~
+
+.. help-id:: malachite.panel.trash malachite.dialog.empty-trash
+
 The trash (the trash key at the head of Files, or **Note › Show the trash**) is the same list in every Paperboat
 app, and a hub's trash is shared by all of them: what went there, newest first, where it was, when and who.
 **Restore** puts it back (beside a newcomer that took its name, and says so); **Delete forever** and **Empty trash**
@@ -59,6 +68,8 @@ not offered, and an example offers none of this.
 
 New note from a template
 ------------------------
+
+.. help-id:: malachite.dialog.template-picker malachite.dialog.template-name
 
 **New note**, the key in the bar, makes a blank note (as :kbd:`Ctrl N` does), and the caret waits at the end of its
 title, so you can type straight away: what you type right after the name's :kbd:`Enter`, before the note shows, is
@@ -139,7 +150,7 @@ each folder's ``index.md``:
    [[wiring]]
    ```
 
-Malachite reader builds the hub's contents from these blocks (the reader comes in a later release). It starts at the
+Malachite reader builds the hub's contents from these blocks (:doc:`reader`, from 0.4.0). It starts at the
 hub's ``index.md``. A line that names a folder's ``index.md`` (``[[stations/index]]``) makes that folder a chapter,
 or a section when it is deeper, ordered by its own toctree. Previous and next follow the same order. Each row shows
 the note's title: its ``title`` property, else its first heading, never its file name.
@@ -155,13 +166,38 @@ the note's title: its ``title`` property, else its first heading, never its file
 
 GitHub and any other Markdown viewer show the block as code, a list of links in order.
 
-In the editor the block is drawn as a **Contents** card: its lines numbered, each a link showing the note's title,
+In the editor the block is drawn as a **Contents** card (from 0.4.0): its lines numbered, each a link showing the note's title,
 which a click follows. A line that names no note is dashed, with *no such note*; one the contents flag says why
 (listed already, or a note this one sits under). Click the card anywhere but on a link, or move the caret into it,
-and the fence and the lines show as text, edited as text; :kbd:`Alt+Up` and :kbd:`Alt+Down` move the caret's line.
+and the fence and the lines show as text, edited as text; :kbd:`Alt Up` and :kbd:`Alt Down` move the caret's line.
 Under the note's last toctree, each note of the folder that is in no toctree gets a line saying so, with **Add here**,
 which adds its link at the end of the block. The checks are the hub's contents as last saved, the same the reader
 shows.
+
+Properties and sealing
+----------------------
+
+.. help-id:: malachite.dialog.property-value malachite.dialog.seal
+
+A note's properties (its front matter) show above its text in Blocks, one row each, and change there: a value in its
+field, a ``kind`` or ``status`` from the values the hub's notes use (or **Other…**), a tag or a list item with **+**,
+and the **×** on a row takes it off. Adding one offers ``kind``, ``status``, ``project``, ``tags``, ``due`` (today)
+and ``assignee``, or another by its name; a value that isn't picked is asked in a small dialog. ``created``,
+``author`` and ``sealed`` are Malachite's own: they show and don't change. Every change rewrites the front matter.
+
+**Seal…** (the key at the right of the path over the note, the file's menu in Files, or **Note › Seal…**) asks
+first, then freezes the note's body and records its hash: a sealed note only takes annotations, its properties don't
+change, and a correction goes in a new note. The path's line then says *sealed*, and the hub's log records it.
+
+Links, backlinks and versions
+-----------------------------
+
+.. help-id:: malachite.panel.links
+
+The Links panel (:kbd:`Ctrl Alt B`) is about the open note: its **Local graph** (the notes one link away, either
+way), its **Backlinks** (each note that links here, with the line it does it in), its **Links** (a link to a file not
+written yet says *not yet*, and a click creates it), its **History** (what the hub's log records for it) and its
+**Versions** (:doc:`history`), each but the newest with **Restore**.
 
 Callouts
 --------
@@ -201,10 +237,47 @@ remembers its preview, so a reload keeps it. Up to twelve kept tabs stay open (t
 past that the leftmost one that is neither pinned nor shown closes. Previews are on by default:
 **Settings › Editor › Preview tabs** turns them off, and then every file opens in a kept tab.
 
+A right click on a tab has the tab's own items (Keep open on the preview; Close, Close others, Close to the right,
+Close saved, Close all; Pin; **Reveal in Files**), then the file's menu as Files shows it. From 0.4.0, **Reveal in Files** opens the Files panel (in a narrow window too, where it
+is folded), unfolds the folders down to the file, and selects and scrolls to it.
+
 Text size
 ---------
 
 The − and + at the foot of a note make its text smaller or bigger, from 80 % to 160 %, in the note and in
-Edit source alike; a click on the size puts it back to 100 %. The keys are :kbd:`Ctrl =` (or :kbd:`Ctrl +`),
+Edit source alike; a click on the size puts it back to 100 %. The keys are :kbd:`Ctrl =` (or Ctrl with the plus key),
 :kbd:`Ctrl -` and :kbd:`Ctrl 0`. Only the note's text changes: the rest of the window keeps its size.
 The size is kept in ``settings.json`` (``malachite.noteSize``), so every window has it.
+
+Views
+-----
+
+.. help-id:: malachite.page.views malachite.dialog.view-name
+
+The Views page (:kbd:`Alt 2`) shows the hub's notes by their properties: as a **Board** (a column per value, by
+``status`` unless the view groups by another), a **List** or a **Timeline**. **Group by** and **Add a filter** set
+what it shows; moving a card to another column sets that property on the note (a sealed note stays where it is). With
+no view saved, it shows *All notes*. **Save view** asks a name and writes the view as a file, ``views/<name>.toml``,
+in the hub; a saved view changed on the page is written again, and anyone's edit to the file shows. In an example a
+view changes on the page only, and no card moves.
+
+The graph
+---------
+
+.. help-id:: malachite.page.graph
+
+The Graph page (:kbd:`Alt 3`) draws the whole hub: every note, and every file a note links to, each with its file
+type's icon and colour as in Files, and the links between them; the open note has the ring. Its head counts the notes
+and the links. A click on a node opens it on the Notes page; a node can be dragged. From 0.4.0 (the kit at 5507002) the
+graph settles once it is laid out, and a dragged node moves without jitter. The Links panel's local graph is the same,
+for the open note's neighbours.
+
+The activity log
+----------------
+
+.. help-id:: malachite.page.log
+
+The Log page (:kbd:`Alt 4`) is the hub's activity log, newest first: when, what was done (a note sealed, a file
+moved) and on which file, and by whom. It is append-only and travels with the hub, a file per machine and month in
+``.malachite/log/<machine>/``, so two machines never write the same file; a damaged line shows as it is, and is not
+repaired.

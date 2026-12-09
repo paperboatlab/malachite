@@ -1,7 +1,9 @@
 Malachite reader
 ================
 
-Malachite reader shows a hub as a book: its notes in the order its contents give, with a sidebar of
+.. help-id:: malachite.page.reader
+
+From 0.4.0, Malachite reader shows a hub as a book: its notes in the order its contents give, with a sidebar of
 contents, previous and next, and search. Nothing in it edits, and no cell runs: a cell shows its code
 and its saved output. It is installed with Malachite and has no shortcut or icon of its own.
 

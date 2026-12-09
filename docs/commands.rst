@@ -46,6 +46,16 @@ never in the hub, so a hub can't trust itself. It is the hub's folder (as it rea
 together: a ``hub.toml`` can claim any id, and a copy of a trusted hub in another folder isn't trusted. ``hub move``
 takes the trust with the hub, ``hub remove`` forgets it, and ``hub list --json`` and ``hub show`` say it.
 
+Keys and commands in the window
+-------------------------------
+
+Malachite's own keys and the commands of its menus and of :kbd:`Ctrl K`, as 0.4.0 has them. From 0.4.0, Ctrl K also
+has **Open in reader**, **Export hub as a site…** and **Export note as HTML…** (:doc:`reader`).
+
+.. pb-reference:: keys
+
+.. pb-reference:: commands
+
 Templates
 ---------
 
