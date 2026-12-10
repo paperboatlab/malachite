@@ -20,7 +20,7 @@ import {
   setBlockType,
 } from "prosemirror-commands";
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
-import { TextSelection, type Command, type EditorState, type Plugin } from "prosemirror-state";
+import { Selection, TextSelection, type Command, type EditorState, type Plugin } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { wrapIn } from "prosemirror-commands";
 import { schema } from "./noteDocument.ts";
@@ -115,8 +115,8 @@ const dropEmptyItem: Command = (state, dispatch) => {
     const before = $cursor.before(d - 1),
       prev = list.child(index - 1);
     tr.delete(before, $cursor.after(d - 1));
-    tr.setSelection(TextSelection.create(tr.doc, textEnd(before - prev.nodeSize, prev)));
-  } else if (list.childCount === 1 && parent.type === s.doc && parent.childCount === 1) {
+    tr.setSelection(Selection.near(tr.doc.resolve(textEnd(before - prev.nodeSize, prev)), -1));
+  } else if (list.childCount === 1 && parent.childCount === 1) {
     // the note would be left with nothing: the item is lifted out of the list instead (a plain line)
     return liftListItem(s.list_item)(state, dispatch);
   } else {
@@ -125,11 +125,9 @@ const dropEmptyItem: Command = (state, dispatch) => {
       listIndex = $cursor.index(d - 3); // the list's place in its parent
     if (list.childCount === 1) tr.delete(listStart, $cursor.after(d - 2));
     else tr.delete($cursor.before(d - 1), $cursor.after(d - 1));
-    const at =
-      listIndex > 0
-        ? textEnd(listStart - parent.child(listIndex - 1).nodeSize, parent.child(listIndex - 1))
-        : TextSelection.near(tr.doc.resolve(listStart), 1).from;
-    tr.setSelection(TextSelection.create(tr.doc, at));
+    const before = listIndex > 0 ? parent.child(listIndex - 1) : null;
+    const at = before && !before.isAtom ? textEnd(listStart - before.nodeSize, before) : listStart; // after a leaf block (hr, diagram, embed) the caret goes beside it, not inside it
+    tr.setSelection(Selection.near(tr.doc.resolve(at), listIndex > 0 ? -1 : 1));
   }
   dispatch(tr);
   return true;
