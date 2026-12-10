@@ -180,3 +180,79 @@ test("Blocks: a note with an inline code span opens as one and saves unchanged, 
     await close();
   }
 });
+
+test("Blocks: '``' with text on the line opens and closes an empty span, the text after it is plain", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const tmp = tempDir("malachite-inline-empty-");
+  const hub = path.join(tmp, "hub"),
+    file = path.join(hub, "notes", "tank.md");
+  makeHub(hub, { id: "h_inlineemptytest", name: "inline-empty" });
+  fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(file, NOTE);
+  const { browser, url, close } = await startApp(hub, { tmp });
+  const saved = (want: string) => waitForFile(file, want);
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`${url}?open=notes/tank.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"),
+      para = doc.locator("p").first();
+    await para.waitFor();
+    // 'foo `` bar': the first backtick opens a span, the second one closes it at once: no code, 'bar' is plain text
+    await para.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" foo `` bar");
+    await waitForFile(file, (t) => /^# Tank\n\nThe level foo {2}bar\n$/.test(t));
+    assert.equal(await para.locator("code").count(), 0, "the empty span left no code");
+    assert.equal(await para.innerText(), "The level foo  bar", "no backtick in sight");
+    // the span is over for good: a backtick typed now opens a new span, as on any text
+    await page.keyboard.type(" `x`");
+    await saved("# Tank\n\nThe level foo  bar `x`\n");
+    assert.deepEqual(await para.locator("code").allInnerTexts(), ["x"], "only the new span is code");
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+test("Blocks: two code spans typed one after the other, '`a``b`': both are code, the text after them is plain again", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const tmp = tempDir("malachite-inline-adjacent-");
+  const hub = path.join(tmp, "hub"),
+    file = path.join(hub, "notes", "tank.md");
+  makeHub(hub, { id: "h_inlineadjtest", name: "inline-adjacent" });
+  fs.mkdirSync(path.join(hub, "notes"));
+  fs.writeFileSync(file, NOTE);
+  const { browser, url, close } = await startApp(hub, { tmp });
+  const saved = (want: string) => waitForFile(file, want);
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`${url}?open=notes/tank.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"),
+      para = doc.locator("p").first();
+    await para.waitFor();
+    // '`a``b` then': the second span opens right where the first one closed
+    await para.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" `a``b` then");
+    // the second span opens right where the first one closed: 'a' and 'b' are both code (side by side they are drawn
+    // as one code element), 'then' is plain text again
+    await saved("# Tank\n\nThe level `ab` then\n");
+    assert.deepEqual(await para.locator("code").allInnerTexts(), ["ab"], "the text of both spans is code");
+    assert.equal(await para.innerText(), "The level ab then", "no backtick in sight, 'then' is plain text");
+    // the text typed after the spans is plain: a backtick there opens a span, as on any text
+    await page.keyboard.type(" `c`");
+    await saved("# Tank\n\nThe level `ab` then `c`\n");
+    assert.deepEqual(await para.locator("code").allInnerTexts(), ["ab", "c"], "the third span, nothing else");
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});

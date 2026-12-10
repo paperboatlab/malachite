@@ -713,25 +713,29 @@ export function BlockEditor({
           const codeType = schema.marks.code,
             code = codeType.create(),
             after = $from.nodeAfter,
+            // the marks the text typed here gets: the ones stored by the opening backtick, else the ones at the caret
+            activeMarks = v.state.storedMarks ?? $from.marks(),
             // in a code span, at its end (not in the middle of one: that backtick is the text's)
             inCode =
-              $from.marks().some((m) => m.type === codeType) &&
-              !(after && after.marks.some((m) => m.type === codeType));
-          if (inCode) {
-            v.dispatch(v.state.tr.removeStoredMark(code)); // the span ends: the text after it is plain again
-            ticks.current = 0;
-            return true;
-          }
+              activeMarks.some((m) => m.type === codeType) && !(after && after.marks.some((m) => m.type === codeType));
           // '```' at the start of an empty paragraph: a code block, as the '/' menu's Code block makes one
+          // (the second backtick closed an empty span: this third one is the fence's)
           if (!$from.parent.content.size && ticks.current === 2) {
             ticks.current = 0;
             insertSnippet(v, "");
             return true;
           }
-          ticks.current++;
+          if (inCode) {
+            // the span ends: the text after it is plain again; on an empty line that was its second backtick
+            ticks.current = !$from.parent.content.size && ticks.current === 1 ? 2 : 0;
+            v.dispatch(v.state.tr.removeStoredMark(code));
+            return true;
+          }
+          ticks.current = !$from.parent.content.size ? ticks.current + 1 : 1;
           // the opening one: the text typed after it is code (a selection: it becomes the code span)
           if (!v.state.selection.empty) {
-            v.dispatch(v.state.tr.addMark(from, to, code).setSelection(TextSelection.create(v.state.tr.doc, to)));
+            const tr = v.state.tr.addMark(from, to, code);
+            v.dispatch(tr.setSelection(TextSelection.create(tr.doc, to)).removeStoredMark(code));
             return true;
           }
           v.dispatch(v.state.tr.addStoredMark(code));
