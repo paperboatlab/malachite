@@ -11,13 +11,9 @@ import { copyFolder, paperboat, registryApps } from "../paperboatCli.ts";
 import { reveal } from "@paperboatlab/ui/app-server";
 import { say } from "../../shared/messages.ts";
 import { tilde } from "../knownHubs.ts";
-import { type FlushHistory, TEXT_MAX, asText } from "../history.ts";
+import { TEXT_MAX, asText } from "../history.ts";
 import type { VersionDiffResponse } from "../../shared/types.ts";
 import { type HubCtx, type Routes, ANSWERED } from "./context.ts";
-
-/** The server's idle version timer (server/main.ts) as the routes get it: `Open` types what every route is given,
- *  this comes with it. */
-type Flush = { flushHistory: FlushHistory };
 
 export const fileRoutes: Routes<HubCtx> = {
   "GET /api/versions": async ({ url, hub, history }) => ({
@@ -57,9 +53,9 @@ export const fileRoutes: Routes<HubCtx> = {
     return { id, path: rel, before: null, after: null, files } satisfies VersionDiffResponse;
   },
   /** A version now, whatever the idle time left pending: the page's note switch and explicit save. */
-  "POST /api/versions/checkpoint": async (c) => ({ id: (c as HubCtx & Flush).flushHistory() }),
+  "POST /api/versions/checkpoint": async (c) => ({ id: c.flushHistory() }),
   "POST /api/versions/restore": async (c) => {
-    const { body, hub, history, index, flushHistory } = c as HubCtx & Flush;
+    const { body, hub, history, index, flushHistory } = c;
     flushHistory(); // edits not a version yet become one first: nothing is lost when the old one comes back
     const id = history.restore(String(body.id), String(body.path ?? ""));
     flushHistory(); // and the restore is committed before the page hears of it

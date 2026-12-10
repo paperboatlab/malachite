@@ -12,7 +12,7 @@ import { SITE_ROUTE, serveSite } from "./site.ts";
 import { Control, ControlError } from "./control.ts";
 import { Index } from "./noteIndex.ts";
 import { NoSession, Sessions } from "./sessions.ts";
-import { type FlushHistory, History } from "./history.ts";
+import { History } from "./history.ts";
 import { Hub, HubError, launched } from "./hub.ts";
 import { addRecent, hubAbove, remember, settings, watchSettings } from "./knownHubs.ts";
 import { say } from "../shared/messages.ts";
@@ -81,8 +81,7 @@ export function serve(
   };
 
   /** Opens a hub: its settings (made on a plain folder), the history, the index, the sessions, the watcher. */
-  // `Open` (server/routes/context.ts) types what every route is given; the version routes get the timer as well
-  const work = (dir: string): Open & { flushHistory: FlushHistory } => {
+  const work = (dir: string): Open => {
     // what the open does, for the page's Start (its words show past 2 s; sent before each long step, which
     // holds the event loop)
     const doing = (detail: string) => emit({ type: "opening", detail });
