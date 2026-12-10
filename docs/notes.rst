@@ -139,6 +139,20 @@ parts share a label, use the part's id. A name the file doesn't have lists the o
 
 A file Malachite can't read says why, in the words Simplicial uses when it opens it.
 
+Diagrams
+--------
+
+A diagram is a picture file, ``.diagram.svg``, that Malachite draws on: boxes, decisions, labels and the arrows
+between them. Embedded in a note (``![loop](diagrams/loop.diagram.svg)``) it is a figure; **Edit**, or a double
+click, opens the canvas in place, and the file opened on its own is the canvas too. The tools: **Select**
+(:kbd:`V`), **Box** (:kbd:`R`), **Decision** (:kbd:`D`), **Arrow** (:kbd:`A`) and **Label** (:kbd:`T`). An arrow
+starts at a shape's port dot and snaps to the nearest shape; a double click types in a shape; a shape moves on an
+8 px grid and snaps to the other shapes' edges and centres. Drag over the empty canvas, or Shift click, to select
+several, then align or spread them; :kbd:`Del` removes, :kbd:`Ctrl Z` and :kbd:`Ctrl Shift Z` undo and redo.
+
+From 0.5.0 the selection looks as on every Paperboat app's canvas: a selected shape or arrow has a thin accent
+outline, the frame you drag shows only while you drag, and no box is drawn round a selection once the drag ends.
+
 A hub's contents: the toctree block
 -----------------------------------
 
