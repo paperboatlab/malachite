@@ -383,7 +383,7 @@ test("a hub exported by the site export: the reader over its pages, its contents
   assert.deepEqual(failures(page), []);
 });
 
-test("a hub exported with a Margin: the column's width and gutter, under reader.js and without script", {
+test("a hub exported with a Margin: the column's width and gutter, under reader.js, without script and in the element", {
   skip: skipped,
   timeout: 90_000,
 }, async () => {
@@ -412,6 +412,18 @@ test("a hub exported with a Margin: the column's width and gutter, under reader.
   const on = await opened(1400, 900);
   await on.goto(`${url}margins-export/index.html`);
   await on.getByRole("navigation", { name: "Contents" }).waitFor({ timeout: 15_000 });
+  assert.deepEqual(await look(on), ["580px", "24px", "24px"]);
+
+  // <malachite-reader> on a page of its own: the hub's Margin (contents.json) reaches the note in its shadow root,
+  // where the exported page's own style can't
+  fs.writeFileSync(
+    path.join(dir, "margins.html"),
+    `<!doctype html><html><head><meta charset="utf-8"><title>Host</title>
+<script type="module" src="/margins-export/reader.js"></script></head><body style="margin:0">
+<malachite-reader id="m" src="/margins-export/" style="height:100vh"></malachite-reader></body></html>`,
+  );
+  await on.goto(`${url}margins.html`);
+  await on.locator("#m .reader-doc").getByRole("heading", { name: "Rig guide", level: 1 }).waitFor({ timeout: 15_000 });
   assert.deepEqual(await look(on), ["580px", "24px", "24px"]);
   assert.deepEqual(failures(on), []);
 });

@@ -351,14 +351,18 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
       /* not in the hub: the page names it, nothing to copy */
     }
 
-  // the reader's data
-  const book = bookContents(c, {
-    hub: hub.name,
-    title: conf.own ? conf.title : undefined,
-    icon,
-    other: conf.other_pages,
-    build,
-  });
+  // the reader's data: the hub's Margin (reader.toml) goes with it, so <malachite-reader> in a shadow root, where the
+  // page's own style can't reach, draws the same column (SiteReader passes it to the Reader)
+  const book = {
+    ...bookContents(c, {
+      hub: hub.name,
+      title: conf.own ? conf.title : undefined,
+      icon,
+      other: conf.other_pages,
+      build,
+    }),
+    margin: conf.margin,
+  };
   write("reader/contents.json", `${JSON.stringify(book, null, 2)}\n`);
   const search = readerSearch(o, pages);
   // each page says where it is (and a docs build its version), so a site can merge every guide's search into one

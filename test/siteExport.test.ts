@@ -87,6 +87,8 @@ test("POST /api/reader/export: the folder remembered, the next export there; /si
     assert.match(zen, /Rewired/);
     assert.match(zen, /\.doc\.reader-doc\{--reader-doc-max:580px;--reader-doc-pad-x:24px;/);
     assert.match(zen, /@media \(max-width:520px\)\{\.doc\.reader-doc\{padding-left:8px;padding-right:8px\}\}/);
+    // and the export's contents.json carries it, for <malachite-reader> in a shadow root
+    assert.equal(JSON.parse(fs.readFileSync(path.join(out, "reader/contents.json"), "utf8")).margin, "zen");
 
     // /site/: the export as a static server shows it, read-only
     const start = await fetch(`${base}/site/`);
