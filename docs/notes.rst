@@ -200,6 +200,8 @@ rows do: **Change the line** (to a renamed note, or **Make it [[reference/index]
 Files in contents order
 ~~~~~~~~~~~~~~~~~~~~~~~
 
+.. help-id:: malachite.dialog.toc-line malachite.dialog.rename-from-toc
+
 The Files tree follows the hub's contents, the same walk the reader makes: the start note first
 (``index.md``, or the reader's ``start``, :doc:`hubs`), then each note where its toctree line stands, a chapter's
 notes in its own toctree's order. The tree still shows file names, and a file stays in its folder: a folder sits
@@ -221,8 +223,6 @@ Important files and All files both keep the order.
 (a renamed note) or **Change the line to [[reference/index]]** (a folder's index note), **Remove the line**, and
 **Show the line** (opens the index note). Each fix edits the index note's toctree and is one step: its toast has
 **Undo**, which puts the text back unless the note changed since.
-
-.. help-id:: malachite.dialog.toc-line malachite.dialog.rename-from-toc
 
 **Renames, both ways.** Renaming a note a toctree lists (**Rename…** in Files) asks to change its line too, so the
 contents keep it. Editing a toctree line in its Contents card from a note's name to a name no note has asks, as the
