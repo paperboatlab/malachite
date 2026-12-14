@@ -1,5 +1,5 @@
-// End to end in a browser: the Files panel's Important / All toggle. Important is the default and
-// leaves the settings and what a build writes out of the tree and Search; All shows them; the choice is kept in
+// End to end in a browser: the Files panel's Important files only filter, in its ⋯ menu. All is the default; Important
+// (a mark on ⋯ and a chip under the head that clears it) leaves the settings and what a build writes out of the tree and Search; All shows them; the choice is kept in
 // malachite.toml, so another window has it; Ctrl K and the View menu switch it too; a minor file open in Important
 // stays in the tree, marked hidden; an example (read-only) does the same. Needs the built page and a Chrome, as
 // keys.test.ts. PB_SHOTS=<dir> keeps a screenshot of each mode, light and dark.
@@ -99,8 +99,25 @@ test("Important files by default, All by the toggle, kept for every window; Ctrl
       return got.join("\n");
     };
 
-    // Important: the user's own files; not the hub's settings, the Julia environment, the build, the view
+    // All is the default: every file, no chip, ⋯ not marked
     const one = await open();
+    assert.equal(await important(one), false, "All: no chip under the head");
+    assert.equal(await one.locator(".files-more-key[data-marked]").count(), 0, "and ⋯ carries no mark");
+    // each row waited for (the tree may draw them over more than one paint), not one snapshot
+    for (const r of ["Project.toml", ".malachite", "sim", "views"])
+      await one
+        .getByRole("treeitem", { name: new RegExp(`^${r.replace(".", "\\.")}`) })
+        .first()
+        .waitFor();
+    assert.match(await searched(one, "Project"), /Project\.toml/);
+    // sim/, of a build only, shows with it: one row, a folder holding one folder (compact folders)
+    await one.getByRole("treeitem", { name: /^sim\/build/ }).waitFor();
+    await shoot(one, "all");
+
+    // Important files only, from ⋯: the user's own files; not the hub's settings, the Julia environment, the build, the
+    // view. ⋯ is marked and the chip under the head says so; it is kept in settings.json (every Malachite window's)
+    await toggle(one).click();
+    await waitFor(() => shownIn() === "important");
     assert.equal(await important(one), true, "Important: the chip is under the head");
     assert.equal(await one.locator(".files-more-key[data-marked]").count(), 1, "and ⋯ is marked");
     await one.getByRole("treeitem", { name: /^tools/ }).waitFor();
@@ -110,19 +127,14 @@ test("Important files by default, All by the toggle, kept for every window; Ctrl
     assert.doesNotMatch(await searched(one, "Project"), /Project\.toml/, "Search follows the mode");
     await shoot(one, "important");
 
-    // All: every file, kept in settings.json (every Malachite window's)
-    await toggle(one).click();
-    // each row waited for (the tree may draw them over more than one paint), not one snapshot
-    for (const r of ["Project.toml", ".malachite", "sim", "views"])
-      await one
-        .getByRole("treeitem", { name: new RegExp(`^${r.replace(".", "\\.")}`) })
-        .first()
-        .waitFor();
-    assert.match(await searched(one, "Project"), /Project\.toml/);
+    // the chip's key clears the filter: All again
+    await one.locator(".files-chip").getByRole("button").click();
     await waitFor(() => shownIn() === "all");
-    // sim/, of a build only, shows with it: one row, a folder holding one folder (compact folders)
-    await one.getByRole("treeitem", { name: /^sim\/build/ }).waitFor();
-    await shoot(one, "all");
+    assert.equal(await important(one), false, "the chip is gone");
+    await one
+      .getByRole("treeitem", { name: /^Project\.toml/ })
+      .first()
+      .waitFor();
 
     // this window's next paint has All: the page reads the settings before it draws
     await one.reload();
