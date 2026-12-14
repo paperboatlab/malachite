@@ -9,7 +9,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { standInCli } from "./standIn.ts";
-import { skip, startApp, tempDir } from "./browser.ts";
+import { filesMore, skip, startApp, tempDir } from "./browser.ts";
 
 const write = (root: string, files: Record<string, string>) => {
   for (const [f, text] of Object.entries(files)) {
@@ -67,7 +67,9 @@ test("Important files by default, All by the toggle, kept for every window; Ctrl
       (await page.getByRole("tree", { name: "Hub" }).getByRole("treeitem").allInnerTexts()).map((t) =>
         t.split("\n")[0].trim(),
       );
-    const toggle = (page: Page) => page.getByRole("button", { name: /^Important files only/ }); // pressed: Important
+    // Important files only: a check in the head's ⋯, a mark on ⋯ and a chip under the head while it is on (Important)
+    const toggle = (page: Page) => ({ click: () => filesMore(page, "Important files only") });
+    const important = async (page: Page) => (await page.locator(".files-chip").count()) === 1;
     const shoot = async (page: Page, name: string) => {
       if (!shots) return;
       for (const scheme of ["light", "dark"] as const) {
@@ -99,7 +101,8 @@ test("Important files by default, All by the toggle, kept for every window; Ctrl
 
     // Important: the user's own files; not the hub's settings, the Julia environment, the build, the view
     const one = await open();
-    assert.equal(await toggle(one).getAttribute("aria-pressed"), "true");
+    assert.equal(await important(one), true, "Important: the chip is under the head");
+    assert.equal(await one.locator(".files-more-key[data-marked]").count(), 1, "and ⋯ is marked");
     await one.getByRole("treeitem", { name: /^tools/ }).waitFor();
     let shown = await rows(one);
     for (const r of ["Project.toml", ".malachite", "build", "views"])
@@ -155,7 +158,7 @@ test("Important files by default, All by the toggle, kept for every window; Ctrl
     // another window reads it from the file; there Ctrl K › Show important files switches back
     const two = await open();
     await two.getByRole("treeitem", { name: /^Project\.toml/ }).waitFor();
-    assert.equal(await toggle(two).getAttribute("aria-pressed"), "false");
+    assert.equal(await important(two), false, "All: no chip");
     await two.getByRole("treeitem", { name: /^Project\.toml/ }).click(); // open while shown
     await two.keyboard.press("Control+k");
     await two.keyboard.type("Show important files");
