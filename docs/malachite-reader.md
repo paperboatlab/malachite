@@ -8,29 +8,29 @@ From 0.4.0, Malachite reader shows a hub as a book: its notes in the order its c
 
 ## Opening it
 
-In a hub, **Ctrl K › Open in reader** opens the reader in a window of its own, at the note shown (or at the start of the contents when the note shown isn't one). It reads the hub live: a note changed in Malachite, or by anyone, shows in the reader as soon as it is saved, and the reader takes your theme from Settings › General.
+In a hub, **{menu}`Ctrl K > Open in reader`** opens the reader in a window of its own, at the note shown (or at the start of the contents when the note shown isn't one). It reads the hub live: a note changed in Malachite, or by anyone, shows in the reader as soon as it is saved, and the reader takes your theme from {menu}`Settings > General`.
 
 ## The contents
 
-The contents come from the hub's `toctree` blocks ([Notes](notes.md), A hub's contents: the toctree block): the start note (`index.md` unless Settings › Hub › Reader says another) is the root, each line of its `toctree` is a chapter, and a chapter that is a folder's `index.md` has the pages of its own `toctree` as sections, numbered as they are read (2, 2.1, 2.2). Each row is the note's title, never its file name. Previous and next, at the foot of each page, follow that order; the foot says where the page is ("page 9 of 17").
+The contents come from the hub's `toctree` blocks ([Notes](notes.md), A hub's contents: the toctree block): the start note (`index.md` unless {menu}`Settings > Hub > Reader` says another) is the root, each line of its `toctree` is a chapter, and a chapter that is a folder's `index.md` has the pages of its own `toctree` as sections, numbered as they are read (2, 2.1, 2.2). Each row is the note's title, never its file name. Previous and next, at the foot of each page, follow that order; the foot says where the page is ("page 9 of 17").
 
-The notes in no `toctree` are the **Other pages**: listed apart at the end of the contents, in muted ink, and found by search, but never in previous and next ("not in the contents" at their foot). Settings › Hub › Reader › Other pages set to Hidden leaves them out of the reader altogether ([Hubs](hubs.md), How Malachite reader shows the hub).
+The notes in no `toctree` are the **Other pages**: listed apart at the end of the contents, in muted ink, and found by search, but never in previous and next ("not in the contents" at their foot). {menu}`Settings > Hub > Reader > Other pages` set to Hidden leaves them out of the reader altogether ([Hubs](hubs.md), How Malachite reader shows the hub).
 
 ## The window
 
-- **The bar**: "Malachite reader" with Malachite's mark and the hub's name, or the hub's own title and icon when Settings › Hub › Reader sets them; then Search and the Contents key.
-- **Contents**, at the left: the chapters fold and unfold; the page being read is marked. Ctrl B shows and hides them.
+- **The bar**: "Malachite reader" with Malachite's mark and the hub's name, or the hub's own title and icon when {menu}`Settings > Hub > Reader` sets them; then Search and the Contents key.
+- **Contents**, at the left: the chapters fold and unfold; the page being read is marked. {kbd}`Ctrl B` shows and hides them.
 - **The page**, in the middle: its place in the contents above it (the chapters as links) and "read only"; a link to another page moves the reader there, Back goes back, and a link to a file that isn't a note opens it in a new tab.
 - **On this page**, at the right: the page's headings, the one being read in ink; a click scrolls to it.
-- **The margin**: from 0.5.1, the width of the page's column: **Zen** (a narrow, calm column), **Normal** (today's) or **Fill** (the column takes the pane). Settings › Hub › Reader › Margin sets it, and the hub keeps it in `.malachite/reader.toml` (`margin = "zen"`, `"normal"` or `"fill"`); a hub that names none, or anything else, reads as Normal. The text keeps 24 px beside it, and 8 px on a narrow page.
+- **The margin**: from 0.5.1, the width of the page's column: **Zen** (a narrow, calm column), **Normal** (today's) or **Fill** (the column takes the pane). {menu}`Settings > Hub > Reader > Margin` sets it, and the hub keeps it in `.malachite/reader.toml` (`margin = "zen"`, `"normal"` or `"fill"`); a hub that names none, or anything else, reads as Normal. The text keeps 24 px beside it, and 8 px on a narrow page.
 
-**Search** (Ctrl K, or the Search key) finds pages by their titles and headings, then by the words in them.
+**Search** ({kbd}`Ctrl K`, or the Search key) finds pages by their titles and headings, then by the words in them.
 
-**A narrow window**: On this page goes first; then the contents fold to a slim bar at the left, and a click on it, the Contents key or Ctrl B lays them over the page until you pick a page (or press Esc).
+**A narrow window**: On this page goes first; then the contents fold to a slim bar at the left, and a click on it, the Contents key or {kbd}`Ctrl B` lays them over the page until you pick a page (or press {kbd}`Esc`).
 
 ## Exporting the hub as a site
 
-In a hub, **Ctrl K › Export hub as a site…** writes the hub as a folder of pages that any static server shows, from any path. The first time, it asks for the folder (outside the hub); the next export of this hub on this computer goes to the same folder, replacing the last one. Its toast says how many pages it wrote and where, with **Open in browser** (Malachite shows the last export at `/site/`, read-only, as a static server would) and **Show folder**. In 0.5.0, Open in browser shows the pages as they read without script, with no reader drawn over them ([paperboat-ui#347](https://github.com/paperboatlab/paperboat-ui/issues/347)). `paperboat hub site <hub> <folder>` does the same without a window, for a release build or a docs site. The folder holds:
+In a hub, {menu}`Ctrl K > Export hub as a site…` writes the hub as a folder of pages that any static server shows, from any path. The first time, it asks for the folder (outside the hub); the next export of this hub on this computer goes to the same folder, replacing the last one. Its toast says how many pages it wrote and where, with **Open in browser** (Malachite shows the last export at `/site/`, read-only, as a static server would) and **Show folder**. In 0.5.0, Open in browser shows the pages as they read without script, with no reader drawn over them ([paperboat-ui#347](https://github.com/paperboatlab/paperboat-ui/issues/347)). `paperboat hub site <hub> <folder>` does the same without a window, for a release build or a docs site. The folder holds:
 
 ```text
 <folder>/
@@ -171,7 +171,7 @@ $ malachite hub site docs/ _site/next/ --unreleased --site /docs/versions.json -
 
 An address is relative to the export's folder, or whole. Each page of `reader/search.json` (schema `malachite-reader-search/1`) has its `page`, `title`, `headings` and `text`, its `url` (its file, relative to the export's folder) and, in a docs build, its `version`. A merged file has the same schema: the site merges the guides' files, adding each page's `guide` and making its `url` the page's on the site (relative to the merged file, or whole).
 
-On each page, `reader.js` reads the site's list and draws the guides and the version in the reader's own bar: the guide's mark and name open the guides, each with the version it links to (its newest release; from a next build its next, when it has one), and the version key after them opens this guide's versions, the one shown checked. Picking a version goes to the same page in it (its start page when it has no such page); picking a guide goes to its start page. The reader finds its own guide and version in the list by its folder's address; an export the list doesn't name shows its own version alone, and a next build's key to the released docs goes to the guide's own address, as without script. **Search** (Ctrl K) is one list: this guide's results first, then each other guide's from the site's merged search, under the guide's mark and version, in the list's order; the scopes All guides and This guide (Tab) choose. A result in another guide goes to its page (at the heading found), in the same window, or in a new tab from an element or a frame.
+On each page, `reader.js` reads the site's list and draws the guides and the version in the reader's own bar: the guide's mark and name open the guides, each with the version it links to (its newest release; from a next build its next, when it has one), and the version key after them opens this guide's versions, the one shown checked. Picking a version goes to the same page in it (its start page when it has no such page); picking a guide goes to its start page. The reader finds its own guide and version in the list by its folder's address; an export the list doesn't name shows its own version alone, and a next build's key to the released docs goes to the guide's own address, as without script. **Search** ({kbd}`Ctrl K`) is one list: this guide's results first, then each other guide's from the site's merged search, under the guide's mark and version, in the list's order; the scopes All guides and This guide ({kbd}`Tab`) choose. A result in another guide goes to its page (at the heading found), in the same window, or in a new tab from an element or a frame.
 
 The site's list of versions (`malachite-reader-versions/1`) names each guide and its versions, each at its address (relative to the file, or whole), next first, then the releases newest first, then older sites (a Sphinx build still listed):
 
@@ -190,24 +190,24 @@ The site's list of versions (`malachite-reader-versions/1`) names each guide and
 
 ## Exporting a note as HTML
 
-**Ctrl K › Export note as HTML…** saves the note shown as one HTML file with everything inside it: a report is a note exported this way. Its pictures, video, sound and quick diagrams are in the file, its plots and flows are drawn as pictures, a cell shows its code and its saved output, and the note reads in Malachite's type, its fonts in the file too. It has no script, and nothing it needs is beside it: it opens in any browser, offline, and a mail or a chat takes it as it is. A link to another note of the hub is its text only (the other note doesn't go with it); a link to the web stays a link. A file over 25 MB (a long video) is left out of the page.
+{menu}`Ctrl K > Export note as HTML…` saves the note shown as one HTML file with everything inside it: a report is a note exported this way. Its pictures, video, sound and quick diagrams are in the file, its plots and flows are drawn as pictures, a cell shows its code and its saved output, and the note reads in Malachite's type, its fonts in the file too. It has no script, and nothing it needs is beside it: it opens in any browser, offline, and a mail or a chat takes it as it is. A link to another note of the hub is its text only (the other note doesn't go with it); a link to the web stays a link. A file over 25 MB (a long video) is left out of the page.
 
 In a Paperboat window it asks where to save the page; in a browser it downloads it.
 
 ## On a website
 
-A hub exported as a site (Ctrl K › Export hub as a site) is a folder of pages that read without script, and its `reader.js` draws the reader over them: the contents, search, the narrow fit, and moving between pages without a reload. The hub's Margin (The window, above) is written into each page, so the exported pages have the same column without script as with it. To show the reader inside a page of your own website, load `reader.js` from the export's folder and put a `<malachite-reader>` element where it goes:
+A hub exported as a site ({menu}`Ctrl K > Export hub as a site`) is a folder of pages that read without script, and its `reader.js` draws the reader over them: the contents, search, the narrow fit, and moving between pages without a reload. The hub's Margin (The window, above) is written into each page, so the exported pages have the same column without script as with it. To show the reader inside a page of your own website, load `reader.js` from the export's folder and put a `<malachite-reader>` element where it goes:
 
 ```html
 <script type="module" src="/simplicial/guide/reader.js"></script>
 <malachite-reader src="/simplicial/guide/" page="stations/wiring" style="height:100vh"></malachite-reader>
 ```
 
-The element draws the whole reader, with the hub's bar, filling its box edge to edge; your page sets its size (640 px tall unless it says). It draws in a shadow root, so your page's styles don't reach into it and its styles don't leak out; only its fonts are declared on your page, as a shadow root can't declare them. Light or dark follows the system. A link to one of the hub's pages moves within the element; any other link opens in a new tab. Ctrl K (search) and Ctrl B (the contents) work while the focus is inside it, so two readers can sit on one page.
+The element draws the whole reader, with the hub's bar, filling its box edge to edge; your page sets its size (640 px tall unless it says). It draws in a shadow root, so your page's styles don't reach into it and its styles don't leak out; only its fonts are declared on your page, as a shadow root can't declare them. Light or dark follows the system. A link to one of the hub's pages moves within the element; any other link opens in a new tab. {kbd}`Ctrl K` (search) and {kbd}`Ctrl B` (the contents) work while the focus is inside it, so two readers can sit on one page.
 
 - **`src`**: The export's folder.
 - **`page`**: The page shown first: a note's path in the hub without `.md` (`stations/wiring`); the start note when absent.
-- **`title`, `icon`**: The bar's title and icon for this site, in place of the hub's (Settings › Hub › Reader). `icon` is a square picture's address, relative to your page.
+- **`title`, `icon`**: The bar's title and icon for this site, in place of the hub's ({menu}`Settings > Hub > Reader`). `icon` is a square picture's address, relative to your page.
 - **`chapter`**: Limits the contents to one chapter's folder (`chapter="stations"`): that folder's index note and its pages.
 - **`version`, `unreleased`, `site`, `search`**: From 0.5.0. The export's own, for this site (Versions and search across guides, above): the version shown, `unreleased` (no value) for the Unreleased banner, and the addresses of the site's list of versions and merged search, relative to your page.
 

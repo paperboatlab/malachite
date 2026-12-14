@@ -24,7 +24,7 @@ A hub you trust is yours: one made on this computer (`hub new` trusts it), or on
 
 ## Keys and commands in the window
 
-Malachite's own keys and the commands of its menus and of `Ctrl K`, as this version has them. From 0.4.0, Ctrl K also has **Open in reader**, **Export hub as a site…** and **Export note as HTML…** ([Malachite reader](malachite-reader.md)).
+Malachite's own keys and the commands of its menus and of {kbd}`Ctrl K`, as this version has them. From 0.4.0, {kbd}`Ctrl K` also has **Open in reader**, **Export hub as a site…** and **Export note as HTML…** ([Malachite reader](malachite-reader.md)).
 
 ```reference keys
 ```
