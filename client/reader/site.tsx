@@ -38,6 +38,10 @@ async function drawPage(up: string) {
   const here = pageOfUrl(location.href, root) ?? { page: null, hash: "" };
   const initial = here.page ? readPage(document, location.href, root, here.page) : null;
   document.documentElement.dataset.app = "malachite";
+  // the head's links (the hub's icon, reader.css) are written relative to this page. Moving between pages changes the
+  // address, and a link the browser reads again (the icon, after a move into a folder) would be read from the new
+  // page's folder, which has no such file (julix#286): each is held at the address it has here
+  for (const l of document.head.querySelectorAll<HTMLLinkElement>("link[href]")) l.setAttribute("href", l.href);
   const mount = document.createElement("div");
   mount.className = "mr-root mr-page";
   document.body.replaceChildren(mount);

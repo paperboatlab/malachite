@@ -86,12 +86,14 @@ function writeSite(dir: string) {
     put(
       `guide/${id}.html`,
       `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="malachite-reader" content="${up}">` +
-        `<title>${TITLES[id]} · Rig guide</title><link rel="stylesheet" href="${up}reader.css">` +
+        `<title>${TITLES[id]} · Rig guide</title><link rel="icon" href="${up}reader/icon.png">` +
+        `<link rel="stylesheet" href="${up}reader.css">` +
         `<script type="module" src="${up}reader.js"></script></head><body>` +
         `<article class="doc reader-doc" data-page="${id}">${withHeadingIds(note).html}</article></body></html>`,
     );
   }
   put("guide/stations/images/rig.png", PNG);
+  put("guide/reader/icon.png", PNG); // the hub's icon, as server/site.ts writes it
   put("guide/reader/contents.json", JSON.stringify(CONTENTS));
   put(
     "guide/reader/search.json",
@@ -323,6 +325,14 @@ test("an exported page: the reader over it, moving between pages without a reloa
   await doc.getByRole("heading", { name: "Stations", level: 1 }).waitFor();
   assert.equal(page.url(), `${url}guide/stations/index.html`);
   assert.equal(await doc.locator("img").getAttribute("src"), `${url}guide/stations/images/rig.png`);
+  // the head's links still name the export's files from a page in a folder (julix#286): moved there without a reload,
+  // a relative href would now read from stations/, and the browser asks for the icon again at guide/stations/reader/
+  assert.deepEqual(
+    await page.evaluate(() =>
+      [...document.head.querySelectorAll("link[href]")].map((l) => (l as HTMLLinkElement).href),
+    ),
+    [`${url}guide/reader/icon.png`, `${url}guide/reader.css`],
+  );
   await page.goBack();
   await doc.getByRole("heading", { name: "Getting started", level: 1 }).waitFor();
   assert.equal(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed), true, "no reload");
