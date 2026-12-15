@@ -325,3 +325,105 @@ test("views already in .malachite/views under a rule no line can change: they st
   assert.equal(await h.show(id, "views/fresh.toml"), VIEW("Fresh"));
   assert.deepEqual(status(top), ["?? views/fresh.toml"], "Git sees the new view, in the place it does not ignore");
 });
+
+// ── where Git can't answer (malachite review of #486): the user may still commit with another client, so only a clear
+// "not ignored" (exit 1), or no repository at all, moves the views; any other answer keeps them in views/ ──
+const GITIGNORE_AS_IT_WAS = EXAMPLES;
+/** A `git` that is not Git: `body` is its shell script; PATH finds it first. Returns what to restore. */
+function withGit(body: string | null, run: () => void) {
+  const was = process.env.PATH;
+  const bin = tmp();
+  if (body !== null) {
+    fs.writeFileSync(path.join(bin, "git"), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    process.env.PATH = `${bin}${path.delimiter}${was}`;
+  } else process.env.PATH = bin; // no git at all (node itself is run by its full path)
+  try {
+    run();
+  } finally {
+    process.env.PATH = was;
+  }
+}
+/** The hub stayed as 0.7.3 left it: the views in views/, its .gitignore untouched, a log line and no notice. */
+function stayed(root: string, hub: Hub) {
+  assert.equal(read(root, ".gitignore"), GITIGNORE_AS_IT_WAS, "the .gitignore is as it was");
+  assert.ok(has(root, "views/board.toml") && has(root, "views/list.toml"), "the views are where they were");
+  assert.ok(!has(root, ".malachite/views"), "none moved");
+  assert.ok(hub.events().some((e) => "action" in e && e.action === "views.kept"));
+  assert.deepEqual(hub.takeNotices(), []);
+}
+
+test("Git refuses the folder (exit 128: a .git that is not a repository, dubious ownership): the views stay in views/", () => {
+  const { root } = userHub({ ignore: EXAMPLES });
+  fs.rmSync(path.join(root, ".git"), { recursive: true });
+  fs.writeFileSync(path.join(root, ".git"), "gitdir: /nowhere/at/all\n"); // a .git file Git can't follow
+  assert.throws(() => ugit(root, "status"), { status: 128 });
+  stayed(root, new Hub(root));
+  const { root: r2 } = userHub({ ignore: EXAMPLES });
+  withGit('echo "fatal: detected dubious ownership in repository" >&2\nexit 128', () => stayed(r2, new Hub(r2)));
+});
+
+test("Git is missing, or is only the Mac's installer stub: the views stay in views/ in a repository", () => {
+  const { root } = userHub({ ignore: EXAMPLES });
+  withGit(null, () => stayed(root, new Hub(root)));
+  const { root: r2 } = userHub({ ignore: EXAMPLES });
+  // the stub: every command says no, with exit 1, which `check-ignore` also says for "not ignored"
+  withGit('echo "xcode-select: note: no developer tools were found" >&2\nexit 1', () => stayed(r2, new Hub(r2)));
+});
+
+test("a Git that times out (no answer): the views stay in views/", () => {
+  const { root } = userHub({ ignore: EXAMPLES });
+  withGit("kill -KILL $$", () => stayed(root, new Hub(root)));
+});
+
+test("a worktree or submodule (.git is a file) is a repository: Git answers, the line is added, the views move", () => {
+  const { top } = userHub({ ignore: EXAMPLES });
+  const wt = path.join(tmp(), "wt");
+  ugit(top, "worktree", "add", "-q", "-b", "side", wt);
+  assert.ok(fs.statSync(path.join(wt, ".git")).isFile());
+  new Hub(wt);
+  assert.equal(read(wt, ".gitignore"), `${EXAMPLES}${LINE}\n`);
+  assert.ok(has(wt, ".malachite/views/board.toml") && !has(wt, "views"));
+  // and a .git file above the hub, which Git can't follow, is a repository too: no answer, the views stay
+  const { top: t2 } = userHub({ ignore: EXAMPLES, sub: "deep/hub" });
+  const root2 = path.join(t2, "deep/hub");
+  fs.rmSync(path.join(t2, ".git"), { recursive: true });
+  fs.writeFileSync(path.join(t2, ".git"), "gitdir: /nowhere\n");
+  const hub2 = new Hub(root2);
+  assert.ok(has(root2, "views/board.toml") && !has(root2, ".malachite/views"), "a .git file above: unclear, kept");
+  assert.ok(hub2.events().some((e) => "action" in e && e.action === "views.kept"));
+});
+
+test("a .gitignore that can't be written: the hub opens, the file is as it was, the views stay in views/", {
+  skip: process.getuid?.() === 0,
+}, () => {
+  const { root } = userHub({ ignore: EXAMPLES });
+  fs.chmodSync(path.join(root, ".gitignore"), 0o444);
+  const hub = new Hub(root);
+  stayed(root, hub);
+  fs.chmodSync(path.join(root, ".gitignore"), 0o644);
+});
+
+test("a .gitignore that can't be read (Git says the hub's own file ignores the views): the hub opens, the views stay in views/", () => {
+  const { root } = userHub({ ignore: EXAMPLES });
+  fs.rmSync(path.join(root, ".gitignore"));
+  fs.mkdirSync(path.join(root, ".gitignore")); // reading it is EISDIR
+  const stub = [
+    'case "$*" in',
+    '  *"rev-parse --is-inside-work-tree"*) echo true; exit 0;;',
+    '  *"rev-parse --show-toplevel"*) pwd; exit 0;;',
+    '  *"check-ignore -v"*) printf ".gitignore:2:**/.malachite/*\\t.malachite/views/view.toml\\n"; exit 0;;',
+    '  *"check-ignore -q"*"-- .malachite") exit 1;;',
+    '  *"check-ignore -q"*) exit 0;;',
+    "esac",
+    "exit 1",
+  ].join("\n");
+  let hub: Hub | undefined;
+  withGit(stub, () => {
+    assert.doesNotThrow(() => {
+      hub = new Hub(root);
+    });
+  });
+  assert.ok(has(root, "views/board.toml") && !has(root, ".malachite/views"));
+  assert.ok(hub?.events().some((e) => "action" in e && e.action === "views.kept"));
+  assert.deepEqual(hub?.takeNotices(), []);
+});
