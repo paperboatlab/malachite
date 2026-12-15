@@ -48,13 +48,13 @@ test("Blocks: Enter in a to-do makes a to-do: unticked, with the words after the
     await page.keyboard.press("Enter");
     await saved(note("- [ ] milk\n- [x] bread\n- [ ] eg\n- [ ] gs\n"));
     // one Ctrl Z takes the Enter back, boxes and all
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await saved(note("- [ ] milk\n- [x] bread\n- [ ] eggs\n"));
     // Enter with the caret before the box: a new, empty to-do above; the line stays below it
     await page.keyboard.press("Home");
     await page.keyboard.press("Enter");
     await saved(note("- [ ] milk\n- [x] bread\n- [ ] \n- [ ] eggs\n"));
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await saved(note("- [ ] milk\n- [x] bread\n- [ ] eggs\n"));
     // Enter on a to-do that is only its box: the list ends, the box goes (a plain line), as an empty bullet's does
     await page.keyboard.press("End");

@@ -232,7 +232,7 @@ test("Blocks: a '/' pick is one step: one undo after each kind gives the line ba
       await page.keyboard.type(label);
       await page.keyboard.press("Enter");
       await saved(`Start.\n\n${want}`); // the space before the '/' went with it
-      await page.keyboard.press("Control+z");
+      await page.keyboard.press("ControlOrMeta+z");
       await saved("Start.\n\nx /\n");
     }
     assert.deepEqual(errors, []);
@@ -378,7 +378,7 @@ test("Blocks: out of an equation that ends (or starts) the note; read-only never
     // Ctrl A: the block first, then the note
     await open("all.md");
     await doc.locator("p", { hasText: "One two." }).click();
-    await page.keyboard.press("Control+a");
+    await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.type("X");
     await saved("all.md", "# T\n\nX\n\nThree.\n");
     assert.deepEqual(errors, []);
@@ -440,7 +440,7 @@ test("Blocks: a snippet's code is edited in place; a julia one has Run (Ctrl Ent
     const after = NOTE_C.replace("h = [0.42, 0.57]\n", "h = [0.42, 0.57]\nsum(h) / length(h)\n");
     assert.equal(await page.locator(".search.line").count(), 0, "a '/' in code is a slash, not the menu");
     // Ctrl Enter: saved first, then run, by the code's hash
-    await page.keyboard.press("Control+Enter");
+    await page.keyboard.press("ControlOrMeta+Enter");
     const end = Date.now() + 8000;
     while (!runs.length && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
     const crypto = await import("node:crypto");
@@ -631,7 +631,7 @@ test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the tool
       "pasted, a column more",
     );
     await page.getByText("Pasted 2 × 3").waitFor();
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await until((t) => !t.includes("ok"), "one undo takes the paste back");
     assert.deepEqual(errors, []);
   } finally {
@@ -724,7 +724,7 @@ test("Blocks: a diagram draws in place and Edit opens it there; '/' Diagram draw
     await doc.locator(".pm-embed .dg-fig img").nth(1).waitFor();
     // one undo takes the '/' pick back, the '/' as typed (as any kind's); the file stays
     await doc.locator("p", { hasText: "The steps." }).click();
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await saved(NOTE_D + "\n/\n");
     assert.ok(fs.existsSync(svg1));
     assert.deepEqual(errors, []);
@@ -771,7 +771,7 @@ test("Blocks: '/' Note or file embeds one with a picker under the block: a secti
         .locator("p")
         .first()
         .click({ position: { x: 4, y: 8 } });
-      await page.keyboard.press("Control+End");
+      await page.keyboard.press("ControlOrMeta+End");
       if (
         await doc
           .locator("p")
@@ -865,7 +865,7 @@ test("Blocks: '/' Note or file embeds one with a picker under the block: a secti
       .waitFor();
     await page.keyboard.press("Enter");
     await saved(NOTE_E + "\n![[Pump notes]]\n\n![[Valve log]]\n\n![[Valve log]]\n");
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await saved(now);
     // Esc with nothing picked: no block, the note as it was
     await slashEmbed();
@@ -1012,7 +1012,7 @@ test("Blocks: '/' Image picks a picture (the hub's, or from this computer) with 
         .locator("p")
         .first()
         .click({ position: { x: 4, y: 8 } });
-      await page.keyboard.press("Control+End");
+      await page.keyboard.press("ControlOrMeta+End");
       if (
         await doc
           .locator("p")
@@ -1238,9 +1238,9 @@ test("Blocks: '$' opens a formula popover at the caret, '[[' the link picker; af
     await page.keyboard.type("x");
     await saved("# Tank\n\nThe level is $x^2$ high at \\$5, see Valve log [[x\n");
     // a link clicked follows it
-    await page.keyboard.press("Control+z");
-    await page.keyboard.press("Control+z");
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await page.keyboard.type("[[");
     await picker.waitFor();
     await page.keyboard.type("pump notes");
@@ -1393,7 +1393,7 @@ test("Blocks: a block's kind glyph is its handle: its menu, a drag moves it, Esc
     await page.emulateMedia({ colorScheme: "light" });
     await menu.getByRole("menuitem", { name: /Move up/ }).click();
     await saved("# Tank\n\nSecond.\n\nFirst.\n\n$$\nx^2\n$$\n\n- a\n- b\n");
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await saved(NOTE_H);
     // Turn into: Heading 2, its words kept
     await hover("Second.");
@@ -1401,7 +1401,7 @@ test("Blocks: a block's kind glyph is its handle: its menu, a drag moves it, Esc
     await menu.getByRole("menuitem", { name: /Turn into/ }).hover(); // the kit opens a submenu on hover
     await page.locator(".menu-sub").getByText("Heading 2", { exact: true }).click();
     await saved(NOTE_H.replace("Second.", "## Second."));
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await saved(NOTE_H);
     // a drag: Second. under the equation, one undo step
     const from = await hover("Second."),
@@ -1415,7 +1415,7 @@ test("Blocks: a block's kind glyph is its handle: its menu, a drag moves it, Esc
     if (shots) await page.locator(".note").screenshot({ path: path.join(shots, "handle-drag.png") });
     await page.mouse.up();
     await saved("# Tank\n\nFirst.\n\n$$\nx^2\n$$\n\nSecond.\n\n- a\n- b\n");
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await saved(NOTE_H);
     // Esc selects the caret's block, Shift ↓ one more, Alt Shift ↓ moves them, Backspace deletes them
     await block("First.").click({ position: { x: 4, y: 8 } });
@@ -1427,14 +1427,14 @@ test("Blocks: a block's kind glyph is its handle: its menu, a drag moves it, Esc
     assert.equal(await doc.locator(".pm-bsel").count(), 2, "still selected after the move");
     await page.keyboard.press("Backspace");
     await saved("# Tank\n\n$$\nx^2\n$$\n\n- a\n- b\n");
-    await page.keyboard.press("Control+z");
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await saved(NOTE_H);
     // Ctrl D at the caret: the block again, under it
     await block("Second.").click({ position: { x: 4, y: 8 } });
-    await page.keyboard.press("Control+d");
+    await page.keyboard.press("ControlOrMeta+d");
     await saved(NOTE_H.replace("Second.\n\n", "Second.\n\nSecond.\n\n"));
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await saved(NOTE_H);
     // Shift click on a handle grows the selection to its block; a drag down the margin selects what it crosses
     await block("First.").click({ position: { x: 4, y: 8 } });
@@ -1493,7 +1493,7 @@ test("Blocks: the clipboard: a copy is Markdown (and HTML for other apps), selec
     await line.click({ position: { x: 4, y: 8 } });
     await page.keyboard.press("Home");
     await page.keyboard.press("Shift+End");
-    await page.keyboard.press("Control+c");
+    await page.keyboard.press("ControlOrMeta+c");
     let c = await clip();
     assert.equal(c.text, "The level follows $x^2$, see [[Pump notes|the pump]].");
     assert.match(c.html, /<a [^>]*data-lit="wiki"[^>]*>the pump<\/a>/, "other apps see the link's words");
@@ -1501,10 +1501,10 @@ test("Blocks: the clipboard: a copy is Markdown (and HTML for other apps), selec
     await end.click();
     await page.keyboard.press("End");
     await page.keyboard.type(" ");
-    await page.keyboard.press("Control+v");
+    await page.keyboard.press("ControlOrMeta+v");
     await saved(NOTE_C.replace("End.\n", "End. The level follows $x^2$, see [[Pump notes|the pump]].\n"));
-    await page.keyboard.press("Control+z");
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await saved(NOTE_C);
     // selected blocks (the table and the equation): copied whole, byte for byte; cut, then pasted back after End.
     await line.click({ position: { x: 4, y: 8 } });
@@ -1512,15 +1512,15 @@ test("Blocks: the clipboard: a copy is Markdown (and HTML for other apps), selec
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Shift+ArrowDown");
     assert.equal(await doc.locator(".pm-bsel").count(), 2);
-    await page.keyboard.press("Control+c");
+    await page.keyboard.press("ControlOrMeta+c");
     c = await clip();
     assert.equal(c.text, "| a |b|\n|-|-|\n| 1 | 2|\n\n$$\nq = k\\sqrt{h}\n$$");
-    await page.keyboard.press("Control+x");
+    await page.keyboard.press("ControlOrMeta+x");
     await saved("# Clip\n\nThe level follows $x^2$, see [[Pump notes|the pump]].\n\nEnd.\n");
     await end.click();
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
-    await page.keyboard.press("Control+v");
+    await page.keyboard.press("ControlOrMeta+v");
     await saved(
       "# Clip\n\nThe level follows $x^2$, see [[Pump notes|the pump]].\n\nEnd.\n\n| a |b|\n|-|-|\n| 1 | 2|\n\n$$\nq = k\\sqrt{h}\n$$\n",
     );
@@ -1529,7 +1529,7 @@ test("Blocks: the clipboard: a copy is Markdown (and HTML for other apps), selec
     await end.click();
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
-    await page.keyboard.press("Control+v");
+    await page.keyboard.press("ControlOrMeta+v");
     await saved(
       "# Clip\n\nThe level follows $x^2$, see [[Pump notes|the pump]].\n\nEnd.\n\n## From elsewhere\n\n- one\n- [[Valve log]]\n\n| a |b|\n|-|-|\n| 1 | 2|\n\n$$\nq = k\\sqrt{h}\n$$\n",
     );
@@ -1595,7 +1595,7 @@ test("Blocks: one history: typing, a property, a '/' pick, a move, a paste, a ta
     await page.evaluate(() => navigator.clipboard.writeText(" and [[Pump notes]]"));
     await doc.locator("h2", { hasText: "Two." }).click({ position: { x: 4, y: 8 } });
     await page.keyboard.press("End");
-    await page.keyboard.press("Control+v");
+    await page.keyboard.press("ControlOrMeta+v");
     await step(states.at(-1)!.replace("Two.", "Two. and [[Pump notes]]"));
     // a table cell
     await doc.locator(".pm-grid td", { hasText: "2" }).click();
@@ -1613,11 +1613,11 @@ test("Blocks: one history: typing, a property, a '/' pick, a move, a paste, a ta
     await step(states.at(-1)!.replace("$$\nx\n$$", () => "$$\nx^2\n$$")); // a function: "$$" in a replacement string is one "$"
     // undo, all the way back, one state at a time; then redo, all the way forward
     for (let i = states.length - 2; i >= 0; i--) {
-      await page.keyboard.press("Control+z");
+      await page.keyboard.press("ControlOrMeta+z");
       await saved(states[i]);
     }
     for (let i = 1; i < states.length; i++) {
-      await page.keyboard.press("Control+Shift+z");
+      await page.keyboard.press("ControlOrMeta+Shift+z");
       await saved(states[i]);
     }
     assert.deepEqual(errors, []);
@@ -1687,7 +1687,7 @@ test("Blocks: a paste from elsewhere can't forge our literals, and a javascript:
     await end.click();
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
-    await page.keyboard.press("Control+v");
+    await page.keyboard.press("ControlOrMeta+v");
     await wait(() => read().includes("mailto:a@b.org"));
     text = read();
     assert.ok(!text.includes("alert(5)") && text.includes("see this and [that](mailto:a@b.org)"), text);
@@ -1881,7 +1881,7 @@ test("Blocks: Ctrl Shift Enter in the note runs every cell; Edit › Undo and Re
     await words.waitFor();
     // Ctrl Shift Enter, the caret in the words: the note's cells run, as Note › Run all cells
     await words.click({ position: { x: 4, y: 8 } });
-    await page.keyboard.press("Control+Shift+Enter");
+    await page.keyboard.press("ControlOrMeta+Shift+Enter");
     const end = Date.now() + 5000;
     while (!asked.length && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
     assert.deepEqual(asked, ["notes/k.md"]);
@@ -1945,7 +1945,7 @@ test("Blocks: Ctrl F finds in the note (CodeMirror's panel's parts): next, case,
       .locator("p")
       .first()
       .click({ position: { x: 4, y: 8 } });
-    await page.keyboard.press("Control+f");
+    await page.keyboard.press("ControlOrMeta+f");
     const bar = page.getByRole("search", { name: "Find in the note" }),
       count = bar.locator(".pm-find-count");
     await bar.waitFor();
@@ -1978,10 +1978,10 @@ test("Blocks: Ctrl F finds in the note (CodeMirror's panel's parts): next, case,
     await page.keyboard.press("Escape");
     await bar.waitFor({ state: "detached" });
     assert.equal(await doc.locator(".pm-match").count(), 0, "the marks go with the bar");
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await saved(NOTE_F.replace("The tank fills", "The vessel fills"));
     // a regexp with a group
-    await page.keyboard.press("Control+f");
+    await page.keyboard.press("ControlOrMeta+f");
     await bar.getByRole("textbox", { name: "Find" }).fill("(\\d)");
     await bar.getByRole("checkbox", { name: "regexp" }).check();
     await count.getByText("2").waitFor();
@@ -2007,7 +2007,7 @@ test("Blocks: Ctrl F finds in the note (CodeMirror's panel's parts): next, case,
     await two.locator(".pm-doc h1").waitFor();
     assert.equal(await two.locator(".pm-doc").getAttribute("contenteditable"), "false");
     await two.locator(".crumb").click(); // outside the note
-    await two.keyboard.press("Control+f");
+    await two.keyboard.press("ControlOrMeta+f");
     const roBar = two.getByRole("search", { name: "Find in the note" });
     await roBar.waitFor();
     await two.keyboard.type("tank");
@@ -2173,7 +2173,7 @@ test("Blocks is the one view: old ?mode= links open it (edit, the source), Ctrl 
     assert.equal(await page.locator('.efoot [role="radio"]').count(), 0, "no view switch");
     // Ctrl K › Edit source: the Markdown, raw, as it is on disk; back to the note
     const command = async (name: string) => {
-      await page.keyboard.press("Control+k");
+      await page.keyboard.press("ControlOrMeta+k");
       await page.keyboard.type(name);
       await page.keyboard.press("Enter");
     };
@@ -2414,7 +2414,7 @@ test("Blocks: Ctrl Home and Ctrl End go to the note's start and end, the gap cur
     // from the heading, Ctrl End: under the last block (an embed), where typing makes a line after it
     await doc.locator(":scope > h1").click();
     await page.keyboard.press("Home");
-    await page.keyboard.press("Control+End");
+    await page.keyboard.press("ControlOrMeta+End");
     const g = await gapAt(page);
     assert.ok(
       g && /pm-embed/.test(g[0]) && g[1] === "",
@@ -2429,7 +2429,7 @@ test("Blocks: Ctrl Home and Ctrl End go to the note's start and end, the gap cur
     await page.waitForTimeout(500);
     await doc.getByText("Last line.").click();
     await page.keyboard.press("End");
-    await page.keyboard.press("Control+Home");
+    await page.keyboard.press("ControlOrMeta+Home");
     const h = await gapAt(page);
     assert.ok(
       h && h[0] === "" && /pm-embed/.test(h[1]),

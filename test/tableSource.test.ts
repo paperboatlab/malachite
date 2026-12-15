@@ -86,7 +86,7 @@ test("a table in its source: the toolbar, Tab and Enter keep it an aligned GFM t
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     const command = async (p: Page, name: string) => {
-      await p.keyboard.press("Control+k");
+      await p.keyboard.press("ControlOrMeta+k");
       await p.keyboard.type(name);
       await p.keyboard.press("Enter");
     };

@@ -66,8 +66,8 @@ test("Blocks: Backspace, Delete and typing at a to-do's box never leave a ghost 
     await saved(NOTE.replace("  - [ ] nested", "- [ ] Xnested"));
     assert.equal(await ghosts(), 0);
     await shoot(page, "todo-backspace-nested");
-    await page.keyboard.press("Control+z");
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await saved(NOTE);
 
     // typed before a box (Home on its line): the words go after the box, never `- Y[ ] beta`
@@ -89,8 +89,8 @@ test("Blocks: Backspace, Delete and typing at a to-do's box never leave a ghost 
     assert.equal(await ghosts(), 0, "no box in a paragraph");
     assert.doesNotMatch(after, /^\[[ x]\]/m, "no line of the file opens with a box outside a list");
     await shoot(page, "todo-delete-above");
-    await page.keyboard.press("Control+z");
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await saved(NOTE);
     assert.equal(await boxes(), 4);
 

@@ -83,11 +83,11 @@ test("undo in Files: rename and move, Move to trash with no question, Ctrl Z and
     await toast("Moved b.md to the trash");
     // the focus stays in the tree, on the row in its place: Ctrl Z at once
     await waitFor(() => page.evaluate(() => !!document.activeElement?.closest(".files-tree")));
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await waitFor(() => there("b.md"));
     await toast("Restored b.md");
     await row("a.md").focus();
-    await page.keyboard.press("Control+Shift+z");
+    await page.keyboard.press("ControlOrMeta+Shift+z");
     await waitFor(() => !there("b.md"));
 
     // a rename the disk no longer allows to undo: something else took the old name; it says why, nothing changes
@@ -98,7 +98,7 @@ test("undo in Files: rename and move, Move to trash with no question, Ctrl Z and
     await waitFor(() => there("c.md") && !there("a.md"));
     fs.writeFileSync(path.join(hub, "a.md"), "# Another\n");
     await row("c.md").focus();
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await toast("Couldn't undo the rename");
     await toast("a.md is there now · nothing changed");
     assert.ok(there("c.md") && fs.readFileSync(path.join(hub, "a.md"), "utf8") === "# Another\n", "nothing changed");

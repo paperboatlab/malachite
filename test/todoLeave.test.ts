@@ -47,8 +47,8 @@ test("Blocks: a to-do taken out of its list loses its box: Backspace, Shift Tab 
     assert.equal(await doc.locator(":scope > p input.pm-check").count(), 0, "no checkbox outside a list item");
     await page.keyboard.type("Then ");
     await saved(lifted.replace("mop", "Then mop"));
-    await page.keyboard.press("Control+z");
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await saved(NOTE_L);
     await boxes(3, "one Ctrl Z or two bring the box back");
     // Shift Tab on a top-level to-do: out of the list, as text
@@ -57,7 +57,7 @@ test("Blocks: a to-do taken out of its list loses its box: Backspace, Shift Tab 
     await page.keyboard.press("Shift+Tab");
     await saved(lifted);
     await boxes(2, "no ghost box");
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await saved(NOTE_L);
     // a to-do that is only its box: Backspace before it leaves an empty line, not a lone checkbox
     await page.keyboard.press("End");
@@ -70,9 +70,9 @@ test("Blocks: a to-do taken out of its list loses its box: Backspace, Shift Tab 
     await page.keyboard.press("Backspace");
     await saved("# Chores\n\n- [ ] sweep\n\n\n- [x] dishes\n\nNotes below.\n".replace("\n\n\n", "\n\n"));
     await boxes(2, "no lone checkbox in a paragraph");
-    await page.keyboard.press("Control+z");
-    await page.keyboard.press("Control+z");
-    await page.keyboard.press("Control+z");
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.press("ControlOrMeta+z");
     await saved(NOTE_L);
     // a nested to-do lifted with Shift Tab goes into its parent's list: it is still an item, so still a to-do
     await mop().click();
@@ -92,7 +92,7 @@ test("Blocks: a to-do taken out of its list loses its box: Backspace, Shift Tab 
     await page.keyboard.press("Enter");
     await saved("# Chores\n\n- [ ] sweep\n\n# mop the floor\n\n- [x] dishes\n\nNotes below.\n");
     await boxes(2, "the heading holds no box");
-    await page.keyboard.press("Control+z"); // the line as typed, with its '/'
+    await page.keyboard.press("ControlOrMeta+z"); // the line as typed, with its '/'
     await saved(NOTE_L.replace("mop the floor", "mop the floor /"));
     await boxes(3, "the box is back");
     await page.keyboard.press("Backspace");

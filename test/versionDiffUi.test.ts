@@ -212,11 +212,11 @@ test("Restore shows what a version would bring back (Unified, Split), the hub's 
     await page.locator(".pm-doc p", { hasText: "three" }).click();
     await page.keyboard.press("End");
     await page.keyboard.type(" saved");
-    await page.keyboard.press("Control+s");
+    await page.keyboard.press("ControlOrMeta+s");
     await waitForFile(path.join(hub, "a.md"), A("three saved"));
     await versionsAre(before + 1); // Ctrl S: a version at once, not after the idle time
     await page.keyboard.type(" and commanded");
-    await page.keyboard.press("Control+k"); // the Save command, from Ctrl K
+    await page.keyboard.press("ControlOrMeta+k"); // the Save command, from Ctrl K
     await page.keyboard.type("Save");
     await page.keyboard.press("Enter");
     await waitForFile(path.join(hub, "a.md"), A("three saved and commanded"));

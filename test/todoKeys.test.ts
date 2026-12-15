@@ -21,6 +21,7 @@ const at = (text: string, words: string, where: "end" | "start" = "end") => {
   return EditorState.create({ doc, plugins: plugins(), selection: TextSelection.create(doc, pos) });
 };
 
+const mac = process.platform === "darwin"; // ProseMirror's Mod is Cmd there, as in the app
 /** Presses `keys` and returns the state: a key name (Enter, Mod-z), or one character, typed. As in a browser, a key no
  *  command takes (Delete in the middle of words) is the browser's own, which this leaves out. */
 const press = (state: EditorState, ...keys: string[]) => {
@@ -50,8 +51,8 @@ const press = (state: EditorState, ...keys: string[]) => {
         type: "keydown",
         key: name,
         keyCode: 0,
-        ctrlKey: mod,
-        metaKey: false,
+        ctrlKey: mod && !mac,
+        metaKey: mod && mac,
         altKey: false,
         shiftKey: false,
       };
