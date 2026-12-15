@@ -135,7 +135,17 @@ test("rename and delete a view: the menu, the file, the trash, Undo, a second wi
     await page.getByRole("button", { name: "Graph", exact: true }).first().click();
     await page.locator(".gname", { hasText: "Harbour sprint" }).waitFor();
     await page.getByRole("button", { name: "Views", exact: true }).first().click();
-    // Undo, from the toast: the old name and file are back
+    // a change made to the view after the rename (its grouping, then a filter)...
+    await page.getByRole("button", { name: /^group by status/ }).click();
+    await page
+      .getByRole("menu", { name: "Group by" })
+      .locator('[role^="menuitem"]', { hasText: /^kind$/ })
+      .click();
+    await waitFor(
+      () => /group = "kind"/.test(fs.readFileSync(path.join(hub, ".malachite/views/harbour-sprint.toml"), "utf8")),
+      "the grouping, written",
+    );
+    // Undo, from the toast: the old name and file are back, and the change after the rename is kept
     await page
       .getByRole("status")
       .filter({ hasText: "Renamed the view Work board to Harbour sprint" })
@@ -147,6 +157,10 @@ test("rename and delete a view: the menu, the file, the trash, Undo, a second wi
     );
     await title(page).filter({ hasText: "Work board" }).waitFor();
     await title(other).filter({ hasText: "Work board" }).waitFor();
+    const undone = fs.readFileSync(path.join(hub, ".malachite/views/work.toml"), "utf8");
+    assert.match(undone, /name = "Work board"/);
+    assert.match(undone, /group = "kind"/, "the grouping set after the rename is still there after its undo");
+    assert.match(undone, /kind = "task"/, "and the filter");
 
     // Delete: no question; it goes to the hub's trash, and another view is shown (here and in the other window)
     await actions(page, "Work board").click();
@@ -219,7 +233,7 @@ test("rename and delete a view: the menu, the file, the trash, Undo, a second wi
     // and the views' own routes take views only
     assert.equal((await post("view/trash", { path: ".malachite/hub.toml" })).status, 400);
     assert.equal(
-      (await post("view/rename", { from: ".malachite/views/ideas.toml", to: ".malachite/hub.toml", text: "x" })).status,
+      (await post("view/rename", { from: ".malachite/views/ideas.toml", to: ".malachite/hub.toml", name: "x" })).status,
       400,
     );
     assert.match(fs.readFileSync(path.join(hub, ".malachite/hub.toml"), "utf8"), /h_viewsmenu/);
@@ -251,7 +265,7 @@ test("an example (read-only) offers neither Rename nor Delete", { skip, timeout:
     // and the server refuses them anyway
     for (const [route, body] of [
       ["view/trash", { path: "views/board.toml" }],
-      ["view/rename", { from: "views/board.toml", to: ".malachite/views/x.toml", text: "x" }],
+      ["view/rename", { from: "views/board.toml", to: ".malachite/views/x.toml", name: "x" }],
     ] as const) {
       const r = await fetch(`${url}api/${route}`, {
         method: "POST",

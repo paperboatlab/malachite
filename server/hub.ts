@@ -279,6 +279,19 @@ function sameBytes(a: string, b: string): boolean {
   }
 }
 
+/** A view file's text with its `name` set, and nothing else changed (its other keys, filter and comments as they are):
+ *  the first `name =` line before any table, else a line at the top. */
+export function withName(text: string, name: string): string {
+  const line = `name = ${JSON.stringify(name)}`;
+  const lines = text.split("\n");
+  const table = lines.findIndex((l) => /^\s*\[/.test(l));
+  const top = table < 0 ? lines.length : table;
+  const at = lines.slice(0, top).findIndex((l) => /^\s*name\s*=/.test(l));
+  if (at >= 0) lines[at] = line;
+  else lines.unshift(line);
+  return lines.join("\n");
+}
+
 /** A copy of a hub made a hub of its own (an example's Copy): a new id, so it isn't a second root
  *  of the original's (hubs.toml keeps one root per id, and the history's Git folder is by id), and none of what
  *  the original's machines left in `.malachite/` (the log, the history bundles, outputs, trash, serving.pid). */
@@ -520,16 +533,19 @@ export class Hub {
     return { id: r.id, path: r.path };
   }
 
-  /** A view's rename: its file `from` (either place) becomes `to`, in `.malachite/views/`, holding `text` (the view
-   *  with its new name). Never over a file: one at `to` is 409 and nothing changes; the new file is whole before the
-   *  old one goes, so a view is never lost between them. `to` the same as `from` only writes `text`. */
-  renameView(from: string, to: string, text: string) {
+  /** A view's rename: its file `from` (either place) becomes `to`, in `.malachite/views/`, with `name` for its name and
+   *  everything else as the file holds it now (an undo of a rename keeps what was changed after it). Never over a
+   *  file: one at `to` is 409 and nothing changes; the new file is whole before the old one goes, so a view is never
+   *  lost between them. `to` the same as `from` only changes the name. */
+  renameView(from: string, to: string, name: string) {
     this.writable();
     const a = this.viewAbs(from);
     if (!to.startsWith(`${VIEWS}/`)) throw new HubError(say("malachite.msg.bad-path"), 400);
     const b = this.viewAbs(to);
     if (!fs.lstatSync(a, { throwIfNoEntry: false })?.isFile())
       throw new HubError(say("malachite.msg.file-gone", { error: `${from} isn't there now` }), 404);
+    if (typeof name !== "string" || !name.trim()) throw new HubError(say("malachite.msg.bad-path"), 400);
+    const text = withName(fs.readFileSync(a, "utf8"), name.trim());
     if (from === to) return this.writeView(from, text);
     const taken = () => new HubError(say("malachite.msg.file-in-the-way", { error: `${to} is there now` }), 409);
     if (fs.existsSync(b)) throw taken();

@@ -331,7 +331,7 @@ export const fileRoutes: Routes<HubCtx> = {
     return r;
   },
   "POST /api/view/rename": async ({ body, hub, emit }) => {
-    hub.renameView(String(body.from), String(body.to), String(body.text ?? ""));
+    hub.renameView(String(body.from), String(body.to), String(body.name ?? ""));
     emit({ type: "views", renamed: { from: String(body.from), to: String(body.to) } });
     return { path: String(body.to) };
   },

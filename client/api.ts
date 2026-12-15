@@ -234,9 +234,9 @@ export const api = {
   saveView: (p: string, text: string) => call<Record<string, never>>("PUT", `/api/view?path=${q(p)}`, { text }),
   /** A view's delete: to the hub's trash (Restore in Trash, or the toast's Undo, brings it back). */
   trashView: (path: string) => call<{ id: string; path: string }>("POST", "/api/view/trash", { path }),
-  /** A view's rename: its file `from` becomes `to` (never over a file), holding `text`. */
-  renameView: (from: string, to: string, text: string) =>
-    call<{ path: string }>("POST", "/api/view/rename", { from, to, text }),
+  /** A view's rename: its file `from` becomes `to` (never over a file), named `name`; the rest of it as the file holds it. */
+  renameView: (from: string, to: string, name: string) =>
+    call<{ path: string }>("POST", "/api/view/rename", { from, to, name }),
   /** Writes the file; `mtime` is the one it has now (its watcher event says the same). */
   save: (p: string, text: string) => call<{ mtime?: number }>("PUT", `/api/note?path=${q(p)}`, { text }),
   /** A file a link names, not written yet, from its starter (shared/starters.ts). */

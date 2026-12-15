@@ -7,7 +7,7 @@ import type { FileStep } from "@paperboatlab/ui/files";
 import { api } from "./api.ts";
 import { toast } from "./help.ts";
 import { useViews } from "./state/context.tsx";
-import { type View, viewPath, viewToml } from "./viewFiles.ts";
+import { type View, viewPath } from "./viewFiles.ts";
 
 /** The place a renamed view goes back to (an undo): where it was, in `.malachite/views/` (a view that was still in
  *  `views/` goes back to its name there). */
@@ -31,25 +31,25 @@ export function useViewActions(o: {
     if (!from || !name || name === view.name) return;
     if (nameTaken(views, name, from)) return show(toast("malachite.msg.view-name-taken", { name }));
     const to = viewPath(name, (p) => p !== from && files.includes(p));
-    const text = viewToml({ ...view, name, path: to });
-    // the view as it is read now, for an undo to write back under its old name
-    const was = viewToml(view);
+    const old = view.name;
     const back = backTo(from);
     let at = to;
-    api.renameView(from, to, text).then(() => {
+    // the server changes the name and the file and nothing else the view holds then, so an undo or a redo keeps what
+    // was changed after the rename (a filter, the grouping)
+    api.renameView(from, to, name).then(() => {
       renamed(from, to, name);
       step({
         kind: "custom",
-        label: `rename of view ${view.name}`,
-        done: `Renamed the view ${view.name} to ${name}`,
-        undone: `Renamed the view back to ${view.name}`,
+        label: `rename of view ${old}`,
+        done: `Renamed the view ${old} to ${name}`,
+        undone: `Renamed the view back to ${old}`,
         undo: () =>
-          api.renameView(at, back, was).then(() => {
-            renamed(at, back, view.name);
+          api.renameView(at, back, old).then(() => {
+            renamed(at, back, old);
             at = back;
           }),
         redo: () =>
-          api.renameView(at, to, text).then(() => {
+          api.renameView(at, to, name).then(() => {
             renamed(at, to, name);
             at = to;
           }),
