@@ -267,6 +267,18 @@ export const OLD_VIEWS = "views";
 export const isViewPath = (rel: string) => /^(\.malachite\/)?views\/[^/]+\.toml$/.test(rel);
 const VIEW_MAX = 1 << 20; // a view file is a few lines: a bigger one is not read
 
+/** Whether two files hold the same bytes (a view file is small: never read past VIEW_MAX). */
+function sameBytes(a: string, b: string): boolean {
+  try {
+    const sa = fs.statSync(a),
+      sb = fs.statSync(b);
+    if (!sa.isFile() || !sb.isFile() || sa.size !== sb.size || sa.size > VIEW_MAX) return false;
+    return fs.readFileSync(a).equals(fs.readFileSync(b));
+  } catch {
+    return false;
+  }
+}
+
 /** A copy of a hub made a hub of its own (an example's Copy): a new id, so it isn't a second root
  *  of the original's (hubs.toml keeps one root per id, and the history's Git folder is by id), and none of what
  *  the original's machines left in `.malachite/` (the log, the history bundles, outputs, trash, serving.pid). */
@@ -274,7 +286,8 @@ export function detach(root: string) {
   const dir = path.join(root, ".malachite"),
     file = configFile(root);
   for (const f of fs.readdirSync(dir))
-    if (!OWN_FILES.includes(f) && f !== "views") fs.rmSync(path.join(dir, f), { recursive: true, force: true }); // the views are the hub's own
+    if (!OWN_FILES.includes(f) && f !== "views" && f !== "icons.toml")
+      fs.rmSync(path.join(dir, f), { recursive: true, force: true }); // the views and the folder icons are the hub's own
   fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/^id\s*=.*$/m, `id = "${newId("h")}"`));
 }
 
@@ -389,8 +402,9 @@ export class Hub {
   }
 
   /** The view files in `views/` move to `.malachite/views/` (malachite#477), when the hub opens for writing. Nothing is
-   *  overwritten or lost: a file is linked into place (which fails where the name is taken) and only then taken from
-   *  the old folder, so a name the new place has keeps both files (and both views are listed); what is not a view
+   *  overwritten or lost: a file is linked into place (which fails where the name is taken; any other failure but a
+   *  file that is gone is copied, never over a file) and only then taken from the old folder. A name the new place has
+   *  with the same bytes is the same file: the old one is removed. With other bytes both files are kept (and both views are listed); what is not a view
    *  (`views/notes.txt`, a folder) stays, and the old folder goes only when nothing is left in it. Returns the paths
    *  moved. A move that can't be made (a disk that is full or refuses) leaves the file where it is. */
   moveViews(): string[] {
@@ -416,14 +430,30 @@ export class Hub {
         try {
           fs.linkSync(from, dest); // never over a file that is there
         } catch (e) {
-          if ((e as NodeJS.ErrnoException).code !== "EPERM" && (e as NodeJS.ErrnoException).code !== "ENOTSUP") throw e; // EEXIST: both stay; a disk with no links: copied (never over)
-          fs.copyFileSync(from, dest, fs.constants.COPYFILE_EXCL);
+          const code = (e as NodeJS.ErrnoException).code;
+          if (code === "EEXIST" || code === "ENOENT") throw e; // the name is taken (see below), or the file is gone
+          // a disk that has no links (a mounted or cloud one answers EPERM, ENOTSUP, ENOSYS, EXDEV, EACCES…): copied, never over
+          try {
+            fs.copyFileSync(from, dest, fs.constants.COPYFILE_EXCL);
+          } catch (c) {
+            if ((c as NodeJS.ErrnoException).code !== "EEXIST") fs.rmSync(dest, { force: true }); // a half copy is no view
+            throw c;
+          }
         }
         fs.unlinkSync(from);
         moved.push(`${OLD_VIEWS}/${name}`);
       } catch (e) {
         const code = (e as NodeJS.ErrnoException).code;
-        if (code !== "EEXIST" && code !== "ENOENT") console.error(`malachite: views: ${name}: ${(e as Error).message}`);
+        if (code === "EEXIST" && sameBytes(from, dest)) {
+          // the same file in both places (a restore of an older version brings it back): nothing is lost by removing the old
+          try {
+            fs.unlinkSync(from);
+            moved.push(`${OLD_VIEWS}/${name}`);
+          } catch {
+            /* gone, or refused: it stays */
+          }
+        } else if (code !== "EEXIST" && code !== "ENOENT")
+          console.error(`malachite: views: ${name}: ${(e as Error).message}`);
       }
     }
     try {

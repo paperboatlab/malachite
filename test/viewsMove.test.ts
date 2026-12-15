@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { Hub, detach, isViewPath } from "../server/hub.ts";
 import { History } from "../server/history.ts";
 import { makeFiles } from "../server/make.ts";
@@ -85,7 +85,7 @@ test("a view moves to .malachite/views/ when the hub opens, and views/ goes with
   );
 });
 
-test("a name in both places: neither is overwritten, both are kept and both views are listed", () => {
+test("a name in both places: files that differ are both kept and both views are listed", () => {
   const dir = hubWith({
     "views/board.toml": VIEW("Old board"),
     "views/list.toml": VIEW("List"),
@@ -104,6 +104,71 @@ test("a name in both places: neither is overwritten, both are kept and both view
   new Hub(dir);
   assert.equal(read(dir, "views/board.toml"), VIEW("Old board"));
   assert.equal(read(dir, ".malachite/views/board.toml"), VIEW("New board"));
+});
+
+test("a name in both places with the same bytes: the old file is removed, nothing is lost", () => {
+  const dir = hubWith({
+    "views/same.toml": VIEW("Same"),
+    "views/board.toml": VIEW("Board old"),
+    "views/notes.txt": "not a view\n",
+    ".malachite/views/same.toml": VIEW("Same"),
+    ".malachite/views/board.toml": VIEW("Board new"),
+  });
+  const hub = new Hub(dir);
+  assert.ok(!has(dir, "views/same.toml"), "the same file in both places is one");
+  assert.equal(read(dir, ".malachite/views/same.toml"), VIEW("Same"));
+  assert.equal(read(dir, "views/board.toml"), VIEW("Board old"), "a file that differs stays");
+  assert.ok(has(dir, "views/notes.txt"));
+  assert.deepEqual(
+    hub.views().map((v) => v.path),
+    [".malachite/views/board.toml", ".malachite/views/same.toml", "views/board.toml"],
+  );
+  // the same file linked in an interrupted move (both names, one file): the old name goes, the file stays
+  const two = hubWith({ "views/a.toml": VIEW("A") });
+  fs.mkdirSync(path.join(two, ".malachite", "views"));
+  fs.linkSync(path.join(two, "views", "a.toml"), path.join(two, ".malachite", "views", "a.toml"));
+  new Hub(two);
+  assert.ok(!has(two, "views"));
+  assert.equal(read(two, ".malachite/views/a.toml"), VIEW("A"));
+});
+
+test("a disk that can't link (any error but a name taken or a file gone): copied, never over a file", () => {
+  for (const code of ["EPERM", "ENOTSUP", "ENOSYS", "EXDEV", "EACCES", "EIO"]) {
+    const dir = hubWith({
+      "views/a.toml": VIEW("A"),
+      "views/b.toml": VIEW("B"),
+      ".malachite/views/b.toml": VIEW("B kept"),
+    });
+    const link = mock.method(fs, "linkSync", () => {
+      throw Object.assign(new Error(`${code}: link`), { code });
+    });
+    try {
+      const hub = new Hub(dir);
+      assert.ok(link.mock.callCount() >= 2, code);
+      assert.equal(read(dir, ".malachite/views/a.toml"), VIEW("A"), `${code}: copied`);
+      assert.ok(!has(dir, "views/a.toml"), `${code}: and the old taken away`);
+      assert.equal(read(dir, ".malachite/views/b.toml"), VIEW("B kept"), `${code}: never over a file`);
+      assert.equal(read(dir, "views/b.toml"), VIEW("B"), `${code}: both kept where they differ`);
+      assert.deepEqual(
+        hub.views().map((v) => v.path),
+        [".malachite/views/a.toml", ".malachite/views/b.toml", "views/b.toml"],
+      );
+    } finally {
+      link.mock.restore();
+    }
+  }
+  // a file gone before the link is no view to move; nothing is made of it
+  const dir = hubWith({ "views/a.toml": VIEW("A") });
+  const link = mock.method(fs, "linkSync", () => {
+    throw Object.assign(new Error("ENOENT: link"), { code: "ENOENT" });
+  });
+  try {
+    new Hub(dir);
+    assert.ok(!has(dir, ".malachite/views/a.toml"), "ENOENT is not copied");
+    assert.equal(read(dir, "views/a.toml"), VIEW("A"));
+  } finally {
+    link.mock.restore();
+  }
 });
 
 test("what is not a view stays: another file, a folder, a link; views/ stays while it holds any", () => {
@@ -244,7 +309,7 @@ test("views are versions: a change is one, and Restore of the hub brings a view 
   );
 });
 
-test("a version from before the move: Restore brings back views/, which moves, never over a view of the same name", () => {
+test("a version from before the move: Restore brings back views/, which moves, never over a view that differs", () => {
   const dir = hubWith({ "a.md": "# A\n" });
   // the hub's history as an older Malachite made it: the views in views/
   const asOlder = new Hub(dir),
@@ -260,7 +325,8 @@ test("a version from before the move: Restore brings back views/, which moves, n
   assert.ok(!has(dir, "views"));
   hub.writeView(".malachite/views/board.toml", VIEW("Board new"));
   assert.ok(h2.save("After the move"));
-  // back to the old version: views/ comes back, and moves again; board.toml's name is taken, so both are kept
+  // back to the old version: views/ comes back, and moves again; board.toml's name is taken by a view that differs,
+  // so both are kept; list.toml is the same file as the one moved before, so it is one
   h2.restore(oldVersion);
   assert.equal(read(dir, ".malachite/views/list.toml"), VIEW("List old"));
   assert.equal(
@@ -269,11 +335,13 @@ test("a version from before the move: Restore brings back views/, which moves, n
     "the view that is there is not overwritten",
   );
   assert.equal(read(dir, "views/board.toml"), VIEW("Board old"), "and the old one is kept beside it");
-  // list.toml came back as well, as the same text as the one moved before: a name in both places, so both are kept
-  assert.equal(read(dir, "views/list.toml"), VIEW("List old"));
+  assert.ok(
+    !has(dir, "views/list.toml"),
+    "list.toml came back as the same file: the old one is removed, not listed twice",
+  );
   assert.deepEqual(
     hub.views().map((v) => v.path),
-    [".malachite/views/board.toml", ".malachite/views/list.toml", "views/board.toml", "views/list.toml"],
+    [".malachite/views/board.toml", ".malachite/views/list.toml", "views/board.toml"],
   );
 });
 
@@ -318,6 +386,7 @@ test("detach (an example's copy) keeps the views, and what Malachite's machines 
     ".malachite/out/x.json": "{}",
     ".malachite/history/m.bundle": "b",
     ".malachite/reader.toml": 'title = "t"\n',
+    ".malachite/icons.toml": '"Literature" = "📚"\n',
     "example.toml": 'app = "malachite"\nname = "Lab"\n',
     "views/legacy.toml": VIEW("Legacy"), // an example as it ships: its views in views/
   });
@@ -326,6 +395,7 @@ test("detach (an example's copy) keeps the views, and what Malachite's machines 
   assert.equal(read(dir, ".malachite/views/other.toml"), VIEW("Other"));
   assert.ok(!has(dir, ".malachite/out") && !has(dir, ".malachite/history"));
   assert.ok(has(dir, ".malachite/reader.toml"));
+  assert.equal(read(dir, ".malachite/icons.toml"), '"Literature" = "📚"\n', "the folder icons are the copy's own");
   assert.equal(read(dir, "views/legacy.toml"), VIEW("Legacy"), "the copy has the example's views as they were");
   // opened for writing, as a hub of its own: they move, all three are listed
   const hub = new Hub(dir);
