@@ -11,7 +11,7 @@ import { starter } from "../shared/starters.ts";
 import { packagesIn, withPackage, withoutPackage } from "./hubToml.ts";
 import { FolderTrash, TrashError, stampOf, type Stamp } from "@paperboatlab/ui/trash-server";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
-import type { Entry, Trashed } from "../shared/types.ts";
+import type { Entry, Trashed, ViewFile } from "../shared/types.ts";
 
 export type { Entry, Trashed };
 
@@ -258,6 +258,15 @@ export function peek(root: string): (Partial<HubConfig> & { schema: number }) | 
  *  All files shows them. hub.toml (its id and settings) and reader.toml (how Malachite reader shows it). */
 export const OWN_FILES = ["hub.toml", "reader.toml"];
 
+/** A hub's views, the files of its Views page: `.malachite/views/<name>.toml` (malachite#477: any setting with an
+ *  entry in the GUI is a dot file). Before that they were `views/<name>.toml`, among the user's own files; a hub
+ *  that can't be written (an example) still has them there, and so has one whose name the new place took. */
+export const VIEWS = ".malachite/views";
+export const OLD_VIEWS = "views";
+/** Whether a hub-relative path is a view file, in either place. */
+export const isViewPath = (rel: string) => /^(\.malachite\/)?views\/[^/]+\.toml$/.test(rel);
+const VIEW_MAX = 1 << 20; // a view file is a few lines: a bigger one is not read
+
 /** A copy of a hub made a hub of its own (an example's Copy): a new id, so it isn't a second root
  *  of the original's (hubs.toml keeps one root per id, and the history's Git folder is by id), and none of what
  *  the original's machines left in `.malachite/` (the log, the history bundles, outputs, trash, serving.pid). */
@@ -265,7 +274,7 @@ export function detach(root: string) {
   const dir = path.join(root, ".malachite"),
     file = configFile(root);
   for (const f of fs.readdirSync(dir))
-    if (!OWN_FILES.includes(f)) fs.rmSync(path.join(dir, f), { recursive: true, force: true });
+    if (!OWN_FILES.includes(f) && f !== "views") fs.rmSync(path.join(dir, f), { recursive: true, force: true }); // the views are the hub's own
   fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/^id\s*=.*$/m, `id = "${newId("h")}"`));
 }
 
@@ -376,6 +385,134 @@ export class Hub {
     if (fresh || upgraded || !c.id || Number(c.schema) !== SCHEMA) this.save();
     if (fresh) this.log("hub.created");
     else if (upgraded) this.log("hub.upgraded", undefined, { schema: SCHEMA });
+    this.moveViews();
+  }
+
+  /** The view files in `views/` move to `.malachite/views/` (malachite#477), when the hub opens for writing. Nothing is
+   *  overwritten or lost: a file is linked into place (which fails where the name is taken) and only then taken from
+   *  the old folder, so a name the new place has keeps both files (and both views are listed); what is not a view
+   *  (`views/notes.txt`, a folder) stays, and the old folder goes only when nothing is left in it. Returns the paths
+   *  moved. A move that can't be made (a disk that is full or refuses) leaves the file where it is. */
+  moveViews(): string[] {
+    if (this.readOnly || this.example) return [];
+    const old = path.join(this.root, OLD_VIEWS),
+      moved: string[] = [];
+    let names: string[], to: string;
+    try {
+      if (fs.lstatSync(old).isSymbolicLink()) return []; // a link to somewhere: not ours to empty
+      to = this.resolve(VIEWS); // never a place outside the hub
+      names = fs
+        .readdirSync(old, { withFileTypes: true })
+        .filter((d) => d.isFile() && isViewPath(`${OLD_VIEWS}/${d.name}`))
+        .map((d) => d.name);
+    } catch {
+      return []; // no views/ (or not a folder)
+    }
+    for (const name of names) {
+      const from = path.join(old, name),
+        dest = path.join(to, name);
+      try {
+        fs.mkdirSync(to, { recursive: true });
+        try {
+          fs.linkSync(from, dest); // never over a file that is there
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code !== "EPERM" && (e as NodeJS.ErrnoException).code !== "ENOTSUP") throw e; // EEXIST: both stay; a disk with no links: copied (never over)
+          fs.copyFileSync(from, dest, fs.constants.COPYFILE_EXCL);
+        }
+        fs.unlinkSync(from);
+        moved.push(`${OLD_VIEWS}/${name}`);
+      } catch (e) {
+        const code = (e as NodeJS.ErrnoException).code;
+        if (code !== "EEXIST" && code !== "ENOENT") console.error(`malachite: views: ${name}: ${(e as Error).message}`);
+      }
+    }
+    try {
+      fs.rmdirSync(old); // only when it is empty
+    } catch {
+      /* not empty, or gone */
+    }
+    if (moved.length) this.log("views.moved", undefined, { files: moved.length });
+    return moved;
+  }
+
+  /** Every view file, `.malachite/views/` first and `views/` after (an example's, or one the move left): path, time and
+   *  text. A broken file is still here: the page says it can't read it. */
+  views(): ViewFile[] {
+    const out: ViewFile[] = [];
+    for (const dir of [VIEWS, OLD_VIEWS]) {
+      let names: string[];
+      try {
+        names = fs.readdirSync(path.join(this.root, dir)).sort(byName);
+      } catch {
+        continue;
+      }
+      for (const n of names) {
+        const rel = `${dir}/${n}`;
+        if (!isViewPath(rel)) continue;
+        try {
+          const abs = this.resolve(rel),
+            st = fs.statSync(abs);
+          if (st.isFile() && st.size <= VIEW_MAX)
+            out.push({ path: rel, mtime: st.mtimeMs, text: fs.readFileSync(abs, "utf8") });
+        } catch {
+          /* gone, or out of the hub */
+        }
+      }
+    }
+    return out;
+  }
+
+  /** The views' own write, the one that may write in `.malachite/views/` (`writable()` refuses every other): a view
+   *  file, `.malachite/views/<name>.toml`, or `views/<name>.toml` where one is still. */
+  writeView(rel: string, text: string) {
+    this.writable();
+    if (!isViewPath(rel)) throw new HubError(say("malachite.msg.bad-path"), 400);
+    const abs = this.resolve(rel);
+    if (!isViewPath(this.rel(this.real(abs)))) throw new HubError(say("malachite.msg.hub-own", { path: rel }), 403); // a link into somewhere else
+    this.put(abs, text);
+    this.log("view.updated", rel);
+  }
+
+  /** Calls `on` when a view file in `.malachite/views/` changes, whoever changed it (the tree's watch leaves dot
+   *  folders out). Watches `.malachite/` for the folder to come, and the folder when it is there. */
+  watchViews(on: () => void): { close: () => void } {
+    const parent = path.join(this.root, ".malachite"),
+      dir = path.join(this.root, VIEWS);
+    let inner: fs.FSWatcher | undefined,
+      outer: fs.FSWatcher | undefined,
+      closed = false;
+    const attach = () => {
+      if (inner || closed) return;
+      try {
+        inner = fs.watch(dir, (_e, f) => !f || f.toString().endsWith(".tmp") || on());
+        inner.on("error", () => {
+          inner?.close();
+          inner = undefined;
+        });
+      } catch {
+        inner = undefined; // not there yet
+      }
+    };
+    try {
+      outer = fs.watch(parent, (_e, f) => {
+        if (f?.toString() !== "views") return;
+        inner?.close(); // a folder that came, went or came again
+        inner = undefined;
+        attach();
+        on();
+      });
+      outer.on("error", () => outer?.close());
+    } catch {
+      /* no .malachite/ */
+    }
+    attach();
+    return {
+      close: () => {
+        closed = true;
+        inner?.close();
+        outer?.close();
+      },
+    };
   }
 
   /** Schema 2 and before kept the log at the root (`log/YYYY-MM.jsonl`), in every file tree: into this machine's. */
@@ -531,6 +668,13 @@ export class Hub {
       const st = fs.statSync(f);
       own.push({ path: `.malachite/${name}`, name, kind: "file", size: st.size, mtime: st.mtimeMs, minor: true });
     }
+    // the views, as the Views page keeps them (read-only in Files: the page writes them)
+    const views: Entry[] = [];
+    for (const v of this.views().filter((v) => v.path.startsWith(`${VIEWS}/`))) {
+      const name = path.posix.basename(v.path);
+      views.push({ path: v.path, name, kind: "file", size: Buffer.byteLength(v.text), mtime: v.mtime, minor: true });
+    }
+    if (views.length) own.push({ path: VIEWS, name: "views", kind: "dir", minor: true, children: views });
     if (!own.length) return this.tree();
     return [{ path: ".malachite", name: ".malachite", kind: "dir", minor: true, children: own }, ...this.tree()];
   }
