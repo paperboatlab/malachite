@@ -313,6 +313,8 @@ test("an exported page: the reader over it, moving between pages without a reloa
   timeout: 90_000,
 }, async () => {
   const page = await opened(1400, 900);
+  const sheets: string[] = [];
+  page.on("request", (r) => r.url().endsWith("/reader.css") && sheets.push(r.url()));
   await page.goto(`${url}guide/index.html`);
   const doc = page.locator(".reader-doc");
   await page.getByRole("navigation", { name: "Contents" }).waitFor({ timeout: 15_000 });
@@ -325,14 +327,14 @@ test("an exported page: the reader over it, moving between pages without a reloa
   await doc.getByRole("heading", { name: "Stations", level: 1 }).waitFor();
   assert.equal(page.url(), `${url}guide/stations/index.html`);
   assert.equal(await doc.locator("img").getAttribute("src"), `${url}guide/stations/images/rig.png`);
-  // the head's links still name the export's files from a page in a folder (julix#286): moved there without a reload,
-  // a relative href would now read from stations/, and the browser asks for the icon again at guide/stations/reader/
-  assert.deepEqual(
-    await page.evaluate(() =>
-      [...document.head.querySelectorAll("link[href]")].map((l) => (l as HTMLLinkElement).href),
-    ),
-    [`${url}guide/reader/icon.png`, `${url}guide/reader.css`],
+  // the icon still names the export's own after a move into a folder (julix#286): moved there without a reload, its
+  // relative href would read from stations/, and the browser asks for the icon again at guide/stations/reader/
+  assert.equal(
+    await page.evaluate(() => document.head.querySelector<HTMLLinkElement>('link[rel~="icon"]')?.href),
+    `${url}guide/reader/icon.png`,
   );
+  // and the stylesheet was loaded once, for the page: the reader leaves its link as written
+  assert.deepEqual(sheets, [`${url}guide/reader.css`]);
   await page.goBack();
   await doc.getByRole("heading", { name: "Getting started", level: 1 }).waitFor();
   assert.equal(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed), true, "no reload");
