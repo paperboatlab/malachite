@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { filesMore, skip, startApp, tempDir } from "./browser.ts";
+import { END, filesMore, tempDir, skip, startApp } from "./browser.ts";
 
 const write = (root: string, files: Record<string, string>) => {
   for (const [f, text] of Object.entries(files)) {
@@ -147,7 +147,7 @@ test("what is typed goes with a move or Move to trash, never back to the old pat
     // typed, then renamed before the save comes: the typing goes with it, and a.md isn't written again
     await row("a.md").click();
     await doc.getByText("one").click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type(" typed");
     await row("a.md").focus();
     await page.keyboard.press("F2");
@@ -161,7 +161,7 @@ test("what is typed goes with a move or Move to trash, never back to the old pat
     // typed, then moved to the trash before the save comes: the trash has the typing, and moved.md stays gone
     await page.locator(".crumb").getByText("moved.md").waitFor();
     await doc.getByText("one typed").click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type(" again");
     await row("moved.md").focus();
     await page.keyboard.press("Delete");

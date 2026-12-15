@@ -10,7 +10,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
 import { fromSvg, toSvg } from "../shared/diagram.ts";
-import { chrome, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
+import { chrome, END, HOME, makeHub, tempDir, skip, startApp, waitForFile } from "./browser.ts";
 
 const NOTE =
   "---\ntags: [tank]\n---\n# Tank fill\n\nThe level follows $\\dot h = q/A$, see [[Pump notes]].\n\n| a | b |\n| - | - |\n| 1 | 2 |\n";
@@ -50,7 +50,7 @@ test("Blocks: the line shortcuts make headings, lists, to-dos and quotes, and th
       .locator("p")
       .first()
       .click({ position: { x: 4, y: 8 } });
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Enter");
     for (const s of ["## Readings", "### Setup", "- zero the gauge", "open the valve"]) {
       await page.keyboard.type(s);
@@ -94,7 +94,7 @@ test("Blocks: the line shortcuts make headings, lists, to-dos and quotes, and th
     await saved(read().replace("- [ ] check the outlet", "- [x] check the outlet"));
     // Backspace at a heading's start: it is text again
     await doc.locator("h3", { hasText: "Setup" }).click();
-    await page.keyboard.press("Home");
+    await page.keyboard.press(HOME);
     await page.keyboard.press("Backspace");
     await saved(read().replace("### Setup\n", "Setup\n"));
     if (shots)
@@ -133,7 +133,7 @@ test("Blocks: '/' opens the menu on its line, below it or above it, and the fiel
     await page.goto(`${url}?open=notes/tank.md&mode=blocks`);
     const doc = page.locator(".pm-doc");
     await doc.locator("p", { hasText: "The first line." }).click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Enter");
     // below: the field on top, just under the line, on the text's left edge
     await page.keyboard.type("/");
@@ -162,7 +162,7 @@ test("Blocks: '/' opens the menu on its line, below it or above it, and the fiel
     await page.setViewportSize({ width: 1200, height: 560 });
     await doc.locator("p", { hasText: "Line 30 of filler text." }).scrollIntoViewIfNeeded();
     await doc.locator("p", { hasText: "Line 30 of filler text." }).click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type(" /");
     await box.waitFor();
     await page.waitForTimeout(400);
@@ -226,7 +226,7 @@ test("Blocks: a '/' pick is one step: one undo after each kind gives the line ba
       await page.goto(`${url}?open=notes/u.md&mode=blocks`);
       const doc = page.locator(".pm-doc");
       await doc.locator("p", { hasText: /^x$/ }).click();
-      await page.keyboard.press("End");
+      await page.keyboard.press(END);
       await page.keyboard.type(" /");
       await page.locator(".search.line").waitFor();
       await page.keyboard.type(label);
@@ -286,7 +286,7 @@ test("Blocks: an equation opens in place, LaTeX on top and drawn below; '/' make
     await saved(NOTE_EQ.replace("h_0 - k t\n", "h_0 - k t + c\n"));
     // '/' makes one on an empty line; a click away closes it
     await doc.locator("p", { hasText: "End." }).click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Enter");
     await page.keyboard.type("/");
     await page.locator(".search.line").waitFor();
@@ -300,7 +300,7 @@ test("Blocks: an equation opens in place, LaTeX on top and drawn below; '/' make
     );
     // one left empty goes
     await doc.locator("p", { hasText: "End." }).click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Enter");
     await page.keyboard.type("/");
     await page.locator(".search.line").waitFor();
@@ -365,7 +365,7 @@ test("Blocks: out of an equation that ends (or starts) the note; read-only never
     // ↑ from the first block's first line: a line above it
     await open("first.md");
     await doc.locator(".pm-math .pm-math-block").click();
-    await page.keyboard.press("Home");
+    await page.keyboard.press(HOME);
     await page.keyboard.press("ArrowUp");
     assert.equal(await doc.locator(".pm-math.pm-editing").count(), 0);
     await page.keyboard.type("above");
@@ -434,7 +434,7 @@ test("Blocks: a snippet's code is edited in place; a julia one has Run (Ctrl Ent
     assert.equal(await toml.locator(".pm-code-out").count(), 0, "a toml block isn't run: no cell");
     // the code edited in place
     await jl.locator(".pm-code-src").click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Enter");
     await page.keyboard.type("sum(h) / length(h)");
     const after = NOTE_C.replace("h = [0.42, 0.57]\n", "h = [0.42, 0.57]\nsum(h) / length(h)\n");
@@ -463,7 +463,7 @@ test("Blocks: a snippet's code is edited in place; a julia one has Run (Ctrl Ent
     await saved(after.replace("```toml", "```python"));
     // '/' Julia snippet: a fence with its language, the caret in it
     await doc.locator("p", { hasText: "End." }).click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Enter");
     await page.keyboard.type("/");
     await page.locator(".search.line").waitFor();
@@ -522,7 +522,7 @@ test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the tool
     );
     // type in a cell: the table rewritten aligned, the toolbar shown
     await grid.locator("td", { hasText: "0.42" }).click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type("5");
     await grid.locator(".tbw.on .tbar").waitFor();
     await saved(NOTE_T.replace("| 1    |  0.42 |", "| 1    | 0.425 |"));
@@ -556,7 +556,7 @@ test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the tool
     await saved("## Readings\n\n| step | level |\n| :--: | ----: |\n|  1   | 0.425 |\n|  2   |  0.57 |\n\nEnd.\n");
     // '/' Table: a 3 × 3 grid, its first header selected to type over
     await doc.locator("p", { hasText: "End." }).click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Enter");
     await page.keyboard.type("/");
     await page.locator(".search.line").waitFor();
@@ -691,7 +691,7 @@ test("Blocks: a diagram draws in place and Edit opens it there; '/' Diagram draw
     // '/' Diagram: the surface in place of the line; Cancel takes it away and writes nothing
     const slashDiagram = async () => {
       await doc.locator("p", { hasText: "The steps." }).click();
-      await page.keyboard.press("End");
+      await page.keyboard.press(END);
       await page.keyboard.press("Enter");
       await page.keyboard.type("/");
       await page.locator(".search.line").waitFor();
@@ -1153,7 +1153,7 @@ test("Blocks: '$' opens a formula popover at the caret, '[[' the link picker; af
     await para.waitFor();
     // '$': the popover under the caret, the line updated as the LaTeX is typed; Enter puts it in, the caret after it
     await para.click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type(" is ");
     const caret = await doc.evaluate(() => {
       const r = getSelection()!.getRangeAt(0).getBoundingClientRect();
@@ -1193,7 +1193,7 @@ test("Blocks: '$' opens a formula popover at the caret, '[[' the link picker; af
     await pop.waitFor({ state: "detached" });
     // Esc on an empty one: a '$' as typed, written \$
     await para.click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type(" at $");
     await pop.waitFor();
     await page.keyboard.press("Escape");
@@ -1230,7 +1230,7 @@ test("Blocks: '$' opens a formula popover at the caret, '[[' the link picker; af
     await saved("# Tank\n\nThe level is $x^2$ high at \\$5, see Valve log\n");
     // '[[' then Esc: the brackets as typed
     await para.click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type(" [[");
     await picker.waitFor();
     await page.keyboard.press("Escape");
@@ -1280,7 +1280,7 @@ test("Blocks: over the line, the formula popover's field sits at the bottom touc
       last = doc.locator("p", { hasText: "Last" });
     await last.scrollIntoViewIfNeeded();
     await last.click({ position: { x: 4, y: 8 } });
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type(" ");
     const caret = await doc.evaluate(() => {
       const r = getSelection()!.getRangeAt(0).getBoundingClientRect();
@@ -1491,15 +1491,15 @@ test("Blocks: the clipboard: a copy is Markdown (and HTML for other apps), selec
       });
     // a part of a line: Markdown as the text, the link's words and the math in the HTML
     await line.click({ position: { x: 4, y: 8 } });
-    await page.keyboard.press("Home");
-    await page.keyboard.press("Shift+End");
+    await page.keyboard.press(HOME);
+    await page.keyboard.press(`Shift+${END}`);
     await page.keyboard.press("ControlOrMeta+c");
     let c = await clip();
     assert.equal(c.text, "The level follows $x^2$, see [[Pump notes|the pump]].");
     assert.match(c.html, /<a [^>]*data-lit="wiki"[^>]*>the pump<\/a>/, "other apps see the link's words");
     // pasted at the end of the last line: it merges into that line, the link and math kept
     await end.click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type(" ");
     await page.keyboard.press("ControlOrMeta+v");
     await saved(NOTE_C.replace("End.\n", "End. The level follows $x^2$, see [[Pump notes|the pump]].\n"));
@@ -1518,7 +1518,7 @@ test("Blocks: the clipboard: a copy is Markdown (and HTML for other apps), selec
     await page.keyboard.press("ControlOrMeta+x");
     await saved("# Clip\n\nThe level follows $x^2$, see [[Pump notes|the pump]].\n\nEnd.\n");
     await end.click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Enter");
     await page.keyboard.press("ControlOrMeta+v");
     await saved(
@@ -1527,7 +1527,7 @@ test("Blocks: the clipboard: a copy is Markdown (and HTML for other apps), selec
     // Markdown from elsewhere (plain text): blocks
     await page.evaluate(() => navigator.clipboard.writeText("## From elsewhere\n\n- one\n- [[Valve log]]"));
     await end.click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Enter");
     await page.keyboard.press("ControlOrMeta+v");
     await saved(
@@ -1572,7 +1572,7 @@ test("Blocks: one history: typing, a property, a '/' pick, a move, a paste, a ta
     }; // apart: each its own undo step
     // typing
     await one.click({ position: { x: 4, y: 8 } });
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type(" More");
     await step(NOTE_U.replace("One.", "One. More"));
     // a property: a tag removed (in the table over the note)
@@ -1580,7 +1580,7 @@ test("Blocks: one history: typing, a property, a '/' pick, a move, a paste, a ta
     await step(states.at(-1)!.replace("tags: [tank, fill]", "tags: [tank]"));
     // a '/' pick: Two. made a heading (the '/' typed is a step of its own: the pick's undo gives it back, as typed)
     await doc.locator("p", { hasText: "Two." }).click({ position: { x: 4, y: 8 } });
-    await page.keyboard.press("Home");
+    await page.keyboard.press(HOME);
     await page.keyboard.type("/");
     await page.locator(".search.line").waitFor();
     await step(states.at(-1)!.replace("Two.", "/Two."));
@@ -1594,12 +1594,12 @@ test("Blocks: one history: typing, a property, a '/' pick, a move, a paste, a ta
     // a paste: Markdown at the end of Two.
     await page.evaluate(() => navigator.clipboard.writeText(" and [[Pump notes]]"));
     await doc.locator("h2", { hasText: "Two." }).click({ position: { x: 4, y: 8 } });
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("ControlOrMeta+v");
     await step(states.at(-1)!.replace("Two.", "Two. and [[Pump notes]]"));
     // a table cell
     await doc.locator(".pm-grid td", { hasText: "2" }).click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type("5");
     await step(
       states.at(-1)!.replace("| a | b |\n| - | - |\n| 1 | 2 |", "| a   | b   |\n| --- | --- |\n| 1   | 25  |"),
@@ -1607,7 +1607,7 @@ test("Blocks: one history: typing, a property, a '/' pick, a move, a paste, a ta
     // an equation, in place
     await doc.locator(".pm-math .pm-math-block").click();
     await doc.locator(".pm-math.pm-editing").waitFor();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type("^2");
     await page.keyboard.press("Escape");
     await step(states.at(-1)!.replace("$$\nx\n$$", () => "$$\nx^2\n$$")); // a function: "$$" in a replacement string is one "$"
@@ -1662,7 +1662,7 @@ test("Blocks: a paste from elsewhere can't forge our literals, and a javascript:
       '<a data-lit="wiki" data-src="<iframe src=//evil.example>">y</a> <a href="javascript:alert(2)">click</a> <a href=" JAVASCRIPT:alert(3)">two</a> <a href="https://ok.example">ok</a></p></div>';
     // as a paste event carries it (raw, as from another app: the async clipboard would sanitise it first)
     await end.click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Enter");
     await doc.evaluate((el, html) => {
       const dt = new DataTransfer();
@@ -1685,7 +1685,7 @@ test("Blocks: a paste from elsewhere can't forge our literals, and a javascript:
       navigator.clipboard.writeText("see [this](javascript:alert(5)) and [that](mailto:a@b.org)"),
     );
     await end.click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Enter");
     await page.keyboard.press("ControlOrMeta+v");
     await wait(() => read().includes("mailto:a@b.org"));
@@ -1705,7 +1705,7 @@ test("Blocks: a paste from elsewhere can't forge our literals, and a javascript:
         [html, plain],
       );
     await end.click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Enter");
     await paste(
       '<p>see <a data-lit="wiki">Valve log</a></p><span data-malachite-copy="another-tab"></span>',
@@ -1715,7 +1715,7 @@ test("Blocks: a paste from elsewhere can't forge our literals, and a javascript:
     assert.ok(read().includes("see [[Valve log]] now"), read());
     // plain text with a script and a tag: written as their text, escaped, never as HTML
     await end.click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Enter");
     await paste("", "<script>alert(6)</script>\n\nand <img src=x onerror=alert(7)>");
     await wait(() => read().includes("alert(7)"));
@@ -1837,7 +1837,7 @@ test("Blocks: a snippet's code is coloured as the editor colours it, in the them
     await page.emulateMedia({ colorScheme: "light" });
     // typed in: coloured as it is typed
     await code(0).click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Enter");
     await page.keyboard.type("y = 'hi'");
     await page.waitForFunction(
@@ -1894,7 +1894,7 @@ test("Blocks: Ctrl Shift Enter in the note runs every cell; Edit › Undo and Re
     assert.equal(await undo.getAttribute("aria-disabled"), "true", "nothing to undo yet");
     await page.keyboard.press("Escape");
     await words.click({ position: { x: 4, y: 8 } });
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type(" More");
     await saved(NOTE_K.replace("Some words.", "Some words. More"));
     undo = await edit("Undo");
@@ -2221,7 +2221,7 @@ test("Blocks: read-only (a sealed note, as an example's): a snippet's language f
     await lang.waitFor();
     assert.equal(await lang.getAttribute("readonly"), "", "the language field is read-only");
     await lang.click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type("x");
     await page.keyboard.press("Enter");
     await page.waitForTimeout(1200);
@@ -2393,7 +2393,7 @@ test("Blocks: typing while an arrow has selected an embed keeps the embed: the t
     await saved(f, `${GAP_NOTES[f]}\nKept\n`);
     // ↓ from the heading: the first embed selected; a word typed goes after it, the embed stays
     await doc.locator(":scope > h1").click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("ArrowDown");
     assert.equal(await doc.locator(".ProseMirror-selectednode").count(), 1, "↓ from the heading: the embed selected");
     await page.keyboard.type("Also");
@@ -2413,7 +2413,7 @@ test("Blocks: Ctrl Home and Ctrl End go to the note's start and end, the gap cur
     await doc.getByText("The head falls with flow.").waitFor();
     // from the heading, Ctrl End: under the last block (an embed), where typing makes a line after it
     await doc.locator(":scope > h1").click();
-    await page.keyboard.press("Home");
+    await page.keyboard.press(HOME);
     await page.keyboard.press("ControlOrMeta+End");
     const g = await gapAt(page);
     assert.ok(
@@ -2428,7 +2428,7 @@ test("Blocks: Ctrl Home and Ctrl End go to the note's start and end, the gap cur
     await doc.getByText("Last line.").waitFor();
     await page.waitForTimeout(500);
     await doc.getByText("Last line.").click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("ControlOrMeta+Home");
     const h = await gapAt(page);
     assert.ok(
@@ -2500,7 +2500,7 @@ test("Blocks: the gap cursor between two blocks: a click in the gap, the arrows 
     await page.keyboard.press("ArrowUp");
     assert.equal(await gapAt(page), null, "↑: in the table");
     await doc.locator("td", { hasText: "2" }).click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("ArrowDown");
     g = await gapAt(page);
     assert.ok(
@@ -2778,7 +2778,7 @@ test("Blocks: the Markdown task syntax makes a checkbox: '- [ ] ', '- [x] ' and 
     await doc.locator("p", { hasText: "End." }).waitFor();
     // a new line, then the Markdown task syntax: a box, the file plain Markdown
     await doc.locator("p", { hasText: "End." }).click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Enter");
     await page.keyboard.type("- [ ] milk");
     await saved("Start.\n\nEnd.\n\n- [ ] milk\n");
@@ -2790,28 +2790,28 @@ test("Blocks: the Markdown task syntax makes a checkbox: '- [ ] ', '- [x] ' and 
     await page.keyboard.press("Backspace");
     await saved("Start.\n\nEnd.\n\n- [ ] milk\n");
     await page.keyboard.press("Enter");
-    await page.keyboard.press("Shift+Home"); // the box and its space
+    await page.keyboard.press(`Shift+${HOME}`); // the box and its space
     await page.keyboard.press("Backspace");
     await page.keyboard.type("[x] bread");
     await saved("Start.\n\nEnd.\n\n- [ ] milk\n- [x] bread\n");
     assert.equal(await doc.locator("input.pm-check").count(), 2, "two boxes");
     assert.equal(await doc.locator("input.pm-check").nth(1).isChecked(), true, "the second one is ticked");
     await page.keyboard.press("Enter");
-    await page.keyboard.press("Shift+Home");
+    await page.keyboard.press(`Shift+${HOME}`);
     await page.keyboard.press("Backspace");
     await page.keyboard.type("[ ] eggs");
     await saved("Start.\n\nEnd.\n\n- [ ] milk\n- [x] bread\n- [ ] eggs\n");
     assert.equal(await doc.locator("input.pm-check").count(), 3, "three boxes");
     // '- [x] ' on a line of its own: a box too, ticked
     await doc.locator("p", { hasText: "Start." }).click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Enter");
     await page.keyboard.type("- [X] jam");
     await saved("Start.\n\n- [x] jam\n\nEnd.\n\n- [ ] milk\n- [x] bread\n- [ ] eggs\n");
     assert.equal(await doc.locator("input.pm-check").count(), 4, "four boxes");
     // '/' finds the to-do by 'task', and by 'checkbox'
     await doc.locator("p", { hasText: "End." }).click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Enter");
     await page.keyboard.type("/");
     await page.locator(".search.line").waitFor();
@@ -2864,19 +2864,19 @@ test("Blocks: Tab never takes the focus out of the note: a list's item nests, a 
     const inNote = () => page.evaluate(() => !!document.activeElement?.closest(".pm-doc"));
     // Tab in a line: the focus stays in the note, the line as it was
     await doc.locator("p", { hasText: "A line." }).click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Tab");
     assert.ok(await inNote(), "the focus stays in the note");
     assert.equal(await doc.locator("p", { hasText: "A line." }).innerText(), "A line.", "the line is as it was");
     // Tab in the first item of a list: it cannot nest, but the focus stays
     await doc.locator("ul li", { hasText: "one" }).click();
-    await page.keyboard.press("Home");
+    await page.keyboard.press(HOME);
     await page.keyboard.press("Tab");
     assert.ok(await inNote(), "the focus stays in the note");
     await saved(NOTE_T);
     // Tab in the second item: it nests
     await doc.locator("ul li", { hasText: "two" }).click();
-    await page.keyboard.press("Home");
+    await page.keyboard.press(HOME);
     await page.keyboard.press("Tab");
     await saved(NOTE_T.replace("- one\n- two\n", "- one\n  - two\n"));
     // Shift Tab: it lifts back
@@ -2884,7 +2884,7 @@ test("Blocks: Tab never takes the focus out of the note: a list's item nests, a 
     await saved(NOTE_T);
     // Tab in a table: the next cell, the focus in the note
     await grid.locator("td", { hasText: "1" }).click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Tab");
     assert.ok(await inNote(), "the focus stays in the note");
     assert.equal(await doc.locator("td", { hasText: "2" }).innerText(), "2", "the cell after it");
@@ -2918,7 +2918,7 @@ test("Blocks: Backspace in a list takes the empty item away: the caret to the li
     await doc.locator("ul li", { hasText: "two" }).waitFor();
     // Enter: a new, empty item
     await doc.locator("ul li", { hasText: "two" }).click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.press("Enter");
     await saved(`${NOTE_B}- \n`);
     assert.equal(await doc.locator("ul li").count(), 3, "three items");

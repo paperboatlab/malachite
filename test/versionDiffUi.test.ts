@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { groupBursts } from "../client/versionBursts.ts";
 import { Hub } from "../server/hub.ts";
 import { History } from "../server/history.ts";
-import { skip, startApp, tempDir, waitForFile } from "./browser.ts";
+import { END, tempDir, skip, startApp, waitForFile } from "./browser.ts";
 import { standInCli } from "./standIn.ts";
 
 const at = (s: number) => new Date(Date.UTC(2026, 1, 3, 10, 0, 0) + s * 1000).toISOString();
@@ -210,7 +210,7 @@ test("Restore shows what a version would bring back (Unified, Split), the hub's 
     };
     const before = await count();
     await page.locator(".pm-doc p", { hasText: "three" }).click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type(" saved");
     await page.keyboard.press("ControlOrMeta+s");
     await waitForFile(path.join(hub, "a.md"), A("three saved"));
