@@ -8,7 +8,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { shoot } from "./shots.ts";
-import { filesMore, skip, startApp, tempDir } from "./browser.ts";
+import { END, filesMore, tempDir, skip, startApp } from "./browser.ts";
 
 const write = (root: string, files: Record<string, string>) => {
   for (const [f, text] of Object.entries(files)) {
@@ -53,7 +53,7 @@ test("back to a note or a file, Ctrl Z still takes back the typing; a change on 
     // Blocks: type, look at another note, come back, Ctrl Z
     await show("a.md", ".pm-doc h1");
     await doc.getByText("first line").click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type(" typed");
     await waitFor(() => read("a.md").includes("first line typed"));
     await show("b.md", ".pm-doc h1:text('Beta')");
@@ -90,7 +90,7 @@ test("back to a note or a file, Ctrl Z still takes back the typing; a change on 
     // renamed while it shows: its history goes with it (it stayed under the old name, and the new one started afresh)
     await show("b.md", ".pm-doc h1:text('Beta')");
     await doc.getByText("other").click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type(" more");
     await waitFor(() => read("b.md").includes("other more"));
     await page.getByRole("treeitem", { name: /^b\.md/ }).focus();
@@ -105,7 +105,7 @@ test("back to a note or a file, Ctrl Z still takes back the typing; a change on 
 
     // trashed while it shows, then restored: it starts a new history (its old one was kept again as its tab closed)
     await doc.getByText("other", { exact: true }).click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type(" again");
     await waitFor(() => read("c.md").includes("other again"));
     await page.getByRole("treeitem", { name: /^c\.md/ }).focus();
@@ -160,7 +160,7 @@ test("another hub in the window keeps nothing of the last one's: Ctrl Z in a not
     const doc = page.locator(".pm-doc");
     await page.getByRole("treeitem", { name: /^a\.md/ }).click();
     await doc.getByText("from hub one").click();
-    await page.keyboard.press("End");
+    await page.keyboard.press(END);
     await page.keyboard.type(" typed");
     await waitFor(() => read(one).includes("from hub one typed"));
 

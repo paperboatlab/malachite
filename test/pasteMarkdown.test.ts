@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { pastedMarkdown } from "../client/editor/noteDocument.ts";
-import { makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
+import { END, makeHub, tempDir, skip, startApp, waitForFile } from "./browser.ts";
 
 const MD = "## Plan\n\n- one **bold**\n- [[Valve log]]\n\nSee `code` here.";
 const CODE_EDITOR = (lines: string[]) =>
@@ -75,7 +75,7 @@ test("Blocks: pasted Markdown that comes with HTML is rendered: a code editor's,
       }, data);
     const newLine = async () => {
       await start.click();
-      await page.keyboard.press("End");
+      await page.keyboard.press(END);
       await page.keyboard.press("Enter");
     };
     // a code editor's: coloured lines of Markdown (VS Code says so in vscode-editor-data)

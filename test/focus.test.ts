@@ -9,7 +9,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { standInCli } from "./standIn.ts";
-import { skip, startApp, tempDir } from "./browser.ts";
+import { END, tempDir, skip, startApp } from "./browser.ts";
 
 type Box = { name: string; cls: string; x: number; y: number; w: number; h: number };
 const boxes = (page: Page) =>
@@ -60,7 +60,7 @@ test("Ctrl Shift F in a note: Files and Links collapse, and come back as they we
       }
       const editor = page.locator(where === "blocks" ? ".pm-doc" : ".cm-content");
       await editor.click();
-      await page.keyboard.press("End");
+      await page.keyboard.press(END);
       await page.waitForTimeout(900); // the panels' slide
       const before = await boxes(page),
         text = await editor.innerText();

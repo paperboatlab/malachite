@@ -9,7 +9,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { standInCli } from "./standIn.ts";
-import { skip, startApp, tempDir } from "./browser.ts";
+import { HOME, tempDir, skip, startApp } from "./browser.ts";
 
 const NOTE = "x\n\n```python\n6 * 7\n```\n";
 
@@ -123,7 +123,7 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Ctrl Ent
     // Helix: its `:w` saves too
     await choose(two, "helix");
     await two.locator(".cm-line").first().click();
-    await two.keyboard.press("Home");
+    await two.keyboard.press(HOME);
     await two.keyboard.type("iz");
     await two.keyboard.press("Escape");
     await two.keyboard.type(":w");

@@ -10,7 +10,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { fromSvg, toSvg } from "../shared/diagram.ts";
-import { skip, startApp, tempDir } from "./browser.ts";
+import { END, tempDir, skip, startApp } from "./browser.ts";
 
 const MERMAID =
   "```mermaid\nflowchart LR\n  Z[Zero check] --> F[Fill]\n  F --> C{Overshoot?}\n  C -- yes --> N[Next step]\n  C -- no --> F\n```";
@@ -92,7 +92,7 @@ test("a quick diagram: drawn on a line, kept as a .diagram.svg beside the note, 
     // '/' Diagram on a new line under it
     const slashDiagram = async (under: typeof line) => {
       await under.click({ position: { x: 4, y: 8 } });
-      await page.keyboard.press("End");
+      await page.keyboard.press(END);
       await page.keyboard.press("Enter");
       await page.keyboard.type("/");
       await page.locator(".search.line").waitFor();
