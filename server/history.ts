@@ -379,7 +379,7 @@ export class History {
       fs.rmSync(index, { force: true });
       fs.rmSync(`${index}.lock`, { force: true });
     }
-    // and what Git lets through where it isn't the system's own; and a link in Malachite's own folder, where it makes
+    // and what Git lets through (safePath); and a link in Malachite's own folder, where it makes
     // none: the trash, the log and the history bundles are written (and cleared) through it
     for (const entry of this.git("ls-tree", "-r", "-z", "--full-tree", id).split("\0")) {
       const rel = entry.slice(entry.indexOf("\t") + 1); // "<mode> <type> <sha><TAB><path>"
@@ -541,11 +541,15 @@ export class History {
 // HFS+ reads past these: ".<U+200C>." is ".." there
 const IGNORED = /[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g;
 
-/** A version's path that is the same file on every system: no drive letter or backslash, and no part that is empty,
- *  or ends in a dot or a space (`.` and `..` among them; Windows drops such an end, and reads another folder). */
-function safePath(rel: string): boolean {
-  if (/^[a-z]:/i.test(rel) || rel.includes("\\")) return false;
-  return rel.split("/").every((part) => /[^. ]$/.test(part.replace(IGNORED, "")));
+/** Whether a version's path, which Git's own check let through, names the file it says: no part that is empty, `.` or
+ *  `..` once the characters macOS ignores are gone. On Windows also no drive letter, backslash, or part ending in a
+ *  dot or a space, which it reads as another name; elsewhere `A: notes.md` is a name like any other. */
+export function safePath(rel: string, windows = process.platform === "win32"): boolean {
+  if (windows && (/^[a-z]:/i.test(rel) || rel.includes("\\"))) return false;
+  return rel.split("/").every((part) => {
+    const seen = part.replace(IGNORED, "");
+    return !["", ".", ".."].includes(seen) && !(windows && /[. ]$/.test(seen));
+  });
 }
 
 /** The refusal of a whole Restore, naming the path (its invisible characters written out). */

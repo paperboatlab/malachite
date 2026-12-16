@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { History } from "../server/history.ts";
+import { History, safePath } from "../server/history.ts";
 import { Hub } from "../server/hub.ts";
 import { tempDir } from "./browser.ts";
 
@@ -124,20 +124,48 @@ const UNSAFE: [string, (git: Plumbing) => Entry][] = [
   [".git as an NTFS stream", (g) => g.nest(".git::$INDEX_ALLOCATION/config")],
   [".git with a character macOS ignores", (g) => g.nest(".g\u200cit/config")],
   [".. with a character macOS ignores", (g) => g.nest("sub/.\u200c./x")],
-  ["backslashes", (g) => g.nest("sub\\..\\..\\outside\\diary.md")],
-  ["a drive letter", (g) => g.nest("C:/x")],
-  ["a drive-relative name", (g) => g.nest("C:x")],
-  ["a folder ending in a dot", (g) => g.nest("sub./x")],
-  ["a folder ending in a space", (g) => g.nest("sub /x")],
-  [".. and a space", (g) => g.nest(".. /x")],
-  ["three dots", (g) => g.nest(".../x")],
-  ["a file ending in a dot", (g) => g.nest("x.")],
   [
     "a link in Malachite's own folder",
     (g) => ({ mode: "40000", name: ".malachite", sha: g.tree([g.nest("trash", "../../outside", "120000")]) }),
   ],
   ["Malachite's own folder as a link", (g) => g.nest(".Malachite", "../outside", "120000")],
 ];
+
+/** Names only Windows reads as another: refused there, ordinary files anywhere else. */
+const WINDOWS_ONLY = [
+  "sub\\..\\..\\outside\\diary.md",
+  "C:/x",
+  "C:x",
+  "A: notes.md",
+  "sub./x",
+  "sub /x",
+  ".. /x",
+  ".../x",
+  "x.",
+];
+
+test("Windows's own rules: a drive letter, a backslash, an end in a dot or a space", () => {
+  for (const rel of WINDOWS_ONLY) {
+    assert.equal(safePath(rel, true), false, rel);
+    assert.equal(safePath(rel, false), true, rel);
+  }
+  for (const rel of ["..", "sub/.\u200c./x", "\u200c", "a//b"])
+    for (const windows of [true, false]) assert.equal(safePath(rel, windows), false, rel);
+});
+
+test("a name only Windows can't take is restored everywhere else", { skip: process.platform === "win32" }, () =>
+  withVersions(
+    WINDOWS_ONLY.map((rel) => (g) => [g.nest(rel)]),
+    ({ hub, outside, history, ids }) => {
+      const kept = held(outside);
+      for (const [i, rel] of WINDOWS_ONLY.entries()) {
+        history.restore(ids[i]);
+        assert.equal(fs.readFileSync(path.join(hub, rel), "utf8"), "from the version\n", rel);
+        assert.deepEqual(held(outside), kept, rel);
+      }
+    },
+  ),
+);
 
 test("a version with a path not to be written to restores nothing, not even its files that are fine", () =>
   withVersions(
