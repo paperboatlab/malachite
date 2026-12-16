@@ -21,7 +21,8 @@ const captionOf = (raw: string) =>
     .replace(wikiLink("g"), (_m, _b, t: string, _p, label?: string) => label ?? t)
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\{(?:kbd|menu)\}(?=`)/g, "")
-    .replace(/[`*_]/g, "")
+    .replace(/(?<!\w)_+(?=\S)(.+?)(?<=\S)_+(?!\w)/g, "$1") // _emphasis_ around words; an underscore inside a name stays
+    .replace(/[`*]/g, "")
     .replace(/\s+/g, " ")
     .trim();
 

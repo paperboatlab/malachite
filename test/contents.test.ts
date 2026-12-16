@@ -79,6 +79,15 @@ test("the heading above a toctree block is the caption of the group it starts (m
       { line: 24, text: "[[e]]", target: "e", group: "Reference" },
     ],
   );
+  // an underscore is taken away only as emphasis around words: a name keeps it
+  assert.deepEqual(
+    toctreeLines("# T\n\n## The on_this_page key and _emphasis_ and __strong__\n\n```toctree\n[[a]]\n```\n"),
+    [{ line: 5, text: "[[a]]", target: "a", group: "The on_this_page key and emphasis and strong" }],
+  );
+  assert.equal(
+    toctreeLines("## snake_case_name, _x_ and a_b_\n\n```toctree\n[[a]]\n```\n")[0].group,
+    "snake_case_name, x and a_b_",
+  );
   const h = hubOf({
     ".malachite/hub.toml": 'id = "h_groups"\nname = "groups"\nschema = 3\n',
     "index.md":
