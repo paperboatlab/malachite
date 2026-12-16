@@ -129,8 +129,8 @@ export function serve(
       }
     };
     // one version, now: whatever changed since the last one (null when nothing did)
-    const edits = to && !hub.example ? new Edits(hub) : undefined;
-    const save = (rest?: Who) => (edits ? edits.version(history, rest) : history.save());
+    const edits = to && !hub.example ? new Edits(hub, history) : undefined;
+    const save = (rest?: Who) => (edits ? edits.version(rest) : history.save());
     let saidFull = false; // no version for want of room: said once, until one is made again
     const commit = (rest?: Who) => {
       try {

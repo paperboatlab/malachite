@@ -193,8 +193,26 @@ export class History {
     });
   }
 
-  /** Several versions of whatever changed, in order, each under its own name. The first has what no step names too. */
-  saveSteps(steps: Step[]): string | null {
+  /** The files that differ from the last version, removed ones too; `fresh`: not in it. */
+  changed(): { rel: string; fresh: boolean }[] {
+    const all = this.git("--no-optional-locks", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all");
+    return all
+      .split("\0")
+      .filter(Boolean)
+      .map((l) => ({ rel: l.slice(3), fresh: l[0] === "A" || l[0] === "?" }));
+  }
+  /** A file as the last version has it, or null. */
+  last(rel: string): Buffer | null {
+    try {
+      return this.run(["cat-file", "blob", `HEAD:${rel}`]);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Several versions of whatever changed, in order, each under its own name. The first has what no step names too.
+   *  `made`: told of each that is done, as a later one may fail. */
+  saveSteps(steps: Step[], made: (i: number) => void = () => {}): string | null {
     if (!this.ok) return null;
     return this.locked(() => {
       this.stage();
@@ -206,8 +224,14 @@ export class History {
           const m = /^(100\d+) \w+ 0\t(.+)$/s.exec(l);
           if (m) mode.set(m[2], m[1]);
         }
+      // one that went is in the versions before whoever took it away
+      for (const rel of this.hasHead() ? rels : []) {
+        if (mode.has(rel) || fs.existsSync(path.join(this.hub.root, rel))) continue;
+        const m = /^(100\d+) /.exec(this.git("ls-tree", "HEAD", "--", rel));
+        mode.set(rel, m?.[1] ?? "100644");
+      }
       let id: string | null = null;
-      for (const s of steps) {
+      for (const [i, s] of steps.entries()) {
         for (const [rel, text] of s.files) {
           const m = mode.get(rel);
           if (!m) continue;
@@ -218,6 +242,7 @@ export class History {
           }
         }
         id = this.commit(undefined, s.by) ?? id;
+        made(i);
       }
       return id;
     });

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { Control } from "../server/control.ts";
@@ -50,19 +51,25 @@ async function shared({ share = true } = {}) {
   const port = (app.server.address() as { port: number }).port;
   await app.share?.listen(port);
   const asker = (origin: string, cookie?: string) => {
-    const ask = async (method: string, url: string, body?: unknown) => {
-      const r = await fetch(origin + url, {
+    const send = (method: string, url: string, body?: unknown) =>
+      fetch(origin + url, {
         method,
         headers: { origin, ...(cookie ? { cookie } : {}) },
         ...(method === "GET"
           ? {}
           : { body: body instanceof Buffer ? new Uint8Array(body) : JSON.stringify(body ?? {}) }),
       });
+    const ask = async (method: string, url: string, body?: unknown) => {
+      const r = await send(method, url, body);
       const json = (await r.json()) as any;
       assert.equal(r.status, 200, `${method} ${url}: ${JSON.stringify(json)}`);
       return json;
     };
     return Object.assign(ask, {
+      raw: async (method: string, url: string, body?: unknown) => {
+        const r = await send(method, url, body);
+        return { status: r.status, text: await r.text() };
+      },
       /** Saves the note with this in place of that, as it is on disk. */
       edit: (from: string, to: string, file = "a.md") => {
         const text = fs.readFileSync(path.join(root, file), "utf8");
@@ -331,6 +338,81 @@ test("a name is anyone's text: in Git, the log and a note it is only a name", { 
     }
     assert.equal(new Set(seen).size, names.length - 1);
   } finally {
+    await t.close();
+  }
+});
+
+test("no room for a version: refused in plain words, nothing half restored, and each change keeps its author", {
+  skip,
+}, async () => {
+  const t = await shared();
+  const bin = path.join(tmp, "bin"),
+    full = path.join(tmp, "full"),
+    real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim(),
+    before = process.env.PATH;
+  // a git that finds no room for a version, as settingsFull.test.ts has it; `full` holds how many it still makes
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(
+    path.join(bin, "git"),
+    `#!/bin/sh
+if [ -e '${full}' ]; then
+  left=$(cat '${full}')
+  case "$1" in commit) [ "$left" -gt 0 ] && echo $((left - 1)) > '${full}' && exec '${real}' "$@";; esac
+  case "$1" in init|commit) echo "fatal: unable to write: No space left on device" >&2; exit 128;; esac
+  [ "$1" = add ] && [ "$left" -eq 0 ] && { echo "fatal: unable to write: No space left on device" >&2; exit 128; }
+fi
+exec '${real}' "$@"
+`,
+    { mode: 0o755 },
+  );
+  try {
+    const ada = await t.person("Ada"),
+      bo = await t.person("Bo");
+    for (const f of ["gone.md", "here.md"]) fs.writeFileSync(path.join(t.root, f), "a\n\nb\n");
+    await t.checkpoint();
+    const [first] = await t.versions(),
+      picture = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 255, 254]);
+    process.env.PATH = `${bin}${path.delimiter}${before}`;
+    fs.writeFileSync(full, "0");
+    // everything goes on, without a version
+    await ada.edit("one", "one Ada");
+    await bo.edit("three", "three Bo");
+    const { path: note } = await ada("POST", "/api/note", { dir: "", title: "Valve" });
+    await bo("POST", "/api/upload?path=p.png", picture);
+    await bo("POST", "/api/folder", { path: "x" });
+    await ada("POST", "/api/move", { from: "p.png", to: "x/q.png" });
+    await bo.edit("# Valve", "# Valve of Bo", note);
+    await ada("POST", "/api/trash", { path: "gone.md" });
+    await bo.edit("b", "b Bo", "here.md");
+    await ada("POST", "/api/move", { from: "here.md", to: "there.md" });
+    await t.owner.edit("four", "four Owner");
+    assert.equal((await t.checkpoint()).id, null);
+    // a restore would write over what no version has: it isn't done
+    const text = fs.readFileSync(path.join(t.root, "a.md"), "utf8");
+    const r = await bo.raw("POST", "/api/versions/restore", { id: first.id, path: "a.md" });
+    assert.ok(r.status >= 500, String(r.status));
+    assert.doesNotMatch(r.text, new RegExp(`${tmp}|${os.homedir()}`));
+    assert.equal(fs.readFileSync(path.join(t.root, "a.md"), "utf8"), text);
+    // room for two versions only, then for all: none twice, none under another's name
+    fs.writeFileSync(full, "2");
+    assert.equal((await t.checkpoint()).id, null);
+    await ada.edit("two", "two Ada");
+    fs.rmSync(full);
+    await t.checkpoint();
+    assert.equal(t.git("status", "--porcelain"), "");
+    assert.deepEqual(t.blame(), ["Owner: # Pump", "Ada: one Ada", "Ada: two Ada", "Bo: three Bo", "Owner: four Owner"]);
+    const who = (f: string) => t.git("log", "--format=%an", "--", f).trim().split("\n");
+    assert.deepEqual(who("x/q.png"), ["Bo"], "its bytes are Bo's, wherever Ada put it");
+    assert.deepEqual(who(note), ["Bo", "Ada"]);
+    assert.deepEqual(who("gone.md"), ["Ada", "Owner"]);
+    assert.ok(t.blame("there.md").includes("Bo: b Bo"), t.blame("there.md").join());
+    assert.deepEqual(fs.readFileSync(path.join(t.root, "x/q.png")), picture);
+    for (const v of (await t.versions()).slice(1))
+      for (const l of t.git("show", "--format=", v.id, "--", "a.md").matchAll(/^\+(?!\+)\w+ (\w+)$/gm))
+        assert.equal(l[1], v.author);
+  } finally {
+    process.env.PATH = before;
+    fs.rmSync(full, { force: true });
     await t.close();
   }
 });
