@@ -347,7 +347,11 @@ export class History {
     try {
       this.checkPaths(id); // before anything is written
       this.save("Before a restore");
-      this.checkout(id, rel || ".");
+      try {
+        this.checkout(id, rel || ".");
+      } catch (e) {
+        throw this.stopped(plainGit(e), rel || ".");
+      }
     } catch (e) {
       throw plainGit(e);
     }
@@ -361,6 +365,24 @@ export class History {
       console.error(`malachite: history: ${(e as Error).message}`); // the files are back: the next version has them
       return null;
     }
+  }
+
+  /** A restore's failure, said as one that stopped part way when files are already as the version has them: each is
+   *  written whole, one after the other, and those before the one that failed stay (malachite#541). */
+  private stopped(e: unknown, under: string): unknown {
+    let changed = "";
+    try {
+      changed = this.git("--no-optional-locks", "status", "--porcelain", "--untracked-files=all", "--", under);
+    } catch {
+      /* Git can't tell: the failure as it is */
+    }
+    if (!changed) return e;
+    const { code, message } = e as NodeJS.ErrnoException,
+      full = code === "ENOSPC" || code === "EDQUOT";
+    return new HubError(
+      say("malachite.msg.restore-stopped", { error: full ? "the disk is full" : message }),
+      full ? 507 : 500,
+    );
   }
 
   /** Refuses a version that holds a path not to be written to, anywhere in it: a version can come with another
