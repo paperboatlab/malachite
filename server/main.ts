@@ -75,10 +75,12 @@ export function serve(
     share?.emit(e);
   };
   // who this server is, first on each /events connection (the kit's ServerHello; ServerGone in the page, QA U2)
-  const hello = serverHello();
+  const own = serverHello();
+  // then that this is a new connection: the page reads again what it may not have heard since the last one
+  const hello = `${own}data: ${JSON.stringify({ type: "joined" })}\n\n`;
   // and in every answer to /api/, where a request that names another server is refused: a window opened from one that
   // stopped writes nothing here before it knows that this one has its hub (client/connection.ts, malachite#558)
-  const serverId = (JSON.parse(hello.slice("data: ".length)) as { id: string }).id;
+  const serverId = (JSON.parse(own.slice("data: ".length)) as { id: string }).id;
   // the folders this server's make wrote, by their real path: Install it for me now and Save as .pbpkg… take only these,
   // so the page installs or packs nothing but what it just made (as Simplicial's and Articula's servers)
   const madeHere = new Set<string>();

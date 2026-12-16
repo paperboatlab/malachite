@@ -44,6 +44,7 @@ const hearing = new Set<(e: any) => void>();
 let turn = 0,
   opened = 0,
   soon = 0, // how long until the stream is opened again, while it keeps breaking with the server there
+  joined = false, // a stream has been open before
   heard = 0, // when anything last came on it: the server says it is there every ten seconds
   later: ReturnType<typeof setTimeout> | undefined,
   stop: (() => void) | undefined;
@@ -51,6 +52,16 @@ const stream = () => (turn ? `/events?again=${turn}` : "/events");
 /** An event to the page as if the server had sent it. */
 export const tell = (e: Record<string, unknown>) => {
   heard = Date.now();
+  if (e.type === "alive") return;
+  if (e.type === "joined") {
+    // the browser opens a broken stream again by itself, and what was said between the two is lost
+    if (joined) {
+      missed = true;
+      void look();
+    }
+    joined = true;
+    return;
+  }
   if (e.type === "signed-out" || e.type === "hub-closed") return refusedAs(e.type);
   for (const h of [...hearing]) h(e);
 };
@@ -75,7 +86,8 @@ export const listen: Listen = (f) => {
   };
 };
 /** A network that only drops what is sent breaks no stream and ends no request: no word for this long, and the page
- *  asks. A request waits less, and one that only reads, or saves a file, is given up once nothing answers. */
+ *  asks. A request waits less, and one that does no harm twice (it reads, saves a file, or makes
+ *  a version before a save) is given up once nothing answers: what waits for it would wait for ever. */
 const SILENT_MS = 25_000,
   SLOW_MS = 10_000;
 const silent = () => stop !== undefined && Date.now() - heard > SILENT_MS;
@@ -176,10 +188,12 @@ export async function ask(input: string, init: RequestInit = {}): Promise<Respon
   if (id !== undefined) headers.set(SERVER_HEADER, id);
   const ctl = new AbortController(),
     slow = setTimeout(() => void look(), SLOW_MS);
-  if (read || init.method === "PUT") pending.add(ctl);
+  if (read || init.method === "PUT" || /^\/api\/versions\/(keep|checkpoint)$/.test(input)) pending.add(ctl);
   let r: Response;
   try {
     r = await fetch(input, { ...init, headers, signal: ctl.signal });
+    const body = await r.blob(); // whole, or no answer: the network may go in the middle of it
+    r = new Response(body.size ? body : null, { status: r.status, statusText: r.statusText, headers: r.headers });
   } catch {
     // tried again just now, by a server that is there: said as any failure is, and tried less often
     const again = Date.now() - back > 5000;

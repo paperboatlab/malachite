@@ -50,6 +50,8 @@ export function useDraft(o: {
   on.current = o;
   /** Each file's text as this page last had it from disk or wrote it: what its typing is made on. */
   const disk = useRef(new Map<string, string>());
+  /** The texts sent for a file and never answered: each may be in it all the same. */
+  const unsure = useRef(new Map<string, string[]>());
   /** The files changed elsewhere in lines also typed here, and what each held then: written once that is answered. */
   const held = useRef(new Map<string, string>());
   /** The file asked about now (Not now: none, until the next save). */
@@ -83,6 +85,7 @@ export function useDraft(o: {
     (path?: string) => {
       if (path !== undefined) {
         held.current.delete(path);
+        unsure.current.delete(path);
         refused.current.delete(path);
         setClash((c) => (c === path ? null : c));
         if (kept.current.delete(path)) mark();
@@ -98,6 +101,7 @@ export function useDraft(o: {
   const dropAll = useCallback(() => {
     kept.current.clear();
     held.current.clear();
+    unsure.current.clear();
     refused.current.clear();
     disk.current.clear();
     setClash(null);
@@ -130,13 +134,22 @@ export function useDraft(o: {
           try {
             const r = await api.save(p, text, base);
             saved.current = `${p}:${r.mtime}`;
+            unsure.current.delete(p);
             break;
           } catch (e) {
+            if (e instanceof NoAnswer) unsure.current.set(p, [text, ...(unsure.current.get(p) ?? [])]);
             const theirs = movedOn(e);
             if (theirs === undefined || base === undefined || tries === 5) throw e;
             const mine = textOf(p); // the newest typed in it
             if (mine === undefined) return;
-            const m = merge3(base, mine, theirs);
+            // a save whose answer was lost did arrive when the file has all that it changed: typing went on from there
+            const arrived = unsure.current.get(p)?.find((t) => {
+              const m = merge3(base, t, theirs);
+              return !m.clashes && m.text === theirs;
+            });
+            unsure.current.delete(p);
+            if (arrived !== undefined) disk.current.set(p, arrived);
+            const m = merge3(arrived ?? base, mine, theirs);
             if (m.clashes) {
               held.current.set(p, theirs);
               setClash(p);

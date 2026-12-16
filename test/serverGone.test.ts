@@ -9,8 +9,8 @@ import path from "node:path";
 import os from "node:os";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
-import net from "node:net";
 import type { Page } from "playwright-core";
+import { network } from "./network.ts";
 import { END, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
 
 async function hello(base: string): Promise<unknown> {
@@ -222,48 +222,103 @@ test("a network that drops everything, then is back: it says so while it lasts, 
   timeout: 150_000,
 }, async () => {
   const t = await rig();
-  // the way there: what comes is held, unanswered, while the network is `down`
-  let down = false;
-  const ends = new Set<net.Socket>();
-  const way = net.createServer((near) => {
-    const far = net.connect(t.port, "127.0.0.1");
-    for (const [from, to] of [
-      [near, far],
-      [far, near],
-    ]) {
-      ends.add(from);
-      from.on("data", (d) => void (down || to.write(d)));
-      from.on("close", () => to.destroy());
-      from.on("error", () => {});
-    }
-  });
-  await new Promise<void>((r) => way.listen(0, "127.0.0.1", r));
-  const own = (way.address() as net.AddressInfo).port;
+  const way = await network(t.port);
   try {
-    const page = await t.open(`http://127.0.0.1:${own}`);
+    const page = await t.open(way.url);
     await page.keyboard.type(" first");
     await waitForFile(t.file, (s) => s.includes("rack. first"));
-    down = true;
+    way.set("lost");
     await page.keyboard.type(" second");
     await lost(page).waitFor({ timeout: 25_000 });
     assert.match(await unsaved(page).inputValue(), /rack\. first second/);
     fs.writeFileSync(t.file, fs.readFileSync(t.file, "utf8").replace("The pinion.", "The pinion turns."));
     await page.waitForTimeout(1500);
     assert.ok(await lost(page).isVisible(), "for as long as it lasts");
-    down = false;
+    way.set("up");
     await lost(page).waitFor({ state: "detached", timeout: 15_000 });
     await waitForFile(t.file, (s) => s.includes("rack. first second") && s.includes("The pinion turns."));
     await page.locator(".pm-doc p", { hasText: "The pinion turns." }).waitFor({ timeout: 10_000 });
     // with nothing typed it is noticed too, by the silence
-    down = true;
+    way.set("lost");
     await lost(page).waitFor({ timeout: 45_000 });
     assert.match((await lost(page).textContent()) ?? "", /Everything you typed is saved/);
-    down = false;
+    way.set("up");
     await lost(page).waitFor({ state: "detached", timeout: 15_000 });
     assert.deepEqual(t.errors, []);
   } finally {
-    for (const e of ends) e.destroy();
     way.close();
+    await t.close();
+  }
+});
+
+test("what changed while the event stream was away shows once it is back, with nothing typed and nothing said", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const t = await rig();
+  const way = await network(t.port);
+  try {
+    const page = await t.open(way.url);
+    way.set("refused");
+    way.set("up");
+    fs.writeFileSync(t.file, NOTE.replace("The pinion.", "The pinion turns."));
+    await page.locator(".pm-doc p", { hasText: "The pinion turns." }).waitFor({ timeout: 10_000 });
+    assert.equal(await page.getByRole("dialog").count(), 0);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    way.close();
+    await t.close();
+  }
+});
+
+test("Keep mine pressed as the network goes: it is asked again, and works once the network is back", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await rig();
+  const way = await network(t.port);
+  try {
+    const page = await t.open(way.url);
+    const asked = page.getByRole("dialog", { name: "motor.md changed on disk" });
+    await page.keyboard.type(" mine");
+    fs.writeFileSync(t.file, NOTE.replace("The rack.", "The rack. theirs"));
+    await asked.waitFor({ timeout: 10_000 });
+    way.set("lost");
+    await asked.getByRole("button", { name: "Keep mine" }).click();
+    await lost(page).waitFor({ timeout: 25_000 });
+    assert.match(await unsaved(page).inputValue(), /rack\. mine/);
+    way.set("up");
+    await lost(page).waitFor({ state: "detached", timeout: 15_000 });
+    await asked.getByRole("button", { name: "Keep mine" }).click();
+    await waitForFile(t.file, NOTE.replace("The rack.", "The rack. mine"));
+    assert.deepEqual(t.errors, []);
+  } finally {
+    way.close();
+    await t.close();
+  }
+});
+
+test("a save that arrived, its answer lost: its own words aren't taken for another's", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const t = await rig();
+  try {
+    const page = await t.open();
+    let cut = true;
+    await page.route(/\/api\/note\?/, async (r) => {
+      if (r.request().method() !== "PUT" || !cut) return r.continue();
+      cut = false;
+      await r.fetch();
+      fs.writeFileSync(t.file, fs.readFileSync(t.file, "utf8").replace("The pinion.", "The pinion turns."));
+      await page.keyboard.type(" second");
+      await r.abort();
+    });
+    await page.keyboard.type(" first");
+    await waitForFile(t.file, NOTE.replace("The rack.", "The rack. first second").replace("pinion.", "pinion turns."));
+    assert.equal(await page.getByRole("dialog").count(), 0);
+    assert.deepEqual(t.errors, []);
+  } finally {
     await t.close();
   }
 });
