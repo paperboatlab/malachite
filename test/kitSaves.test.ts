@@ -28,12 +28,12 @@ async function rig() {
   const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-  const send = async (method: string, url: string, body: object | Buffer) => {
+  const send = async (method: string, url: string, body?: object | Buffer) => {
     const raw = Buffer.isBuffer(body);
     const r = await fetch(`${base}${url}`, {
       method,
       headers: { origin: base, ...(raw ? {} : { "content-type": "application/json" }) },
-      body: raw ? new Uint8Array(body) : JSON.stringify(body),
+      body: raw ? new Uint8Array(body) : JSON.stringify(body), // none for a GET
     });
     return { status: r.status, ...((await r.json()) as { error?: string; id?: string }) };
   };
@@ -165,6 +165,29 @@ test("a note or a view that is a link stays one, and its file is saved", { skip 
     assert.equal(r.error, "dangling.md is a link to a file that isn't there");
     kept("data/dangling.md");
     assert.ok(!fs.existsSync(at("data/gone.md")));
+  } finally {
+    close();
+  }
+});
+
+test("the trash: an empty id is refused, not the whole trash; an entry without a time is listed", async () => {
+  const { at, send, close } = await rig();
+  try {
+    for (const name of ["x.md", "y.md"]) fs.writeFileSync(at(name), `# ${name}\n`);
+    for (const name of ["x.md", "y.md"]) assert.equal((await send("POST", "/api/trash", { path: name })).status, 200);
+    const entries = () => fs.readdirSync(at(".malachite/trash")).sort();
+    const before = entries();
+    assert.equal(before.length, 2);
+    assert.notEqual((await send("POST", "/api/trash/delete", { id: "" })).status, 200);
+    assert.deepEqual(entries(), before);
+
+    const meta = at(`.malachite/trash/${before[0]}/trashed.json`);
+    const { time, ...rest } = JSON.parse(fs.readFileSync(meta, "utf8")) as Record<string, unknown>;
+    assert.ok(time);
+    fs.writeFileSync(meta, JSON.stringify(rest));
+    const listed = await send("GET", "/api/trash");
+    assert.equal(listed.status, 200);
+    assert.match(JSON.stringify(listed), /x\.md.*y\.md|y\.md.*x\.md/);
   } finally {
     close();
   }
