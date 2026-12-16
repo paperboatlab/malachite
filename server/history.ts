@@ -5,6 +5,7 @@
 // hub elsewhere fetches every other machine's bundle and merges it: the files came by the sync, the
 // bundles bring their past. People see versions and Restore.
 import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { withLock } from "./fileLock.ts";
@@ -20,6 +21,14 @@ export type FlushHistory = () => string | null;
 
 /** No version's file is shown as text when it is bigger than this (a diff of it is of no use, and it would be read whole). */
 export const TEXT_MAX = 16 << 20;
+
+/** A Restore reads its files from Git this many at a time, and no more bytes than this: one process for all of them,
+ *  and a big hub's files never all in memory at once. */
+const BATCH_FILES = 200,
+  BATCH_BYTES = 32 << 20;
+
+/** A file of a version, as `git diff --raw` names it. */
+type Blob = { mode: string; sha: string; rel: string };
 
 export { machine };
 
@@ -60,18 +69,21 @@ export class History {
   private git(...args: string[]): string {
     return this.run(args).toString("utf8");
   }
-  /** One Git command in the hub's history, as bytes; `env` adds to its environment (a second index, say). */
-  private run(args: string[], env?: NodeJS.ProcessEnv): Buffer {
-    return this.locked(() => this.runNow(args, env));
+  /** One Git command in the hub's history, as bytes; `env` adds to its environment (a second index, say), `input` is
+   *  what it reads. */
+  private run(args: string[], env?: NodeJS.ProcessEnv, input?: string): Buffer {
+    return this.locked(() => this.runNow(args, env, input));
   }
-  private runNow(args: string[], env?: NodeJS.ProcessEnv): Buffer {
+  private runNow(args: string[], env?: NodeJS.ProcessEnv, input?: string): Buffer {
     return execFileSync("git", args, {
       cwd: this.hub.root,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+      input,
       maxBuffer: 1 << 30, // a status of 30 000 new files is past the default 1 MiB
       env: {
         ...process.env,
         LC_ALL: "C", // its reasons are read (plainGit)
+        GIT_LITERAL_PATHSPECS: "1", // a path is a name, never a pattern: `[g]lob.md`, `:(a).md`
         GIT_DIR: this.gitDir,
         GIT_WORK_TREE: this.hub.root,
         GIT_AUTHOR_NAME: this.hub.author,
@@ -279,7 +291,7 @@ export class History {
     if (!this.ok) throw new HubError(say("malachite.msg.bad-request", { why: "this hub keeps no versions" }), 409);
     // the files on disk as `save()` would take them, in an index of their own (the hub's own is never touched)
     const index = path.join(this.gitDir, `diff-${process.pid}-${++this.diffCount}.index`),
-      env = { GIT_INDEX_FILE: index, GIT_LITERAL_PATHSPECS: "1" };
+      env = { GIT_INDEX_FILE: index };
     try {
       const own = path.join(this.gitDir, "index");
       if (fs.existsSync(own)) fs.copyFileSync(own, index);
@@ -387,7 +399,7 @@ export class History {
       throw new HubError(say("malachite.msg.bad-request", { why: `${under} is not in that version` }));
     // ":<mode> <mode> <sha> <sha> <status>", then the path, each ended by a NUL
     const diff = this.git("diff", "--raw", "-z", "--no-renames", "--no-abbrev", "HEAD", id, "--", under).split("\0");
-    const files: { mode: string; sha: string; rel: string }[] = [];
+    const files: Blob[] = [];
     for (let i = 0; i + 1 < diff.length; i += 2) {
       const [, mode, , sha] = diff[i].split(" "),
         rel = diff[i + 1];
@@ -395,11 +407,9 @@ export class History {
       if (inside(rel) !== rel) throw unsafe(rel); // checkPaths again, by our own rule, before the first write
       files.push({ mode, sha, rel });
     }
-    for (const { mode, sha, rel } of files) {
+    for (const { mode, rel, bytes } of this.contents(files)) {
       const abs = path.join(this.hub.root, rel),
-        link = mode === "120000",
-        // --filters: with the line endings a checkout gives it
-        bytes = this.run(["cat-file", ...(link ? ["blob"] : ["--filters", `--path=${rel}`]), sha]);
+        link = mode === "120000";
       // as Git does: a file or a link where the version has a folder makes way, and a folder where it has a file. So
       // every folder on the way is a real one, and no link (one there before, or one just written) leads out of the hub
       let dir = this.hub.root;
@@ -419,6 +429,69 @@ export class History {
         fs.renameSync(tmp, abs);
       } else writeWhole(abs, bytes, mode === "100755" ? 0o777 : undefined, clear);
     }
+  }
+
+  /** Each of `files` with what it holds, in order, as a checkout writes it: a batch at a time. */
+  private *contents(files: Blob[]): Generator<Blob & { bytes: Buffer }> {
+    if (!files.length) return;
+    const sizes = this.run(["cat-file", "--batch-check"], undefined, files.map((f) => `${f.sha}\n`).join(""))
+      .toString("utf8")
+      .split("\n")
+      .slice(0, files.length)
+      .map((line) => {
+        const size = Number(line.split(" ")[2]); // "<sha> blob <size>", or "<sha> missing"
+        if (Number.isNaN(size)) throw new HubError(say("malachite.msg.server-failed", { error: line }), 500);
+        return size;
+      });
+    for (let from = 0, to = 0; from < files.length; from = to) {
+      let bytes = 0;
+      do bytes += sizes[to++];
+      while (to < files.length && to - from < BATCH_FILES && bytes + sizes[to] <= BATCH_BYTES);
+      const batch = files.slice(from, to),
+        // a name with a line break can't be a line of the batch's input
+        alone = (f: Blob) => f.rel.includes("\n"),
+        plain = this.batch(
+          batch.filter((f) => f.mode !== "120000" && !alone(f)),
+          true,
+        ),
+        links = this.batch(
+          batch.filter((f) => f.mode === "120000"),
+          false,
+        );
+      for (const f of batch)
+        yield {
+          ...f,
+          bytes:
+            f.mode === "120000"
+              ? (links.shift() as Buffer)
+              : alone(f)
+                ? this.run(["cat-file", "--filters", `--path=${f.rel}`, f.sha])
+                : (plain.shift() as Buffer),
+        };
+    }
+  }
+
+  /** What each of `files` holds, from one `git cat-file --batch`; with `filters`, with the line endings a checkout
+   *  gives it at its path. */
+  private batch(files: Blob[], filters: boolean): Buffer[] {
+    if (!files.length) return [];
+    // each file's bytes follow a line of a mark no file can hold; Git's own size is of the file before the filters
+    const mark = `${randomBytes(16).toString("hex")}\n`,
+      out = this.run(
+        ["cat-file", "--buffer", `--batch=${mark.trim()}`, ...(filters ? ["--filters"] : [])],
+        undefined,
+        files.map((f) => (filters ? `${f.sha} ${f.rel}\n` : `${f.sha}\n`)).join(""),
+      );
+    const parts: Buffer[] = [];
+    for (let at = out.indexOf(mark); at >= 0; ) {
+      const start = at + mark.length,
+        next = out.indexOf(mark, start);
+      parts.push(out.subarray(start, (next < 0 ? out.length : next) - 1)); // the line break Git puts after each
+      at = next;
+    }
+    if (parts.length !== files.length)
+      throw new HubError(say("malachite.msg.server-failed", { error: "a file is missing" }), 500);
+    return parts;
   }
 
   /** This machine's history, packed in one file in the hub (written whole, then renamed). */
