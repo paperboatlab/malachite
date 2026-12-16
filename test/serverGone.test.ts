@@ -322,3 +322,25 @@ test("a save that arrived, its answer lost: its own words aren't taken for anoth
     await t.close();
   }
 });
+
+test("a save that went with a dead connection is sent again, though the server answers everything else", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const t = await rig();
+  try {
+    const page = await t.open();
+    let first = true;
+    await page.route(/\/api\/note\?/, async (r) => {
+      if (r.request().method() !== "PUT" || !first) return r.continue();
+      first = false; // never answered
+    });
+    await page.keyboard.type(" first");
+    await waitForFile(t.file, NOTE.replace("The rack.", "The rack. first"), 25_000);
+    assert.equal(await page.getByRole("dialog").count(), 0);
+    assert.equal(await page.locator(".toast").count(), 0);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});

@@ -1,4 +1,4 @@
-// Three windows on one note of a shared hub, typing at random while their networks come and go and the server is started
+// Three windows on one note of a shared hub (every third round, a text file), typing at random while their networks come and go and the server is started
 // again (malachite#557, #558, #560): the owner's, and two people's from another address, one of them in Edit source. At
 // the end everything is answered and saved, and then every word typed is in the file or in a version, and the three
 // windows read as the file. One round of 30 s; PB_ROUNDS=<n> plays more, PB_SEED=<n> starts from another, and PB_LOG=<dir>
@@ -28,7 +28,9 @@ async function round(seed: number) {
   const rnd = (n: number) => (s = (s * 48271) % 2147483647) % n;
   const tmp = tempDir("mlc-three-"),
     hub = makeHub(path.join(tmp, "hub"), { id: "h_three", name: "lab" }),
-    file = path.join(hub, "a.md"),
+    plain = seed % 3 === 0, // a text file, in the code editor
+    name = plain ? "a.txt" : "a.md",
+    file = path.join(hub, name),
     began = Date.now(),
     log: string[] = [];
   const say = (what: string) => void log.push(`${((Date.now() - began) / 1000).toFixed(2).padStart(6)} ${what}`);
@@ -51,8 +53,9 @@ async function round(seed: number) {
     await page.locator("header.bar").waitFor();
   };
   const wins: Win[] = [];
+  const source = (who: string) => plain || who === "grace";
   const text = (w: Win) =>
-    w.page.locator(w.name === "grace" ? ".cm-content" : ".pm-doc").evaluate((e) => (e as HTMLElement).innerText);
+    w.page.locator(source(w.name) ? ".cm-content" : ".pm-doc").evaluate((e) => (e as HTMLElement).innerText);
   const unsaved = (w: Win) => w.page.locator(".editor-tab-dirty").count();
   const dialog = (w: Win) =>
     w.page.evaluate(() => [...document.querySelectorAll("[role=dialog]")].map((d) => d.ariaLabel ?? "").at(-1) ?? null);
@@ -85,7 +88,7 @@ async function round(seed: number) {
     if (await answer(w, false)) return;
     const what = rnd(10);
     if (what < 3) {
-      const lines = w.page.locator(w.name === "grace" ? ".cm-line" : ".pm-doc p");
+      const lines = w.page.locator(source(w.name) ? ".cm-line" : ".pm-doc p");
       const at = rnd(Math.max(1, await lines.count()));
       await lines
         .nth(at)
@@ -96,7 +99,7 @@ async function round(seed: number) {
     }
     if (what === 3) {
       await w.page.keyboard.press("Enter");
-      if (w.name === "grace") await w.page.keyboard.press("Enter");
+      if (source(w.name)) await w.page.keyboard.press("Enter");
     }
     const word = `${w.name}${++w.n};`; // "ada1;" is in no other word
     await w.page.keyboard.type(` ${word}`, { delay: 5 + rnd(40) });
@@ -109,7 +112,7 @@ async function round(seed: number) {
   };
 
   try {
-    for (const [name, host, url] of [
+    for (const [who, host, url] of [
       ["owner", "127.0.0.1", app.url],
       ["ada", "127.0.0.2", shared],
       ["grace", "127.0.0.2", shared],
@@ -117,17 +120,17 @@ async function round(seed: number) {
       const way = await network(port, host),
         context = await app.browser.newContext({ proxy: { server: way.url } }),
         page = await context.newPage();
-      page.on("pageerror", (e) => errors.push(`${name}: ${e}`));
-      if (name !== "owner") {
+      page.on("pageerror", (e) => errors.push(`${who}: ${e}`));
+      if (who !== "owner") {
         await page.goto(url);
-        await signIn(page, name);
+        await signIn(page, who);
       }
-      await page.goto(`${url}?open=a.md${name === "grace" ? "&mode=source" : ""}`);
+      await page.goto(`${url}?open=${name}${who === "grace" && !plain ? "&mode=source" : ""}`);
       await page
-        .locator(name === "grace" ? ".cm-content" : ".pm-doc")
+        .locator(source(who) ? ".cm-content" : ".pm-doc")
         .getByText("line six")
         .click();
-      wins.push({ name, page, net: way, n: 0, typed: [] });
+      wins.push({ name: who, page, net: way, n: 0, typed: [] });
     }
     const until = Date.now() + ROUND_MS;
     const faults = (async () => {
@@ -191,7 +194,7 @@ async function round(seed: number) {
     );
     const now = fs.readFileSync(file, "utf8"),
       git = path.join(tmp, "home", "hubs", "h_three", "git"),
-      versions = execFileSync("git", ["--git-dir", git, "log", "--all", "-p", "--format=%an", "--", "a.md"], {
+      versions = execFileSync("git", ["--git-dir", git, "log", "--all", "-p", "--format=%an", "--", name], {
         encoding: "utf8",
         maxBuffer: 1 << 28,
       });

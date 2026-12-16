@@ -187,7 +187,15 @@ export async function ask(input: string, init: RequestInit = {}): Promise<Respon
   const headers = new Headers(init.headers);
   if (id !== undefined) headers.set(SERVER_HEADER, id);
   const ctl = new AbortController(),
-    slow = setTimeout(() => void look(), SLOW_MS);
+    slow = setTimeout(() => void look().then(again), SLOW_MS);
+  // the server answers others by now, and never this one: it went with a connection that is no more, so once more
+  const again = () =>
+    setTimeout(() => {
+      if (way !== "here" || read || !pending.has(ctl)) return;
+      missed = true;
+      ctl.abort();
+      void look();
+    }, 2000);
   if (read || init.method === "PUT" || /^\/api\/versions\/(keep|checkpoint)$/.test(input)) pending.add(ctl);
   let r: Response;
   try {
@@ -196,12 +204,12 @@ export async function ask(input: string, init: RequestInit = {}): Promise<Respon
     r = new Response(body.size ? body : null, { status: r.status, statusText: r.statusText, headers: r.headers });
   } catch {
     // tried again just now, by a server that is there: said as any failure is, and tried less often
-    const again = Date.now() - back > 5000;
+    const first = Date.now() - back > 5000;
     missed = true;
     if (ctl.signal.aborted) throw new NoAnswer(true, read);
-    if (again) void look();
+    if (first) void look();
     else setTimeout(() => void look(), SLOW_MS);
-    throw new NoAnswer(again, read);
+    throw new NoAnswer(first, read);
   } finally {
     clearTimeout(slow);
     pending.delete(ctl);
