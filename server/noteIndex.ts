@@ -94,11 +94,7 @@ export class Index {
         }
       } else {
         if (!st) for (const p of this.under(rel)) read(p); // a folder gone or moved away
-        try {
-          read(rel);
-        } catch {
-          /* outside the hub */
-        }
+        read(rel);
       }
     }
     const tree = this.came;
@@ -111,10 +107,12 @@ export class Index {
     return [...this.all.keys()].filter((p) => p.startsWith(pre));
   }
 
-  /** Re-read one file; gone, it leaves the index. Returns its item, or null when it isn't (or is no longer) a file. */
-  update(rel: string, abs = this.hub.resolve(rel)): Item | null {
+  /** Re-read one file; gone, it leaves the index. Returns its item, or null when it isn't (or is no longer) a file:
+   *  also one now reached through a link that leads out of the hub (a folder become such a link, malachite#544). */
+  update(rel: string, abs?: string): Item | null {
     let st: fs.Stats;
     try {
+      abs ??= this.hub.resolve(rel);
       st = fs.statSync(abs);
     } catch {
       this.delete(rel);
