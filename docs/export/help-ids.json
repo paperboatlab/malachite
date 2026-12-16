@@ -1093,6 +1093,46 @@
       "title": "no template {name}/{file} · malachite template list"
     },
     {
+      "id": "malachite.msg.share-address",
+      "kind": "message",
+      "title": "{why}"
+    },
+    {
+      "id": "malachite.msg.share-sign-in",
+      "kind": "message",
+      "title": "sign in first: open this address in the browser and type the developer code"
+    },
+    {
+      "id": "malachite.msg.share-closed",
+      "kind": "message",
+      "title": "only on the computer that shares this hub"
+    },
+    {
+      "id": "malachite.msg.share-cells-off",
+      "kind": "message",
+      "title": "cells don't run from another computer here"
+    },
+    {
+      "id": "malachite.msg.share-hidden",
+      "kind": "message",
+      "title": "{path} isn't open to other computers"
+    },
+    {
+      "id": "malachite.msg.share-packages",
+      "kind": "message",
+      "title": "{path} is in the hub's own packages: changed only on the computer that shares this hub"
+    },
+    {
+      "id": "malachite.msg.share-hub-closed",
+      "kind": "message",
+      "title": "the shared hub isn't open on its computer now"
+    },
+    {
+      "id": "malachite.msg.needs-safe-origin",
+      "kind": "message",
+      "title": "{what} doesn't work at this address"
+    },
+    {
       "id": "malachite.msg.bad-request",
       "kind": "message",
       "title": "{why}"

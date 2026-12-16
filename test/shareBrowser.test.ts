@@ -1,0 +1,309 @@
+// A shared hub in the browsers of two people on other computers (malachite <hub> --share): they come through a second
+// address of this one by a name of its own over plain http, so the browser keeps from the page what it keeps there
+// (crypto.subtle, the clipboard, the capture of the tab). One note typed in by both; what isn't theirs to do is hidden
+// or says why. Needs the built page (npm run build) and a Chrome.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import type { Page } from "playwright-core";
+import { newCode, readCode, spoken } from "../server/shareCode.ts";
+import { CTRL, END, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
+
+const NOTE = "# Shared\n\nalpha line\n\nmiddle line\n\nbeta line\n\n```julia\n1 + 1\n```\n\n![[fit.jl]]\n";
+const MOD = CTRL === "⌘" ? "Meta" : "Control";
+const NAME = "hub.test";
+const here = skip || (process.platform !== "linux" && "only Linux has 127.0.0.2 without being asked for it");
+
+async function setup(cells = false) {
+  const tmp = tempDir("mlc-shared-");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_shared", name: "lab" });
+  const file = path.join(hub, "a.md");
+  fs.writeFileSync(file, NOTE);
+  fs.writeFileSync(path.join(hub, "fit.jl"), "fit = 2\n");
+  fs.writeFileSync(path.join(hub, "page.html"), "<p>hi</p>\n");
+  const app = await startApp(hub, {
+    tmp,
+    share: { at: [{ ip: "127.0.0.2", name: NAME }], cells },
+    args: [`--host-resolver-rules=MAP ${NAME} 127.0.0.2`],
+  });
+  const errors: string[] = [],
+    refused: string[] = [],
+    url = app.share!.urls()[0];
+  /** Someone's browser, signed in, with the note open. */
+  const person = async (name: string, at = "?open=a.md") => {
+    const page = await (await app.browser.newContext()).newPage();
+    page.on("pageerror", (e) => errors.push(String(e)));
+    page.on("response", (r) => {
+      if (r.status() >= 400 && r.status() !== 409) refused.push(`${r.status()} ${new URL(r.url()).pathname}`);
+    });
+    await page.goto(url);
+    refused.length = 0; // the sign-in page is one
+    await page.getByLabel("Your name").fill(name);
+    await page.getByLabel("Code").fill(spoken(readCode(hub)!));
+    await page.getByRole("button", { name: "Open the hub" }).click();
+    await page.locator("header.bar").waitFor();
+    await page.goto(`${url}${at}`);
+    await page.locator(".pm-doc").getByText("beta line").waitFor();
+    return page;
+  };
+  return { ...app, hub, file, errors, refused, person, shared: url };
+}
+async function at(page: Page, line: string) {
+  await page.locator(".pm-doc").getByText(line).click();
+  await page.keyboard.press(END);
+}
+const type = (page: Page, text: string) => page.keyboard.type(text, { delay: 10 });
+const shows = (page: Page, text: string, ms = 10_000) =>
+  page.locator(".pm-doc").getByText(text).waitFor({ timeout: ms });
+const question = (page: Page) => page.getByRole("dialog", { name: "a.md changed on disk" });
+
+test("two people on one note: the other's edit shows in two seconds, the caret and undo stay one's own", {
+  skip: here,
+  timeout: 120_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const a = await t.person("Ada"),
+      b = await t.person("Grace");
+    assert.equal(await a.evaluate(() => isSecureContext || "subtle" in crypto), false, "as over plain http");
+    assert.deepEqual(
+      t.share!.people.connected().map((p) => p.name),
+      ["Ada", "Grace"],
+    );
+    // B's caret is in a line of B's own while A types in another
+    await at(b, "beta line");
+    await type(b, " from B");
+    await shows(a, "beta line from B");
+    await at(a, "alpha line");
+    await type(a, " from A");
+    const stopped = Date.now();
+    await shows(b, "alpha line from A");
+    const took = Date.now() - stopped;
+    assert.ok(took < 2500, `A's words showed to B ${took} ms after the last key`);
+    await type(b, " on"); // B never clicked again
+    await waitForFile(t.file, (s) => s.includes("alpha line from A\n") && s.includes("beta line from B on\n"), 10_000);
+    await shows(a, "beta line from B on");
+    // both at once
+    await Promise.all([type(a, " one"), type(b, " two")]);
+    await waitForFile(t.file, (s) => s.includes("from A one\n") && s.includes("from B on two\n"), 10_000);
+    for (const p of [a, b]) {
+      await shows(p, "alpha line from A one");
+      await shows(p, "beta line from B on two");
+      assert.equal(await question(p).count(), 0);
+    }
+    // B's undo takes back B's words, never A's
+    for (let i = 0; i < 12; i++) await b.keyboard.press(`${MOD}+z`);
+    await waitForFile(t.file, (s) => s.includes("alpha line from A one\n") && s.includes("beta line\n"), 10_000);
+    // the window of the computer that shares it, beside them, the same
+    const own = await (await t.browser.newContext()).newPage();
+    await own.goto(`${t.url}?open=a.md`);
+    await at(own, "middle line");
+    await type(own, " from home");
+    await shows(a, "middle line from home");
+    await type(a, " three");
+    await shows(own, "alpha line from A one three");
+    for (let i = 0; i < 6; i++) await own.keyboard.press(`${MOD}+z`);
+    await waitForFile(t.file, (s) => s.includes("from A one three\n") && s.includes("middle line\n"), 10_000);
+    assert.equal(await own.locator(".nocell").count(), 0, "its cells run");
+    assert.deepEqual([t.errors, t.refused], [[], []]);
+  } finally {
+    await t.close();
+  }
+});
+
+test("two people on one line: nobody's words go until one of them says which stay", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const a = await t.person("Ada"),
+      b = await t.person("Grace");
+    await at(a, "middle line");
+    await at(b, "middle line");
+    await Promise.all([type(a, " from A"), type(b, " from B")]);
+    const asked = await Promise.any(
+      [a, b].map((p) =>
+        question(p)
+          .waitFor({ timeout: 10_000 })
+          .then(() => p),
+      ),
+    );
+    const [mine, theirs] = asked === a ? ["from A", "from B"] : ["from B", "from A"];
+    await waitForFile(t.file, (s) => s.includes(`middle line ${theirs}`), 10_000);
+    await shows(asked, `middle line ${mine}`);
+    await question(asked).getByRole("button", { name: "Keep mine" }).click();
+    for (const p of [a, b]) await shows(p, `middle line ${mine}`);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("what isn't theirs to do is hidden or says why, at the cell too; copying works over plain http", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const a = await t.person("Ada");
+    // the cells
+    const cells = a.locator(".nocell");
+    await cells.nth(1).waitFor();
+    assert.equal(await cells.count(), 2, "the snippet's and the run card's");
+    assert.match((await cells.first().textContent())!, /doesn't run from this computer/);
+    assert.match((await cells.first().getAttribute("title"))!, /only on the computer that shares this hub/);
+    assert.equal(await a.getByRole("button", { name: /^(Run|Rerun)\b/ }).count(), 0);
+    // the bar: the hub by its name, no other hub, no runtimes
+    const bar = a.locator("header.bar");
+    assert.match((await bar.textContent())!, /lab/);
+    assert.equal(await bar.locator(".ws-well").count(), 0);
+    assert.equal(await bar.getByRole("button", { name: /Runtimes/ }).count(), 0);
+    // Ctrl K: nothing that is refused; a command that can't run says why
+    await a.keyboard.press(`${MOD}+k`);
+    const list = a.locator("#pb-search-list");
+    await list.waitFor();
+    const all = (await list.locator("[id^=pb-search-]").allTextContents()).join("\n");
+    for (const no of [
+      /Open file…/,
+      /Open folder/,
+      /Open a hub/,
+      /Close hub/,
+      /Save as/,
+      /template/,
+      /Make a package/,
+      /Manage runtimes/,
+      /as a site/,
+      /Switch app/,
+    ])
+      assert.doesNotMatch(all, no);
+    for (const yes of [/New note/, /Export note as HTML/, /Show the trash/]) assert.match(all, yes);
+    await a.keyboard.type("Run all cells");
+    await list.getByText("Run all cells").waitFor();
+    await list.locator('[title*="only on the computer that shares this hub"]').waitFor();
+    await a.keyboard.press("Escape");
+    // a file's menu
+    await a.getByRole("treeitem", { name: /^page\.html/ }).click({ button: "right" });
+    const menu = a.getByRole("menu").last();
+    await menu.getByText("Copy path").waitFor();
+    const items = (await menu.textContent())!;
+    assert.doesNotMatch(items, /Reveal|Open in|package/);
+    // copying, with no navigator.clipboard of the browser's
+    await menu.getByText("Copy path").click();
+    await a.getByText("Path copied").waitFor();
+    await a.locator(".pm-doc").getByText("alpha line").click();
+    await a.keyboard.press(END);
+    await a.keyboard.press(`${MOD}+v`);
+    await waitForFile(t.file, (s) => s.includes("alpha linepage.html"), 10_000);
+    // the theme is theirs, kept in their browser and not in the computer's settings
+    await a.keyboard.press(`${MOD}+,`);
+    const settings = a.getByRole("dialog", { name: /Settings/ });
+    await settings.waitFor();
+    assert.equal(
+      await settings
+        .getByRole("tab", { name: "Hub" })
+        .or(settings.getByText("Hub", { exact: true }))
+        .count(),
+      0,
+    );
+    await a.keyboard.press("Escape");
+    const before = await a.evaluate(() => document.documentElement.dataset.theme);
+    await a.evaluate(() => localStorage.setItem("malachite.guest.settings", '{"theme":"dark","rev":9}'));
+    await a.reload();
+    await a.locator('html[data-theme="dark"]').waitFor({ state: "attached" });
+    assert.notEqual(before, "dark");
+    assert.deepEqual([t.errors, t.refused], [[], []], "the page asks for nothing it is refused");
+    // Malachite reader too
+    await a.goto(`${t.shared}reader/?page=a`);
+    await a.getByText("alpha linepage.html").first().waitFor();
+    assert.deepEqual([t.errors, t.refused], [[], []]);
+  } finally {
+    await t.close();
+  }
+});
+
+test("who edited shows in Versions and in History, and a name is only text there", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const odd = 'Ada &lt;img src=x onerror="alert(1)"&gt; B';
+    const a = await t.person(odd),
+      b = await t.person("Grace");
+    await at(a, "alpha line");
+    await type(a, " from A");
+    await shows(b, "alpha line from A");
+    await at(b, "beta line");
+    await type(b, " from B");
+    await shows(a, "beta line from B");
+    for (const url of [t.shared, t.url]) {
+      const page = await (url === t.url ? await t.browser.newContext() : a.context()).newPage();
+      await page.goto(`${url}?open=a.md`);
+      await page.locator(".pm-doc").waitFor();
+      const status = await page.evaluate(
+        async () => (await fetch("/api/versions/checkpoint", { method: "POST", body: "{}" })).status,
+      );
+      assert.equal(status, 200);
+      await page.reload();
+      const panel = page.locator('.panel[aria-label="Links"]');
+      await panel.locator(".ver em").nth(2).waitFor();
+      assert.deepEqual((await panel.locator(".ver em").allTextContents()).slice(0, 2), ["Grace", odd]);
+      assert.deepEqual([...new Set(await panel.locator(".lev em").allTextContents())], ["Grace", odd]);
+      assert.equal(await panel.locator("img").count(), 0);
+      await page.close();
+    }
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("with --share-cells the cells have their Run", { skip: here, timeout: 60_000 }, async () => {
+  const t = await setup(true);
+  try {
+    const a = await t.person("Ada");
+    await a
+      .getByRole("button", { name: /^Run\b/ })
+      .first()
+      .waitFor();
+    assert.equal(await a.locator(".nocell").count(), 0);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a new code signs everybody out: what is typed stays, and is saved once signed in again", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const a = await t.person("Ada");
+    newCode(t.hub);
+    const gone = a.getByRole("dialog", { name: "Sign in again" });
+    await at(a, "alpha line");
+    await type(a, " typed late");
+    await gone.waitFor({ timeout: 10_000 });
+    await gone.getByRole("button", { name: "Save and reload" }).click();
+    await gone.getByRole("alert").waitFor();
+    assert.ok(!fs.readFileSync(t.file, "utf8").includes("typed late"));
+    const [tab] = await Promise.all([
+      a.context().waitForEvent("page"),
+      gone.getByRole("button", { name: /new tab/ }).click(),
+    ]);
+    await tab.getByLabel("Your name").fill("Ada");
+    await tab.getByLabel("Code").fill(readCode(t.hub)!);
+    await tab.getByRole("button", { name: "Open the hub" }).click();
+    await tab.locator("header.bar").waitFor();
+    await gone.getByRole("button", { name: "Save and reload" }).click();
+    await waitForFile(t.file, (s) => s.includes("alpha line typed late"), 10_000);
+    await gone.waitFor({ state: "detached" });
+    await shows(a, "alpha line typed late");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
