@@ -1193,8 +1193,10 @@ export class Hub {
   restore(id: string, undone = false, to?: string): string {
     this.writable(...(to ? [to] : []));
     const t = this.trashed().find((x) => x.id === id);
-    // what came from `.malachite/` is a view (trashView), and back in `.malachite/views` only: Restore writes nothing else there
-    if (t && Hub.own(t.path) && !isViewPath(t.path))
+    // what came from `.malachite/` is a view (trashView), and back in `.malachite/views` only: Restore writes nothing else
+    // there. Its path is checked in the plain form, as it lands: `x/../.malachite/…` and a link into it are in it too
+    const at = t && this.rel(this.real(this.resolve(t.path)));
+    if (t && at !== undefined && Hub.own(at) && !isViewPath(at))
       throw new HubError(say("malachite.msg.hub-own", { path: t.path }), 403);
     const r = asHub(() => this.bin.restore(id, to));
     this.log("file.restored", r.path, t && r.path !== t.path ? { was: t.path } : {});
