@@ -113,6 +113,76 @@ test("two people on one note: the other's edit shows in two seconds, the caret a
   }
 });
 
+test("Ctrl Z and Ctrl Shift Z never take another person's words, whatever came in between, in a file shown again too", {
+  skip: here,
+  timeout: 120_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const a = await t.person("Ada"),
+      b = await t.person("Grace");
+    const has = (...all: string[]) => waitForFile(t.file, (s) => all.every((x) => s.includes(x)), 10_000);
+    // B types without a pause, B's saves held: Ada's paragraph is saved first, and comes in between
+    let go = () => {};
+    const held = new Promise<void>((r) => (go = r));
+    await b.route(/\/api\/note\?/, async (r) => {
+      if (r.request().method() === "PUT") await held;
+      await r.continue();
+    });
+    await at(b, "middle line");
+    await type(b, " one");
+    await at(b, "alpha line");
+    await type(b, " two");
+    await b.keyboard.press("Enter");
+    await type(b, "Grace's paragraph");
+    await at(a, "alpha line");
+    await a.keyboard.press("Enter");
+    await type(a, "Ada's paragraph");
+    await has("Ada's paragraph");
+    go();
+    await has("Ada's paragraph", "Grace's paragraph", "alpha line two", "middle line one");
+    await shows(b, "Ada's paragraph");
+    const all = fs.readFileSync(t.file, "utf8");
+    const keys = async (key: string, until: (s: string) => boolean) => {
+      for (let i = 0; i < 8; i++) {
+        await b.keyboard.press(key);
+        assert.equal(await b.locator(".pm-doc").getByText("Ada's paragraph").count(), 1, `${key} ${i + 1}`);
+      }
+      await waitForFile(t.file, (s) => until(s) && s.includes("Ada's paragraph"), 10_000);
+    };
+    await keys(`${MOD}+z`, (s) => !/Grace|two|one/.test(s));
+    await keys(`${MOD}+Shift+z`, (s) => s === all);
+
+    // another file shown, the note and a text file changed by Ada meanwhile: shown again, B's undo is B's alone
+    const open = (p: Page, name: string) => p.getByRole("treeitem", { name: new RegExp(`^${name}`) }).click();
+    const code = path.join(t.hub, "fit.jl");
+    await open(b, "fit\\.jl");
+    await b.locator(".cm-content").click();
+    await b.keyboard.press("ControlOrMeta+End");
+    await type(b, "grace = 1");
+    await waitForFile(code, (s) => s.includes("grace = 1"), 10_000);
+    await a.reload();
+    await shows(a, "beta line");
+    await at(a, "beta line");
+    await type(a, " while away");
+    await has("beta line while away");
+    await open(b, "a\\.md");
+    await shows(b, "beta line while away");
+    await at(b, "middle line one");
+    for (let i = 0; i < 8; i++) await b.keyboard.press(`${MOD}+z`);
+    await waitForFile(t.file, (s) => !/Grace|two|one/.test(s), 10_000);
+    await has("Ada's paragraph", "beta line while away");
+    fs.writeFileSync(code, `ada = 2\n${fs.readFileSync(code, "utf8")}`);
+    await open(b, "fit\\.jl");
+    await b.locator(".cm-content").getByText("ada = 2").click();
+    for (let i = 0; i < 4; i++) await b.keyboard.press(`${MOD}+z`);
+    await waitForFile(code, (s) => !s.includes("grace") && s.includes("ada = 2"), 10_000);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 test("two people on one line: nobody's words go until one of them says which stay", {
   skip: here,
   timeout: 90_000,

@@ -83,6 +83,8 @@ import { noteSizeKeys } from "./noteSize.ts";
 import { OpenDialogs } from "./OpenDialogs.tsx";
 import { OtherPages } from "./OtherPages.tsx";
 import { useServerEvents } from "./serverEvents.ts";
+import { SharedStates } from "./sharedStates.ts";
+import { sharedHub } from "./guest.ts";
 import { StartPage } from "./StartPage.tsx";
 import { PageProvider, useDialogs, useLayout, useTabs } from "./state/context.tsx";
 import { useTabActions } from "./tabActions.ts";
@@ -278,6 +280,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     },
     // another window's or program's changes, in other lines than what is typed: into the editor that shows the file
     onMerged: (path, mine, merged, step) => {
+      if (step && path !== currentRef.current && docStates instanceof SharedStates) docStates.loaded(path, merged);
       if (extOf(path) !== "md") {
         if (path === currentRef.current && plainView.current) mergeView(plainView.current, merged, step);
       } else if (path === currentRef.current && noteRef.current?.path === path) {
@@ -294,7 +297,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   currentRef.current = current;
   // each file's undo, kept while other files show: the shown, a pinned or an unsaved one never
   // dropped for room
-  const [docStates] = useState(() => new DocStates());
+  const [docStates] = useState(() => (sharedHub ? new SharedStates() : new DocStates()));
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const plainView = useRef<EditorView | null>(null);
