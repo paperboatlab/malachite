@@ -359,11 +359,29 @@ test("a new code signs everybody out: what is typed stays, and is saved once sig
 }, async () => {
   const t = await setup();
   try {
+    // a page whose event stream isn't there to tell it hears it by its next save
+    const deaf = await t.person("Grace");
+    await deaf.route("**/events", (r) => r.fulfill({ status: 401, json: { error: "sign in first" } }));
+    await deaf.reload();
+    await shows(deaf, "alpha line");
     const a = await t.person("Ada");
-    newCode(t.hub);
-    const gone = a.getByRole("dialog", { name: "Sign in again" });
+    // Ada's save is on its way when the new code comes
+    let coded = () => {};
+    const code = new Promise<void>((done) => (coded = done));
+    await a.route(/\/api\/note\?/, async (r) => {
+      if (r.request().method() === "PUT") await code;
+      await r.continue();
+    });
     await at(a, "alpha line");
     await type(a, " typed late");
+    newCode(t.hub);
+    coded();
+    const again = { name: "Sign in again" };
+    await at(deaf, "middle line");
+    await type(deaf, " unheard");
+    await deaf.getByRole("dialog", again).waitFor({ timeout: 10_000 });
+    await shows(deaf, "middle line unheard");
+    const gone = a.getByRole("dialog", again);
     await gone.waitFor({ timeout: 10_000 });
     await gone.getByRole("button", { name: "Save and reload" }).click();
     await gone.getByRole("alert").waitFor();

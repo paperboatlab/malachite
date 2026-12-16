@@ -12,6 +12,22 @@ export const guest: { cells: boolean } | null = said ? { cells: said === "cells"
  *  someone's typing, and not this window's to undo. */
 export const sharedHub = !!guest || (typeof document !== "undefined" && "shared" in document.documentElement.dataset);
 
+/** Why this page can't go on as it is (GuestGone.tsx). */
+export type Gone = "signed-out" | "hub-closed";
+const GONE: Record<string, Gone> = {
+  "malachite.msg.share-sign-in": "signed-out",
+  "malachite.msg.share-hub-closed": "hub-closed",
+};
+const heard = new Set<(g: Gone) => void>();
+/** A request refused with this message: the event stream says it too, but not to a page it wasn't open in. */
+export function refusedAs(id: string | undefined) {
+  if (guest && id && GONE[id]) for (const on of heard) on(GONE[id]);
+}
+export function onRefused(on: (g: Gone) => void): () => void {
+  heard.add(on);
+  return () => void heard.delete(on);
+}
+
 /** Why a cell doesn't run from here, or undefined: it does. */
 export const NO_CELLS =
   guest && !guest.cells

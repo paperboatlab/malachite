@@ -12,7 +12,7 @@ import type { HubPlace as Place } from "@paperboatlab/ui/hub";
 import type { FileOpReason, FileOps, Stamp } from "@paperboatlab/ui/files";
 import { eventStream, httpSettingsIO, type AppSession, type RecentStore } from "@paperboatlab/ui/workspace";
 import type { RegistryApp } from "./files.tsx";
-import { guest, guestSettings, NO_CELLS, unasked } from "./guest.ts";
+import { guest, guestSettings, NO_CELLS, unasked, refusedAs } from "./guest.ts";
 import { docsUrl } from "./help.ts";
 import type { Contents } from "../shared/reader/contents.ts";
 import type {
@@ -128,6 +128,7 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   });
   const j = await r.json().catch(() => ({ error: r.statusText }));
   // a refusal names its catalogue message (shared/messages.ts): its toast offers Learn more on the docs' page
+  if (!r.ok) refusedAs(j.id);
   if (!r.ok)
     throw Object.assign(new Error(j.error ?? r.statusText), {
       body: j,

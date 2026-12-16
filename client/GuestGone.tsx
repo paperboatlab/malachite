@@ -1,26 +1,32 @@
 // A shared hub's page (guest.ts) that can't go on as it is: the sign-in ended (its time, or a new developer code), or
 // the hub was closed on its computer. What is typed stays, and is saved before the page loads again.
 import { Dialog, Key } from "@paperboatlab/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { listen } from "./api.ts";
-import { guest } from "./guest.ts";
+import { type Gone, guest, onRefused } from "./guest.ts";
 import { HELP } from "./help.ts";
-
-type Gone = "signed-out" | "hub-closed";
 
 /** `save`: what is typed here, written; false when some wasn't. */
 export function GuestGone({ save }: { save: () => Promise<boolean> }) {
   const [gone, setGone] = useState<Gone | null>(null);
   const [failed, setFailed] = useState(false);
-  useEffect(
-    () =>
-      guest
-        ? listen((e) => {
-            if (e.type === "signed-out" || e.type === "hub-closed") setGone(e.type);
-          })
-        : undefined,
-    [],
-  );
+  const told = useRef(false); // closed by who reads it: a save refused after that doesn't open it each time
+  useEffect(() => {
+    if (!guest) return;
+    const say = (g: Gone) => {
+      told.current = true;
+      setGone(g);
+    };
+    const off = [
+      listen((e) => {
+        if (e.type === "signed-out" || e.type === "hub-closed") say(e.type);
+      }),
+      onRefused((g) => told.current || say(g)),
+    ];
+    return () => {
+      for (const f of off) f();
+    };
+  }, []);
   if (!gone) return null;
   const again = async () => {
     const ok = await save().catch(() => false);
