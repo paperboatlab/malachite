@@ -18,7 +18,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } fr
 import type { VersionDiffFile, VersionDiffResponse } from "../shared/types.ts";
 import { wikiLink } from "../shared/wikilink.ts";
 import { api, type LogEvent, type Links, type Version } from "./api.ts";
-import { NO_WHOLE_HUB } from "./guest.ts";
+import { guest, NO_WHOLE_HUB } from "./guest.ts";
 import { FileGlyph } from "./files.tsx";
 import { HELP } from "./help.ts";
 import { groupBursts } from "./versionBursts.ts";
@@ -198,7 +198,7 @@ function Versions({
           {vs.example
             ? "An example keeps no versions: a copy of it does."
             : vs.full
-              ? "No versions: the disk of your settings is full. Free some room, then open the hub again."
+              ? `No versions: the disk ${guest ? "of the computer that shares this hub" : "of your settings"} is full. Free some room${guest ? " there" : ""}, then open the hub again.`
               : "History needs Git on this computer."}
         </p>
       )}

@@ -3,6 +3,7 @@
 // (crypto.subtle, the clipboard, the capture of the tab). One note typed in by both; what isn't theirs to do is hidden
 // or says why. Needs the built page (npm run build) and a Chrome.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
@@ -267,6 +268,73 @@ test("who edited shows in Versions and in History, and a name is only text there
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();
+  }
+});
+
+test("a restore that can't be done says why, and what is typed stays: a full disk, a read-only file", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup(),
+    bin = tempDir("mlc-fullgit-"),
+    full = path.join(bin, "full"),
+    git = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim(),
+    was = process.env.PATH;
+  // a git that finds no room once `full` is there, as settingsFull.test.ts has it
+  fs.writeFileSync(
+    path.join(bin, "git"),
+    `#!/bin/sh\nif [ -e '${full}' ]; then case "$1" in init|add|commit)\n  echo "fatal: unable to write: No space left on device" >&2; exit 128;; esac; fi\nexec '${git}' "$@"\n`,
+    { mode: 0o755 },
+  );
+  process.env.PATH = `${bin}${path.delimiter}${was}`;
+  try {
+    const a = await t.person("Ada");
+    await at(a, "alpha line");
+    await type(a, " one");
+    await waitForFile(t.file, (s) => s.includes("alpha line one"), 10_000);
+    const checkpoint = () =>
+      a.evaluate(async () => (await fetch("/api/versions/checkpoint", { method: "POST", body: "{}" })).json());
+    assert.ok((await checkpoint()).id);
+    await a.reload();
+    const restore = async () => {
+      await a.locator(".panel .ver").getByRole("button", { name: "Restore" }).first().click();
+      await a.getByRole("button", { name: "Restore this version" }).click();
+    };
+    const left = async (text: string) => {
+      await shows(a, text);
+      assert.match(fs.readFileSync(t.file, "utf8"), new RegExp(`^${text}$`, "m"));
+      await a.keyboard.press("Escape");
+      await a.getByRole("dialog").waitFor({ state: "detached" });
+    };
+    fs.writeFileSync(full, "");
+    await at(a, "alpha line one");
+    await type(a, " two");
+    await restore(); // what is typed is saved first, and nothing is written over it
+    await a
+      .getByText(/disk is full|No space left/i)
+      .first()
+      .waitFor();
+    await left("alpha line one two");
+    fs.rmSync(full);
+    // a read-only file is refused by name
+    fs.chmodSync(t.file, 0o444);
+    await restore();
+    await a.getByText("a.md is read-only").first().waitFor();
+    fs.chmodSync(t.file, 0o644);
+    await left("alpha line one two");
+    // and with room again it is done, and the version made meanwhile is Ada's
+    await restore();
+    await a.locator(".pm-doc").getByText("alpha line one").waitFor({ state: "detached" });
+    const versions = await a.evaluate(async () => (await fetch("/api/versions?path=a.md")).json());
+    assert.deepEqual(
+      versions.versions.slice(0, 3).map((v: { author: string }) => v.author),
+      ["Ada", "Ada", "Ada"],
+    );
+    assert.deepEqual(t.errors, []);
+  } finally {
+    process.env.PATH = was;
+    await t.close();
+    fs.rmSync(bin, { recursive: true, force: true });
   }
 });
 
