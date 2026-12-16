@@ -252,6 +252,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     onDisk,
     savingOf,
     clash,
+    refused,
     clashed,
     resolve: answer,
     later,
@@ -1060,8 +1061,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         {clash && (
           <ClashDialog
             path={clash}
+            refused={refused}
             later={later}
-            answer={(pick) => void answer(clash, pick, () => api.checkpointHistory()).catch(fail)}
+            answer={(pick) => void answer(clash, pick, api.keepVersion).catch(fail)}
           />
         )}
         <OpenDialogs

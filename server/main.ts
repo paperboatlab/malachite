@@ -14,7 +14,8 @@ import { Control, ControlError } from "./control.ts";
 import { Index } from "./noteIndex.ts";
 import { NoSession, Sessions } from "./sessions.ts";
 import { Edits, LINES } from "./edits.ts";
-import { History } from "./history.ts";
+import { kept, notKept as notWritten } from "./kept.ts";
+import { History, plainGit } from "./history.ts";
 import { Hub, HubError, isViewPath, launched } from "./hub.ts";
 import { addRecent, hubAbove, remember, settings, watchSettings } from "./knownHubs.ts";
 import { say } from "../shared/messages.ts";
@@ -132,8 +133,10 @@ export function serve(
     const edits = to && !hub.example ? new Edits(hub, history) : undefined;
     const save = (rest?: Who) => (edits ? edits.version(rest) : history.save());
     let saidFull = false; // no version for want of room: said once, until one is made again
+    let failure: unknown; // why the last version couldn't be made
     const commit = (rest?: Who) => {
       try {
+        failure = undefined;
         const id = save(rest);
         if (id) saidFull = false;
         if (id && !packTimer)
@@ -143,6 +146,7 @@ export function serve(
           }, 5 * 60_000).unref();
         return id;
       } catch (e) {
+        failure = e ?? new Error("no version");
         console.error(`malachite: history: ${(e as Error).message}`);
         if (diskFull(e) && !saidFull) {
           saidFull = true;
@@ -161,6 +165,12 @@ export function serve(
       clearTimeout(saveTimer);
       saveTimer = undefined;
       return commit(rest);
+    };
+    const keepNow = (rel?: string) => {
+      flushHistory();
+      if (rel !== undefined && kept(history)(rel)) return;
+      if (rel === undefined && failure !== undefined && !diskFull(failure)) throw plainGit(failure);
+      if (failure !== undefined || !history.ok || rel !== undefined) throw notWritten(rel ?? "", history, failure);
     };
     // what was trashed longer ago than the hub's keep leaves (Settings › Hub › Keep history)
     try {
@@ -222,7 +232,7 @@ export function serve(
       }
     };
     const holdSave = () => clearTimeout(saveTimer);
-    return { hub, history, edits, index, sessions, saveSoon, holdSave, flushHistory, close };
+    return { hub, history, edits, index, sessions, saveSoon, holdSave, flushHistory, keepNow, close };
   };
 
   let cur: Open | null = null;
@@ -339,8 +349,8 @@ export function serve(
       if (inHub) {
         const run = async () => inHub({ ...c, ...open });
         const { edits, flushHistory } = open;
-        const file = LINES.get(route)?.(url, body);
-        return respond(res, await (edits ? edits.change(route, file, flushHistory, run) : run()));
+        const saved = LINES.get(route)?.(url, body);
+        return respond(res, await (edits ? edits.change(route, saved, flushHistory, run) : run()));
       }
       return send(res, 404, refusal(say("malachite.msg.bad-request", { why: `no ${route}` })));
     } catch (e) {

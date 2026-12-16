@@ -683,6 +683,11 @@
       "title": "Couldn't save {name}"
     },
     {
+      "id": "malachite.msg.not-written-over",
+      "kind": "message",
+      "title": "nothing was written over {path}: no version has it as it is now, as {why}"
+    },
+    {
       "id": "malachite.msg.changed-on-disk",
       "kind": "message",
       "title": "{path} changed on disk"

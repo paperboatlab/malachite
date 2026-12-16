@@ -54,6 +54,10 @@ export function useDraft(o: {
   const held = useRef(new Map<string, string>());
   /** The file asked about now (Not now: none, until the next save). */
   const [clash, setClash] = useState<string | null>(null);
+  /** Why Keep mine wrote nothing the last time, for each file still held. */
+  const refused = useRef(new Map<string, string>());
+  /** The files with an answer being carried out: their saves wait for it, and ask nothing meanwhile. */
+  const answering = useRef(new Map<string, Promise<void>>());
   // leaving the page (a reload, a morph, the window closing) asks while something typed isn't saved
   const unwritten = dirty || others.size > 0;
   useEffect(() => {
@@ -79,6 +83,7 @@ export function useDraft(o: {
     (path?: string) => {
       if (path !== undefined) {
         held.current.delete(path);
+        refused.current.delete(path);
         setClash((c) => (c === path ? null : c));
         if (kept.current.delete(path)) mark();
         if (draft.current && draft.current.path !== path) return;
@@ -93,6 +98,7 @@ export function useDraft(o: {
   const dropAll = useCallback(() => {
     kept.current.clear();
     held.current.clear();
+    refused.current.clear();
     disk.current.clear();
     setClash(null);
     mark();
@@ -165,6 +171,8 @@ export function useDraft(o: {
   /** Saves `p` when its turn comes; a file that waits for an answer is asked about again instead. */
   const send = useCallback(
     (p: string) => {
+      const answer = answering.current.get(p);
+      if (answer) return answer;
       if (held.current.has(p)) setClash(p);
       else if (!queued.current.has(p)) {
         queued.current.add(p); // Ctrl S heard twice (the editor's key and the window's): one save
@@ -255,22 +263,39 @@ export function useDraft(o: {
   const onDisk = useCallback((p: string) => disk.current.get(p), []);
   /** Whether `p` waits for an answer: what needs the file as typed waits too. */
   const clashed = useCallback((p: string) => held.current.has(p), []);
-  /** The answer. Before the file's lines are written over, it is kept as a version (`keep`). */
+  /** The answer. Before the file's lines are written over, it is kept as a version (`keep`): when it can't be, nothing
+   *  is written, and the file is asked about again with the reason. */
   const resolve = useCallback(
-    async (p: string, pick: Pick, keep: () => Promise<unknown>) => {
+    async (p: string, pick: Pick, keep: (p: string) => Promise<unknown>) => {
       const theirs = held.current.get(p),
         base = disk.current.get(p);
       setClash(null);
-      if (theirs === undefined || base === undefined) return;
-      if (pick === "mine") await keep();
-      const mine = textOf(p);
-      if (mine === undefined) return;
-      const m = pick === "mine" ? merge3(base, mine, theirs) : merge3(base, theirs, mine);
-      held.current.delete(p);
-      // the file's lines come in as a step: Ctrl Z brings this window's back
-      take(p, mine, m.text, theirs, pick === "theirs");
-      if (m.text === theirs) dropDraft(p);
-      else await send(p);
+      refused.current.delete(p);
+      if (theirs === undefined || base === undefined || answering.current.has(p)) return;
+      let done = () => {};
+      answering.current.set(p, new Promise((r) => (done = r)));
+      try {
+        if (pick === "mine")
+          try {
+            await keep(p);
+          } catch (e) {
+            if (!held.current.has(p)) return; // dropped meanwhile
+            refused.current.set(p, (e as Error).message ?? String(e));
+            return setClash(p);
+          }
+        const mine = textOf(p); // the newest typed in it
+        if (mine === undefined || !held.current.has(p)) return;
+        const m = pick === "mine" ? merge3(base, mine, theirs) : merge3(base, theirs, mine);
+        held.current.delete(p);
+        // the file's lines come in as a step: Ctrl Z brings this window's back
+        take(p, mine, m.text, theirs, pick === "theirs");
+        answering.current.delete(p); // this save is the answer's own
+        if (m.text === theirs) dropDraft(p);
+        else await send(p);
+      } finally {
+        answering.current.delete(p);
+        done();
+      }
     },
     [take, textOf, dropDraft, send],
   );
@@ -290,6 +315,7 @@ export function useDraft(o: {
     onDisk,
     savingOf,
     clash,
+    refused: clash === null ? undefined : refused.current.get(clash),
     clashed,
     resolve,
     later: useCallback(() => setClash(null), []),

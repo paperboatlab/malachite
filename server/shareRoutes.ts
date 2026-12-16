@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { say } from "../shared/messages.ts";
-import { type Event, Hub, HubError, configFile, isViewPath, OWN_FILES } from "./hub.ts";
+import { type Event, type Hub, HubError, configFile, isViewPath, OWN_FILES } from "./hub.ts";
 import { conflictsIn } from "./knownHubs.ts";
 import { fileRoutes } from "./routes/fileRoutes.ts";
 import type { HubCtx, Routes } from "./routes/context.ts";
@@ -67,6 +67,7 @@ export const OPEN: Record<string, Fields> = {
   "GET /api/versions": { read: ["path"] },
   "GET /api/version-diff": { read: ["path"] },
   "POST /api/versions/checkpoint": {},
+  "POST /api/versions/keep": { write: ["path"] },
   "POST /api/versions/restore": { move: ["path"], needs: "path" },
   // Malachite reader, and a note as one page, sent back (never written to a folder)
   "GET /api/reader/conf": {},

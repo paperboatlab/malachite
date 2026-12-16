@@ -238,6 +238,8 @@ export const api = {
   /** A version now, whatever the idle time left pending (the note switch, an explicit save): its id, or null when
    *  nothing had changed. */
   checkpointHistory: () => call<{ id: string | null }>("POST", "/api/versions/checkpoint", {}),
+  /** The file as it is on disk is in a version; refused, with why, when none can have it. */
+  keepVersion: (p: string) => call<{}>("POST", "/api/versions/keep", { path: p }),
   about: () => call<{ format: number; paperboat: string | null }>("GET", "/api/about"),
   tree: () => call<Entry[]>("GET", "/api/tree"),
   index: () => call<Item[]>("GET", "/api/index"),
