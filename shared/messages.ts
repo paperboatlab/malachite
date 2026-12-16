@@ -1799,6 +1799,25 @@ export const MESSAGES = msg([
     fix: "Ask for it to be opened again, then reload the page.",
   },
   {
+    id: "malachite.msg.not-answering",
+    level: "error",
+    from: "page",
+    title: "Malachite isn't answering",
+    detail: "What was asked of it wasn't done.",
+    meaning:
+      "The window asked Malachite for something and heard nothing: it is being started again, it stopped, or the network to the computer that shares the hub is gone.",
+    fix: "The window goes on by itself once Malachite answers. What you typed is saved then; do anything else again.",
+  },
+  {
+    id: "malachite.msg.other-server",
+    level: "error",
+    from: "server",
+    title: "this window is from another Malachite than the one that answers here now",
+    meaning:
+      "Malachite was started again, perhaps on another hub, since the window was opened. Nothing of the window's is written there until it knows that it is the same hub.",
+    fix: "A window on the same hub goes on by itself. On another one, copy what isn't saved and reload.",
+  },
+  {
     id: "malachite.msg.needs-safe-origin",
     level: "error",
     from: "page",

@@ -10,7 +10,7 @@
 import type { Toast } from "@paperboatlab/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { baseName } from "@paperboatlab/ui/workspace";
-import { api, movedOn } from "./api.ts";
+import { api, movedOn, NoAnswer } from "./api.ts";
 import { toast } from "./help.ts";
 import { merge3 } from "./merge.ts";
 
@@ -157,6 +157,7 @@ export function useDraft(o: {
         if (said) show({ id: said, ...toast("malachite.msg.saved-again", { path: p }) });
         failures.current.delete(p);
       } catch (e) {
+        if (e instanceof NoAnswer && e.again) return; // held: the window says so, and saves it once the server is back
         const error = (e as Error).message ?? String(e);
         failures.current.set(
           p,
@@ -309,6 +310,7 @@ export function useDraft(o: {
     dropDraft,
     dropAll,
     unsavedFiles,
+    textOf,
     saveAll,
     showDraft,
     fromDisk,

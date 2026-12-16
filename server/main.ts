@@ -57,6 +57,9 @@ export type { Workspace };
 /** `share`: the hub also on another address, for others (`--share`, share.ts). `ask`: a plain folder the page offers to make a hub (NotAHub) instead of making it one unasked. `historyIdleMs`:
  *  how long the hub's files must be still before the idle version (two minutes; the tests take less, so they need
  *  not wait). */
+/** Which server an answer is from, and a request is for (the kit's SERVER_HEADER). */
+const SERVER_HEADER = "x-paperboat-server";
+
 export function serve(
   hubDir: string | null,
   port = DEFAULT_PORT,
@@ -73,6 +76,9 @@ export function serve(
   };
   // who this server is, first on each /events connection (the kit's ServerHello; ServerGone in the page, QA U2)
   const hello = serverHello();
+  // and in every answer to /api/, where a request that names another server is refused: a window opened from one that
+  // stopped writes nothing here before it knows that this one has its hub (client/connection.ts, malachite#558)
+  const serverId = (JSON.parse(hello.slice("data: ".length)) as { id: string }).id;
   // the folders this server's make wrote, by their real path: Install it for me now and Save as .pbpkg… take only these,
   // so the page installs or packs nothing but what it just made (as Simplicial's and Articula's servers)
   const madeHere = new Set<string>();
@@ -304,6 +310,9 @@ export function serve(
         req.on("close", () => clients.delete(res));
         return;
       }
+      res.setHeader(SERVER_HEADER, serverId);
+      if (![undefined, serverId].includes(req.headers[SERVER_HEADER] as string | undefined))
+        throw new HubError(say("malachite.msg.other-server"), 409);
       const q = (k: string) => {
         const v = url.searchParams.get(k);
         if (v === null) throw new HubError(say("malachite.msg.bad-request", { why: `missing ${k}` }));
@@ -377,9 +386,12 @@ export function serve(
 
   server.listen(port, "127.0.0.1");
   // settings.json changed (another app, the Launcher, another window): every page takes it at once
+  // a page that hears nothing for a while asks whether the server is still there (client/connection.ts, malachite#560)
+  const alive = setInterval(() => emit({ type: "alive" }), 10_000).unref();
   const unwatch = watchSettings(() => emit({ type: "settings", settings: settings() }));
   server.on("close", () => {
     unwatch();
+    clearInterval(alive);
     share?.close();
     cur?.close();
     cur = null;

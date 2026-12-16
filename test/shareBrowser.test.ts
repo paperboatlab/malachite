@@ -8,6 +8,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
+import { Control } from "../server/control.ts";
+import { serve } from "../server/main.ts";
 import { newCode, readCode, spoken } from "../server/shareCode.ts";
 import { CTRL, END, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
 
@@ -423,6 +425,51 @@ test("with --share-cells the cells have their Run", { skip: here, timeout: 60_00
   }
 });
 
+test("Malachite started again on the computer that shares the hub: sign in again, with what was typed saved then", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  let next: ReturnType<typeof serve> | undefined;
+  try {
+    const a = await t.person("Ada"),
+      port = Number(new URL(t.url).port);
+    await at(a, "alpha line");
+    await type(a, " typed late");
+    const closed = new Promise((r) => t.server.close(r));
+    t.server.closeAllConnections();
+    await closed;
+    await a.getByRole("dialog", { name: "Malachite isn't answering" }).waitFor({ timeout: 10_000 });
+    assert.ok(!fs.readFileSync(t.file, "utf8").includes("typed late"));
+    next = serve(t.hub, port, new Control(path.join(path.dirname(t.hub), "none.sock"), false), undefined, {
+      share: t.share!.to,
+    });
+    await new Promise((r) => next!.server.once("listening", r));
+    await next.share!.listen(port);
+    const gone = a.getByRole("dialog", { name: "Sign in again" });
+    await gone.waitFor({ timeout: 10_000 });
+    assert.match(await gone.getByRole("textbox").inputValue(), /alpha line typed late/);
+    const [tab] = await Promise.all([
+      a.context().waitForEvent("page"),
+      gone.getByRole("button", { name: /new tab/ }).click(),
+    ]);
+    await tab.getByLabel("Your name").fill("Ada");
+    await tab.getByLabel("Code").fill(readCode(t.hub)!);
+    await tab.getByRole("button", { name: "Open the hub" }).click();
+    await gone.waitFor({ state: "detached", timeout: 10_000 });
+    await waitForFile(t.file, (s) => s.includes("alpha line typed late"), 10_000);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.browser.close();
+    if (next) {
+      const closed = new Promise((r) => next!.server.close(r));
+      next.server.closeAllConnections();
+      await closed;
+    }
+    await t.close();
+  }
+});
+
 test("a new code signs everybody out: what is typed stays, and is saved once signed in again", {
   skip: here,
   timeout: 90_000,
@@ -453,8 +500,9 @@ test("a new code signs everybody out: what is typed stays, and is saved once sig
     await shows(deaf, "middle line unheard");
     const gone = a.getByRole("dialog", again);
     await gone.waitFor({ timeout: 10_000 });
-    await gone.getByRole("button", { name: "Save and reload" }).click();
+    await gone.getByRole("button", { name: "Try now" }).click();
     await gone.getByRole("alert").waitFor();
+    assert.match(await gone.getByRole("textbox").inputValue(), /alpha line typed late/);
     assert.ok(!fs.readFileSync(t.file, "utf8").includes("typed late"));
     const [tab] = await Promise.all([
       a.context().waitForEvent("page"),
@@ -464,10 +512,15 @@ test("a new code signs everybody out: what is typed stays, and is saved once sig
     await tab.getByLabel("Code").fill(readCode(t.hub)!);
     await tab.getByRole("button", { name: "Open the hub" }).click();
     await tab.locator("header.bar").waitFor();
-    await gone.getByRole("button", { name: "Save and reload" }).click();
+    // the page that waited goes on by itself
+    await gone.waitFor({ state: "detached", timeout: 10_000 });
     await waitForFile(t.file, (s) => s.includes("alpha line typed late"), 10_000);
-    await gone.waitFor({ state: "detached" });
-    await shows(a, "alpha line typed late");
+    await tab.close();
+    fs.writeFileSync(t.file, fs.readFileSync(t.file, "utf8").replace("beta line", "beta line since"));
+    await shows(a, "beta line since");
+    await at(a, "alpha line typed late");
+    await type(a, " and on");
+    await waitForFile(t.file, (s) => s.includes("typed late and on"), 10_000);
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();
