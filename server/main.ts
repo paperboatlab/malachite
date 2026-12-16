@@ -369,15 +369,15 @@ function respond(res: http.ServerResponse, out: unknown) {
 }
 
 /** A file written from the request's bytes: to a temporary name, then renamed, so a cut-off upload leaves
- *  nothing half-written. `replace` sends what was there to the trash first (it can come back); otherwise
+ *  nothing half-written. `replace` sends what was there to the trash (it can come back) once the new file is whole; otherwise
  *  a taken name becomes "<name> (2)". Returns the path written. */
 async function upload(req: http.IncomingMessage, hub: Hub, rel: string, replace: boolean): Promise<string> {
   let to = rel;
   if (!path.extname(to) || /(^|\/)\./.test(to)) throw new HubError(say("malachite.msg.upload-name", { path: rel }));
   fs.mkdirSync(path.dirname(hub.resolve(to)), { recursive: true });
   let claimed = false;
-  if (replace && fs.existsSync(hub.resolve(to))) hub.trash(to);
-  else {
+  const replacing = replace && fs.existsSync(hub.resolve(to));
+  if (!replacing) {
     // the free name claimed with an exclusive create, so two uploads at once never take the same one
     const ext = path.extname(to),
       stem = to.slice(0, -ext.length);
@@ -394,27 +394,40 @@ async function upload(req: http.IncomingMessage, hub: Hub, rel: string, replace:
   }
   const abs = hub.resolve(to),
     tmp = `${abs}.${process.pid}.upload.tmp`;
-  await new Promise<void>((resolve, reject) => {
-    let n = 0;
-    const out = fs.createWriteStream(tmp);
-    req.on("data", (d: Buffer) => {
-      n += d.length;
-      if (n > UPLOAD_MAX) {
-        req.destroy();
-        out.destroy();
-        reject(new HubError(say("malachite.msg.upload-too-large"), 413));
-      }
+  try {
+    await new Promise<void>((resolve, reject) => {
+      let n = 0;
+      const out = fs.createWriteStream(tmp);
+      req.on("data", (d: Buffer) => {
+        n += d.length;
+        if (n > UPLOAD_MAX) {
+          req.destroy();
+          out.destroy();
+          reject(new HubError(say("malachite.msg.upload-too-large"), 413));
+        }
+      });
+      req.on("error", reject);
+      out.on("error", (e) => {
+        req.unpipe(out);
+        req.resume(); // the rest is read and let go, so the refusal reaches the page
+        reject(e);
+      });
+      out.on("finish", () => resolve());
+      req.pipe(out);
     });
-    req.on("error", reject);
-    out.on("error", reject);
-    out.on("finish", () => resolve());
-    req.pipe(out);
-  }).catch((e) => {
+    // the old one goes to the trash only once the new one is whole, and comes back if that can't take its place
+    const old = replacing ? hub.trash(to) : null;
+    try {
+      fs.renameSync(tmp, abs);
+    } catch (e) {
+      if (old) hub.restore(old.id);
+      throw e;
+    }
+  } catch (e) {
     fs.rmSync(tmp, { force: true });
     if (claimed) fs.rmSync(abs, { force: true });
     throw e;
-  });
-  fs.renameSync(tmp, abs);
+  }
   hub.log(replace && to === rel ? "file.replaced" : "file.added", to, { bytes: fs.statSync(abs).size });
   return to;
 }

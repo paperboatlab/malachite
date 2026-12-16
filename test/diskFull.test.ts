@@ -1,12 +1,15 @@
-// A write that fails half way, as on a full disk (malachite#531): the file is as it was, a note isn't sealed, no cut or
-// temporary file stays, and the refusal says why in plain words.
+// A write that fails half way, as on a full disk (malachite#531, #533): the file is as it was, a note isn't sealed, no
+// cut or temporary file stays, the refusal says why in plain words, and the picture editor stays open with the edit.
+// The browser test needs the build (dist/) and a Chrome.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { Writable } from "node:stream";
 import { test } from "node:test";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
-import { makeHub, tempDir } from "./browser.ts";
+import { makeHub, skip, startApp, tempDir } from "./browser.ts";
+import { png } from "./png.ts";
 
 /** Every write to a file whose path has `name` puts half of it down and fails; returns what puts the disk back. */
 function fullDisk(name: string) {
@@ -20,6 +23,119 @@ function fullDisk(name: string) {
     fs.writeFileSync = real;
   };
 }
+
+/** Every upload's temporary file takes a few bytes and fails; returns what puts the disk back. */
+function noRoomForUploads() {
+  const real = fs.createWriteStream;
+  fs.createWriteStream = ((file: string, o?: object) =>
+    String(file).endsWith(".upload.tmp")
+      ? new Writable({
+          write(_chunk, _encoding, done) {
+            fs.writeFileSync(file, "half");
+            done(Object.assign(new Error("ENOSPC: no space left on device, write"), { code: "ENOSPC" }));
+          },
+        })
+      : real(file, o)) as typeof fs.createWriteStream;
+  return () => {
+    fs.createWriteStream = real;
+  };
+}
+
+test("an upload over a file that fails leaves the file, at the write and at the last rename", async () => {
+  const tmp = tempDir("mlc-full-"),
+    hub = makeHub(path.join(tmp, "hub"), { id: "h_fullup", name: "Full hub" });
+  fs.writeFileSync(path.join(hub, "rig.png"), "the old picture");
+  const home = process.env.PAPERBOAT_HOME;
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  const rename = fs.renameSync;
+  try {
+    await new Promise((r) => server.once("listening", r));
+    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const upload = async (replace: boolean) => {
+      const r = await fetch(`${base}/api/upload?path=rig.png${replace ? "&replace=1" : ""}`, {
+        method: "POST",
+        headers: { origin: base },
+        body: "n".repeat(1 << 20),
+      });
+      return { ok: r.ok, ...((await r.json()) as { error?: string }) };
+    };
+    const left = (what: string, r: { ok: boolean; error?: string }) => {
+      assert.equal(r.ok, false, what);
+      assert.equal(r.error, "there is no space left on the disk", what);
+      assert.deepEqual(
+        fs.readdirSync(hub).filter((f) => f !== ".malachite" && !f.startsWith(".git")),
+        ["rig.png"],
+        what,
+      );
+      assert.equal(fs.readFileSync(path.join(hub, "rig.png"), "utf8"), "the old picture", what);
+    };
+    const room = noRoomForUploads();
+    try {
+      left("replacing", await upload(true));
+      left("a second file of that name (a drop, a paste)", await upload(false));
+    } finally {
+      room();
+    }
+    fs.renameSync = ((from: string, to: string) => {
+      if (String(from).endsWith(".upload.tmp"))
+        throw Object.assign(new Error("ENOSPC: no space left on device, rename"), { code: "ENOSPC" });
+      return rename(from, to);
+    }) as typeof fs.renameSync;
+    left("the last rename", await upload(true));
+    fs.renameSync = rename;
+    assert.ok((await upload(true)).ok);
+    assert.equal(fs.statSync(path.join(hub, "rig.png")).size, 1 << 20);
+  } finally {
+    fs.renameSync = rename;
+    server.closeAllConnections();
+    server.close();
+    process.env.PAPERBOAT_HOME = home;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("the picture editor, saving on a full disk: it stays open with the edit, and says why", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const tmp = tempDir("mlc-full-"),
+    hub = makeHub(path.join(tmp, "hub"), { id: "h_fullpic", name: "Pictures" }),
+    file = path.join(hub, "rig.png"),
+    picture = png(600, 400, [204, 51, 51]);
+  fs.writeFileSync(file, picture);
+  fs.writeFileSync(path.join(hub, "pictures.md"), "# Pictures\n\n![[rig.png|The rig]]\n");
+  const { browser, url, close } = await startApp(hub, { tmp });
+  let room = () => {};
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 860 } })).newPage();
+    await page.goto(`${url}?open=pictures.md&mode=blocks`);
+    const figure = page.locator(".pm-doc figure.media").first();
+    await figure.hover();
+    await figure.getByRole("button", { name: "Edit (crop, rotate)" }).click();
+    const editor = page.locator(".pb-imgedit");
+    await editor.waitFor({ timeout: 15_000 });
+    await page.locator(".shot-image svg image").first().waitFor({ state: "attached" });
+    await page
+      .getByRole("button", { name: /^Rotate/ })
+      .first()
+      .click();
+    room = noRoomForUploads();
+    await page.keyboard.press("Control+s");
+    await page.locator(".toast", { hasText: "no space left" }).waitFor();
+    await page.waitForTimeout(1200);
+    assert.ok(await editor.isVisible(), "the editor stays");
+    assert.ok(fs.readFileSync(file).equals(picture), "the original stays in place");
+    // with room again, the same edit saves
+    room();
+    await page.keyboard.press("Control+s");
+    await editor.waitFor({ state: "detached", timeout: 15_000 });
+    assert.ok(!fs.readFileSync(file).equals(picture));
+  } finally {
+    room();
+    await close();
+  }
+});
 
 test("a full disk: Seal, a save and a new file leave what was there, and say why", async () => {
   const tmp = tempDir("mlc-full-"),
