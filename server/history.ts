@@ -379,10 +379,13 @@ export class History {
     if (!changed) return e;
     const { code, message } = e as NodeJS.ErrnoException,
       full = code === "ENOSPC" || code === "EDQUOT";
-    return new HubError(
-      say("malachite.msg.restore-stopped", { error: full ? "the disk is full" : message }),
-      full ? 507 : 500,
-    );
+    // a system's own error in its words alone, without the code and the path ("permission denied")
+    const why = full
+      ? "the disk is full"
+      : message.startsWith(`${code}: `)
+        ? message.slice(`${code}: `.length).split(",")[0]
+        : message;
+    return new HubError(say("malachite.msg.restore-stopped", { error: why }), full ? 507 : 500);
   }
 
   /** Refuses a version that holds a path not to be written to, anywhere in it: a version can come with another
