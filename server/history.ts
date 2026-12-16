@@ -13,7 +13,7 @@ import { diskFull } from "./disk.ts";
 import { withLock } from "./fileLock.ts";
 import { HubError, machine, type Hub } from "./hub.ts";
 import { paperboatHome } from "./knownHubs.ts";
-import { type Who, whoActs } from "./who.ts";
+import { checkWho, type Who, whoActs } from "./who.ts";
 import { say } from "../shared/messages.ts";
 import type { VersionDiffFile } from "../shared/types.ts";
 
@@ -512,6 +512,7 @@ export class History {
         rel = diff[i + 1];
       if (mode === "000000" || mode === "160000") continue; // not in the version; a repository of its own
       if (inside(rel) !== rel) throw unsafe(rel); // checkPaths again, by our own rule, before the first write
+      checkWho(rel, "write");
       files.push({ mode, sha, rel });
     }
     // a read-only file is never replaced: each is asked before the first write, so none of the version is half there

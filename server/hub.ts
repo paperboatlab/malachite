@@ -13,7 +13,7 @@ import { withLock } from "./fileLock.ts";
 import { viewsPlace, type ViewsPlace } from "./gitIgnore.ts";
 import { FolderTrash, TrashError, stampOf, type Stamp } from "@paperboatlab/ui/trash-server";
 import { checkWritable, writeNew, writeWhole } from "@paperboatlab/ui/write-server";
-import { whoActs } from "./who.ts";
+import { checkWho, mayWrite, whoActs } from "./who.ts";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
 import { withoutBom } from "../shared/text.ts";
 import type { Entry, Trashed, ViewFile } from "../shared/types.ts";
@@ -792,9 +792,11 @@ export class Hub {
   writable(...rels: string[]) {
     if (this.readOnly) throw new HubError(say("malachite.msg.hub-read-only", { name: this.name }), 403);
     if (this.example) throw new HubError(say("malachite.msg.example-read-only", { name: this.name }), 403);
-    for (const r of rels)
+    for (const r of rels) {
       if (Hub.own(this.rel(this.real(this.resolve(r)))))
         throw new HubError(say("malachite.msg.hub-own", { path: r }), 403);
+      checkWho(r, "write");
+    }
   }
   /** In the hub's own folder, `.malachite/`. */
   static own = (rel: string) => rel === ".malachite" || rel.startsWith(".malachite/");
@@ -1113,6 +1115,7 @@ export class Hub {
         ? diagramLinks(fs.readFileSync(a, "utf8"))
             .map((l) => [path.posix.join(dir(from), l), path.posix.join(dir(to), l)])
             .filter(([f, t]) => fs.existsSync(this.resolve(f)) && !fs.existsSync(this.resolve(t)))
+            .filter(([f, t]) => mayWrite(f) && mayWrite(t)) // one they may not change stays where it is
         : [];
     const shared = new Set<string>();
     if (carry.length) {
@@ -1212,6 +1215,7 @@ export class Hub {
     const at = t && this.rel(this.real(this.resolve(t.path)));
     if (t && at !== undefined && Hub.own(at) && !isViewPath(at))
       throw new HubError(say("malachite.msg.hub-own", { path: t.path }), 403);
+    if (t && !to && !isViewPath(t.path)) checkWho(t.path, "move"); // where it was, with all that is in it
     const r = asHub(() => this.bin.restore(id, to));
     this.log("file.restored", r.path, t && r.path !== t.path ? { was: t.path } : {});
     if (undone) this.log("file.undone", r.path, { trash: id });

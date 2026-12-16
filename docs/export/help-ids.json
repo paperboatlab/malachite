@@ -623,6 +623,11 @@
       "title": "{links} left in {notes}"
     },
     {
+      "id": "malachite.msg.links-kept",
+      "kind": "message",
+      "title": "{links} left in {notes}"
+    },
+    {
       "id": "malachite.msg.links-nothing",
       "kind": "message",
       "title": "No links name {path} by an old name"
@@ -1121,6 +1126,11 @@
       "id": "malachite.msg.share-packages",
       "kind": "message",
       "title": "{path} is in the hub's own packages: changed only on the computer that shares this hub"
+    },
+    {
+      "id": "malachite.msg.share-whole-hub",
+      "kind": "message",
+      "title": "the whole hub is restored, moved or trashed only on the computer that shares it"
     },
     {
       "id": "malachite.msg.share-hub-closed",

@@ -18,8 +18,8 @@ import type { Handler, HubCtx } from "./routes/context.ts";
 import { codeFile, ensureCode, isCode, readCode, real, spoken, Tries } from "./shareCode.ts";
 import { People, type Person, personName, SESSION_MS } from "./sharePeople.ts";
 import { closedPage, SIGN_IN, signInPage } from "./shareSignIn.ts";
-import { ANSWERS, checkFields, openRoute, plainMessage } from "./shareRoutes.ts";
-import { actAs } from "./who.ts";
+import { ANSWERS, checkFields, checkPath, openRoute, plainMessage } from "./shareRoutes.ts";
+import { actAs, type Check } from "./who.ts";
 
 // ── the address ──
 
@@ -243,7 +243,11 @@ export class Share {
         },
       };
       // what the hub keeps of it is under their name
-      await actAs({ name: person.name, guest: person.id }, () => this.o.answer(req, res, guest));
+      const check: Check = (rel, how) => {
+        const hub = this.here();
+        if (hub) checkPath(hub, rel, how);
+      };
+      await actAs({ name: person.name, guest: person.id }, check, () => this.o.answer(req, res, guest));
     } catch (e) {
       if (e instanceof HubError) return send(res, e.status, { error: this.withoutPlaces(e.message), id: e.id });
       console.error(`malachite: share: ${(e as Error).message}`);

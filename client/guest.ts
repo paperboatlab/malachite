@@ -18,6 +18,9 @@ export const NO_CELLS =
     ? "Cells run only on the computer that shares this hub, unless Malachite is started there with --share-cells"
     : undefined;
 
+/** Why the whole hub isn't restored from here, or undefined: it is. */
+export const NO_WHOLE_HUB = guest ? "The whole hub is restored only on the computer that shares it" : undefined;
+
 /** What the page asks for by itself and others don't get: what it goes on with instead, as if there were none. */
 const NONE: Record<string, unknown> = {
   "GET /api/recent": { version: 1, recent: [] },

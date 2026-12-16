@@ -10,11 +10,21 @@ import { type Event, Hub, HubError, configFile, isViewPath, OWN_FILES } from "./
 import { conflictsIn } from "./knownHubs.ts";
 import { fileRoutes } from "./routes/fileRoutes.ts";
 import type { HubCtx, Routes } from "./routes/context.ts";
+import type { VersionDiffResponse } from "../shared/types.ts";
 
 /** An open route's fields (in its body, or its query) that hold a path in the hub, or a list of them. `read`: what
- *  Files shows. `write`: also not in a package of the hub's own. `move`: also not a folder that holds one. `never`:
- *  fields that reach outside the hub, refused when they are given. */
-export type Fields = { read?: string[]; write?: string[]; move?: string[]; never?: string[] };
+ *  Files shows. `write`: also not in a package of the hub's own. `move`: also not a folder that holds one, nor the hub
+ *  itself. `view`: a view file, not in a package. `never`: fields that reach outside the hub, refused when they are
+ *  given. `needs`: one that means the whole hub when it is left out, refused then. What a route writes besides its
+ *  fields (the links a move rewrites, a version's files) asks `checkWho` (who.ts), which is `checkPath` too. */
+export type Fields = {
+  read?: string[];
+  write?: string[];
+  move?: string[];
+  view?: string[];
+  never?: string[];
+  needs?: string;
+};
 
 /** "GET page": the app's own page, its scripts, styles and fonts (dist/). */
 export const OPEN: Record<string, Fields> = {
@@ -45,9 +55,9 @@ export const OPEN: Record<string, Fields> = {
   "GET /api/log": {},
   // the views: their routes take a view file's path and no other
   "GET /api/views": {},
-  "PUT /api/view": {},
-  "POST /api/view/trash": {},
-  "POST /api/view/rename": {},
+  "PUT /api/view": { view: ["path"] },
+  "POST /api/view/trash": { view: ["path"] },
+  "POST /api/view/rename": { view: ["from", "to"] },
   // the trash and the versions
   "POST /api/trash": { move: ["path", "prune"] },
   "GET /api/trash": {},
@@ -57,7 +67,7 @@ export const OPEN: Record<string, Fields> = {
   "GET /api/versions": { read: ["path"] },
   "GET /api/version-diff": { read: ["path"] },
   "POST /api/versions/checkpoint": {},
-  "POST /api/versions/restore": { write: ["path"] },
+  "POST /api/versions/restore": { move: ["path"], needs: "path" },
   // Malachite reader, and a note as one page, sent back (never written to a folder)
   "GET /api/reader/conf": {},
   "GET /api/reader/contents": {},
@@ -142,7 +152,8 @@ export function checkFields(f: Fields, url: URL, body: unknown, hub: Hub) {
   for (const k of f.never ?? [])
     if ((b[k] !== undefined && b[k] !== null) || url.searchParams.has(k))
       throw new HubError(say("malachite.msg.share-closed"), 403);
-  for (const how of ["read", "write", "move"] as const)
+  if (f.needs && (b[f.needs] === undefined || b[f.needs] === null)) throw wholeHub();
+  for (const how of ["read", "write", "move", "view"] as const)
     for (const k of f[how] ?? []) {
       const given = [...url.searchParams.getAll(k), ...(LISTS.has(k) && Array.isArray(b[k]) ? b[k] : [b[k]])];
       for (const p of given) {
@@ -154,10 +165,12 @@ export function checkFields(f: Fields, url: URL, body: unknown, hub: Hub) {
     }
 }
 
+const wholeHub = () => new HubError(say("malachite.msg.share-whole-hub"), 403);
 const under = (p: string, dir: string) => p === dir || p.startsWith(`${dir}/`);
 
 /** The folders of the hub's own packages, in lower case: Malachite installs them on the computer (without asking, in a
- *  hub you trust), so others change nothing in them. `packages/`, and every folder hub.toml names. */
+ *  hub you trust), so others change nothing in them. `packages/`, and every folder hub.toml names: as it is written,
+ *  and where a link leads. */
 function ownPackages(hub: Hub): string[] {
   let toml = "";
   try {
@@ -165,27 +178,40 @@ function ownPackages(hub: Hub): string[] {
   } catch {
     /* none */
   }
-  const named = [...toml.matchAll(/path"?\s*=\s*(["'])(.*?)\1/g)].map((m) =>
-    path.relative(hub.root, path.resolve(hub.root, m[2])).split(path.sep).join("/"),
-  );
-  return ["packages", ...named].map((p) => p.toLowerCase()).filter((p) => p && !p.startsWith(".."));
+  const named = [...toml.matchAll(/path["']?\s*=\s*(["'])(.*?)\1/g)].map((m) => m[2]);
+  return ["packages", ...named]
+    .map((p) => path.resolve(hub.root, p))
+    .flatMap((abs) => [hub.rel(abs), hub.rel(hub.real(abs))])
+    .map((p) => p.toLowerCase())
+    .filter((p) => p && !p.startsWith(".."));
 }
 
 /** A path from another computer: in the hub (`resolve`), and never a hidden one, as it is written or where a link
  *  leads: `.git` and `.env` are not the hub's notes, and what is written in `.git` runs on the computer. The hub's own
  *  files that Files shows (its settings, its views) can be read. */
-export function checkPath(hub: Hub, p: string, how: "read" | "write" | "move") {
+export function checkPath(hub: Hub, p: string, how: "read" | "write" | "move" | "view") {
   const abs = hub.resolve(p);
   for (const rel of new Set([hub.rel(abs), hub.rel(hub.real(abs))])) {
     const hidden = rel.split("/").some((s) => s.startsWith("."));
-    const shown = how === "read" && (OWN_FILES.some((f) => rel === `.malachite/${f}`) || isViewPath(rel));
+    const view = isViewPath(rel);
+    const shown = how === "view" ? view : how === "read" && (view || OWN_FILES.some((f) => rel === `.malachite/${f}`));
     if (hidden && !shown) throw new HubError(say("malachite.msg.share-hidden", { path: p }), 403);
-    if (how === "read" || !rel) continue;
+    if (how === "read") continue;
+    if (!rel && how === "move") throw wholeHub();
     const low = rel.toLowerCase();
     if (ownPackages(hub).some((d) => under(low, d) || (how === "move" && under(d, low))))
       throw new HubError(say("malachite.msg.share-packages", { path: p }), 403);
   }
 }
+
+const canRead = (hub: Hub, p: string) => {
+  try {
+    checkPath(hub, p, "read");
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 const outside = (v: unknown) => typeof v === "string" && /^([/~]|[A-Za-z]:[\\/])/.test(v);
 
@@ -220,6 +246,12 @@ export const ANSWERS: Routes<HubCtx> = {
   "GET /api/links": async (c) => {
     const r = (await fileRoutes["GET /api/links"](c)) as { history: (Event | { damaged: string })[] };
     return { ...r, history: r.history.map(plainEvent) };
+  },
+  // a version of an older hub may hold a hidden file, which a folder's differences would name and show
+  "GET /api/version-diff": async (c) => {
+    const r = (await fileRoutes["GET /api/version-diff"](c)) as VersionDiffResponse;
+    const files = r.files.filter((f) => canRead(c.hub, f.path));
+    return files.length === r.files.length ? r : { ...r, files, before: null, after: null };
   },
 };
 

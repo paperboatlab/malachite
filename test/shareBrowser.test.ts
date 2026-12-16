@@ -252,6 +252,16 @@ test("who edited shows in Versions and in History, and a name is only text there
       assert.deepEqual((await panel.locator(".ver em").allTextContents()).slice(0, 2), ["Grace", odd]);
       assert.deepEqual([...new Set(await panel.locator(".lev em").allTextContents())], ["Grace", odd]);
       assert.equal(await panel.locator("img").count(), 0);
+      // the whole hub is restored only on the computer that shares it, and others read why
+      await panel.getByRole("radio", { name: "Whole hub" }).click();
+      const restore = panel.locator(".ver").getByRole("button", { name: "Restore" }).first(),
+        why = panel.getByText("The whole hub is restored only on the computer that shares it.");
+      await (url === t.url ? restore : why).waitFor();
+      assert.equal(await restore.isDisabled(), url !== t.url);
+      assert.equal(await why.count(), url === t.url ? 0 : 1);
+      await panel.getByRole("radio", { name: "This note" }).click();
+      await why.waitFor({ state: "detached" });
+      assert.equal(await restore.isDisabled(), false);
       await page.close();
     }
     assert.deepEqual(t.errors, []);

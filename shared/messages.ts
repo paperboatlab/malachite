@@ -767,6 +767,21 @@ export const MESSAGES = msg([
     fix: "Nothing to do. To point them at the file again, make a new note with the old name, or copy the sealed note and change the links in the copy.",
   },
   {
+    id: "malachite.msg.links-kept",
+    level: "warning",
+    from: "page",
+    title: "{links} left in {notes}",
+    detail: "sealed, or in the hub's own packages: links there still name {path}",
+    params: {
+      links: 'how many links those notes hold, as "3 links"',
+      notes: 'in how many notes, as "1 note"',
+      path: "the file's old path",
+    },
+    meaning:
+      "From another computer a rename or move rewrites no link in a sealed note, or in a note of the hub's own packages, which change only on the computer that shares the hub.",
+    fix: "Nothing to do. Whoever shares the hub can rewrite the links in its packages there.",
+  },
+  {
     id: "malachite.msg.links-nothing",
     level: "warning",
     from: "page",
@@ -1746,6 +1761,15 @@ export const MESSAGES = msg([
     params: { path: "a file or folder in packages/" },
     meaning: "The hub's own packages install on that computer, so others read them and don't change them.",
     fix: "Change it there, or put your file in another folder.",
+  },
+  {
+    id: "malachite.msg.share-whole-hub",
+    level: "error",
+    from: "server",
+    title: "the whole hub is restored, moved or trashed only on the computer that shares it",
+    meaning:
+      "The hub's settings and its own packages are that computer's: an older version of the whole hub would bring back theirs too.",
+    fix: "Restore a note or a folder here, or ask whoever shares the hub to restore the whole of it.",
   },
   {
     id: "malachite.msg.share-hub-closed",
