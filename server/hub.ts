@@ -1150,7 +1150,12 @@ export class Hub {
    *  `trashed.json` saying what, from where, who and when, so it can come back. Julix and Articula use it in a hub. */
   private trashBin?: FolderTrash;
   private get bin() {
-    this.trashBin ??= new FolderTrash({ root: this.root, dir: path.join(this.root, ".malachite", "trash") });
+    this.trashBin ??= new FolderTrash({
+      root: this.root,
+      dir: path.join(this.root, ".malachite", "trash"),
+      // what Malachite keeps for itself; views are the user's, and go to the trash and back
+      keepOut: [".malachite/history", ".malachite/log", ".malachite/out"],
+    });
     this.trashBin.actor = this.author; // the hub's author, as it is now
     return this.trashBin;
   }

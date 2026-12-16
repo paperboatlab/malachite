@@ -144,6 +144,13 @@ test("Restore reads an entry's path in its plain form: no way round to .malachit
   assert.equal(read(dir, ".malachite/hub.toml"), settings);
 });
 
+test("the trash itself stays out of what Malachite keeps: history, log, saved outputs", () => {
+  const hub = new Hub(hubWith({ ".malachite/out/n/c.json": "{}" }));
+  // the Hub refuses all of .malachite on its own; this holds for a way in that forgets to ask it
+  for (const own of ["history", "log", "out"])
+    assert.throws(() => hub["bin"].put(`.malachite/${own}`), /stays out of/, own);
+});
+
 test("a rename writes the new file, then takes the old one; a name that is taken is 409 and nothing changes", () => {
   const dir = hubWith({
     ".malachite/views/board.toml": VIEW("Board"),
