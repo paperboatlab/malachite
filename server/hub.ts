@@ -296,11 +296,13 @@ export function withName(text: string, name: string): string {
 }
 
 /** A file written whole: into a temporary file beside it, then renamed over it. A write that fails half way (a full
- *  disk) leaves the file as it was, and nothing beside it. */
-function writeWhole(abs: string, data: string | Buffer) {
+ *  disk) leaves the file as it was, and nothing beside it. `mode`: the new file's; `clear`: run once it is whole,
+ *  before it takes its place. */
+export function writeWhole(abs: string, data: string | Buffer, mode?: number, clear?: () => void) {
   const tmp = `${abs}.${process.pid}.tmp`;
   try {
-    fs.writeFileSync(tmp, data);
+    fs.writeFileSync(tmp, data, mode === undefined ? undefined : { mode });
+    clear?.();
     fs.renameSync(tmp, abs);
   } catch (e) {
     fs.rmSync(tmp, { force: true });
