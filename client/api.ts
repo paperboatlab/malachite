@@ -6,6 +6,7 @@ import type { TemplateShelf } from "./templateWords.ts";
 import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml } from "@paperboatlab/ui/editor";
 import { shownIn } from "./filesShown.ts";
+import { withoutBom } from "../shared/text.ts";
 import type { HubPlace as Place } from "@paperboatlab/ui/hub";
 import type { FileOpReason, FileOps, Stamp } from "@paperboatlab/ui/files";
 import { eventStream, httpSettingsIO, type AppSession, type RecentStore } from "@paperboatlab/ui/workspace";
@@ -135,6 +136,17 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
 }
 const q = (p: string) => encodeURIComponent(p);
 
+async function textHash(text: string) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(withoutBom(text)));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** A save refused because the file moved on (server's MovedOn): the text it holds now. */
+export const movedOn = (e: unknown): string | undefined => {
+  const t = (e as { status?: number; body?: { text?: unknown } }).body?.text;
+  return (e as { status?: number }).status === 409 && typeof t === "string" ? t : undefined;
+};
+
 export const api = {
   hub: () => call<HubConf>("GET", "/api/hub"),
   hubs: () => call<KnownHub[]>("GET", "/api/hubs"),
@@ -239,8 +251,13 @@ export const api = {
   /** A view's rename: its file `from` becomes `to` (never over a file), named `name`; the rest of it as the file holds it. */
   renameView: (from: string, to: string, name: string) =>
     call<{ path: string }>("POST", "/api/view/rename", { from, to, name }),
-  /** Writes the file; `mtime` is the one it has now (its watcher event says the same). */
-  save: (p: string, text: string) => call<{ mtime?: number }>("PUT", `/api/note?path=${q(p)}`, { text }),
+  /** Writes the file; `mtime` is the one it has now (its watcher event says the same). `base`: the text the new one
+   *  was made on; refused (409, `movedOn` reads the text there now) when the file holds another by now. */
+  save: async (p: string, text: string, base?: string) =>
+    call<{ mtime?: number }>("PUT", `/api/note?path=${q(p)}`, {
+      text,
+      ...(base !== undefined ? { base: await textHash(base) } : {}),
+    }),
   /** A file a link names, not written yet, from its starter (shared/starters.ts). */
   createFile: (p: string) => call<{ path: string; dirs: string[]; expect?: Stamp }>("POST", "/api/create", { path: p }),
   create: (dir: string, title: string, kind = "note") =>
