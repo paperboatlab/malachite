@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import net from "node:net";
 import path from "node:path";
 import { test } from "node:test";
@@ -355,3 +356,108 @@ test("Edit source and a text file merge another program's change too", { skip, t
     await t.close();
   }
 });
+
+test("without crypto.subtle (plain http from another computer) a save works, and merges", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const context = await t.browser.newContext();
+    await context.addInitScript(() => Object.defineProperty(crypto, "subtle", { value: undefined }));
+    const a = await context.newPage();
+    a.on("pageerror", (e) => t.errors.push(String(e)));
+    await a.goto(`${t.url}?open=a.md`);
+    await shows(a, "beta line");
+    assert.equal(await a.evaluate(() => typeof crypto.subtle), "undefined");
+    await at(a, "alpha line");
+    await type(a, " typed");
+    await waitForFile(t.file, NOTE.replace("alpha line", "alpha line typed"), 10_000);
+    // the file written by another: the hub takes the page's hash of the text for its own
+    fs.writeFileSync(t.file, read(t.file).replace("beta line", "beta line theirs"));
+    await type(a, " more");
+    await waitForFile(t.file, (s) => s.includes("alpha line typed more") && s.includes("beta line theirs"), 10_000);
+    assert.equal(await question(a).count(), 0);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+/** The app behind a proxy that holds the first save 3 s on its way; every other request passes at once. `arrived`: the
+ *  proxy has that save; `answered`: what the hub said to it, when it got there. */
+async function holdingProxy(url: string) {
+  const to = new URL(url);
+  let first = true;
+  let arrived!: () => void;
+  let answered!: (status: number) => void;
+  const got = {
+    arrived: new Promise<void>((done) => (arrived = done)),
+    answered: new Promise<number>((done) => (answered = done)),
+  };
+  const server = http.createServer((req, res) => {
+    const held = first && req.method === "PUT" && !!req.url?.startsWith("/api/note?");
+    if (held) first = false;
+    const chunks: Buffer[] = [];
+    req.on("data", (d) => chunks.push(d));
+    req.on("end", () => {
+      const pass = () => {
+        const headers = { ...req.headers, host: to.host, ...(req.headers.origin ? { origin: to.origin } : {}) };
+        const out = http.request(
+          { host: to.hostname, port: to.port, method: req.method, path: req.url, headers },
+          (r) => {
+            if (held) answered(r.statusCode!);
+            res.writeHead(r.statusCode!, r.headers);
+            r.pipe(res);
+          },
+        );
+        out.on("error", () => res.destroy());
+        out.end(Buffer.concat(chunks));
+      };
+      if (!held) return pass();
+      arrived();
+      setTimeout(pass, 3000);
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  return {
+    ...got,
+    url: `http://127.0.0.1:${(server.address() as net.AddressInfo).port}/`,
+    close: () => {
+      server.closeAllConnections();
+      server.close();
+    },
+  };
+}
+
+for (const gone of [false, true]) {
+  const name = gone ? "its window closed meanwhile" : "its window still there";
+  test(`a save held 3 s on its way and overtaken by a later one is refused, ${name}`, {
+    skip,
+    timeout: 90_000,
+  }, async () => {
+    const t = await setup();
+    const proxy = await holdingProxy(t.url);
+    try {
+      const a = await t.open(proxy.url),
+        b = await t.open();
+      await at(a, "alpha line");
+      await at(b, "alpha line");
+      await type(a, " older");
+      await proxy.arrived;
+      if (gone) await a.close();
+      await type(b, " newest");
+      const newest = NOTE.replace("alpha line", "alpha line newest");
+      await waitForFile(t.file, newest, 2500);
+      assert.equal(await proxy.answered, 409, "the text it was made on is gone");
+      await b.waitForTimeout(1500);
+      assert.equal(read(t.file), newest);
+      // the window that sent it still holds its words, and asks
+      if (!gone) await question(a).waitFor();
+      assert.deepEqual(t.errors, []);
+    } finally {
+      proxy.close();
+      await t.close();
+    }
+  });
+}

@@ -1,5 +1,6 @@
 // The app server's API (server/main.ts), typed for the page.
 import type { MakeDry } from "@paperboatlab/ui/packages";
+import { sha256Hex } from "@paperboatlab/ui/pbr";
 import type { Ask, Brought, Installed } from "./hubAsk.ts";
 import type { HubNeedRow } from "./hubNotice.ts";
 import type { TemplateShelf } from "./templateWords.ts";
@@ -136,10 +137,8 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
 }
 const q = (p: string) => encodeURIComponent(p);
 
-async function textHash(text: string) {
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(withoutBom(text)));
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
+// the kit's own SHA-256: `crypto.subtle` is there on localhost and https only, and a save works on plain http too
+const textHash = (text: string) => sha256Hex(new TextEncoder().encode(withoutBom(text)));
 
 /** A save refused because the file moved on (server's MovedOn): the text it holds now. */
 export const movedOn = (e: unknown): string | undefined => {
@@ -253,10 +252,10 @@ export const api = {
     call<{ path: string }>("POST", "/api/view/rename", { from, to, name }),
   /** Writes the file; `mtime` is the one it has now (its watcher event says the same). `base`: the text the new one
    *  was made on; refused (409, `movedOn` reads the text there now) when the file holds another by now. */
-  save: async (p: string, text: string, base?: string) =>
+  save: (p: string, text: string, base?: string) =>
     call<{ mtime?: number }>("PUT", `/api/note?path=${q(p)}`, {
       text,
-      ...(base !== undefined ? { base: await textHash(base) } : {}),
+      ...(base !== undefined ? { base: textHash(base) } : {}),
     }),
   /** A file a link names, not written yet, from its starter (shared/starters.ts). */
   createFile: (p: string) => call<{ path: string; dirs: string[]; expect?: Stamp }>("POST", "/api/create", { path: p }),
