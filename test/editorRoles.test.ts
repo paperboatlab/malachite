@@ -41,13 +41,26 @@ test("the editor finds a {kbd} and a {menu} where they are written, and nothing 
     views[0].items.map((i) => at(doc, i)),
     ["Ctrl", "Shift", "Enter"],
   );
-  assert.equal(views[0].seps.length, 2, "a + between the keys");
+  assert.deepEqual(
+    views[0].gaps.map((g) => g.plus !== undefined),
+    [true, true],
+    "a + drawn between keys that only have spaces",
+  );
   assert.equal(at(doc, views[1].tag), "{menu}");
   assert.deepEqual(
     views[1].items.map((i) => at(doc, i)),
     ["Edit", "Undo"],
   );
-  assert.equal(views[1].seps.length, 0, "a menu's > is its own text");
+  assert.deepEqual(
+    views[1].gaps.map((g) => [g.plus, g.marks.map((m) => at(doc, m)), g.spaces.length]),
+    [[undefined, [">"], 2]],
+    "a menu's > is its own text, between its two spaces",
+  );
+  assert.deepEqual(
+    view("{kbd}`Ctrl+Z`\n").views[0].gaps.map((g) => g.plus),
+    [undefined],
+    "a + written is the one drawn",
+  );
   // the plugin draws them: decorations for both, the text as it was
   const set = roles.getState(state)!;
   assert.ok(set.find().length >= 2 + 2 * 2 + 3 + 2);
@@ -87,7 +100,18 @@ test("Blocks: {kbd} and {menu} are pills in the editor, each key apart, the file
     await para.waitFor();
     const pills = await para.locator(".role-pill").allInnerTexts();
     assert.deepEqual(pills, ["Ctrl", "Shift", "Enter", "Edit", "Undo"]);
-    assert.equal(await para.locator(".role-sep").count(), 2, "a + between the keys, none in the menu");
+    assert.equal(await para.locator(".role-sep").count(), 3, "a + between the keys, the menu's > between its items");
+    // the room around a separator is even: as much before it as after it
+    const room = await para.locator(".role-sep").evaluateAll((all) =>
+      all.map((e) => {
+        const r = e.getBoundingClientRect(),
+          before = e.previousElementSibling?.getBoundingClientRect(),
+          after = e.nextElementSibling?.getBoundingClientRect();
+        return before && after ? [Math.round(r.left - before.right), Math.round(after.left - r.right)] : null;
+      }),
+    );
+    for (const [b, a] of room.filter((x): x is number[] => !!x))
+      assert.ok(Math.abs(b - a) <= 1, `room ${b} before, ${a} after`);
     const box = async (sel: string) =>
       para
         .locator(sel)
@@ -107,6 +131,56 @@ test("Blocks: {kbd} and {menu} are pills in the editor, each key apart, the file
         await page.waitForTimeout(300);
         await page.locator(".note").screenshot({ path: path.join(shots, `roles-editor-${scheme}.png`) });
       }
+  } finally {
+    await close();
+  }
+});
+
+/** The vertical gap between a line's pills and the next line's: none may touch. */
+const lineGaps = (sel: string) =>
+  [...document.querySelectorAll(sel)].reduce<number[]>((gaps, e, i, all) => {
+    const r = e.getBoundingClientRect(),
+      p = i ? all[i - 1].getBoundingClientRect() : null;
+    if (p && r.top > p.bottom - 1 && r.left < p.left) gaps.push(Math.round((r.top - p.bottom) * 10) / 10);
+    return gaps;
+  }, []);
+
+const LONG = `# Many keys\n\n${Array.from({ length: 14 }, (_, i) => `{kbd}\`Ctrl Alt Shift F${i + 1}\``).join(" and ")} and {menu}\`File > Open recent > Clear list\`.\n`;
+
+test("Read mode and the editor: pills on two lines have room between them, a menu path wraps at its items", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const tmp = tempDir("malachite-roles-lines-"),
+    hub = path.join(tmp, "hub"),
+    shots = process.env.PB_SHOTS;
+  makeHub(hub, { id: "h_roleslines", name: "roles" });
+  fs.writeFileSync(path.join(hub, "index.md"), LONG);
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 700, height: 800 } })).newPage();
+    await page.goto(`${url}reader/`);
+    await page.locator(".reader-doc kbd").first().waitFor();
+    const read = (await page.evaluate(
+      `(${lineGaps.toString()})(".reader-doc kbd, .reader-doc .kbd.role-item")`,
+    )) as number[];
+    assert.ok(read.length >= 2, `the pills wrap onto several lines: ${read}`);
+    assert.ok(
+      read.every((g) => g >= 1),
+      `Read mode: a gap of at least a pixel between lines: ${read}`,
+    );
+    const item = await page.locator(".reader-doc .role-item").first().boundingBox();
+    assert.ok(item && item.width < 200, `a menu item is as wide as its words: ${item?.width}`);
+    if (shots) await page.screenshot({ path: path.join(shots, "roles-lines-read.png") });
+    await page.goto(`${url}?open=index.md&mode=blocks`);
+    await page.locator(".pm-doc .role-pill").first().waitFor();
+    const edit = (await page.evaluate(`(${lineGaps.toString()})(".pm-doc .role-pill")`)) as number[];
+    assert.ok(edit.length >= 2, `the editor's pills wrap too: ${edit}`);
+    assert.ok(
+      edit.every((g) => g >= 1),
+      `the editor: a gap of at least a pixel between lines: ${edit}`,
+    );
+    if (shots) await page.screenshot({ path: path.join(shots, "roles-lines-editor.png") });
   } finally {
     await close();
   }

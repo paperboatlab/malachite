@@ -16,7 +16,9 @@ export type RoleView = {
   tag: { from: number; to: number };
   code: { from: number; to: number };
   items: { from: number; to: number }[];
-  seps: number[];
+  /** What lies between two items: its spaces (drawn with no width) and its separator characters (+ or >, drawn
+   *  with room on both sides); `plus` where a + is to be drawn because the words only have spaces there. */
+  gaps: { spaces: { from: number; to: number }[]; marks: { from: number; to: number }[]; plus?: number }[];
 };
 
 export function roleViews(doc: Node): RoleView[] {
@@ -44,7 +46,17 @@ export function roleViews(doc: Node): RoleView[] {
           tag: { from: before.from + before.text.length - m[0].length, to: before.from + before.text.length },
           code: { from: at, to: at + n.nodeSize },
           items,
-          seps: role === "kbd" ? items.slice(1).map((i) => i.from) : [],
+          gaps: items.slice(1).map((next, i) => {
+            const from = items[i].to,
+              gap: RoleView["gaps"][number] = { spaces: [], marks: [] };
+            for (let k = from; k < next.from; k++) {
+              const ch = words[k - at],
+                r = { from: k, to: k + 1 };
+              (/\s/.test(ch) ? gap.spaces : gap.marks).push(r);
+            }
+            if (role === "kbd" && !gap.marks.length) gap.plus = next.from;
+            return gap;
+          }),
         });
       }
       before = n.isText && !isCode ? { text: n.text ?? "", from: at, marks: n.marks } : undefined;
@@ -78,7 +90,11 @@ function find(doc: Node): DecorationSet {
     out.push(Decoration.inline(v.tag.from, v.tag.to, { class: "role-tag" }));
     out.push(Decoration.inline(v.code.from, v.code.to, { class: "role-code" }));
     for (const i of v.items) out.push(Decoration.inline(i.from, i.to, { class: "kbd role-pill" }));
-    for (const at of v.seps) out.push(Decoration.widget(at, sep, { side: -1, ignoreSelection: true }));
+    for (const g of v.gaps) {
+      for (const r of g.spaces) out.push(Decoration.inline(r.from, r.to, { class: "role-gap" }));
+      for (const r of g.marks) out.push(Decoration.inline(r.from, r.to, { class: "role-sep" }));
+      if (g.plus !== undefined) out.push(Decoration.widget(g.plus, sep, { side: -1, ignoreSelection: true }));
+    }
   }
   return DecorationSet.create(doc, out);
 }

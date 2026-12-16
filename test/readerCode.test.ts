@@ -68,7 +68,7 @@ test("{kbd} and {menu} are pills; plain inline code stays code", { skip: built }
   assert.match(html, /<span class="keys"><kbd class="kbd">F5<\/kbd><\/span>/);
   assert.match(
     html,
-    /<span class="menu-path"><span class="kbd menu">Edit<\/span><span class="role-sep">›<\/span><span class="kbd menu">Undo<\/span><\/span>/,
+    /<span class="menu-path"><span class="kbd role-item">Edit<\/span><span class="role-sep">›<\/span><span class="kbd role-item">Undo<\/span><\/span>/,
   );
   assert.match(html, /<code>Ctrl Z<\/code>/);
 });

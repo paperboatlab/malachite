@@ -46,5 +46,5 @@ export function roleHtml(role: string, words: string): string {
   }
   const items = itemsOf(words);
   if (!items.length) return "";
-  return `<span class="menu-path">${items.map((k) => `<span class="kbd menu">${esc(k)}</span>`).join('<span class="role-sep">›</span>')}</span>`;
+  return `<span class="menu-path">${items.map((k) => `<span class="kbd role-item">${esc(k)}</span>`).join('<span class="role-sep">›</span>')}</span>`;
 }

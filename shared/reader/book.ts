@@ -160,6 +160,7 @@ const headingWords = (raw: string) =>
   raw
     .replace(wikiLink("g"), (_m, _b, t: string, _p, label?: string) => label ?? t)
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(ROLE, "")
     .replace(/[`*]/g, "")
     .trim();
 
