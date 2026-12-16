@@ -178,6 +178,15 @@ test("a full disk: Seal, a save and a new file leave what was there, and say why
     }
     // with room again, Seal seals the whole note
     assert.ok((await send("POST", "/api/seal", { path: "long.md" })).ok);
+    // a move to the trash that fails: the trash's own words, which say which file, and the file stays
+    const room = fullDisk("trashed.json");
+    try {
+      const r = await send("POST", "/api/trash", { path: "long.md" });
+      assert.equal(r.error, "long.md couldn't go to the trash: the disk is full");
+      assert.deepEqual(files(), ["long.md"]);
+    } finally {
+      room();
+    }
     const sealed = fs.readFileSync(path.join(hub, "long.md"), "utf8");
     assert.match(sealed, /^status: sealed$/m);
     assert.ok(sealed.endsWith(note.slice(note.indexOf("# Long"))));

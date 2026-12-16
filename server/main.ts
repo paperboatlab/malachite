@@ -294,8 +294,10 @@ export function serve(
       if (e instanceof HubError) return send(res, e.status, { error: e.message, id: e.id });
       if (e instanceof ControlError) return send(res, 503, { error: e.message, id: e.id });
       if (e instanceof NoSession) return send(res, 409, { error: e.message, id: e.id });
-      // a disk that takes no write, in plain words (the file is as it was: every write is whole or not at all)
-      const code = (e as NodeJS.ErrnoException).code ?? "";
+      // a disk that takes no write, in plain words (the file is as it was: every write is whole or not at all); only for
+      // the system's bare line: one that already says what failed (the trash: "a.csv couldn't go to the trash: …") stays
+      const bare = String((e as Error).message).startsWith(`${(e as NodeJS.ErrnoException).code}:`);
+      const code = bare ? (e as NodeJS.ErrnoException).code : "";
       if (code === "ENOSPC" || code === "EDQUOT") return send(res, 507, refusal(say("malachite.msg.disk-full")));
       if (code === "EACCES" || code === "EPERM" || code === "EROFS")
         return send(res, 403, refusal(say("malachite.msg.write-denied")));
