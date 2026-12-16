@@ -458,6 +458,9 @@ test("Malachite started again on the computer that shares the hub: sign in again
     await tab.getByRole("button", { name: "Open the hub" }).click();
     await gone.waitFor({ state: "detached", timeout: 10_000 });
     await waitForFile(t.file, (s) => s.includes("alpha line typed late"), 10_000);
+    await tab.close();
+    await type(a, " and on"); // without a click, after one dialog and another
+    await waitForFile(t.file, (s) => s.includes("typed late and on"), 10_000);
     assert.deepEqual(t.errors, []);
   } finally {
     await t.browser.close();

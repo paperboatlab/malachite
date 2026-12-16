@@ -56,7 +56,6 @@ export function Disconnected({ unsaved }: { unsaved: () => { path: string; text:
     );
   return (
     <Dialog
-      key={way}
       help={HELP["server-gone"]}
       className="disconnected"
       title={stopped ? TITLE.other : TITLE[way]}

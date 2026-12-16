@@ -33,7 +33,7 @@ import {
   useOpening,
   useSettings,
 } from "@paperboatlab/ui/workspace";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { split } from "../shared/frontmatter.ts";
 import { LANGS } from "../shared/langs.ts";
 import {
@@ -84,7 +84,8 @@ import { OtherPages } from "./OtherPages.tsx";
 import { useServerEvents } from "./serverEvents.ts";
 import { SharedStates } from "./sharedStates.ts";
 import { guest, sharedHub } from "./guest.ts";
-import { onBack, showsHub, tell } from "./connection.ts";
+import { onBack, onWay, showsHub, tell, wayNow } from "./connection.ts";
+import { useFocusBack } from "./focusBack.ts";
 import { StartPage } from "./StartPage.tsx";
 import { PageProvider, useDialogs, useLayout, useTabs } from "./state/context.tsx";
 import { useTabActions } from "./tabActions.ts";
@@ -466,6 +467,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   useEffect(() => {
     if (page === "log") api.log().then(setLog, fail);
   }, [page, fail]);
+  useFocusBack(useSyncExternalStore(onWay, wayNow) !== "here" || !!clash);
   // the server is back after a loss (malachite#558): what shows is read again, and what was typed meanwhile is saved
   useEffect(
     () =>

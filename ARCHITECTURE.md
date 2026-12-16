@@ -154,6 +154,7 @@ in Node and in the page (`test/reader.test.ts`).
 | `SettingsDialog.tsx` | The Settings dialog's pages (General, Malachite, Editor, Hub, Shortcuts); what they change stays with `App` |
 | `api.ts` | The server's API, typed |
 | `connection.ts`, `Disconnected.tsx` | The page and its server across a loss: who answers, the event stream, going on by itself once the page's own hub answers; the dialog meanwhile, with what isn't saved |
+| `focusBack.ts` | The focus back in the note once the dialogs that came by themselves are gone |
 | `sharedStates.ts` | On a shared hub, a file changed while another one showed comes back with that change left out of its undo |
 | `commands.ts` | The command registry (`malachiteCommands`): menu bar, Ctrl K and keyboard shortcuts all read it; the rail's `Page` and the note's `Mode` |
 | `help.ts` | Help ids for every panel and dialog (`INTERFACE`), F1, and toasts from the message catalogue |

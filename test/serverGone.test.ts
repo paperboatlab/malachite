@@ -173,13 +173,15 @@ test("its server stopped and started again: what was typed is there to read and 
     await lost(page).waitFor({ state: "detached", timeout: 10_000 });
     const both = typed.replace("The pinion.", "The pinion turns.");
     await waitForFile(t.file, both);
+    await page.keyboard.type(" on"); // without a click
+    await waitForFile(t.file, (s) => s.includes("Typed late on"));
     // and the window is as before: it hears the files, saves, and its undo is there
-    fs.writeFileSync(t.file, both.replace("# Motor notes", "# Motors"));
+    fs.writeFileSync(t.file, both.replace("Typed late", "Typed late on").replace("# Motor notes", "# Motors"));
     await page.locator(".pm-doc h1", { hasText: /^Motors$/ }).waitFor({ timeout: 10_000 });
-    await page.locator(".pm-doc p", { hasText: "Typed late" }).click();
+    await page.locator(".pm-doc p", { hasText: "Typed late on" }).click();
     await page.keyboard.press(END);
     await page.keyboard.type(" again");
-    await waitForFile(t.file, (s) => s.includes("Typed late again") && s.includes("# Motors"));
+    await waitForFile(t.file, (s) => s.includes("Typed late on again") && s.includes("# Motors"));
     assert.equal(await page.locator(".toast", { hasText: "Couldn't save" }).count(), 0);
     assert.deepEqual(t.errors, []);
   } finally {
