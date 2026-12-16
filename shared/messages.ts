@@ -1698,6 +1698,16 @@ export const MESSAGES = msg([
     fix: "Split it; a note's text this large belongs in files beside it.",
   },
   {
+    id: "malachite.msg.restore-unsafe",
+    level: "error",
+    from: "server",
+    title: "Nothing was restored: this version holds a path that can't safely be written: {path}",
+    params: { path: "the path in the version" },
+    meaning:
+      "A version can come from another machine's history in the hub. This one names a file that would be written outside the hub, into a .git folder, or as another file on some system (a backslash, a drive letter, a name ending in a dot or a space), or a link inside .malachite/. Nothing was changed.",
+    fix: "If the hub came from someone else, don't trust that version. If the name is one of yours, rename the file; that version can still be read in Versions, but not restored.",
+  },
+  {
     id: "malachite.msg.disk-full",
     level: "error",
     from: "server",

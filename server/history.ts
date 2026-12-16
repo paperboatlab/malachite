@@ -332,6 +332,7 @@ export class History {
     if (!this.ok) throw new Error("this hub keeps no versions");
     if (!/^[0-9a-f]{7,40}$/.test(id)) throw new Error(`no version ${id}`);
     try {
+      this.checkPaths(id); // before anything is written
       this.save("Before a restore");
       this.checkout(id, rel || ".");
     } catch (e) {
@@ -349,6 +350,35 @@ export class History {
     }
   }
 
+  /** Refuses a version that holds a path not to be written to, anywhere in it: a version can come with another
+   *  machine's bundle, and `checkout` writes the files itself. */
+  private checkPaths(id: string) {
+    const index = path.join(this.gitDir, `restore-${process.pid}.index`);
+    try {
+      // Git's own refusals, asked for as on every system: an empty, `.` or `..` part, an absolute path, and `.git`
+      // however it is spelt, or however Windows or macOS would read it
+      const protect = ["-c", "core.protectNTFS=true", "-c", "core.protectHFS=true"];
+      this.run([...protect, "read-tree", id], { GIT_INDEX_FILE: index });
+    } catch (e) {
+      const why = /invalid path '(.*)'|empty filename/.exec(String((e as { stderr?: unknown }).stderr ?? ""));
+      if (why) throw unsafe(why[1] ?? "");
+      throw e;
+    } finally {
+      fs.rmSync(index, { force: true });
+      fs.rmSync(`${index}.lock`, { force: true });
+    }
+    // and what Git lets through where it isn't the system's own; and a link in Malachite's own folder, where it makes
+    // none: the trash, the log and the history bundles are written (and cleared) through it
+    for (const entry of this.git("ls-tree", "-r", "-z", "--full-tree", id).split("\0")) {
+      const rel = entry.slice(entry.indexOf("\t") + 1); // "<mode> <type> <sha><TAB><path>"
+      if (
+        entry &&
+        (!safePath(rel) || (entry.startsWith("120000") && /^\.malachite(\/|$)/i.test(rel.replace(IGNORED, ""))))
+      )
+        throw unsafe(rel);
+    }
+  }
+
   /** `git checkout <id> -- <under>` by hand: Git writes in place, so a full disk would cut a file short (malachite#534).
    *  The files that differ from now (just saved as a version) are written as the version has them; one added since
    *  stays. */
@@ -356,16 +386,22 @@ export class History {
     if (under !== "." && !this.git("ls-tree", "--name-only", id, "--", under))
       throw new HubError(say("malachite.msg.bad-request", { why: `${under} is not in that version` }));
     // ":<mode> <mode> <sha> <sha> <status>", then the path, each ended by a NUL
-    const diff = this.git("diff", "--raw", "-z", "--no-renames", "HEAD", id, "--", under).split("\0");
+    const diff = this.git("diff", "--raw", "-z", "--no-renames", "--no-abbrev", "HEAD", id, "--", under).split("\0");
+    const files: { mode: string; sha: string; rel: string }[] = [];
     for (let i = 0; i + 1 < diff.length; i += 2) {
-      const mode = diff[i].split(" ")[1];
+      const [, mode, , sha] = diff[i].split(" "),
+        rel = diff[i + 1];
       if (mode === "000000" || mode === "160000") continue; // not in the version; a repository of its own
-      const rel = diff[i + 1],
-        abs = path.join(this.hub.root, rel),
+      if (inside(rel) !== rel) throw unsafe(rel); // checkPaths again, by our own rule, before the first write
+      files.push({ mode, sha, rel });
+    }
+    for (const { mode, sha, rel } of files) {
+      const abs = path.join(this.hub.root, rel),
         link = mode === "120000",
         // --filters: with the line endings a checkout gives it
-        bytes = this.run(["cat-file", link ? "blob" : "--filters", `${id}:${rel}`]);
-      // as Git does: a file or a link where the version has a folder makes way, and a folder where it has a file
+        bytes = this.run(["cat-file", ...(link ? ["blob"] : ["--filters", `--path=${rel}`]), sha]);
+      // as Git does: a file or a link where the version has a folder makes way, and a folder where it has a file. So
+      // every folder on the way is a real one, and no link (one there before, or one just written) leads out of the hub
       let dir = this.hub.root;
       for (const part of rel.split("/").slice(0, -1)) {
         dir = path.join(dir, part);
@@ -377,6 +413,7 @@ export class History {
       };
       if (link && process.platform !== "win32") {
         const tmp = `${abs}.${process.pid}.tmp`;
+        fs.rmSync(tmp, { force: true });
         fs.symlinkSync(bytes.toString("utf8"), tmp);
         clear();
         fs.renameSync(tmp, abs);
@@ -426,6 +463,22 @@ export class History {
     }
     return joined;
   }
+}
+
+// HFS+ reads past these: ".<U+200C>." is ".." there
+const IGNORED = /[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g;
+
+/** A version's path that is the same file on every system: no drive letter or backslash, and no part that is empty,
+ *  or ends in a dot or a space (`.` and `..` among them; Windows drops such an end, and reads another folder). */
+function safePath(rel: string): boolean {
+  if (/^[a-z]:/i.test(rel) || rel.includes("\\")) return false;
+  return rel.split("/").every((part) => /[^. ]$/.test(part.replace(IGNORED, "")));
+}
+
+/** The refusal of a whole Restore, naming the path (its invisible characters written out). */
+function unsafe(rel: string): HubError {
+  const shown = rel.replace(IGNORED, (c) => `\\u${c.charCodeAt(0).toString(16)}`);
+  return new HubError(say("malachite.msg.restore-unsafe", { path: shown }));
 }
 
 /** A Git command's failure without the command: a full disk or a read-only one as the system's own bare line (the
