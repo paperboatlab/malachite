@@ -278,19 +278,18 @@ function measureSelection(v: EditorView, from: number, to: number): CursorRect |
 /** Snapshot of caret/selection geometry and active formatting state for CursorIndicator and FormatBar. */
 function readCursorUi(v: EditorView): CursorUiState {
   if (v.isDestroyed || !v.editable || !v.hasFocus()) return EMPTY_CURSOR_UI;
-  const scrollEl = v.dom.closest(".edit") ?? v.dom.parentElement;
-  const sr = scrollEl?.getBoundingClientRect();
-  const bounds: CursorRect | null =
-    sr && sr.width > 0 && sr.height > 0 ? { top: sr.top, bottom: sr.bottom, left: sr.left, right: sr.right } : null;
-
   const { state } = v;
   const { selection } = state;
-  if (!(selection instanceof TextSelection)) return { ...EMPTY_CURSOR_UI, bounds };
+  if (!(selection instanceof TextSelection)) return EMPTY_CURSOR_UI;
+  if (selectedBlocks(state) !== null) return EMPTY_CURSOR_UI;
 
-  if (selectedBlocks(state) !== null) return { ...EMPTY_CURSOR_UI, bounds };
   if (selection.empty) {
     const info = cursorBadgesFor(state);
-    if (!info) return { ...EMPTY_CURSOR_UI, bounds };
+    if (!info) return EMPTY_CURSOR_UI;
+    const scrollEl = v.dom.closest(".edit") ?? v.dom.parentElement;
+    const sr = scrollEl?.getBoundingClientRect();
+    const bounds: CursorRect | null =
+      sr && sr.width > 0 && sr.height > 0 ? { top: sr.top, bottom: sr.bottom, left: sr.left, right: sr.right } : null;
     let caret: CursorRect | null = null;
     try {
       const c = v.coordsAtPos(selection.from);
@@ -299,19 +298,24 @@ function readCursorUi(v: EditorView): CursorUiState {
     } catch {
       caret = null;
     }
+    if (!caret) return EMPTY_CURSOR_UI;
     return {
       ...EMPTY_CURSOR_UI,
       caret,
       bounds,
-      info: caret ? info : null,
+      info,
     };
   }
 
-  if (selectedBlocks(state) !== null) return { ...EMPTY_CURSOR_UI, bounds };
   const { $from, $to, from, to } = selection;
-  if ($from.parent.type.spec.code || $to.parent.type.spec.code) return { ...EMPTY_CURSOR_UI, bounds };
+  if ($from.parent.type.spec.code || $to.parent.type.spec.code) return EMPTY_CURSOR_UI;
+  const scrollEl = v.dom.closest(".edit") ?? v.dom.parentElement;
+  const sr = scrollEl?.getBoundingClientRect();
+  const bounds: CursorRect | null =
+    sr && sr.width > 0 && sr.height > 0 ? { top: sr.top, bottom: sr.bottom, left: sr.left, right: sr.right } : null;
   const measured = measureSelection(v, from, to);
   const selRect = measured && !isOutside(measured, bounds) ? measured : null;
+  if (!selRect) return EMPTY_CURSOR_UI;
   return {
     caret: null,
     bounds,
@@ -321,6 +325,145 @@ function readCursorUi(v: EditorView): CursorUiState {
     sameParent: $from.sameParent($to),
     selectionKey: `${from}:${to}`,
   };
+}
+
+/** Isolated overlay leaf for CursorIndicator + FormatBar so caret/selection updates never re-render BlockEditor. */
+function CursorOverlays({
+  view,
+  readOnly,
+  popoverOpen,
+  hasLinks,
+  onLink,
+  onMath,
+  dismissRef,
+  syncRef,
+}: {
+  view: EditorView | null;
+  readOnly: boolean;
+  popoverOpen: boolean;
+  hasLinks: boolean;
+  onLink: (v: EditorView, from: number, to: number, selected: string | undefined) => void;
+  onMath: (v: EditorView, from: number, to: number) => void;
+  dismissRef: { current: () => boolean };
+  syncRef: { current: (v: EditorView) => void };
+}) {
+  const [ui, setUi] = useState<CursorUiState>(EMPTY_CURSOR_UI);
+  const [dismissed, setDismissed] = useState(false);
+  const uiRef = useRef<CursorUiState>(EMPTY_CURSOR_UI);
+  const popoverRef = useRef(popoverOpen);
+  popoverRef.current = popoverOpen;
+
+  const sync = (v: EditorView) => {
+    const next = popoverRef.current ? EMPTY_CURSOR_UI : readCursorUi(v);
+    if (next.selectionKey !== uiRef.current.selectionKey) setDismissed(false);
+    if (!sameCursorUi(uiRef.current, next)) {
+      uiRef.current = next;
+      setUi(next);
+    }
+  };
+  syncRef.current = sync;
+
+  useEffect(() => {
+    if (view && !view.isDestroyed) sync(view);
+  }, [view, popoverOpen, readOnly]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const formatBarOpen = !readOnly && !popoverOpen && !dismissed && ui.selection !== null;
+  dismissRef.current = () => {
+    if (!formatBarOpen) return false;
+    setDismissed(true);
+    return true;
+  };
+
+  const formatItems: FormatBarEntry[] = formatBarOpen
+    ? [
+        {
+          id: "bold",
+          label: "B",
+          title: "Bold",
+          style: "bold",
+          active: ui.marks.bold,
+          onSelect: () => {
+            if (view && !view.isDestroyed) toggleInlineMark(view, "bold");
+          },
+        },
+        {
+          id: "italic",
+          label: "I",
+          title: "Italic",
+          style: "italic",
+          active: ui.marks.italic,
+          onSelect: () => {
+            if (view && !view.isDestroyed) toggleInlineMark(view, "italic");
+          },
+        },
+        {
+          id: "strike",
+          label: "S",
+          title: "Strikethrough",
+          style: "strike",
+          active: ui.marks.strike,
+          onSelect: () => {
+            if (view && !view.isDestroyed) toggleInlineMark(view, "strike");
+          },
+        },
+        {
+          id: "code",
+          label: "</>",
+          title: "Inline code",
+          style: "mono",
+          active: ui.marks.code,
+          onSelect: () => {
+            if (view && !view.isDestroyed) toggleInlineMark(view, "code");
+          },
+        },
+        ...(ui.sameParent
+          ? ([
+              "-",
+              ...(hasLinks
+                ? [
+                    {
+                      id: "link",
+                      label: "[[",
+                      title: "Link",
+                      style: "mono" as const,
+                      onSelect: () => {
+                        if (!view || view.isDestroyed) return;
+                        const { from, to } = view.state.selection;
+                        const selected = view.state.doc.textBetween(from, to, " ").trim();
+                        onLink(view, from, to, selected || undefined);
+                      },
+                    },
+                  ]
+                : []),
+              {
+                id: "math",
+                label: "$",
+                title: "Inline math",
+                style: "mono" as const,
+                onSelect: () => {
+                  if (!view || view.isDestroyed) return;
+                  const { from, to } = view.state.selection;
+                  onMath(view, from, to);
+                },
+              },
+            ] satisfies FormatBarEntry[])
+          : []),
+      ]
+    : [];
+
+  return (
+    <>
+      <CursorIndicator
+        anchor={ui.caret}
+        badges={ui.info?.badges}
+        tone={ui.info?.tone ?? "accent"}
+        visible={!readOnly && !popoverOpen && !formatBarOpen && Boolean(ui.caret && ui.info)}
+        placement={ui.bounds ? { bounds: ui.bounds } : undefined}
+        announce={!readOnly && !popoverOpen && !formatBarOpen && ui.info ? ui.info.announce : undefined}
+      />
+      <FormatBar anchor={ui.selection} items={formatItems} visible={formatBarOpen} onClose={() => setDismissed(true)} />
+    </>
+  );
 }
 
 type Rect = { top: number; bottom: number; left: number; limit?: number };
@@ -824,19 +967,8 @@ export function BlockEditor({
   // the '/' menu: typed at a line's start or after a space, it opens on the line; a pick removes the '/' and makes the
   // block; Esc keeps the '/' as typed
   const [slash, setSlash] = useState<{ at: number; line: ReturnType<typeof lineAt> } | null>(null);
-  // caret mode indicator (CursorIndicator) and non-empty selection toolbar (FormatBar)
-  const [cursorUi, setCursorUi] = useState<CursorUiState>(EMPTY_CURSOR_UI);
-  const [barDismissed, setBarDismissed] = useState(false);
-  const cursorUiRef = useRef<CursorUiState>(EMPTY_CURSOR_UI);
-  const barOpenRef = useRef(false);
-  const syncCursorUi = (v: EditorView) => {
-    const next = readCursorUi(v);
-    if (next.selectionKey !== cursorUiRef.current.selectionKey) setBarDismissed(false);
-    if (!sameCursorUi(cursorUiRef.current, next)) {
-      cursorUiRef.current = next;
-      setCursorUi(next);
-    }
-  };
+  const dismissFormatBarRef = useRef<() => boolean>(() => false);
+  const syncCursorUiRef = useRef<(v: EditorView) => void>(() => {});
   const drop = (v: EditorView, files: File[], at: number | null) => {
     const up = embedsRef.current?.upload;
     if (!files.length || !up || readOnly) return false;
@@ -860,11 +992,11 @@ export function BlockEditor({
       props: {
         handleDOMEvents: {
           focus: (v) => {
-            syncCursorUi(v);
+            syncCursorUiRef.current(v);
             return false;
           },
           blur: (v) => {
-            syncCursorUi(v);
+            syncCursorUiRef.current(v);
             return false;
           },
         },
@@ -875,7 +1007,7 @@ export function BlockEditor({
           if (raf) cancelAnimationFrame(raf);
           raf = requestAnimationFrame(() => {
             raf = 0;
-            if (!editorView.isDestroyed) syncCursorUi(editorView);
+            if (!editorView.isDestroyed) syncCursorUiRef.current(editorView);
           });
         };
         const scrollEl = editorView.dom.closest(".edit") ?? editorView.dom.parentElement;
@@ -883,7 +1015,11 @@ export function BlockEditor({
         addEventListener("resize", schedule);
         return {
           update(v) {
-            syncCursorUi(v);
+            if (raf) {
+              cancelAnimationFrame(raf);
+              raf = 0;
+            }
+            syncCursorUiRef.current(v);
           },
           destroy() {
             if (raf) cancelAnimationFrame(raf);
@@ -914,11 +1050,7 @@ export function BlockEditor({
       equationPlugin,
       tocKeys,
       tocPlugin,
-      inlineFormatKeys(() => {
-        if (!barOpenRef.current) return false;
-        setBarDismissed(true);
-        return true;
-      }),
+      inlineFormatKeys(() => dismissFormatBarRef.current()),
       inlineFormatPlugin,
       cursorSyncPlugin,
       blockEscape,
@@ -1383,92 +1515,6 @@ export function BlockEditor({
     }
   };
   const popoverOpen = Boolean(slash || linkPop || pick || mathPop || ctx || finding);
-  const formatBarOpen = !readOnly && !popoverOpen && !barDismissed && cursorUi.selection !== null;
-  barOpenRef.current = formatBarOpen;
-  const formatItems: FormatBarEntry[] = [
-    {
-      id: "bold",
-      label: "B",
-      title: "Bold",
-      style: "bold",
-      active: cursorUi.marks.bold,
-      onSelect: () => {
-        if (viewRef.current) toggleInlineMark(viewRef.current, "bold");
-      },
-    },
-    {
-      id: "italic",
-      label: "I",
-      title: "Italic",
-      style: "italic",
-      active: cursorUi.marks.italic,
-      onSelect: () => {
-        if (viewRef.current) toggleInlineMark(viewRef.current, "italic");
-      },
-    },
-    {
-      id: "strike",
-      label: "S",
-      title: "Strikethrough",
-      style: "strike",
-      active: cursorUi.marks.strike,
-      onSelect: () => {
-        if (viewRef.current) toggleInlineMark(viewRef.current, "strike");
-      },
-    },
-    {
-      id: "code",
-      label: "</>",
-      title: "Inline code",
-      style: "mono",
-      active: cursorUi.marks.code,
-      onSelect: () => {
-        if (viewRef.current) toggleInlineMark(viewRef.current, "code");
-      },
-    },
-    ...(cursorUi.sameParent
-      ? ([
-          "-",
-          ...(links
-            ? [
-                {
-                  id: "link",
-                  label: "[[",
-                  title: "Link",
-                  style: "mono" as const,
-                  onSelect: () => {
-                    const v = viewRef.current;
-                    if (!v) return;
-                    const { from, to } = v.state.selection;
-                    const selected = v.state.doc.textBetween(from, to, " ").trim();
-                    openLink(v, from, to, false, false, false, selected || undefined);
-                  },
-                },
-              ]
-            : []),
-          {
-            id: "math",
-            label: "$",
-            title: "Inline math",
-            style: "mono" as const,
-            onSelect: () => {
-              const v = viewRef.current;
-              if (!v) return;
-              const { from, to } = v.state.selection;
-              const raw = v.state.doc.textBetween(from, to, " ");
-              const src = mathSrc(raw);
-              if (src) {
-                const tr = v.state.tr.replaceWith(from, to, schema.nodes.lit.create({ src, kind: "math" }));
-                v.dispatch(tr.setSelection(TextSelection.create(tr.doc, from + 1)));
-                setMathPop({ pos: from, has: true, tex: src.slice(1, -1), at: caretAt(v, from), typed: false });
-              } else {
-                setMathPop({ pos: to, has: false, tex: "", at: caretAt(v, to), typed: false });
-              }
-            },
-          },
-        ] satisfies FormatBarEntry[])
-      : []),
-  ];
   return (
     <>
       {finding && view && (
@@ -1709,19 +1755,25 @@ export function BlockEditor({
           }}
         />
       )}
-      <CursorIndicator
-        anchor={cursorUi.caret}
-        badges={cursorUi.info?.badges}
-        tone={cursorUi.info?.tone ?? "accent"}
-        visible={!readOnly && !popoverOpen && !formatBarOpen && Boolean(cursorUi.caret && cursorUi.info)}
-        placement={cursorUi.bounds ? { bounds: cursorUi.bounds } : undefined}
-        announce={!readOnly && !popoverOpen && !formatBarOpen && cursorUi.info ? cursorUi.info.announce : undefined}
-      />
-      <FormatBar
-        anchor={cursorUi.selection}
-        items={formatItems}
-        visible={formatBarOpen}
-        onClose={() => setBarDismissed(true)}
+      <CursorOverlays
+        view={view}
+        readOnly={readOnly}
+        popoverOpen={popoverOpen}
+        hasLinks={Boolean(links)}
+        onLink={(v, from, to, selected) => openLink(v, from, to, false, false, false, selected)}
+        onMath={(v, from, to) => {
+          const raw = v.state.doc.textBetween(from, to, " ");
+          const src = mathSrc(raw);
+          if (src) {
+            const tr = v.state.tr.replaceWith(from, to, schema.nodes.lit.create({ src, kind: "math" }));
+            v.dispatch(tr.setSelection(TextSelection.create(tr.doc, from + 1)));
+            setMathPop({ pos: from, has: true, tex: src.slice(1, -1), at: caretAt(v, from), typed: false });
+          } else {
+            setMathPop({ pos: to, has: false, tex: "", at: caretAt(v, to), typed: false });
+          }
+        }}
+        dismissRef={dismissFormatBarRef}
+        syncRef={syncCursorUiRef}
       />
     </>
   );
