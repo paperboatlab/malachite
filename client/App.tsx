@@ -314,6 +314,24 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const { answerHub, hubNeeds, installNeeds, needs, needsHub } = useHubNeeds({ fail, show });
   const currentRef = useRef(current);
   currentRef.current = current;
+  // Every Links response shares one order, so initial loads, live events and Restore cannot replace a newer view.
+  const linksRequest = useRef(0);
+  const loadLinks = useCallback((p: string | null, onError?: (e: unknown) => void) => {
+    if (p !== null && (extOf(p) !== "md" || currentRef.current !== p)) return;
+    const request = ++linksRequest.current;
+    if (p === null) {
+      setLinks(null);
+      return;
+    }
+    void api.links(p).then(
+      (value) => {
+        if (request === linksRequest.current && currentRef.current === p) setLinks(value);
+      },
+      (e) => {
+        if (request === linksRequest.current && currentRef.current === p) onError?.(e);
+      },
+    );
+  }, []);
   // each file's undo, kept while other files show: the shown, a pinned or an unsaved one never
   // dropped for room
   const [docStates] = useState(() => (sharedHub ? new SharedStates() : new DocStates()));
@@ -447,6 +465,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     dropAll,
     dropDraft,
     fail,
+    loadLinks,
     liveView: () => liveView.current,
     loadRecent,
     modeRef,
@@ -481,6 +500,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     engine,
     fail,
     load,
+    loadLinks,
     loadShelf,
     loadWs,
     noteRef,
@@ -489,7 +509,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     saved,
     sessionNote,
     setItems,
-    setLinks,
     setLog,
     setPeekVersion,
     setRunning,
@@ -1136,11 +1155,12 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     fit,
                     glance,
                     items,
+                    isCurrent: (p) => currentRef.current === p,
+                    loadLinks,
                     links,
                     onLink,
                     reload,
                     setFront,
-                    setLinks,
                     setNote,
                     setRestored,
                     t,

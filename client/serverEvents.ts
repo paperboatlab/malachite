@@ -8,7 +8,6 @@ import {
   type Entry,
   type Item,
   type Lang,
-  type Links,
   listen,
   type LogEvent,
   type NoteData,
@@ -27,6 +26,7 @@ export type ServerEventsOf = {
   engine: ReturnType<typeof useEngineNotices>;
   fail: (e: unknown, title?: string) => number;
   load: (p: string | null, disk?: boolean) => void;
+  loadLinks: (path: string | null, onError?: (e: unknown) => void) => void;
   loadShelf: () => Promise<void>;
   loadWs: () => Promise<number | void>;
   noteRef: RefObject<NoteData | null>;
@@ -35,7 +35,6 @@ export type ServerEventsOf = {
   saved: RefObject<string>;
   sessionNote: RefObject<Partial<Record<Lang, number>>>;
   setItems: Dispatch<SetStateAction<Item[]>>;
-  setLinks: Dispatch<SetStateAction<Links | null>>;
   setLog: Dispatch<SetStateAction<LogEvent[]>>;
   setPeekVersion: Dispatch<SetStateAction<number>>;
   setRunning: Dispatch<SetStateAction<Record<string, boolean>>>;
@@ -52,6 +51,7 @@ export function useServerEvents(o: ServerEventsOf) {
     engine,
     fail,
     load,
+    loadLinks,
     loadShelf,
     loadWs,
     noteRef,
@@ -60,7 +60,6 @@ export function useServerEvents(o: ServerEventsOf) {
     saved,
     sessionNote,
     setItems,
-    setLinks,
     setLog,
     setPeekVersion,
     setRunning,
@@ -91,11 +90,7 @@ export function useServerEvents(o: ServerEventsOf) {
               { changed: e.changed as string[], items: upd, tree: !!e.tree },
               { current: c, typing: draft.current?.path, saved: saved.current, note: noteRef.current },
             );
-          if (c && extOf(c) === "md" && (e.changed as string[]).length)
-            api.links(c).then(
-              (l) => currentRef.current === c && setLinks(l),
-              () => {},
-            );
+          if (c && extOf(c) === "md" && (e.changed as string[]).length) loadLinks(c);
           if (c && after) load(c, after === "again");
         } else if (e.type === "cell") {
           const r = e.run as Run;
@@ -140,11 +135,7 @@ export function useServerEvents(o: ServerEventsOf) {
         } else if (e.type === "log") {
           setLog((l) => [e.event, ...l].slice(0, 300));
           const c = currentRef.current;
-          if (c && extOf(c) === "md")
-            api.links(c).then(
-              (l) => currentRef.current === c && setLinks(l),
-              () => {},
-            );
+          if (c && extOf(c) === "md") loadLinks(c);
         }
       }),
     [reload, load, show, loadWs],

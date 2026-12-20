@@ -83,6 +83,23 @@ test("an authenticated editor's repeated links update the shared backlinks, with
     await owner.goto(`${t.url}?open=target.md&mode=blocks`);
     await owner.locator(".bl small").waitFor();
     const ada = await t.person("Ada");
+    await ada.addInitScript(() => {
+      const request = window.fetch.bind(window);
+      let held = false;
+      window.fetch = async (...args) => {
+        const reply = await request(...args);
+        if (!held && new URL(String(args[0]), location.href).pathname === "/api/links" && reply.ok) {
+          const value = await reply.clone().json();
+          if (value.backlinks?.[0]?.count === 80) {
+            held = true;
+            document.body.dataset.held80 = "yes";
+            await new Promise<void>((done) => window.addEventListener("release80", () => done(), { once: true }));
+            document.body.dataset.released80 = "yes";
+          }
+        }
+        return reply;
+      };
+    });
     await ada.goto(`${t.shared}?open=target.md&mode=blocks`);
     await ada.locator(".bl small").waitFor();
     const grace = await t.person("Grace");
@@ -102,6 +119,7 @@ test("an authenticated editor's repeated links update the shared backlinks, with
       `# Source\n\n${Array.from({ length: 80 }, () => "[[target]]").join(" ")}\n`,
     );
     assert.equal(status, 200, "the signed-in editor is allowed to update this note");
+    await ada.waitForFunction(() => document.body.dataset.held80 === "yes", undefined, { timeout: 8_000 });
     await ada.waitForFunction(() => document.querySelector(".bl small")?.textContent === "80");
     await owner.waitForFunction(() => document.querySelector(".bl small")?.textContent === "80");
     assert.equal(
@@ -124,6 +142,16 @@ test("an authenticated editor's repeated links update the shared backlinks, with
     assert.equal(lowered, 200);
     await ada.waitForFunction(() => document.querySelector(".bl small")?.textContent === "2");
     await owner.waitForFunction(() => document.querySelector(".bl small")?.textContent === "2");
+    await ada.evaluate(() => window.dispatchEvent(new Event("release80")));
+    await ada.waitForFunction(() => document.body.dataset.released80 === "yes");
+    await ada.evaluate(
+      () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+    );
+    assert.equal(
+      await ada.locator(".bl small").innerText(),
+      "2",
+      "the delayed 80 response cannot replace the latest count",
+    );
     assert.equal(await ada.evaluate(() => performance.timeOrigin), timeOrigin, "the remote decrease also arrives live");
     const hidden = await ada.evaluate(async () => {
       const links = await fetch("/api/links?path=.private.md");

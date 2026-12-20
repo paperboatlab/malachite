@@ -51,6 +51,7 @@ export type HubLoadOf = {
   /** A save of the file still on its way, if one is. */
   savingOf: (path: string) => Promise<void> | undefined;
   fail: (e: unknown, title?: string) => number;
+  loadLinks: (path: string | null, onError?: (e: unknown) => void) => void;
   liveView: () => EditorView | null;
   loadRecent: () => Promise<void>;
   modeRef: RefObject<Mode>;
@@ -85,6 +86,7 @@ export function useHubLoad(o: HubLoadOf) {
     dropAll,
     dropDraft,
     fail,
+    loadLinks,
     liveView,
     loadRecent,
     modeRef,
@@ -133,6 +135,7 @@ export function useHubLoad(o: HubLoadOf) {
     setPreview(wsId ? (readStored(`malachite.preview:${wsId}`, isStr) ?? null) : null);
     setPinned(new Set(wsId ? (readStored(`malachite.pinned:${wsId}`, isList) ?? []) : []));
     dropAll();
+    loadLinks(null);
     setLog([]);
     setRuns({});
     setTrashOpen(false);
@@ -186,7 +189,7 @@ export function useHubLoad(o: HubLoadOf) {
       if (!p) {
         setNote(null);
         setPlain(null);
-        setLinks(null);
+        loadLinks(null);
         return;
       }
       // shown again while it is still being saved: read once it is, else its editor would hold the text from before
@@ -218,13 +221,10 @@ export function useHubLoad(o: HubLoadOf) {
           if (draft.current?.path !== p) setFront(null);
           setPlain(null);
         }, fail);
-        api.links(p).then(
-          (l) => currentRef.current === p && setLinks(l),
-          () => setLinks(null),
-        );
+        loadLinks(p, () => setLinks(null));
       } else {
         setNote(null);
-        setLinks(null);
+        loadLinks(null);
         if (TEXT.has(t) || t === "svg")
           api.text(p).then((s) => {
             if (currentRef.current !== p || (disk && draft.current?.path === p)) return;
