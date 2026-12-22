@@ -53,6 +53,15 @@ test("the hub's name shows and focuses the hub's tree; Alt A switches to the app
       .waitFor();
     await page.waitForFunction(() => document.activeElement?.classList.contains("file-row"));
 
+    // on a narrow window the panel is folded away: the name opens it over the note
+    await page.setViewportSize({ width: 700, height: 720 });
+    const row = page.getByRole("treeitem", { name: /step\.md/ }).first();
+    await row.waitFor({ state: "hidden" });
+    await page.locator("header.bar").getByRole("button", { name: "Files", exact: true }).click();
+    await row.waitFor();
+    await page.waitForFunction(() => document.activeElement?.classList.contains("file-row"));
+    await page.setViewportSize({ width: 1400, height: 1000 });
+
     // Alt A: Julix, running on this hub; choosing it morphs there
     await page.keyboard.press("Alt+a");
     await page.locator(".search-row", { hasText: "Julix" }).first().click();

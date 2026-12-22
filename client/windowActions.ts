@@ -1,5 +1,5 @@
 // The window's actions on cells and files: running a cell or all of them, opening a file in its app or Switch app, a run card's links, creating linked files and following a link.
-import type { useToasts } from "@paperboatlab/ui";
+import type { usePanelFit, useToasts } from "@paperboatlab/ui";
 import type { FileStep } from "@paperboatlab/ui/files";
 import {
   baseName,
@@ -42,6 +42,7 @@ export type WindowActionsOf = {
   show: ReturnType<typeof useToasts>["show"];
   step: (s: FileStep) => void;
   ws: Workspace | null | undefined;
+  fit: ReturnType<typeof usePanelFit>;
 };
 
 export function useWindowActions(o: WindowActionsOf) {
@@ -50,6 +51,7 @@ export function useWindowActions(o: WindowActionsOf) {
     clashed,
     draft,
     fail,
+    fit,
     flush,
     saveAll,
     glance,
@@ -68,7 +70,7 @@ export function useWindowActions(o: WindowActionsOf) {
     ws,
   } = o;
   const { current } = useTabs();
-  const { setPage, setHideL } = useLayout();
+  const { setPage } = useLayout();
   const { setTrashOpen, setSwitcher } = useDialogs();
   // the runs' states come from the `cell` events only: the reply is the run as queued, and may come after its end
   const runCell = (c: Cell) => {
@@ -102,12 +104,12 @@ export function useWindowActions(o: WindowActionsOf) {
       })
       .catch(fail);
   };
-  // the well's name (Show files): the Files panel shown and its tree focused; Switch app… (Alt A): this hub's
-  // running apps and recent files
+  // the well's name (Show files): the Files panel shown and its tree focused, over the note where the window has no
+  // room for it; Switch app… (Alt A): this hub's running apps and recent files
   const showFiles = () => {
     setPage("notes");
     setTrashOpen(false);
-    setHideL(false);
+    fit.set("l", false);
     focusFiles();
   };
   const openSwitcher = () => {
