@@ -16,7 +16,7 @@ import { Index } from "../server/noteIndex.ts";
 import { RENDER_JS } from "../server/reader.ts";
 import { Sessions } from "../server/sessions.ts";
 import { readCode, spoken } from "../server/shareCode.ts";
-import { chrome, makeHub, PAPERBOAT_WINDOW, skip, startApp, tempDir } from "./browser.ts";
+import { chrome, CTRL, END, makeHub, PAPERBOAT_WINDOW, skip, startApp, tempDir, waitForFile } from "./browser.ts";
 import { png } from "./png.ts";
 
 const PICTURE = png(320, 180, [40, 120, 100]);
@@ -268,5 +268,59 @@ test("the exported site and a note exported as HTML: web pictures with no referr
     await new Promise((done) => site.close(done));
     await server.close();
     fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Ctrl K › Insert web embed: asks for the address; alone on a line the picture, in a sentence in it", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const server = await pictures();
+  const tmp = tempDir("malachite-webpics-add-");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_webpicsadd", name: "pictures" }),
+    file = path.join(hub, "n.md");
+  write(hub, { "n.md": "# Web\n\nText\n\nLast\n" });
+  const app = await startApp(hub, { tmp });
+  try {
+    const page = await (await app.browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    const dialog = page.getByRole("dialog", { name: "Insert web embed" }),
+      field = dialog.getByRole("textbox", { name: "Address" });
+    const command = async () => {
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.locator("#pb-search-list").waitFor();
+      await page.keyboard.type("Insert web embed");
+      await page.locator("#pb-search-list").getByText("Insert web embed…").waitFor();
+      await page.keyboard.press("Enter");
+      await dialog.waitFor();
+    };
+    const embed = async (address: string) => {
+      await field.fill(address);
+      await field.press("Enter");
+      await dialog.waitFor({ state: "detached" });
+      await page.locator(`.pm-doc figure img[src="${address}"]`).waitFor();
+    };
+    await page.goto(`${app.url}?open=n.md&mode=blocks`);
+    const doc = page.locator(".pm-doc");
+    await doc.locator("p", { hasText: "Last" }).click();
+    await page.keyboard.press(END);
+    await page.keyboard.press("Enter");
+    await command();
+    await field.fill("https://example.org/page");
+    await dialog.getByText("Not a picture's address: it shows as a link").waitFor();
+    await embed(`${server.base}/ok.png`);
+    await doc.locator("p", { hasText: "Text" }).click();
+    await page.keyboard.press(END);
+    await page.keyboard.type(" ");
+    await command();
+    await embed(`${server.base}/ok.png?in`);
+    await page.keyboard.press(`${CTRL === "⌘" ? "Meta" : "Control"}+s`);
+    await waitForFile(file, `# Web\n\nText ![[${server.base}/ok.png?in]]\n\nLast\n\n![[${server.base}/ok.png]]\n`);
+    noReferrer(server.asked);
+    assert.deepEqual(errors, []);
+  } finally {
+    await app.close();
+    await server.close();
   }
 });

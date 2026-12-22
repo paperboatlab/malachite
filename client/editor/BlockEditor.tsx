@@ -165,8 +165,8 @@ function missingLinks(look: (target: string, wiki: boolean) => string | undefine
 export type BlockApi = {
   setFront: (front: string) => void;
   insert: (kind: string) => void;
-  /** A web link to `address` where the caret is, what is selected its words. */
-  web: (address: string) => void;
+  /** A web link to `address` where the caret is, or its embed, what is selected its words. */
+  web: (address: string, embed: boolean) => void;
   refresh: () => void;
   undo: () => void;
   redo: () => void;
@@ -615,23 +615,27 @@ function oneStep(view: EditorView, fn: (v: EditorView) => void) {
   view.focus();
 }
 
-/** `[[address]]` where the caret is, what is selected its words. Where no link can stand (a code block), or what is
- *  selected isn't words a label can hold, after it. */
-function insertWebLink(v: EditorView, address: string) {
+/** `[[address]]` (or `![[address]]`) where the caret is, what is selected its words. Where no link can stand (a code
+ *  block), or what is selected isn't words a label can hold, after it. An embed alone on its line is its block, as one
+ *  picked there is. */
+function insertWebLink(v: EditorView, address: string, embed: boolean) {
   const { selection, doc, tr } = v.state,
     { $from, $to } = selection,
     { lit, paragraph } = schema.nodes;
   const picked = selection.empty ? "" : doc.textBetween(selection.from, selection.to, "\n", "\n"),
-    words = /[\]\n]/.test(picked) ? "" : picked;
-  const link = lit.create({ src: `[[${address}${words ? `|${words}` : ""}]]`, kind: "wiki" });
-  let at = words ? selection.from : selection.to;
-  if ($from.sameParent($to) && $from.parent.canReplaceWith($from.index(), $to.index(), lit))
-    tr.replaceWith(at, selection.to, link);
-  else {
-    at = $to.depth ? $to.after(1) : selection.to;
-    tr.insert(at++, paragraph.create(null, link));
+    words = /[\]\n]/.test(picked) ? "" : picked,
+    target = `${address}${words ? `|${words}` : ""}`;
+  let from = words ? selection.from : selection.to,
+    to = selection.to;
+  if (!($from.sameParent($to) && $from.parent.canReplaceWith($from.index(), $to.index(), lit))) {
+    from = $to.depth ? $to.after(1) : selection.to;
+    v.dispatch(tr.insert(from, paragraph.create()));
+    to = ++from;
   }
-  v.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + link.nodeSize)));
+  if (embed) return pickEmbed(v, from, to, target);
+  const link = lit.create({ src: `[[${target}]]`, kind: "wiki" }),
+    next = v.state.tr.replaceWith(from, to, link);
+  v.dispatch(next.setSelection(TextSelection.create(next.doc, from + link.nodeSize)));
 }
 
 /** The line a menu opens on, on screen: the textblock the caret is in, the text's left edge, the pane's bottom. */
@@ -1318,8 +1322,8 @@ export function BlockEditor({
           (id.startsWith("snippet-") ? { insert: (v: EditorView) => insertSnippet(v, id.slice(8)) } : null);
         if (k && !view.isDestroyed && view.editable) oneStep(view, k.insert);
       },
-      web: (address) => {
-        if (!view.isDestroyed && view.editable) oneStep(view, (v) => insertWebLink(v, address));
+      web: (address, embed) => {
+        if (!view.isDestroyed && view.editable) oneStep(view, (v) => insertWebLink(v, address, embed));
       },
       refresh: () => {
         if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(missingKey, true).setMeta(tocKey, true));
