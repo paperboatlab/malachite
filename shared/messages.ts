@@ -1782,6 +1782,16 @@ export const MESSAGES = msg([
     fix: "Change it there, or put your file in another folder.",
   },
   {
+    id: "malachite.msg.share-hub-file",
+    level: "error",
+    from: "server",
+    title: "{path} isn't changed from another computer while the hub's file can't be read",
+    params: { path: "the file or folder to change" },
+    meaning:
+      "The hub's file, .paperboat/hub.toml, names the hub's own packages, which others don't change. It can't be read or is empty, so they stay closed.",
+    fix: "Ask whoever shares the hub to look at .paperboat/hub.toml.",
+  },
+  {
     id: "malachite.msg.share-whole-hub",
     level: "error",
     from: "server",
