@@ -46,12 +46,6 @@ export class Index {
   private all = new Map<string, Item>();
   /** The paths by a lower-cased name and file name: what `[[x]]` finds without walking every item. */
   private named = new Map<string, Set<string>>();
-  /** Resolved occurrence counts, indexed in both directions as notes enter or leave the index. */
-  private outgoingCounts = new Map<string, Map<string, number>>();
-  private incomingCounts = new Map<string, Map<string, number>>();
-  private building = false;
-  private applying = false;
-  private backlinksDirty = false;
   private md = mdResolver((p) => this.all.has(p));
   private came = false; // a file came or went since the last `apply`: the page's tree is out of date
   private hub: Hub;
@@ -67,15 +61,9 @@ export class Index {
   build(found?: (n: number) => void) {
     this.all.clear();
     this.named.clear();
-    this.outgoingCounts.clear();
-    this.incomingCounts.clear();
-    this.backlinksDirty = false;
-    this.building = true;
     const files = this.hub.files("", dependency);
     found?.(files.length);
     for (const f of files) this.update(f.path, path.join(this.hub.root, f.path)); // the walk stays in the hub
-    this.building = false;
-    this.rebuildBacklinks();
     this.came = false;
   }
 
@@ -86,7 +74,6 @@ export class Index {
   apply(changed: string[]): { items: Item[]; gone: string[]; tree: boolean } {
     const items = new Map<string, Item>(),
       gone = new Set<string>();
-    this.applying = true;
     // `walked`: it came from the walk of a folder, which lists no hidden name and walks into no link
     const read = (rel: string, walked = false) => {
       const had = this.all.has(rel),
@@ -123,8 +110,6 @@ export class Index {
         read(rel);
       }
     }
-    this.applying = false;
-    if (this.backlinksDirty) this.rebuildBacklinks();
     const tree = this.came;
     this.came = false;
     return { items: [...items.values()], gone: [...gone], tree };
@@ -170,7 +155,6 @@ export class Index {
       size: st.size,
       ...(this.hub.minor(rel) ? { minor: true as const } : {}),
     };
-    const previous = this.all.get(rel);
     let it: Item;
     if (type !== "md") {
       it = { ...base, title: path.basename(rel), props: {}, tags: [], links: [], cells: 0 };
@@ -180,23 +164,17 @@ export class Index {
       }
     } else {
       const n = parse(text, name);
-      it = {
-        ...base,
-        title: n.title,
-        props: n.props,
-        tags: n.tags,
-        links: n.links,
-        linkOccurrences: n.linkOccurrences,
-        cells: n.cells.length,
-      };
+      it = { ...base, title: n.title, props: n.props, tags: n.tags, links: n.links, cells: n.cells.length };
+      // every occurrence only where one repeats: else `links` says the same, and the page's index stays small
+      if (n.linkOccurrences.length > n.links.length) it.linkOccurrences = n.linkOccurrences;
+      if (n.mdLinkOccurrences.length > n.mdLinks.length) it.mdLinkOccurrences = n.mdLinkOccurrences;
       const sections = headings(n.body).map((h) => h.text);
       if (sections.length) it.sections = sections;
       if (n.mdLinks.length) it.mdLinks = n.mdLinks;
-      if (n.mdLinkOccurrences.length) it.mdLinkOccurrences = n.mdLinkOccurrences;
       const ds = diagramLinks(text).map((l) => path.posix.join(path.posix.dirname(rel), l));
       if (ds.length) it.diagrams = [...new Set(ds)];
     }
-    if (!previous) {
+    if (!this.all.has(rel)) {
       this.came = true;
       for (const k of keys(it)) {
         let s = this.named.get(k);
@@ -205,10 +183,6 @@ export class Index {
       }
     }
     this.all.set(rel, it);
-    if (!previous) {
-      this.backlinksDirty = true;
-      if (!this.building && !this.applying) this.rebuildBacklinks();
-    } else this.setSourceCounts(rel, this.countsFrom(it));
     return it;
   }
 
@@ -223,8 +197,6 @@ export class Index {
       s?.delete(rel);
       if (s && !s.size) this.named.delete(k);
     }
-    this.backlinksDirty = true;
-    if (!this.building && !this.applying) this.rebuildBacklinks();
     return true;
   }
 
@@ -256,55 +228,32 @@ export class Index {
     return this.backlinkCounts(rel).map((b) => b.path);
   }
 
-  /** Each source note's number of resolved occurrences, ordered for the Backlinks card. */
+  /** Each note that links to `rel` with how often it does, for the Backlinks card: most first, then by title. */
   backlinkCounts(rel: string): { path: string; count: number }[] {
-    const counts: { path: string; count: number; title: string }[] = [];
-    for (const [source, count] of this.incomingCounts.get(rel) ?? []) {
-      const it = this.all.get(source);
-      if (it) counts.push({ path: source, count, title: it.title });
+    const out: { path: string; count: number; title: string }[] = [],
+      to = this.all.get(rel),
+      names = new Set(to ? keys(to) : []);
+    // a link can only find `rel` when its last part is rel's name or file name: only those are resolved
+    const may = (l: string) => {
+      const low = l.replace(/\\/g, "/").toLowerCase(),
+        last = low.slice(low.lastIndexOf("/") + 1);
+      return names.has(last) || last === "" || last === "." || last === "..";
+    };
+    // how often a note's occurrences lead to `rel`: each link is resolved once, however often it is written
+    const times = (links: string[], all: string[] | undefined, find: (l: string) => string | null) => {
+      const hits = links.filter((l) => may(l) && find(l) === rel);
+      return !hits.length || !all ? hits.length : all.filter((l) => hits.includes(l)).length;
+    };
+    for (const it of this.all.values()) {
+      if (it.path === rel) continue;
+      const count =
+        times(it.links, it.linkOccurrences, (l) => this.resolve(l, it.path)) +
+        times(it.mdLinks ?? [], it.mdLinkOccurrences, (l) => this.resolveMd(l, it.path));
+      if (count) out.push({ path: it.path, count, title: it.title });
     }
-    return counts
+    return out
       .sort((a, b) => b.count - a.count || a.title.localeCompare(b.title) || a.path.localeCompare(b.path))
       .map(({ path, count }) => ({ path, count }));
-  }
-
-  /** Resolved links from one already-parsed item; no file reads or parser pass on a lookup. */
-  private countsFrom(it: Item): Map<string, number> {
-    const counts = new Map<string, number>();
-    if (it.type !== "md") return counts;
-    const add = (rel: string | null) => {
-      if (rel && rel !== it.path) counts.set(rel, (counts.get(rel) ?? 0) + 1);
-    };
-    for (const l of it.linkOccurrences ?? it.links) add(this.resolve(l, it.path));
-    for (const l of it.mdLinkOccurrences ?? it.mdLinks ?? []) add(this.resolveMd(l, it.path));
-    return counts;
-  }
-
-  /** Replace one source's cached counts, updating the reverse index at the same time. */
-  private setSourceCounts(source: string, counts: Map<string, number>) {
-    for (const target of this.outgoingCounts.get(source)?.keys() ?? []) {
-      const incoming = this.incomingCounts.get(target);
-      incoming?.delete(source);
-      if (incoming && !incoming.size) this.incomingCounts.delete(target);
-    }
-    if (!counts.size) {
-      this.outgoingCounts.delete(source);
-      return;
-    }
-    this.outgoingCounts.set(source, counts);
-    for (const [target, count] of counts) {
-      let incoming = this.incomingCounts.get(target);
-      if (!incoming) this.incomingCounts.set(target, (incoming = new Map()));
-      incoming.set(source, count);
-    }
-  }
-
-  /** A path added or removed can change name resolution elsewhere; rebuild from the index's parsed occurrences. */
-  private rebuildBacklinks() {
-    this.outgoingCounts.clear();
-    this.incomingCounts.clear();
-    for (const it of this.all.values()) this.setSourceCounts(it.path, this.countsFrom(it));
-    this.backlinksDirty = false;
   }
 
   /** A line of the note that names the target: the context a backlink shows. */
