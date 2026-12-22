@@ -1138,6 +1138,11 @@
       "title": "{path} is in the hub's own packages: changed only on the computer that shares this hub"
     },
     {
+      "id": "malachite.msg.share-hub-file",
+      "kind": "message",
+      "title": "{path} isn't changed from another computer while the hub's file can't be read"
+    },
+    {
       "id": "malachite.msg.share-whole-hub",
       "kind": "message",
       "title": "the whole hub is restored, moved or trashed only on the computer that shares it"

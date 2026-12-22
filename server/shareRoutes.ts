@@ -177,17 +177,27 @@ export function checkFields(f: Fields, url: URL, body: unknown, hub: Hub) {
 const wholeHub = () => new HubError(say("malachite.msg.share-whole-hub"), 403);
 const under = (p: string, dir: string) => p === dir || p.startsWith(`${dir}/`);
 
+/** What each hub's hub.toml named when it was last read, by its folder. */
+const lastNamed = new Map<string, string[]>();
+
 /** The folders of the hub's own packages, in lower case: Malachite installs them on the computer (without asking, in a
  *  hub you trust), so others change nothing in them. `packages/`, and every folder hub.toml names: as it is written,
- *  and where a link leads. */
-function ownPackages(hub: Hub): string[] {
+ *  and where a link leads. While hub.toml can't be read or is empty, the ones it named last; undefined when it was
+ *  never read. */
+function ownPackages(hub: Hub): string[] | undefined {
   let toml = "";
   try {
     toml = fs.readFileSync(configFile(hub.root), "utf8");
   } catch {
-    /* none */
+    /* the last list read stands */
   }
-  const named = [...toml.matchAll(/path["']?\s*=\s*(["'])(.*?)\1/g)].map((m) => m[2]);
+  if (toml.trim())
+    lastNamed.set(
+      hub.root,
+      [...toml.matchAll(/path["']?\s*=\s*(["'])(.*?)\1/g)].map((m) => m[2]),
+    );
+  const named = lastNamed.get(hub.root);
+  if (!named) return;
   return ["packages", ...named]
     .map((p) => path.resolve(hub.root, p))
     .flatMap((abs) => [hub.rel(abs), hub.rel(hub.real(abs))])
@@ -208,7 +218,9 @@ export function checkPath(hub: Hub, p: string, how: "read" | "write" | "move" | 
     if (how === "read") continue;
     if (!rel && how === "move") throw wholeHub();
     const low = rel.toLowerCase();
-    if (ownPackages(hub).some((d) => under(low, d) || (how === "move" && under(d, low))))
+    const packages = ownPackages(hub);
+    if (!packages) throw new HubError(say("malachite.msg.share-hub-file", { path: p }), 403);
+    if (packages.some((d) => under(low, d) || (how === "move" && under(d, low))))
       throw new HubError(say("malachite.msg.share-packages", { path: p }), 403);
   }
 }
