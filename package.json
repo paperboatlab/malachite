@@ -20,7 +20,7 @@
     "dev": "node scripts/build.ts --watch",
     "start": "node server/main.ts",
     "typecheck": "tsc --noEmit",
-    "test": "scripts/sandbox.sh -- nice -n 15 node --test --test-concurrency=2 ${TEST_SHARD:+--test-shard=$TEST_SHARD} test/*.test.ts",
+    "test": "scripts/sandbox.sh -- nice -n 15 node --test --test-concurrency=2 ${TEST_SHARD:+--test-shard=$TEST_SHARD} ${TEST_FILES:-test/*.test.ts}",
     "docs:export": "node scripts/docs-export.ts",
     "format": "biome format --write .",
     "format:check": "biome format .",
