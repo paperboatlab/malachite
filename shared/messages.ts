@@ -1818,6 +1818,15 @@ export const MESSAGES = msg([
     fix: "A window on the same hub goes on by itself. On another one, copy what isn't saved and reload.",
   },
   {
+    id: "malachite.msg.other-hub",
+    level: "error",
+    from: "server",
+    title: "another hub is open now, and nothing is written in it",
+    meaning:
+      "The window is on one hub, and another was opened since, from another window. What the window asks is for its own hub only.",
+    fix: "A window with everything saved shows the open hub by itself. One with something not saved goes on once its own hub is open again; or copy it, then reload.",
+  },
+  {
     id: "malachite.msg.needs-safe-origin",
     level: "error",
     from: "page",

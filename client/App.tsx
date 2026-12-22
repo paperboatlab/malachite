@@ -85,7 +85,7 @@ import { OtherPages } from "./OtherPages.tsx";
 import { useServerEvents } from "./serverEvents.ts";
 import { SharedStates } from "./sharedStates.ts";
 import { appBase, guest, sharedHub } from "./guest.ts";
-import { onBack, onWay, showsHub, tell, wayNow } from "./connection.ts";
+import { freshUrl, onBack, onLeft, onWay, showsHub, tell, waitForHub, wayNow } from "./connection.ts";
 import { useFocusBack } from "./focusBack.ts";
 import { StartPage } from "./StartPage.tsx";
 import { PageProvider, useDialogs, useLayout, useTabs } from "./state/context.tsx";
@@ -390,17 +390,36 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       ),
     [],
   );
+  // ── a switch of hubs ── nothing of the hub before may stay, so the page is loaded again; one with something not saved
+  // waits for its own hub instead (Disconnected.tsx)
+  const switching = useRef(false); // this window asked for the switch: its answer says what to open (hubFlow.ts)
+  const [leaving, setLeaving] = useState<{ open?: string }>();
+  const leave = useCallback(
+    // once: what asked for the switch says which file to open, and a second word of the switch doesn't
+    (open?: string) => (unsavedFiles().length ? waitForHub() : setLeaving((was) => was ?? { open })),
+    [unsavedFiles],
+  );
+  useEffect(() => onLeft(() => void (switching.current || leave())), [leave]);
+  // as an effect: by then nothing of the page's asks whether to leave it (useDraft)
+  useEffect(() => {
+    if (!leaving) return;
+    const url = freshUrl();
+    if (page === "notes") url.searchParams.delete("page");
+    else url.searchParams.set("page", page);
+    if (leaving.open) url.searchParams.set("open", leaving.open);
+    location.replace(url);
+  }, [leaving]);
   const loadWs = useCallback(
     () =>
       api.workspace().then((r) => {
-        showsHub(r.workspace);
+        if (!showsHub(r.workspace)) return void (switching.current || leave());
         setWs(r.workspace);
         setHome(r.home);
         if (r.notHub) setNotHub(r.notHub);
         // what the hub has to say once it has opened (a line added to its .gitignore), as the catalogue words it
         for (const n of r.notices ?? []) show(news({ id: n.id as MessageId, title: n.title, detail: n.detail }));
       }, fail),
-    [fail, show],
+    [fail, show, leave],
   );
   useEffect(() => {
     loadWs();
@@ -854,6 +873,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     wsRef,
     saveAll,
     unsavedFiles,
+    switching,
+    leave,
   });
 
   const {

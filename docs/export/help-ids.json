@@ -1158,6 +1158,11 @@
       "title": "this window is from another Malachite than the one that answers here now"
     },
     {
+      "id": "malachite.msg.other-hub",
+      "kind": "message",
+      "title": "another hub is open now, and nothing is written in it"
+    },
+    {
       "id": "malachite.msg.needs-safe-origin",
       "kind": "message",
       "title": "{what} doesn't work at this address"

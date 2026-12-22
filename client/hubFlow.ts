@@ -21,6 +21,7 @@ import {
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { join, split } from "../shared/frontmatter.ts";
 import { api, type Entered, type KnownHub, type NoteData, type Workspace } from "./api.ts";
+import { showsHub } from "./connection.ts";
 import { createExampleOfferAdapter } from "./exampleOfferAdapter.ts";
 import type { Mode } from "./commands.ts";
 import { extOf } from "./files.tsx";
@@ -58,6 +59,10 @@ export type HubFlowOf = {
   show: ReturnType<typeof useToasts>["show"];
   ws: Workspace | null | undefined;
   wsRef: RefObject<string | null>;
+  /** A switch this window asked for is on its way, and its answer says what opens (App.tsx). */
+  switching: RefObject<boolean>;
+  /** The page is loaded again, or waits, for the hub the server has now. */
+  leave: (open?: string) => void;
 };
 
 export function useHubFlow(o: HubFlowOf) {
@@ -88,11 +93,15 @@ export function useHubFlow(o: HubFlowOf) {
     show,
     ws,
     wsRef,
+    switching,
+    leave,
   } = o;
   const { setDlg, setNotHub, setUnsaved, setAsk, offer, setOffer } = useDialogs();
   // ── the one file workflow (plans/2026-11-26_11-05_one_file_workflow.md): Malachite works in hubs only ──
   /** A hub opened (or none): its file, when one was asked for, opens in it. */
   const enter = (r: Entered) => {
+    // another hub than this page's, or none: the page is loaded again, and the file asked for opens there
+    if (!showsHub(r.workspace)) return leave(r.open);
     // the hub may be open here already (this hub, or the server's event came first): then the file opens now
     if (r.open) {
       if ((r.workspace?.hub ?? null) === wsRef.current) open(r.open);
@@ -102,12 +111,25 @@ export function useHubFlow(o: HubFlowOf) {
     setDlg("");
     loadRecent();
   };
+  /** A switch asked for here. Nothing is typed into the hub that is left while it is on its way: its pages take no
+   *  keys, the window's own still do. */
+  const change = async (asked: Promise<Entered>) => {
+    const pages = document.querySelector<HTMLElement>("main.pages");
+    switching.current = true;
+    if (pages) pages.inert = true;
+    try {
+      enter(await asked);
+    } finally {
+      switching.current = false;
+      if (pages) pages.inert = false;
+    }
+  };
   /** A folder or a file by its path: its hub opens; a plain folder asks to become one (NotAHub). Start, the
    *  well and Open a hub show it opening until it is open (a big hub indexes first), and a failure in place. */
   const openPath = (p: string, make = false) => {
     const go = () =>
       opener
-        .open({ name: baseName(p), path: p }, () => api.enter({ path: p, make }).then(enter))
+        .open({ name: baseName(p), path: p }, () => change(api.enter({ path: p, make })))
         .catch((e) => {
           const nh = (e as { body?: { notHub?: { name: string; path: string } } }).body?.notHub;
           if (nh) {
@@ -128,10 +150,10 @@ export function useHubFlow(o: HubFlowOf) {
   const switchHub = (id: string) =>
     guard("the hub", () => {
       opener
-        .open({ name: hubs.find((h) => h.id === id)?.name ?? "the hub", hub: id }, () => api.enter({ id }).then(enter))
+        .open({ name: hubs.find((h) => h.id === id)?.name ?? "the hub", hub: id }, () => change(api.enter({ id })))
         .catch(fail);
     });
-  const closeHub = () => guard("the hub", () => api.enter({}).then(enter, fail));
+  const closeHub = () => guard("the hub", () => change(api.enter({})).catch(fail));
   const closeFile = () =>
     current &&
     guard(undefined, () => {
@@ -147,7 +169,7 @@ export function useHubFlow(o: HubFlowOf) {
       note: "It goes in ~/Documents/paperboat, and Malachite works in it.",
       run: (n) =>
         guard("the hub", () => {
-          opener.open({ name: n }, () => api.hubNew(n).then(enter)).catch(fail);
+          opener.open({ name: n }, () => change(api.hubNew(n))).catch(fail);
         }),
     });
   // the system's dialogs in a Paperboat window; in a browser, the path typed
