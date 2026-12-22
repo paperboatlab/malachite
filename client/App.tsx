@@ -867,6 +867,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     copyExample,
     copyTo,
     exampleOfferAdapter,
+    leaveHub,
     newHub,
     offerExample,
     onRecent,
@@ -877,7 +878,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     pickFolder,
     recentItems,
     saveAs,
-    switchHub,
   } = useHubFlow({
     closeTabs,
     current,
@@ -1053,8 +1053,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             fromTemplate,
             home,
             hubs,
+            leaveHub,
             nRunning,
-            newHub,
             newNote,
             notes,
             openFolder,
@@ -1064,7 +1064,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             ro,
             shelf,
             showFiles,
-            switchHub,
             ws,
           }}
         />
@@ -1255,13 +1254,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             entries,
             hubs,
             nameFromTemplate,
-            newHub,
             open,
+            openFolder,
             openPath,
-            opener,
             saveAs,
             shelf,
-            switchHub,
             ws,
           }}
         />

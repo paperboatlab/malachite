@@ -1,9 +1,9 @@
-// The workflow's dialogs: Connect, Open and Save as over a hub, a typed path, Copy to, a folder that isn't a hub, the
+// The workflow's dialogs: Open and Save as over a hub, a typed path, Copy to, a folder that isn't a hub, the
 // unsaved note before the hub or the file goes, a name or a yes, and New note from a template.
-import { AskDialog, HelpScope } from "@paperboatlab/ui";
+import { AskDialog, HelpScope, hubsWindow } from "@paperboatlab/ui";
 import type { FileEntry } from "@paperboatlab/ui/files";
-import { ConnectHub, OpenFile, SaveFile } from "@paperboatlab/ui/hub";
-import { baseName, NotAHub, TypedPath, Unsaved, type useOpening } from "@paperboatlab/ui/workspace";
+import { OpenFile, SaveFile } from "@paperboatlab/ui/hub";
+import { baseName, NotAHub, TypedPath, Unsaved } from "@paperboatlab/ui/workspace";
 import type { JSX } from "react";
 import type { KnownHub, Workspace } from "./api.ts";
 import type { Mode } from "./commands.ts";
@@ -25,13 +25,11 @@ export type OpenDialogsProps = {
   unsavedFiles: () => string[];
   hubs: KnownHub[];
   nameFromTemplate: (t: TemplateRow) => void;
-  newHub: () => void;
   open: (p: string, side?: boolean, view?: Mode, glance?: boolean) => void;
+  openFolder: () => void;
   openPath: (p: string, make?: boolean) => void;
-  opener: ReturnType<typeof useOpening>;
   saveAs: (to: string) => void;
   shelf: TemplateShelf[];
-  switchHub: (id: string) => void;
   ws: Workspace | null | undefined;
 };
 
@@ -45,14 +43,12 @@ export function OpenDialogs(o: OpenDialogsProps) {
     entries,
     hubs,
     nameFromTemplate,
-    newHub,
     open,
+    openFolder,
     openPath,
-    opener,
     saveAll,
     saveAs,
     shelf,
-    switchHub,
     unsavedFiles,
     ws,
   } = o;
@@ -63,19 +59,6 @@ export function OpenDialogs(o: OpenDialogsProps) {
     more = asked().length - 1;
   return (
     <>
-      {dlg === "connect" && (
-        <HelpScope id={HELP["connect-hub"]}>
-          <ConnectHub
-            app="Malachite"
-            hubOnly
-            hubs={hubs.map(kitHub)}
-            opening={opener.opening}
-            onConnect={switchHub}
-            onNew={newHub}
-            onClose={() => setDlg("")}
-          />
-        </HelpScope>
-      )}
       {dlg === "open" && ws && (
         <HelpScope id={HELP["open-from-hub"]}>
           <OpenFile
@@ -140,9 +123,10 @@ export function OpenDialogs(o: OpenDialogsProps) {
               openPath(notHub.path, true);
               setNotHub(null);
             }}
+            // the Hubs window where a Launcher can draw it; else another folder
             onOpenHub={() => {
               setNotHub(null);
-              setDlg("connect");
+              (hubsWindow(ws?.root) ?? openFolder)();
             }}
             onClose={() => setNotHub(null)}
           />

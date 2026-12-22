@@ -79,9 +79,11 @@ const linked = (page: Page, note: string) => page.locator(".bl", { hasText: note
 const asked = (page: Page) => page.getByRole("dialog", { name: /^Save changes to/ });
 const waiting = (page: Page) => page.getByRole("dialog", { name: "Another hub is open" });
 
+// a page in a browser goes to another hub through File (the hub's key opens the Launcher's window, or says the hub)
 async function switchTo(page: Page, n: Name) {
-  await page.locator(".ws-menu-key").click();
-  await page.getByRole("menu").getByText(n, { exact: true }).click();
+  await page.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Open recent" }).click();
+  await page.getByRole("menuitem", { name: n, exact: true }).click();
 }
 async function typeAfter(page: Page, line: string, words: string) {
   await doc(page).getByText(line).click();

@@ -71,7 +71,8 @@ export type CommandsOf = {
   inserts: MenuEntry[];
   on: {
     newNote: () => void;
-    connect: () => void;
+    /** The Hubs window; undefined where no Launcher can draw it. */
+    connect?: () => void;
     openFile: () => void;
     openFolder: () => void;
     save: () => void;
@@ -143,7 +144,7 @@ export function malachiteCommands(c: CommandsOf): Command[] {
       hubs: true,
       hubOnly: true,
       recent: c.recent,
-      onNew: () => (c.ws ? c.on.newNote() : c.on.connect()),
+      onNew: () => (c.ws ? c.on.newNote() : (c.on.connect ?? c.on.openFolder)()),
       onOpenFile: c.on.openFile,
       onOpenFolder: c.on.openFolder,
       onConnect: c.on.connect,

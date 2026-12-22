@@ -14,10 +14,10 @@ import {
 import { type useOpening, WorkspaceWell } from "@paperboatlab/ui/workspace";
 import type { KnownHub, Workspace } from "./api.ts";
 import { MENUS } from "./commands.ts";
-import { guest, NO_CELLS, signOut } from "./guest.ts";
+import { guest, hubData, NO_CELLS, signOut } from "./guest.ts";
 import { kitHub } from "./SettingsDialog.tsx";
 import { Runtimes } from "./Side.tsx";
-import { useDialogs, useLayout } from "./state/context.tsx";
+import { useLayout } from "./state/context.tsx";
 import { NO_TEMPLATES, templateCount, type TemplateShelf } from "./templateWords.ts";
 
 // the window's sketch for the Panels key's previews (64 × 44)
@@ -36,7 +36,6 @@ export type TopBarProps = {
   home: string | undefined;
   hubs: KnownHub[];
   nRunning: number;
-  newHub: () => void;
   newNote: (dir?: string, type?: string) => void;
   notes: ReturnType<typeof useToasts>;
   openFolder: () => void;
@@ -46,7 +45,8 @@ export type TopBarProps = {
   ro: boolean;
   shelf: TemplateShelf[];
   showFiles: () => void;
-  switchHub: (id: string) => void;
+  /** Before the Launcher takes the window to another hub: what is typed and not saved is asked about first. */
+  leaveHub: (go: () => void) => void;
   ws: Workspace | null | undefined;
 };
 
@@ -59,8 +59,8 @@ export function TopBar(o: TopBarProps) {
     fromTemplate,
     home,
     hubs,
+    leaveHub,
     nRunning,
-    newHub,
     newNote,
     notes,
     openFolder,
@@ -70,11 +70,9 @@ export function TopBar(o: TopBarProps) {
     ro,
     shelf,
     showFiles,
-    switchHub,
     ws,
   } = o;
   const { page } = useLayout();
-  const { setDlg } = useDialogs();
   return (
     <header ref={bar} className="bar">
       <span className="lk">
@@ -90,12 +88,11 @@ export function TopBar(o: TopBarProps) {
           hubs={hubs.map(kitHub)}
           opening={opener.opening}
           onOpenFolder={openFolder}
-          onConnect={guest ? undefined : () => setDlg("connect")}
           onClose={guest ? undefined : closeHub}
-          onSwitchHub={guest ? undefined : switchHub}
-          onNewHub={guest ? undefined : newHub}
           onFiles={showFiles}
           onSignOut={signOut}
+          onLeave={leaveHub}
+          hubData={hubData}
         />
       )}
       <span className="bend">
