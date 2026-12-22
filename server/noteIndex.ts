@@ -165,6 +165,9 @@ export class Index {
     } else {
       const n = parse(text, name);
       it = { ...base, title: n.title, props: n.props, tags: n.tags, links: n.links, cells: n.cells.length };
+      // every occurrence only where one repeats: else `links` says the same, and the page's index stays small
+      if (n.linkOccurrences.length > n.links.length) it.linkOccurrences = n.linkOccurrences;
+      if (n.mdLinkOccurrences.length > n.mdLinks.length) it.mdLinkOccurrences = n.mdLinkOccurrences;
       const sections = headings(n.body).map((h) => h.text);
       if (sections.length) it.sections = sections;
       if (n.mdLinks.length) it.mdLinks = n.mdLinks;
@@ -222,7 +225,12 @@ export class Index {
   }
 
   backlinks(rel: string): string[] {
-    const out: string[] = [],
+    return this.backlinkCounts(rel).map((b) => b.path);
+  }
+
+  /** Each note that links to `rel` with how often it does, for the Backlinks card: most first, then by title. */
+  backlinkCounts(rel: string): { path: string; count: number }[] {
+    const out: { path: string; count: number; title: string }[] = [],
       to = this.all.get(rel),
       names = new Set(to ? keys(to) : []);
     // a link can only find `rel` when its last part is rel's name or file name: only those are resolved
@@ -231,14 +239,21 @@ export class Index {
         last = low.slice(low.lastIndexOf("/") + 1);
       return names.has(last) || last === "" || last === "." || last === "..";
     };
-    for (const it of this.all.values())
-      if (
-        it.path !== rel &&
-        (it.links.some((l) => may(l) && this.resolve(l, it.path) === rel) ||
-          it.mdLinks?.some((l) => this.resolveMd(l, it.path) === rel))
-      )
-        out.push(it.path);
-    return out.sort();
+    // how often a note's occurrences lead to `rel`: each link is resolved once, however often it is written
+    const times = (links: string[], all: string[] | undefined, find: (l: string) => string | null) => {
+      const hits = links.filter((l) => may(l) && find(l) === rel);
+      return !hits.length || !all ? hits.length : all.filter((l) => hits.includes(l)).length;
+    };
+    for (const it of this.all.values()) {
+      if (it.path === rel) continue;
+      const count =
+        times(it.links, it.linkOccurrences, (l) => this.resolve(l, it.path)) +
+        times(it.mdLinks ?? [], it.mdLinkOccurrences, (l) => this.resolveMd(l, it.path));
+      if (count) out.push({ path: it.path, count, title: it.title });
+    }
+    return out
+      .sort((a, b) => b.count - a.count || a.title.localeCompare(b.title) || a.path.localeCompare(b.path))
+      .map(({ path, count }) => ({ path, count }));
   }
 
   /** A line of the note that names the target: the context a backlink shows. */

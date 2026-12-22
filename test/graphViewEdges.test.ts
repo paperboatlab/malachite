@@ -87,7 +87,7 @@ test("at 420 px the Graph's head wraps: a long name is cut short, and the counts
   const { browser, url, close } = await startApp(hub, { tmp });
   try {
     const page = await graphPage(browser, url, ".paperboat/views/long.toml", 420);
-    await headHas(page, /· 2 notes · 2 links/);
+    await headHas(page, /· 2 notes · 1 link/);
     const box = async (loc: ReturnType<Page["locator"]>) => (await loc.boundingBox())!;
     const bar = await box(head(page));
     for (const loc of [page.locator(".gnum"), page.getByRole("button", { name: "Whole hub" }), viewsMenu(page)]) {
@@ -113,7 +113,7 @@ test("at 420 px the Graph's head wraps: a long name is cut short, and the counts
     );
     // Whole hub works from where it wrapped to
     await page.getByRole("button", { name: "Whole hub" }).click();
-    await headHas(page, /All notes · 3 notes · 4 links/);
+    await headHas(page, /All notes · 3 notes · 2 links/);
   } finally {
     await close();
   }
@@ -167,6 +167,138 @@ test("one note and one link are singular in the head", { skip, timeout: 90_000 }
   }
 });
 
+test("the whole and local graph receive live link counts and settle at their stronger distance", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const tmp = tempDir("mlc-link-strength-");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_linkstrength", name: "lab" });
+  const source = path.join(hub, "source.md"),
+    target = path.join(hub, "target.md");
+  fs.writeFileSync(source, "# Source\n\n[[target]]\n");
+  fs.writeFileSync(target, "# Target\n");
+  for (let i = 0; i < 404; i++) fs.writeFileSync(path.join(hub, `extra-${i}.md`), `# Extra ${i}\n`);
+  const { browser, url, close } = await startApp(hub, { tmp });
+  const watch = async (page: Page) => {
+    await page.addInitScript(() => {
+      type Sample = { width: number; distances: number[] };
+      const root = window as unknown as { __graphSamples?: Record<string, Sample[]> },
+        samples = (root.__graphSamples ??= {}),
+        pending = new WeakMap<CanvasRenderingContext2D, { last?: [number, number]; distances: number[] }>(),
+        proto = CanvasRenderingContext2D.prototype,
+        beginPath = proto.beginPath,
+        moveTo = proto.moveTo,
+        lineTo = proto.lineTo,
+        stroke = proto.stroke;
+      proto.beginPath = function () {
+        pending.set(this, { distances: [] });
+        return beginPath.call(this);
+      };
+      proto.moveTo = function (x, y) {
+        const path = pending.get(this);
+        if (path) path.last = [x, y];
+        return moveTo.call(this, x, y);
+      };
+      proto.lineTo = function (x, y) {
+        const path = pending.get(this);
+        if (path?.last) path.distances.push(Math.hypot(path.last[0] - x, path.last[1] - y));
+        if (path) path.last = [x, y];
+        return lineTo.call(this, x, y);
+      };
+      proto.stroke = function (pathArg?: Path2D) {
+        const label = this.canvas.getAttribute("aria-label"),
+          path = pending.get(this),
+          transform = this.getTransform();
+        if (label && /^(Hub|Local) graph:/.test(label) && path?.distances.length) {
+          const dpr = window.devicePixelRatio || 1,
+            list = (samples[label] ??= []);
+          list.push({ width: (this.lineWidth * transform.a) / dpr, distances: path.distances });
+          if (list.length > 200) list.shift();
+        }
+        return Reflect.apply(stroke, this, pathArg ? [pathArg] : []);
+      };
+    });
+  };
+  const read = async (page: Page, prefix: "Hub" | "Local") =>
+    page.evaluate((p) => {
+      const root = window as unknown as { __graphSamples?: Record<string, { width: number; distances: number[] }[]> };
+      return Object.entries(root.__graphSamples ?? {})
+        .filter(([name]) => name.startsWith(`${p} graph:`))
+        .flatMap(([, samples]) => samples)
+        .filter((s) => s.distances.length === 1)
+        .at(-1);
+    }, prefix);
+  try {
+    const main = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    await watch(main);
+    await main.goto(url);
+    await main.getByRole("button", { name: "Graph", exact: true }).first().click();
+    const whole = main.getByRole("img", { name: /^Hub graph: 406 notes, 1 links$/ });
+    await whole.waitFor();
+    await main.locator(".note-graph-wait").waitFor({ state: "visible" });
+
+    const local = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    await watch(local);
+    await local.goto(`${url}?open=target.md&mode=blocks`);
+    const small = local.locator(".lgraph canvas[aria-label^='Local graph: 2 notes, 1 links']");
+    await small.waitFor();
+    await local.locator(".note-graph-wait").waitFor({ state: "detached" });
+    await local.waitForFunction(() => {
+      const samples = (
+        window as unknown as { __graphSamples?: Record<string, { width: number; distances: number[] }[]> }
+      ).__graphSamples;
+      return Object.entries(samples ?? {}).some(([name, list]) => name.startsWith("Local graph:") && list.length > 0);
+    });
+    const beforeLocal = await read(local, "Local");
+    assert.ok(beforeLocal, "the local graph draws its one edge while the whole graph is laying out");
+    assert.ok(Math.abs(beforeLocal.width - 1) < 0.05, `the local graph uses base width: ${beforeLocal.width}`);
+
+    fs.writeFileSync(source, `# Source\n\n${Array.from({ length: 80 }, () => "[[target]]").join(" ")}\n`);
+    await local.waitForFunction(() => document.querySelector(".bl small")?.textContent === "80");
+    await main.locator(".note-graph-wait").waitFor({ state: "detached" });
+    await main.waitForFunction(() => {
+      const samples = (
+        window as unknown as { __graphSamples?: Record<string, { width: number; distances: number[] }[]> }
+      ).__graphSamples;
+      return Object.entries(samples ?? {}).some(
+        ([name, list]) => name.startsWith("Hub graph:") && list.some((s) => s.width > 3.49),
+      );
+    });
+    await local.waitForFunction(() => {
+      const samples = (
+        window as unknown as { __graphSamples?: Record<string, { width: number; distances: number[] }[]> }
+      ).__graphSamples;
+      return Object.entries(samples ?? {}).some(
+        ([name, list]) => name.startsWith("Local graph:") && list.some((s) => s.width > 3.49),
+      );
+    });
+    const afterMain = await read(main, "Hub"),
+      afterLocal = await read(local, "Local");
+    assert.ok(afterMain && afterLocal, "both mounted graphs drew the increased count");
+    assert.ok(
+      afterMain.width > 3.49 && afterMain.width <= 3.5,
+      `whole graph caps visual strength only: ${afterMain.width}`,
+    );
+    assert.ok(
+      afterLocal.width > 3.49 && afterLocal.width <= 3.5,
+      `local graph caps visual strength only: ${afterLocal.width}`,
+    );
+    assert.ok(afterLocal.distances[0]! < beforeLocal.distances[0]!, "the local graph shortens the weighted pair");
+    assert.ok(
+      afterMain.distances[0]! < beforeLocal.distances[0]!,
+      "the whole graph starts at the updated shorter distance",
+    );
+    assert.equal((await local.locator(".sh").filter({ hasText: "Backlinks" }).locator("code").innerText()).trim(), "1");
+    await local.locator(".bl").click();
+    await local.locator(".pm-doc").getByText("Source", { exact: true }).waitFor();
+    assert.deepEqual(await main.locator(".note-graph-wait").count(), 0, "the whole graph's startup wait is cleared");
+    await local.close();
+    await main.close();
+  } finally {
+    await close();
+  }
+});
+
 test("the view stays across a reload; so does All notes", { skip, timeout: 90_000 }, async () => {
   const { tmp, hub } = fixture("mlc-gve-reload-");
   const { browser, url, close } = await startApp(hub, { tmp });
@@ -203,7 +335,7 @@ test("Whole hub off returns to the unsaved filtered view", { skip, timeout: 90_0
     await headHas(page, /All notes · 1 note · 0 links/);
     const whole = page.getByRole("button", { name: "Whole hub" });
     await whole.click();
-    await headHas(page, /All notes · 3 notes · 4 links/);
+    await headHas(page, /All notes · 3 notes · 2 links/);
     await whole.click();
     await headHas(page, /All notes · 1 note · 0 links/);
     await page.getByRole("button", { name: /^kind/ }).waitFor();
@@ -222,7 +354,7 @@ test("a view that is missing or broken is said so, with All notes shown, not ano
   try {
     const page = await graphPage(browser, url, ".paperboat/views/gone.toml");
     await page.getByRole("status").filter({ hasText: ".paperboat/views/gone.toml isn't there" }).waitFor();
-    await headHas(page, /All notes · 3 notes · 4 links/);
+    await headHas(page, /All notes · 3 notes · 2 links/);
     // another view picked: the notice goes
     await viewsMenu(page).click();
     await page.getByRole("menuitemcheckbox", { name: "Work board", exact: true }).click();

@@ -18,11 +18,12 @@ export type LinksPanelProps = {
   fit: ReturnType<typeof usePanelFit>;
   glance: (p: string) => void;
   items: Item[];
+  isCurrent: (path: string) => boolean;
+  loadLinks: (path: string | null, onError?: (e: unknown) => void) => void;
   links: Links | null;
   onLink: (target: string, missing: boolean, embed?: boolean) => number | void;
   reload: () => void;
   setFront: (f: { path: string; text: string } | null) => void;
-  setLinks: Dispatch<SetStateAction<Links | null>>;
   setNote: Dispatch<SetStateAction<NoteData | null>>;
   setRestored: Dispatch<SetStateAction<number>>;
   t: string;
@@ -44,11 +45,12 @@ export function LinksPanel(o: LinksPanelProps) {
     fit,
     glance,
     items,
+    isCurrent,
+    loadLinks,
     links,
     onLink,
     reload,
     setFront,
-    setLinks,
     setNote,
     setRestored,
     t,
@@ -73,13 +75,14 @@ export function LinksPanel(o: LinksPanelProps) {
   const restored = (files: string[]) => {
     if (!current || !files.includes(current)) return reload();
     api.note(current).then((n) => {
+      if (!isCurrent(current)) return;
       setNote(n);
       setFront(null);
       dropDraft(current);
       fromDisk(current, n.text);
       setRestored((k) => k + 1);
       reload();
-      api.links(current).then(setLinks, () => {});
+      loadLinks(current);
     }, fail);
   };
   return (

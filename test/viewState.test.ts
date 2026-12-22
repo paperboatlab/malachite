@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Item } from "../client/api.ts";
-import { hubLinks, viewGraph } from "../client/graphLinks.ts";
+import { backlinksOf, hubLinks, viewGraph } from "../client/graphLinks.ts";
 import { firstPage, pageReducer } from "../client/state/page.ts";
 import { currentView, firstViews, isAllNotes, lostView, viewParam, viewsReducer } from "../client/state/views.ts";
 import { DEFAULT, count, itemsOf, readView, type View } from "../client/viewFiles.ts";
@@ -32,6 +32,31 @@ const links = hubLinks(items, resolve);
 const board = readView("views/work.toml", { name: "Work board", filter: { kind: "task" } });
 const edges = (ls: { from: string; to: string }[]) => ls.map((l) => `${l.from}>${l.to}`).sort();
 
+test("whole and filtered graphs combine both directions into one weighted pair", () => {
+  const weighted = [
+    { ...item("a.md", { kind: "task" }), links: ["b"], linkOccurrences: ["b", "b", "b"] },
+    { ...item("b.md", { kind: "task" }), links: ["a"], linkOccurrences: ["a"] },
+    item("c.md", { kind: "note" }),
+  ];
+  const all = hubLinks(weighted, (l) => (l === "a" || l === "b" ? `${l}.md` : null));
+  assert.deepEqual(all, [{ from: "a.md", to: "b.md", count: 4, back: true }]);
+  assert.deepEqual(
+    viewGraph(weighted, all, undefined).links,
+    all,
+    "whole graph keeps one pair and sums both directions",
+  );
+  const filtered = viewGraph(weighted, all, board);
+  assert.deepEqual(filtered.links, all, "the existing view filter preserves weighted edges");
+});
+
+test("a file's Backlinks count in its menu is the notes that link to it, though a pair is one edge", () => {
+  // a links to b, c and data.csv; b to a and c; c to a; d to c
+  assert.deepEqual(
+    ["a.md", "b.md", "c.md", "d.md", "data.csv"].map((p) => backlinksOf(links, p)),
+    [2, 1, 3, 0, 1],
+  );
+});
+
 test("a view with a filter: the Graph draws only the notes that match it and the links among them", () => {
   const g = viewGraph(items, links, board);
   assert.deepEqual(
@@ -41,8 +66,8 @@ test("a view with a filter: the Graph draws only the notes that match it and the
       .sort(),
   );
   assert.deepEqual(g.nodes.sort(), ["a.md", "b.md", "d.md"]);
-  // a>b and b>a stay; every link to c.md (a note of another kind) and to data.csv goes
-  assert.deepEqual(edges(g.links), ["a.md>b.md", "b.md>a.md"]);
+  // the a/b pair stays once; every pair to c.md (a note of another kind) and data.csv goes
+  assert.deepEqual(edges(g.links), ["a.md>b.md"]);
 });
 
 test("a filter added on the page narrows the Graph too, and removed it widens it again", () => {
