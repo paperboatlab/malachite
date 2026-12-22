@@ -719,6 +719,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     clashed,
     draft,
     fail,
+    fit,
     flush,
     glance,
     hub,

@@ -1,4 +1,4 @@
-// The hub's files and its other apps end to end in a browser: the well's Files key shows and
+// The hub's files and its other apps end to end in a browser: the well's name, Files, shows and
 // focuses a hidden Files panel; Switch app… (Alt A) lists the app running on this hub and morphs there. A stand-in CLI
 // and a stand-in Julix page. Needs the built page (npm run build) and a Chrome or Chromium: set CHROME.
 import assert from "node:assert/strict";
@@ -8,7 +8,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { skip, startApp, tempDir } from "./browser.ts";
 
-test("the Files key shows and focuses the hub's tree; Alt A switches to the app running on the hub", {
+test("the hub's name shows and focuses the hub's tree; Alt A switches to the app running on the hub", {
   skip,
   timeout: 120_000,
 }, async () => {
@@ -39,7 +39,7 @@ test("the Files key shows and focuses the hub's tree; Alt A switches to the app 
       .first()
       .waitFor();
 
-    // Files hidden (Ctrl B), then the well's Files key: shown, and the focus on a row of it
+    // Files hidden (Ctrl B), then the well's name: shown, and the focus on a row of it
     await page.locator("body").click({ position: { x: 5, y: 300 } });
     await page.keyboard.press("ControlOrMeta+b");
     await page
@@ -52,6 +52,15 @@ test("the Files key shows and focuses the hub's tree; Alt A switches to the app 
       .first()
       .waitFor();
     await page.waitForFunction(() => document.activeElement?.classList.contains("file-row"));
+
+    // on a narrow window the panel is folded away: the name opens it over the note
+    await page.setViewportSize({ width: 700, height: 720 });
+    const row = page.getByRole("treeitem", { name: /step\.md/ }).first();
+    await row.waitFor({ state: "hidden" });
+    await page.locator("header.bar").getByRole("button", { name: "Files", exact: true }).click();
+    await row.waitFor();
+    await page.waitForFunction(() => document.activeElement?.classList.contains("file-row"));
+    await page.setViewportSize({ width: 1400, height: 1000 });
 
     // Alt A: Julix, running on this hub; choosing it morphs there
     await page.keyboard.press("Alt+a");

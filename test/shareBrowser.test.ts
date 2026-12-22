@@ -1633,10 +1633,13 @@ test("what isn't theirs to do is hidden or says why, at the cell too; copying wo
     // the bar: the hub by its name, no other hub, no runtimes
     const bar = a.locator("header.bar");
     assert.match((await bar.textContent())!, /lab/);
-    const well = bar.locator(".ws-well");
-    assert.equal(await well.count(), 1, "a shared guest has the Files control for its current hub");
-    assert.equal(await well.getAttribute("aria-label"), "Files");
-    assert.equal(await well.getAttribute("aria-haspopup"), null, "it does not open the host workspace menu");
+    assert.equal(await bar.locator(".ws-well").getAttribute("aria-label"), "Files");
+    // the hub's menu has its name only: a --share page has no sign-out, no other hub and nothing local
+    await bar.getByRole("button", { name: "Hub: lab", exact: true }).click();
+    const hubMenu = a.getByRole("menu", { name: "Hub" });
+    assert.equal(await hubMenu.locator(".menu-head").textContent(), "lab");
+    assert.equal(await hubMenu.getByRole("menuitem").count(), 0);
+    await a.keyboard.press("Escape");
     assert.equal(await bar.getByRole("button", { name: /Runtimes/ }).count(), 0);
     // Ctrl K: nothing that is refused; a command that can't run says why
     await a.keyboard.press(`${MOD}+k`);
@@ -2029,6 +2032,71 @@ test("a new code signs everybody out: what is typed stays, and is saved once sig
     await type(a, " and on");
     await waitForFile(t.file, (s) => s.includes("typed late and on"), 10_000);
     assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a hub shared by Paperboat: the icon's menu has its name and Sign out, the name shows the files", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const tmp = tempDir("mlc-gateway-");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_shared", name: "lab" });
+  fs.writeFileSync(path.join(hub, "a.md"), NOTE);
+  // Paperboat's gateway: it adds who asks to each request and keeps the sign-in at /h/<hub>/auth
+  const key = "x".repeat(48);
+  process.env.PAPERBOAT_GATEWAY_TOKEN = key;
+  const t = await startApp(hub, { tmp }).finally(() => delete process.env.PAPERBOAT_GATEWAY_TOKEN);
+  try {
+    const signOuts: string[] = [];
+    const page = await (await t.browser.newContext()).newPage();
+    // a route carries no socket: the page goes on over plain requests
+    await page.addInitScript(() => Object.defineProperty(window, "WebSocket", { value: undefined }));
+    await page.route("**/*", (route) => {
+      const request = route.request(),
+        url = new URL(request.url());
+      if (url.pathname === "/h/h_shared/auth/sign-out") {
+        signOuts.push(request.method());
+        return route.fulfill({ contentType: "text/html", body: "<!doctype html><p>Signed out</p>" });
+      }
+      url.pathname = url.pathname.replace(/^\/h\/h_shared\/malachite(?=\/)/, "");
+      return route.continue({
+        url: url.href,
+        headers: {
+          ...request.headers(),
+          "x-paperboat-gateway": key,
+          "x-paperboat-hub-id": "h_shared",
+          "x-paperboat-base": "/h/h_shared/malachite",
+          "x-paperboat-person-id": "ada",
+          "x-paperboat-person-name": "Ada",
+          "x-paperboat-person-color": "1",
+          "x-paperboat-session-id": "guest1",
+        },
+      });
+    });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`${t.url}h/h_shared/malachite/?open=a.md`);
+    await page.locator(".pm-doc").getByText("beta line").waitFor();
+    const bar = page.locator("header.bar");
+
+    const row = page.getByRole("treeitem", { name: /^a\.md/ });
+    await page.keyboard.press(`${MOD}+b`);
+    await row.waitFor({ state: "hidden" });
+    await bar.getByRole("button", { name: "Files", exact: true }).click();
+    await row.waitFor();
+    await page.waitForFunction(() => document.activeElement?.classList.contains("file-row"));
+    assert.equal(await page.getByRole("menu").count(), 0, "the name opens no menu");
+
+    await bar.getByRole("button", { name: "Hub: lab · sign out" }).click();
+    const menu = page.getByRole("menu", { name: "Hub" });
+    assert.equal(await menu.locator(".menu-head").textContent(), "lab");
+    assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), ["Sign out of shared hub"]);
+    assert.deepEqual(errors, []);
+    await menu.getByRole("menuitem", { name: "Sign out of shared hub" }).click();
+    await page.waitForURL("**/h/h_shared/auth/sign-out");
+    assert.deepEqual(signOuts, ["POST"]);
   } finally {
     await t.close();
   }
