@@ -1,9 +1,9 @@
-// The window while its Malachite doesn't answer (connection.ts, malachite#558), and others' page whose sign-in ended or
-// whose hub was closed. It goes on by itself once its own hub answers, so there is nothing to choose: the dialog says
+// The window while its Malachite doesn't answer (connection.ts, malachite#558), one with something not saved whose hub
+// is no longer the open one, and others' page whose sign-in ended or whose hub was closed. It goes on by itself once its own hub answers, so there is nothing to choose: the dialog says
 // what it waits for and whether something typed isn't saved, and gives that to read and to copy.
 import { Dialog, Key, windowControls } from "@paperboatlab/ui";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { look, lostSince, onWay, type Way, wayNow } from "./connection.ts";
+import { freshUrl, look, lostSince, onWay, type Way, wayNow } from "./connection.ts";
 import { guest } from "./guest.ts";
 import { HELP } from "./help.ts";
 
@@ -14,6 +14,7 @@ const SAY_MS = 700,
 const TITLE: Record<Exclude<Way, "here">, string> = {
   lost: "Malachite isn't answering",
   other: "Malachite stopped",
+  switched: "Another hub is open",
   "signed-out": "Sign in again",
   "hub-closed": "The hub is closed",
 };
@@ -21,6 +22,8 @@ const WORDS: Record<Exclude<Way, "here">, string> = {
   lost: "This window keeps trying, and goes on by itself once Malachite answers.",
   other:
     "Another hub, or another app, answers at this window's address now. The window can't go on with it: copy what you need, then reload.",
+  switched:
+    "What isn't saved here is for this window's hub, and goes into no other. The window goes on by itself once its own hub is open again; or copy what you need, then reload.",
   "signed-out":
     "Your sign-in here ended. Sign in in a new tab, and this one goes on by itself: what you typed is still here, and is saved then.",
   "hub-closed":
@@ -74,8 +77,8 @@ export function Disconnected({ unsaved, live }: { live?: boolean; unsaved: () =>
         <>
           {way === "signed-out" && <Key onClick={() => window.open("/", "_blank")}>Sign in, in a new tab</Key>}
           {win && !guest && <Key onClick={() => win.close()}>Close window</Key>}
-          {way === "other" ? (
-            <Key kind="primary" onClick={() => location.reload()}>
+          {way === "other" || way === "switched" ? (
+            <Key kind="primary" onClick={() => (way === "switched" ? location.replace(freshUrl()) : location.reload())}>
               Reload
             </Key>
           ) : (

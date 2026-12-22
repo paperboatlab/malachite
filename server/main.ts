@@ -20,6 +20,7 @@ import { History, plainGit } from "./history.ts";
 import { Hub, HubError, isViewPath, launched } from "./hub.ts";
 import { addRecent, hubAbove, remember, settings, watchSettings } from "./knownHubs.ts";
 import { say } from "../shared/messages.ts";
+import { HUB_HEADER, hubTag } from "../shared/hubTag.ts";
 import { diskFull } from "./disk.ts";
 import { broadcast, refusal, send, stream, TYPES } from "./responses.ts";
 import { ANSWERED, type Ctx, type Handler, type HubCtx, type Open, Reply, type Workspace } from "./routes/context.ts";
@@ -307,6 +308,14 @@ export function serve(
     if (!cur) throw new HubError(say("malachite.msg.no-hub-open"), 409);
     return cur;
   };
+  /** The open hub, for a request that may name the one it is for (a page on a hub does): no other answers it. */
+  const mine = (req: http.IncomingMessage): Open => {
+    const open = need(),
+      named = req.headers[HUB_HEADER];
+    if (named !== undefined && named !== hubTag(open.hub.id, open.hub.root))
+      throw new HubError(say("malachite.msg.other-hub"), 409);
+    return open;
+  };
   if (hubDir) switchTo(hubDir);
 
   const host = () => [
@@ -364,7 +373,7 @@ export function serve(
       // a file's bytes (a picture dropped in a note, an edited picture): before the JSON body is read
       if (req.method === "POST" && url.pathname === "/api/upload") {
         guest?.check(url, {});
-        const { hub, index, edits, flushHistory, live: l } = need();
+        const { hub, index, edits, flushHistory, live: l } = mine(req);
         hub.writable();
         // only the file it uploads waits for the live notes: an upload may take minutes
         const done = l?.hold([hub.rel(hub.resolve(q("path")))]);
@@ -393,7 +402,7 @@ export function serve(
         emit,
         workspace,
         switchTo,
-        need,
+        need: () => mine(req),
         current: () => cur,
         ask,
         madeHere,
@@ -405,7 +414,7 @@ export function serve(
       if (others) return respond(res, await others({ ...c, ...need() }));
       const free = WITHOUT_HUB.get(route);
       if (free) return respond(res, await free(c));
-      const open = need(),
+      const open = mine(req),
         inHub = IN_HUB.get(route);
       if (inHub) {
         const { edits, flushHistory, live: l } = open;

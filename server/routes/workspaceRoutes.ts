@@ -21,17 +21,23 @@ import { broughtBy, removeBrought } from "../hubPackages.ts";
 import { paperboat, registryApps } from "../paperboatCli.ts";
 import { paperboatVersion } from "../control.ts";
 import { say } from "../../shared/messages.ts";
+import { HUB_HEADER, hubTag } from "../../shared/hubTag.ts";
 import { untrust } from "../trust.ts";
 import { type Ctx, type Routes, Reply, refusal } from "./context.ts";
 
 export const workspaceRoutes: Routes<Ctx> = {
-  "GET /api/workspace": async ({ workspace, ask, current }) => ({
-    workspace: workspace(),
-    home: os.homedir(),
-    // what the open hub has to say once (a line it added to its .gitignore), in the catalogue's words
-    notices: current()?.hub.takeNotices() ?? [],
-    ...(ask && { notHub: { name: path.basename(ask), path: ask } }),
-  }),
+  "GET /api/workspace": async ({ workspace, ask, current, req }) => {
+    const hub = current()?.hub,
+      named = req.headers[HUB_HEADER];
+    return {
+      workspace: workspace(),
+      home: os.homedir(),
+      // what the open hub has to say once (a line it added to its .gitignore), in the catalogue's words; kept for a
+      // page on that hub, not said to one still on another
+      notices: hub && (named === undefined || named === hubTag(hub.id, hub.root)) ? hub.takeNotices() : [],
+      ...(ask && { notHub: { name: path.basename(ask), path: ask } }),
+    };
+  },
   // { id }: a known hub; { path }: a folder or a file (its hub), { path, make: true }: a plain folder made a hub; {}: close
   "POST /api/workspace": async ({ body, workspace, switchTo, current }) => {
     if (typeof body.id === "string") {
