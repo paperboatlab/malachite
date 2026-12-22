@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Item } from "../client/api.ts";
-import { hubLinks, viewGraph } from "../client/graphLinks.ts";
+import { backlinksOf, hubLinks, viewGraph } from "../client/graphLinks.ts";
 import { firstPage, pageReducer } from "../client/state/page.ts";
 import { currentView, firstViews, isAllNotes, lostView, viewParam, viewsReducer } from "../client/state/views.ts";
 import { DEFAULT, count, itemsOf, readView, type View } from "../client/viewFiles.ts";
@@ -39,7 +39,7 @@ test("whole and filtered graphs combine both directions into one weighted pair",
     item("c.md", { kind: "note" }),
   ];
   const all = hubLinks(weighted, (l) => (l === "a" || l === "b" ? `${l}.md` : null));
-  assert.deepEqual(all, [{ from: "a.md", to: "b.md", count: 4 }]);
+  assert.deepEqual(all, [{ from: "a.md", to: "b.md", count: 4, back: true }]);
   assert.deepEqual(
     viewGraph(weighted, all, undefined).links,
     all,
@@ -47,6 +47,14 @@ test("whole and filtered graphs combine both directions into one weighted pair",
   );
   const filtered = viewGraph(weighted, all, board);
   assert.deepEqual(filtered.links, all, "the existing view filter preserves weighted edges");
+});
+
+test("a file's Backlinks count in its menu is the notes that link to it, though a pair is one edge", () => {
+  // a links to b, c and data.csv; b to a and c; c to a; d to c
+  assert.deepEqual(
+    ["a.md", "b.md", "c.md", "d.md", "data.csv"].map((p) => backlinksOf(links, p)),
+    [2, 1, 3, 0, 1],
+  );
 });
 
 test("a view with a filter: the Graph draws only the notes that match it and the links among them", () => {

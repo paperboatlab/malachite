@@ -3,7 +3,12 @@ import type { Item } from "../shared/types.ts";
 import { mdTarget } from "../shared/reader/paths.ts";
 import { isFiltered, itemsOf, type View } from "./viewFiles.ts";
 
-export type Link = { from: string; to: string; count?: number };
+/** One edge for a pair: `count` links, both ways added; `back`: `to` links to `from` as well. */
+export type Link = { from: string; to: string; count?: number; back?: true };
+
+/** How many notes link to `p`, as the Backlinks card counts them. */
+export const backlinksOf = (links: Link[], p: string) =>
+  links.filter((l) => l.to === p || (l.back && l.from === p)).length;
 
 /** Every resolved link in the hub, as weighted undirected edges: `[[ ]]` links as `resolve` finds them, Markdown
  *  links and images by their path from the note's folder (exactly, or that path's note). A note that names a file
@@ -17,7 +22,9 @@ export function hubLinks(items: Item[], resolve: (l: string) => string | null): 
     const key = from < to ? `${from}\n${to}` : `${to}\n${from}`,
       at = seen.get(key);
     if (at !== undefined) {
-      out[at]!.count = (out[at]!.count ?? 1) + 1;
+      const l = out[at]!;
+      l.count = (l.count ?? 1) + 1;
+      if (l.from !== from) l.back = true;
     } else {
       seen.set(key, out.length);
       out.push({ from, to });

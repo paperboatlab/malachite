@@ -211,7 +211,7 @@ test("backlinks count parsed occurrences, sort by count then title and update fr
     hubLinks(ix.list(), (l) => ix.resolve(l, "notes/z.md")).filter(
       (l) => [l.from, l.to].includes("notes/z.md") && [l.from, l.to].includes("notes/target.md"),
     ),
-    [{ from: "notes/target.md", to: "notes/z.md", count: 4 }],
+    [{ from: "notes/target.md", to: "notes/z.md", count: 4, back: true }],
     "the graph keeps one undirected pair and sums the 3 + 1 occurrences",
   );
   assert.deepEqual(
