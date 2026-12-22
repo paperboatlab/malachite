@@ -2,7 +2,7 @@
 // created (Note › Create all missing). The starters themselves are the server's (shared/starters.ts).
 import { createPath, decoded, dirOf } from "../shared/reader/paths.ts";
 import { startable } from "../shared/starters.ts";
-import { wikiLink } from "../shared/wikilink.ts";
+import { isWebAddress, wikiLink } from "../shared/wikilink.ts";
 
 export { createPath, decoded, startable };
 /** Where a Create “name” from an embed picker makes its file (as `![[name]]` finds it, `createPath`), or null: no
@@ -10,7 +10,8 @@ export { createPath, decoded, startable };
  *  it), or a file Malachite doesn't start. */
 export function createIn(name: string, here: string): string | null {
   const t = name.trim().replace(/\\/g, "/");
-  if (!t || /[#|[\]^]/.test(t)) return null; // ![[a#b]] would read as a's section b: no name a wikilink reads otherwise
+  // ![[a#b]] would read as a's section b: no name a wikilink reads otherwise, and no web address either
+  if (!t || isWebAddress(t) || /[#|[\]^]/.test(t)) return null;
   let depth = 0;
   for (const s of (t.includes("/") ? t : dirOf(here) + t).split("/")) {
     if (s === "..") {
@@ -36,9 +37,9 @@ export function missingIn(body: string, here: string, resolve: (link: string) =>
   )) {
     const wiki = m[2] !== undefined,
       target = (m[2] ?? m[5]).trim();
-    if (!wiki && (/^[a-z][\w+.-]*:/i.test(target) || target.startsWith("#"))) continue; // a web address, a heading
+    if (isWebAddress(target) || (!wiki && (/^[a-z][\w+.-]*:/i.test(target) || target.startsWith("#")))) continue; // a web address, a heading
     const p = createPath(target, wiki, here);
-    if (/^(\.malachite|~)(\/|$)/.test(p)) continue; // the hub's own, a home path: never Malachite's to make
+    if (/^(\.paperboat|~)(\/|$)/.test(p)) continue; // the hub's own, a home path: never Malachite's to make
     if (startable(p) && !(wiki ? resolve(target) : resolve(p))) out.add(p);
   }
   return [...out];

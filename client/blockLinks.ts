@@ -7,6 +7,7 @@ import { fileIconFor } from "@paperboatlab/ui/files";
 import { folderOf } from "@paperboatlab/ui/hub";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { diagramPath, fromMermaid, isDiagram, linkPath, toSvg } from "../shared/diagram.ts";
+import { isWebAddress } from "../shared/wikilink.ts";
 import { api, type Item, type NoteData } from "./api.ts";
 import { createIn, createPath, startable } from "./create.ts";
 import type { Dropped, EmbedTarget } from "./editor/BlockEditor.tsx";
@@ -239,7 +240,7 @@ export function blockLinks(env: BlockLinksEnv) {
   };
   /** A link in the note: where it goes, or what a click would create (null: nothing, a web or mail link). */
   const linkTarget = (t: string, wiki: boolean): { path: string } | { create: string } | null => {
-    if (!current || (!wiki && /^[a-z][\w+.-]*:/i.test(t))) return null;
+    if (!current || isWebAddress(t) || (!wiki && /^[a-z][\w+.-]*:/i.test(t))) return null;
     const p = wiki ? resolve(t) : resolve(createPath(t, false, current));
     return p ? { path: p } : { create: createPath(t, wiki, current) };
   };
@@ -251,7 +252,7 @@ export function blockLinks(env: BlockLinksEnv) {
   };
   /** A click on a link: the web in a new tab, a note or file opened, one not written yet created (and opened). */
   const followLink = (t: string, _part: string, wiki = true) => {
-    if (!wiki && /^(https?:|mailto:)/i.test(t)) {
+    if (isWebAddress(t) || (!wiki && /^(https?:|mailto:)/i.test(t))) {
       window.open(t, "_blank", "noopener");
       return;
     }
@@ -261,16 +262,26 @@ export function blockLinks(env: BlockLinksEnv) {
     else onLink(to.create, true);
   };
   /** What a link's ⋯ offers (the editor's ActionKey and its menu at a right-click): Open, Rename…, Copy link, Edit
-   *  link, Move to trash; a link to what isn't written yet: Create & open, Edit link, Copy link. */
+   *  link, Move to trash; a link to what isn't written yet: Create & open, Edit link, Copy link; a web link: Open
+   *  link, Copy link (its address), Edit link, nothing about a file. */
   const menu = (o: LinkMenuFor): MenuEntry[] => {
-    const a = linkActions(),
-      to = linkTarget(o.target, true);
-    if (!a || !to) return [];
+    const a = linkActions();
+    if (!a) return [];
+    const edit: MenuEntry[] = o.edit
+      ? [{ id: "edit", label: o.embed ? "Edit embed" : "Edit link", icon: "edit", run: o.edit }]
+      : [];
+    if (isWebAddress(o.target)) {
+      const url = o.target.trim();
+      return [
+        { id: "open", label: "Open link", icon: "link-external", run: () => followLink(url, "") },
+        { id: "copy", label: "Copy link", icon: "copy", run: () => a.copy(url, "Link") },
+        ...edit,
+      ];
+    }
+    const to = linkTarget(o.target, true);
+    if (!to) return [];
     const ro = locked ? { disabled: true, why: locked } : {},
-      bang = o.embed ? "!" : "",
-      edit: MenuEntry[] = o.edit
-        ? [{ id: "edit", label: o.embed ? "Edit embed" : "Edit link", icon: "edit", run: o.edit }]
-        : [];
+      bang = o.embed ? "!" : "";
     if ("create" in to) {
       const link = `[[${o.target.trim()}]]`;
       return [

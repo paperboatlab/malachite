@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-commands/1",
   "app": "malachite",
-  "version": "0.12.2",
+  "version": "0.14.1",
   "commands": [
     {
       "id": "file.new",
@@ -360,6 +360,15 @@
     {
       "id": "note.diagram",
       "label": "Insert diagram",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a note is open"
+    },
+    {
+      "id": "note.weblink",
+      "label": "Insert web link…",
       "menu": [
         "Note"
       ],

@@ -8,12 +8,18 @@
 // walk (`at`), so Files in contents order draws it where it stands; a line naming a folder (`[[reference]]` where
 // reference/ is a folder) is flagged as such, its fix `[[reference/index]]`: a link always names a note.
 import { fenceAt } from "../cells.ts";
-import { wikiLink, wikiWords } from "../wikilink.ts";
+import { isWebAddress, webWords, wikiLink, wikiWords } from "../wikilink.ts";
 
-/** A toctree line: its line in the body, the link it names (`[[x]]`, `[[x|label]]`, `[[x#part]]`), or none. `group`: on
- *  the first line of a block, the heading above it (a `##` or deeper) when it names a new group of the contents
- *  (paperboat-ui#417, malachite#435). */
-export type TocLine = { line: number; text: string; target?: string; group?: string };
+/** A toctree line: its line in the body, the link it names (`[[x]]`, `[[x|label]]`, `[[x#part]]`), or none; `web`: a
+ *  `[[https://…]]` line, which names no note. `group`: on the first line of a block, the heading above it (a `##` or
+ *  deeper) when it names a new group of the contents (paperboat-ui#417, malachite#435). */
+export type TocLine = {
+  line: number;
+  text: string;
+  target?: string;
+  web?: { address: string; words: string };
+  group?: string;
+};
 
 /** A heading's words as the contents' group caption says them: its inline marks and links left out. */
 const captionOf = (raw: string) =>
@@ -48,7 +54,12 @@ export function toctreeLines(body: string): TocLine[] {
         const m = wikiLink("", { bang: "", start: true, end: true }).exec(text);
         const group = first && heading && heading !== last ? { group: heading } : {};
         first = false;
-        out.push(m ? { line: j, text, target: m[2].trim(), ...group } : { line: j, text, ...group });
+        const named = !m
+          ? {}
+          : isWebAddress(m[2])
+            ? { web: { address: m[2].trim(), words: webWords(m[2], m[4]) } }
+            : { target: m[2].trim() };
+        out.push({ line: j, text, ...named, ...group });
       }
       if (heading) last = heading;
     }
@@ -146,6 +157,7 @@ export function contents(o: {
     let group: string | undefined; // the caption a block's heading gives, on the first row that block puts in
     for (const l of toctreeLines(o.body(note) ?? "")) {
       if (l.group) group = l.group;
+      if (l.web) continue; // a web address is no note: not in the contents, and nothing missing
       if (l.target === undefined) {
         problems.push({ kind: "not-a-link", note, line: l.line, text: l.text });
         continue;

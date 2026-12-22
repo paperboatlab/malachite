@@ -32,7 +32,7 @@ export type ReaderHub = {
   file?: (path: string) => { size: number; text?: string } | undefined;
   /** What a station package (.pst) holds (server/station.ts). */
   station?: (path: string) => StationInfo | undefined;
-  /** The note's cells and run cards (server/note.ts) and their saved outputs (`.malachite/out/`), by hash. */
+  /** The note's cells and run cards (server/note.ts) and their saved outputs (`.paperboat/out/`), by hash. */
   cells?: readonly Cell[];
   outputs?: Readonly<Record<string, Run>>;
   /** Where a file's bytes are, for a picture, a video or a sound: the server's /api/raw unless given. */
@@ -86,6 +86,10 @@ export const fileLink = (hub: ReaderHub, p: string, text: string, cls = "wl", he
   if (hub.hidden?.(p.split("#")[0])) return cls === "rpath" ? `<span class="rpath">${text}</span>` : text;
   return `<a class="${cls}" data-wl="${esc(p)}"${h ? ` href="${esc(h)}"` : ""}>${text}</a>`;
 };
+
+/** A link to a web address (`words` already HTML), opened outside the hub. */
+export const webLink = (address: string, words: string) =>
+  `<a href="${esc(address)}" target="_blank" rel="noreferrer">${words}</a>`;
 
 /** The card an embed sits in, as the page's Frame: the file, a crumb, what it is, the body. */
 function frame(

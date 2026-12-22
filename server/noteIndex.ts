@@ -10,7 +10,7 @@ import { destText, diagramLinks, mdDests, parse, unread } from "./note.ts";
 import { mdTarget } from "../shared/reader/paths.ts";
 import type { Hub } from "./hub.ts";
 import type { Item } from "../shared/types.ts";
-import { wikiLink } from "../shared/wikilink.ts";
+import { isWebAddress, wikiLink } from "../shared/wikilink.ts";
 
 export type { Item };
 
@@ -40,7 +40,7 @@ export type Resolved = { link: string; path: string | null };
 
 // Skip dependency subtrees before reading them, including on incremental walks.
 // Files, history and explicit file operations have their own visibility rules.
-const dependency = (dir: string) => dir.split("/").some((part) => part === "deps" || part === "node_modules");
+export const dependency = (dir: string) => dir.split("/").some((part) => part === "deps" || part === "node_modules");
 
 export class Index {
   private all = new Map<string, Item>();
@@ -87,9 +87,10 @@ export class Index {
     const items = new Map<string, Item>(),
       gone = new Set<string>();
     this.applying = true;
-    const read = (rel: string) => {
+    // `walked`: it came from the walk of a folder, which lists no hidden name and walks into no link
+    const read = (rel: string, walked = false) => {
       const had = this.all.has(rel),
-        it = this.update(rel);
+        it = this.update(rel, walked ? path.join(this.hub.root, rel) : undefined);
       if (it) {
         items.set(rel, it);
         gone.delete(rel);
@@ -97,6 +98,12 @@ export class Index {
     };
     for (const rel of changed) {
       if (dependency(path.posix.dirname(rel))) continue;
+      if (this.hub.hidden(rel) || this.hub.linked(rel)) {
+        // what the tree never lists, nor walks into (a dot folder, a link): not in the index, nor anything under it
+        for (const p of this.under(rel)) read(p);
+        read(rel);
+        continue;
+      }
       let st: fs.Stats | null = null;
       try {
         st = fs.statSync(this.hub.resolve(rel));
@@ -109,7 +116,7 @@ export class Index {
         for (const p of this.under(rel)) if (!here.has(p)) read(p);
         for (const f of files) {
           const it = this.all.get(f.path);
-          if (!it || it.mtime !== f.mtime || it.size !== f.size) read(f.path);
+          if (!it || it.mtime !== f.mtime || it.size !== f.size) read(f.path, true);
         }
       } else {
         if (!st) for (const p of this.under(rel)) read(p); // a folder gone or moved away
@@ -129,9 +136,15 @@ export class Index {
   }
 
   /** Re-read one file; gone, it leaves the index. Returns its item, or null when it isn't (or is no longer) a file:
-   *  also one that can't be read (no permission), and one now reached through a link that leads out of the hub (a
-   *  folder become such a link, malachite#544). Never throws: the watcher's timer calls this. */
+   *  also one that can't be read (no permission), one now reached through a link (a folder become a link, malachite#544;
+   *  a link to a file), and one the tree leaves out by its name (a dot folder's). The walk lists none of them, so the
+   *  index holds none (the overview counts what it holds). `abs`: given by a walk (`build`, a folder's), which lists
+   *  only files that are none of these. Never throws: the watcher's timer calls this. */
   update(rel: string, abs?: string): Item | null {
+    if (!abs && (this.hub.hidden(rel) || this.hub.linked(rel))) {
+      this.delete(rel);
+      return null;
+    }
     const type = path.extname(rel).slice(1).toLowerCase(),
       diagram = rel.toLowerCase().endsWith(".diagram.svg");
     let st: fs.Stats,
@@ -333,6 +346,7 @@ function resolveIn(
   link: string,
   from = "",
 ): string | null {
+  if (isWebAddress(link)) return null; // no file of the hub, whatever its last part is called
   const l = link.replace(/\\/g, "/").replace(/^\.?\//, "");
   if (has(l)) return l;
   if (has(`${l}.md`)) return `${l}.md`;

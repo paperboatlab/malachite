@@ -94,7 +94,8 @@ import { useTabActions } from "./tabActions.ts";
 import type { TemplateShelf } from "./templateWords.ts";
 import { TopBar } from "./TopBar.tsx";
 import { useSharedHub, HubPeople } from "@paperboatlab/ui/workspace";
-import { People, discs } from "./People.tsx";
+import { People } from "./People.tsx";
+import { peopleRows } from "./peopleRows.ts";
 import { useLive } from "./useLive.ts";
 import { useDraft } from "./useDraft.ts";
 import { FILES_W, LINKS_W, NOTE_MIN, ROW_FIXED } from "./widths.ts";
@@ -598,18 +599,18 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const missing = useMemo(() => (note ? missingIn(note.body, note.path, resolve) : []), [note, resolve]);
 
   // the hub's files as the kit's tree rows: in Important files, no minor one but the open file (and its folders),
-  // which says it is hidden there. Never the hub's own .malachite: it is not a file of the user's, and its file may
+  // which says it is hidden there. Never the hub's own .paperboat: it is not a file of the user's, and its file may
   // be open (the hub's settings) without the folder ever showing (malachite#476)
   const sharedView = useSharedHub(appBase ? "malachite" : undefined, current);
   const shownPath = revealed?.path ?? current;
   const entries = useMemo(() => {
     const out: FileEntry[] = [];
-    const present = discs(people);
+    const present = peopleRows(people);
     const conflict = new Set(hub?.conflicts ?? []); // a sync client's copy: marked so it gets looked at
     const walk = (es: Entry[], depth: number) => {
       for (const e of es) {
         const hidden = !allFiles && e.minor;
-        if (hidden && (e.path === ".malachite" || (shownPath !== e.path && !shownPath?.startsWith(`${e.path}/`))))
+        if (hidden && (e.path === ".paperboat" || (shownPath !== e.path && !shownPath?.startsWith(`${e.path}/`))))
           continue;
         const badge = conflict.has(e.path) ? "conflict" : hidden && e.kind === "file" ? "hidden" : undefined;
         const at = out.push({
@@ -617,7 +618,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
           name: e.name,
           depth,
           kind: e.kind === "dir" ? "folder" : "file",
-          people: sharedView ? sharedView.files[e.path] : present.filter((p) => p.note === e.path).map((p) => p.disc),
+          people: sharedView ? sharedView.files[e.path] : present.filter((p) => p.path === e.path).map((p) => p.disc),
           ...(badge ? { badge } : {}),
           ...(e.icon ? { icon: e.icon } : {}),
         });
@@ -832,7 +833,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     closeHub,
     copyExample,
     copyTo,
-    installAndOpen,
+    exampleOfferAdapter,
     newHub,
     offerExample,
     onRecent,
@@ -1186,7 +1187,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             exampleFooter,
             hub,
             hubPageActs,
-            installAndOpen,
+            exampleOfferAdapter,
             locked,
             open,
             openApp,
