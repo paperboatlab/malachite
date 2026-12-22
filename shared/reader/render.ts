@@ -23,7 +23,9 @@ import {
   rawSrc,
   type ReaderHub,
   type Resolve,
+  isWebPicture,
   webLink,
+  webPicture,
 } from "./embeds.ts";
 import { guideBase, guideLink, guideUrl, isGuideHref, PLATFORM } from "./guides.ts";
 import { createPath, decoded, dirOf, normal } from "./paths.ts";
@@ -67,6 +69,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       : `<span class="embed-card miss"><b>${esc(label)}</b><small>not written yet</small></span>`;
   const missLink = (to: string, text: string) =>
     `<a class="wl miss" data-wl="${esc(to)}" title="${can(to) ? `Not written yet: click to create ${esc(to)}` : "Not written yet"}">${text}</a>`;
+  let linked = 0; // inside a link's words: a web picture there is no link of its own
   // an embedded note's text: its own embeds are links (no note in a note in a note)
   const nested = (md: string, at: string) => renderer(hub, at, { flat: true })(md);
   /** An embed of hub file `p`: in a flat note, a picture or a link; else its static form. */
@@ -179,7 +182,10 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         renderer(t) {
           const { embed: isEmbed, target, part, label } = t as Wiki;
           if (!target) return fileLink(hub, here, esc(label), "wl", slug(part));
-          if (isWebAddress(target)) return webLink(target, esc(label));
+          if (isWebAddress(target))
+            return isEmbed && isWebPicture(target)
+              ? webPicture(target, label, flat ? "" : "rd-media", !linked)
+              : webLink(target, esc(label));
           const p = resolve(target);
           if (!p) {
             miss(target, isEmbed ? "embed" : "link");
@@ -249,7 +255,9 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
           : `<div ${attrs}><div class="callout-title">${head}</div>${body}</div>`;
       },
       link(t: Tokens.Link) {
+        linked++;
         const text = this.parser.parseInline(t.tokens);
+        linked--;
         if (/^(https?:|mailto:)/i.test(t.href)) return webLink(t.href, text);
         if (isGuideHref(t.href)) {
           // the hub's own guide: a link to its page here (the export's check looks at it as at any link)
@@ -280,7 +288,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         return fileLink(hub, resolve(to) ?? (at ? at + t.href.slice(file.length) : decoded(dir + t.href)), text);
       },
       image(t: Tokens.Image) {
-        if (/^https?:/i.test(t.href)) return `<img src="${esc(t.href)}" alt="${esc(t.text)}">`;
+        if (isWebAddress(t.href)) return webPicture(t.href, t.text, flat ? "" : "rd-media", !linked);
         if (/^[a-z][\w+.-]*:/i.test(t.href)) return esc(t.text);
         const p = normal(decoded(dir + t.href));
         const found = resolve(p);

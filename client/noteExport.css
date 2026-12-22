@@ -3,3 +3,8 @@
 @import "@paperboatlab/ui/tokens.css";
 @import "@paperboatlab/ui/ui.css";
 @import "./app.css";
+
+/* no script here: a web picture that can't load reads as its card, in the link it is in (a loaded one has no ::after) */
+img[data-web] { font-size: 0; }
+img[data-web]::after { content: attr(src) "\A " attr(data-web); display: block; padding: 24px 14px 10px; border: 1px dashed var(--line); border-radius: var(--radius-lg); background: var(--surface-raised); color: var(--text); font: 500 var(--size-xs) / 1.6 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+img[data-web][data-label]::after { content: attr(data-label) "\A " attr(src) "\A " attr(data-web); }
