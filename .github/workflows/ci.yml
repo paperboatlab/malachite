@@ -28,6 +28,13 @@ jobs:
       - run: npm run build   # before the tests: keys.test.ts drives the built page in Chrome
       - run: npm test
         env: { PAPERBOAT_EXAMPLES_DIR: "${{ github.workspace }}/.examples" }
+      # Malachite's own examples (examples/<name>/example.toml), as a released paperboat checks them
+      - name: paperboat example check
+        env: { GH_TOKEN: "${{ github.token }}", MALACHITE_DIR: "${{ github.workspace }}" }
+        run: |
+          gh release download v0.12.1 -R paperboatlab/paperboat -p 'paperboat-cli_*_amd64.deb' -D "$RUNNER_TEMP/pb"
+          dpkg-deb -x "$RUNNER_TEMP"/pb/paperboat-cli_*_amd64.deb "$RUNNER_TEMP/pb/root"
+          "$RUNNER_TEMP/pb/root/usr/bin/paperboat" example check --strict examples/*
 
   # Malachite's own docs hub (docs/), exported as the site at this pull request's own build (a release from before the
   # hub's settings moved to .paperboat/ would not read the hub's reader.toml: its title and icon would go and the check

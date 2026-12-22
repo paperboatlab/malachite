@@ -11,6 +11,7 @@ top=$out/malachite-$v
 rm -rf "$top" "$top.tar.gz"
 mkdir -p "$top"
 cp -r bin server shared dist package.json LICENSE README.md commands.toml addons.toml "$top/"  # shared/: what the server and the page both run, the message catalogue among it
+mkdir "$top/scripts" && cp scripts/example-index.ts "$top/scripts/"  # an installed example's check runs it
 cp node_modules/@paperboatlab/ui/src/marks/malachite/icon.png "$top/icon.png"  # the desktop entry's icon (paperboat app install)
 kit=$top/node_modules/@paperboatlab/ui
 mkdir -p "$kit/src"
