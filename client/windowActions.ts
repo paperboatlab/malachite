@@ -102,7 +102,7 @@ export function useWindowActions(o: WindowActionsOf) {
       })
       .catch(fail);
   };
-  // the well's Files key (Show files): the Files panel shown and its tree focused; Switch app… (Alt A): this hub's
+  // the well's name (Show files): the Files panel shown and its tree focused; Switch app… (Alt A): this hub's
   // running apps and recent files
   const showFiles = () => {
     setPage("notes");
