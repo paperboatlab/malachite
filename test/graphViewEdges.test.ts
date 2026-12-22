@@ -87,7 +87,7 @@ test("at 420 px the Graph's head wraps: a long name is cut short, and the counts
   const { browser, url, close } = await startApp(hub, { tmp });
   try {
     const page = await graphPage(browser, url, ".malachite/views/long.toml", 420);
-    await headHas(page, /· 2 notes · 2 links/);
+    await headHas(page, /· 2 notes · 1 link/);
     const box = async (loc: ReturnType<Page["locator"]>) => (await loc.boundingBox())!;
     const bar = await box(head(page));
     for (const loc of [page.locator(".gnum"), page.getByRole("button", { name: "Whole hub" }), viewsMenu(page)]) {
@@ -113,7 +113,7 @@ test("at 420 px the Graph's head wraps: a long name is cut short, and the counts
     );
     // Whole hub works from where it wrapped to
     await page.getByRole("button", { name: "Whole hub" }).click();
-    await headHas(page, /All notes · 3 notes · 4 links/);
+    await headHas(page, /All notes · 3 notes · 2 links/);
   } finally {
     await close();
   }
@@ -335,7 +335,7 @@ test("Whole hub off returns to the unsaved filtered view", { skip, timeout: 90_0
     await headHas(page, /All notes · 1 note · 0 links/);
     const whole = page.getByRole("button", { name: "Whole hub" });
     await whole.click();
-    await headHas(page, /All notes · 3 notes · 4 links/);
+    await headHas(page, /All notes · 3 notes · 2 links/);
     await whole.click();
     await headHas(page, /All notes · 1 note · 0 links/);
     await page.getByRole("button", { name: /^kind/ }).waitFor();
@@ -354,7 +354,7 @@ test("a view that is missing or broken is said so, with All notes shown, not ano
   try {
     const page = await graphPage(browser, url, ".malachite/views/gone.toml");
     await page.getByRole("status").filter({ hasText: ".malachite/views/gone.toml isn't there" }).waitFor();
-    await headHas(page, /All notes · 3 notes · 4 links/);
+    await headHas(page, /All notes · 3 notes · 2 links/);
     // another view picked: the notice goes
     await viewsMenu(page).click();
     await page.getByRole("menuitemcheckbox", { name: "Work board", exact: true }).click();

@@ -43,18 +43,20 @@ test("the Graph draws the current view's notes and their links; Whole hub and a 
 
     // the view's filter: three tasks (A, B, D) and the one link between A and B each way
     await rail("Graph");
-    await drawn("3 notes, 2 links");
-    assert.match((await head().textContent())!, /Work board · 3 notes · 2 links/);
+    await drawn("3 notes, 1 links");
+    assert.equal(await graph().getAttribute("aria-label"), "Hub graph: 3 notes, 1 links");
+    assert.match((await head().textContent())!, /Work board · 3 notes · 1 link/);
 
     // Whole hub: every note again; pressed while it is whole, and pressing it again goes back to the view
     const whole = page.getByRole("button", { name: "Whole hub" });
     assert.equal(await whole.getAttribute("aria-pressed"), "false");
     await whole.click();
-    await drawn("4 notes, 5 links");
-    assert.match((await head().textContent())!, /All notes · 4 notes · 5 links/);
+    await drawn("4 notes, 3 links");
+    assert.equal(await graph().getAttribute("aria-label"), "Hub graph: 4 notes, 3 links");
+    assert.match((await head().textContent())!, /All notes · 4 notes · 3 links/);
     assert.equal(await whole.getAttribute("aria-pressed"), "true");
     await whole.click();
-    await drawn("3 notes, 2 links");
+    await drawn("3 notes, 1 links");
 
     // a filter added on the Graph page shows on the Views page: open tasks, A and D (no link between them)
     await addStatus(page);
@@ -67,7 +69,7 @@ test("the Graph draws the current view's notes and their links; Whole hub and a 
     await page.locator("button.chip", { hasText: /^Views$/ }).click();
     await page.getByRole("menuitemcheckbox", { name: "All notes" }).click();
     await rail("Graph");
-    await drawn("4 notes, 5 links");
+    await drawn("4 notes, 3 links");
     await page.locator("button.chip", { hasText: /^Views$/ }).click();
     await page.getByRole("menuitemcheckbox", { name: "Work board" }).click();
     await drawn("2 notes, 0 links");
@@ -75,14 +77,14 @@ test("the Graph draws the current view's notes and their links; Whole hub and a 
     // and the filter taken off on the Graph widens both again
     await page.getByRole("button", { name: /^status/ }).click();
     await page.getByRole("menuitem", { name: "Remove filter" }).click();
-    await drawn("3 notes, 2 links");
+    await drawn("3 notes, 1 links");
     await rail("Views");
     assert.match(await page.locator(".views").innerText(), /3 notes/);
 
     // the local graph in the Links panel stays as it is: A's neighbours, C among them though the view leaves C out
     await rail("Notes");
     await page.getByRole("treeitem", { name: /a\.md/ }).first().click();
-    await page.getByRole("img", { name: "Local graph: 3 notes, 4 links" }).waitFor();
+    await page.getByRole("img", { name: "Local graph: 3 notes, 2 links" }).waitFor();
   } finally {
     await close();
   }

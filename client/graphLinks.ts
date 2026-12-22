@@ -5,16 +5,16 @@ import { isFiltered, itemsOf, type View } from "./viewFiles.ts";
 
 export type Link = { from: string; to: string; count?: number };
 
-/** Every resolved link in the hub, as edges: `[[ ]]` links as `resolve` finds them, Markdown links and images by
- *  their path from the note's folder (exactly, or that path's note). A note that names a file twice (`[[x]]` and
- *  `[t](x.md)`) is one edge (QA N1). */
+/** Every resolved link in the hub, as weighted undirected edges: `[[ ]]` links as `resolve` finds them, Markdown
+ *  links and images by their path from the note's folder (exactly, or that path's note). A note that names a file
+ *  twice (`[[x]]` and `[t](x.md)`) adds both occurrences to its pair. */
 export function hubLinks(items: Item[], resolve: (l: string) => string | null): Link[] {
   const out: Link[] = [],
     has = new Set(items.map((i) => i.path)),
     seen = new Map<string, number>();
   const add = (from: string, to: string | null) => {
     if (!to || to === from) return;
-    const key = `${from}\n${to}`,
+    const key = from < to ? `${from}\n${to}` : `${to}\n${from}`,
       at = seen.get(key);
     if (at !== undefined) {
       out[at]!.count = (out[at]!.count ?? 1) + 1;
