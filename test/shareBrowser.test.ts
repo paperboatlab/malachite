@@ -2092,7 +2092,12 @@ test("a hub shared by Paperboat: the icon's menu has its name and Sign out, the 
     await bar.getByRole("button", { name: "Hub: lab · sign out" }).click();
     const menu = page.getByRole("menu", { name: "Hub" });
     assert.equal(await menu.locator(".menu-head").textContent(), "lab");
-    assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), ["Sign out of shared hub"]);
+    // Reveal is the host's: it keeps its place, greyed with why
+    assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), [
+      "Reveal in file manageron the host",
+      "Sign out of shared hub",
+    ]);
+    assert.equal(await menu.getByRole("menuitem", { name: /^Reveal in file manager/ }).isDisabled(), true);
     assert.deepEqual(errors, []);
     await menu.getByRole("menuitem", { name: "Sign out of shared hub" }).click();
     await page.waitForURL("**/h/h_shared/auth/sign-out");
