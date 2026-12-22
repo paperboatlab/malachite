@@ -78,14 +78,25 @@ test("two machines: the files come by the sync, each one's bundle brings its pas
   });
 });
 
-test("two machines: the list holds every version of both, newest first, for the hub, a folder and a note", () => {
+test("two machines: the list holds every version of both, newest first, for the hub, a folder and a note", {
+  skip: process.platform === "win32" ? "a shell script gives Git the versions' times" : false,
+}, () => {
   const a = tmp("hub-a-"),
     homeA = tmp("pb-a-"),
     homeB = tmp("pb-b-"),
     b = tmp("hub-b-");
-  const dates = ["GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"],
-    was = dates.map((k) => process.env[k]);
-  const at = (time: string) => dates.forEach((k) => (process.env[k] = `2026-12-01T${time}:00Z`));
+  // the versions' times come from a `git` before the real one on PATH: no GIT_ variable of the environment decides
+  const bin = tmp("git-"),
+    clock = path.join(bin, "clock"),
+    was = process.env.PATH,
+    real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  fs.writeFileSync(
+    path.join(bin, "git"),
+    `#!/bin/sh\nif [ -e '${clock}' ]; then read -r t < '${clock}'; export GIT_AUTHOR_DATE="$t" GIT_COMMITTER_DATE="$t"; fi\nexec '${real}' "$@"\n`,
+    { mode: 0o755 },
+  );
+  process.env.PATH = `${bin}${path.delimiter}${was}`;
+  const at = (time: string) => fs.writeFileSync(clock, `2026-12-01T${time}:00Z\n`);
   let minute = 0;
   /** A version of `rel` of the hub at `root`, a minute after the one before. */
   const saved = (h: History, root: string, rel: string, text: string) => {
@@ -127,7 +138,7 @@ test("two machines: the list holds every version of both, newest first, for the 
       assert.deepEqual(minutes("notes/b.md"), [2]);
     });
   } finally {
-    dates.forEach((k, i) => (was[i] === undefined ? delete process.env[k] : (process.env[k] = was[i])));
+    process.env.PATH = was;
   }
 });
 
@@ -490,13 +501,15 @@ test("Restore of many files reads them in batches, each file whole, with the lin
     const first = h.save() as string;
     for (const i of names) fs.writeFileSync(at(i), "changed\n");
     fs.writeFileSync(path.join(hub.root, "many", "empty.txt"), "not empty\n");
-    // Git writes CRLF on a checkout: what it hands over is longer than what it keeps
-    const env = { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.autocrlf", GIT_CONFIG_VALUE_0: "true" };
-    Object.assign(process.env, env);
+    // Git writes CRLF on a checkout, by the person's own setting: what it hands over is longer than what it keeps
+    const home = tmp("home-"),
+      was = process.env.HOME;
+    fs.writeFileSync(path.join(home, ".gitconfig"), "[core]\n\tautocrlf = true\n");
+    process.env.HOME = home;
     try {
-      h.restore(first, "many");
+      new History(hub).restore(first, "many");
     } finally {
-      for (const k of Object.keys(env)) delete process.env[k];
+      process.env.HOME = was;
     }
     for (const i of names) assert.equal(fs.readFileSync(at(i), "utf8"), `file ${i}\r\nsecond line\r\n`);
     assert.equal(fs.readFileSync(path.join(hub.root, "many", "empty.txt"), "utf8"), "");

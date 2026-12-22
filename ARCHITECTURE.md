@@ -72,6 +72,7 @@ session and streams the output back as events.
 | `noteIndex.ts` | `Index`: titles, tags, links and backlinks (`[[ ]]` links by name or path, Markdown paths only by their path from the note's folder), built at start and then patched per changed path (`apply`), and only with what the tree lists (no dot folder's file, no link, no `deps/`; the overview counts what it holds); `rewriteLinks`, what a move writes |
 | `folderIcons.ts` | A hub's folder icons (`.paperboat/icons.toml`, an emoji per folder path; paperboat-ui#358): read into `GET /api/tree`, set by `POST /api/icon`, following a move, gone with a folder deleted for good; versioned with the hub |
 | `history.ts` | `History`: versions with Git, its folder outside the hub (`$PAPERBOAT_HOME/hubs/<id>/git`); per-machine bundles in `.paperboat/history/` |
+| `git.ts` | how Git runs over a hub: the program, its environment and settings; none of a repository in or around the hub |
 | `kept.ts` | Whether a file as it is on disk is in a version, asked before it is written over, and why it can't be |
 | `sessions.ts` | `Sessions`: one session lease per language, the cell queue, Run all, interrupt and restart, outputs in `.paperboat/out/`, and what a cell may write (`sessionAccess`) |
 | `control.ts`, `runtime.ts` | `Control`: the connection to `paperboatd`, which owns the leases. `Runtime`: the framed client of one session's socket |
