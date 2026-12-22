@@ -14,7 +14,7 @@ import {
 import { type useOpening, WorkspaceWell } from "@paperboatlab/ui/workspace";
 import type { KnownHub, Workspace } from "./api.ts";
 import { MENUS } from "./commands.ts";
-import { guest, NO_CELLS } from "./guest.ts";
+import { guest, NO_CELLS, signOut } from "./guest.ts";
 import { kitHub } from "./SettingsDialog.tsx";
 import { Runtimes } from "./Side.tsx";
 import { useDialogs, useLayout } from "./state/context.tsx";
@@ -91,11 +91,11 @@ export function TopBar(o: TopBarProps) {
           opening={opener.opening}
           onOpenFolder={openFolder}
           onConnect={guest ? undefined : () => setDlg("connect")}
-          onClose={closeHub}
+          onClose={guest ? undefined : closeHub}
           onSwitchHub={guest ? undefined : switchHub}
           onNewHub={guest ? undefined : newHub}
           onFiles={showFiles}
-          onHubFiles={guest ? showFiles : undefined}
+          onSignOut={signOut}
         />
       )}
       <span className="bend">

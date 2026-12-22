@@ -65,28 +65,26 @@ const OFF =
   /^(file\.(open|openFolder|recent|connect|saveAs|closeWorkspace)|note\.(fromTemplate|makePackage|runtimes)|reader\.export|hub\.switch|example:.*)$/;
 const CELL_COMMANDS = /^note\.(runall|restart\..*)$/;
 
+/** Signs out of a hub shared by Paperboat, which holds the sign-in for every app; undefined where there is no sign-out:
+ *  Malachite's own window and a `--share` page. */
+export const signOut = appBase
+  ? () => {
+      const form = document.createElement("form");
+      form.method = "post";
+      form.action = appBase.slice(0, -"malachite".length) + "auth/sign-out";
+      document.body.append(form);
+      form.submit();
+    }
+  : undefined;
+
 /** The window's commands as others have them. */
 export const guestCommands = (commands: Command[]): Command[] =>
   !guest
     ? commands
     : [
         ...commands,
-        ...(appBase
-          ? [
-              {
-                id: "file.signOut",
-                label: "Sign out of shared hub",
-                menu: "file",
-                group: "session",
-                run: () => {
-                  const form = document.createElement("form");
-                  form.method = "post";
-                  form.action = appBase.slice(0, -"malachite".length) + "auth/sign-out";
-                  document.body.append(form);
-                  form.submit();
-                },
-              },
-            ]
+        ...(signOut
+          ? [{ id: "file.signOut", label: "Sign out of shared hub", menu: "file", group: "session", run: signOut }]
           : []),
       ]
         .filter((c) => (appBase && c.id === "hub.switch") || !OFF.test(c.id))
