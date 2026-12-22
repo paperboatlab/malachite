@@ -56,6 +56,7 @@ export function tocRows(text: string, look: TocLook): Row[] {
   const seen = new Set<string>();
   return toctreeLines(`\`\`\`toctree\n${text}\n\`\`\``).map((l): Row => {
     const line = l.line - 1;
+    if (l.web) return { text: l.web.words, target: l.web.address, line };
     if (l.target === undefined) return { text: l.text, say: "not a link: one [[link]] a line", line };
     const part = /#([^\]|]*)/.exec(l.text)?.[1] ?? "",
       n = look.note(l.target);

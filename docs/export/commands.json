@@ -367,6 +367,15 @@
       "when": "a note is open"
     },
     {
+      "id": "note.weblink",
+      "label": "Insert web link…",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a note is open"
+    },
+    {
       "id": "note.createmissing",
       "label": "Create all missing",
       "menu": [

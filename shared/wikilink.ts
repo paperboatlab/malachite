@@ -1,23 +1,38 @@
 // A `[[wikilink]]` as the note's text writes it: `[[target]]`, `[[target#part]]`, `[[target|label]]`, `![[embed]]`.
 // In a table cell the bar of the label is escaped as the table needs, `[[target\|label]]`: the backslash belongs to the
-// bar, not to the target. Every place that reads links from a note's text builds its pattern here.
+// bar, not to the target. A target that is a web address (`[[https://…]]`) is no hub file, and all of it up to the bar
+// is the address, its `#fragment` too. Every place that reads links from a note's text builds its pattern here.
 
-/** A target: no `]`, `|` or `#`, and no backslash that escapes the bar after it. */
+/** How a web address starts: http or https, in any case. */
+const SCHEME = String.raw`[Hh][Tt][Tt][Pp][Ss]?://`;
+const WEB_START = new RegExp(`^\\s*${SCHEME}`);
+/** A web address as a target: no `]` or `|`, and no backslash that escapes the bar after it. */
+const WEB = String.raw`\s*${SCHEME}(?:[^\]|\\]|\\(?!\|))*`;
+/** A hub target: no `]`, `|` or `#`, and no backslash that escapes the bar after it. */
 const TARGET = String.raw`(?:[^\]|#\\]|\\(?!\|))`;
 /** What follows the target and the bar: the `#part`. */
 const PART = String.raw`#(?:[^\]|\\]|\\(?!\|))*`;
 /** The bar before the label, escaped or not. */
 const BAR = String.raw`\\?\|`;
 
-/** The pattern of one link, its groups: 1 the `!` of an embed (or none), 2 the target, 3 the `#part` (with its `#`), 4
- *  the label. `bang`: the first group's pattern (`!?`, or `!` for an embed only); `empty`: a target may be empty;
- *  `start`, `end`: the link is all the text there is, or its start. */
+/** Whether a link's or an embed's target is a web address. Nothing about hub files is asked of one (no lookup, no
+ *  missing mark, no backlink, no rewrite): every reader of links asks this first. */
+export const isWebAddress = (target: string) => WEB_START.test(target);
+/** A typed address as a link can hold it, what would end the link (`]`, `|`) encoded; null: no web address. */
+export const linkAddress = (typed: string) =>
+  isWebAddress(typed) ? typed.trim().replace(/\]/g, "%5D").replace(/\|/g, "%7C") : null;
+/** A web link's words: its label, else the address. */
+export const webWords = (address: string, label?: string) => label?.trim() || address.trim();
+
+/** The pattern of one link, its groups: 1 the `!` of an embed (or none), 2 the target (a web address whole), 3 the
+ *  `#part` (with its `#`), 4 the label. `bang`: the first group's pattern (`!?`, or `!` for an embed only); `empty`: a
+ *  target may be empty; `start`, `end`: the link is all the text there is, or its start. */
 export function wikiLink(
   flags = "",
   o: { bang?: string; empty?: boolean; start?: boolean; end?: boolean } = {},
 ): RegExp {
   return new RegExp(
-    `${o.start ? "^" : ""}(${o.bang ?? "!?"})\\[\\[(${TARGET}${o.empty ? "*" : "+"})(${PART})?(?:${BAR}([^\\]]*))?\\]\\]${o.end ? "$" : ""}`,
+    `${o.start ? "^" : ""}(${o.bang ?? "!?"})\\[\\[(${WEB}|${TARGET}${o.empty ? "*" : "+"})(${PART})?(?:${BAR}([^\\]]*))?\\]\\]${o.end ? "$" : ""}`,
     flags,
   );
 }
@@ -25,4 +40,4 @@ export function wikiLink(
 /** A link's words where a note's text is read as words (a heading, the search, a group's caption), for `replace` with
  *  `wikiLink(…, { empty: true })`: its label, else its target, else (`[[#Ports]]`) the heading it names. */
 export const wikiWords = (_m: string, _bang: string, target: string, part?: string, label?: string) =>
-  label ?? (target || (part ?? "").slice(1));
+  isWebAddress(target) ? webWords(target, label) : (label ?? (target || (part ?? "").slice(1)));

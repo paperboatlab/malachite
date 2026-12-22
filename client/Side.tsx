@@ -16,7 +16,7 @@ import { DiffView } from "@paperboatlab/ui/diff";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { VersionDiffFile, VersionDiffResponse } from "../shared/types.ts";
-import { wikiLink } from "../shared/wikilink.ts";
+import { isWebAddress, wikiLink } from "../shared/wikilink.ts";
 import { api, type LogEvent, type Links, type Version } from "./api.ts";
 import { guest, NO_WHOLE_HUB } from "./guest.ts";
 import { FileGlyph } from "./files.tsx";
@@ -33,7 +33,7 @@ function Context({ text, self }: { text: string; self: string }) {
         if (!m) return part.replace(/(\*\*|__|\*|`)(.+?)\1/g, "$2"); // the line as read, not its Markdown marks
         const words = m[4] || m[2],
           target = baseName(m[2]).replace(/\.md$/i, "").trim().toLowerCase();
-        return target === me ? (
+        return target === me && !isWebAddress(m[2]) ? (
           <mark key={i} className="me">
             {words}
           </mark>

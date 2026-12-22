@@ -10,7 +10,7 @@ import { destText, diagramLinks, mdDests, parse, unread } from "./note.ts";
 import { mdTarget } from "../shared/reader/paths.ts";
 import type { Hub } from "./hub.ts";
 import type { Item } from "../shared/types.ts";
-import { wikiLink } from "../shared/wikilink.ts";
+import { isWebAddress, wikiLink } from "../shared/wikilink.ts";
 
 export type { Item };
 
@@ -280,6 +280,7 @@ function resolveIn(
   link: string,
   from = "",
 ): string | null {
+  if (isWebAddress(link)) return null; // no file of the hub, whatever its last part is called
   const l = link.replace(/\\/g, "/").replace(/^\.?\//, "");
   if (has(l)) return l;
   if (has(`${l}.md`)) return `${l}.md`;
