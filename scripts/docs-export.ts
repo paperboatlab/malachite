@@ -27,7 +27,7 @@ const commands = malachiteCommands({
   files: "important", theme: "system", templates: null, missing: 0, hub: false, examples: [], inserts: [
     { id: "jl", label: "Insert Julia cell", run: none }, { id: "py", label: "Insert Python cell", run: none },
     { id: "table", label: "Insert table", run: none }, { id: "diagram", label: "Insert diagram", run: none },
-    { id: "hyperlink", label: "Add hyperlink…", run: none },
+    { id: "weblink", label: "Insert web link…", run: none },
   ], on,
 }); // docsExport adds the kit's own (Screenshot and annotate's), as App.tsx gets them
 export const files = docsExport({ app: APP, version, commands: [...commands, ...EDITOR_KEYS], menus: MENUS, ids: [...INTERFACE],

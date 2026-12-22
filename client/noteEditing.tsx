@@ -1,4 +1,4 @@
-// The open note's editing: its keys (Ctrl S, Ctrl Enter, Ctrl Shift Enter), Edit source's tables and drops, Blocks' pickers, links and embeds, its properties, and the note's menu (Insert cell, table, diagram; Add hyperlink).
+// The open note's editing: its keys (Ctrl S, Ctrl Enter, Ctrl Shift Enter), Edit source's tables and drops, Blocks' pickers, links and embeds, its properties, and the note's menu (Insert cell, table, diagram; Insert web link).
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import type { MenuEntry, useToasts } from "@paperboatlab/ui";
 import { paletteOf } from "@paperboatlab/ui/editor";
@@ -398,17 +398,17 @@ export function useNoteEditing(o: NoteEditingOf) {
     v.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length } });
     v.focus();
   };
-  /** Add hyperlink… (Ctrl K, the Note menu): asks for the address, then the link where the caret is (in the source,
+  /** Insert web link… (Ctrl K, the Note menu): asks for the address, then the link where the caret is (in the source,
    *  where the menu was opened). */
   const askWebLink = (at?: number | null) => {
     if (mode !== "blocks" && at != null) liveView.current?.dispatch({ selection: { anchor: at } });
     const ask = (value: string): void =>
       setAsk({
-        title: "Add hyperlink",
+        title: "Insert web link",
         label: "Address",
         placeholder: "https://…",
         value,
-        ok: "Add",
+        ok: "Insert",
         note: (v) => (!v || isWebAddress(v) ? "" : "An address starts with http:// or https://"),
         run: (v) => {
           const address = linkAddress(v);
@@ -453,8 +453,8 @@ export function useNoteEditing(o: NoteEditingOf) {
       run: () => blocksApi.current?.insert("diagram"),
     },
     {
-      id: "hyperlink",
-      label: "Add hyperlink…",
+      id: "weblink",
+      label: "Insert web link…",
       icon: "link-external",
       disabled: !!note?.sealed || ro,
       why: locked ?? "It is sealed",

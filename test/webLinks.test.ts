@@ -369,7 +369,7 @@ test("the editor: a web link's look, click and menu, the picker's offer, the not
   }
 });
 
-test("Ctrl K › Add hyperlink: asks for the address; the link at the caret, the selection its words; in the source too", {
+test("Ctrl K › Insert web link: asks for the address; the link at the caret, the selection its words; in the source too", {
   skip,
   timeout: 90_000,
 }, async () => {
@@ -383,13 +383,13 @@ test("Ctrl K › Add hyperlink: asks for the address; the link at the caret, the
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
-    const dialog = page.getByRole("dialog", { name: "Add hyperlink" }),
+    const dialog = page.getByRole("dialog", { name: "Insert web link" }),
       field = dialog.getByRole("textbox", { name: "Address" });
     const command = async () => {
       await page.keyboard.press("ControlOrMeta+k");
       await page.locator("#pb-search-list").waitFor();
-      await page.keyboard.type("Add hyperlink");
-      await page.locator("#pb-search-list").getByText("Add hyperlink…").waitFor();
+      await page.keyboard.type("Insert web link");
+      await page.locator("#pb-search-list").getByText("Insert web link…").waitFor();
       await page.keyboard.press("Enter");
       await dialog.waitFor();
     };

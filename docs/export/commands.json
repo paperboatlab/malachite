@@ -367,8 +367,8 @@
       "when": "a note is open"
     },
     {
-      "id": "note.hyperlink",
-      "label": "Add hyperlink…",
+      "id": "note.weblink",
+      "label": "Insert web link…",
       "menu": [
         "Note"
       ],
