@@ -27,7 +27,8 @@ async function pictures() {
   const asked: { url: string; referer?: string }[] = [];
   const server = http.createServer((q, s) => {
     asked.push({ url: q.url!, referer: q.headers.referer });
-    if (q.url!.startsWith("/ok.png")) s.writeHead(200, { "content-type": "image/png" }).end(PICTURE);
+    if (q.url!.startsWith("/ok.png") || q.url!.startsWith("/badge"))
+      s.writeHead(200, { "content-type": "image/png" }).end(PICTURE);
     else s.writeHead(404).end();
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -71,6 +72,12 @@ In a line ![[${base}/ok.png?inline|inline]] here.
 
 ![[https://example.org/report.pdf]]
 
+![Markdown alone](${base}/badge?md)
+
+Inline ![in text](${base}/ok.png?mdline) here.
+
+![](${base}/gone.png?md)
+
 ![[hub.png]]
 
 ![[other]]
@@ -99,8 +106,14 @@ async function shown(page: Page, base: string) {
   const figure = (end: string) => doc.locator("figure", { has: page.locator(`img[src="${base}/ok.png${end}"]`) });
   assert.equal(await figure("?labelled").locator("figcaption").innerText(), "Arm error");
   assert.equal(await figure("").locator("figcaption").count(), 0);
+  // Markdown's, alone (its caption a field under it) and in a line; an address need not name a picture there
+  const badge = doc.locator(`img[src="${base}/badge?md"]`);
+  assert.deepEqual(await loaded(badge), [320, width]);
+  assert.equal(await badge.getAttribute("alt"), "Markdown alone");
+  assert.equal((await loaded(img("?mdline")))[0], 320);
+  assert.equal(await doc.getByRole("textbox", { name: "Caption" }).first().inputValue(), "Markdown alone");
   // one that isn't there: a card, its address a link, never a word about the hub
-  for (const end of ["/gone.png", "/gone.png?embedded"]) {
+  for (const end of ["/gone.png", "/gone.png?embedded", "/gone.png?md"]) {
     const card = doc.locator(".embed-card.web-failed", { has: page.locator(`a[href="${base}${end}"]`) });
     await card.waitFor();
     assert.match(await card.innerText(), /The picture could not be loaded/);
