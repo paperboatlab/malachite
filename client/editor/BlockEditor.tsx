@@ -47,7 +47,7 @@ import { notePresence } from "./peers.ts";
 import { roles } from "./roles.ts";
 import type { DocStates, EditorPalette } from "@paperboatlab/ui/editor";
 import { calloutKind } from "../../shared/reader/callouts.ts";
-import { wikiLink } from "../../shared/wikilink.ts";
+import { isWebAddress, wikiLink } from "../../shared/wikilink.ts";
 import { icon } from "../../shared/reader/render.ts";
 import {
   COPY_NONCE,
@@ -113,6 +113,13 @@ const pickedNothing = (v: EditorView) => {
   return left;
 };
 
+/** A web address typed or pasted into a picker, read as `[[…]]` reads it, or null: none, or one with a `]`, which
+ *  would end the link. */
+function typedAddress(q: string) {
+  const m = isWebAddress(q) && wikiLink("", { bang: "", start: true, end: true }).exec(`[[${q.trim()}]]`);
+  return m ? { address: m[2].trim(), label: m[4] ?? "" } : null;
+}
+
 /** ProseMirror's clipboard HTML, marked as this page's own copy (a hidden span with the nonce, after the content). */
 const plain = DOMSerializer.fromSchema(schema);
 const ownCopies = Object.assign(Object.create(plain) as DOMSerializer, {
@@ -157,6 +164,8 @@ function missingLinks(look: (target: string, wiki: boolean) => string | undefine
 export type BlockApi = {
   setFront: (front: string) => void;
   insert: (kind: string) => void;
+  /** A web link to `address` where the caret is, what is selected its words. */
+  web: (address: string) => void;
   refresh: () => void;
   undo: () => void;
   redo: () => void;
@@ -605,6 +614,25 @@ function oneStep(view: EditorView, fn: (v: EditorView) => void) {
   view.focus();
 }
 
+/** `[[address]]` where the caret is, what is selected its words. Where no link can stand (a code block), or what is
+ *  selected isn't words a label can hold, after it. */
+function insertWebLink(v: EditorView, address: string) {
+  const { selection, doc, tr } = v.state,
+    { $from, $to } = selection,
+    { lit, paragraph } = schema.nodes;
+  const picked = selection.empty ? "" : doc.textBetween(selection.from, selection.to, "\n", "\n"),
+    words = /[\]\n]/.test(picked) ? "" : picked;
+  const link = lit.create({ src: `[[${address}${words ? `|${words}` : ""}]]`, kind: "wiki" });
+  let at = words ? selection.from : selection.to;
+  if ($from.sameParent($to) && $from.parent.canReplaceWith($from.index(), $to.index(), lit))
+    tr.replaceWith(at, selection.to, link);
+  else {
+    at = $to.depth ? $to.after(1) : selection.to;
+    tr.insert(at++, paragraph.create(null, link));
+  }
+  v.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + link.nodeSize)));
+}
+
 /** The line a menu opens on, on screen: the textblock the caret is in, the text's left edge, the pane's bottom. */
 export function lineAt(view: EditorView, pos: number) {
   let el = view.domAtPos(pos).node as HTMLElement | null;
@@ -712,15 +740,18 @@ function litView(
     return { dom: el, stopEvent: (e) => e.type === "mousedown" && view.editable };
   }
   if (kind === "wiki") {
-    const m = wikiLink("", { empty: true, start: true, end: true }).exec(src);
+    const m = wikiLink("", { empty: true, start: true, end: true }).exec(src),
+      web = !!m && isWebAddress(m[2]);
     // a picture, a video or a sound embedded mid-sentence: drawn in its line (a note or a file embedded so: its link)
-    if (m?.[1] && embeds && mediaOf(m[2].trim()))
+    if (m?.[1] && embeds && !web && mediaOf(m[2].trim()))
       return inlineMedia(embeds, { wiki: true, target: m[2].trim(), alt: (m[4] ?? "").trim() }, acts, view.editable);
-    el.className = m?.[1] ? "pm-embed-link" : "cm-lp-link cm-lp-wiki";
+    // a web address embedded in a line is a web link there, followed by a click as any
+    el.className = m?.[1] && !web ? "pm-embed-link" : "cm-lp-link cm-lp-wiki";
     el.textContent = litWords(src, kind);
     if (!m || !act) return { dom: el };
     const embed = !!m[1],
       target = m[2].trim();
+    if (web) el.title = target;
     // a click follows the link; Alt-click or the pen on hover edits it in the picker
     const pick = () => {
       const p = at();
@@ -756,7 +787,7 @@ function litView(
       };
     }
     el.onmousedown = (e) => {
-      if (e.button !== 0 || embed || (e.target as Element).closest(".pm-lpen, .pm-lacts")) return;
+      if (e.button !== 0 || (embed && !web) || (e.target as Element).closest(".pm-lpen, .pm-lacts")) return;
       if (e.altKey && view.editable) edit(e);
       else {
         e.preventDefault();
@@ -766,7 +797,7 @@ function litView(
     return {
       dom: el,
       // the ⋯ is the app's (its presses and its keys); an embed's link takes the caret as any word does
-      stopEvent: (e) => !!(e.target as Element).closest?.(".pm-lacts") || (e.type === "mousedown" && !embed),
+      stopEvent: (e) => !!(e.target as Element).closest?.(".pm-lacts") || (e.type === "mousedown" && (!embed || web)),
       ignoreMutation: () => true, // the ⋯ is drawn in it by React
       destroy: () => acts?.unmount(key),
     };
@@ -1285,6 +1316,9 @@ export function BlockEditor({
           (id.startsWith("snippet-") ? { insert: (v: EditorView) => insertSnippet(v, id.slice(8)) } : null);
         if (k && !view.isDestroyed && view.editable) oneStep(view, k.insert);
       },
+      web: (address) => {
+        if (!view.isDestroyed && view.editable) oneStep(view, (v) => insertWebLink(v, address));
+      },
       refresh: () => {
         if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(missingKey, true).setMeta(tocKey, true));
       },
@@ -1621,11 +1655,25 @@ export function BlockEditor({
               });
             },
           }))}
-          extra={(q) =>
-            pick.e.wiki &&
-            embeds?.create &&
-            embeds.creatable?.(q) &&
-            !pick.targets.some((t) => t.label.toLowerCase().includes(q.trim().toLowerCase()))
+          extra={(q) => {
+            const web = pick.e.wiki && typedAddress(q);
+            if (web)
+              return [
+                {
+                  id: "web",
+                  label: `Embed ${web.address}`,
+                  group: "Web",
+                  icon: "link-external",
+                  run: () => {
+                    pick.e.set({ target: web.address, part: "", alt: web.label, wiki: true, draft: false });
+                    viewRef.current?.focus();
+                  },
+                },
+              ];
+            return pick.e.wiki &&
+              embeds?.create &&
+              embeds.creatable?.(q) &&
+              !pick.targets.some((t) => t.label.toLowerCase().includes(q.trim().toLowerCase()))
               ? [
                   {
                     id: "create",
@@ -1644,8 +1692,8 @@ export function BlockEditor({
                     },
                   },
                 ]
-              : []
-          }
+              : [];
+          }}
           onClose={() => {
             if (pick.e.draft && !pick.e.target)
               setTimeout(() => {
@@ -1716,10 +1764,21 @@ export function BlockEditor({
                 run: () => linkTo(`${t.target}${t.part ? `#${t.part}` : ""}`),
               })),
           ]}
-          extra={(q) =>
-            links?.create &&
-            links.creatable?.(q) &&
-            !linkPop.targets.some((t) => t.label.toLowerCase().includes(q.trim().toLowerCase()))
+          extra={(q) => {
+            const web = typedAddress(q);
+            if (web)
+              return [
+                {
+                  id: "web",
+                  label: `${linkPop.embed ? "Embed" : "Link to"} ${web.address}`, // '![[' in a sentence
+                  group: "Web",
+                  icon: "link-external",
+                  run: () => linkTo(q.trim()),
+                },
+              ];
+            return links?.create &&
+              links.creatable?.(q) &&
+              !linkPop.targets.some((t) => t.label.toLowerCase().includes(q.trim().toLowerCase()))
               ? [
                   {
                     id: "create",
@@ -1735,8 +1794,8 @@ export function BlockEditor({
                     },
                   },
                 ]
-              : []
-          }
+              : [];
+          }}
           onClose={() => {
             const was = linkPop;
             setLinkPop(null);

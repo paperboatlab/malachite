@@ -15,6 +15,7 @@ import { MediaEmbed } from "./Media.tsx";
 import { RunCard, type CardActs, type CodeLook } from "./Note.tsx";
 import { isDiagram, toSvg } from "../shared/diagram.ts";
 import { twinOf } from "../shared/reader/pairs.ts";
+import { isWebAddress, webWords } from "../shared/wikilink.ts";
 
 /** a/b/../c → a/c */
 const normalise = (p: string) =>
@@ -139,6 +140,12 @@ export function embedViews(env: EmbedEnv) {
     run: (c: Cell) => void,
   ): ReactNode => {
     if (!note) return null;
+    if (e.wiki && isWebAddress(e.target))
+      return (
+        <a className="wl" href={e.target} target="_blank" rel="noreferrer" title={e.target}>
+          {webWords(e.target, e.alt)}
+        </a>
+      );
     if (e.draft && !e.target)
       return (
         <div className="embed-card pick">

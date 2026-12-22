@@ -87,6 +87,10 @@ export const fileLink = (hub: ReaderHub, p: string, text: string, cls = "wl", he
   return `<a class="${cls}" data-wl="${esc(p)}"${h ? ` href="${esc(h)}"` : ""}>${text}</a>`;
 };
 
+/** A link to a web address (`words` already HTML), opened outside the hub. */
+export const webLink = (address: string, words: string) =>
+  `<a href="${esc(address)}" target="_blank" rel="noreferrer">${words}</a>`;
+
 /** The card an embed sits in, as the page's Frame: the file, a crumb, what it is, the body. */
 function frame(
   hub: ReaderHub,

@@ -17,7 +17,7 @@ import {
 import { tableNodes } from "prosemirror-tables";
 import { split } from "./frontmatter.ts";
 import { guideLink, guideStart } from "./reader/guides.ts";
-import { wikiLink } from "./wikilink.ts";
+import { isWebAddress, webWords, wikiLink } from "./wikilink.ts";
 import { cells, formatTable, type Align, type Table } from "./pipeTable.ts";
 /** The comment after a table that keeps its columns' widths (pipeTable.ts WIDTHS). */
 const TABLE_WIDTHS = /^<!-- table widths: ([\w ]+) -->$/;
@@ -100,7 +100,8 @@ const shownHref = (href: string) => guideStart(href.trim()) ?? href;
 export function litWords(src: string, kind: string) {
   if (kind === "escape") return src.slice(1);
   const m = kind === "wiki" && wikiLink("", { empty: true, start: true, end: true }).exec(src);
-  return m ? (m[4] ?? (m[3] ? `${m[2]} › ${m[3].slice(1)}` : m[2])).trim() : src;
+  if (!m) return src;
+  return isWebAddress(m[2]) ? webWords(m[2], m[4]) : (m[4] ?? (m[3] ? `${m[2]} › ${m[3].slice(1)}` : m[2])).trim();
 }
 nodes = nodes.update("doc", {
   ...nodes.get("doc")!,

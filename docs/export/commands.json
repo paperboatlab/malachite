@@ -367,6 +367,15 @@
       "when": "a note is open"
     },
     {
+      "id": "note.hyperlink",
+      "label": "Add hyperlink…",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a note is open"
+    },
+    {
       "id": "note.createmissing",
       "label": "Create all missing",
       "menu": [

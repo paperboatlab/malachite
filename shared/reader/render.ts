@@ -11,7 +11,7 @@ import { LANGS } from "../langs.ts";
 import { highlight, highlightLang } from "./highlight.ts";
 import { roleHtml, type Role } from "./roles.ts";
 import { startable } from "../starters.ts";
-import { wikiLink } from "../wikilink.ts";
+import { isWebAddress, webWords, wikiLink } from "../wikilink.ts";
 import { calloutKind } from "./callouts.ts";
 import {
   cellHtml,
@@ -23,6 +23,7 @@ import {
   rawSrc,
   type ReaderHub,
   type Resolve,
+  webLink,
 } from "./embeds.ts";
 import { guideBase, guideLink, guideUrl, isGuideHref, PLATFORM } from "./guides.ts";
 import { createPath, decoded, dirOf, normal } from "./paths.ts";
@@ -110,6 +111,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
   const toctree = (text: string) => {
     const items = text.split("\n").flatMap((raw) => {
       const w = wikiLink("", { bang: "", start: true, end: true }).exec(raw.trim());
+      if (w && isWebAddress(w[2])) return [`<li>${webLink(w[2].trim(), esc(webWords(w[2], w[4])))}</li>`];
       const p = w && resolve(w[2].trim());
       if (!w || !p || hiddenLine(raw)) return [];
       const label = (w[4] ?? "").trim() || hub.title?.(p) || p.replace(/\.md$/i, "");
@@ -169,12 +171,15 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
             embed: x[1] === "!",
             target: x[2].trim(),
             part,
-            label: (x[4] ?? (part ? (x[2].trim() ? `${x[2].trim()} › ${part}` : part) : x[2])).trim(),
+            label: isWebAddress(x[2])
+              ? webWords(x[2], x[4])
+              : (x[4] ?? (part ? (x[2].trim() ? `${x[2].trim()} › ${part}` : part) : x[2])).trim(),
           } as Wiki;
         },
         renderer(t) {
           const { embed: isEmbed, target, part, label } = t as Wiki;
           if (!target) return fileLink(hub, here, esc(label), "wl", slug(part));
+          if (isWebAddress(target)) return webLink(target, esc(label));
           const p = resolve(target);
           if (!p) {
             miss(target, isEmbed ? "embed" : "link");
@@ -245,8 +250,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       },
       link(t: Tokens.Link) {
         const text = this.parser.parseInline(t.tokens);
-        if (/^(https?:|mailto:)/i.test(t.href))
-          return `<a href="${esc(t.href)}" target="_blank" rel="noreferrer">${text}</a>`;
+        if (/^(https?:|mailto:)/i.test(t.href)) return webLink(t.href, text);
         if (isGuideHref(t.href)) {
           // the hub's own guide: a link to its page here (the export's check looks at it as at any link)
           const l = guideLink(t.href);
