@@ -486,13 +486,19 @@ process.stdout.write(\`version https://git-lfs.github.com/spec/v1\\noid sha256:\
   write(big, "the first run\n");
   const config = `[filter "lfs"]\n\tclean = '${process.execPath}' '${filter}'\n`;
   await withOwnSettings(config, async () => {
-    const before = madeBefore(l);
+    const before = madeBefore(l),
+      past = new Date(Date.now() - 60_000);
+    fs.utimesSync(big, past, past); // older than the history's index, as files are: Git need not read it again
     before.save("one");
     assert.match(before.old("cat-file", "blob", "HEAD:run.bin"), /^version https:\/\/git-lfs/);
     fs.rmSync(l.ran);
     const h = new History(before.hub),
       first = h.versions()[0].id;
     assert.equal(h.save(), null, "nothing new: no version");
+    // read again, it is recorded as it is on disk (no filter): once
+    fs.utimesSync(big, new Date(), new Date());
+    assert.ok(h.save());
+    assert.equal(h.save(), null);
     write(big, "the second run, longer\n");
     assert.ok(h.save());
     h.restore(first, "run.bin");
