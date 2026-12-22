@@ -154,6 +154,8 @@ export function useHubFlow(o: HubFlowOf) {
         .catch(fail);
     });
   const closeHub = () => guard("the hub", () => change(api.enter({})).catch(fail));
+  /** The Launcher is about to take this window to another hub: what is typed is asked about first. */
+  const leaveHub = (go: () => void) => guard("the hub", go);
   const closeFile = () =>
     current &&
     guard(undefined, () => {
@@ -306,6 +308,7 @@ export function useHubFlow(o: HubFlowOf) {
     copyExample,
     copyTo,
     exampleOfferAdapter,
+    leaveHub,
     newHub,
     offerExample,
     onRecent,
@@ -316,6 +319,5 @@ export function useHubFlow(o: HubFlowOf) {
     pickFolder,
     recentItems,
     saveAs,
-    switchHub,
   };
 }

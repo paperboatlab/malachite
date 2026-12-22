@@ -1634,12 +1634,13 @@ test("what isn't theirs to do is hidden or says why, at the cell too; copying wo
     const bar = a.locator("header.bar");
     assert.match((await bar.textContent())!, /lab/);
     assert.equal(await bar.locator(".ws-well").getAttribute("aria-label"), "Files");
-    // the hub's menu has its name only: a --share page has no sign-out, no other hub and nothing local
+    // the hub's window has its name only: a --share page has no sign-out, no other hub and nothing local
     await bar.getByRole("button", { name: "Hub: lab", exact: true }).click();
-    const hubMenu = a.getByRole("menu", { name: "Hub" });
-    assert.equal(await hubMenu.locator(".menu-head").textContent(), "lab");
-    assert.equal(await hubMenu.getByRole("menuitem").count(), 0);
+    const hubWindow = a.getByRole("dialog", { name: "Hub" });
+    assert.equal(await hubWindow.locator(".detail-name").textContent(), "lab");
+    assert.equal(await hubWindow.getByRole("button", { name: /Close hub|Sign out/ }).count(), 0);
     await a.keyboard.press("Escape");
+    await hubWindow.waitFor({ state: "detached" });
     assert.equal(await bar.getByRole("button", { name: /Runtimes/ }).count(), 0);
     // Ctrl K: nothing that is refused; a command that can't run says why
     await a.keyboard.press(`${MOD}+k`);
@@ -2037,7 +2038,7 @@ test("a new code signs everybody out: what is typed stays, and is saved once sig
   }
 });
 
-test("a hub shared by Paperboat: the icon's menu has its name and Sign out, the name shows the files", {
+test("a hub shared by Paperboat: the icon's window has its name and Sign out, the name shows the files", {
   skip: here,
   timeout: 60_000,
 }, async () => {
@@ -2090,16 +2091,12 @@ test("a hub shared by Paperboat: the icon's menu has its name and Sign out, the 
     assert.equal(await page.getByRole("menu").count(), 0, "the name opens no menu");
 
     await bar.getByRole("button", { name: "Hub: lab · sign out" }).click();
-    const menu = page.getByRole("menu", { name: "Hub" });
-    assert.equal(await menu.locator(".menu-head").textContent(), "lab");
-    // Reveal is the host's: it keeps its place, greyed with why
-    assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), [
-      "Reveal in file manageron the host",
-      "Sign out of shared hub",
-    ]);
-    assert.equal(await menu.getByRole("menuitem", { name: /^Reveal in file manager/ }).isDisabled(), true);
+    const hubWindow = page.getByRole("dialog", { name: "Hub" });
+    assert.equal(await hubWindow.locator(".detail-name").textContent(), "lab");
+    // nothing of the host's: no other hub, no Reveal, no Close hub
+    assert.equal(await hubWindow.getByRole("button", { name: /Close hub|Reveal|file explorer/ }).count(), 0);
     assert.deepEqual(errors, []);
-    await menu.getByRole("menuitem", { name: "Sign out of shared hub" }).click();
+    await hubWindow.getByRole("button", { name: "Sign out", exact: true }).click();
     await page.waitForURL("**/h/h_shared/auth/sign-out");
     assert.deepEqual(signOuts, ["POST"]);
   } finally {

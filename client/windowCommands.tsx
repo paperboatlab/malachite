@@ -9,6 +9,7 @@ import {
   exampleLine,
   EXAMPLES_TO_INSTALL,
   EXAMPLES_TO_INSTALL_LABEL,
+  hubsWindow,
   isEnabled,
   type MenuEntry,
   type SearchItem,
@@ -254,7 +255,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
         }
       },
       newNote: () => newNote(),
-      connect: () => setDlg("connect"),
+      connect: hubsWindow(ws?.root),
       openFile,
       openFolder,
       save: () => {

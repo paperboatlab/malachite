@@ -88,11 +88,6 @@
       "title": "About Malachite"
     },
     {
-      "id": "malachite.dialog.connect-hub",
-      "kind": "dialog",
-      "title": "Connect to a hub"
-    },
-    {
       "id": "malachite.dialog.new-hub",
       "kind": "dialog",
       "title": "New hub"
