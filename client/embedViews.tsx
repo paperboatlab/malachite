@@ -11,11 +11,12 @@ import { CsvEmbed, ModelicaEmbed, NoteEmbed } from "./EmbedCards.tsx";
 import { extOf, mediaOf, type RegistryApp } from "./files.tsx";
 import { FlowCard } from "./FlowCard.tsx";
 import { toast } from "./help.ts";
-import { MediaEmbed } from "./Media.tsx";
+import { MediaEmbed, WebPicture } from "./Media.tsx";
 import { RunCard, type CardActs, type CodeLook } from "./Note.tsx";
 import { isDiagram, toSvg } from "../shared/diagram.ts";
 import { twinOf } from "../shared/reader/pairs.ts";
 import { isWebAddress, webWords } from "../shared/wikilink.ts";
+import { isWebPicture } from "../shared/reader/embeds.ts";
 
 /** a/b/../c → a/c */
 const normalise = (p: string) =>
@@ -140,6 +141,7 @@ export function embedViews(env: EmbedEnv) {
     run: (c: Cell) => void,
   ): ReactNode => {
     if (!note) return null;
+    if (e.wiki && isWebPicture(e.target)) return <WebPicture address={e.target.trim()} alt={e.alt} caption={e.alt} />;
     if (e.wiki && isWebAddress(e.target))
       return (
         <a className="wl" href={e.target} target="_blank" rel="noreferrer" title={e.target}>

@@ -47,6 +47,7 @@ import { notePresence } from "./peers.ts";
 import { roles } from "./roles.ts";
 import type { DocStates, EditorPalette } from "@paperboatlab/ui/editor";
 import { calloutKind } from "../../shared/reader/callouts.ts";
+import { isWebPicture } from "../../shared/reader/embeds.ts";
 import { isWebAddress, wikiLink } from "../../shared/wikilink.ts";
 import { icon } from "../../shared/reader/render.ts";
 import {
@@ -742,10 +743,11 @@ function litView(
   if (kind === "wiki") {
     const m = wikiLink("", { empty: true, start: true, end: true }).exec(src),
       web = !!m && isWebAddress(m[2]);
-    // a picture, a video or a sound embedded mid-sentence: drawn in its line (a note or a file embedded so: its link)
-    if (m?.[1] && embeds && !web && mediaOf(m[2].trim()))
+    // a picture, a video or a sound embedded mid-sentence: drawn in its line (a note or a file embedded so: its link);
+    // from the web, a picture
+    if (m?.[1] && embeds && (web ? isWebPicture(m[2]) : mediaOf(m[2].trim())))
       return inlineMedia(embeds, { wiki: true, target: m[2].trim(), alt: (m[4] ?? "").trim() }, acts, view.editable);
-    // a web address embedded in a line is a web link there, followed by a click as any
+    // any other web address embedded in a line is a web link there, followed by a click as any
     el.className = m?.[1] && !web ? "pm-embed-link" : "cm-lp-link cm-lp-wiki";
     el.textContent = litWords(src, kind);
     if (!m || !act) return { dom: el };

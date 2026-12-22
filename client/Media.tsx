@@ -6,11 +6,55 @@
 import { Dialog, Key } from "@paperboatlab/ui";
 import { ImageEditor, MediaPlayer } from "@paperboatlab/ui/media";
 import { baseName } from "@paperboatlab/ui/workspace";
-import { useRef, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "./api.ts";
 import { EDITABLE, FileGlyph, mediaOf, extOf } from "./files.tsx";
+import { NOT_LOADED } from "../shared/reader/embeds.ts";
 import { sideOf } from "../shared/reader/pairs.ts";
+
+/** A picture from the web (`![[https://…png]]`), drawn as a hub picture is: loaded by this browser with no referrer,
+ *  and nothing of it written to the note. One that can't load, a card with its address. */
+export function WebPicture({ address, alt, caption }: { address: string; alt: string; caption?: string }) {
+  const [failed, setFailed] = useState("");
+  const fig = useRef<HTMLElement>(null);
+  if (failed === address)
+    return (
+      <span className="embed-card web-failed">
+        {alt && <b>{alt}</b>}
+        <a href={address} target="_blank" rel="noreferrer">
+          {address}
+        </a>
+        <small>{NOT_LOADED}</small>
+      </span>
+    );
+  return (
+    <figure ref={fig} className="media img">
+      <img
+        referrerPolicy="no-referrer"
+        src={address}
+        alt={alt || address}
+        loading="lazy"
+        onError={() => setFailed(address)}
+      />
+      <span className="mkeys" data-keep>
+        <FullScreen of={fig} />
+      </span>
+      {caption && <figcaption>{caption}</figcaption>}
+    </figure>
+  );
+}
+
+const FullScreen = ({ of }: { of: RefObject<HTMLElement | null> }) => (
+  <Key
+    size="sm"
+    kind="quiet"
+    round
+    icon="media-fullscreen"
+    label="Full screen"
+    onClick={() => of.current?.requestFullscreen().catch(() => {})}
+  />
+);
 
 /** `readOnly`: no Edit (an example where it is). `twin`: the other picture of the pair `path` is one of, and its
  *  version. */
@@ -91,14 +135,7 @@ export function MediaEmbed({
             }
           />
         )}
-        <Key
-          size="sm"
-          kind="quiet"
-          round
-          icon="media-fullscreen"
-          label="Full screen"
-          onClick={() => fig.current?.requestFullscreen().catch(() => {})}
-        />
+        <FullScreen of={fig} />
       </span>
       {alt && <figcaption>{alt}</figcaption>}
       {editing &&

@@ -179,6 +179,7 @@ function pageHtml(o: {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="malachite-reader" content="${root}">
+<meta name="referrer" content="same-origin">
 <title>${esc(o.title)} · ${esc(o.name)}</title>
 ${o.icon ? `<link rel="icon" href="${esc(root + o.icon)}">\n` : ""}<link rel="stylesheet" href="${root}reader.css">
 <style>${STATIC_CSS}${docCss(o.margin)}</style>
