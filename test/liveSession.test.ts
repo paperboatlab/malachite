@@ -1847,6 +1847,56 @@ test("a restart that still has the full word prefix replays its offline ending o
   assert.equal(world.rescued.length, 0);
 });
 
+// Reading a note from its file gives a paragraph no closing spaces. The word typed after one stays a word of its own.
+for (const { when, sent, lands, versions } of [
+  { when: "the file has the space", sent: "saved", lands: " ada46; ada47; ada48;", versions: [] },
+  {
+    when: "the file never got what was taken",
+    sent: "unwritten",
+    lands: " ada47; ada48;",
+    versions: [" ada46; ada47; ada48;"],
+  },
+  {
+    when: "no server took the space",
+    sent: "lost",
+    lands: " ada46; ada47; ada48;",
+    versions: [" ada46; "],
+  },
+])
+  test(`a word typed after a space stays apart when the server starts again and ${when}`, async (t) => {
+    const world = new World({ writeMs: 60_000 }),
+      a = world.open("Ada", "win-ada-0001");
+    t.after(() => world.stop());
+    const type = (keys: string) => {
+      for (const key of keys) a.session.apply(a.session.state.tr.insertText(key));
+    };
+    await world.tick();
+    a.type(" ada46;", "gamma");
+    await world.tick();
+    if (sent !== "unwritten") await a.session.save();
+    a.unreachable = sent === "lost";
+    type(" ");
+    await world.tick();
+    if (sent === "saved") await a.session.save();
+    a.offline();
+    type("ada47; ada48;");
+    world.stop();
+    world.live = world.make({ writeMs: 60_000 });
+    // an edit elsewhere in the note, else the batch no server took would simply be sent again
+    world.outside(world.file.replace("alpha", "alpha peer"));
+    world.live.open(a.stream as unknown as http.ServerResponse, a.id, a.who);
+    a.back();
+    await world.tick();
+    await a.session.save();
+    await world.tick();
+    const note = (words: string) => NOTE.replace("alpha", "alpha peer").replace("gamma", "gamma" + words);
+    assert.deepEqual([world.file, a.text, a.head], [note(lands), note(lands), "saved"]);
+    assert.deepEqual(
+      world.rescued.map((r) => r.text),
+      versions.map((words) => NOTE.replace("gamma", "gamma" + words)),
+    );
+  });
+
 test("when a request never reached the old server, a changed file leaves the uncertain prefix in Versions", async (t) => {
   const world = new World({ writeMs: 60_000 }),
     a = world.open("Ada", "win-ada-0001");
