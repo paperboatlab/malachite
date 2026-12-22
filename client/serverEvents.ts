@@ -80,8 +80,7 @@ export function useServerEvents(o: ServerEventsOf) {
               { changed: e.changed as string[], items: upd, tree: !!e.tree },
               { current: c, typing: draft.current?.path, saved: saved.current, note: noteRef.current },
             );
-          // the note's links too: after a file changed, and after a refresh, which names none
-          if (c && extOf(c) === "md" && (!upd || (e.changed as string[]).length)) loadLinks(c);
+          if (c && extOf(c) === "md" && (e.changed as string[]).length) loadLinks(c);
           if (c && after) load(c, after === "again");
         } else if (e.type === "cell") {
           const r = e.run as Run;
