@@ -6,9 +6,11 @@ import "../app.css";
 import "../plainHttp.ts"; // before the kit asks for a clipboard
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { watchWebPictures } from "../webPictures.ts";
 import { ReaderApp } from "./ReaderApp.tsx";
 
 document.documentElement.dataset.app = "malachite";
+watchWebPictures(document);
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ReaderApp />

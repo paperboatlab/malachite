@@ -6,6 +6,7 @@
 // rule 10). The page's own cards (EmbedCards.tsx, FlowCard.tsx, Note.tsx) draw the same with their keys.
 import { ICONS, type IconName } from "@paperboatlab/ui";
 import { fileIconFor, mediaOf } from "@paperboatlab/ui/files";
+import { isWebAddress } from "../wikilink.ts";
 import { expandKey } from "@paperboatlab/ui/reader";
 import { flowPreviewSvg } from "@paperboatlab/ui/flowpreview";
 import { graphProblem, parseFlow, parsePss, type FlowFile, type FlowFileGraph } from "@paperboatlab/ui/flowfile";
@@ -90,6 +91,28 @@ export const fileLink = (hub: ReaderHub, p: string, text: string, cls = "wl", he
 /** A link to a web address (`words` already HTML), opened outside the hub. */
 export const webLink = (address: string, words: string) =>
   `<a href="${esc(address)}" target="_blank" rel="noreferrer">${words}</a>`;
+
+/** A web address that names a picture (its path ends as a picture's name does): what `![[…]]` draws from the web. */
+export const isWebPicture = (address: string) => {
+  if (!isWebAddress(address)) return false;
+  try {
+    return mediaOf(new URL(address.trim()).pathname) === "image";
+  } catch {
+    return false;
+  }
+};
+/** What a web picture's card says when it can't be loaded (offline, not there, or the page's content policy). */
+export const NOT_LOADED = "The picture could not be loaded";
+/** A picture from the web, drawn as a hub picture is. The reader's own browser loads it, with no referrer: a private
+ *  or shared hub's address stays its own. `linked`: in a link to its address, which a page with no script keeps round
+ *  it (client/webPictures.ts takes it off once loaded); not inside a link, which holds no other. */
+export function webPicture(address: string, alt: string, cls: string, linked = true) {
+  const label = alt && alt !== address ? ` data-label="${esc(alt)}"` : "";
+  const img =
+    `<img${cls ? ` class="${cls}"` : ""} data-web="${NOT_LOADED}"${label} referrerpolicy="no-referrer"` +
+    ` src="${esc(address)}" alt="${esc(alt || address)}">`;
+  return linked ? `<a class="web-embed" href="${esc(address)}" target="_blank" rel="noreferrer">${img}</a>` : img;
+}
 
 /** The card an embed sits in, as the page's Frame: the file, a crumb, what it is, the body. */
 function frame(

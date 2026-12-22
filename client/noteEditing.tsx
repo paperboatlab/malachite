@@ -1,4 +1,4 @@
-// The open note's editing: its keys (Ctrl S, Ctrl Enter, Ctrl Shift Enter), Edit source's tables and drops, Blocks' pickers, links and embeds, its properties, and the note's menu (Insert cell, table, diagram; Insert web link).
+// The open note's editing: its keys (Ctrl S, Ctrl Enter, Ctrl Shift Enter), Edit source's tables and drops, Blocks' pickers, links and embeds, its properties, and the note's menu (Insert cell, table, diagram; Insert web link and embed).
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import type { MenuEntry, useToasts } from "@paperboatlab/ui";
 import { paletteOf } from "@paperboatlab/ui/editor";
@@ -11,6 +11,7 @@ import { backupPath } from "../shared/diagram.ts";
 import { patch, split } from "../shared/frontmatter.ts";
 import type { MessageId, Values } from "../shared/messages.ts";
 import { isWebAddress, linkAddress } from "../shared/wikilink.ts";
+import { isWebPicture } from "../shared/reader/embeds.ts";
 import { api, type Cell, type Item, type Lang, type NoteData, type Props, type Run } from "./api.ts";
 import { blockLinks } from "./blockLinks.ts";
 import type { Mode } from "./commands.ts";
@@ -382,8 +383,9 @@ export function useNoteEditing(o: NoteEditingOf) {
     insertTable(v, want < front ? v.state.doc.length : want, rows, cols); // never inside the (hidden) front matter
   };
   const { setAsk } = useDialogs();
-  /** `[[address]]` in the source, at the caret, what is selected its words; never inside the front matter. */
-  const sourceWebLink = (address: string) => {
+  /** `[[address]]`, or `![[address]]`, in the source at the caret, what is selected its words; never inside the front
+   *  matter. */
+  const sourceWebLink = (address: string, embed: boolean) => {
     const v = liveView.current;
     if (!v || ro || note?.sealed) return;
     const text = v.state.doc.toString(),
@@ -394,27 +396,31 @@ export function useNoteEditing(o: NoteEditingOf) {
       words = /[\]\n]/.test(picked) ? "" : picked;
     if (picked && !words) from = to;
     const bar = /^\s*\|/.test(v.state.doc.lineAt(from).text) ? "\\|" : "|", // in a table's row the bar is escaped
-      insert = `[[${address}${words ? `${bar}${words}` : ""}]]`;
+      insert = `${embed ? "!" : ""}[[${address}${words ? `${bar}${words}` : ""}]]`;
     v.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length } });
     v.focus();
   };
-  /** Insert web link… (Ctrl K, the Note menu): asks for the address, then the link where the caret is (in the source,
-   *  where the menu was opened). */
-  const askWebLink = (at?: number | null) => {
+  /** Insert web link…, Insert web embed… (Ctrl K, the Note menu): asks for the address, then puts the link or the embed
+   *  where the caret is (in the source, where the menu was opened). */
+  const askWebLink = (embed: boolean, at?: number | null) => {
     if (mode !== "blocks" && at != null) liveView.current?.dispatch({ selection: { anchor: at } });
     const ask = (value: string): void =>
       setAsk({
-        title: "Insert web link",
+        title: embed ? "Insert web embed" : "Insert web link",
         label: "Address",
         placeholder: "https://…",
         value,
         ok: "Insert",
-        note: (v) => (!v || isWebAddress(v) ? "" : "An address starts with http:// or https://"),
+        note: (v) => {
+          if (!v) return "";
+          if (!isWebAddress(v)) return "An address starts with http:// or https://";
+          return embed && !isWebPicture(v) ? "Not a picture's address: it shows as a link" : "";
+        },
         run: (v) => {
           const address = linkAddress(v);
           if (!address) return ask(v);
-          if (mode === "blocks") blocksApi.current?.web(address);
-          else sourceWebLink(address);
+          if (mode === "blocks") blocksApi.current?.web(address, embed);
+          else sourceWebLink(address, embed);
         },
       });
     ask("");
@@ -458,7 +464,15 @@ export function useNoteEditing(o: NoteEditingOf) {
       icon: "link-external",
       disabled: !!note?.sealed || ro,
       why: locked ?? "It is sealed",
-      run: () => askWebLink(at),
+      run: () => askWebLink(false, at),
+    },
+    {
+      id: "webembed",
+      label: "Insert web embed…",
+      icon: "file-media",
+      disabled: !!note?.sealed || ro,
+      why: locked ?? "It is sealed",
+      run: () => askWebLink(true, at),
     },
   ];
   return {

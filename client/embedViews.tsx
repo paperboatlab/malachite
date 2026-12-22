@@ -11,11 +11,12 @@ import { CsvEmbed, ModelicaEmbed, NoteEmbed } from "./EmbedCards.tsx";
 import { extOf, mediaOf, type RegistryApp } from "./files.tsx";
 import { FlowCard } from "./FlowCard.tsx";
 import { toast } from "./help.ts";
-import { MediaEmbed } from "./Media.tsx";
+import { MediaEmbed, WebPicture } from "./Media.tsx";
 import { RunCard, type CardActs, type CodeLook } from "./Note.tsx";
 import { isDiagram, toSvg } from "../shared/diagram.ts";
 import { twinOf } from "../shared/reader/pairs.ts";
 import { isWebAddress, webWords } from "../shared/wikilink.ts";
+import { isWebPicture } from "../shared/reader/embeds.ts";
 
 /** a/b/../c → a/c */
 const normalise = (p: string) =>
@@ -140,7 +141,26 @@ export function embedViews(env: EmbedEnv) {
     run: (c: Cell) => void,
   ): ReactNode => {
     if (!note) return null;
-    if (e.wiki && isWebAddress(e.target))
+    // in Blocks, a picture's caption (its alt text) is a field right under it
+    const field = !!e.set && !e.wiki && !e.inline && !fixed;
+    const captioned = (media: ReactNode) => (
+      <div className="pm-media">
+        {media}
+        <input
+          className="pm-caption"
+          placeholder="Write a caption…"
+          aria-label="Caption"
+          value={e.alt}
+          onChange={(ev) => e.set!({ alt: ev.target.value })}
+        />
+      </div>
+    );
+    // from the web: `![alt](…)` is a picture; `![[…]]` one where its address names a picture, else a link
+    if (isWebAddress(e.target) && (!e.wiki || isWebPicture(e.target))) {
+      const picture = <WebPicture address={e.target.trim()} alt={e.alt} caption={field ? undefined : e.alt} />;
+      return field ? captioned(picture) : picture;
+    }
+    if (isWebAddress(e.target))
       return (
         <a className="wl" href={e.target} target="_blank" rel="noreferrer" title={e.target}>
           {webWords(e.target, e.alt)}
@@ -227,18 +247,8 @@ export function embedViews(env: EmbedEnv) {
           )
         }
       />
-    ) : // in Blocks, a picture, a video or a sound has its caption (the alt text) as a field right under it
-    e.set && !e.wiki && !e.inline && p && mediaOf(p) && !fixed ? (
-      <div className="pm-media">
-        {mediaFor(p, "", true)}
-        <input
-          className="pm-caption"
-          placeholder="Write a caption…"
-          aria-label="Caption"
-          value={e.alt}
-          onChange={(ev) => e.set!({ alt: ev.target.value })}
-        />
-      </div>
+    ) : field && p && mediaOf(p) ? (
+      captioned(mediaFor(p, "", true))
     ) : (
       mediaFor(p, e.alt || (p ? "" : e.target), true)
     );

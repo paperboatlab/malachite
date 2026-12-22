@@ -371,6 +371,10 @@ figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) .pair-light { display: none; } }
 @media not all and (prefers-color-scheme: dark) { :root:not([data-theme]) .pair-dark { display: none; } }
 .embed-card.miss { border-style: dashed; cursor: default; }
+/* a picture from the web: one that can't load is a card with its address (webPictures.ts, Media.tsx WebPicture) */
+a.web-embed { text-decoration: none; }
+.embed-card.web-failed { border-style: dashed; cursor: default; }
+.embed-card.web-failed a, .embed-card.web-failed span { font: 500 var(--size-xs) var(--font-mono); overflow-wrap: anywhere; }
 .embed-card.pick { border-style: dashed; cursor: pointer; margin: 0; } .embed-card.pick b { font: 500 var(--size-sm) var(--font-sans); }
 .fileview .media { margin: 0; }
 .vers { padding: 0 var(--panel-pad) 12px; display: flex; flex-direction: column; }

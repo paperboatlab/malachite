@@ -376,6 +376,15 @@
       "when": "a note is open"
     },
     {
+      "id": "note.webembed",
+      "label": "Insert web embed…",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a note is open"
+    },
+    {
       "id": "note.createmissing",
       "label": "Create all missing",
       "menu": [
