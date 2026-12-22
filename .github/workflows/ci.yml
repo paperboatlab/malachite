@@ -11,23 +11,47 @@ concurrency:
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
-  check:
+  # npm test in two halves that run side by side (Node splits the test files); the second also checks format, lint and
+  # types and that docs/export is current. The required `check` below passes only when both did
+  test:
+    name: test (${{ matrix.shard }}/2)
+    strategy:
+      fail-fast: false  # every file runs, whatever the other half found
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: scripts/lint-workflows.sh  # a workflow GitHub can't parse never runs, and says so nowhere
+      - if: matrix.shard == 2
+        run: scripts/lint-workflows.sh  # a workflow GitHub can't parse never runs, and says so nowhere
       # a real hub layout for test/important.test.ts (and example.test.ts): pinned, so a new example never breaks CI
       - uses: actions/checkout@v4
         with: { repository: paperboatlab/paperboat-examples, ref: fed9390b23ce7c67c2ce3e38f90f380f4590f00c, path: .examples }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run check   # format, lint (errors only) and typecheck: what `npm run check` says locally
-      - run: npm run docs:export -- --check   # docs/export/ is what the code makes now (paperboat-ui docs/export.md)
+      - if: matrix.shard == 2
+        run: npm run check   # format, lint (errors only) and typecheck: what `npm run check` says locally
+      - if: matrix.shard == 2
+        run: npm run docs:export -- --check   # docs/export/ is what the code makes now (paperboat-ui docs/export.md)
       - run: npm run build   # before the tests: keys.test.ts drives the built page in Chrome
       - run: npm test
-        env: { PAPERBOAT_EXAMPLES_DIR: "${{ github.workspace }}/.examples" }
+        env: { PAPERBOAT_EXAMPLES_DIR: "${{ github.workspace }}/.examples", TEST_SHARD: "${{ matrix.shard }}/2" }
+
+  # the required check under its name: passes only when both halves did; a failed, cancelled or skipped one fails it
+  check:
+    needs: test
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every piece passed
+        env:
+          TEST: ${{ needs.test.result }}
+        run: |
+          echo "tests: $TEST"
+          [ "$TEST" = success ]
 
   # Malachite's own docs hub (docs/), exported as the site at this pull request's own build (a release from before the
   # hub's settings moved to .paperboat/ would not read the hub's reader.toml: its title and icon would go and the check
