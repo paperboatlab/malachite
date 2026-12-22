@@ -27,7 +27,7 @@ import type { Mode } from "./commands.ts";
 import { newFilePath, newFileTypes } from "./create.ts";
 import { type FileActions, fileMenu } from "./fileMenu.ts";
 import type { RegistryApp } from "./files.tsx";
-import type { Link } from "./Graph.tsx";
+import { backlinksOf, type Link } from "./graphLinks.ts";
 import { HELP, toast } from "./help.ts";
 import { useDialogs, useLayout, useTabs } from "./state/context.tsx";
 import { templateAskNote, type TemplateRow } from "./templateWords.ts";
@@ -474,7 +474,7 @@ export function useFileActions(o: FileActionsOf) {
       glance(p);
       setHideR(false);
     },
-    backlinkCount: (p) => allLinks.filter((l) => l.to === p).length,
+    backlinkCount: (p) => backlinksOf(allLinks, p),
     sealed: (p) => !!items.find((i) => i.path === p)?.props.sealed,
     makePackage: (p) => setMaking({ paths: [p] }),
     // Open in <app>: the installed app the manifests say opens it (the kit's; an example's file too, as that example)
