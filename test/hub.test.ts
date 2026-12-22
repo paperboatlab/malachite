@@ -186,6 +186,29 @@ test("the index resolves links and finds backlinks with their context", () => {
   assert.equal(ix.items.get("tank/level-loop.pst")?.type, "pst");
 });
 
+test("a hidden file is in no backlink count, row or graph line, also once a note moves into a hidden folder", () => {
+  const v = new Hub(tmp());
+  const w = (p: string, t: string) => {
+    fs.mkdirSync(path.dirname(path.join(v.root, p)), { recursive: true });
+    fs.writeFileSync(path.join(v.root, p), t);
+  };
+  w("target.md", "# Target\n");
+  w("source.md", "# Source\n\n[[target]] [[target]] [[.private]] [p](.private.md)\n");
+  w(".private.md", "# Private\n\n[[target]] [[source]]\n");
+  w(".drafts/draft.md", "# Draft\n\n[[target]] [[target]]\n");
+  const ix = new Index(v);
+  const lines = () => hubLinks(ix.list(), (l) => ix.resolve(l));
+  ix.build();
+  ix.apply([".private.md", ".drafts/draft.md"]); // as the watcher may name them
+  assert.deepEqual(ix.backlinkCounts("target.md"), [{ path: "source.md", count: 2 }]);
+  assert.deepEqual(ix.backlinkCounts("source.md"), []);
+  assert.deepEqual(lines(), [{ from: "source.md", to: "target.md", count: 2 }]);
+  fs.renameSync(path.join(v.root, "source.md"), path.join(v.root, ".drafts", "source.md"));
+  ix.apply(["source.md", ".drafts/source.md"]);
+  assert.deepEqual(ix.backlinkCounts("target.md"), []);
+  assert.deepEqual(lines(), []);
+});
+
 test("backlinks count parsed occurrences, sort by count then title and update from the changed note", () => {
   const v = new Hub(tmp());
   const w = (p: string, t: string) => {
@@ -197,7 +220,11 @@ test("backlinks count parsed occurrences, sort by count then title and update fr
     "notes/z.md",
     "# Most\n\n[[target|short]] ![[./target.md#section|embedded]] [same](./target.md#top) `[[target]]` <!-- [[target]] [x](target.md) -->\n```js\n[[target]] [x](target.md)\n```\n",
   );
-  w("notes/a.md", "# Zed\n\n[[target]]\n");
+  // web addresses that end like the note's name are web links: no count, however they are written
+  w(
+    "notes/a.md",
+    "# Zed\n\n[[target]] [[https://example.com/target]] ![[https://example.com/notes/target.md]] [t](https://example.com/target.md)\n",
+  );
   w("notes/b.md", "---\ntitle: Alpha\n---\n\n[one](target.md)\n");
   const ix = new Index(v);
   ix.build();

@@ -49,6 +49,7 @@ import {
   type LogEvent,
   NoAnswer,
   type NoteData,
+  patchItems,
   type Run,
   settingsIO,
   type Workspace,
@@ -396,10 +397,22 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   }, [pinned]);
   const strip = useMemo(() => orderTabs(tabs, pinned), [tabs, pinned]);
 
+  // The index is read whole and patched by file events, in one order: an answer to an older read is dropped, and what
+  // changed while a read was on its way goes on top of its answer.
+  const sinceRead = useRef<[Item[], string[]][] | null>(null);
   const reload = useCallback(() => {
     api.tree().then(setTree, fail);
-    api.index().then(setItems, fail);
+    const since: [Item[], string[]][] = (sinceRead.current = []);
+    api.index().then((all) => {
+      if (sinceRead.current !== since) return;
+      sinceRead.current = null;
+      setItems(since.reduce((its, [updated, gone]) => patchItems(its, updated, gone), all));
+    }, fail);
   }, [fail]);
+  const patchIndex = useCallback((updated: Item[], gone: string[]) => {
+    sinceRead.current?.push([updated, gone]);
+    setItems((its) => patchItems(its, updated, gone));
+  }, []);
   const loadRecent = useCallback(
     () =>
       api.recent().then(
@@ -506,10 +519,10 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     loadWs,
     noteRef,
     opener,
+    patchIndex,
     reload,
     saved,
     sessionNote,
-    setItems,
     setLog,
     setPeekVersion,
     setRunning,

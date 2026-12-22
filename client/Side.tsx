@@ -22,6 +22,7 @@ import { guest, NO_WHOLE_HUB } from "./guest.ts";
 import { FileGlyph } from "./files.tsx";
 import { HELP } from "./help.ts";
 import { groupBursts } from "./versionBursts.ts";
+import { count } from "./viewFiles.ts";
 
 /** A backlink's line, its wikilinks shown as their text, the ones naming this note highlighted. */
 function Context({ text, self }: { text: string; self: string }) {
@@ -82,7 +83,7 @@ export function LinksCard({
           <div>
             <FileGlyph path={b.path} />
             {b.title}
-            <small aria-label={`${b.count} links`}>{b.count}</small>
+            <small aria-label={count(b.count, "link")}>{b.count}</small>
           </div>
           {b.context && <Context text={b.context} self={self} />}
         </button>

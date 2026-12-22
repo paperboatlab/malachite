@@ -3,17 +3,7 @@ import type { useEngineNotices, useToasts } from "@paperboatlab/ui";
 import type { useOpening } from "@paperboatlab/ui/workspace";
 import { type Dispatch, type RefObject, type SetStateAction, useEffect } from "react";
 import type { MessageId } from "../shared/messages.ts";
-import {
-  api,
-  type Entry,
-  type Item,
-  type Lang,
-  listen,
-  type LogEvent,
-  type NoteData,
-  patchItems,
-  type Run,
-} from "./api.ts";
+import { api, type Entry, type Item, type Lang, listen, type LogEvent, type NoteData, type Run } from "./api.ts";
 import { extOf } from "./files.tsx";
 import { news, toast } from "./help.ts";
 import { openFileAfter, packagesNews, sessionNews } from "./hubEvents.ts";
@@ -31,10 +21,10 @@ export type ServerEventsOf = {
   loadWs: () => Promise<number | void>;
   noteRef: RefObject<NoteData | null>;
   opener: ReturnType<typeof useOpening>;
+  patchIndex: (updated: Item[], gone: string[]) => void;
   reload: () => void;
   saved: RefObject<string>;
   sessionNote: RefObject<Partial<Record<Lang, number>>>;
-  setItems: Dispatch<SetStateAction<Item[]>>;
   setLog: Dispatch<SetStateAction<LogEvent[]>>;
   setPeekVersion: Dispatch<SetStateAction<number>>;
   setRunning: Dispatch<SetStateAction<Record<string, boolean>>>;
@@ -56,10 +46,10 @@ export function useServerEvents(o: ServerEventsOf) {
     loadWs,
     noteRef,
     opener,
+    patchIndex,
     reload,
     saved,
     sessionNote,
-    setItems,
     setLog,
     setPeekVersion,
     setRunning,
@@ -83,14 +73,15 @@ export function useServerEvents(o: ServerEventsOf) {
           if (!upd || !gone) reload();
           else {
             if (e.tree) api.tree().then(setTree, fail);
-            if (upd.length || gone.length) setItems((its) => patchItems(its, upd, gone));
+            if (upd.length || gone.length) patchIndex(upd, gone);
           }
           const c = currentRef.current,
             after = openFileAfter(
               { changed: e.changed as string[], items: upd, tree: !!e.tree },
               { current: c, typing: draft.current?.path, saved: saved.current, note: noteRef.current },
             );
-          if (c && extOf(c) === "md" && (e.changed as string[]).length) loadLinks(c);
+          // the note's links too: after a file changed, and after a refresh, which names none
+          if (c && extOf(c) === "md" && (!upd || (e.changed as string[]).length)) loadLinks(c);
           if (c && after) load(c, after === "again");
         } else if (e.type === "cell") {
           const r = e.run as Run;

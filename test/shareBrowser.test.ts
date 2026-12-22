@@ -78,7 +78,7 @@ test("an authenticated editor's repeated links update the shared backlinks, with
   try {
     fs.writeFileSync(path.join(t.hub, "target.md"), "# Target\n");
     fs.writeFileSync(path.join(t.hub, "source.md"), "# Source\n\n[[target]]\n");
-    fs.writeFileSync(path.join(t.hub, ".private.md"), "# Private\n");
+    fs.writeFileSync(path.join(t.hub, ".private.md"), "# Private\n\n[[target]] [[target]] [[source]]\n");
     const owner = await (await t.browser.newContext()).newPage();
     await owner.goto(`${t.url}?open=target.md&mode=blocks`);
     await owner.locator(".bl small").waitFor();
@@ -163,6 +163,12 @@ test("an authenticated editor's repeated links update the shared backlinks, with
       { status: 403, listed: false },
       "the restricted path stays hidden from the index and links",
     );
+    // what links from the hidden file is in no row and no line: a's embed and source's two links are the two lines
+    assert.equal(await ada.locator(".bl").count(), 1);
+    await ada.getByRole("button", { name: "Graph", exact: true }).first().click();
+    const graph = ada.getByRole("img", { name: /^Hub graph:/ });
+    await graph.waitFor();
+    assert.equal(await graph.getAttribute("aria-label"), "Hub graph: 5 notes, 2 links");
     await Promise.all([owner.close(), ada.close(), grace.close()]);
     assert.deepEqual(t.errors, []);
     assert.ok(t.refused.includes("403 /api/links"), "the hidden path request is refused");
