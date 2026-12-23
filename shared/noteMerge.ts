@@ -10,27 +10,119 @@ import { learn, parse, serialize } from "./noteDocument.ts";
 const TOKENS = /\r\n|[\r\n]|[^\S\r\n]+|[\p{L}\p{M}\p{N}_]+|./gu;
 const tokens = (text: string): string[] => text.match(TOKENS) ?? [];
 
-/** How far `text` is from the text of `was`, in tokens taken out and put in. */
-export const apart = (was: string, text: string) =>
-  diff(tokens(was), tokens(text)).reduce((n, h) => n + h.to - h.from + h.with.length, 0);
+/** The most that may differ between two texts, in characters of the lines only one of them has, for them to be
+ *  compared word by word: more takes the server too long. */
+const MUCH = 8000;
+/** How long the server looks for the text a program read: the older ones it hasn't reached by then are left. */
+const SEARCH_MS = 40;
+/** A text as its lines, each with its end. */
+function lined(text: string) {
+  const out: string[] = [];
+  let from = 0;
+  for (let end = text.indexOf("\n") + 1; end; end = text.indexOf("\n", from) + 1)
+    out.push(text.slice(from, (from = end)));
+  out.push(text.slice(from));
+  return out;
+}
 
-/** Whether half or more of the words `latest` put into `was` are still in `text`. */
-export function keeps(text: string, was: string, latest: string) {
-  const now = tokens(latest),
-    gone = diff(now, tokens(text));
-  let grown = 0,
-    put = 0,
-    left = 0;
-  for (const h of diff(tokens(was), now)) {
-    const at = h.from + grown;
-    grown += h.with.length - (h.to - h.from);
-    h.with.forEach((word, i) => {
-      if (!word.trim()) return;
-      put++;
-      if (!gone.some((g) => at + i >= g.from && at + i < g.to)) left++;
+function muchApart(a: string[], b: string[]) {
+  const inA = new Set(a),
+    inB = new Set(b);
+  let n = 0;
+  for (const line of a) if (!inB.has(line)) n += line.length;
+  for (const line of b) if (!inA.has(line)) n += line.length;
+  return n > MUCH;
+}
+
+/** What makes the tokens of the lines `a` into those of `b`, compared line by line first, and where `a` has a token
+ *  that `b` hadn't in the changed lines, wherever in them it stood. `at`: the token each line of `a` begins at. None
+ *  when the lines that differ are more than MUCH. */
+function changes(a: string[], at: number[], b: string[]) {
+  const lines = diff(a, b);
+  let n = 0;
+  for (const h of lines) {
+    for (let i = h.from; i < h.to; i++) n += a[i].length;
+    for (const line of h.with) n += line.length;
+  }
+  if (n > MUCH) return;
+  const hunks: Hunk<string>[] = [],
+    added: number[] = [];
+  for (const h of lines) {
+    const here = a.slice(h.from, h.to).flatMap(tokens),
+      there = h.with.flatMap(tokens),
+      from = at[h.from];
+    for (const t of diff(here, there)) hunks.push({ from: from + t.from, to: from + t.to, with: t.with });
+    const had = new Map<string, number>();
+    for (const word of there) had.set(word, (had.get(word) ?? 0) + 1);
+    here.forEach((word, i) => {
+      const left = had.get(word);
+      if (left) had.set(word, left - 1);
+      else added.push(from + i);
     });
   }
-  return left > 0 && left * 2 >= put;
+  return { hunks, added };
+}
+
+const filled = (words: string[]) => words.filter((w) => w.trim()).length;
+
+/** The text among `past` (oldest first) that a program read before it wrote `text`, when that isn't `latest`, what the
+ *  file held just before: of those whose words put in since are mostly not in `text`, the nearest to it. Words that
+ *  went along with older ones, more taken out than put in their place, were removed, not missed by an old copy. None
+ *  when `text` is one of them, put back as it was, and none when much differs. The newest are looked at first. */
+export function readBefore(text: string, past: string[], latest: string): string | undefined {
+  if (past.includes(text)) return;
+  const until = performance.now() + SEARCH_MS,
+    now = lined(latest),
+    there = lined(text);
+  if (muchApart(now, there)) return;
+  const words = tokens(latest),
+    at = [0];
+  words.forEach((word, i) => word.endsWith("\n") && at.push(i + 1));
+  at.push(words.length);
+  // compared with the program's text once; each older one's distance from it follows from that
+  const theirs = changes(now, at, there);
+  if (!theirs) return;
+  const lost = new Uint8Array(words.length),
+    put = theirs.hunks.map((h) => filled(h.with));
+  for (const h of theirs.hunks) lost.fill(1, h.from, h.to);
+  let base: string | undefined,
+    least = Infinity;
+  for (let i = past.length - 1; i >= 0 && performance.now() < until; i--) {
+    const since = changes(now, at, lined(past[i]));
+    if (!since) break; // the ones before it differ more still
+    const newer = new Uint8Array(words.length),
+      removed = new Uint8Array(words.length);
+    for (const k of since.added) newer[k] = 1;
+    theirs.hunks.forEach((h, j) => {
+      let older = 0;
+      for (let k = h.from; k < h.to; k++) if (!newer[k] && words[k].trim()) older++;
+      if (older > put[j]) removed.fill(1, h.from, h.to);
+    });
+    let typed = 0,
+      missed = 0,
+      apart = 0;
+    for (const k of since.added) {
+      if (!words[k].trim()) continue;
+      typed++;
+      if (lost[k] && !removed[k]) missed++;
+    }
+    for (const h of since.hunks) {
+      // [h.from, h.to) of `latest` was put in since that text, and h.with taken out
+      apart += h.with.length - (h.to - h.from);
+      for (let k = h.from; k < h.to; k++) if (!lost[k]) apart += 2;
+      if (!h.with.length) continue;
+      const back = theirs.hunks.filter((t) => t.from <= h.to && t.to >= h.from).flatMap((t) => t.with);
+      for (const word of h.with) {
+        const j = back.indexOf(word);
+        if (j >= 0) {
+          back.splice(j, 1);
+          apart -= 2;
+        }
+      }
+    }
+    if (missed * 2 > typed && apart < least) [base, least] = [past[i], apart];
+  }
+  return base;
 }
 
 /** `typed` and `written`, both made from `base`, as one text: what either put in is in it, and what either took out of
@@ -50,7 +142,11 @@ export function mergeText(base: string, typed: string, written: string): string 
   let out = "",
     at = 0;
   for (const h of hunks) {
-    out += was.slice(at, h.from).join("") + h.with.join("");
+    let put = h.with.join("");
+    // words put into a line the other side took out stay a line of their own
+    if (h.from === h.to && h.from < at && !/[\r\n]$/.test(put))
+      put += /[\r\n]*$/.exec(was.slice(h.from, at).join(""))![0];
+    out += was.slice(at, h.from).join("") + put;
     at = Math.max(at, h.to);
   }
   return out + was.slice(at).join("");
@@ -60,8 +156,15 @@ export function mergeText(base: string, typed: string, written: string): string 
 const unwritten = (n: Node) =>
   (n.type.name === "paragraph" && !n.content.size) || (n.type.name === "embed" && !!n.attrs.draft);
 /** A node as what it says, whatever the lines around it (`gap`, `eol`: each block's own blank lines). */
-const said = (n: Node) =>
-  JSON.stringify(n.toJSON(), (k, v) => (k === "gap" || k === "eol" || k === "orig" ? undefined : v));
+const sayings = new WeakMap<Node, string>(); // a node never changes, and a long note compares each many times
+function said(n: Node) {
+  let out = sayings.get(n);
+  if (out === undefined) {
+    out = JSON.stringify(n.toJSON(), (k, v) => (k === "gap" || k === "eol" || k === "orig" ? undefined : v));
+    sayings.set(n, out);
+  }
+  return out;
+}
 const same = (a: Node, b: Node) => said(a) === said(b);
 
 type Kid = { node: Node; pos: number };
