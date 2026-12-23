@@ -378,10 +378,16 @@ a.web-embed { text-decoration: none; }
 .embed-card.pick { border-style: dashed; cursor: pointer; margin: 0; } .embed-card.pick b { font: 500 var(--size-sm) var(--font-sans); }
 .fileview .media { margin: 0; }
 .vers { padding: 0 var(--panel-pad) 12px; display: flex; flex-direction: column; }
-.ver { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; min-height: 28px; font: var(--size-2xs) var(--font-mono); }
-.ver[aria-current] { margin: 0 -6px; padding: 0 6px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.ver { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; min-height: 28px; padding-block: 2px; font: var(--size-2xs) var(--font-mono); }
+.ver[aria-current] { margin-inline: -6px; padding-inline: 6px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .ver time { color: var(--text-muted); }
 .ver em { font-style: normal; color: var(--text-muted); }
+/* who a History or Versions row is by: their disc, then their name */
+.rowby { display: inline-flex; align-items: baseline; gap: 5px; max-width: 100%; } /* the name's baseline is the row's */
+.rowby em { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rowby > [aria-hidden] { display: flex; align-self: center; }
+.outside { display: inline-grid; place-items: center; width: var(--person-size-small); height: var(--person-size-small); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-well); color: var(--text-muted); vertical-align: -1.5px; } /* stands where a disc would */
+.outside .pb-icon { width: 11px; height: 11px; }
 .fcard-keys { grid-column: 3; grid-row: 1 / span 2; display: inline-flex; gap: 6px; }
 
 /* the Start page (the one file workflow): no hub, so no rail; the bay holds the kit's Start */
