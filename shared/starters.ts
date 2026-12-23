@@ -4,12 +4,16 @@ import { toSvg } from "./diagram.ts";
 
 /** The starters' kinds, by the end of a file's name: `.diagram.svg` before any other `.svg`, which isn't one. */
 export const STARTABLE = [".md", ".diagram.svg", ".jl", ".py", ".psf", ".mo", ".csv"] as const;
-export const startable = (p: string) => STARTABLE.find((e) => p.toLowerCase().endsWith(e) && p.length > e.length);
+const kind = (p: string) => STARTABLE.find((e) => p.toLowerCase().endsWith(e) && p.length > e.length);
+/** A name the tree never lists, so no link finds it: a dot file or folder, `node_modules`, a write in progress (`.tmp`). */
+export const hiddenName = (name: string) => name.startsWith(".") || name === "node_modules" || name.endsWith(".tmp");
+/** The kind of file a link to the hub path `p` can start: none under a hidden name. */
+export const startable = (p: string) => (p.split("/").some(hiddenName) ? undefined : kind(p));
 
 /** "models/tank_plant.jl" → "tank_plant" */
 const stem = (p: string) => {
   const b = p.slice(p.lastIndexOf("/") + 1);
-  return b.slice(0, b.length - (startable(b)?.length ?? 0));
+  return b.slice(0, b.length - (kind(b)?.length ?? 0));
 };
 /** A name a module or a model can have: "tank-plant" → "TankPlant" */
 const ident = (p: string) =>
@@ -23,7 +27,7 @@ const ident = (p: string) =>
 /** What a new file at `p` holds (a note's body: its front matter is added by the hub), or undefined: not ours to start. */
 export function starter(p: string): string | undefined {
   const name = stem(p);
-  switch (startable(p)) {
+  switch (kind(p)) {
     case ".md":
       return `\n# ${name.replace(/[-_]+/g, " ").trim() || "Untitled"}\n\n`;
     case ".jl":
