@@ -1399,6 +1399,36 @@ for (const restart of [true, false])
     }
   });
 
+test("closing the page asks while words typed in a live note haven't reached the server", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await httpShare();
+  try {
+    const a = await t.person("Ada");
+    const saved = a.locator(".crumb").getByText("saved", { exact: true });
+    const asks = () => a.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+    await saved.waitFor();
+    assert.equal(await asks(), false);
+    let send!: () => void;
+    const held = new Promise<void>((done) => (send = done));
+    await a.route("**/api/live/steps", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await at(a, "alpha line");
+    await a.keyboard.insertText(" arrived");
+    await a.locator(".crumb").getByText("saving…").waitFor();
+    assert.equal(await asks(), true);
+    send();
+    await saved.waitFor();
+    assert.equal(await asks(), false);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 test("an accepted request with a lost reply stays on disk once after the last window leaves and a peer edits", {
   skip: here,
   timeout: 60_000,
