@@ -69,10 +69,21 @@ function paired(a: string[], b: string[]): Hunk<string>[] | undefined {
   return out;
 }
 
+/** Whether a line with words that one of `hunks` takes out is, kept or changed, one that only another puts in. */
+const carried = (a: string[], hunks: Hunk<string>[]) =>
+  hunks.some((h) =>
+    a
+      .slice(h.from, h.to)
+      .some(
+        (x) =>
+          !weak(x) && !h.with.some((y) => alike(x, y)) && hunks.some((g) => g !== h && g.with.some((y) => alike(x, y))),
+      ),
+  );
+
 /** What makes the lines `a` into `b`. A line diff takes a blank line for one that stayed even when the line beside it
  *  went across it: a changed line then reads as put in before it and taken out after it, and a merge kept both sides'
- *  words of it (malachite#575). So changes with only such lines between them are looked at again as one stretch, where
- *  words say which line is which. */
+ *  words of it (malachite#575). Where changes with only such lines between them read so, they are looked at again as
+ *  one stretch, where words say which line is which. */
 function changes(a: string[], b: string[]): Hunk<string>[] {
   const groups: Hunk<string>[][] = [];
   for (const h of diff(a, b)) {
@@ -86,7 +97,7 @@ function changes(a: string[], b: string[]): Hunk<string>[] {
     const { from } = group[0],
       { to } = group.at(-1)!,
       by = group.reduce((n, h) => n + h.with.length - (h.to - h.from), 0),
-      again = group.length > 1 && paired(a.slice(from, to), b.slice(from + shift, to + shift + by));
+      again = carried(a, group) && paired(a.slice(from, to), b.slice(from + shift, to + shift + by));
     out.push(...(again ? again.map((h) => ({ ...h, from: from + h.from, to: from + h.to })) : group));
     shift += by;
   }
