@@ -687,15 +687,15 @@ export class Live {
     const w = this.window(body.window, who);
     this.limit(w);
     const s = this.session(w, body.path);
-    return this.flush(s, w, body, true); // asked for, as before a rename or a move: written now
+    return this.flush(s, w, body);
   }
 
-  private flush(s: Session, w: Window, body: WriteRequest, atOnce: boolean) {
+  private flush(s: Session, w: Window, body: WriteRequest) {
     const position = s.order.position;
     const scoped = s.scoped.has(w.id) || body.epoch !== undefined || body.version !== undefined;
     if (scoped ? !matchesPosition(position, body) : body.session !== undefined && body.session !== position.session)
       return new Reply(409, { join: true });
-    this.write(s.rel, atOnce);
+    this.write(s.rel, true); // asked for, by Ctrl S, on leaving or before a rename: written now
     // The writer can detect an external replacement, keep the old draft
     // in Versions and advance the epoch without writing the requested text.
     if (this.sessions.get(s.rel) !== s || !matchesPosition(position, s.order.position))
@@ -726,11 +726,8 @@ export class Live {
       if (body.flush === true) {
         const s = this.session(w, rel);
         if (body.session !== s.order.id) return new Reply(409, { join: true });
-        result = this.flush(s, w, body, s.windows.size === 1);
-        if (result instanceof Reply) return result;
-        // what waits for a program's file to rest is a version, and is written then: the window may go
-        if (!result.saved && !s.held && !s.half && this.resting(s)) result = { ...result, saved: true };
-        if (!result.saved) return result;
+        result = this.flush(s, w, body);
+        if (result instanceof Reply || !result.saved) return result;
       }
       this.leaveNote(w, rel);
     }
