@@ -2984,3 +2984,26 @@ for (const paragraph of [false, true]) {
     assert.throws(() => prove(keys.toSpliced(i, 1)), /accepted more/);
   });
 }
+
+for (const [name, lines] of [
+  ["two spaces a line ends with", 1],
+  ["two lines that each end with a space", 2],
+] as const)
+  test(`a restart can read ${name} out of the note`, async (t) => {
+    const { world, ada, owner, initial, capture, keys, windows, send, move } = await typingPair(t);
+    await send(owner, 1, " owner1; ");
+    move(ada, lines === 1 ? "owner1; " : "line five");
+    await send(ada, 1, lines === 1 ? " " : " ada1; ");
+    assert.equal((await owner.session.save()).saved, true);
+    await world.tick();
+    const disk =
+      lines === 1
+        ? initial.replace("line six", "line six owner1;  ")
+        : initial.replace("line six", "line six owner1; ").replace("line five", "line five ada1; ");
+    assert.deepEqual([world.file, ada.text, owner.text], [disk, disk, disk]);
+    const history = await restartTyping(world, capture, disk);
+    const { doc } = replayTyping(world.root, initial, history, keys, windows, () => {});
+    const shown = doc.content.content.map((n) => ({ type: n.type.name, text: n.textContent }));
+    checkTypingNote(doc, disk, shown);
+    assert.throws(() => checkTypingNote(parse(disk), disk, shown), /unproven terminal space/);
+  });

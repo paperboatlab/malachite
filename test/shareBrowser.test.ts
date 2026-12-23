@@ -39,8 +39,8 @@ async function setup(cells = false, live: LiveTimes = {}, httpOnly = false) {
     refused: string[] = [],
     url = app.share!.urls()[0];
   /** Someone's browser, signed in, with the note open. */
-  const person = async (name: string, at = "?open=a.md") => {
-    const page = await (await app.browser.newContext()).newPage();
+  const person = async (name: string, at = "?open=a.md", hasTouch = false) => {
+    const page = await (await app.browser.newContext({ hasTouch })).newPage();
     // Tests that delay individual fetches or suppress SSE events also exercise the fallback.
     if (httpOnly) await page.addInitScript(() => Object.defineProperty(window, "WebSocket", { value: undefined }));
     page.on("pageerror", (e) => errors.push(String(e)));
@@ -793,6 +793,79 @@ test("two people on one note: the other's edit shows as they type, the caret and
     await t.close();
   }
 });
+
+// The browser moves the caret at once and tells the editor in a later task. Ada's page holds what Bo typed until that
+// moment, and takes it just before the editor hears of the caret.
+const moves: Record<string, { from: "line" | ""; move: (page: Page) => Promise<void>; to: "alpha" | "middle" }> = {
+  "End with a word selected": { from: "line", move: (page) => page.keyboard.press(END), to: "alpha" },
+  "End with nothing selected": { from: "", move: (page) => page.keyboard.press(END), to: "alpha" },
+  "a click": {
+    from: "line",
+    move: (page) => page.locator(".pm-doc p", { hasText: "middle line" }).click(),
+    to: "middle",
+  },
+  "a touch": {
+    from: "line",
+    move: (page) => page.locator(".pm-doc p", { hasText: "middle line" }).tap(),
+    to: "middle",
+  },
+};
+for (const [name, { from, move, to }] of Object.entries(moves))
+  test(`the caret stays where it was put when another person's words come in at once: ${name}`, {
+    skip: here,
+    timeout: 60_000,
+  }, async () => {
+    const t = await httpShare();
+    try {
+      const a = await t.person("Ada", undefined, true),
+        b = await t.person("Bo");
+      await a.addInitScript(() => {
+        const held: (() => void)[] = [];
+        window.EventSource = class extends EventSource {
+          constructor(url: string | URL, options?: EventSourceInit) {
+            super(url, options);
+            this.addEventListener("message", (e) => {
+              const data = document.documentElement.dataset;
+              if (!data.hold) return;
+              e.stopImmediatePropagation();
+              held.push(() => this.dispatchEvent(new MessageEvent("message", { data: e.data })));
+              if (JSON.parse(e.data).type === "live-steps") data.hold = "steps";
+            });
+          }
+        };
+        document.addEventListener("selectionchange", () => {
+          const data = document.documentElement.dataset;
+          if (data.hold !== "steps") return;
+          delete data.hold;
+          for (const take of held.splice(0)) take();
+        });
+      });
+      await a.reload();
+      await shows(a, "alpha line");
+      await at(b, "beta line");
+      const alpha = a.locator(".pm-doc p", { hasText: "alpha line" });
+      if (from) await alpha.dblclick();
+      else {
+        await at(a, "alpha line");
+        for (let i = 0; i < 4; i++) await a.keyboard.press("ArrowLeft");
+      }
+      assert.equal(await a.evaluate(() => getSelection()!.toString()), from);
+      await a.waitForTimeout(600); // a click so soon after two others is a third one
+      await a.evaluate(() => void (document.documentElement.dataset.hold = "all"));
+      await type(b, "!");
+      await a.locator('html[data-hold="steps"]').waitFor({ timeout: 5000 });
+      await move(a);
+      await a.locator("html:not([data-hold])").waitFor({ timeout: 5000 });
+      await shows(a, "beta line!");
+      await type(a, " here");
+      const text = NOTE.replace("beta line", "beta line!").replace(`${to} line`, `${to} line here`);
+      await waitForFile(t.file, text);
+      await shows(b, `${to} line here`);
+      assert.deepEqual([t.errors, t.refused], [[], []]);
+    } finally {
+      await t.close();
+    }
+  });
 
 test("Ctrl Z and Ctrl Shift Z never take another person's words, whatever came in between, in a file shown again too", {
   skip: here,
