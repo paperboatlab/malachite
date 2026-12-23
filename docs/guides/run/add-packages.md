@@ -17,7 +17,7 @@ A package is installed once, for you, and every hub has it. A new one is ready i
 
 ## If it doesn't work
 
-- **An old version is still used:** restart the session, {menu}`Note > Restart the Julia session`.
+- **An old version is still used:** restart the session, {menu}`Note > Restart the Julia session` or **Restart the Python session**.
 
 ## See also
 

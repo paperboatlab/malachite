@@ -191,3 +191,11 @@ Changed:
 To check by hand:
 
 - [ ] `concepts/history-and-sealing`: close a hub right after an edit and see the version.
+
+## Picking up a new package, checked in code
+
+`main` is still d237c63. A new Julia or Python package needs no restart in a running session; an update or a removal does. `guides/run/add-packages` and `troubleshooting` say so. Why: the julia runtime's load path has `@paperboat`, and the python runtime adds the user's site-packages before every cell, the first package included (paperboat `runtimes/`; both were run). The Launcher's Runtimes page says to restart, which is listed as a bug in Paperboat's review file.
+
+To check by hand:
+
+- [ ] `guides/run/add-packages`: with a Python session open, add a first Python package and import it.

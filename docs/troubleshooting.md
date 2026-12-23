@@ -28,7 +28,7 @@ Find the symptom. Each message Malachite shows is in [[reference/messages|Messag
 
 ## A package is not found, or an old version runs
 
-**Cause:** it isn't installed, or the session imported the old one. **Fix:** add it, then restart the session. See [[guides/run/add-packages|Add packages]].
+**Cause:** it isn't installed, or the session imported the old one. **Fix:** add it; a new package needs no restart. After an update, restart the session. See [[guides/run/add-packages|Add packages]].
 
 ## A conflict copy appears
 
