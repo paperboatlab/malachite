@@ -1354,7 +1354,7 @@ for (const restart of [true, false])
       await a.context().setOffline(true);
       await a.evaluate(() => window.dispatchEvent(new Event("lose")));
       await a.locator(".crumb").getByText("not sent").waitFor();
-      await a.locator(".live-offline").waitFor();
+      await a.locator(".pb-banner").waitFor();
       if (!b) {
         const port = Number(new URL(t.url).port),
           closed = new Promise((r) => t.server.close(r));
@@ -1833,7 +1833,7 @@ test("offline typing stays in the note while blocks are closed, then rejoins the
     await at(b, "beta line");
     await b.context().setOffline(true);
     await b.locator(".pm-code.pm-closed .pm-lang[readonly]").waitFor();
-    await b.locator(".live-offline").waitFor();
+    await b.locator(".pb-banner").waitFor();
     await type(b, " offline");
     await b.locator(".crumb").getByText("not sent").waitFor();
     await shows(b, "beta line offline");
@@ -2176,7 +2176,7 @@ test("Malachite started again on the computer that shares the hub: sign in again
     const closed = new Promise((r) => t.server.close(r));
     t.server.closeAllConnections();
     await closed;
-    await a.locator(".live-offline").waitFor({ timeout: 10_000 });
+    await a.locator(".pb-banner").waitFor({ timeout: 10_000 });
     assert.ok(!fs.readFileSync(t.file, "utf8").includes("typed late"));
     next = serve(t.hub, port, new Control(path.join(path.dirname(t.hub), "none.sock"), false), undefined, {
       share: t.share!.to,
