@@ -17,6 +17,8 @@ A hub is plain files. This is what Malachite writes.
 
 Older hubs with `hub.toml` at the root are moved into `.paperboat/` when opened. A hub with `.malachite/` from before 0.14.0 is not recognised; rename that folder to `.paperboat`.
 
+Views in a `views/` folder, where they were before 0.8.0, are moved into `.paperboat/views/` when the hub opens.
+
 A folder icon is one emoji. Renaming or moving the folder keeps it, and deleting the folder for good drops its line. The file goes when its last icon goes.
 
 Dot files, `.git`, `node_modules` and `*.tmp` are hidden. Files hides, until **All files**: `.paperboat/`, `Project.toml`, `Manifest.toml` and their Julia names, `station.toml`, `descriptor.toml`, view files, `example.toml`, `build/`, `out/`, `__pycache__/`, `*.pyc`, lock files.

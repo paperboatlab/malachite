@@ -153,7 +153,7 @@ Blank lines are skipped. A heading of level 2 or deeper above a block names a gr
 ```
 ````
 
-The kind is `keys`, `commands`, `settings` or `messages`. It reads `export/<kind>.json` at the hub's root, or the file named after the kind. It is for app documentation.
+The kind is `keys`, `commands`, `settings` or `messages`. It reads `export/<kind>.json` at the hub's root, or the file named after the kind. The block's body is empty. Entries that every app shares are one line each, and the file counts as a link of the note. A file it can't read shows a warning, and `--check` fails. GitHub and the editor show the block as code. It is for app documentation.
 
 ## Properties
 

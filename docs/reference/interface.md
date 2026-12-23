@@ -26,7 +26,7 @@ The strip at the window's left edge.
 | **Settings** | {kbd}`Ctrl ,` | Settings |
 | **Help** | | About Malachite |
 
-In a window narrower than 860 px the rail moves to the bottom.
+In a window narrower than 860 px the rail moves to the bottom. The note keeps at least 360 px.
 
 ## Example banner
 
@@ -52,7 +52,7 @@ The tree opens with the top level and the open note's folders, and remembers per
 
 | Menu item | Meaning |
 | --- | --- |
-| **All files** | Show settings, environment and generated files too. Off: your own files only |
+| **All files** | Show settings, environment and generated files too, with `hub.toml` read-only. Off: your own files only, and one you have open stays, marked *hidden* |
 | **Contents order**, **By name** | The order of the tree |
 | **Collapse all** | Close every folder |
 
@@ -76,7 +76,7 @@ The hub's trash, newest first, with where each file was, when and who. **Restore
 
 ## Note
 
-The note, in Blocks or as Markdown source. The head has the path and the seal key; the path says *sealed*, or that the note is not saved. Properties sit above the text. The foot has Back and Forward, the file's information (words and cells, or lines of code), **Back to the note** in source, and the text size.
+The note, in Blocks or as Markdown source. The head has the path and the seal key; the path says *sealed*, or that the note is not saved. Properties sit above the text. The foot has Back and Forward, the file's information (words and cells, or lines of code), **Back to the note** in source, and the text size. **Back** and **Forward** follow up to 100 visits and start afresh when you switch hubs.
 
 A click on an embed, not on its key or a link in it, chooses another file. A file that is not a note shows as what it is: a picture, video, sound, CSV plot, or its text, with **Open in** its app.
 

@@ -5,7 +5,7 @@ Use this to give a note a status, tags, a due date or any other fact that views 
 1. Open the note.
 2. In the properties above the text, add a property.
 3. Choose `kind`, `status`, `project`, `tags`, `due`, `assignee`, or **Other…**.
-4. Pick or type the value.
+4. Pick or type the value. `due` starts as today.
 
 The value is written in the note's front matter. To add another tag or list item, press **+**. To remove a property, press **×** on its row.
 

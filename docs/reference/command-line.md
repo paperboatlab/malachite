@@ -44,7 +44,11 @@ See [[guides/share/share-a-hub|Share a hub on your network]].
 | `malachite template uninstall <name>` | Remove them |
 | `malachite template list [--json]` | The installed templates |
 
-Packages run these. Templates are kept in `$PAPERBOAT_HOME/templates/<name>/`.
+Installing a name again replaces its templates, so nothing of the old version stays. Packages run these. Templates are kept in `$PAPERBOAT_HOME/templates/<name>/`.
+
+## paperboat example
+
+`paperboat example list` lists the examples and `paperboat example open <id>` opens one. See the [Paperboat guide](pb:paperboat/reference/command-line).
 
 ## See also
 
