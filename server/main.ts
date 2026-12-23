@@ -16,7 +16,7 @@ import { NoSession, Sessions } from "./sessions.ts";
 import { Edits, FILES, LINES } from "./edits.ts";
 import { Live, type LiveTimes } from "./live.ts";
 import { kept, notKept as notWritten } from "./kept.ts";
-import { History, plainGit } from "./history.ts";
+import { CLOSED_CHANGES, History, plainGit } from "./history.ts";
 import { Hub, HubError, isViewPath, launched } from "./hub.ts";
 import { addRecent, hubAbove, remember, settings, watchSettings } from "./knownHubs.ts";
 import { say } from "../shared/messages.ts";
@@ -142,7 +142,7 @@ export function serve(
     if (history.full) hub.notice(notKept(VERSIONS));
     keep(hub, VERSIONS, () => {
       history.merge();
-      history.save(history.versions(".", 1).length ? "Changes while Malachite was closed" : undefined);
+      history.save(history.versions(".", 1).length ? CLOSED_CHANGES : undefined);
     });
     let packTimer: NodeJS.Timeout | undefined, saveTimer: NodeJS.Timeout | undefined;
     const pack = () => {

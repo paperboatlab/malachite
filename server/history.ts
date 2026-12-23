@@ -19,7 +19,11 @@ import { checkWho, type Who, whoActs } from "./who.ts";
 import { say } from "../shared/messages.ts";
 import type { VersionDiffFile } from "../shared/types.ts";
 
-export type Version = { id: string; time: string; author: string; what: string };
+/** `color`: the person's, where a sign-in gave one (a hub shared by Paperboat): kept in the version itself, so that
+ *  they keep it when they are gone. `outside`: the changes were made outside Malachite. */
+export type Version = { id: string; time: string; author: string; what: string; color?: number; outside?: boolean };
+/** The version made at the start of what changed with no Malachite watching. */
+export const CLOSED_CHANGES = "Changes while Malachite was closed";
 /** What the server's idle version timer offers the routes (server/main.ts): a version now, whatever it had pending;
  *  its id, or null when nothing had changed. */
 export type FlushHistory = (rest?: Who) => string | null;
@@ -32,6 +36,8 @@ export const TEXT_MAX = 16 << 20;
 const BATCH_FILES = 200,
   BATCH_BYTES = 32 << 20;
 const VERSION_LIMIT = 200;
+/** The trailer of a version that names its person's colour. */
+const COLOR = "Person-Color";
 
 /** Given to Git in the history's `info/attributes`, which comes before every `.gitattributes` in the hub: no filter,
  *  diff command, merge driver or change of a file's bytes is picked from there. */
@@ -396,7 +402,14 @@ export class History {
       .filter((l) => l && l[0] !== " " && l[0] !== "?");
     if (!status.length) return false;
     this.run(
-      ["commit", "-q", "--no-verify", "-m", what ?? describe(status)],
+      [
+        "commit",
+        "-q",
+        "--no-verify",
+        "-m",
+        what ?? describe(status),
+        ...(by?.color ? ["-m", `${COLOR}: ${by.color}`] : []),
+      ],
       by && { GIT_AUTHOR_NAME: by.name, GIT_AUTHOR_EMAIL: `${by.guest}@guest.${machine()}` },
     );
     return true;
@@ -435,7 +448,7 @@ export class History {
       // every side of a merge: one that takes in another machine's past keeps this one's files, and Git would else
       // follow that side alone and leave the other's versions out (malachite#543)
       "--full-history",
-      "--format=%x1e%h%x09%aI%x09%an%x09%s",
+      `--format=%x1e%h%x09%aI%x09%an%x09%(trailers:key=${COLOR},valueonly,separator=%x2C)%x09%s`,
       "--abbrev=12",
       ...(one ? ["--name-status"] : []),
       "--",
@@ -454,7 +467,8 @@ export class History {
       .filter((c) => c.trim())
       .map((c) => {
         const [head, ...files] = c.split("\n").filter(Boolean);
-        const [id, time, author, subject] = head.split("\t");
+        const [id, time, author, color, ...words] = head.split("\t"),
+          subject = words.join("\t");
         const mine = files.find((f) => f.split("\t").pop() === rel);
         const what = !one
           ? subject
@@ -463,7 +477,14 @@ export class History {
             : mine && !/^(History from|Before a restore)/.test(subject)
               ? (said[mine[0]] ?? "Edited")
               : subject;
-        return { id, time, author, what };
+        return {
+          id,
+          time,
+          author,
+          what,
+          ...(/^[1-5]$/.test(color) && { color: Number(color) }),
+          ...(subject === CLOSED_CHANGES && { outside: true }),
+        };
       });
   }
 
