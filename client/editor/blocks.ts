@@ -21,6 +21,15 @@ export type BlockKind = {
   insert: (view: EditorView) => void;
 };
 
+/** A block view's `ignoreMutation`, for a view drawn around its text's own element (`contentDOM`): what changes
+ *  outside that element (its field, its card, its output) is the view's business. Unless the element itself has gone:
+ *  Chrome takes an emptied <code> out of its <pre>, ProseMirror then draws the block again, and what is typed next
+ *  would else be shown beside it and never be in the note. */
+export const outsideText = (
+  view: { dom: HTMLElement; contentDOM: HTMLElement },
+  m: { target: globalThis.Node; type: string },
+) => m.type !== "selection" && !view.contentDOM.contains(m.target) && view.dom.contains(view.contentDOM);
+
 const kinds: BlockKind[] = [];
 export const registerBlock = (...k: BlockKind[]) => {
   for (const x of k) if (!kinds.some((y) => y.id === x.id)) kinds.push(x);
