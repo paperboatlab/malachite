@@ -9,7 +9,7 @@ Use this to start a hub, switch between hubs, or change where one is.
 
 The hub is made in `~/Documents/paperboat`. To change that folder, set {menu}`Settings > Malachite > New hubs`.
 
-To work in another hub, press the hub's icon in the bar, or choose {menu}`File > Open a hub…`. To use a folder as a hub, choose {menu}`File > Open folder…`. Malachite asks whether to make it a hub. Your files stay where they are.
+To work in another hub, press the hub's icon in the bar for the Hubs window, or choose {menu}`File > Open recent` or {menu}`File > Open a hub…`. To use a folder as a hub, choose {menu}`File > Open folder…`. Malachite asks whether to make it a hub. Your files stay where they are.
 
 ## Change a hub's name or folder
 

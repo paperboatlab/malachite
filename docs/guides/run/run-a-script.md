@@ -16,6 +16,13 @@ The script runs in the hub's session, in the script's own folder. Its output sho
 
 The card's menu has **Open**, **Copy path**, **Rerun** and **Clear output**.
 
+## Variations
+
+- **Every card and cell:** {kbd}`Ctrl Shift Enter` runs them in order.
+- **In Edit source:** {kbd}`Ctrl Enter` on the embed's line runs it.
+- **A failed run** keeps the last good result until a run succeeds or you choose **Clear output**.
+- **The code** is folded on the card. The path on it opens the file.
+
 ## If it doesn't work
 
 - **The card says the file is too big:** a script over 1 MB is not run from a note.

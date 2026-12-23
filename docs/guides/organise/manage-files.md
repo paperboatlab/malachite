@@ -22,7 +22,7 @@ The keys in Files are {kbd}`F2` to rename and {kbd}`Del` to trash. {kbd}`Left` a
 - **Folder icons:** **Set icon…** on a folder picks an emoji; search it or take a recent one. **Reset icon**, in the menu or at the foot of the picker, removes it. Each is an undo step. Other people see the icon too.
 - **Undo a new file:** it goes to the trash, with a warning if you changed it.
 - **Reveal:** **Reveal in Files** on a tab shows its file in the tree; **Reveal in file manager** shows it on your computer.
-- **Web pages:** an `.html` file opens as source, with **Open in browser**.
+- **Web pages:** an `.html` file opens as source, with **Open in browser**. The page runs apart from Malachite and reaches only the hub's files, never `.paperboat/` or hidden ones.
 
 ## If it doesn't work
 

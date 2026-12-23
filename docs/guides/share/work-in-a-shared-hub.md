@@ -17,6 +17,9 @@ Others' words appear as they type, with their pointer and selection. The people 
 
 - **The connection drops:** a banner says *No connection*, and you can keep typing. What you type is sent when it is back.
 - **Settings:** a guest's settings stay in their browser.
+- **Your edits** are kept when the sharing app restarts.
+- **The hub's icon** shows what the shared hub holds and **Sign out**.
+- **Through Paperboat,** one sign-in covers the hub's apps: switch app, find files and see people there too. The host can allow Julia cells to run; see [Share a hub](pb:paperboat/guides/hubs/share).
 
 ## If it doesn't work
 

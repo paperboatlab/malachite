@@ -32,7 +32,9 @@ The first writes `docs/export/`; the second fails when it differs from the code;
 | `version`, `unreleased`, `guides`, `site`, `search` | | Passed to the export |
 | `artifact` | `hub-site` | The uploaded artifact's name; empty uploads nothing |
 
-Pin the action and `malachite` at the same release.
+The action's outputs are `folder`, where the export is, and `artifact-id`. Pin the action and `malachite` at the same release.
+
+With `--check --json`, each problem has `level`, `kind`, `note`, `line` when known, and `message`.
 
 ## See also
 

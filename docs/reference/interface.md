@@ -110,7 +110,7 @@ One window with the pages **General**, **Malachite**, **Editor**, **Hub** and **
 
 ## About Malachite
 
-{menu}`Help > About Malachite`, or **Help** on the rail. Shows the version, the hub format, the Paperboat it runs on and the credits.
+{menu}`Help > About Malachite`, or **Help** on the rail. Shows the version, the hub format, the Paperboat it runs on and the credits. The **Help** menu also has the documentation at the running version, the keyboard shortcuts and **Report an issue…**. **Learn more** on a notification opens its message.
 
 ## New hub
 

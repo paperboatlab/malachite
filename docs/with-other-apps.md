@@ -34,6 +34,8 @@ See [Malachite in the Simplicial guide](pb:simplicial/with-other-apps).
 
 **Gives:** packages with note templates; see [[guides/organise/make-a-package|Make a package]].
 
+A click on another app's file shows it in Malachite first, with **Open in** above it; typing in a text file saves the file. {menu}`Settings > General > Other apps` can open the app straight away instead.
+
 **Switch app** ({kbd}`Alt A`) goes to another app on the same hub.
 
 See [the Paperboat guide](pb:paperboat/index).
