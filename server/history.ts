@@ -5,7 +5,7 @@
 // hub elsewhere takes in every other machine's bundle and merges it: the files came by the sync, the
 // bundles bring their past. People see versions and Restore. Nothing of the hub says how Git runs (git.ts), and Git is
 // never let into a folder of the hub that is a repository of its own.
-import { execFileSync } from "node:child_process";
+import { type ChildProcess, execFile, execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -54,6 +54,24 @@ export type Step = { by?: Who; files: Map<string, Buffer | null> };
 
 /** A file of a version, as `git diff --raw` names it. */
 type Blob = { mode: string; sha: string; rel: string };
+
+/** Bundles being written while the server goes on (packSoon), by the file each becomes: one at a time for a file, whoever
+ *  asks, a hub closed and opened again too. `again`: who asked for one meanwhile. */
+const writing = new Map<string, { git: ChildProcess; tmp: string; history: History; again?: History }>();
+
+/** What `packSoon` still writes is written now, before the server goes: Git is stopped and `pack` waits for its own. */
+export function finishPacks(failed: (e: Error) => void) {
+  for (const [to, { git, tmp, history, again }] of writing) {
+    writing.delete(to);
+    git.kill();
+    try {
+      fs.rmSync(tmp, { force: true });
+      (again ?? history).pack();
+    } catch (e) {
+      failed(e as Error);
+    }
+  }
+}
 
 export { machine };
 
@@ -148,17 +166,20 @@ export class History {
       stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
       input,
       maxBuffer: 1 << 30, // a status of 30 000 new files is past the default 1 MiB
-      env: {
-        ...ownEnv(this.hub.root, this.gitDir, this.hub.root),
-        GIT_ATTR_SOURCE: this.emptyTree, // Git 2.41 and later don't open the hub's .gitattributes at all
-        GIT_LITERAL_PATHSPECS: "1", // a path is a name, never a pattern: `[g]lob.md`, `:(a).md`
-        GIT_AUTHOR_NAME: this.hub.author,
-        GIT_AUTHOR_EMAIL: `${this.hub.author}@${machine()}`,
-        GIT_COMMITTER_NAME: "Malachite",
-        GIT_COMMITTER_EMAIL: `malachite@${machine()}`,
-        ...env,
-      },
+      env: this.env(env),
     });
+  }
+  private env(more?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    return {
+      ...ownEnv(this.hub.root, this.gitDir, this.hub.root),
+      GIT_ATTR_SOURCE: this.emptyTree, // Git 2.41 and later don't open the hub's .gitattributes at all
+      GIT_LITERAL_PATHSPECS: "1", // a path is a name, never a pattern: `[g]lob.md`, `:(a).md`
+      GIT_AUTHOR_NAME: this.hub.author,
+      GIT_AUTHOR_EMAIL: `${this.hub.author}@${machine()}`,
+      GIT_COMMITTER_NAME: "Malachite",
+      GIT_COMMITTER_EMAIL: `malachite@${machine()}`,
+      ...more,
+    };
   }
 
   /** What is never versioned: what no file tree shows (dot files and folders: Malachite's own but hub.toml, reader.toml, icons.toml and views/*.toml,
@@ -831,16 +852,68 @@ export class History {
     return parts;
   }
 
-  /** This machine's history, packed in one file in the hub (written whole, then renamed). */
+  /** This machine's history, packed in one file in the hub (written whole, then renamed). Nothing is written when the
+   *  file ends at the newest version already: packing takes as long as the history is big, and a sync client would send
+   *  the whole file again. */
   pack() {
-    if (!this.ok || !this.hasHead()) return;
-    const dir = path.join(this.hub.root, ".paperboat", "history"),
-      to = path.join(dir, `${machine()}.bundle`),
-      tmp = `${to}.${process.pid}.tmp`;
-    checkWithin(this.hub.root, to);
-    fs.mkdirSync(dir, { recursive: true });
+    const to = this.toPack();
+    if (!to) return;
+    const tmp = `${to}.${process.pid}.tmp`;
     this.git("bundle", "create", "-q", tmp, "main");
     fs.renameSync(tmp, to);
+  }
+
+  /** `pack` without being waited for, so that a close answers at once: Git writes the file while the server goes on,
+   *  and `failed` hears what stopped it. Git reads versions and writes the one file, so it holds no lock. */
+  packSoon(failed: (e: Error) => void) {
+    try {
+      const to = this.toPack();
+      if (!to) return;
+      const now = writing.get(to);
+      if (now) {
+        now.again = this;
+        return;
+      }
+      const tmp = `${to}.${process.pid}.later.tmp`;
+      const git = execFile(
+        gitProgram(this.hub.root),
+        ["bundle", "create", "-q", tmp, "main"],
+        { cwd: this.hub.root, env: this.env() },
+        (error, _out, said) => {
+          const done = writing.get(to);
+          if (done?.git !== git) return; // finishPacks has it
+          writing.delete(to);
+          try {
+            if (error) throw new Error(said.trim() || error.message);
+            checkWithin(this.hub.root, to);
+            fs.renameSync(tmp, to);
+          } catch (e) {
+            fs.rmSync(tmp, { force: true });
+            return failed(e as Error);
+          }
+          done.again?.packSoon(failed);
+        },
+      );
+      writing.set(to, { git, tmp, history: this });
+    } catch (e) {
+      failed(e as Error);
+    }
+  }
+
+  /** Where this machine's bundle goes, if it lacks the newest version; "" when there is nothing to write. */
+  private toPack(): string {
+    if (!this.ok || !this.hasHead()) return "";
+    const dir = path.join(this.hub.root, ".paperboat", "history"),
+      to = path.join(dir, `${machine()}.bundle`);
+    checkWithin(this.hub.root, to);
+    fs.mkdirSync(dir, { recursive: true });
+    let has = "";
+    try {
+      has = this.git("bundle", "list-heads", to).split(" ")[0];
+    } catch {
+      /* none yet, or a damaged one */
+    }
+    return has === this.git("rev-parse", "main").trim() ? "" : to;
   }
 
   /** The newest version two pasts share, or "" when they share none: each machine began its history before the

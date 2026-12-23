@@ -28,7 +28,7 @@ export type Open = {
   sessions: Sessions;
   saveSoon: () => void;
   holdSave: () => void;
-  close: () => void;
+  close: (stopping?: boolean) => void;
 };
 
 /** A route's request, and the server's state it may read or change. */
