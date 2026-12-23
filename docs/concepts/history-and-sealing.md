@@ -14,7 +14,7 @@ Versions are made with Git, kept outside the hub so the folder stays plain. They
 - Versions are all kept. The hub's **Keep versions** setting limits how long the trash keeps files.
 - Left out: dot files (except the hub, reader, icon and view settings), `*.tmp` files and what `ignore` names, such as `out/`.
 - With no Git on the computer there are no versions. An example keeps none.
-- A sealed note can't be written, renamed links in it are not rewritten, and its properties don't change.
+- A sealed note can't be written, its cells and run cards can't run or be cleared, renamed links in it are not rewritten, and its properties don't change.
 
 ## See also
 
