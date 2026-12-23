@@ -20,6 +20,8 @@ They can't open other hubs or folders, change hub settings, install packages, st
 > [!warning]
 > `--share-cells` lets others run code on your computer.
 
+While the hub's settings file can't be read, its packages stay closed to them.
+
 ## Variations
 
 - **New code:** `--new-share-code` signs everybody out.

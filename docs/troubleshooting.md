@@ -42,6 +42,10 @@ Find the symptom. Each message Malachite shows is in [[reference/messages|Messag
 
 **Cause:** it was opened as a file. **Fix:** serve the folder with a web server.
 
+## A setting can't be saved
+
+**Cause:** the disk with Paperboat's home is full, or a settings file is damaged. **Fix:** free space, or repair the file the message names. The hub still opens. A half-written settings file is set aside, not overwritten.
+
 ## Something else
 
 Choose {menu}`Help > Report an issue…`.

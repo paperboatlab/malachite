@@ -54,7 +54,7 @@ Press {kbd}`Ctrl F`. The bar has match case, regular expression, whole word, rep
 
 A note saves itself shortly after you stop typing. {kbd}`Ctrl S` saves at once. Closing the file, or switching the hub, while something is not saved asks **Save**, **Don't save** or **Cancel**.
 
-If another app changed the file, your changes and theirs are merged when they are on different lines. When they are on the same lines, a dialog asks **Load from disk**, **Keep mine** or **Not now**.
+The same note open in two windows keeps what you type in both. If another app changed the file, your changes and theirs are merged when they are on different lines. When they are on the same lines, a dialog asks **Load from disk**, **Keep mine** or **Not now**.
 
 ## Variations
 
@@ -67,7 +67,7 @@ If another app changed the file, your changes and theirs are merged when they ar
 ## If it doesn't work
 
 - **The note takes no typing:** it is sealed, or in an example.
-- **A message says it isn't saved:** see [[troubleshooting|Troubleshooting]].
+- **A message says it isn't saved:** the file is read-only, or the disk is full. The file stays as it was and your text stays on screen. See [[troubleshooting|Troubleshooting]].
 
 ## See also
 

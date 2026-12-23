@@ -38,7 +38,7 @@ A line at the top of a hub that asks for packages that are not met. One row per 
 
 ## Notes page
 
-The main page: the Files panel, the tabs with the note in the middle, and the Links panel. {kbd}`Ctrl B` and {kbd}`Ctrl Alt B` hide or show the side panels. {kbd}`Ctrl Shift F` is focus mode: both fold, and the same key opens them as they were. In a narrow window they fold to slim bars and lie over the note when opened.
+The main page: the Files panel, the tabs with the note in the middle, and the Links panel. {kbd}`Ctrl B` and {kbd}`Ctrl Alt B` hide or show the side panels. {kbd}`Ctrl Shift F` is focus mode: both fold, and the same key opens them as they were. Drag a panel's inner edge to size it. In a narrow window they fold to slim bars and lie over the note when opened; {kbd}`Esc` or a click on the note folds them again.
 
 **Tabs.** A file you only look at opens in a preview tab, in italics; the next one takes its place. It becomes a kept tab when you type in it, run it, double-click it, pin it or choose **Keep open**. A preview comes from a click or {kbd}`Enter` in Files, a search pick, a followed link, a backlink, a graph node or a Views row. A new note, a file opened with **Open…** and a renamed preview are kept. The preview is remembered per hub across a reload. Up to 12 tabs are kept; past that the leftmost that is not pinned or shown closes. {menu}`Settings > Editor > Preview tabs` turns previews off. A tab's menu has **Close**, **Close others**, **Close to the right**, **Close saved**, **Close all**, **Pin** and **Reveal in Files**, then the file's menu.
 
@@ -82,7 +82,7 @@ A click on an embed, not on its key or a link in it, chooses another file. A fil
 
 ## Links panel
 
-About the open note: **Local graph** (one link away, either way), **Backlinks** with the line that links, **Links** (a link not written yet says *not yet*; a click creates it), **History** (its lines of the log) and **Versions**, each with **Restore** except the newest. {kbd}`Ctrl Alt B`. See [[guides/see-results/explore-links|Explore links]].
+About the open note: **Local graph** (one link away, either way), **Backlinks** with the line that links and how often, **Links** (a link not written yet says *not yet*; a click creates it), **History** (its lines of the log) and **Versions**, each with **Restore** except the newest. {kbd}`Ctrl Alt B`. See [[guides/see-results/explore-links|Explore links]].
 
 ## Views page
 
@@ -90,7 +90,7 @@ The hub's notes by their properties, as **Board**, **List** or **Timeline**, wit
 
 ## Graph page
 
-Every note and every linked file, with the links between them, coloured by file type. The open note has a ring. The graph follows the current view: the head names it and counts, such as *Work board · 19 notes · 7 links*. **Whole hub** shows everything. A view picked here or on Views stays after a reload.
+Every note and every linked file, with the links between them, coloured by file type; a link used more than once is drawn thicker. The open note has a ring. The graph follows the current view: the head names it and counts, such as *Work board · 19 notes · 7 links*. **Whole hub** shows everything. A view picked here or on Views stays after a reload.
 
 ## Activity log page
 

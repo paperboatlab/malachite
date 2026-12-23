@@ -13,6 +13,7 @@ Versions are made with Git, kept outside the hub so the folder stays plain. They
 - A version is made when the files have been still for two minutes, when you switch notes or save, and around a restore. Changes made while Malachite was closed become one version when it opens.
 - Versions are all kept. The hub's **Keep versions** setting limits how long the trash keeps files.
 - Left out: dot files (except the hub, reader, icon and view settings), `*.tmp` files and what `ignore` names, such as `out/`.
+- A version made on another computer shows in the same list once its history file is in the hub. A Git repository inside the hub does not change how versions are recorded.
 - With no Git on the computer there are no versions. An example keeps none.
 - A sealed note can't be written, its cells and run cards can't run or be cleared, renamed links in it are not rewritten, and its properties don't change.
 
