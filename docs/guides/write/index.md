@@ -1,35 +1,66 @@
-# Write
+# Write notes
 
-Notes are Markdown files that you edit as they read. These pages say how to make them, link them and put things in them.
+Make notes, give them structure, and put tables, formulas, pictures and links in them.
 
-**Tasks**
+A note is a Markdown file in your [hub](pb:paperboat/concepts/hubs), the folder that holds a project. You edit it as it reads: type `## ` at the start of a line and the line becomes a heading, type `- ` and it becomes a list. For everything else type `/` on an empty line and choose from the menu. The file stays plain text that any editor opens, and Malachite saves it while you type.
+
+Above its text a note has properties, such as its kind, its status and its tags. In the text it has links to other notes and files. The properties let you sort notes on a board; the links let you follow a result back to the test it came from.
+
+> [!note] Picture: malachite-write-note
+> **Shows:** one note with properties, links, a tag, a table and a diagram.
+> **State:** a copy of the example Tank Lab; *Tank characterisation v2* open at its top; the pointer away from the table, so that no bar shows above it.
+> **Crop:** the note, from its path to the end of the diagram; make the window taller if the diagram is cut.
+> **Alt:** A note with its properties at the top, two paragraphs with links, a table of tests and a diagram.
+> **Caption:** Properties, text with links, a table and a diagram in one note.
+
+## Topics
+
+### Notes
 
 ```toctree
-[[guides/write/create-a-note|Create a note: a blank one, or one from a template]]
-[[guides/write/edit-a-note|Edit a note: blocks, shortcuts, the slash menu and saving]]
-[[guides/write/link-notes|Link notes: links, embeds, and files not written yet]]
-[[guides/write/add-properties|Add properties: status, tags, dates and your own]]
-[[guides/write/make-a-table|Make a table]]
-[[guides/write/add-pictures-and-files|Add pictures and files: paste, drop, or link from the web]]
-[[guides/write/draw-a-diagram|Draw a diagram]]
+[[guides/write/create-a-note]]
+[[guides/write/edit-a-note]]
+[[guides/write/write-lists-and-to-dos]]
+[[guides/write/add-properties]]
 ```
 
-**Concepts**
+### Tables, equations and pictures
 
-- [[concepts/links-and-contents|Links and contents]]: how a link finds its file.
+```toctree
+[[guides/write/make-a-table]]
+[[guides/write/write-equations]]
+[[guides/write/add-pictures-and-files]]
+[[guides/write/draw-a-diagram]]
+```
 
-**Reference**
+### Links
 
-- [[reference/note-syntax|Note syntax]]: every block, mark, role and callout.
-- [[reference/editing|Editing]]: how the keys behave in lists, to-dos, paste and undo.
-- [[reference/embeds|Embeds]]: what `![[file]]` draws for each kind of file.
-- [[reference/shortcuts|Shortcuts]]: every key.
+```toctree
+[[guides/write/link-notes]]
+```
 
-**Examples**
+## Syntax
 
-- [[tutorials/lab-report|A lab report]]: a note with data, a plot and a conclusion.
+What you type most. [[reference/note-syntax|Note syntax]] has all of it, each with its result.
 
-## See also
+| Type | You get |
+| --- | --- |
+| `## ` | A heading |
+| `- `, `1. `, `[] ` | A list, a numbered list, a to-do |
+| `**bold**`, `*italic*`, `` `code` `` | Bold, italic and code in a line |
+| `$h$` | A formula in a line |
+| `[[pump-check]]` | A link to a note |
+| `![[drain.csv]]` | The file itself, drawn in the note |
+| `/` on an empty line | The menu of blocks |
 
-- [[guides/run/index|Run]]
-- [[guides/organise/index|Organise]]
+## Examples
+
+| Example | What it shows |
+| --- | --- |
+| [[tutorials/lab-report\|Write a lab report]] | A note with data, a plot and a conclusion |
+| [[tutorials/lab-notebook\|Keep a lab notebook]] | Notes that link to each other, with properties and a board |
+
+## Related information
+
+- [[concepts/links-and-contents|Links and contents]]: how a link finds its file
+- [[guides/run/index|Run code]]: Julia and Python in a note

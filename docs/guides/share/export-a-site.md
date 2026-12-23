@@ -1,4 +1,4 @@
-# Export a hub as a site
+# Export a hub as a website
 
 Use this to make a folder of web pages from a hub.
 

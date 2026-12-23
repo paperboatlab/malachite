@@ -2,6 +2,13 @@
 
 Use this to go back to how a note, or the whole hub, was before.
 
+> [!note] Picture: malachite-restore-a-version-diff
+> **Shows:** the dialog that restores a version, with the lines that would change.
+> **State:** a copy of the example Tank Lab; in *Pump check* the gains changed from `kp 40, ki 2` to `kp 55, ki 3` and a second paragraph added, each kept as a version; **Restore** pressed on the first version.
+> **Crop:** the dialog.
+> **Alt:** A dialog with two columns of text, the changed words marked, and a key that restores the version.
+> **Caption:** Before anything changes you see what comes back.
+
 1. Open the note.
 2. In the Links panel, find **Versions**.
 3. Press **Restore** on the version.
@@ -9,12 +16,6 @@ Use this to go back to how a note, or the whole hub, was before.
 5. Press **Restore this version**.
 
 The old text is back. The current one stays in the versions, so you can return to it.
-
-> [!note] Screenshot placeholder: malachite-restore-a-version-diff
-> - **Shows:** the restore dialog with a difference.
-> - **State:** a note with at least two versions, one line changed between them.
-> - **Label:** 1 Unified/Split, 2 changed lines, 3 Restore this version.
-> - **Crop:** the dialog. Light and dark.
 
 ## Variations
 

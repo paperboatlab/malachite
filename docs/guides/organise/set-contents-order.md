@@ -2,6 +2,13 @@
 
 Use this to give a hub chapters and a reading order. The reader, the site export and Files use it.
 
+> [!note] Picture: malachite-set-contents-order-card
+> **Shows:** the contents block of a note, and **Files** in the same order.
+> **State:** the hub *Rig guide* of the tutorial *Publish a hub as a book*, finished; the root `index.md` open; the pointer on the contents block, so that its keys show; every folder open in **Files**, which is in contents order.
+> **Crop:** **Files** and the note beside it.
+> **Alt:** A tree of files in reading order, and the note that sets this order with a list of chapters.
+> **Caption:** The list in the note sets the order of the tree and of the book.
+
 1. In the hub's start note (`index.md`), add a code block and set its language to `toctree`.
 2. Put one link on each line.
 3. For a chapter that has pages, give its folder an `index.md` with its own `toctree` block.
@@ -9,12 +16,6 @@ Use this to give a hub chapters and a reading order. The reader, the site export
 The block shows as a **Contents** card with numbered lines, linked by title. Click a link to follow it, or click elsewhere in the card to edit the text. The marks reflect the last saved note.
 
 By convention the block ends a folder's `index.md`. Files then puts the start note first, shows file names, puts a folder where its first listed note is and unlisted notes after, tagged *other page*. A hub whose start has no `toctree` is listed by name, and **Contents order** is greyed.
-
-> [!note] Screenshot placeholder: malachite-set-contents-order-card
-> - **Shows:** a Contents card in a note and the same order in Files.
-> - **State:** a toctree with one line that names no note, and one note not listed.
-> - **Label:** 1 a line, 2 *no such note*, 3 Add here, 4 the order in Files.
-> - **Crop:** whole window 1440x900. Light and dark.
 
 ## Change the order
 

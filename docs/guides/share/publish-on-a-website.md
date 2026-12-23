@@ -2,6 +2,13 @@
 
 Use this to put an exported hub on your own site, or inside one of its pages.
 
+> [!note] Picture: malachite-publish-on-a-website-embed
+> **Shows:** a book inside a page of another website.
+> **State:** the site exported from the hub *Rig guide*, shown in the HTML page of this task, whose own header says *Furuta Lab*; both served by `python3 -m http.server`.
+> **Crop:** the browser's page.
+> **Alt:** A web page with its own header, and below it the contents and a page of the book.
+> **Caption:** The header is the website's own. Everything below it is the reader.
+
 1. [[guides/share/export-a-site|Export the hub as a site]].
 2. Copy the folder to your web server.
 3. To show the reader inside a page, add the script and the element:

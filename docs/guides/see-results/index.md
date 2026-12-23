@@ -1,29 +1,43 @@
 # See results
 
-A hub holds results as well as text. These pages say how to show them in a note, find things, and see how notes relate.
+Draw data, flows and models in a note, and find what you need in the whole hub.
 
-**Tasks**
+A result rarely stands alone. You want the plot next to the sentence about it, the flow next to the test it was used in. Write `![[watering.psf]]` and the note draws the file: a table of numbers as a plot, a Simplicial flow as its diagram, a PDF as its pages. The note shows the file and keeps no copy, so it follows every change.
+
+Over the whole hub there are three ways to look. **Search** finds a word. A view sorts notes by what their properties say, for example on a board with a column for each status. **Links** and the graph show which notes mention each other.
+
+> [!note] Picture: malachite-see-results-note
+> **Shows:** a note that draws a Simplicial flow in the page.
+> **State:** a copy of the example My Hub; `balcony/balcony.md` open, scrolled so that the whole flow is in view, with the sentence above it and the one below it.
+> **Crop:** the note and **Links** beside it.
+> **Alt:** A note with a flow of blocks drawn between two paragraphs, and the notes that link to it at the right.
+> **Caption:** The note draws the flow from its file, so it always shows the flow as it is.
+
+## Topics
+
+### In a note
 
 ```toctree
-[[guides/see-results/show-results-in-a-note|Show results in a note: plots, scripts, models and flows]]
-[[guides/see-results/search-a-hub|Search a hub]]
-[[guides/see-results/use-views|Use views: a board, a list or a timeline of notes]]
-[[guides/see-results/explore-links|Explore links: backlinks, the graph and the activity log]]
+[[guides/see-results/show-results-in-a-note]]
 ```
 
-**Concepts**
+### In the whole hub
 
-- [[concepts/links-and-contents|Links and contents]]: what the graph draws.
+```toctree
+[[guides/see-results/search-a-hub]]
+[[guides/see-results/use-views]]
+[[guides/see-results/explore-links]]
+```
 
-**Reference**
+## Examples
 
-- [[reference/embeds|Embeds]]: what each kind of file draws.
-- [[reference/views|Views]]: the view file and its filters.
+| Example | What it shows |
+| --- | --- |
+| [[tutorials/lab-report\|Write a lab report]] | A plot drawn from a data file |
+| [[tutorials/lab-notebook\|Keep a lab notebook]] | A project's notes on a board |
 
-**Examples**
+## Related information
 
-- [[tutorials/lab-report|A lab report]]: a plot from a data file.
-
-## See also
-
-- [[guides/run/index|Run]]
+- [[reference/embeds|Embeds]]: what every kind of file draws, and its options
+- [[reference/views|Views]]: the view file and its filters
+- [[concepts/links-and-contents|Links and contents]]: what the graph draws

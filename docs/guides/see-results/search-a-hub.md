@@ -2,18 +2,19 @@
 
 Use this to find a note, file, diagram label or tag, or to run a command.
 
+> [!note] Picture: malachite-search-a-hub-palette
+> **Shows:** the search window with results from notes, files and commands.
+> **State:** a copy of the example Tank Lab; {kbd}`Ctrl K` pressed and `level` typed; **All** chosen.
+> **Crop:** the search window.
+> **Alt:** A search field with the word level, and a list of notes, files and commands that match it.
+> **Caption:** One field finds notes, words in notes, files and commands.
+
 1. Press {kbd}`Ctrl K`.
 2. Type part of the name or words.
 3. Choose the scope: **All**, **Notes**, **Files** or **Commands**.
 4. Press {kbd}`Enter` on the result.
 
 A tag opens Views filtered by that tag. With no hub open, search still runs commands and opens examples.
-
-> [!note] Screenshot placeholder: malachite-search-a-hub-palette
-> - **Shows:** the search palette with note, tag and command results.
-> - **State:** a hub with tags; a word typed that matches all three.
-> - **Label:** 1 the field, 2 the scopes, 3 a note, 4 a tag, 5 a command.
-> - **Crop:** the palette. Light and dark.
 
 ## Variations
 

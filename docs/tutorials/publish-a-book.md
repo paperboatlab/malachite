@@ -1,6 +1,13 @@
-# Publish a hub as a book
+# Publish a book
 
 You give a hub chapters in reading order and export it as a site that any static server can show.
+
+> [!note] Picture: malachite-publish-a-book-result
+> **Shows:** the finished book in the reader.
+> **State:** the hub *Rig guide* as this page makes it; opened with **Open in reader**, on its first page.
+> **Crop:** the whole window, which is 16:10.
+> **Alt:** The reader with the chapters of a small book at the left and a page beside them.
+> **Caption:** The book at the end of this page, in the reader.
 
 ## 1. Make the chapters
 
@@ -32,12 +39,6 @@ The reader opens in its own window with the contents at the left, and **Previous
 1. Press {kbd}`Ctrl K`, then choose **Export hub as a site…**.
 2. Choose a folder outside the hub.
 3. Press **Open in browser** in the notification.
-
-> [!note] Screenshot placeholder: malachite-publish-a-book-reader
-> - **Shows:** Malachite reader on `stations/wiring`, contents open.
-> - **State:** the hub built in this tutorial, exported once.
-> - **Label:** 1 contents, 2 chapter number, 3 Previous and Next, 4 On this page.
-> - **Crop:** whole window 1440x900. Light and dark.
 
 ## See also
 

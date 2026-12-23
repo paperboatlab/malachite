@@ -2,6 +2,21 @@
 
 Use this to see notes by their properties, such as everything open, by project, or by date.
 
+> [!note] Picture: malachite-use-views-board
+> **Shows:** the notes of a project on a board, one column for each status.
+> **State:** a copy of the example Tank Lab; **Views** open on *Tank level*, shown as **Board** and grouped by status.
+> **Labels:** 1 the view's name and file, 2 the filter, 3 **group by**, 4 **Board**, **List** and **Timeline**.
+> **Crop:** the view, down to the last card.
+> **Alt:** A board with the columns open, in progress, blocked and done, and five notes as cards.
+> **Caption:** Drag a card to another column to change the note's status.
+
+> [!note] Picture: malachite-use-views-timeline
+> **Shows:** the same notes on a timeline.
+> **State:** the view of the picture above, shown as **Timeline**.
+> **Crop:** the view, down to the last bar.
+> **Alt:** Five notes as bars on a timeline that runs from their creation to their due dates.
+> **Caption:** On the timeline a note runs from the day it was made to the day it is due.
+
 ## Make a view
 
 1. Press {kbd}`Alt 2`.
@@ -11,12 +26,6 @@ Use this to see notes by their properties, such as everything open, by project, 
 5. Press **Save view** and give it a name.
 
 The view is now in the Views menu. A saved view that you change is written again.
-
-> [!note] Screenshot placeholder: malachite-use-views-board
-> - **Shows:** the Views page as a board.
-> - **State:** notes with several statuses, one filter chip set, a view saved.
-> - **Label:** 1 view menu, 2 Board/List/Timeline, 3 group by, 4 filter chip, 5 Save view.
-> - **Crop:** whole window 1440x900. Light and dark.
 
 ## Use it
 

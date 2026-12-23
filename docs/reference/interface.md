@@ -6,7 +6,17 @@ help: ["malachite.page.start#start-page", "malachite.panel.rail#rail", "malachit
 
 Every part of the window, its pages and dialogs. {kbd}`F1` on a panel or dialog opens its section here.
 
+## Bar
+
 The bar at the top holds the menus **File**, **Edit**, **View**, **Note** and **Help**, the hub you work in (its icon opens the hubs; its name shows Files), **New note**, the people in a shared hub, the runtimes, notifications and the panels key. When the bar is narrow, the menus become one **Menu** key ({kbd}`F10`).
+
+> [!note] Picture: malachite-interface-bar
+> **Shows:** the bar at the top of the window in a shared hub.
+> **State:** a copy of the example Tank Lab opened with `--share`, a second browser signed in as *Mei*; a cell running, so that the runtimes key shows it.
+> **Labels:** 1 the menus, 2 the hub's key, 3 the hub's name, 4 **New note** and its arrow, 5 the people, 6 the runtimes, 7 notifications, 8 the panels key.
+> **Crop:** the bar; in two rows if it gets too wide to read: its left end and its right end.
+> **Alt:** The bar with the menus and the hub at the left, and New note, people, runtimes, notifications and panels at the right.
+> **Caption:** The bar of a shared hub.
 
 ## Start page
 
@@ -46,6 +56,14 @@ The main page: the Files panel, the tabs with the note in the middle, and the Li
 
 The hub's files as a tree. The head has **New note**, **New folder**, the trash and a ⋯ menu.
 
+> [!note] Picture: malachite-interface-files
+> **Shows:** the **Files** panel with the menu of its head open.
+> **State:** a copy of the example My Hub; the folders `balcony` and `pedal` open; the ⋯ menu open with **Order** opened out.
+> **Labels:** 1 the number of files, 2 **New note**, 3 **New folder**, 4 the menu, 5 the key that hides the panel.
+> **Crop:** the panel and the menu.
+> **Alt:** A tree of files, and a menu with Collapse all, All files, Order and Trash.
+> **Caption:** The files of a hub, and the menu of the panel.
+
 The tree opens with the top level and the open note's folders, and remembers per hub which folders you opened. The open note is shown in it. A chain of folders with one child each is one row, such as `notes/2026`. A long name is cut in the middle and keeps its extension; the tooltip has the full path.
 
 {kbd}`Left` and {kbd}`Backspace` go up to the folder above. Only {kbd}`Del` moves to the trash, and on a Mac also {kbd}`⌘ Backspace`. Undo in Files keeps the last 50 steps. A step is dropped when its file is gone, and it stays when something is now in the way.
@@ -72,11 +90,19 @@ A file of another app has **Open in** that app. See [[guides/organise/manage-fil
 
 ## Trash panel
 
-The hub's trash, newest first, with where each file was, when and who. **Restore**, **Delete forever**, **Empty trash**. See [[guides/organise/use-the-trash|Use the trash]].
+The hub's trash, newest first, with where each file was, when and who. **Restore**, **Delete forever**, **Empty trash**. See [[guides/organise/manage-files|Use the trash]].
 
 ## Note
 
 The note, in Blocks or as Markdown source. The head has the path and the seal key; the path says *sealed*, or that the note is not saved. Properties sit above the text. The foot has Back and Forward, the file's information (words and cells, or lines of code), **Back to the note** in source, and the text size. **Back** and **Forward** follow up to 100 visits and start afresh when you switch hubs.
+
+> [!note] Picture: malachite-interface-note
+> **Shows:** a note with its tab, its head, its properties and its foot opened.
+> **State:** a copy of the example Tank Lab; *Pump check* open and kept, *Step response at 5 cm* open in a second tab as a preview; the pointer on the foot, so that it shows all its keys.
+> **Labels:** 1 a preview tab, 2 the path, 3 *saved*, 4 **Seal…**, 5 the properties, 6 **Add property**, 7 the foot.
+> **Crop:** the note with its tabs and its foot.
+> **Alt:** A note with two tabs above it, its path and a seal key, its properties, and a foot with back, forward, words and text size.
+> **Caption:** The parts of a note.
 
 A click on an embed, not on its key or a link in it, chooses another file. A file that is not a note shows as what it is: a picture, video, sound, CSV plot, or its text, with **Open in** its app.
 
@@ -96,6 +122,13 @@ Every note and every linked file, with the links between them, coloured by file 
 
 What was done in the hub, newest first, with time, file and who. It is only added to; each computer writes its own file for each month.
 
+> [!note] Picture: malachite-interface-log
+> **Shows:** the activity log of a hub two people work in.
+> **State:** the shared hub of the picture `malachite-share-note`, after Mei made a note *Valve check*, renamed it and changed its status, and *lab* ran a cell and sealed *Pump check*; **Log** open.
+> **Crop:** the page, down to the last line.
+> **Alt:** A list of what was done in the hub, each with its time, the note and the person.
+> **Caption:** Each line says what was done, to which file and by whom.
+
 ## Malachite reader window
 
 The reader's window: the bar with **Search** and the contents key; the contents at the left; the page; **On this page** at the right; **Previous** and **Next** at the foot. {kbd}`Ctrl K` searches, {kbd}`Ctrl B` shows the contents. See [[guides/share/read-a-hub|Read a hub as a book]].
@@ -107,6 +140,13 @@ The reader's window: the bar with **Search** and the contents key; the contents 
 ## Settings
 
 One window with the pages **General**, **Malachite**, **Editor**, **Hub** and **Shortcuts**. {kbd}`Ctrl ,`. Every setting is in [[reference/settings|Settings]].
+
+> [!note] Picture: malachite-interface-settings
+> **Shows:** the settings, on the page **Malachite**.
+> **State:** a copy of the example Tank Lab; {kbd}`Ctrl ,` pressed and **Malachite** chosen.
+> **Crop:** the dialog.
+> **Alt:** The settings with five pages at the left, and the size of the note's text, its margin and the files shown at the right.
+> **Caption:** The settings that only Malachite has.
 
 ## About Malachite
 

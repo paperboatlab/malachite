@@ -2,6 +2,14 @@
 
 Use this for a quick block or flow drawing inside a note.
 
+> [!note] Picture: malachite-draw-a-diagram-canvas
+> **Shows:** a diagram on its canvas, one box selected.
+> **State:** a copy of the example Tank Lab; *Tank characterisation v2* open; its diagram clicked and **Edit** pressed; the box *Step and record* selected.
+> **Labels:** 1 the tools, 2 the align keys, 3 **Save**.
+> **Crop:** the canvas with its two bars.
+> **Alt:** A canvas with a chain of boxes and a decision, one box selected, and bars with tools above it.
+> **Caption:** The canvas of a diagram.
+
 1. Type `/` and choose **Diagram**.
 2. Press {kbd}`R` for a box, or {kbd}`D` for a decision, and place it.
 3. Double-click a shape and type its words.
@@ -9,12 +17,6 @@ Use this for a quick block or flow drawing inside a note.
 5. Press {kbd}`Esc`, or click away.
 
 The drawing is a file, `diagrams/<note>-<number>.diagram.svg`, that any picture viewer shows.
-
-> [!note] Screenshot placeholder: malachite-draw-a-diagram-canvas
-> - **Shows:** the diagram canvas open in a note.
-> - **State:** three shapes joined by arrows, two of them selected.
-> - **Label:** 1 Select, 2 Box, 3 Decision, 4 Arrow, 5 Label, 6 align keys.
-> - **Crop:** the canvas. Light and dark.
 
 ## Variations
 

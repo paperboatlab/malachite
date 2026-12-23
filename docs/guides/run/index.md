@@ -1,28 +1,49 @@
-# Run
+# Run code
 
-A note can run Julia and Python code and keep the results. These pages say how to run cells and script files, and how to add packages.
+Run Julia and Python in a note, and keep each result below the code that made it.
 
-**Tasks**
+A code block in Julia or Python is a cell: you run it, and its output appears below it. A script that lives in a file of its own can stay there. Put it in the note with `![[cooling.jl]]` and it shows as a card with a **Run** key, so the note and the script never drift apart.
+
+Cells and scripts run in a session, a running Julia or Python that remembers its variables from one run to the next. Paperboat starts it in a container, so you install neither language yourself. The output is kept in the hub: whoever opens the note later sees the result without running anything.
+
+> [!note] Picture: malachite-run-note
+> **Shows:** a script's card and a cell in one note, each with its output below it.
+> **State:** a copy of the example Tank Lab; *Step response at 5 cm* open, **Run all runs** done once in {menu}`Note`; scrolled so that the card of `svgplot.py` and the cell `Plot(rows)` with its plot are in view.
+> **Crop:** the note.
+> **Alt:** A note with a Python script shown as a card, a short cell below it, and the plot the cell drew.
+> **Caption:** A script and a cell in one note. The cell uses what the script defined.
+
+## Topics
+
+### Cells and scripts
 
 ```toctree
-[[guides/run/run-cells|Run cells: code blocks that keep their output]]
-[[guides/run/run-a-script|Run a script file from a note]]
-[[guides/run/add-packages|Add Julia and Python packages]]
+[[guides/run/run-cells]]
+[[guides/run/run-a-script]]
 ```
 
-**Concepts**
+### Packages
 
-- [[concepts/cells-and-sessions|Cells and sessions]]: where code runs, and what it can write.
+```toctree
+[[guides/run/add-packages]]
+```
 
-**Reference**
+## Commands
 
-- [[reference/note-syntax|Note syntax]]: the cell languages.
-- [[reference/embeds|Embeds]]: run cards.
+| Command | Key | What it does |
+| --- | --- | --- |
+| **Run cell** | {kbd}`Ctrl Enter` | Runs the cell the cursor is in |
+| **Run all runs** | | Runs every cell and card of the note, from top to bottom |
 
-**Examples**
+## Examples
 
-- [[tutorials/lab-report|A lab report]]: make data, plot it, send it.
+| Example | What it shows |
+| --- | --- |
+| [[tutorials/lab-report\|Write a lab report]] | A cell that computes from a data file |
+| [[tutorials/lab-notebook\|Keep a lab notebook]] | Scripts of a project, run from its notes |
 
-## See also
+## Related information
 
-- [[guides/see-results/show-results-in-a-note|Show results in a note]]
+- [[concepts/cells-and-sessions|Cells and sessions]]: where code runs, and what it can write
+- [[guides/see-results/index|See results]]: what a note can draw
+- [Runtimes](pb:paperboat/concepts/runtimes): the Julia and Python that Paperboat brings

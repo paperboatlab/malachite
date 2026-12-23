@@ -1,6 +1,13 @@
-# Share a hub on your network
+# Share a hub
 
 Use this to let others open one hub in their browsers, from your computer. It is a developer option for a home or private network.
+
+> [!note] Picture: malachite-share-a-hub-sign-in
+> **Shows:** the page a guest sees first.
+> **State:** a copy of the example Tank Lab opened with `--share`; its address opened in a second browser; *Mei* typed as the name, the code left empty.
+> **Crop:** the sign-in box.
+> **Alt:** A page that asks for a code and a name, with the key Open the hub.
+> **Caption:** What your guests see when they open the address.
 
 > [!warning]
 > The connection is plain `http`: the code and the notes travel unencrypted. Use a private network such as Tailscale, or an SSH tunnel. Do not expose it to the internet.

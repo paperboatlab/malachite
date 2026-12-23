@@ -1,6 +1,13 @@
-# Export a note as HTML
+# Export a note
 
 Use this to send a report to someone who does not use Malachite.
+
+> [!note] Picture: malachite-export-a-note-file
+> **Shows:** an exported note, open in a browser.
+> **State:** *Step response at 5 cm* from a copy of the example Tank Lab, its cells run, exported with **Export note as HTML…** and the file opened in a browser at a width of 900 px.
+> **Crop:** the page from its title to the end of the formula.
+> **Alt:** A lab note in a browser, with its picture and its formula.
+> **Caption:** The exported file in a browser. It needs neither Malachite nor a connection.
 
 1. Open the note.
 2. Press {kbd}`Ctrl K`, then choose **Export note as HTML…**.

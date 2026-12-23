@@ -1,6 +1,14 @@
-# Run a script file from a note
+# Run a script from a note
 
 Use this to run a `.jl` or `.py` file of the hub and keep its result in a note.
+
+> [!note] Picture: malachite-run-a-script-card
+> **Shows:** the card of a Julia script after a run, its source folded.
+> **State:** a copy of the example My Hub; *How fast does my coffee cool?* open; the card of `cooling.jl` run once.
+> **Labels:** 1 the file, 2 the state, 3 **Run**, 4 the source, 5 the output.
+> **Crop:** the card with the sentence above it.
+> **Alt:** A card with the name of a script, a Run key, the folded source and the printed result.
+> **Caption:** The card shows the script itself, so the note and the file never differ.
 
 1. On an empty line, type `![[` and choose the script.
 2. Press **Run** on the card, or {kbd}`Ctrl Enter`.

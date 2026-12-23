@@ -201,5 +201,5 @@ Footnotes are not drawn. Highlight (`==words==`), superscript and emoji names su
 ## See also
 
 - [[reference/embeds|Embeds]]
-- [[reference/editing|Editing]]
+- [[guides/write/edit-a-note|Editing]]
 - [[reference/formats|Formats]]

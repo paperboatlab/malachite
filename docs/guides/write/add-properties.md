@@ -2,18 +2,19 @@
 
 Use this to give a note a status, tags, a due date or any other fact that views and search can use.
 
+> [!note] Picture: malachite-add-properties-table
+> **Shows:** the properties of a note, with the menu that adds one.
+> **State:** a copy of the example Tank Lab; *Pump check* open; the menu of **Add property** open.
+> **Crop:** the properties and the menu.
+> **Alt:** A list of properties with created, author, project, kind, status and tags, and a menu that offers due and assignee.
+> **Caption:** The menu offers the properties this note doesn't have yet.
+
 1. Open the note.
 2. In the properties above the text, add a property.
 3. Choose `kind`, `status`, `project`, `tags`, `due`, `assignee`, or **Other…**.
 4. Pick or type the value. `due` starts as today.
 
 The value is written in the note's front matter. To add another tag or list item, press **+**. To remove a property, press **×** on its row.
-
-> [!note] Screenshot placeholder: malachite-add-properties-table
-> - **Shows:** the properties of a note with status, tags and due.
-> - **State:** the *status* values menu open.
-> - **Label:** 1 a property row, 2 the values used in the hub, 3 Other…, 4 the × key.
-> - **Crop:** the top of the note. Light and dark.
 
 ## Variations
 

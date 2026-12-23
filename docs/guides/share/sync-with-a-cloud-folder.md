@@ -2,6 +2,13 @@
 
 Use this to keep a hub in Dropbox, OneDrive, Google Drive or iCloud Drive. Paperboat syncs nothing itself: the provider's app does.
 
+> [!note] Picture: malachite-sync-with-a-cloud-folder-conflict
+> **Shows:** a conflict copy, marked in **Files**.
+> **State:** a copy of the example Tank Lab with a file `pump-check (Mei's conflicted copy 2026-12-01).md` beside `pump-check.md`, the gains `kp 55, ki 3` in it; the folder open in **Files**.
+> **Crop:** the **Files** panel.
+> **Alt:** A tree of files in which one copy of a note is marked as a conflict.
+> **Caption:** Malachite marks the copy that the sync app left.
+
 1. Put the hub's folder inside the synced folder, or move it there with **Move…** in {menu}`Settings > Hub`.
 2. Open the hub on each computer.
 

@@ -2,6 +2,20 @@
 
 Use this to connect notes and files, and to show one file inside another.
 
+> [!note] Picture: malachite-link-notes-picker
+> **Shows:** the list of notes that opens when you type two square brackets.
+> **State:** a copy of the example Tank Lab; *Pump check* open; on a new line `See [[` typed, then `sensor` in the list.
+> **Crop:** the list with the line above it.
+> **Alt:** A list of notes and headings that match the word sensor.
+> **Caption:** Type `[[` and a part of the name. {kbd}`Enter` puts the link in.
+
+> [!note] Picture: malachite-link-notes-menu
+> **Shows:** the keys and the menu of a link.
+> **State:** a copy of the example Tank Lab; *Pump check* open; the pointer on the link *step-response-5cm*, its ⋯ menu open.
+> **Crop:** the paragraph and the menu.
+> **Alt:** A link with a pencil and a menu key beside it, the menu open.
+> **Caption:** Point at a link to change it.
+
 ## Link to a note or file
 
 1. Type `[[`.

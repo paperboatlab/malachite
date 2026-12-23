@@ -2,6 +2,13 @@
 
 You record a measurement, plot it, and send the result as one HTML file. You need a hub and a Python runtime.
 
+> [!note] Picture: malachite-lab-report-result
+> **Shows:** the finished report.
+> **State:** the note *Drain test* as this page writes it, its cells run; scrolled so that the plot of `drain.csv` and the conclusion are in view; `drain.csv` beside the note in **Files**.
+> **Crop:** the whole window, which is 16:10.
+> **Alt:** A report with a cell, a plot of the measured level and a conclusion.
+> **Caption:** The report at the end of this page.
+
 ## 1. Make the data file
 
 1. Press {kbd}`Ctrl N`, name the note `Drain test`, and press {kbd}`Enter`.
@@ -35,12 +42,6 @@ The note draws the `level` column against `time`.
 2. Choose where to save, or let your browser download it.
 
 The file opens in any browser with no connection. It holds the code, its saved output and the plot, and it has no script.
-
-> [!note] Screenshot placeholder: malachite-lab-report-note
-> - **Shows:** the finished *Drain test* note with the cell, the plot and the callout.
-> - **State:** the cell has run; `drain.csv` is in Files.
-> - **Label:** 1 cell, 2 plot of drain.csv, 3 callout.
-> - **Crop:** whole window 1440x900. Light and dark.
 
 ## See also
 

@@ -2,6 +2,13 @@
 
 Use this to bring a picture, video, sound or data file into a note.
 
+> [!note] Picture: malachite-add-pictures-and-files-editor
+> **Shows:** the picture editor on the photo of the tank rig.
+> **State:** a copy of the example Tank Lab; *Step response at 5 cm* open; **Edit (crop, rotate)** pressed on the picture of the rig; the crop frame drawn around the tank and the sensor.
+> **Crop:** the editor's dialog.
+> **Alt:** A picture of a tank with a crop frame, and the tools to crop and rotate it.
+> **Caption:** Crop or rotate a picture without leaving the note.
+
 1. Drag the file onto the note, or paste a picture.
 2. Drop it where it should appear.
 

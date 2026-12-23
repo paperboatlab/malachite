@@ -15,11 +15,12 @@ The note draws it read-only, with a key to open it in its app.
 | A Simplicial flow or station | A drawing of its blocks and wires |
 | A note, or `note#Heading` | Its text, or that section |
 
-> [!note] Screenshot placeholder: malachite-show-results-in-a-note-embeds
-> - **Shows:** one note with a CSV plot, a run card and a flow drawing.
-> - **State:** the run card run once, the flow from a small Simplicial hub.
-> - **Label:** 1 CSV plot, 2 run card, 3 flow, 4 its Open in key.
-> - **Crop:** whole window 1440x900. Light and dark.
+> [!note] Picture: malachite-show-results-in-a-note-card
+> **Shows:** a CSV file drawn as a plot in a note, with the menu of its card.
+> **State:** a copy of the example Tank Lab; a note *Level* beside `runs/2026-11-17_14-01/level.csv` with the line `![[level.csv]]`; the ⋯ menu of the card open.
+> **Crop:** the card with the menu.
+> **Alt:** A plot of the level over the time, on a card with the name of its file and a menu.
+> **Caption:** Every embedded file sits on a card. Its menu opens the file where it belongs.
 
 ## Variations
 

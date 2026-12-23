@@ -1,6 +1,13 @@
-# Make, open and move hubs
+# Make and open hubs
 
 Use this to start a hub, switch between hubs, or change where one is.
+
+> [!note] Picture: malachite-manage-hubs-start
+> **Shows:** the Start page with a few hubs opened before.
+> **State:** no hub open; the hubs *Furuta Lab*, *tank-study* and *my-hub* opened before, and one single note.
+> **Crop:** the middle of the page: the keys and the list beside them.
+> **Alt:** The Start page with New hub, Open folder, Open file and New note, and a list of recent hubs.
+> **Caption:** Without a hub, Malachite opens on this page.
 
 ## Make or open a hub
 

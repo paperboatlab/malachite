@@ -1,34 +1,58 @@
-# Organise
+# Organise a hub
 
-A hub is one folder that you keep in order. These pages cover hubs, files, reading order, history and packages.
+Keep a project's notes and files in order, go back to earlier versions, and pass its packages on.
 
-**Tasks**
+A hub is a folder. Everything you see in Malachite is a file in it, so you can also look at a hub in your file manager, copy it or put it in a repository. [Hubs](pb:paperboat/concepts/hubs) are the same in every Paperboat app; the pages here say what you do with one in Malachite.
+
+Malachite keeps a version of a note each time you pause for a while, so an older text is never far away. When a note must not change any more, such as a finished measurement, you seal it. When a hub grows into a book, a list of links in its first note sets the order of the chapters.
+
+> [!note] Picture: malachite-organise-window
+> **Shows:** the files of a hub, a note, and the versions kept of it.
+> **State:** a copy of the example My Hub with the author *Mei*; the folders `balcony`, `pedal` and `uni` open in **Files**; *The fuzz pedal* open; three earlier versions of it made on different days, with a changed sentence each; **Links** scrolled so that **Versions** is in view.
+> **Crop:** the whole window.
+> **Alt:** Malachite with a tree of folders at the left, a note in the middle and a list of the note's versions at the right.
+> **Caption:** Everything is a file in one folder, and every note keeps its earlier versions.
+
+## Topics
+
+### Hubs
 
 ```toctree
-[[guides/organise/manage-hubs|Make, open and move hubs]]
-[[guides/organise/manage-files|Manage files: create, rename, move and group them]]
-[[guides/organise/set-contents-order|Set the contents order: chapters and pages]]
-[[guides/organise/use-the-trash|Use the trash]]
-[[guides/organise/restore-a-version|Restore a version]]
-[[guides/organise/seal-a-note|Seal a note]]
-[[guides/organise/manage-hub-packages|Manage a hub's packages]]
-[[guides/organise/make-a-package|Make a package from hub files]]
+[[guides/organise/manage-hubs]]
+[[guides/organise/open-an-example]]
 ```
 
-**Concepts**
+### Files and the window
 
-- [[concepts/hubs-and-files|Hubs and files]]
-- [[concepts/history-and-sealing|History and sealing]]
+```toctree
+[[guides/organise/manage-files]]
+[[guides/organise/set-contents-order]]
+[[guides/organise/arrange-the-window]]
+```
 
-**Reference**
+### Versions
 
-- [[reference/hub-settings|Hub settings]]
-- [[reference/formats|Formats]]
+```toctree
+[[guides/organise/restore-a-version]]
+[[guides/organise/seal-a-note]]
+```
 
-**Examples**
+### Packages
 
-- [[tutorials/publish-a-book|A hub as a book]]: chapters and reading order.
+```toctree
+[[guides/organise/manage-hub-packages]]
+[[guides/organise/make-a-package]]
+```
 
-## See also
+## Examples
 
-- [[guides/share/index|Share]]
+| Example | What it shows |
+| --- | --- |
+| [[tutorials/publish-a-book\|Publish a book]] | Chapters in reading order |
+| [[tutorials/lab-notebook\|Keep a lab notebook]] | A copy of an example hub, changed and restored |
+
+## Related information
+
+- [[concepts/hubs-and-files|Hubs and files]]: what is in the folder
+- [[concepts/history-and-sealing|History and sealing]]: what is kept, and for how long
+- [Work with hubs](pb:paperboat/guides/hubs/index): what is the same in every app

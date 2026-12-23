@@ -2,16 +2,18 @@
 
 Use this to read a hub in order, with contents, previous and next, and search.
 
+> [!note] Picture: malachite-read-a-hub-window
+> **Shows:** the reader on a page of a book.
+> **State:** the hub *Rig guide* of the tutorial *Publish a hub as a book*, finished; opened with **Open in reader** on the page *Wiring*.
+> **Labels:** 1 the contents, 2 **Search**, 3 the page, 4 **On this page**, 5 **Previous** and **Next**.
+> **Crop:** the whole window.
+> **Alt:** The reader with the chapters at the left, a page in the middle and its headings at the right.
+> **Caption:** The reader shows the hub as a book.
+
 1. Press {kbd}`Ctrl K`, then choose **Open in reader**.
 2. Pick a page in the contents, or use **Next** at the foot of a page.
 
 The reader opens in its own window at the note you had open. It follows changes as they are saved. Nothing can be edited and no cell runs.
-
-> [!note] Screenshot placeholder: malachite-read-a-hub-window
-> - **Shows:** Malachite reader on a chapter's page.
-> - **State:** a hub with chapters, one folded.
-> - **Label:** 1 Search, 2 Contents key, 3 contents, 4 page, 5 On this page, 6 Previous and Next.
-> - **Crop:** whole window 1440x900. Light and dark.
 
 ## Variations
 

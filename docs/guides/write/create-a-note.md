@@ -2,6 +2,13 @@
 
 Use this to start a new note, blank or from a template.
 
+> [!note] Picture: malachite-create-a-note-templates
+> **Shows:** the dialog **New note from a template** with a template chosen.
+> **State:** a copy of the example Tank Lab with a package `labnotes` in it that holds two templates, *Experiment* and *Weekly check*, made from two notes with {menu}`File > Make a package from these…` and installed; *Experiment* chosen, so that its first lines show.
+> **Crop:** the dialog.
+> **Alt:** A list with two note templates, the first one chosen, and its first lines below.
+> **Caption:** The templates of the package `labnotes`.
+
 ## A blank note
 
 1. Open the folder or a note where the new one should go.
@@ -18,12 +25,6 @@ The note opens with the caret at the end of its title. Text typed after {kbd}`En
 4. Type the name and press **Make the note**.
 
 The new note has the template's properties and body, with its own id, time and author. It never takes the template's title or seal; the template's first heading outside code becomes its title. Templates are installed for you, not for a hub.
-
-> [!note] Screenshot placeholder: malachite-create-a-note-templates
-> - **Shows:** the *New note from a template* dialog with templates from two packages.
-> - **State:** one template chosen, its first lines shown.
-> - **Label:** 1 Find a template, 2 package group, 3 preview, 4 Next….
-> - **Crop:** the dialog. Light and dark.
 
 ## Variations
 

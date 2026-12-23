@@ -2,6 +2,20 @@
 
 Use this to write and change a note's text.
 
+> [!note] Picture: malachite-edit-a-note-slash
+> **Shows:** the menu of blocks, opened by a slash on an empty line.
+> **State:** a copy of the example Tank Lab; *Pump check* open; `/` typed on a new line below its paragraph; nothing typed in the menu yet.
+> **Crop:** the menu with the lines of the note above it.
+> **Alt:** A menu with blocks to insert: a code block, text, three headings, lists and a to-do.
+> **Caption:** Type `/` on an empty line, then a few letters of what you want.
+
+> [!note] Picture: malachite-edit-a-note-format
+> **Shows:** the format bar above selected words.
+> **State:** a copy of the example Tank Lab; *Pump check* open; the words *60 % in 0.8 s* selected with the mouse.
+> **Crop:** the paragraph and the bar above it, about 700 px wide.
+> **Alt:** A small bar with bold, italic, strikethrough, code, link and formula above selected words.
+> **Caption:** The bar appears over the words you select.
+
 ## Write in blocks
 
 A note opens in Blocks: drawn as it reads, with no Markdown marks showing.
@@ -17,12 +31,6 @@ A shortcut at the start of a line changes the block as you type. For example `##
 1. Type `/` on a line.
 2. Type part of the name, such as `equation`.
 3. Press {kbd}`Enter`.
-
-> [!note] Screenshot placeholder: malachite-edit-a-note-slash
-> - **Shows:** a note with the `/` menu open.
-> - **State:** `/` typed on an empty line, the menu unfiltered.
-> - **Label:** 1 Basic, 2 Math & code, 3 Insert, 4 Inline.
-> - **Crop:** the note column around the menu. Light and dark.
 
 ## Format words
 

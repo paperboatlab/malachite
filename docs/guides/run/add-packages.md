@@ -1,4 +1,4 @@
-# Add packages
+# Add Julia and Python packages
 
 Use this when a cell needs a Julia or Python package.
 

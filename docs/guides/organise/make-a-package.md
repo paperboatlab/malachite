@@ -1,6 +1,13 @@
-# Make a package from hub files
+# Make a package
 
 Use this to give notes, scripts or models to other hubs and people. Notes become templates.
+
+> [!note] Picture: malachite-make-a-package-dialog
+> **Shows:** the dialog **Make a package**, filled in.
+> **State:** a copy of the example Tank Lab; the folder `projects/tank-level/notes` chosen and **Make a package from these…** pressed; the name `labnotes`, the notes *Pump check* and *Level sensor: weekly zero check* ticked, *In this hub* chosen.
+> **Crop:** the dialog.
+> **Alt:** A dialog with a name, a list of files with two of them ticked, what they become, a licence and a place.
+> **Caption:** Two notes become the templates of a package.
 
 1. Choose {menu}`Note > Make a package…`, or right-click files and choose **Make a package from these…**.
 2. Tick the files. Notes become templates, `.pss` files Simplicial subsystems and `.jl` files a Julia package. A file nothing takes is greyed; `packages/` and `.paperboat/` are not listed.
@@ -12,12 +19,6 @@ Use this to give notes, scripts or models to other hubs and people. Notes become
 A notification says where it is. With **Install it for me now** on, it is installed for you. **Save as .pbpkg…** packs it into one file.
 
 Your files are copied, never moved.
-
-> [!note] Screenshot placeholder: malachite-make-a-package-dialog
-> - **Shows:** the Make a package dialog with two notes ticked.
-> - **State:** a name typed, "It becomes" filled in.
-> - **Label:** 1 files, 2 name, 3 It becomes, 4 Where, 5 Make package.
-> - **Crop:** the dialog. Light and dark.
 
 ## Variations
 

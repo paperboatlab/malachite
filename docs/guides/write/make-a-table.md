@@ -2,6 +2,13 @@
 
 Use this to set out values in rows and columns.
 
+> [!note] Picture: malachite-make-a-table-bar
+> **Shows:** a table with the bar that changes it.
+> **State:** a copy of the example Tank Lab; *Tank characterisation v2* open; the cursor in the cell `5` of the column *Setpoint [cm]*.
+> **Crop:** the bar and the table.
+> **Alt:** A table of three tests with a bar above it: add a row or a column, align, sort and header.
+> **Caption:** The bar shows while the cursor is in the table.
+
 1. Type `/` and choose **Table**, or choose {menu}`Note > Insert table`.
 2. Type in the first cell.
 3. Press {kbd}`Tab` for the next cell, or {kbd}`Shift Tab` for the one before.

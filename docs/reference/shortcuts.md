@@ -1,4 +1,4 @@
-# Shortcuts
+# Keyboard shortcuts
 
 Every key of Malachite. {kbd}`Ctrl /` shows the list in the window. On a Mac, Ctrl is Cmd and Alt is Option.
 

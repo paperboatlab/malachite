@@ -1,4 +1,4 @@
-# Formats
+# File formats
 
 A hub is plain files. This is what Malachite writes.
 

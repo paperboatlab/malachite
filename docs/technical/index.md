@@ -1,12 +1,13 @@
-# Technical
+# For contributors
 
-How Malachite is built, for contributors.
+How Malachite is built, for people who work on it or build on it.
 
 ```toctree
-[[technical/architecture|Architecture: the server, the page and the runtimes]]
-[[technical/docs-and-ci|Docs and CI: exporting and checking a docs hub]]
+[[technical/architecture]]
+[[technical/docs-and-ci]]
 ```
 
-## See also
+## Related information
 
-- [[reference/formats|Formats]]
+- [[reference/formats|File formats]]: what Malachite writes into a hub
+- [Develop for Paperboat](pb:paperboat/develop/index)

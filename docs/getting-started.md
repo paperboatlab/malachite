@@ -1,117 +1,156 @@
-# Getting started
+# Getting started with Malachite
 
-Install Malachite, open a hub, and write a note with a link, a property and a running cell. It takes about 15 minutes.
+Malachite is the Paperboat app for notes. A note holds your text, your data and the code that works on it, and it lives in a hub: a folder with everything that belongs to one project.
 
-## Install and open
+On this page you make a hub, write down a measurement, compute something from it, and link a second note. It takes about 15 minutes, part of it the first start of Python.
 
-Install Malachite with the Paperboat CLI, or from the Launcher's Apps page. The [Paperboat guide](pb:paperboat/getting-started) says how to install Paperboat itself.
+> [!note] Picture: malachite-getting-started-window
+> **Shows:** the whole Malachite window with the note this page writes and the hub around it.
+> **State:** the hub `tank-study` as this page makes it: the notes *Drain test* and *Valve check* written as on the page, the Python cell run once so that `empty after 88 s` shows below it. *Drain test* is open; **Files** at the left and **Links** at the right are shown.
+> **Labels:** 1 the menu bar, 2 the hub's name, 3 **New note**, 4 the rail at the left edge, 5 **Files**, 6 the note, 7 **Links**.
+> **Crop:** the whole window.
+> **Alt:** The Malachite window: files at the left, a note with a cell and its result in the middle, links at the right.
+> **Caption:** The note you write on this page, in the hub you make for it.
+
+## The Malachite window
+
+The numbers are those in the picture.
+
+1. **Menu bar.** Every command, with its key.
+2. **Hub.** The hub you work in. Click it to open another one.
+3. **New note.** Makes a note. The arrow beside it makes one from a template.
+4. **Rail.** The pages of the hub: **Notes**, **Views**, **Graph** and **Log**. **Search**, **Settings** and **Help** are at its foot.
+5. **Files.** The notes and files of the hub.
+6. **Note.** What you write, with its properties above the text.
+7. **Links.** The notes that mention this one, the notes it mentions, and its earlier versions.
+
+## Open Malachite
+
+Open Malachite from the Launcher, Paperboat's own window. If it isn't there yet, [install Paperboat](pb:paperboat/getting-started) and add Malachite on the Launcher's **Apps** page.
+
+You can also do both in a terminal:
 
 ```sh
 paperboat app install malachite
 paperboat app open malachite
 ```
 
-It runs at `http://127.0.0.1:30474`.
-
-`paperboat app open malachite <folder>` opens that folder as a hub. `paperboat app stop malachite` stops it.
-
-## The window
-
-Without a folder, Malachite opens on the Start page. It offers **Open a hub…**, **New hub…**, **Open folder…** and **Open file…**, and lists what you opened last.
-
-> [!note] Screenshot placeholder: malachite-getting-started-start
-> - **Shows:** the Start page with a few recent hubs.
-> - **State:** no hub open; at least two hubs and one note opened before.
-> - **Label:** 1 "Open a hub…", 2 "New hub…", 3 "Open folder…", 4 "Open file…", 5 the recent list.
-> - **Crop:** whole window 1440x900. Light and dark.
-
-With a hub open, the window has these parts. [[reference/interface|Interface]] describes each one.
-
-- The **bar** at the top: the menus, the hub you work in, and **New note**.
-- The **rail** at the left edge: **Notes**, **Views**, **Graph** and **Log**; at its foot **Search**, **Settings** and **Help**.
-- The **Files** panel, the **note** in the middle, and the **Links** panel.
-
-> [!note] Screenshot placeholder: malachite-getting-started-window
-> - **Shows:** the Notes page with a note open, Files at the left and Links at the right.
-> - **State:** a hub with several linked notes; a note with properties and one run cell open.
-> - **Label:** 1 bar, 2 hub name, 3 New note, 4 rail, 5 Files, 6 note, 7 Links.
-> - **Crop:** whole window 1440x900. Light and dark.
+Malachite opens on its Start page.
 
 ## Make a hub
 
-1. On the Start page, press **New hub…**.
-2. Type `pump-study` as the name and confirm.
+1. Press **New hub…**.
+2. Type `tank-study` and press **Create**.
 
-Malachite makes the folder in `~/Documents/paperboat` and opens it. To use a folder you already have, press **Open folder…** and choose to make it a hub. Your files stay where they are.
+Malachite makes the folder `tank-study` in `Documents/paperboat` and opens it. The hub is empty, so the first thing it offers is **New note**.
+
+If your project already has a folder, press **Open folder…** instead. Malachite asks whether to make it a hub and leaves your files as they are.
 
 ## Write a note
 
 1. Press {kbd}`Ctrl N`.
-2. Type the title `Pump check` and press {kbd}`Enter`.
-3. Type a sentence, then press {kbd}`Enter`.
-4. Type `## Steps` and keep typing: the line becomes a heading.
-5. Type `[] check the seal` for a to-do.
+2. Type `Drain test` and press {kbd}`Enter`. This is the note's title and also names its file, `drain-test.md`.
+3. Press {kbd}`Enter` again to start a line below the title, and type `The tank drains through a 6 mm hole. Level every 10 s.`
+4. Press {kbd}`Enter`, type `## Result`, and press {kbd}`Enter`.
 
-The note saves itself as you type.
-
-## Link a second note
-
-1. On a new line, type `[[`, then `calibration`, and press {kbd}`Enter`.
-2. The link is marked *not written yet*. Click it: the click creates the note.
-
-The new note opens. The **Links** panel ({kbd}`Ctrl Alt B`) shows that *Pump check* links to it.
-
-## Add a property
-
-1. Go back to *Pump check*.
-2. In the properties above the text, add `status` and pick `open`, or keep the value it has.
-3. Add `tags` and type `pump`.
+As soon as you type the space after `##`, the line turns into a heading. There is no save key to press: the head of the note says *saving…* and then *saved*.
 
 ## Run a cell
 
-1. On an empty line, type `/` and choose **Julia snippet** or **Python snippet**.
-2. Type `1 + 1` in the block.
+1. On the empty line, type `/python` and press {kbd}`Enter`. A block for Python code appears.
+2. Type this code in it:
+
+   ```text
+   levels = [40, 31, 23, 17, 12]  # cm, one every 10 s
+   roots = [h ** 0.5 for h in levels]
+   rate = (roots[0] - roots[-1]) / 40
+   print(f"empty after {roots[0] / rate:.0f} s")
+   ```
+
 3. Press {kbd}`Ctrl Enter`.
 
-The result shows under the cell. The first run downloads the runtime and can take a few minutes. See [[guides/run/run-cells|Run cells]].
+The first run downloads Python, which takes a minute or two. Then the result appears below the code:
 
-> [!note] Screenshot placeholder: malachite-getting-started-first-note
-> - **Shows:** the finished note: title, properties, heading, to-do, link and a cell with its output.
-> - **State:** the *Pump check* note from the steps above, the cell just run.
-> - **Label:** 1 properties, 2 the link, 3 the cell, 4 its output.
-> - **Crop:** the note column. Light and dark.
+```text
+empty after 88 s
+```
 
-## Try an example
+The square root of the level falls at a steady rate, so two readings are enough to say when the tank is empty. Change `12` to `15` and run the cell again: with a slower drain it takes 103 s.
 
-Press {kbd}`Ctrl K` and choose one of the **Open example: …** commands. An example opens read-only in a new window. Its cells run but write nothing into it, and it keeps no versions. **copy it** makes a copy of your own that you can change, next to the hub you opened it from.
+## Link a second note
 
-More examples come with packages: the same list shows the ones you lack, and installs the package first.
+1. Click below the cell and type `The valve was open: see [[`. A list of the hub's notes opens.
+2. Type `Valve check`. There is no such note yet, so the list offers **Create “Valve check”**.
+3. Press {kbd}`Enter`.
 
-## Next
+Malachite creates the note and puts the link in your sentence. Click the link to open the note and write a line in it, for example `Fully open, 6 mm, checked with a gauge.`
 
-- [[tutorials/index|Tutorials]] for longer examples.
-- [[guides/write/index|Write]] for everything a note can hold.
-- [[concepts/hubs-and-files|Hubs and files]] to see what is on disk.
+Look at **Links** at the right: under **Backlinks** it lists *Drain test*, with the line that mentions this note.
 
-## All the documentation
+## Say what the note is about
+
+1. Click *Drain test* under **Backlinks** to go back.
+2. Above the title, open the menu of **status** and choose **done**.
+3. Press **Add property**, choose **tags**, and type `tank`.
+
+These are the note's properties. A [[guides/see-results/use-views|view]] can show all notes with the tag `tank`, or put them on a board by status.
+
+## Look at the files
+
+Everything you made is in the folder `Documents/paperboat/tank-study`: two Markdown files, and beside them a hidden folder `.paperboat` with the settings of the hub, the output of the cell and the earlier versions of both notes. Copy the folder and you have copied the hub.
+
+## Next steps
+
+| To | Read |
+| --- | --- |
+| Turn this note into a report with a plot | [[tutorials/lab-report\|Write a lab report]] |
+| Look at a finished lab notebook | [[guides/organise/open-an-example\|Open an example]] |
+| Learn what else a note can hold | [[guides/write/index\|Write notes]] |
+| Understand cells and sessions | [[concepts/cells-and-sessions\|Cells and sessions]] |
+
+## Contents
+
+### Introduction
 
 ```toctree
-[[index|Malachite: what it is]]
+[[index]]
 [[tutorials/index]]
+[[concepts/index]]
+```
+
+### Topics
+
+```toctree
 [[guides/write/index]]
 [[guides/run/index]]
 [[guides/see-results/index]]
 [[guides/organise/index]]
 [[guides/share/index]]
-[[concepts/index]]
-[[reference/index]]
 [[with-other-apps]]
-[[troubleshooting]]
-[[release-notes]]
-[[technical/index]]
 ```
 
-## See also
+### Reference
 
-- [[reference/shortcuts|Shortcuts]]
-- [[troubleshooting|Troubleshooting]]
+```toctree
+[[reference/interface]]
+[[reference/shortcuts]]
+[[reference/commands]]
+[[reference/settings]]
+[[reference/note-syntax]]
+[[reference/embeds]]
+[[reference/views]]
+[[reference/formats]]
+[[reference/hub-settings]]
+[[reference/reader-settings]]
+[[reference/site-export]]
+[[reference/command-line]]
+[[reference/messages]]
+[[troubleshooting]]
+[[release-notes]]
+```
+
+### For developers
+
+```toctree
+[[technical/index]]
+```

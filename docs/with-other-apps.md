@@ -1,4 +1,4 @@
-# With other apps
+# Work with other apps
 
 Every Paperboat app opens the same hub. Malachite shows the other apps' files in notes and opens them where they belong. Without the app installed, a file opens in Malachite.
 
