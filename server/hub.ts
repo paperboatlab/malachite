@@ -173,6 +173,22 @@ export const newId = (prefix = "n") => `${prefix}_${Date.now().toString(36)}${ra
 
 /** The settings file of a hub folder: where schema 2 keeps it, else where schema 1 did. */
 export const configFile = (root: string) => path.join(root, ".paperboat", "hub.toml");
+/** A hub.toml's text. One that is there and can't be read (a folder, no permission) is refused by its name, not thrown
+ *  as the system's error; the code is kept for who words it without the path (knownHubs.ts). */
+function readConf(file: string): string {
+  try {
+    return fs.readFileSync(file, "utf8");
+  } catch (e) {
+    const { code, message } = e as NodeJS.ErrnoException;
+    const why =
+      code === "EISDIR"
+        ? `${file} is a folder`
+        : code === "EACCES" || code === "EPERM"
+          ? `${file} can't be read: no permission`
+          : `${file} can't be read: ${message}`;
+    throw Object.assign(new HubError(say("malachite.msg.server-failed", { error: why }), 500), { code });
+  }
+}
 const oldConfigFile = (root: string) => path.join(root, "hub.toml");
 
 /** Paperboat's home, as the paperboat CLI finds it (src/lib/paths.cpp). */
@@ -278,7 +294,7 @@ export function exampleAbove(p: string): (Example & { root: string }) | null {
 export function peek(root: string): (Partial<HubConfig> & { schema: number }) | null {
   for (const f of [configFile(root), oldConfigFile(root)]) {
     if (fs.existsSync(f)) {
-      const c = readToml(fs.readFileSync(f, "utf8"));
+      const c = readToml(readConf(f));
       return { ...c, schema: Number(c.schema ?? 1) } as Partial<HubConfig> & { schema: number };
     }
   }
@@ -449,7 +465,7 @@ export class Hub {
       fs.renameSync(old, file);
       upgraded = true;
     }
-    const c = fs.existsSync(file) ? readToml(fs.readFileSync(file, "utf8")) : {};
+    const c = fs.existsSync(file) ? readToml(readConf(file)) : {};
     if (!fresh && Number(c.schema ?? 1) < 3 && this.moveOldLog()) upgraded = true;
     if (c.schema && Number(c.schema) > SCHEMA)
       throw new HubError(say("malachite.msg.hub-schema-newer", { schema: String(c.schema), reads: SCHEMA }));
