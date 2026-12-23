@@ -26,7 +26,6 @@ import { DocStates, editorOf, editorPatch, type EditorSettings, orderTabs } from
 import { normalizeReaderMargin, READER_MARGINS } from "@paperboatlab/ui/reader";
 import type { FileEntry, FileTreeHandle } from "@paperboatlab/ui/files";
 import {
-  baseName,
   fileClick,
   type LoadedSettings,
   Morph,
@@ -37,6 +36,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { split } from "../shared/frontmatter.ts";
 import { LANGS } from "../shared/langs.ts";
+import { linkResolver, walkOrder } from "../shared/reader/paths.ts";
 import {
   api,
   listen,
@@ -615,17 +615,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   // links resolve by path and name only: the same function while only what is in files changes (a save), so a
   // note's rendering stays as it is
   const pathList = useMemo(() => items.map((i) => i.path).join("\n"), [items]);
-  const resolve = useMemo(() => {
-    const paths = pathList ? pathList.split("\n") : [],
-      byName = new Map<string, string>();
-    for (const p of paths) {
-      const n = baseName(p).toLowerCase();
-      byName.set(n.replace(/\.md$/, ""), p);
-      byName.set(n, p);
-    }
-    const has = new Set(paths);
-    return (l: string) => (has.has(l) ? l : has.has(`${l}.md`) ? `${l}.md` : (byName.get(l.toLowerCase()) ?? null));
-  }, [pathList]);
+  const resolve = useMemo(() => linkResolver(pathList ? pathList.split("\n").sort(walkOrder) : []), [pathList]);
   const allLinks = useMemo(() => hubLinks(items, resolve), [items, resolve]);
   /** The open note's links to files not written yet that Create can start (Note › Create all missing). */
   const missing = useMemo(() => (note ? missingIn(note.body, note.path, resolve) : []), [note, resolve]);

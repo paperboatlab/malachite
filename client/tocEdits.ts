@@ -93,11 +93,11 @@ export function lineFor(text: string, from: string, path: string): number {
   return l ? l.line : -1;
 }
 
-/** How a line names a note: its file name where that finds it (`resolve`, as every link resolves), else its path
- *  from the hub's root, without `.md`. */
-export function targetFor(path: string, resolve: (link: string) => string | null): string {
+/** How a line of the note `from` names a note: its file name where that finds it (`resolve`, as every link resolves),
+ *  else its path from the hub's root, without `.md`. */
+export function targetFor(path: string, from: string, resolve: (link: string, from: string) => string | null): string {
   const name = path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "");
-  return resolve(name) === path ? name : path.replace(/\.md$/i, "");
+  return resolve(name, from) === path ? name : path.replace(/\.md$/i, "");
 }
 
 /** The note whose toctree lists `path` (the start note for a chapter), or null when the contents don't. */

@@ -15,6 +15,7 @@ import { FolderTrash, TrashError, stampOf, type Stamp } from "@paperboatlab/ui/t
 import { checkWithin, checkWritable, removeWithin, writeNew, writeWhole } from "@paperboatlab/ui/write-server";
 import { checkWho, mayWrite, whoActs } from "./who.ts";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
+import { byName } from "../shared/reader/paths.ts";
 import { withoutBom } from "../shared/text.ts";
 import type { Entry, Trashed, ViewFile } from "../shared/types.ts";
 
@@ -78,8 +79,6 @@ const HIDDEN = new Set([".paperboat", ".git", "node_modules", ".DS_Store"]);
 const hiddenName = (name: string) => HIDDEN.has(name) || name.startsWith(".") || name.endsWith(".tmp");
 export const SCHEMA = 3; // 1: hub.toml at the root; 2: .paperboat/hub.toml, with an id; 3: the log in .paperboat/log/
 const MONTH = /^\d{4}-\d{2}\.jsonl$/;
-// one collator for the tree's order: `localeCompare` with options builds one per call (seconds on a big hub)
-const byName = new Intl.Collator(undefined, { numeric: true }).compare;
 /** A walk's error to pass over: what was removed mid-walk, and, when `lenient`, what can't be read. */
 const skipped = (e: unknown, lenient: boolean) => {
   const code = (e as NodeJS.ErrnoException).code;

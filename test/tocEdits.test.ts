@@ -73,11 +73,11 @@ test("the line that names a note, gone or not: by its path from the note's folde
   assert.equal(lineFor(NOTE, "stations/index.md", "stations/x.md"), -1);
   // a note's line: its file name where that finds it, else its path
   assert.equal(
-    targetFor("stations/wiring.md", (l) => (l === "wiring" ? "stations/wiring.md" : null)),
+    targetFor("stations/wiring.md", "stations/index.md", (l) => (l === "wiring" ? "stations/wiring.md" : null)),
     "wiring",
   );
   assert.equal(
-    targetFor("stations/index.md", (l) => (l === "index" ? "index.md" : null)),
+    targetFor("stations/index.md", "index.md", (l) => (l === "index" ? "index.md" : null)),
     "stations/index",
   );
 });

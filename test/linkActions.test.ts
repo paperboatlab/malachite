@@ -10,7 +10,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
-import { linkResolver, rewriteLinks } from "../server/noteIndex.ts";
+import { rewriteLinks } from "../server/noteIndex.ts";
+import { linkResolver } from "../shared/reader/paths.ts";
 import { makeHub, skip, startApp, tempDir } from "./browser.ts";
 
 const tmp = (p: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));

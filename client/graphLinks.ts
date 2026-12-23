@@ -1,6 +1,6 @@
 // The hub's links as the graph's edges: what the Graph page and the Links card's local graph draw.
 import type { Item } from "../shared/types.ts";
-import { mdTarget } from "../shared/reader/paths.ts";
+import { mdResolver } from "../shared/reader/paths.ts";
 import { isFiltered, itemsOf, type View } from "./viewFiles.ts";
 
 /** One edge for a pair: `count` links, both ways added; `back`: `to` links to `from` as well. */
@@ -10,12 +10,13 @@ export type Link = { from: string; to: string; count?: number; back?: true };
 export const backlinksOf = (links: Link[], p: string) =>
   links.filter((l) => l.to === p || (l.back && l.from === p)).length;
 
-/** Every resolved link in the hub, as weighted undirected edges: `[[ ]]` links as `resolve` finds them, Markdown
- *  links and images by their path from the note's folder (exactly, or that path's note). A note that names a file
- *  twice (`[[x]]` and `[t](x.md)`) adds both occurrences to its pair. */
-export function hubLinks(items: Item[], resolve: (l: string) => string | null): Link[] {
+/** Every resolved link in the hub, as weighted undirected edges: `[[ ]]` links as `resolve` finds them from their note,
+ *  Markdown links and images by their path from the note's folder (exactly, or that path's note). A note that names a
+ *  file twice (`[[x]]` and `[t](x.md)`) adds both occurrences to its pair. */
+export function hubLinks(items: Item[], resolve: (l: string, from: string) => string | null): Link[] {
   const out: Link[] = [],
     has = new Set(items.map((i) => i.path)),
+    md = mdResolver((p) => has.has(p)),
     seen = new Map<string, number>();
   const add = (from: string, to: string | null) => {
     if (!to || to === from) return;
@@ -31,11 +32,8 @@ export function hubLinks(items: Item[], resolve: (l: string) => string | null): 
     }
   };
   for (const it of items) {
-    for (const l of it.linkOccurrences ?? it.links) add(it.path, resolve(l));
-    for (const l of it.mdLinkOccurrences ?? it.mdLinks ?? []) {
-      const t = mdTarget(it.path, l);
-      add(it.path, has.has(t) ? t : has.has(`${t}.md`) ? `${t}.md` : null);
-    }
+    for (const l of it.linkOccurrences ?? it.links) add(it.path, resolve(l, it.path));
+    for (const l of it.mdLinkOccurrences ?? it.mdLinks ?? []) add(it.path, md(l, it.path));
   }
   return out;
 }
