@@ -10,7 +10,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
 import { fromSvg, toSvg } from "../shared/diagram.ts";
-import { chrome, END, HOME, makeHub, tempDir, skip, startApp, waitForFile } from "./browser.ts";
+import { chrome, END, HOME, makeHub, openNotch, tempDir, skip, startApp, waitForFile } from "./browser.ts";
 
 const NOTE =
   "---\ntags: [tank]\n---\n# Tank fill\n\nThe level follows $\\dot h = q/A$, see [[Pump notes]].\n\n| a | b |\n| - | - |\n| 1 | 2 |\n";
@@ -2185,7 +2185,7 @@ test("Blocks is the one view: old ?mode= links open it (edit, the source), Ctrl 
     await command("Edit source");
     await page.locator(".note .cm-content", { hasText: "tags: [tank]" }).waitFor();
     assert.equal(await page.locator(".pm-doc").count(), 0);
-    await page.locator(".note .notch-peek").hover();
+    await openNotch(page);
     await page.locator(".efoot").getByRole("button", { name: "Back to the note" }).click();
     await page.locator(".pm-doc h1", { hasText: "Tank fill" }).waitFor();
     await command("Edit source");
