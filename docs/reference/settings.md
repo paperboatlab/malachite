@@ -4,7 +4,7 @@ Open with {menu}`File > Settings…`, the rail or {kbd}`Ctrl ,`. The pages:
 
 | Page | Holds | Applies to |
 | --- | --- | --- |
-| **General** | Theme, interface scale, how another app opens, how long the previous app runs | Every app |
+| **General** | Theme, interface scale, what a click on another app's file does, how another app opens, how long the previous app runs | Every app |
 | **Malachite** | How notes open, where cells run, new hubs' folder, note text size, margin, Files | Malachite |
 | **Editor** | Code colours, font, size, tabs, wrapping, completion, lint, preview tabs, keys (Standard, Vim, Helix) | Every app with an editor |
 | **Hub** | The open hub's name, author, history, folder, packages and reader. With no hub open: **Connect to a hub…** | The hub |

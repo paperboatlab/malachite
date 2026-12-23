@@ -19,7 +19,7 @@ The keys in Files are {kbd}`F2` to rename and {kbd}`Del` to trash. {kbd}`Left` a
 
 - **Important files and All files:** Files shows your own files. To see generated and settings files too, choose **All files** in the ⋯ menu at the head of Files, or {menu}`View > All files`.
 - **Order:** **Contents order** or **By name**, in the same menu. See [[guides/organise/set-contents-order|Set the contents order]].
-- **Folder icons:** **Set icon…** on a folder picks an emoji; **Reset icon** removes it.
+- **Folder icons:** **Set icon…** on a folder picks an emoji; **Reset icon** removes it. Each is an undo step.
 - **Reveal:** **Reveal in Files** on a tab shows its file in the tree; **Reveal in file manager** shows it on your computer.
 - **Web pages:** an `.html` file opens as source, with **Open in browser**.
 
