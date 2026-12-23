@@ -21,7 +21,7 @@ export const makeRoutes: Routes<HubCtx> = {
       if (p && !fs.statSync(at, { throwIfNoEntry: false })?.isDirectory()) {
         files.add(p);
         list.push(p);
-      } else list.push(...hub.files(p).map((f) => f.path));
+      } else list.push(...hub.files(p, undefined, false).map((f) => f.path)); // never a package short of a file unsaid
     }
     return await makeFiles((a) => paperboat(a, undefined, 60_000), [...new Set(list)], files);
   },
