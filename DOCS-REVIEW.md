@@ -1,6 +1,6 @@
 # Malachite 1.0.0 docs: review checklist
 
-Branch `docs/1.0.0`, made from `origin/main` at d237c63 (0.15.1). Remove this file before the merge.
+Branch `docs/1.0.0`, made from `origin/main` at d237c63 (0.15.1, still its head at the coverage pass). Remove this file before the merge.
 
 Check run: `malachite hub site docs/ <folder> --check`: 0 errors. Warnings: only `pb:` links without `--guides`.
 `npm run docs:export -- --check` passed on main's code; `docs/export/` is unchanged.
@@ -10,7 +10,37 @@ Help ids: 295 `help/<id>.html` pages before and after. All 44 interface ids now 
 
 1. **CI will fail on the docs action job.** `scripts/docs-offline.ts` (run by `.github/workflows/ci.yml`) still expects the old pages. It is not docs, so I did not change it. It needs: `getting_started.html` -> `getting-started.html`; `help/malachite.panel.files.html` -> `reference/interface.html#files-panel`; the search test `cloud hubs` -> `hubs.html` needs a new query and page (for example `conflict copies` -> `guides/share/sync-with-a-cloud-folder.html`).
 2. **Comments still name `docs/malachite-reader.md`:** `ARCHITECTURE.md` (two places), `.github/actions/hub-site/action.yml`, `.github/workflows/ci.yml`. It is now `reference/site-export` and `technical/docs-and-ci`.
-3. **The pages are much shorter than the old ones.** The old pages held version history ("From 0.x") and many edge-case rules (to-do editing, rename rewriting, package dialogs). I kept what a user acts on. If something you rely on is missing, it is in git history at d237c63.
+3. **Coverage pass: where the old pages' facts are now.** Old pages are those at d237c63. Behaviour that a user sees is in `reference/` or under Variations on the task page.
+
+| Old section | Its facts are now in | Left out as no longer true (changed by) |
+| --- | --- | --- |
+| getting_started: Start, Examples | `getting-started`, `reference/command-line` | |
+| getting_started: The window, Search | `reference/interface`, `guides/see-results/search-a-hub` | The hub control's drop-down and the Connect to a hub dialog (#610, #619) |
+| getting_started: Opening and saving, Switch app | `guides/write/edit-a-note`, `reference/interface`, `with-other-apps` | |
+| getting_started: When Malachite stops | `troubleshooting`, `reference/interface#malachite-stopped` | The old single stopped window (#564) |
+| getting_started: Settings, Help, Files panel | `reference/{settings,interface,editing}`, `guides/organise/manage-files` | Alt S for a screenshot: the command has no key (kit) |
+| notes: Blocks and Edit source | `reference/{note-syntax,editing}`, `guides/write/edit-a-note` | `***` typed on an empty line making a separator: it starts bold italic (#590) |
+| notes: Undo, the trash | `reference/{editing,interface}`, `guides/organise/{manage-files,use-the-trash}` | |
+| notes: Links to unwritten files, templates | `guides/write/{link-notes,create-a-note}`, `reference/interface` | |
+| notes: Links and embeds, link actions, flows | `guides/write/link-notes`, `reference/{embeds,note-syntax}` | A heading in a `[[link]]` going unchecked by the export (#381, #499) |
+| notes: Diagrams | `guides/write/draw-a-diagram` | |
+| notes: toctree, contents order, reference block | `guides/organise/set-contents-order`, `concepts/links-and-contents`, `reference/note-syntax` | |
+| notes: Properties, sealing, links, versions | `reference/{note-syntax,formats,interface}`, `guides/organise/{seal-a-note,restore-a-version}` | |
+| notes: Callouts, tabs, text size, margin | `reference/{note-syntax,interface,settings}`, `guides/write/edit-a-note` | |
+| notes: Views, graph, log | `reference/{views,interface}`, `guides/see-results/*` | Views in `views/` (#479) and `.malachite/` (#603): now `.paperboat/views/` |
+| cells | `guides/run/*`, `concepts/cells-and-sessions`, `reference/embeds` | Notes about Paperboat before 0.6.0 (#556) |
+| history | `guides/organise/restore-a-version`, `concepts/history-and-sealing` | |
+| hubs: settings, icons, reader, machine list | `reference/{hub-settings,reader-settings,formats}`, `guides/organise/manage-hubs` | The `.malachite` folder (#603) |
+| hubs: shared by every app, cloud, packages | `concepts/hubs-and-files`, `guides/share/sync-with-a-cloud-folder`, `guides/organise/{manage-hub-packages,make-a-package}` | The "old Paperboat" package notice (#556) |
+| malachite-reader: opening, contents, window | `guides/share/read-a-hub`, `concepts/the-reader`, `reference/reader-settings` | Only `##` and `###` having ids (#499) |
+| malachite-reader: export, checkout, CI, guides, versions, website | `reference/site-export`, `guides/share/{export-a-site,publish-on-a-website,export-a-note}`, `technical/docs-and-ci` | |
+| commands | `reference/{commands,shortcuts,command-line}` | |
+
+Also left out, though not shown to be untrue:
+
+- The paragraph on the toolkits' docs hub: it describes Simplicial's script, not Malachite.
+- `paperboat package check` and `update`, `paperboat package doctor --fix`, and Shots' `shots run` reading a screenshot's scene file: other tools' commands, not checked here.
+- "From 0.x" history, by the writing rules.
 
 ## 1. What changed, page by page
 
@@ -28,14 +58,14 @@ Moved and split (old -> new):
 | `messages.md` | `reference/messages` |
 | `index.md` | rewritten |
 
-New: `tutorials/*`, `concepts/*`, `guides/*/index`, `guides/share/{share-a-hub,work-in-a-shared-hub}`, `reference/index`, `with-other-apps`, `troubleshooting`, `release-notes`, `technical/{index,architecture}`.
+New: `reference/editing` (keys, lists, to-dos, paste, undo), `tutorials/*`, `concepts/*`, `guides/*/index`, `guides/share/{share-a-hub,work-in-a-shared-hub}`, `reference/index`, `with-other-apps`, `troubleshooting`, `release-notes`, `technical/{index,architecture}`.
 
 Removed as content: every "From 0.x" note and "Not written yet" box; the old `malachite.toml` migration; the CI toolkits-docs paragraph (it describes Simplicial's script); the old screenshot link to `/dev/`.
 
 ## 2. Pages to check by hand
 
 Home and tutorials
-- [ ] `index`: the category list and sidebar order.
+- [ ] `index`: the category list. The hub now starts at `getting-started`, whose contents list ends the page (`.paperboat/reader.toml` `start`).
 - [ ] `getting-started`: walk it on a fresh hub; New hub folder `~/Documents/paperboat` (`client/SettingsDialog.tsx`, `server/hub.ts`); clicking an unwritten link creates it at once (`client/blockLinks.ts` `followLink`).
 - [ ] `tutorials/lab-report`: run the Python cell; the CSV plot (`shared/reader/content.ts`).
 - [ ] `tutorials/publish-a-book`: typing a `toctree` block in Blocks (`client/editor/toctreeBlock.ts`).
@@ -82,6 +112,7 @@ Reference and the rest
 - [ ] `interface`: one section per help id (`client/help.ts`).
 - [ ] `shortcuts`: the hand-written tables (editor, Files, diagram, reader) against `client/editor/`, `fileMenu.ts`, `Diagram.tsx`.
 - [ ] `settings`, `commands`, `messages`: generated blocks render.
+- [ ] `editing`: each row of the to-do table (`client/editor/rules.ts`), paste (`shared/noteDocument.ts` `pastedMarkdown`), undo of 20 files (kit `DocStates`).
 - [ ] `note-syntax`: every row (`shared/reader/render.ts`, `callouts.ts`, `client/editor/rules.ts`).
 - [ ] `embeds`: (`shared/reader/embeds.ts`).
 - [ ] `views`: TOML keys and defaults (`client/viewFiles.ts`).
@@ -97,6 +128,7 @@ Reference and the rest
 - Containers on a Mac (Podman, Docker, Colima tested; Docker Desktop not) come from paperboat#580.
 - `technical/docs-and-ci` shows `hub-site@v1.0.0`: the tag does not exist until the release.
 - The spec asks `with-other-apps` for "Cell integration when files are linked". I read it as: a cell reads the other apps' files by path. Is something else meant?
+- `pb:paperboat/reference/commands` is linked for `paperboat example`; check that page covers it.
 - There is no query language; "queries" is covered as view filters and search (`reference/views`).
 - Are the tutorials enough? Both use only a hub you make yourself, no example package.
 
@@ -129,6 +161,10 @@ Reference and the rest
 ## 5. App bugs, reader problems, links, features not on main
 
 Possible app bugs
+- **The app's docs link does not open the start page.** Help opens `.../docs/malachite/<version>/`, which is `index.html`. `server/site.ts` always writes `index.md` there, whatever `start` says. The reader window, the contents and `/docs/malachite/` on the website do open Getting started. All products with an `index.md` and another `start` have this.
+- The Seal dialog says a sealed note "only takes annotations". There is no annotation feature.
+- Footnotes are not supported: `[^1]` with `[^1]: note` is drawn as a link to `note`.
+- An HTML comment shows as text in the reader and an exported site (only the table-widths comment is hidden).
 - Settings › Hub › Keep versions says "Every save is a version". Versions are made after two idle minutes and on a few events, versions are never removed, and the setting only limits the trash. The label and `keep` read as if they pruned history.
 - The `reference` block's line about shared entries links `user/shortcuts`, `user/commands`, `user/settings` and `user/messages-launcher` in the Paperboat guide (`shared/reader/reference.ts`). Paperboat's `docs/1.0.0` uses `reference/...`, and has no `user/messages-launcher` now.
 - Open issues that touch what the docs say: #614 (the graph and Create all missing resolve links differently from Backlinks), #561 (a rename while someone else types makes two notes), #575 (a plain-text conflict can duplicate a line; it is in `troubleshooting`), #578 (a diagram made by another person may need a refresh), #537 (input-method text after New note can be lost).

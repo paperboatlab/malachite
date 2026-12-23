@@ -48,7 +48,7 @@ Installing a name again replaces its templates, so nothing of the old version st
 
 ## paperboat example
 
-`paperboat example list` lists the examples and `paperboat example open <id>` opens one. See the [Paperboat guide](pb:paperboat/reference/command-line).
+`paperboat example list` lists the examples and `paperboat example open <id>` opens one. See the [Paperboat guide](pb:paperboat/reference/commands).
 
 ## See also
 
