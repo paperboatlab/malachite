@@ -11,7 +11,7 @@
 | `created` | date | | When it was made |
 | `keep` | `90d`, `1y`, `always` | `always` | How long the trash keeps files |
 | `ignore` | Git-style patterns | `.paperboat/out/ out/ *.tmp` | Never versioned, listed or searched |
-| `[packages]` | entries | | See [[reference/formats|Formats]] |
+| `[packages]` | entries | | See [[reference/formats\|Formats]] |
 
 In {menu}`Settings > Hub`: **Name** and **Author**; **Folder** with **Move…**; **Keep versions** (90 days, 1 year, Always) and **Leave out**; **Remove from the list**; **Packages** and **Reader**. An example's rows are read-only, with **Copy it…**.
 

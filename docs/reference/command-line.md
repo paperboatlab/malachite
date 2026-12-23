@@ -32,7 +32,7 @@ See [[guides/share/share-a-hub|Share a hub on your network]].
 | `paperboat hub restore <hub> <version> [path]` | Restore a version |
 | `paperboat hub trust <hub>`, `untrust <hub>` | Let its own packages install without asking |
 | `paperboat hub remove <hub>` | Take it off the list; files stay |
-| `paperboat hub site <hub> <folder>` | Export as a site; see [[reference/site-export|Site export]] |
+| `paperboat hub site <hub> <folder>` | Export as a site; see [[reference/site-export\|Site export]] |
 
 `--json` gives the result as JSON. `malachite hub …` runs the same commands.
 

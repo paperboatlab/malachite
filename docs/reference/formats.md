@@ -6,9 +6,9 @@ A hub is plain files. This is what Malachite writes.
 
 | Path | What it is |
 | --- | --- |
-| `.paperboat/hub.toml` | The hub's settings; see [[reference/hub-settings|Hub settings]] |
+| `.paperboat/hub.toml` | The hub's settings; see [[reference/hub-settings\|Hub settings]] |
 | `.paperboat/reader.toml` | How the reader shows it |
-| `.paperboat/views/*.toml` | Views; see [[reference/views|Views]] |
+| `.paperboat/views/*.toml` | Views; see [[reference/views\|Views]] |
 | `.paperboat/icons.toml` | Folder icons |
 | `.paperboat/history/<machine>.bundle` | Versions |
 | `.paperboat/log/<machine>/YYYY-MM.jsonl` | The activity log |

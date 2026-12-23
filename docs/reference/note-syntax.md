@@ -42,7 +42,7 @@ Links go only to `http`, `https`, `mailto`, files of the hub, and `pb:` (other g
 | `[[name\|words]]` | A link with other words |
 | `[[name#Heading]]` | A link to a heading |
 | `[[https://example.org]]` | A web link |
-| `![[name]]` | An embed; see [[reference/embeds|Embeds]] |
+| `![[name]]` | An embed; see [[reference/embeds\|Embeds]] |
 | `![[https://example.org/a.png]]` | A picture from the web |
 | `![alt](pictures/a.png)` | A picture, path from the note's folder |
 | `#tag` | A tag (not only numbers) |
@@ -88,7 +88,7 @@ A `+` after the brackets starts a foldable callout open; `-` starts it closed. W
 
 | Language | What it does |
 | --- | --- |
-| `julia`, `jl` | A Julia cell that runs; see [[guides/run/run-cells|Run cells]] |
+| `julia`, `jl` | A Julia cell that runs; see [[guides/run/run-cells\|Run cells]] |
 | `python`, `py` | A Python cell |
 | `toctree` | The contents: one `[[link]]` a line |
 | `reference` | A table drawn from a docs export |

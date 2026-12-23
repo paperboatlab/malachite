@@ -10,7 +10,7 @@ The note draws it read-only, with a key to open it in its app.
 | You embed | You see |
 | --- | --- |
 | A `.csv` file | A plot of its numeric columns, or its first rows |
-| A `.jl` or `.py` file | A [[guides/run/run-a-script|run card]] |
+| A `.jl` or `.py` file | A [[guides/run/run-a-script\|run card]] |
 | A Modelica `.mo` file | The class it declares and the classes inside |
 | A Simplicial flow or station | A drawing of its blocks and wires |
 | A note, or `note#Heading` | Its text, or that section |

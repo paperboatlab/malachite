@@ -29,3 +29,7 @@ Malachite is the Paperboat app for notes. A hub is one folder of Markdown notes 
 [[release-notes|Release notes]]
 [[technical/index|Technical: for contributors]]
 ```
+
+## See also
+
+- [[getting-started|Getting started]]
