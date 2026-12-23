@@ -16,7 +16,7 @@ import { NoSession, Sessions } from "./sessions.ts";
 import { Edits, FILES, LINES } from "./edits.ts";
 import { Live, type LiveTimes } from "./live.ts";
 import { kept, notKept as notWritten } from "./kept.ts";
-import { History, plainGit } from "./history.ts";
+import { finishPacks, History, plainGit } from "./history.ts";
 import { Hub, HubError, isViewPath, launched } from "./hub.ts";
 import { addRecent, hubAbove, remember, settings, watchSettings } from "./knownHubs.ts";
 import { say } from "../shared/messages.ts";
@@ -145,14 +145,6 @@ export function serve(
       history.save(history.versions(".", 1).length ? "Changes while Malachite was closed" : undefined);
     });
     let packTimer: NodeJS.Timeout | undefined, saveTimer: NodeJS.Timeout | undefined;
-    const pack = () => {
-      clearTimeout(packTimer);
-      try {
-        history.pack();
-      } catch (e) {
-        console.error(`malachite: history: ${(e as Error).message}`);
-      }
-    };
     // one version, now: whatever changed since the last one (null when nothing did)
     const edits = sharing && !hub.example ? new Edits(hub, history) : undefined;
     const save = (rest?: Who) => (edits ? edits.version(rest) : history.save());
@@ -166,7 +158,7 @@ export function serve(
         if (id && !packTimer)
           packTimer = setTimeout(() => {
             packTimer = undefined;
-            pack();
+            history.packSoon(notPacked);
           }, 5 * 60_000).unref();
         return id;
       } catch (e) {
@@ -238,7 +230,8 @@ export function serve(
         saveSoon();
       }, 120);
     });
-    const close = () => {
+    // `stopping`: the server goes, and nothing runs after it; else the window waits for this close, not for the bundle
+    const close = (stopping = false) => {
       if (live && shared?.root === real(hub.root)) live.close(); // what was typed in the live notes is written
       watcher.close();
       viewsWatcher.close();
@@ -249,7 +242,8 @@ export function serve(
       sessions.stop(); // this hub's sessions end; the daemon connection stays for the next hub
       try {
         save();
-        history.pack();
+        if (stopping) history.pack();
+        else history.packSoon(notPacked);
       } catch {
         /* the next open saves it */
       }
@@ -278,7 +272,11 @@ export function serve(
   };
 
   let cur: Open | null = null;
-  process.on("exit", () => cur?.close());
+  const notPacked = (e: Error) => console.error(`malachite: history: ${e.message}`);
+  process.on("exit", () => {
+    cur?.close(true);
+    finishPacks(notPacked);
+  });
   // an example says so: the page is read-only there and shows its banner, however it was opened
   const workspace = (): Workspace =>
     cur
@@ -491,7 +489,8 @@ export function serve(
     clearInterval(alive);
     live?.stop();
     share?.close();
-    cur?.close();
+    cur?.close(true);
+    finishPacks(notPacked);
     cur = null;
     control.close();
     for (const c of clients) c.end();
