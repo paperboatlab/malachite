@@ -780,7 +780,7 @@ test("the file changes on disk: what was typed is a version of its own, and the 
   world.stop();
 });
 
-test("a peer insertion between a sent prefix and its offline ending keeps the intact word in a version", async (t) => {
+test("the offline ending of a word stays with its sent beginning when a peer typed there", async (t) => {
   const world = new World({ writeMs: 60_000 }),
     a = world.open("Ada", "win-ada-0001"),
     b = world.open("Bo", "win-bo-0002");
@@ -797,9 +797,9 @@ test("a peer insertion between a sent prefix and its offline ending keeps the in
   a.back();
   await world.tick();
   await a.session.save();
-  assert.equal(world.file, "alpha ow peerner5;\n\nbeta\n\ngamma\n");
-  assert.equal(b.text, world.file);
-  assert.ok(world.written.flatMap((w) => w.parts).some((p) => p.text === intact));
+  assert.equal(intact, "alpha owner5;\n\nbeta\n\ngamma\n");
+  assert.equal(world.file, "alpha owner5; peer\n\nbeta\n\ngamma\n");
+  assert.deepEqual([a.text, b.text, world.rescued], [world.file, world.file, []]);
 });
 
 test("when the server starts again with the same file, unsent words go onto the saved text", async () => {
@@ -2116,7 +2116,7 @@ for (const when of ["mid-word", "after restart"]) {
     const keys: Key[] = [],
       samples = new Map<string, Sample>();
     const phases: ReturnType<typeof capture.cut>[] = [];
-    const disk = NOTE.replace("alpha", "alpha\n\nada35 owner30;; ad owa36;ner31;");
+    const disk = NOTE.replace("alpha", "alpha\n\nada35; ada36; owner30; owner31;");
     const stop = () => {
       for (const w of world.wins) w.offline();
       world.live.close();
@@ -2172,10 +2172,10 @@ for (const when of ["mid-word", "after restart"]) {
     await type(ada, 36, " ad");
     await type(owner, 31, " ow");
     await type(ada, 36, "a36;");
-    assert.ok(!ada.text.includes("ada36;"));
+    assert.ok(ada.text.includes("ada36;"));
     if (when === "mid-word") stop();
     await type(owner, 31, "ner31;");
-    assert.ok(!owner.text.includes("owner31;"));
+    assert.ok(owner.text.includes("owner31;"));
     if (when === "mid-word") await restart();
     assert.equal((await owner.session.save()).saved, true);
     await world.tick();
@@ -2188,8 +2188,7 @@ for (const when of ["mid-word", "after restart"]) {
       const proof = replayTyping(world.root, NOTE, history, input, windows, () => {});
       return ["ada36;", "owner31;"].map((word) => proof(word, samples));
     };
-    const run = "ad owa36;ner31;";
-    assert.deepEqual(prove(), [run, run]);
+    assert.deepEqual(prove(), [undefined, undefined]); // both are whole
     if (when !== "mid-word") return;
     // Keep the final file unchanged. It alone cannot prove any of these.
     const refuse = (change: (trace: typeof phases) => void, reason: RegExp) => {
@@ -2198,7 +2197,7 @@ for (const when of ["mid-word", "after restart"]) {
       assert.throws(() => prove(trace), reason);
     };
     refuse(([a]) => {
-      a.disk = a.disk.replace(";; ad", ";;ad");
+      a.disk = a.disk.replace("; owner30", ";owner30");
     }, /reproduce the file/);
     refuse(([, b]) => {
       b.opened[0].text = NOTE;
@@ -2238,36 +2237,6 @@ for (const when of ["mid-word", "after restart"]) {
     refuse(([, b]) => {
       b.batches[0].result.from++;
     }, /discontinuous/);
-    const n = keys.length - 6,
-      first = keys.findIndex((k) => k.word === "owner31;");
-    const key = keys[n];
-    assert.equal(key.left, " ada35 owner30;; ad owa36;");
-    // The full peer batch may already be visible or still in flight. A
-    // post-restart view can lose exactly the opening indent of this block.
-    const reopened = keys.map((k, i) => (i < n ? k : { ...k, left: k.left!.slice(1) }));
-    assert.deepEqual(prove(phases, reopened), [run, run]);
-    assert.deepEqual(prove(phases, keys.with(n, { ...key, left: key.left.slice(0, -4) })), [run, run]);
-    // A later retained draft cannot supply Ada's earlier semicolon.
-    const extra = { ...keys[n - 1], word: "ada37;", after: capture.count() };
-    assert.deepEqual(prove(phases, [...keys, extra]), [run, run]);
-    assert.throws(() => prove(phases, [...keys, { ...extra, after: keys[n - 1].after }]), /ambiguous key/);
-    assert.throws(() => prove(phases, [...keys, { ...extra, after: 0 }]), /inconsistent submission order/);
-    for (const input of [
-      keys.toSpliced(first, 1),
-      keys.toSpliced(n, 1),
-      keys.toSpliced(n, 0, key),
-      keys.toSpliced(n, 2, keys[n + 1], key),
-      keys.with(n, { ...key, by: "ada" }),
-      keys.with(n, { ...key, left: "beta" }),
-      keys.with(n, { ...key, left: " " + key.left }),
-      keys.with(n, { ...key, left: key.left.slice(0, -3) }),
-      keys.with(n, { ...key, right: "tail" }),
-      keys.with(n, { ...key, block: key.block + 1 }),
-      keys.with(n, reopened[n]),
-      keys.with(n, { ...key, left: null }),
-      keys.with(n, { ...key, word: "owner32;" }),
-    ])
-      assert.throws(() => prove(phases, input), /accepted more|ambiguous key|caret left|incomplete/);
   });
 }
 
@@ -2584,14 +2553,14 @@ test("replay verifies edited lifetimes and an empty rejoin between two writers a
   }, /duplicate or empty/);
 });
 
-test("a whole peer batch can move pending typing over Enter and into the new paragraph", async (t) => {
-  const { world, ada, owner, initial, capture, keys, samples, windows, type, post, deliver } = await typingPair(t);
+test("pending typing stays on its line when a peer began a paragraph there", async (t) => {
+  const { world, ada, owner, initial, capture, type, post, deliver } = await typingPair(t);
   owner.session.apply(owner.session.state.tr.split(71, 1, [{ type: schema.nodes.paragraph }]));
   type(ada, 1, " ad");
   type(owner, 1, " o");
   type(ada, 1, "a1;");
   await post();
-  deliver(ada, 3, 81, 6);
+  deliver(ada, 3, 77, 6);
   type(owner, 1, "w");
   await post();
   deliver(owner, 9, 82, 1);
@@ -2599,7 +2568,7 @@ test("a whole peer batch can move pending typing over Enter and into the new par
   type(ada, 2, " ");
   type(owner, 1, "ner");
   await post();
-  deliver(ada, 13, 86, 1);
+  deliver(ada, 13, 78, 1);
   type(ada, 2, "ad");
   type(owner, 1, "1;");
   await post();
@@ -2609,28 +2578,18 @@ test("a whole peer batch can move pending typing over Enter and into the new par
   await world.tick();
   assert.equal((await owner.session.save()).saved, true);
   await world.tick();
-  const run = "o ada1;wner ad1;a2;",
-    disk = initial + "\n" + run + "\n";
+  // Ada stays on the line where she typed, and the owner has the new one
+  const disk = initial.replace("line six", "line six ada1; ada2;\n\nowner1;");
   assert.deepEqual([world.file, ada.text, owner.text, ada.head, owner.head], [disk, disk, disk, "saved", "saved"]);
   const phase = capture.cut(disk);
   assert.deepEqual(
     phase.batches.map((b) => b.result.version),
     [3, 9, 13, 16, 18, 21],
   );
-  const prove = (input = keys) =>
-    replayTyping(world.root, initial, [phase], input, windows, () => {})("owner1;", samples);
-  assert.equal(prove(), run);
-  // Ada saw the original paragraph. She cannot see just the Enter,
-  // or switch back to that paragraph after the rest of the POST.
-  for (const change of [{ block: 7, left: "" }, { block: 7, left: " " }, { block: 5 }, { right: "x" }])
-    assert.throws(() => prove(keys.with(0, { ...keys[0], ...change })), /caret left/);
-  const first = keys.findIndex((k) => k.word === "ada2;");
-  assert.throws(() => prove(keys.with(first, { ...keys[first], block: 6, left: "line six ada1;" })), /caret left/);
 });
 
-test("a pending suffix crosses complete peer words and a batch that splits another paragraph", async (t) => {
-  const { world, ada, owner, initial, capture, keys, samples, windows, type, move, send, post, deliver } =
-    await typingPair(t);
+test("a pending ending stays with its word across many peer words and a batch that splits another paragraph", async (t) => {
+  const { world, ada, owner, initial, capture, type, move, send, post, deliver } = await typingPair(t);
   await send(ada, 1, " ada1;");
   await send(owner, 1, " ow");
   await send(owner, 1, "ner");
@@ -2639,11 +2598,10 @@ test("a pending suffix crosses complete peer words and a batch that splits anoth
   await send(owner, 2, " ow");
   await send(ada, 2, "a2;");
   await send(owner, 2, "ner2;");
-  const base = "line six ada1; owner1; ad owa2;ner2;";
   type(ada, 3, " ad");
   type(owner, 3, " o");
   await post();
-  deliver(owner, 31, 104, 2);
+  deliver(owner, 31, 89, 2);
   type(ada, 3, "a");
   await post();
   deliver(ada, 33, 105, 1);
@@ -2651,7 +2609,7 @@ test("a pending suffix crosses complete peer words and a batch that splits anoth
   type(owner, 3, "wne");
   await post(true); // The owner's next POST overtakes Ada's queued suffix.
   deliver(ada, 36, 110, 3);
-  assert.equal(ada.session.state.selection.$head.parent.textContent, base + " ad ownea3;");
+  assert.equal(ada.session.state.selection.$head.parent.textContent, "line six owner1; owner2; owne ada1; ada2; ada3;");
   ada.offline();
   await send(owner, 3, "r");
   await send(owner, 3, "3");
@@ -2674,74 +2632,24 @@ test("a pending suffix crosses complete peer words and a batch that splits anoth
   assert.equal(ada.live.unconfirmed.length, 22);
   type(owner, 5, "5;");
   await post();
-  deliver(owner, 75, 149, 2);
+  deliver(owner, 75, 125, 2);
   await send(owner, 6, " owner6");
   await send(owner, 6, ";");
   assert.equal((await owner.session.save()).saved, true);
   await world.tick();
   const disk = initial
     .replace("line four", "line four\n\nada5; ada6;")
-    .replace("line six", base + " ad owner3; owner4; ownera3; ada4;5; owner6;");
+    .replace("line six", "line six owner1; owner2; owner3; owner4; owner5; owner6; ada1; ada2; ada3; ada4;");
   assert.deepEqual([world.file, ada.text, owner.text, ada.head, owner.head], [disk, disk, disk, "saved", "saved"]);
   const phase = capture.cut(disk);
   assert.deepEqual(
     phase.batches.slice(8).map((b) => b.result.version),
     [31, 33, 36, 37, 38, 40, 41, 44, 47, 50, 51, 53, 75, 84, 85],
   );
-  const prove = (input = keys, history = phase, spans = samples) =>
-    replayTyping(world.root, initial, [history], input, windows, () => {})("ada3;", spans);
-  const run = "ad owner3; owner4; ownera3; ada4;5; owner6;";
-  assert.equal(prove(), run);
-  // Ada saw call 9 inside ada3. Call 10 can arrive between the count
-  // at the start of ada4 and its first recorded input.
-  const count = (word: string, after: number) => keys.map((k) => (k.word === word ? { ...k, after } : k));
-  assert.throws(() => prove(count("ada4;", 9)), /ada3; saw call 9/);
-  assert.equal(prove(count("ada4;", 10)), run);
-  assert.throws(() => prove(count("ada5;", 12)), /inconsistent submission order/);
-  // Keep the final bytes identical. The space and 'o' arrive together.
-  const n = keys.findIndex((k) => k.word === "ada3;" && k.char === "3");
-  assert.equal(keys[n].left, base + " ad oa");
-  // Move both peer batches to the semicolon without changing any accepted text.
-  const jump = (after: number) =>
-    count("ada4;", after)
-      .with(n, { ...keys[n], left: base + " ada" })
-      .with(n + 1, { ...keys[n + 1], left: base + " ad ownea3" });
-  assert.throws(() => prove(jump(10)), /ada3; saw call 10/);
-  assert.equal(prove(jump(11)), run);
-  assert.throws(() => prove(keys.with(n, { ...keys[n], left: base + " ad owner3; owner4; ownera" })), /future typing/);
-  assert.throws(() => prove(keys.with(n, { ...keys[n], left: base + " ad a" })), /caret left/);
-  assert.throws(
-    () =>
-      prove(
-        keys.map((k) =>
-          k.word === "ada3;" && k.left?.includes(" ad oa") ? { ...k, left: k.left.replace(" ad oa", " ada") } : k,
-        ),
-      ),
-    /no peer delivery/,
-  );
-  // A complete proof also needs the other paragraph, both parts of the
-  // crossing word and the rest of each writer's final batch.
-  for (const word of ["owner3;", "owner4;", "owner5;", "ada4;", "ada5;", "ada6;", "owner6;"]) {
-    const i = keys.findLastIndex((k) => k.word === word);
-    const k = keys[i];
-    assert.throws(() => prove(keys.with(i, { ...k, block: k.block + 1 })), /caret left/);
-    assert.throws(() => prove(keys.toSpliced(i, 1)), /accepted more/);
-    assert.equal(prove(keys.toSpliced(i - 1, 0, { ...keys[i - 1] })), undefined);
-    const missing = new Map(samples);
-    missing.delete(word);
-    assert.equal(prove(keys, phase, missing), undefined);
-  }
-  const partial = structuredClone(phase);
-  const suffix = partial.batches.find((b) => b.result.version === 75)!;
-  suffix.batch.steps = suffix.batch.steps.slice(0, -1);
-  assert.throws(() => prove(keys, partial), /discontinuous/);
-  const other = structuredClone(phase);
-  other.batches.find((b) => b.result.version === 75)!.batch.session = "other";
-  assert.throws(() => prove(keys, other), /discontinuous/);
 });
 
 test("a delayed POST spans two paragraphs and the final POST also includes the next word", async (t) => {
-  const { world, ada, owner, initial, capture, keys, samples, windows, type, move, send } = await typingPair(t);
+  const { world, ada, owner, initial, capture, type, move, send } = await typingPair(t);
   ada.offline();
   type(ada, 1, " ada1;");
   move(ada, "line four");
@@ -2756,7 +2664,7 @@ test("a delayed POST spans two paragraphs and the final POST also includes the n
   await send(owner, 3, " owner3;");
   assert.equal((await owner.session.save()).saved, true);
   await world.tick();
-  const run = "ow ada1;ner2; owner3;";
+  const run = "owner2; owner3; ada1;";
   const disk = initial.replace("line four", "line four ada2;").replace("line six", "line six owner1;\n\n" + run);
   assert.deepEqual([world.file, ada.text, owner.text], [disk, disk, disk]);
   const phase = capture.cut(disk);
@@ -2764,14 +2672,6 @@ test("a delayed POST spans two paragraphs and the final POST also includes the n
     phase.batches.map((b) => b.result.version),
     [8, 12, 24, 37],
   );
-  const prove = (input = keys) =>
-    replayTyping(world.root, initial, [phase], input, windows, () => {})("owner2;", samples);
-  assert.equal(prove(), run);
-  for (const word of ["owner1;", "ada2;", "owner3;"]) {
-    const i = keys.findIndex((k) => k.word === word);
-    assert.throws(() => prove(keys.with(i, { ...keys[i], left: "unseen" })), /caret left/);
-    assert.throws(() => prove(keys.toSpliced(i, 1)), /accepted more/);
-  }
 });
 
 for (const size of [41, 788])
@@ -2844,8 +2744,8 @@ for (const size of [41, 788])
     }
   });
 
-test("a peer paragraph between two keys must start at the writer's exact edge", async (t) => {
-  const { world, ada, owner, initial, capture, keys, samples, windows, move, send } = await typingPair(t);
+test("a peer's Enter behind a half-typed word leaves the word whole", async (t) => {
+  const { world, ada, owner, initial, move, send } = await typingPair(t);
   await send(owner, 1, " ow");
   move(ada, " ow");
   ada.session.apply(ada.session.state.tr.split(ada.session.state.selection.head));
@@ -2853,20 +2753,13 @@ test("a peer paragraph between two keys must start at the writer's exact edge", 
   await send(owner, 1, "ner1;");
   assert.equal((await owner.session.save()).saved, true);
   await world.tick();
-  const run = "ow\n\nada1;ner1;";
+  const run = "owner1;\n\nada1;";
   const disk = initial.replace("line six", "line six " + run);
   assert.deepEqual([world.file, ada.text, owner.text], [disk, disk, disk]);
-  const phase = capture.cut(disk);
-  const prove = (input = keys) =>
-    replayTyping(world.root, initial, [phase], input, windows, () => {})("owner1;", samples);
-  assert.equal(prove(), run);
-  const i = keys.findIndex((k) => k.by === "owner" && k.char === "n");
-  assert.throws(() => prove(keys.with(i, { ...keys[i], block: keys[i].block - 1 })), /caret left/);
-  assert.throws(() => prove(keys.toSpliced(i, 1)), /accepted more/);
 });
 
-test("a peer appends before Enter and later typing extends the first paragraph", async (t) => {
-  const { world, ada, owner, initial, capture, keys, samples, windows, move, send } = await typingPair(t);
+test("a peer's words and Enter behind a half-typed word leave the word whole", async (t) => {
+  const { world, ada, owner, initial, move, send } = await typingPair(t);
   await send(owner, 1, " ow");
   move(ada, " ow");
   await send(ada, 1, " ada1;");
@@ -2877,17 +2770,9 @@ test("a peer appends before Enter and later typing extends the first paragraph",
   await send(owner, 2, " owner2;");
   assert.equal((await owner.session.save()).saved, true);
   await world.tick();
-  const run = "ow ada1; owner2;\n\nada2;ner1;";
+  const run = "owner1; ada1; owner2;\n\nada2;";
   const disk = initial.replace("line six", "line six " + run);
   assert.deepEqual([world.file, ada.text, owner.text], [disk, disk, disk]);
-  const phase = capture.cut(disk);
-  const prove = (input = keys) =>
-    replayTyping(world.root, initial, [phase], input, windows, () => {})("owner1;", samples);
-  assert.equal(prove(), run);
-  const last = keys.at(-1)!;
-  assert.equal(prove(keys.with(-1, { ...last, block: last.block + 1 })), undefined);
-  assert.equal(prove(keys.with(-1, { ...last, left: "" })), undefined);
-  assert.throws(() => prove(keys.slice(0, -1)), /accepted more/);
 });
 
 async function restartTyping(world: World, capture: ReturnType<typeof observeTyping>, disk: string) {
@@ -2907,8 +2792,8 @@ async function restartTyping(world: World, capture: ReturnType<typeof observeTyp
   return [first, capture.cut(world.file)];
 }
 
-test("a peer's last key crosses the other writer's paragraph break", async (t) => {
-  const { world, ada, owner, initial, capture, keys, samples, windows, send } = await typingPair(t);
+test("a last key stays with its word when the other writer began a paragraph there", async (t) => {
+  const { world, ada, owner, initial, capture, send } = await typingPair(t);
   await send(ada, 35, " ada35");
   owner.session.apply(owner.session.state.tr.split(owner.session.state.selection.head));
   await send(owner, 31, " ow");
@@ -2916,21 +2801,14 @@ test("a peer's last key crosses the other writer's paragraph break", async (t) =
   await send(owner, 31, "ner31;");
   assert.equal((await owner.session.save()).saved, true);
   await world.tick();
-  const run = "ada35\n\now;ner31;";
-  const disk = initial.replace("line six", "line six " + run);
+  const run = "\n\nowner31; ada35;";
+  const disk = initial.replace("line six", "line six" + run);
   assert.deepEqual([world.file, ada.text, owner.text], [disk, disk, disk]);
-  const history = await restartTyping(world, capture, disk);
-  const prove = (input = keys) =>
-    replayTyping(world.root, initial, history, input, windows, () => {})("owner31;", samples);
-  assert.equal(replayTyping(world.root, initial, [history[0]], keys, windows, () => {})("owner31;", samples), run);
-  assert.equal(prove(), run);
-  const i = keys.findIndex((k) => k.word === "ada35;" && k.char === ";");
-  assert.throws(() => prove(keys.toSpliced(i, 1)), /accepted more/);
-  assert.throws(() => prove(keys.with(i, { ...keys[i], left: "wrong" })), /caret left/);
+  await restartTyping(world, capture, disk);
 });
 
-test("a later paragraph separates the two surviving halves of a word", async (t) => {
-  const { world, ada, owner, initial, capture, keys, samples, windows, send, move } = await typingPair(t);
+test("a word is only cut where another person puts their caret into it", async (t) => {
+  const { world, ada, owner, initial, capture, send, move } = await typingPair(t);
   await send(owner, 23, " owner");
   move(ada, " owner");
   ada.session.apply(ada.session.state.tr.split(ada.session.state.selection.head));
@@ -2942,22 +2820,15 @@ test("a later paragraph separates the two surviving halves of a word", async (t)
   await send(ada, 34, " ada34;");
   assert.equal((await owner.session.save()).saved, true);
   await world.tick();
-  const run = "owner ada33;\n\nada34;\n\nada22;23;";
+  const run = "owner ada33;\n\nada34;23;\n\nada22;";
   const disk = initial.replace("line six", "line six " + run);
   assert.deepEqual([world.file, ada.text, owner.text], [disk, disk, disk]);
-  const history = await restartTyping(world, capture, disk);
-  const prove = (input = keys) =>
-    replayTyping(world.root, initial, history, input, windows, () => {})("owner23;", samples);
-  assert.equal(replayTyping(world.root, initial, [history[0]], keys, windows, () => {})("owner23;", samples), run);
-  assert.equal(prove(), run);
-  const last = keys.at(-1)!;
-  assert.equal(prove(keys.with(-1, { ...last, block: last.block + 1 })), undefined);
-  assert.throws(() => prove(keys.slice(0, -1)), /accepted more/);
+  await restartTyping(world, capture, disk);
 });
 
 for (const paragraph of [false, true]) {
   test(`a queued writer returns inside a later pending word (paragraph ${paragraph})`, async (t) => {
-    const { world, ada, owner, initial, capture, keys, samples, windows, type, move, send } = await typingPair(t);
+    const { world, ada, owner, initial, capture, type, move, send } = await typingPair(t);
     await send(ada, 20, " ad");
     await send(owner, 17, " owner1");
     owner.offline();
@@ -2981,17 +2852,10 @@ for (const paragraph of [false, true]) {
     await world.tick();
     assert.equal((await owner.session.save()).saved, true);
     await world.tick();
-    const run = "ad owner1a20; ada21;7; owner18; owner19;  owner22;" + (paragraph ? "\n\nowner23;" : "") + "owner20;";
+    const run = "owner17; owner18; owner19;  owner22;" + (paragraph ? "\n\nowner23;" : "") + "owner20; ada20; ada21;";
     const disk = initial.replace("line four", "line four  owner24;owner21;").replace("line six", "line six " + run);
     assert.deepEqual([world.file, ada.text, owner.text], [disk, disk, disk]);
-    const history = await restartTyping(world, capture, disk);
-    const prove = (input = keys) =>
-      replayTyping(world.root, initial, history, input, windows, () => {})("ada20;", samples);
-    assert.equal(prove(), run);
-    const i = keys.findIndex((k) => k.word === "owner22;");
-    assert.equal(keys[i].right, "owner20;");
-    assert.throws(() => prove(keys.with(i, { ...keys[i], right: "" })), /caret left/);
-    assert.throws(() => prove(keys.toSpliced(i, 1)), /accepted more/);
+    await restartTyping(world, capture, disk);
   });
 }
 
@@ -3078,3 +2942,26 @@ test("a kept version lacks nothing when every letter of it is in the note where 
   assert.equal(lacks(note, "alpha beta one two\n\nbeta one two\n\ngamma\n"), true); // the words stand elsewhere only
   assert.equal(lacks(note, "alpha\n\nbeta one two\n\ndelta\n\ngamma\n"), true);
 });
+
+for (const [name, lines] of [
+  ["two spaces a line ends with", 1],
+  ["two lines that each end with a space", 2],
+] as const)
+  test(`a restart can read ${name} out of the note`, async (t) => {
+    const { world, ada, owner, initial, capture, keys, windows, send, move } = await typingPair(t);
+    await send(owner, 1, " owner1; ");
+    move(ada, lines === 1 ? "owner1; " : "line five");
+    await send(ada, 1, lines === 1 ? " " : " ada1; ");
+    assert.equal((await owner.session.save()).saved, true);
+    await world.tick();
+    const disk =
+      lines === 1
+        ? initial.replace("line six", "line six owner1;  ")
+        : initial.replace("line six", "line six owner1; ").replace("line five", "line five ada1; ");
+    assert.deepEqual([world.file, ada.text, owner.text], [disk, disk, disk]);
+    const history = await restartTyping(world, capture, disk);
+    const { doc } = replayTyping(world.root, initial, history, keys, windows, () => {});
+    const shown = doc.content.content.map((n) => ({ type: n.type.name, text: n.textContent }));
+    checkTypingNote(doc, disk, shown);
+    assert.throws(() => checkTypingNote(parse(disk), disk, shown), /unproven terminal space/);
+  });

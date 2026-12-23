@@ -39,8 +39,8 @@ async function setup(cells = false, live: LiveTimes = {}, httpOnly = false) {
     refused: string[] = [],
     url = app.share!.urls()[0];
   /** Someone's browser, signed in, with the note open. */
-  const person = async (name: string, at = "?open=a.md") => {
-    const page = await (await app.browser.newContext()).newPage();
+  const person = async (name: string, at = "?open=a.md", hasTouch = false) => {
+    const page = await (await app.browser.newContext({ hasTouch })).newPage();
     // Tests that delay individual fetches or suppress SSE events also exercise the fallback.
     if (httpOnly) await page.addInitScript(() => Object.defineProperty(window, "WebSocket", { value: undefined }));
     page.on("pageerror", (e) => errors.push(String(e)));
@@ -788,6 +788,137 @@ test("two people on one note: the other's edit shows as they type, the caret and
     for (let i = 0; i < 6; i++) await own.keyboard.press(`${MOD}+z`);
     await waitForFile(t.file, (s) => s.includes("from A one three\n") && s.includes("middle line\n"), 10_000);
     assert.equal(await own.locator(".nocell").count(), 0, "its cells run");
+    assert.deepEqual([t.errors, t.refused], [[], []]);
+  } finally {
+    await t.close();
+  }
+});
+
+// The browser moves the caret at once and tells the editor in a later task. Ada's page holds what Bo typed until that
+// moment, and takes it just before the editor hears of the caret.
+const moves: Record<string, { from: "line" | ""; move: (page: Page) => Promise<void>; to: "alpha" | "middle" }> = {
+  "End with a word selected": { from: "line", move: (page) => page.keyboard.press(END), to: "alpha" },
+  "End with nothing selected": { from: "", move: (page) => page.keyboard.press(END), to: "alpha" },
+  "a click": {
+    from: "line",
+    move: (page) => page.locator(".pm-doc p", { hasText: "middle line" }).click(),
+    to: "middle",
+  },
+  "a touch": {
+    from: "line",
+    move: (page) => page.locator(".pm-doc p", { hasText: "middle line" }).tap(),
+    to: "middle",
+  },
+};
+for (const [name, { from, move, to }] of Object.entries(moves))
+  test(`the caret stays where it was put when another person's words come in at once: ${name}`, {
+    skip: here,
+    timeout: 60_000,
+  }, async () => {
+    const t = await httpShare();
+    try {
+      const a = await t.person("Ada", undefined, true),
+        b = await t.person("Bo");
+      await a.addInitScript(() => {
+        const held: (() => void)[] = [];
+        window.EventSource = class extends EventSource {
+          constructor(url: string | URL, options?: EventSourceInit) {
+            super(url, options);
+            this.addEventListener("message", (e) => {
+              const data = document.documentElement.dataset;
+              if (!data.hold) return;
+              e.stopImmediatePropagation();
+              held.push(() => this.dispatchEvent(new MessageEvent("message", { data: e.data })));
+              if (JSON.parse(e.data).type === "live-steps") data.hold = "steps";
+            });
+          }
+        };
+        document.addEventListener("selectionchange", () => {
+          const data = document.documentElement.dataset;
+          if (data.hold !== "steps") return;
+          delete data.hold;
+          for (const take of held.splice(0)) take();
+        });
+      });
+      await a.reload();
+      await shows(a, "alpha line");
+      await at(b, "beta line");
+      const alpha = a.locator(".pm-doc p", { hasText: "alpha line" });
+      if (from) await alpha.dblclick();
+      else {
+        await at(a, "alpha line");
+        for (let i = 0; i < 4; i++) await a.keyboard.press("ArrowLeft");
+      }
+      assert.equal(await a.evaluate(() => getSelection()!.toString()), from);
+      await a.waitForTimeout(600); // a click so soon after two others is a third one
+      await a.evaluate(() => void (document.documentElement.dataset.hold = "all"));
+      await type(b, "!");
+      await a.locator('html[data-hold="steps"]').waitFor({ timeout: 5000 });
+      await move(a);
+      await a.locator("html:not([data-hold])").waitFor({ timeout: 5000 });
+      await shows(a, "beta line!");
+      await type(a, " here");
+      const text = NOTE.replace("beta line", "beta line!").replace(`${to} line`, `${to} line here`);
+      await waitForFile(t.file, text);
+      await shows(b, `${to} line here`);
+      assert.deepEqual([t.errors, t.refused], [[], []]);
+    } finally {
+      await t.close();
+    }
+  });
+
+test("typing over selected words leaves what another person typed right beside them", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await httpShare();
+  try {
+    const a = await t.person("Ada"),
+      b = await t.person("Bo");
+    await at(a, "alpha line");
+    for (let i = 0; i < 4; i++) await a.keyboard.press("Shift+ArrowLeft");
+    await at(b, "alpha line");
+    await type(b, " and more");
+    await shows(a, "alpha line and more");
+    assert.equal(await a.evaluate(() => getSelection()!.toString()), "line");
+    await type(a, "row");
+    await waitForFile(t.file, NOTE.replace("alpha line", "alpha row and more"));
+    await shows(b, "alpha row and more");
+    assert.deepEqual([t.errors, t.refused], [[], []]);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a word typed over another one stays whole beside another person's caret or selection", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await httpShare();
+  try {
+    const a = await t.person("Ada"),
+      b = await t.person("Bo");
+    let line = "alpha line";
+    for (const [word, selects] of [
+      ["path", false],
+      ["road", true],
+    ] as const) {
+      await at(a, line);
+      if (selects) for (let i = 0; i < 4; i++) await a.keyboard.press("Shift+ArrowLeft");
+      await at(b, line);
+      for (let i = 0; i < 4; i++) await b.keyboard.press("Shift+ArrowLeft");
+      await type(b, word[0]);
+      await shows(a, `alpha ${word[0]}`);
+      await type(b, word.slice(1));
+      await shows(a, `alpha ${word}`);
+      await type(a, "way");
+      await waitForFile(t.file, NOTE.replace("alpha line", `alpha ${word}way`));
+      await shows(b, `alpha ${word}way`);
+      if (selects) break;
+      for (let i = 0; i < 3; i++) await a.keyboard.press("Backspace");
+      line = `alpha ${word}`;
+      await shows(b, line);
+    }
     assert.deepEqual([t.errors, t.refused], [[], []]);
   } finally {
     await t.close();
