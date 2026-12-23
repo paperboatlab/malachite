@@ -1,7 +1,9 @@
 // Who is signed in to a hub shared with `--share` (share.ts), and who of them has it open now: one `Person` per sign-in,
 // with the name they typed and their open pages' event streams. Kept in memory only: a restart signs everybody out.
 import { randomBytes } from "node:crypto";
+import fs from "node:fs";
 import type http from "node:http";
+import path from "node:path";
 import { broadcast } from "./responses.ts";
 import { sha } from "./shareCode.ts";
 
@@ -36,6 +38,19 @@ export const personName = (typed: string) => {
     .trim();
   return /[\p{L}\p{N}]/u.test(name) ? name : "";
 };
+
+/** Each name's colour (1 to 5) as the people here have it: by where it stands in the hub's `.paperboat/people.json`, or
+ *  would stand once live.ts puts it there. Read only: live.ts writes that file. */
+export function nameColors(root: string): (name: string) => number {
+  let list: unknown;
+  try {
+    list = JSON.parse(fs.readFileSync(path.join(root, ".paperboat", "people.json"), "utf8"));
+  } catch {
+    /* none yet */
+  }
+  const names = Array.isArray(list) ? list.filter((n) => typeof n === "string").slice(-500) : [];
+  return (name) => ((names.includes(name) ? names.indexOf(name) : names.length) % 5) + 1;
+}
 
 export class People {
   readonly gateway = new Map<string, Person>();
