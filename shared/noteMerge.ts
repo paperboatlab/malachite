@@ -3,10 +3,8 @@
 // being typed in (server/live.ts).
 import { Fragment, type Node } from "prosemirror-model";
 import type { Transform } from "prosemirror-transform";
-import { towards } from "@paperboatlab/collab/rich-text";
 import { diff, type Hunk } from "./diff.ts";
 import { learn, parse, serialize } from "./noteDocument.ts";
-export { towards };
 
 /** A text as line ends, runs of space, words and single signs. */
 const TOKENS = /\r\n|[\r\n]|[^\S\r\n]+|[\p{L}\p{M}\p{N}_]+|./gu;
@@ -160,6 +158,34 @@ function change(tr: Transform, { node: cur, pos }: Kid, a: Node, b: Node) {
   if (cur.isTextblock) words(tr, cur, pos + 1, a, b);
   else rebase(tr, cur, pos + 1, a, b);
   attrs(tr, pos, cur, a, b);
+}
+
+/** What still differs between `a` (its content at `start`) and `b`, changed where it differs. collab's `towards`, which
+ *  only its editor entry has, and what is installed with the server has no editor. */
+export function towards(tr: Transform, a: Node, b: Node, start: number) {
+  const was = a.content.content;
+  const at = (i: number) => was.slice(0, i).reduce((n, k) => n + k.nodeSize, start);
+  for (const h of diff(was, b.content.content, (x, y) => x.eq(y)).reverse()) {
+    const old = was[h.from];
+    // a block becomes the one of its kind that has most of it; the others of the change go, or come, whole
+    const pair = old && h.to > h.from ? h.with.findIndex((n) => n.hasMarkup(old.type, old.attrs)) : -1;
+    const to = h.with[pair];
+    if (!old || !to || old.isLeaf || old.isAtom) {
+      tr.replaceWith(at(h.from), at(h.to), h.with);
+      continue;
+    }
+    if (h.to - h.from > 1 || pair + 1 < h.with.length) tr.replaceWith(at(h.from + 1), at(h.to), h.with.slice(pair + 1));
+    const pos = at(h.from);
+    if (old.isTextblock) {
+      const from = old.content.findDiffStart(to.content),
+        end = old.content.findDiffEnd(to.content);
+      if (from !== null && end) {
+        const over = Math.max(0, from - Math.min(end.a, end.b));
+        tr.replace(pos + 1 + from, pos + 1 + end.a + over, to.slice(from, end.b + over));
+      }
+    } else towards(tr, old, to, pos + 1);
+    if (pair) tr.insert(pos, h.with.slice(0, pair));
+  }
 }
 
 /** The note in `tr` takes what `b` changed from `a`, both as read from a text: block by block (inside a block item by
