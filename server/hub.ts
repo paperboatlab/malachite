@@ -129,7 +129,8 @@ export function ignoreTest(patterns: string): (rel: string, dir?: boolean) => bo
                     : t.replace(/[.+^${}()|[\]\\]/g, "\\$&"),
         )
         .join("");
-      return { not, dir, re: new RegExp(anchored ? `^${re}$` : `^(?:.*/)?${re}$`) };
+      // by character (`u`): `?` is one, whatever it takes to write it
+      return { not, dir, re: new RegExp(anchored ? `^${re}$` : `^(?:.*/)?${re}$`, "u") };
     });
   const one = (rel: string, dir: boolean) => {
     let out = false;
