@@ -2631,37 +2631,39 @@ test("after a program's write, what waits is in the note at once and in the file
   }
 });
 
-test("while words wait for a file to rest, a window may leave, and Ctrl S has them written at once", {
-  skip,
-}, async () => {
-  const t = await shared({ writeMs: 100, partMs: 60_000 });
-  try {
-    const ada = await t.window("Ada", "ada-window-1"),
-      bo = await t.window("Bo", "bo-window-1"),
-      outside = NOTE.replace("three", "three, by a program");
-    await ada.join("a.md");
-    const { session } = (await bo.join("a.md")).json;
-    await ada.steps("a.md", 1, 0, [type(NOTE, "one", " by Ada")]);
-    fs.writeFileSync(path.join(t.root, "a.md"), outside);
-    await until(() => ada.of("live-steps").some((e) => e.by === "file"));
-    const leave = async (w: typeof ada) => (await w.post("leave", { path: "a.md", session, flush: true })).json.saved;
-    assert.equal(await leave(bo), true);
-    assert.equal(t.text(), outside);
-    assert.equal((await ada.post("save", { path: "a.md" })).json.saved, true);
-    assert.equal(t.text(), outside.replace("one", "one by Ada"));
-  } finally {
-    await t.close();
+test("words that wait for a file to rest are written at once by Ctrl S and by leaving the note", { skip }, async () => {
+  for (const route of ["save", "leave"] as const) {
+    const t = await shared({ writeMs: 100, partMs: 60_000 });
+    try {
+      const ada = await t.window("Ada", "ada-window-1"),
+        bo = await t.window("Bo", "bo-window-1"),
+        outside = NOTE.replace("three", "three, by a program");
+      await ada.join("a.md");
+      const { session } = (await bo.join("a.md")).json;
+      await ada.steps("a.md", 1, 0, [type(NOTE, "one", " by Ada")]);
+      fs.writeFileSync(path.join(t.root, "a.md"), outside);
+      await until(() => ada.of("live-steps").some((e) => e.by === "file"));
+      await sleep(400); // past the note's own write
+      assert.equal(t.text(), outside);
+      assert.equal((await bo.post(route, { path: "a.md", session, flush: true })).json.saved, true);
+      assert.equal(t.text(), outside.replace("one", "one by Ada"), route);
+    } finally {
+      await t.close();
+    }
   }
 });
 
 test("a stop of the server writes what waits for a file to rest, with what the program wrote", { skip }, async () => {
-  const t = await shared({ writeMs: 60_000, partMs: 60_000 }),
+  const t = await shared({ writeMs: 100, partMs: 60_000 }),
     outside = NOTE.replace("three", "three, by a program");
   try {
     const ada = await t.window("Ada", "ada-window-1");
     await ada.join("a.md");
     await ada.steps("a.md", 1, 0, [type(NOTE, "one", " by Ada")]);
     fs.writeFileSync(path.join(t.root, "a.md"), outside);
+    await until(() => ada.of("live-steps").some((e) => e.by === "file"));
+    await sleep(400); // past the note's own write
+    assert.equal(t.text(), outside);
   } finally {
     await t.close();
   }
