@@ -453,7 +453,8 @@ test("two changes made on the same version at once: the one the server took firs
 });
 
 test("two people in one line: the first one's words are a version before the second's", { skip }, async () => {
-  const t = await shared();
+  // written when asked: a timer could write Ada's words before Bo's have arrived
+  const t = await shared({ writeMs: 60_000 });
   try {
     const ada = await t.window("Ada", "ada-window-1"),
       bo = await t.window("Bo", "bo-window-1");
@@ -462,6 +463,7 @@ test("two people in one line: the first one's words are a version before the sec
     const s1 = type(NOTE, "one", " Ada");
     await ada.steps("a.md", 1, 0, [s1]);
     await bo.steps("a.md", 1, 1, [type(withSteps(NOTE, [s1]), "Ada", " Bo")]);
+    assert.equal((await bo.post("save", { path: "a.md" })).json.saved, true);
     await until(() => ada.of("live-saved").length === 1);
     assert.equal(t.text(), "# Pump\n\none Ada Bo\n\ntwo\n\nthree\n");
     const [, ...rest] = await t.versions();
