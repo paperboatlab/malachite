@@ -12,6 +12,7 @@ Send a note as one file, publish a hub as a site, or work in a hub with other pe
 [[guides/share/share-a-hub|Share a hub on your network]]
 [[guides/share/work-in-a-shared-hub|Work in a shared hub]]
 [[guides/share/sync-with-a-cloud-folder|Sync with a cloud folder]]
+[[guides/share/take-a-screenshot|Take a screenshot]]
 ```
 
 **Concepts**

@@ -26,6 +26,10 @@ They can't open other hubs or folders, change hub settings, install packages, st
 - **Port:** `--share <address>:<port>`. Without it, Malachite's own port is used.
 - **Every network:** `--share every-network`.
 
+## Share through Paperboat
+
+`paperboat share <hub folder>` serves the hub's apps together with one sign-in. See [Share a hub in the Paperboat guide](pb:paperboat/guides/hubs/share).
+
 ## If it doesn't work
 
 - **The code is not accepted:** after a wrong try, wait. The wait grows with each try.

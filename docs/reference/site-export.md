@@ -49,6 +49,30 @@ help: [app.panel.flow, "app.dialog.run#running-a-flow"]
 
 `[words](pb:paperboat/reference/interface#bar)` names a guide, a page and a heading. `pb:paperboat` alone is its start page. The link goes to the newest release at `https://paperboatlab.org/docs/<guide>/`, or with `--unreleased` to `next/`.
 
+## The guides file
+
+`--guides` reads a JSON object that names each guide's address for this build. A value may also name that guide's exported folder, so `--check` can check the page and heading of a link.
+
+```json
+{ "paperboat": { "url": "https://paperboatlab.org/docs/paperboat/1.0/", "export": "out/paperboat" },
+  "simplicial": "https://paperboatlab.org/docs/simplicial/1.0/" }
+```
+
+## Versions and search across guides
+
+On a docs site, each export says its version with `--version`. `--unreleased` adds a banner with a link to the released docs. `--site` and `--search` give the addresses of the site's list of versions and of its merged search. The reader then offers guides and versions in its bar, and searches all guides or this one.
+
+The list of versions:
+
+```json
+{ "schema": "malachite-reader-versions/1",
+  "guides": [ { "id": "malachite", "name": "Malachite", "versions": [
+    { "id": "next", "unreleased": true, "url": "malachite/next/" },
+    { "id": "1.0.0", "note": "newest", "url": "malachite/1.0.0/" } ] } ] }
+```
+
+Each page of `reader/search.json` has `page`, `title`, `headings`, `text`, `url` and, in a docs build, `version`. A merged search file has the same schema, with each page's `guide` added.
+
 ## The reader element
 
 ```html

@@ -36,4 +36,4 @@ A row's **×** takes its entry off the hub. It never uninstalls the package.
 ## See also
 
 - [[reference/formats|Formats]]: `[packages]`.
-- [Packages in the Paperboat guide](pb:paperboat/user/launcher)
+- [Packages in the Paperboat guide](pb:paperboat/guides/packages/index)

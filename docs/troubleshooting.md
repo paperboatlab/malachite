@@ -42,6 +42,10 @@ Find the symptom. Each message Malachite shows is in [[reference/messages|Messag
 
 **Cause:** it was opened as a file. **Fix:** serve the folder with a web server.
 
+## Something else
+
+Choose {menu}`Help > Report an issue…`.
+
 ## See also
 
 - [[reference/messages|Messages]]

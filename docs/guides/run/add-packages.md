@@ -20,5 +20,5 @@ A package is installed once, for you, and every hub has it. A new one is ready i
 
 ## See also
 
-- [Packages in the Paperboat guide](pb:paperboat/user/launcher)
+- [Packages in the Paperboat guide](pb:paperboat/guides/packages/index)
 - [[guides/run/run-cells|Run cells]]
