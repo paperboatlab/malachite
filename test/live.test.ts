@@ -1510,6 +1510,30 @@ test("while a route writes the file, a change waits; once it has, the file's cha
   }
 });
 
+test("a program that rewrites most of a long note: the note is the file, and what was typed is a version", {
+  skip,
+}, async () => {
+  const t = await shared({ writeMs: 60_000 });
+  try {
+    const long = "# Pump\n\none\n\n" + Array.from({ length: 3000 }, (_, i) => `- row ${i} holds its flow\n`).join(""),
+      outside = long.replaceAll("holds its flow", "keeps the flow"),
+      file = path.join(t.root, "a.md");
+    fs.writeFileSync(file, long);
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    const step = type(long, "one", " by Ada");
+    await ada.steps("a.md", 1, 0, [step]);
+    fs.writeFileSync(file, outside);
+    await until(() => ada.of("live-saved").length === 1, 30_000);
+    assert.equal(t.text(), outside);
+    assert.equal(fs.readFileSync(file, "utf8"), outside);
+    const typed = (await t.versions()).find((v) => v.author === "Ada");
+    assert.equal(t.at(typed!), withSteps(long, [step]));
+  } finally {
+    await t.close();
+  }
+});
+
 test("a program that saves from a copy it read a moment ago doesn't take back what was typed since", {
   skip,
 }, async () => {

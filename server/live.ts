@@ -19,7 +19,7 @@ import { people, TextPresenceRelay } from "@paperboatlab/collab/presence";
 import { applySteps } from "@paperboatlab/collab/rich-text/server";
 import { say } from "../shared/messages.ts";
 import { parse, serialize } from "../shared/noteDocument.ts";
-import { mergeText, readBefore, take } from "../shared/noteMerge.ts";
+import { become, mergeText, readBefore, rewritten, take } from "../shared/noteMerge.ts";
 import type { Presence } from "../shared/types.ts";
 import type { Edits, Part } from "./edits.ts";
 import { type Hub, HubError } from "./hub.ts";
@@ -905,12 +905,14 @@ export class Live {
       base = seen || half ? was : (readBefore(text, recent, was) ?? was),
       // with nothing waiting the note is what the file held
       mine = typed.length ? serialize(s.doc) : was,
-      // a file left empty is what the note says: what was typed is in Versions, and isn't written back
-      merged = half && !text ? text : mergeText(base, mine, text),
+      // a file left empty, or rewritten too much to merge, is what the note says: what was typed is in Versions
+      whole = (half && !text) || rewritten(was, text),
+      merged = whole ? text : mergeText(base, mine, text),
       from = s.order.version;
     s.written = now!;
     const tr = new Transform(s.doc);
-    take(tr, parse(half && !text ? serialize(s.doc) : mine), parse(merged));
+    if (whole) become(tr, parse(text));
+    else take(tr, parse(mine), parse(merged));
     this.put(s, tr);
     // what the file hasn't of what was typed goes back to it: each person's turn, with the file's change under it
     if (merged !== text) {

@@ -13,6 +13,9 @@ const tokens = (text: string): string[] => text.match(TOKENS) ?? [];
 /** The most that may differ between two texts, in characters of the lines only one of them has, for them to be
  *  compared word by word: more takes the server too long. */
 const MUCH = 8000;
+/** The most that may differ, counted the same way, for the server to place a program's changes one by one: placing
+ *  more stops it for seconds. */
+const WHOLE = 100_000;
 /** How long the server looks for the text a program read: the older ones it hasn't reached by then are left. */
 const SEARCH_MS = 40;
 /** A text as its lines, each with its end. */
@@ -24,6 +27,10 @@ function lined(text: string) {
   out.push(text.slice(from));
   return out;
 }
+
+/** The characters in the lines that `hunks` takes out of `a` and puts in. */
+const counted = (a: string[], hunks: Hunk<string>[]) =>
+  hunks.reduce((n, h) => [...a.slice(h.from, h.to), ...h.with].reduce((m, line) => m + line.length, n), 0);
 
 function muchApart(a: string[], b: string[]) {
   const inA = new Set(a),
@@ -39,12 +46,7 @@ function muchApart(a: string[], b: string[]) {
  *  when the lines that differ are more than MUCH. */
 function changes(a: string[], at: number[], b: string[]) {
   const lines = diff(a, b);
-  let n = 0;
-  for (const h of lines) {
-    for (let i = h.from; i < h.to; i++) n += a[i].length;
-    for (const line of h.with) n += line.length;
-  }
-  if (n > MUCH) return;
+  if (counted(a, lines) > MUCH) return;
   const hunks: Hunk<string>[] = [],
     added: number[] = [];
   for (const h of lines) {
@@ -61,6 +63,12 @@ function changes(a: string[], at: number[], b: string[]) {
     });
   }
   return { hunks, added };
+}
+
+/** Whether `text` differs so much from `was` that the note takes it whole. Lines that only moved count too. */
+export function rewritten(was: string, text: string) {
+  const lines = lined(was);
+  return counted(lines, diff(lines, lined(text))) > WHOLE;
 }
 
 const filled = (words: string[]) => words.filter((w) => w.trim()).length;
@@ -290,6 +298,12 @@ export function towards(tr: Transform, a: Node, b: Node, start: number) {
     } else towards(tr, old, to, pos + 1);
     if (pair) tr.insert(pos, h.with.slice(0, pair));
   }
+}
+
+/** The note in `tr` becomes `b`, all of it at once. */
+export function become(tr: Transform, b: Node) {
+  tr.replaceWith(0, tr.doc.content.size, b.content);
+  for (const k of ["front", "lead", "tail", "orig"]) tr.setDocAttribute(k, b.attrs[k]);
 }
 
 /** The note in `tr` takes what `b` changed from `a`, both as read from a text: block by block (inside a block item by
