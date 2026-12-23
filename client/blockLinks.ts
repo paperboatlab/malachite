@@ -22,7 +22,7 @@ export type BlockLinksEnv = {
   /** Why the open hub can't change (an example), as drawn; `lockedRef` as it is now. */
   locked: string | undefined;
   lockedRef: { current: string | undefined };
-  resolve: (name: string) => string | null;
+  resolve: (name: string, from: string) => string | null;
   uploadBeside: (files: File[]) => Promise<string[]>;
   createFiles: (paths: string[], openIt: boolean) => Promise<(string | undefined | null)[]>;
   glance: (p: string) => void;
@@ -241,7 +241,7 @@ export function blockLinks(env: BlockLinksEnv) {
   /** A link in the note: where it goes, or what a click would create (null: nothing, a web or mail link). */
   const linkTarget = (t: string, wiki: boolean): { path: string } | { create: string } | null => {
     if (!current || isWebAddress(t) || (!wiki && /^[a-z][\w+.-]*:/i.test(t))) return null;
-    const p = wiki ? resolve(t) : resolve(createPath(t, false, current));
+    const p = resolve(wiki ? t : createPath(t, false, current), current);
     return p ? { path: p } : { create: createPath(t, wiki, current) };
   };
   /** What a link not written yet says on hover (a Markdown link only when it names a file Malachite starts). */

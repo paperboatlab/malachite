@@ -20,7 +20,7 @@ import { embedViews } from "./embedViews.tsx";
 import { mediaOf, type RegistryApp } from "./files.tsx";
 import { toast } from "./help.ts";
 import { useDialogs } from "./state/context.tsx";
-import { renderer } from "../shared/reader/render.ts";
+import { renderer, type Resolve } from "../shared/reader/render.ts";
 import type { CardActs, CodeLook } from "./Note.tsx";
 import { tableEdit } from "./sourceTable.tsx";
 import { insertTable } from "./SourceTableBar.tsx";
@@ -55,7 +55,7 @@ export type NoteEditingOf = {
   open: (p: string, side?: boolean, view?: Mode, glance?: boolean) => void;
   openApp: (app: string, p: string, copy: boolean) => Promise<number | void>;
   reload: () => void;
-  resolve: (l: string) => string | null;
+  resolve: Resolve;
   ro: boolean;
   runAll: () => Promise<void>;
   runCell: (c: Cell) => void;
@@ -111,7 +111,7 @@ export function useNoteEditing(o: NoteEditingOf) {
       if (!c && note && !note.sealed) {
         // a run card's line: its file runs
         const w = /!\[\[([^\]|#]+)/.exec(v.state.doc.lineAt(v.state.selection.main.head).text),
-          p = w && resolve(w[1].trim());
+          p = w && resolve(w[1].trim(), note.path);
         const card = p ? note.cells.find((x) => x.file === p) : undefined;
         if (card) {
           liveAct.current.run(card);

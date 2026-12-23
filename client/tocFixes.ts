@@ -28,9 +28,9 @@ const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) :
 const baseOf = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 
 /** A ghost's new target, when the hub knows what the line meant: the renamed note's, or the folder's index note. */
-export function fixedTarget(g: Ghost, resolve: (l: string) => string | null): string | null {
+export function fixedTarget(g: Ghost, resolve: (l: string, from: string) => string | null): string | null {
   if (g.kind === "names-a-folder") return g.index ? `${g.folder}/index` : null;
-  return g.renamed ? targetFor(g.renamed, resolve) : null;
+  return g.renamed ? targetFor(g.renamed, g.note, resolve) : null;
 }
 
 /** A change of one note's text: `change` from its text now to the next (the same text: nothing to do). */
@@ -38,7 +38,7 @@ type Change = { note: string; change: (text: string) => string };
 
 export type TocFixesOf = {
   contents: Contents | null;
-  resolve: (l: string) => string | null;
+  resolve: (l: string, from: string) => string | null;
   titles: ReadonlyMap<string, string>;
   draft: RefObject<Draft | null>;
   flush: RefObject<() => Promise<void>>;
@@ -56,11 +56,11 @@ export type TocFixesOf = {
 export function tocFixes(o: TocFixesOf) {
   const { contents, resolve, titles, draft, flush, show, fail, reload, createFiles, open, setAsk, move, locked } = o;
   const titleOf = (p: string) => titles.get(p) || baseOf(p).replace(/\.md$/i, "");
-  /** How a line names a note just moved from `from` to `to` (the hub's names don't know it yet): its file name
-   *  unless another note has it. */
-  const movedTarget = (from: string, to: string) =>
-    targetFor(to, (l) => {
-      const r = resolve(l);
+  /** How a line of `note` names a note just moved from `from` to `to` (the hub's names don't know it yet): its file
+   *  name unless another note has it. */
+  const movedTarget = (from: string, to: string, note: string) =>
+    targetFor(to, note, (l) => {
+      const r = resolve(l, note);
       return r === null || r === from
         ? baseOf(to).replace(/\.md$/i, "").toLowerCase() === l.toLowerCase()
           ? to
@@ -173,7 +173,7 @@ export function tocFixes(o: TocFixesOf) {
                     id: `pick:${n.path}`,
                     label: n.title || titleOf(n.path),
                     meta: n.path,
-                    run: () => void change(g.note, g.line, g.target, targetFor(n.path, resolve)),
+                    run: () => void change(g.note, g.line, g.target, targetFor(n.path, g.note, resolve)),
                   }),
                 ),
               ],
@@ -239,7 +239,8 @@ export function tocFixes(o: TocFixesOf) {
     }
     // its line as the move left it (the move rewrites it to name the file where it is now); else as it was
     const now = from ? await placeIn(from.note, path) : null;
-    const t = path === was ? targetFor(path, resolve) : movedTarget(was, path);
+    // the words go into the row's note: named as a link there finds it
+    const t = path === was ? targetFor(path, target.note, resolve) : movedTarget(was, path, target.note);
     const own = from ? from.text.split("\n")[lineAt(from.text, from.at)] : undefined;
     const words = now
       ? now.text.split("\n")[lineAt(now.text, now.at)]
@@ -297,7 +298,7 @@ export function tocFixes(o: TocFixesOf) {
     if (!note || (await placeIn(note, to))) return; // the line names the note where it is now: nothing to ask
     const was = await placeIn(note, from);
     if (!was) return;
-    const t = movedTarget(from, to);
+    const t = movedTarget(from, to, was.note);
     const words = toctreeTarget(was.text, was.at);
     if (words === undefined || words === t) return;
     setAsk({
