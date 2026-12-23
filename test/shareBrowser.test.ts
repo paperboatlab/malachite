@@ -1240,6 +1240,60 @@ test("the replacement waits for a second keep before showing saved", { skip: her
   }
 });
 
+test("words with no place any more are told once, and Show them opens Versions at the copy", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await httpShare();
+  try {
+    const a = await t.person("Ada"),
+      b = await t.person("Grace");
+    const panel = a.locator('.panel[aria-label="Links"]'),
+      versions = panel.locator(".sh").getByText("Versions");
+    await versions.waitFor();
+    await a.keyboard.press(`${MOD}+Alt+b`); // the Links panel is hidden
+    await a.locator('.panel[aria-label="Links"].hidden').waitFor({ state: "attached" });
+    let release!: () => void;
+    const held = new Promise<void>((done) => (release = done));
+    await a.route("**/api/live/steps", async (r) => {
+      await held;
+      await r.continue();
+    });
+    const sending = a.waitForRequest("**/api/live/steps");
+    await at(a, "middle line");
+    await type(a, " lost words");
+    await sending;
+    // Grace takes the paragraph away before anything Ada typed in it has arrived
+    await b.locator(".pm-doc").getByText("middle line").click();
+    await b.keyboard.press("Home");
+    await b.keyboard.press("Shift+ArrowDown"); // the whole paragraph, its break too
+    await b.keyboard.press("Backspace");
+    await waitForFile(t.file, (text) => !text.includes("middle line"));
+    release();
+    const told = a.locator(".toast", { hasText: "Some of your words are not in the note" });
+    await told.getByText("They could not be placed where you typed them. A copy is in Versions.").waitFor();
+    await told.getByRole("button", { name: "Dismiss" }).first().waitFor();
+    assert.equal(await told.count(), 1);
+    assert.equal(await b.locator(".toast").count(), 0); // Grace typed nothing that is missing
+    await told.getByRole("button", { name: "Show them" }).click();
+    await told.waitFor({ state: "detached" });
+    await a.locator('.panel[aria-label="Links"]:not(.hidden)').waitFor();
+    assert.equal(await panel.getByRole("radio", { name: "This note" }).isChecked(), true);
+    const copy = panel.locator(".ver[aria-current]");
+    await a.waitForFunction(() => {
+      const box = document.querySelector('.panel[aria-label="Links"] .ver[aria-current]')?.getBoundingClientRect();
+      return !!box && box.top >= 0 && box.bottom <= window.innerHeight && box.right <= window.innerWidth;
+    });
+    assert.equal(await copy.count(), 1);
+    assert.match(await copy.innerText(), /Ada/);
+    await copy.getByRole("button", { name: "Restore" }).click();
+    await a.getByRole("dialog").getByText("middle line lost words").first().waitFor();
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 for (const restart of [true, false])
   test(`an accepted edit survives a lost reply and a peer edit across ${restart ? "restart" : "log truncation"}`, {
     skip: here,
@@ -1615,6 +1669,39 @@ test("the desktop example offer retries open without reinstalling, while a gatew
     assert.equal(await guest.getByRole("option", { name: /Open example: Tank Lab/ }).count(), 0);
     assert.equal(installs, 1, "the gateway guest cannot start the install path");
     assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+// The three-window test keeps such a window, so that a reader is never alone on the note (malachite#582).
+test("a window that only looks keeps a reader's Source locked while the people typing are gone", {
+  skip: here,
+  timeout: 45000,
+}, async () => {
+  const t = await httpShare();
+  try {
+    const owner = async () => {
+      const page = await (await t.browser.newContext()).newPage();
+      await page.goto(`${t.url}?open=a.md`);
+      await page.locator(".pm-doc").getByText("beta line").waitFor();
+      return page;
+    };
+    await owner();
+    const typing = await owner(),
+      ada = await t.person("Ada"),
+      grace = await t.person("Grace");
+    await grace.goto(t.shared + "?open=a.md&mode=source");
+    const locked = grace.locator('.cm-content[aria-readonly="true"]');
+    await locked.waitFor();
+    await ada.close();
+    await typing.close();
+    await grace.waitForFunction(() => document.querySelectorAll(".bar .pb-person.here").length === 1);
+    await grace.locator(".cm-line").nth(3).click();
+    await type(grace, "g");
+    assert.equal((await grace.locator(".cm-line").allTextContents()).join("\n"), NOTE);
+    assert.equal(await locked.count(), 1);
+    assert.equal(fs.readFileSync(t.file, "utf8"), NOTE);
   } finally {
     await t.close();
   }
