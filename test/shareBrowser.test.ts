@@ -1611,6 +1611,39 @@ test("the desktop example offer retries open without reinstalling, while a gatew
   }
 });
 
+// The three-window test keeps such a window, so that a reader is never alone on the note (malachite#582).
+test("a window that only looks keeps a reader's Source locked while the people typing are gone", {
+  skip: here,
+  timeout: 45000,
+}, async () => {
+  const t = await httpShare();
+  try {
+    const owner = async () => {
+      const page = await (await t.browser.newContext()).newPage();
+      await page.goto(`${t.url}?open=a.md`);
+      await page.locator(".pm-doc").getByText("beta line").waitFor();
+      return page;
+    };
+    await owner();
+    const typing = await owner(),
+      ada = await t.person("Ada"),
+      grace = await t.person("Grace");
+    await grace.goto(t.shared + "?open=a.md&mode=source");
+    const locked = grace.locator('.cm-content[aria-readonly="true"]');
+    await locked.waitFor();
+    await ada.close();
+    await typing.close();
+    await grace.waitForFunction(() => document.querySelectorAll(".bar .pb-person.here").length === 1);
+    await grace.locator(".cm-line").nth(3).click();
+    await type(grace, "g");
+    assert.equal((await grace.locator(".cm-line").allTextContents()).join("\n"), NOTE);
+    assert.equal(await locked.count(), 1);
+    assert.equal(fs.readFileSync(t.file, "utf8"), NOTE);
+  } finally {
+    await t.close();
+  }
+});
+
 test("a Source keystroke made alone can reach Blocks after a peer returns", {
   skip: here,
   timeout: 45000,
