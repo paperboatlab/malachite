@@ -31,12 +31,12 @@ test("a hub's .jl: Open in Julix only, the hub opened there, no file made; an ex
   timeout: 120_000,
 }, async () => {
   const tmp = tempDir("mlc-openin-");
-  const hub = path.join(tmp, "morph_test"),
+  const hub = path.join(tmp, "furuta_lab"),
     ex = path.join(tmp, "examples", "malachite", "bar"),
     bin = path.join(tmp, "paperboat"),
     copies = path.join(os.homedir(), "Documents", "paperboat", "julix");
   const script = { "script.jl": "# script.jl\n\nmodule Script\n\nend\n" };
-  write(hub, { ".paperboat/hub.toml": 'id = "h_openin"\nname = "morph_test"\nschema = 3\n', ...script });
+  write(hub, { ".paperboat/hub.toml": 'id = "h_openin"\nname = "furuta_lab"\nschema = 3\n', ...script });
   write(ex, {
     "example.toml": 'app = "malachite"\nname = "Bar"\n',
     ".paperboat/hub.toml": 'id = "h_openinexample"\nname = "bar"\nschema = 3\n',
@@ -46,7 +46,7 @@ test("a hub's .jl: Open in Julix only, the hub opened there, no file made; an ex
     { app: "malachite", id: "malachite/bar", name: "Bar", path: ex, root: path.join(tmp, "examples") },
   ]);
   const julix = http
-    .createServer((_q, r) => r.end("<!doctype html><title>morph_test · Julix</title><p>Julix</p>"))
+    .createServer((_q, r) => r.end("<!doctype html><title>furuta_lab · Julix</title><p>Julix</p>"))
     .listen(0, "127.0.0.1");
   await new Promise((r) => julix.once("listening", r));
   const there = `http://127.0.0.1:${(julix.address() as { port: number }).port}`;
