@@ -59,6 +59,9 @@ const STALE_MS = 30_000;
  *  at meanwhile. */
 const REST_MS = 10_000,
   LOOK_MS = 250;
+/** How long after a program last changed a file that looks whole the note leaves it before writing its own words into
+ *  it: the program may be writing it in parts. */
+const PART_MS = 3_000;
 /** What the file's own changes are by, among the steps: no window's name (WINDOW_ID). */
 const FILE = "file";
 
@@ -105,6 +108,8 @@ type Session = {
     conflicts: Map<string, number>;
   };
   timer: NodeJS.Timeout | undefined;
+  /** When a program last changed the file. */
+  changed: number;
   /** The file while it is waited for, half written: what it holds, since when, and the next look at it. */
   half?: { bytes: Buffer; since: number; look: NodeJS.Timeout };
   /** Why the file isn't written, while it can't be. */
@@ -124,6 +129,8 @@ export type LiveOf = {
   retryMs?: number;
   /** How long a file that may be half written is waited for. */
   restMs?: number;
+  /** How long a file a program changed is left before the note writes into it. */
+  partMs?: number;
   /** The tests' own times and limits, shorter than the ones above. */
   sweepMs?: number;
   lostMs?: number;
@@ -235,6 +242,7 @@ export class Live {
   private writeMs: number;
   private retryMs: number;
   private restMs: number;
+  private partMs: number;
   private lostMs: number;
   private goneMs: number;
   private logMax: number;
@@ -247,6 +255,7 @@ export class Live {
     this.writeMs = o.writeMs ?? WRITE_MS;
     this.retryMs = o.retryMs ?? RETRY_MS;
     this.restMs = o.restMs ?? REST_MS;
+    this.partMs = o.partMs ?? PART_MS;
     this.lostMs = o.lostMs ?? LOST_MS;
     this.goneMs = o.goneMs ?? GONE_MS;
     this.logMax = o.logMax ?? LOG_MAX;
@@ -310,7 +319,7 @@ export class Live {
     s.scoped.delete(w.id);
     s.replay?.conflicts.delete(w.id);
     if (s.windows.size) return;
-    this.write(rel); // nobody has it open any more: what they typed is written, and the note is let go
+    this.write(rel, true); // nobody has it open any more: what they typed is written, and the note is let go
     if (!s.pending.length) this.sessions.delete(rel);
   }
   /** The window is in no note any more. */
@@ -545,6 +554,7 @@ export class Live {
         past: [],
         typist: null,
         pending: [],
+        changed: 0,
         timer: undefined,
         held: undefined,
       };
@@ -685,7 +695,7 @@ export class Live {
     const scoped = s.scoped.has(w.id) || body.epoch !== undefined || body.version !== undefined;
     if (scoped ? !matchesPosition(position, body) : body.session !== undefined && body.session !== position.session)
       return new Reply(409, { join: true });
-    this.write(s.rel);
+    this.write(s.rel, true); // asked for, by Ctrl S, on leaving or before a rename: written now
     // The writer can detect an external replacement, keep the old draft
     // in Versions and advance the epoch without writing the requested text.
     if (this.sessions.get(s.rel) !== s || !matchesPosition(position, s.order.position))
@@ -775,7 +785,7 @@ export class Live {
    *  notes were made on: a change of one comes into its note. `paths`: only these (an upload's own file). */
   hold(paths?: string[]) {
     this.busy++;
-    for (const s of [...this.sessions.values()]) if (!paths || paths.includes(s.rel)) this.write(s.rel);
+    for (const s of [...this.sessions.values()]) if (!paths || paths.includes(s.rel)) this.write(s.rel, true);
     return () => {
       this.busy--;
       this.settle(true);
@@ -805,7 +815,7 @@ export class Live {
   close() {
     this.receipts.clear();
     for (const s of [...this.sessions.values()]) {
-      this.write(s.rel);
+      this.write(s.rel, true);
       this.end(s);
     }
   }
@@ -813,7 +823,9 @@ export class Live {
     clearInterval(this.sweep);
   }
 
-  private write(rel: string) {
+  /** What waits is written to the file. `atOnce`: it is asked for, or there is no later for it, so a file a program
+   *  has just changed isn't waited for; it is still looked at first. */
+  private write(rel: string, atOnce = false) {
     const s = this.sessions.get(rel);
     if (!s) return;
     clearTimeout(s.timer);
@@ -825,6 +837,12 @@ export class Live {
     const now = read(hub.resolve(rel));
     if ((!now || !now.equals(s.written)) && (!this.outside(s, now) || !s.pending.length)) return;
     this.waited(s);
+    if (!atOnce && this.resting(s)) {
+      this.keepMeanwhile(s);
+      clearTimeout(s.timer);
+      s.timer = setTimeout(() => this.write(rel), s.changed + this.partMs - Date.now()).unref();
+      return;
+    }
     const before = s.written;
     try {
       edits.saves(rel, s.pending, this.o.commit, (text, by) => {
@@ -910,16 +928,19 @@ export class Live {
       merged = whole ? text : mergeText(base, mine, text),
       from = s.order.version;
     s.written = now!;
+    // a route's change is whole; a program's may be one part of several
+    if (!seen && !half) s.changed = Date.now();
     const tr = new Transform(s.doc);
     if (whole) become(tr, parse(text));
     else take(tr, parse(mine), parse(merged));
     this.put(s, tr);
     // what the file hasn't of what was typed goes back to it: each person's turn, with the file's change under it
     if (merged !== text) {
-      s.pending = typed.map((p) => ({ by: p.by, text: mergeText(base, p.text, text), from }));
+      // their words are in Versions already: no version of them again for each change of the file
+      s.pending = typed.map((p) => ({ by: p.by, text: mergeText(base, p.text, text), from, queued: true }));
       const last = s.pending.at(-1);
       if (last) last.text = serialize(s.doc);
-      else s.pending.push({ by: s.typist, text: serialize(s.doc), from });
+      else s.pending.push({ by: s.typist, text: serialize(s.doc), from, queued: true });
       s.timer = setTimeout(() => this.write(s.rel), this.writeMs).unref();
     } else {
       this.saved(s);
@@ -947,18 +968,28 @@ export class Live {
     s.half = { bytes: now, since, look: setTimeout(() => this.settle(), Math.min(left, LOOK_MS)).unref() };
     clearTimeout(s.timer);
     s.timer = undefined;
-    const edits = this.o.edits(),
-      last = s.pending.at(-1);
-    if (last && !last.queued && edits) {
-      try {
-        edits.asVersions(s.rel, s.pending, this.o.commit, s.written);
-        // the last one holds all that was typed, and is a version now
-        s.pending = [{ ...last, queued: true }];
-      } catch (e) {
-        this.waiting(s, words(e));
-      }
-    }
+    // the last one holds all that was typed, and is a version now
+    if (this.keepMeanwhile(s)) s.pending = s.pending.slice(-1);
     return true;
+  }
+
+  /** What waits to be written is a version meanwhile. Whether one was made now. */
+  private keepMeanwhile(s: Session): boolean {
+    const edits = this.o.edits();
+    if (!edits || !s.pending.some((p) => !p.queued)) return false;
+    try {
+      edits.asVersions(s.rel, s.pending, this.o.commit, s.written);
+    } catch (e) {
+      this.waiting(s, words(e));
+      return false;
+    }
+    for (const p of s.pending) p.queued = true;
+    return true;
+  }
+
+  /** Whether a program changed the file so lately that its next part may still come. */
+  private resting(s: Session): boolean {
+    return Date.now() < s.changed + this.partMs;
   }
 
   private waited(s: Session) {
