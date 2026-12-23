@@ -6,6 +6,7 @@ import { history, undo } from "prosemirror-history";
 import { EditorState, TextSelection, type Transaction } from "prosemirror-state";
 import { mergeStep } from "../client/editor/mergeDoc.ts";
 import { parse, serialize } from "../shared/noteDocument.ts";
+import { keeps, mergeText } from "../shared/noteMerge.ts";
 import { merge3 } from "../client/merge.ts";
 import { mergeView } from "../client/mergeView.ts";
 import { EditorState as Source } from "@codemirror/state";
@@ -138,4 +139,33 @@ test("merge into Edit source: the text is the merged one, whatever changed", () 
     mergeView(view, now, false);
     assert.equal(state.doc.toString(), now, `${JSON.stringify(was)} → ${JSON.stringify(now)}`);
   }
+});
+
+test("two changes of one text made into one keep what both put in, and take out only what both started from", () => {
+  const base = "alpha one\n\nbeta two\n";
+  const both = (typed: string, written: string) => mergeText(base, typed, written);
+  // the same place: both are there
+  assert.equal(
+    both(base.replace("one", "one typed"), base.replace("one", "one theirs")),
+    "alpha one theirs typed\n\nbeta two\n",
+  );
+  // a word typed on while the other side adds after it
+  assert.equal(both(base.replace("one", "onexx"), base.replace("one", "one, so")), "alpha onexx, so\n\nbeta two\n");
+  // one side takes words out, the other adds elsewhere
+  assert.equal(both(base.replace("alpha ", ""), base.replace("two", "two three")), "one\n\nbeta two three\n");
+  // the same change is made once
+  assert.equal(both(base.replace("one", "1"), base.replace("one", "1")), base.replace("one", "1"));
+  // one side only
+  assert.equal(both(base, base.replace("one", "uno")), base.replace("one", "uno"));
+  assert.equal(both(base.replace("one", "uno"), base), base.replace("one", "uno"));
+});
+
+test("whether a text still has the words put into an older one", () => {
+  const was = "# T\n\none two\n",
+    latest = "# T\n\none two typed here\n";
+  assert.ok(keeps(latest.replace("# T", "# New"), was, latest));
+  // one of them mistyped and put right is still the newer text
+  assert.ok(keeps(latest.replace("typed", "types"), was, latest));
+  assert.ok(!keeps(was.replace("# T", "# New"), was, latest));
+  assert.ok(!keeps(was.replace("one two", "one two (seen)"), was, latest));
 });

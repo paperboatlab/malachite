@@ -1310,46 +1310,55 @@ for (const route of ["save", "leave"] as const) {
         status: 409,
         json: { join: true },
       });
-      assert.equal(t.text(), outside);
+      // both are in the file: what was typed, and what the program wrote
+      const both = withSteps(NOTE, steps).replace("two", "outside");
+      assert.equal(t.text(), both);
       const kept = (await t.versions()).filter((v) => v.author === "Ada");
       assert.deepEqual(
         kept.map((v) => t.at(v)),
-        [withSteps(NOTE, steps)],
+        [withSteps(NOTE, steps), both],
       );
-      // The same window is still joined and can edit the replacement.
-      const next = [type(outside, "three", " next")];
-      assert.equal((await a.post("steps", { ...body, epoch: 2, steps: next })).json.version, 1);
-      const position = { session, epoch: 2, version: 1 };
+      // The same window is still joined, takes the file's change and goes on.
+      const { version } = (await a.post("join", { path: file, scoped: true })).json;
+      const next = [type(both, "three", " next")];
+      assert.equal((await a.post("steps", { ...body, version, steps: next })).json.version, version + 1);
+      const position = { session, epoch: 1, version: version + 1 };
       assert.deepEqual(await a.post("leave", { ...position, path: file, flush: true }), {
         status: 200,
         json: { ...position, saved: true },
       });
-      assert.equal(t.text(), withSteps(outside, next));
+      assert.equal(t.text(), withSteps(both, next));
       const b = await t.window("Bo", "bo-window-1");
-      assert.equal((await b.join(file)).json.text, withSteps(outside, next));
+      assert.equal((await b.join(file)).json.text, withSteps(both, next));
     } finally {
       await t.close();
     }
   });
 }
 
-test("a file that changes on disk: what was typed and not written is a version of its own first, then the note is read again", {
+test("a file that changes on disk: what was typed and not written is a version of its own first, then both are in the note", {
   skip,
 }, async () => {
-  const t = await shared({ writeMs: 60_000 });
+  const t = await shared({ writeMs: 200 });
   try {
     const ada = await t.window("Ada", "ada-window-1"),
       bo = await t.window("Bo", "bo-window-1");
     await ada.join("a.md");
     await bo.join("a.md");
     const s1 = type(NOTE, "one", " by Ada"),
-      outside = "# Pump\n\none from outside\n\ntwo\n\nthree\n";
+      outside = "# Pump\n\none\n\ntwo from outside\n\nthree\n",
+      both = "# Pump\n\none by Ada\n\ntwo from outside\n\nthree\n";
     await ada.steps("a.md", 1, 0, [s1]);
     fs.writeFileSync(path.join(t.root, "a.md"), outside);
-    await until(() => ada.of("live-resync").length === 1 && bo.of("live-resync").length === 1);
-    const resync = { type: "live-resync", path: "a.md", epoch: 2, version: 0, text: outside };
-    assert.deepEqual([ada.of("live-resync")[0], bo.of("live-resync")[0]], [resync, resync]);
-    assert.equal(t.text(), outside);
+    await until(() => ada.of("live-saved").length === 1 && bo.of("live-saved").length === 1);
+    assert.equal(t.text(), both);
+    // the file's change came to each window as steps of the note, by no window
+    for (const w of [ada, bo]) {
+      const by = w.of("live-steps").map((e) => [e.epoch, e.by]);
+      assert.deepEqual(by.at(-1), [1, "file"]);
+      assert.equal(w.of("live-resync").length, 0);
+    }
+    assert.equal((await bo.join("a.md")).json.text, both);
     const [first, ...rest] = await t.versions();
     assert.equal(t.at(first), NOTE);
     assert.deepEqual(
@@ -1357,28 +1366,31 @@ test("a file that changes on disk: what was typed and not written is a version o
       [
         ["Ada", withSteps(NOTE, [s1])],
         ["Owner", outside],
+        ["Ada", both],
       ],
     );
-    // the note goes on from what the file says; a step of the old document is not taken
-    const s2 = type(outside, "two", " by Bo");
-    assert.deepEqual((await bo.steps("a.md", 2, 0, [s2])).json, { version: 1 });
-    assert.equal((await ada.steps("a.md", 1, 1, [s1])).json.resync, true);
+    // the note goes on, and a step made before the file changed is told what it missed
+    const late = await bo.steps("a.md", 1, 1, [type(withSteps(NOTE, [s1]), "three", " by Bo")]);
+    assert.equal(late.status, 409);
+    assert.ok(late.json.steps.length && late.json.steps.every((step: { by: string }) => step.by === "file"));
     // the file is gone: the windows leave the note, and what Bo typed is a version
+    const s2 = type(both, "two from outside", " by Bo");
+    assert.deepEqual((await bo.steps("a.md", 1, late.json.version, [s2])).json, { version: late.json.version + 1 });
     fs.rmSync(path.join(t.root, "a.md"));
     await until(() => ada.of("live-gone").length === 1 && bo.of("live-gone").length === 1);
     assert.deepEqual(ada.of("live-gone")[0], { type: "live-gone", path: "a.md" });
     const kept = (await t.versions()).find((v) => v.author === "Bo");
-    assert.equal(t.at(kept!), withSteps(outside, [s2]), "what Bo typed is a version, though the file is gone");
+    assert.equal(t.at(kept!), withSteps(both, [s2]), "what Bo typed is a version, though the file is gone");
   } finally {
     await t.close();
   }
 });
 
-test("a file that changes on disk while no version can be made: nothing is lost, and the note is read again once one can", {
+test("a file that changes on disk while no version can be made: nothing is lost, and the file's change comes into the note once one can", {
   skip,
 }, async () => {
   const disk = fullGit(tmp),
-    t = await shared({ writeMs: 60_000, retryMs: 50 });
+    t = await shared({ writeMs: 200, retryMs: 50 });
   try {
     const ada = await t.window("Ada", "ada-window-1"),
       bo = await t.window("Bo", "bo-window-1");
@@ -1397,14 +1409,15 @@ test("a file that changes on disk while no version can be made: nothing is lost,
     // they go on typing
     const s2 = type(withSteps(NOTE, [s1]), "two", " by Bo");
     assert.deepEqual(await bo.steps("a.md", 1, 1, [s2]), { status: 200, json: { version: 2 } });
-    // room again: what they typed is a version of its own, and the note is what the file says
+    // room again: what they typed is a version of its own, and both are in the note
     disk.room();
     assert.equal((await t.own("PUT", "/api/note?path=b.md", { text: "# B\n\nsecond, by the owner\n" })).status, 200);
-    await until(() => ada.of("live-resync").length === 1 && bo.of("live-resync").length === 1);
-    const resync = { type: "live-resync", path: "a.md", epoch: 2, version: 0, text: outside };
-    assert.deepEqual([ada.of("live-resync")[0], bo.of("live-resync")[0]], [resync, resync]);
-    assert.deepEqual([ada.of("live-held").length, bo.of("live-held").length], [1, 1], "told once, not at every try");
-    assert.equal(t.text(), outside);
+    const both = "# Pump\n\none from outside by Ada\n\ntwo by Bo\n\nthree\n";
+    await until(() => t.text() === both);
+    for (const w of [ada, bo]) {
+      const why = w.of("live-held").map((e) => e.why);
+      assert.equal(new Set(why).size, why.length, "told once for each reason, not at every try");
+    }
     const [first, ...rest] = await t.versions();
     assert.equal(t.at(first), NOTE);
     assert.deepEqual(
@@ -1413,6 +1426,8 @@ test("a file that changes on disk while no version can be made: nothing is lost,
         ["Ada", withSteps(NOTE, [s1])],
         ["Bo", withSteps(NOTE, [s1, s2])],
         ["Owner", outside],
+        ["Ada", both.replace(" by Bo", "")],
+        ["Bo", both],
       ],
     );
   } finally {
@@ -1421,7 +1436,7 @@ test("a file that changes on disk while no version can be made: nothing is lost,
   }
 });
 
-test("a route that writes a note others have open: what was typed is written first, then the route's change; the note is read again", {
+test("a route that writes a note others have open: what was typed is written first, then the route's change comes into the note", {
   skip,
 }, async () => {
   const t = await shared({ writeMs: 60_000 });
@@ -1435,14 +1450,9 @@ test("a route that writes a note others have open: what was typed is written fir
     await ada.steps("a.md", 1, 0, [s1]);
     const put = await t.raw(t.there, bo.cookie, "PUT", "/api/note?path=a.md", { text: theirs });
     assert.equal(put.status, 200);
-    await until(() => ada.of("live-resync").length === 1 && bo.of("live-resync").length === 1);
-    assert.deepEqual(ada.of("live-resync")[0], {
-      type: "live-resync",
-      path: "a.md",
-      epoch: 2,
-      version: 0,
-      text: theirs,
-    });
+    await until(() => ada.of("live-steps").some((e) => e.by === "file"));
+    assert.equal(ada.of("live-resync").length, 0);
+    assert.equal((await ada.join("a.md")).json.text, theirs);
     assert.equal(t.text(), theirs);
     await t.own("POST", "/api/versions/checkpoint", {});
     const [, ...rest] = await t.versions();
@@ -1458,7 +1468,7 @@ test("a route that writes a note others have open: what was typed is written fir
   }
 });
 
-test("while a route writes the file, a change waits; once it has, the note is what the file says", {
+test("while a route writes the file, a change waits; once it has, the file's change comes into the note", {
   skip,
 }, async () => {
   const t = await shared({ writeMs: 60_000 });
@@ -1490,17 +1500,82 @@ test("while a route writes the file, a change waits; once it has, the note is wh
     assert.deepEqual(await ada.steps("a.md", 1, 1, [s2]), { status: 409, json: { busy: true, version: 1 } });
     up.end("half");
     assert.equal(await answered, 200);
-    await until(() => ada.of("live-resync").length === 1);
-    assert.deepEqual(ada.of("live-resync")[0], {
-      type: "live-resync",
-      path: "a.md",
-      epoch: 2,
-      version: 0,
-      text: "halfhalf",
-    });
+    await until(() => ada.of("live-steps").some((e) => e.by === "file"));
+    assert.equal((await ada.join("a.md")).json.text, "halfhalf");
     assert.equal(t.text(), "halfhalf");
   } finally {
     up.destroy();
+    await t.close();
+  }
+});
+
+test("a program that saves from a copy it read a moment ago doesn't take back what was typed since", {
+  skip,
+}, async () => {
+  const t = await shared({ writeMs: 20 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    const first = type(NOTE, "one", " first");
+    await ada.steps("a.md", 1, 0, [first]);
+    const early = withSteps(NOTE, [first]);
+    await until(() => t.text() === early);
+    const second = type(early, "first", " second");
+    await ada.steps("a.md", 1, 1, [second]);
+    const now = withSteps(NOTE, [first, second]);
+    await until(() => t.text() === now);
+    // the copy is changed far from the typing, and in the same line
+    fs.writeFileSync(path.join(t.root, "a.md"), early.replace("three", "three, far"));
+    await until(() => t.text() === now.replace("three", "three, far")).catch(() =>
+      assert.equal(t.text(), now.replace("three", "three, far")),
+    );
+    fs.writeFileSync(
+      path.join(t.root, "a.md"),
+      early.replace("one first", "one first (seen)").replace("three", "three, far"),
+    );
+    await until(() => t.text().includes("(seen)") && t.text().includes("second")).catch(() =>
+      assert.equal(t.text(), "?"),
+    );
+    assert.equal(t.text().replace(" (seen)", ""), now.replace("three", "three, far"));
+    assert.equal((await ada.join("a.md")).json.text, t.text());
+  } finally {
+    await t.close();
+  }
+});
+
+test("a text put back as it was a moment ago is taken as it is", { skip }, async () => {
+  const t = await shared({ writeMs: 20 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    const s1 = type(NOTE, "one", " typed");
+    await ada.steps("a.md", 1, 0, [s1]);
+    await until(() => t.text() === withSteps(NOTE, [s1]));
+    fs.writeFileSync(path.join(t.root, "a.md"), NOTE); // as git checkout puts it back
+    await until(() => ada.of("live-steps").some((e) => e.by === "file"));
+    assert.equal((await ada.join("a.md")).json.text, NOTE);
+    await new Promise((done) => setTimeout(done, 100));
+    assert.equal(t.text(), NOTE);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a file a program is still writing in place is not taken for one cut short", { skip }, async () => {
+  const t = await shared({ writeMs: 60_000 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    const s1 = type(NOTE, "one", " typed");
+    await ada.steps("a.md", 1, 0, [s1]);
+    const whole = NOTE.replace("three", "three and four");
+    fs.writeFileSync(path.join(t.root, "a.md"), ""); // emptied first, its text on the way
+    await new Promise((done) => setTimeout(done, 40));
+    fs.writeFileSync(path.join(t.root, "a.md"), whole);
+    await until(() => ada.of("live-steps").some((e) => e.by === "file"));
+    await new Promise((done) => setTimeout(done, 200));
+    assert.equal((await ada.join("a.md")).json.text, withSteps(NOTE, [s1]).replace("three", "three and four"));
+  } finally {
     await t.close();
   }
 });
