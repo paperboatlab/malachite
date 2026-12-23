@@ -23,8 +23,13 @@ export function createIn(name: string, here: string): string | null {
 }
 
 /** The links of a note's body that name no file yet and that Create can start, as the paths it would make (once
- *  each, in order); links in code are not links. `resolve`: a wikilink's target, or a path, to its hub path. */
-export function missingIn(body: string, here: string, resolve: (link: string) => string | null): string[] {
+ *  each, in order); links in code are not links. `resolve`: a wikilink's target, or a path, from `here` to its hub
+ *  path. */
+export function missingIn(
+  body: string,
+  here: string,
+  resolve: (link: string, from: string) => string | null,
+): string[] {
   const out = new Set<string>();
   // code is not links, but a toctree block's lines are (the reader's contents)
   const text = body
@@ -40,7 +45,7 @@ export function missingIn(body: string, here: string, resolve: (link: string) =>
     if (isWebAddress(target) || (!wiki && (/^[a-z][\w+.-]*:/i.test(target) || target.startsWith("#")))) continue; // a web address, a heading
     const p = createPath(target, wiki, here);
     if (/^(\.paperboat|~)(\/|$)/.test(p)) continue; // the hub's own, a home path: never Malachite's to make
-    if (startable(p) && !(wiki ? resolve(target) : resolve(p))) out.add(p);
+    if (startable(p) && !resolve(wiki ? target : p, here)) out.add(p);
   }
   return [...out];
 }

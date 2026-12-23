@@ -1,6 +1,6 @@
-// A note that can't be read (no read permission) is left out as one that is gone, and the server goes on: when it is so
-// as the hub opens, and when it changes while the hub is open. Not on Windows, which has no such mode, nor as root, who
-// reads every file.
+// A note or a folder that can't be read (no read permission) is left out as one that is gone, and the server goes on:
+// when it is so as the hub opens, and when it changes while the hub is open. Not on Windows, which has no such mode, nor
+// as root, who reads every file.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -59,6 +59,58 @@ test("a note that can't be read doesn't stop the hub from opening, nor the serve
     const { versions } = (await get("/api/versions?path=last.md")) as { versions: unknown[] };
     assert.equal(versions.length, 1);
   } finally {
+    server.closeAllConnections();
+    server.close();
+    process.env.PAPERBOAT_HOME = home;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("a folder that can't be read doesn't stop the hub from opening, nor the server when it becomes one", {
+  skip,
+}, async () => {
+  const tmp = tempDir("mlc-urd-"),
+    hub = makeHub(path.join(tmp, "hub"), { id: "h_unreadable_dir", name: "Unreadable" }),
+    at = (rel: string) => path.join(hub, rel);
+  fs.writeFileSync(at("open.md"), "# Open\n");
+  fs.mkdirSync(at("locked"));
+  fs.writeFileSync(at("locked/inside.md"), "# Inside\n");
+  fs.chmodSync(at("locked"), 0o000);
+  const home = process.env.PAPERBOAT_HOME;
+  process.env.PAPERBOAT_HOME = path.join(tmp, "home");
+  const { server } = serve(hub, 0, new Control(path.join(tmp, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const get = async (url: string) => {
+    const r = await fetch(`${base}${url}`, { headers: { origin: base } });
+    assert.equal(r.status, 200, `${url}: ${r.status}`);
+    return r.json();
+  };
+  const listed = async (want: string[]) => {
+    const notes = async () => ((await get("/api/index")) as { path: string }[]).map((i) => i.path).sort();
+    for (let i = 0; i < 100 && String(await notes()) !== String(want); i++) await new Promise((r) => setTimeout(r, 50));
+    assert.deepEqual(await notes(), want);
+  };
+  const shown = async () => ((await get("/api/tree")) as { name: string }[]).map((e) => e.name);
+  try {
+    await listed(["open.md"]);
+    assert.ok(!(await shown()).includes("locked"), "the folder is left out of Files");
+    fs.writeFileSync(at("new.md"), "# New\n");
+    await fetch(`${base}/api/versions/checkpoint`, {
+      method: "POST",
+      headers: { origin: base, "content-type": "application/json" },
+      body: "{}",
+    });
+    const { versions } = (await get("/api/versions?path=new.md")) as { versions: unknown[] };
+    assert.equal(versions.length, 1, "versions are made of everything that can be read");
+    // readable again, it is back; closed while the hub is open, it leaves
+    fs.chmodSync(at("locked"), 0o755);
+    await listed(["locked/inside.md", "new.md", "open.md"]);
+    fs.chmodSync(at("locked"), 0o000);
+    await listed(["new.md", "open.md"]);
+    assert.ok(!(await shown()).includes("locked"));
+  } finally {
+    fs.chmodSync(at("locked"), 0o755);
     server.closeAllConnections();
     server.close();
     process.env.PAPERBOAT_HOME = home;
