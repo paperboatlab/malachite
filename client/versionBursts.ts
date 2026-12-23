@@ -11,8 +11,9 @@ export type VersionRow =
   /** `versions` newest first; `id` is the newest one's id (what the row's key and its open state are kept by). */
   | { kind: "burst"; id: string; versions: Version[] };
 
-/** A version that is never part of a burst: a restore (what it brought back is its own row, whatever came before it). */
-const standsAlone = (v: Version) => /^Restored /.test(v.what);
+/** A version that is never part of a burst: a restore (what it brought back is its own row, whatever came before it),
+ *  and one made outside Malachite (it is nobody's). */
+const standsAlone = (v: Version) => /^Restored /.test(v.what) || !!v.outside;
 
 /**
  * The rows for versions newest first (as the server gives them). Adjacent versions are one burst when they are at most

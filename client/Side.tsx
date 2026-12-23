@@ -5,6 +5,7 @@ import {
   Dialog,
   Icon,
   Key,
+  PersonDisc,
   RuntimesKey,
   Segmented,
   sessionRuntime,
@@ -46,6 +47,28 @@ function Context({ text, self }: { text: string; self: string }) {
   );
 }
 
+/** Who a row is by: their disc, as the top bar and Files draw it, then their name, which alone is read out. */
+function Who({ name, color, others }: { name: string; color?: number; others: readonly string[] }) {
+  return (
+    <span className="rowby">
+      <span aria-hidden="true">
+        <PersonDisc name={name} color={color} others={others} small />
+      </span>
+      <em>{name}</em>
+    </span>
+  );
+}
+
+/** In a person's place for changes made outside Malachite. */
+function Outside() {
+  return (
+    <span className="outside" role="img" aria-label={OUTSIDE} title={OUTSIDE}>
+      <Icon name="file" />
+    </span>
+  );
+}
+const OUTSIDE = "Outside Malachite";
+
 export function LinksCard({
   links,
   self,
@@ -53,16 +76,19 @@ export function LinksCard({
   onOpen,
   onCreate,
   onRestore,
+  reveal,
 }: {
   links: Links | null;
   self: string;
   graph?: ReactNode;
+  reveal?: AskedVersion | null;
   onOpen: (p: string) => void;
   onCreate: (name: string) => void;
   /** Restore a version of `path` ("" for the whole hub). */
   onRestore: (v: Version, path: string) => void;
 }) {
   if (!links) return <p className="empty-state">No note open.</p>;
+  const actors = links.history.flatMap((e) => ("actor" in e ? [e.actor] : []));
   return (
     <>
       {graph && (
@@ -122,10 +148,10 @@ export function LinksCard({
       {links.history.length === 0 && <p className="empty-note">Nothing logged for this note yet.</p>}
       <div className="lev">
         {links.history.map((e, i) => (
-          <Ev key={i} e={e} />
+          <Ev key={i} e={e} others={actors} />
         ))}
       </div>
-      <Versions path={self} changed={links} onRestore={onRestore} />
+      <Versions path={self} changed={links} reveal={reveal} onRestore={onRestore} />
     </>
   );
 }
@@ -134,13 +160,28 @@ export function LinksCard({
 const whenShown = (v: Version) =>
   new Date(v.time).toDateString() === new Date().toDateString() ? v.time.slice(11, 16) : v.time.slice(5, 10);
 
-/** One version's row: when, who, what, Restore (not on the newest: it is what is there now; `off`: why it can't). */
-function Ver({ v, newest, off, onRestore }: { v: Version; newest: boolean; off?: string; onRestore: () => void }) {
+/** One version's row: when, what, who, Restore (not on the newest: it is what is there now; `off`: why it can't).
+ *  `others`: the names in the list, so that two who start alike get two letters. */
+function Ver({
+  v,
+  newest,
+  asked,
+  others,
+  off,
+  onRestore,
+}: {
+  v: Version;
+  newest: boolean;
+  asked: boolean;
+  others: readonly string[];
+  off?: string;
+  onRestore: () => void;
+}) {
   return (
-    <div className="ver">
+    <div className="ver" aria-current={asked || undefined}>
       <time title={v.time}>{whenShown(v)}</time>
       <span>
-        {v.what} <em>{v.author}</em>
+        {v.what} {v.outside ? <Outside /> : <Who name={v.author} color={v.color} others={others} />}
       </span>
       {!newest && (
         <Key size="sm" kind="quiet" disabled={!!off} title={off} onClick={onRestore}>
@@ -151,15 +192,22 @@ function Ver({ v, newest, off, onRestore }: { v: Version; newest: boolean; off?:
   );
 }
 
+/** Show a note's Versions, at one of them: a new object each time it is asked. */
+export type AskedVersion = { path: string; version?: string };
+/** The askings already answered: the panel mounts again with its page. */
+const brought = new WeakSet<object>();
+
 /** The note's versions, or the whole hub's (the switch in its head): when, who, what, Restore. A run of versions made
  *  seconds apart by an older Malachite is one row that opens to show each of them (versionBursts.ts). */
 function Versions({
   path,
   changed,
+  reveal,
   onRestore,
 }: {
   path: string;
   changed: unknown;
+  reveal?: AskedVersion | null;
   onRestore: (v: Version, path: string) => void;
 }) {
   const [whole, setWhole] = useState(false);
@@ -175,13 +223,32 @@ function Versions({
     return () => {
       live = false;
     };
-  }, [p, changed]);
+  }, [p, changed, reveal]);
+  // asked for: this note's, brought into view once its list is read, a row of rapid edits opened for the one in it
+  const head = useRef<HTMLDivElement>(null);
+  const asked = reveal && reveal.path === p ? reveal.version : undefined;
+  useEffect(() => {
+    if (reveal?.path === path) setWhole(false);
+  }, [reveal]);
+  useEffect(() => {
+    if (!reveal || brought.has(reveal) || reveal.path !== vs?.p || !head.current) return;
+    const row = groupBursts(vs.versions.slice(0, 30)).find(
+      (r) => r.kind === "burst" && r.versions.some((v) => v.id === asked),
+    );
+    if (row?.kind === "burst" && !open.includes(row.id)) return setOpen([...open, row.id]);
+    brought.add(reveal);
+    const at = head.current.parentElement?.querySelector(".ver[aria-current]");
+    if (at) at.scrollIntoView({ block: "center" });
+    else head.current.scrollIntoView({ block: "start" });
+  }, [reveal, vs, open]);
   if (!vs || vs.p !== p) return null;
+  // the one asked for has words the note hasn't, so it can be looked at and restored even when it is the newest
   const newest = vs.versions[0]?.id,
-    off = whole ? NO_WHOLE_HUB : undefined;
+    off = whole ? NO_WHOLE_HUB : undefined,
+    others = vs.versions.flatMap((v) => (v.outside ? [] : [v.author]));
   return (
     <>
-      <div className="sh hr">
+      <div className="sh hr" ref={head}>
         <b>Versions</b>
         <Segmented
           size="sm"
@@ -212,7 +279,9 @@ function Versions({
             <Ver
               key={row.version.id}
               v={row.version}
-              newest={row.version.id === newest}
+              newest={row.version.id === newest && row.version.id !== asked}
+              asked={row.version.id === asked}
+              others={others}
               off={off}
               onRestore={() => onRestore(row.version, p)}
             />
@@ -231,12 +300,20 @@ function Versions({
                   >
                     {row.versions.length} rapid edits
                   </Key>{" "}
-                  <em>{row.versions[0].author}</em>
+                  <Who name={row.versions[0].author} color={row.versions[0].color} others={others} />
                 </span>
               </div>
               {open.includes(row.id) &&
                 row.versions.map((v) => (
-                  <Ver key={v.id} v={v} newest={v.id === newest} off={off} onRestore={() => onRestore(v, p)} />
+                  <Ver
+                    key={v.id}
+                    v={v}
+                    newest={v.id === newest && v.id !== asked}
+                    asked={v.id === asked}
+                    others={others}
+                    off={off}
+                    onRestore={() => onRestore(v, p)}
+                  />
                 ))}
             </Fragment>
           ),
@@ -351,7 +428,7 @@ export function RestoreDialog({
       help={HELP["restore-version"]}
       className="restore-diff-dialog"
       title={`Restore ${path ? baseName(path) : "the whole hub"} as it was ${when}?`}
-      tags={[version.what, version.author]}
+      tags={[version.what, version.outside ? OUTSIDE : version.author]}
       onClose={onClose}
       actions={
         <>
@@ -409,7 +486,8 @@ export function RestoreDialog({
   );
 }
 
-export function Ev({ e, path }: { e: LogEvent; path?: boolean }) {
+/** `others`: draws the person's disc, and these are the names it stands with. */
+export function Ev({ e, path, others }: { e: LogEvent; path?: boolean; others?: readonly string[] }) {
   if ("damaged" in e)
     return (
       <>
@@ -422,7 +500,8 @@ export function Ev({ e, path }: { e: LogEvent; path?: boolean }) {
       <time title={e.time}>{shortWhen(e.time, { date: "month-day" })}</time>
       <span>
         {e.action}
-        {path && e.target ? <> · {e.target}</> : null} <em>{e.actor}</em>
+        {path && e.target ? <> · {e.target}</> : null}{" "}
+        {others ? <Who name={e.actor} color={e.color} others={others} /> : <em>{e.actor}</em>}
       </span>
     </>
   );

@@ -214,6 +214,10 @@ function modelBlocks(doc: Node) {
   });
 }
 
+// The spaces a paragraph ended with when a restart read it from the file. Its source keeps them while it is
+// untouched, though reading the file gives the text without them.
+const typedSpaces = new WeakMap<Node, number>();
+
 // The only Markdown in this fixture is a possible initial heading. Check
 // every byte including paragraph separators and the last LF. Live paragraph
 // indentation and empty blocks can disappear when *writing* Markdown.
@@ -235,9 +239,10 @@ function checkMarkdown(doc: Node, disk: string) {
   });
   if (visible.map((b) => b.line).join("\n\n") + "\n" === disk) return;
 
-  // A paragraph read from Markdown can retain one terminal space in its
+  // A paragraph read from Markdown can retain its terminal spaces in its
   // untouched source. Re-parsing today's file alone cannot prove a reopen:
-  // require that same source on the node carried forward from the actual join.
+  // require that same source on the node carried forward from the actual join,
+  // and no more spaces than that restart saw typed.
   const parsed = parse(disk);
   assert.equal(serialize(parsed), disk);
   const lines = disk.slice(0, -1).split("\n\n");
@@ -246,18 +251,20 @@ function checkMarkdown(doc: Node, disk: string) {
     "changed separators",
   );
   const reopened = modelBlocks(parsed);
-  const differences = visible.filter(({ line }, i) => line !== lines[i]);
-  assert.equal(differences.length, 1, "unexpected Markdown differences");
+  let unseen = 0; // blocks no restart of this replay read: one terminal space, in one of them
   for (const [i, { line, node }] of visible.entries()) {
     // A different, newly typed paragraph may still show its final space.
-    // Only consult the parser for the block that needs the source exception.
+    // Only consult the parser for a block that needs the source exception.
     if (line === lines[i]) continue;
     assert.deepEqual(reopened[i], { type: "paragraph", text: line });
+    const spaces = lines[i].slice(line.length);
     assert.ok(
       node.type === schema.nodes.paragraph &&
         node.textContent === line &&
         /\S$/.test(line) &&
-        lines[i] === line + " " &&
+        lines[i].startsWith(line) &&
+        /^ +$/.test(spaces) &&
+        spaces.length <= (typedSpaces.get(node) ?? (unseen++ ? 0 : 1)) &&
         sourceOf(node) === lines[i] &&
         sourceOf(parsed.child(i)) === lines[i],
       "unproven terminal space",
@@ -269,11 +276,11 @@ function checkMarkdown(doc: Node, disk: string) {
 // can remove empty paragraphs and indentation. Match *all* visible blocks in
 // order before carrying any identity into the new session.
 function blocks(doc: Node) {
-  const out: { text: string; start: number }[] = [];
+  const out: { node: Node; text: string; start: number }[] = [];
   doc.forEach((node, pos) => {
     const text = node.textContent.replace(/^ +/, "");
     assert.ok(node.isTextblock && node.content.size === node.textContent.length, "unexpected block in typing fixture");
-    if (text) out.push({ text, start: pos + 1 + node.content.size - text.length });
+    if (text) out.push({ node, text, start: pos + 1 + node.content.size - text.length });
   });
   return out;
 }
@@ -281,15 +288,18 @@ function blocks(doc: Node) {
 function reopen(doc: Node, marks: Marks, disk: string) {
   const next = parse(disk);
   checkMarkdown(doc, disk);
-  checkMarkdown(next, disk);
   const old = blocks(doc),
     now = blocks(next);
   const mapped: Marks = new Array(next.content.size);
   assert.equal(old.length, now.length, "restart changed visible text");
-  for (const [i, { start, text }] of old.entries()) {
-    assert.ok(text === now[i].text || text === now[i].text + " ", "restart changed visible text");
+  for (const [i, { node, start, text }] of old.entries()) {
+    const spaces = text.slice(now[i].text.length);
+    assert.ok(text.startsWith(now[i].text) && /^ *$/.test(spaces), "restart changed visible text");
+    // A paragraph nobody touched since it was last read keeps the spaces of that time.
+    typedSpaces.set(now[i].node, spaces.length + (typedSpaces.get(node) ?? 0));
     for (let j = 0; j < now[i].text.length; j++) mapped[now[i].start + j] = marks[start + j];
   }
+  checkMarkdown(next, disk);
   return { doc: next, marks: mapped };
 }
 

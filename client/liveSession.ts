@@ -3,15 +3,38 @@ import { RichTextSession } from "@paperboatlab/collab/rich-text";
 import type { LiveOptions, PresenceChannel } from "@paperboatlab/collab/session";
 import { noteCodec } from "./editor/livePlugin.ts";
 import { mergeStep } from "./editor/mergeDoc.ts";
+import { diff } from "../shared/diff.ts";
 
 export type { LiveRoute, Answer, Ask, Head, LiveStatus, LiveOptions } from "@paperboatlab/collab/session";
 
+/** Whether `kept`, a version's text, has letters the note hasn't: typing that is in the version only. Letters that are
+ *  all there, in their order, don't count, however a peer's letters or a new paragraph stand between them. */
+export function lacks(note: string, kept: string): boolean {
+  const letters = (lines: string[]) => [...lines.join("").replace(/\s+/g, "")];
+  const had = kept.split("\n");
+  return diff(had, note.split("\n")).some((h) => {
+    const want = letters(had.slice(h.from, h.to));
+    let found = 0;
+    for (const letter of letters(h.with)) if (letter === want[found]) found++;
+    return found < want.length;
+  });
+}
+
 export class LiveSession extends RichTextSession {
   readonly socket?: PresenceChannel;
-  constructor(o: LiveOptions, socket?: PresenceChannel) {
+  /** `lost`: a version was kept and has typing of this window's that the note no longer has. */
+  constructor(o: LiveOptions & { lost?: (version?: string) => void }, socket?: PresenceChannel) {
+    const later = o.later ?? ((fn: () => void, ms: number) => void setTimeout(fn, ms));
+    let kept: ((text: string, version?: string) => void) | undefined;
     super(
       {
         ...o,
+        async ask(route, body, keepalive) {
+          const r = await o.ask(route, body, keepalive);
+          if (route === "keep" && r.body?.kept === true)
+            kept?.((body as { text: string }).text, r.body.version as string | undefined);
+          return r;
+        },
         refusal(r) {
           const id = r.body?.id;
           if (id === "malachite.msg.live-off" || r.status === 413) return "off";
@@ -21,6 +44,8 @@ export class LiveSession extends RichTextSession {
       noteCodec,
     );
     this.socket = socket;
+    // Compared a moment later: a version of a draft is made before the session puts the server's note in its place.
+    kept = (text, version) => later(() => void (lacks(this.text, text) && o.lost?.(version)), 0);
   }
   /** The note's text was edited as source: the difference comes in as a change made here, one step of its own. */
   source(text: string) {

@@ -43,8 +43,8 @@ test("the Graph draws the current view's notes and their links; Whole hub and a 
 
     // the view's filter: three tasks (A, B, D) and the one link between A and B each way
     await rail("Graph");
-    await drawn("3 notes, 1 links");
-    assert.equal(await graph().getAttribute("aria-label"), "Hub graph: 3 notes, 1 links");
+    await drawn("3 notes, 1 link");
+    assert.equal(await graph().getAttribute("aria-label"), "Hub graph: 3 notes, 1 link");
     assert.match((await head().textContent())!, /Work board · 3 notes · 1 link/);
 
     // Whole hub: every note again; pressed while it is whole, and pressing it again goes back to the view
@@ -56,7 +56,7 @@ test("the Graph draws the current view's notes and their links; Whole hub and a 
     assert.match((await head().textContent())!, /All notes · 4 notes · 3 links/);
     assert.equal(await whole.getAttribute("aria-pressed"), "true");
     await whole.click();
-    await drawn("3 notes, 1 links");
+    await drawn("3 notes, 1 link");
 
     // a filter added on the Graph page shows on the Views page: open tasks, A and D (no link between them)
     await addStatus(page);
@@ -77,7 +77,7 @@ test("the Graph draws the current view's notes and their links; Whole hub and a 
     // and the filter taken off on the Graph widens both again
     await page.getByRole("button", { name: /^status/ }).click();
     await page.getByRole("menuitem", { name: "Remove filter" }).click();
-    await drawn("3 notes, 1 links");
+    await drawn("3 notes, 1 link");
     await rail("Views");
     assert.match(await page.locator(".views").innerText(), /3 notes/);
 
