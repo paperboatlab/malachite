@@ -1089,6 +1089,50 @@ test("repeated stream refusals after joining keep live edits out of the whole-fi
   assert.deepEqual([a.text, b.text, world.file, a.head], [expected, expected, expected, "saved"]);
 });
 
+// The page opens its event stream again while its join is on the way. The server takes the join, then hears that the
+// old stream ended, which takes the window out of its notes; the new stream then says to join again.
+for (const unsaved of [false, true])
+  test(`a join answered before the page's old stream ends is made again: ${unsaved ? "words to keep" : "nothing to send"}`, async (t) => {
+    const world = new World(),
+      a = world.open("Ada", "win-ada-0001");
+    t.after(() => world.stop());
+    await world.tick();
+    if (unsaved) {
+      // the server takes her words and the answer is lost; the server then lets the note go, as for a last window
+      a.drop.add("steps");
+      a.type(" arrived", "alpha");
+      await eventually(world, () => !a.online, "the lost answer");
+      world.live.leave({ window: a.id, path: "a.md" }, a.who);
+      assert.ok(world.file.includes("arrived"));
+    }
+    const b = world.open("Bo", "win-bo-0002");
+    await world.tick();
+    if (unsaved) {
+      b.type(" peer", "beta");
+      await eventually(world, () => world.file.includes("peer"), "Bo's words in the file");
+    }
+    const answer = gate();
+    a.delay = { route: "join", until: answer.promise };
+    a.back();
+    await world.tick();
+    world.live.closed(a.stream as unknown as http.ServerResponse);
+    a.stream = new Stream();
+    world.live.open(a.stream as unknown as http.ServerResponse, a.id, a.who);
+    a.session.again(); // what the new stream's "joined" does
+    a.delay = undefined;
+    answer.resolve();
+    await world.tick();
+    b.type(" later", "gamma");
+    await eventually(world, () => world.file.includes("later"), "Bo's next words in the file");
+    await world.tick();
+    assert.ok(a.text.includes("gamma later"), "Ada hears what Bo writes next");
+    assert.equal(a.head, "saved");
+    a.type(" more", "alpha");
+    await eventually(world, () => world.file.includes("more"), "what Ada types next in the file");
+    await world.tick();
+    assert.deepEqual([a.text, b.text, a.head], [world.file, world.file, "saved"]);
+  });
+
 for (const delayed of [true, false])
   test(`an intentional repeat survives a ${delayed ? "delayed" : "lost"} acknowledgement and rejoin`, async (t) => {
     const world = new World({ writeMs: 60_000 }),
