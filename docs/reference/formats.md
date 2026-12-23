@@ -68,7 +68,7 @@ mytools = { path = "packages/mytools" }
 
 ## The activity log
 
-One JSON object a line, with `time`, `actor`, `action`, `target` and `details`. A damaged line is shown and not repaired.
+One JSON object a line, with `time`, `actor`, `action`, `target` and `details`, and `guest` for someone in a shared hub. A damaged line is shown and not repaired.
 
 ## Paperboat's home
 

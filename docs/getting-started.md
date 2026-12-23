@@ -55,7 +55,7 @@ The note saves itself as you type.
 ## Link a second note
 
 1. On a new line, type `[[`, then `calibration`, and press {kbd}`Enter`.
-2. Click the link. It is marked *not written yet*; choose to create the note.
+2. The link is marked *not written yet*. Click it: the click creates the note.
 
 The new note opens. The **Links** panel ({kbd}`Ctrl Alt B`) shows that *Pump check* links to it.
 

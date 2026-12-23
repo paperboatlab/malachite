@@ -20,8 +20,8 @@ The note draws the file read-only, with a key to open it. [[reference/embeds|Emb
 ## Link to what is not written yet
 
 1. Type `[[pump check]]` for a note, or `![[models/plant.jl]]` for a script.
-2. Click the link, which shows as *not written yet*.
-3. Choose to create it.
+2. The link shows as *not written yet*.
+3. Click it.
 
 The file is made where the link says, with a starter inside. {menu}`Note > Create all missing` makes all of them at once. Undo moves them to the trash.
 
