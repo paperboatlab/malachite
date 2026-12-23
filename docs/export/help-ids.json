@@ -1198,6 +1198,11 @@
       "title": "live editing isn't on for this hub"
     },
     {
+      "id": "malachite.msg.words-kept",
+      "kind": "message",
+      "title": "Some words you typed couldn't be placed. They are kept in Versions."
+    },
+    {
       "id": "malachite.msg.live-too-many",
       "kind": "message",
       "title": "too many changes at once"

@@ -28,6 +28,8 @@ export function useLive(o: {
   saved: (path: string) => void;
   failed: (path: string, text: string, why: string, shown: boolean) => void;
   reload: (path: string) => void;
+  /** Words typed in the note are only in a version of it now. */
+  lost: (path: string) => void;
 }) {
   const current = useRef(o);
   current.current = o;
@@ -47,8 +49,9 @@ export function useLive(o: {
     if (!path || !o.note) return;
     const known = sessions.get(path);
     if (known && !known.status().gone && !known.status().off && known.status().sealed === !!sealed) return known;
+    const lost = () => current.current.lost(path);
     return new LiveSession(
-      { path, window: windowId, text: o.note.text, ask: socket.ask, connected },
+      { path, window: windowId, text: o.note.text, ask: socket.ask, connected, lost },
       guest ? socket : undefined,
     );
   }, [path, sealed, sessions, socket]);

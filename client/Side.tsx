@@ -53,10 +53,13 @@ export function LinksCard({
   onOpen,
   onCreate,
   onRestore,
+  reveal,
 }: {
   links: Links | null;
   self: string;
   graph?: ReactNode;
+  /** Show this note's Versions: a new object each time it is asked. */
+  reveal?: { path: string } | null;
   onOpen: (p: string) => void;
   onCreate: (name: string) => void;
   /** Restore a version of `path` ("" for the whole hub). */
@@ -125,7 +128,7 @@ export function LinksCard({
           <Ev key={i} e={e} />
         ))}
       </div>
-      <Versions path={self} changed={links} onRestore={onRestore} />
+      <Versions path={self} changed={links} reveal={reveal} onRestore={onRestore} />
     </>
   );
 }
@@ -151,15 +154,20 @@ function Ver({ v, newest, off, onRestore }: { v: Version; newest: boolean; off?:
   );
 }
 
+/** The askings for a note's Versions already answered: the panel mounts again with its page. */
+const brought = new WeakSet<object>();
+
 /** The note's versions, or the whole hub's (the switch in its head): when, who, what, Restore. A run of versions made
  *  seconds apart by an older Malachite is one row that opens to show each of them (versionBursts.ts). */
 function Versions({
   path,
   changed,
+  reveal,
   onRestore,
 }: {
   path: string;
   changed: unknown;
+  reveal?: { path: string } | null;
   onRestore: (v: Version, path: string) => void;
 }) {
   const [whole, setWhole] = useState(false);
@@ -175,13 +183,23 @@ function Versions({
     return () => {
       live = false;
     };
-  }, [p, changed]);
+  }, [p, changed, reveal]);
+  // asked for: this note's, brought into view once its list is read
+  const head = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (reveal?.path === path) setWhole(false);
+  }, [reveal]);
+  useEffect(() => {
+    if (!reveal || brought.has(reveal) || reveal.path !== vs?.p || !head.current) return;
+    brought.add(reveal);
+    head.current.scrollIntoView({ block: "start" });
+  }, [reveal, vs]);
   if (!vs || vs.p !== p) return null;
   const newest = vs.versions[0]?.id,
     off = whole ? NO_WHOLE_HUB : undefined;
   return (
     <>
-      <div className="sh hr">
+      <div className="sh hr" ref={head}>
         <b>Versions</b>
         <Segmented
           size="sm"

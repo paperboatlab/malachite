@@ -33,6 +33,8 @@ export type LinksPanelProps = {
   saveAll: (paths?: string[]) => Promise<boolean>;
   unsavedFiles: () => string[];
   restoreBlocked: (path: string) => void;
+  /** Show this note's Versions: a new object each time it is asked. */
+  versionsOf: { path: string } | null;
 };
 
 export function LinksPanel(o: LinksPanelProps) {
@@ -59,6 +61,7 @@ export function LinksPanel(o: LinksPanelProps) {
     saveAll,
     restoreBlocked,
     unsavedFiles,
+    versionsOf,
   } = o;
   /** What is typed and not yet saved in the files a restore writes over is saved first, so that the version it keeps
    *  holds it; false, and nothing is restored, when it can't be (malachite#541). */
@@ -102,6 +105,7 @@ export function LinksPanel(o: LinksPanelProps) {
         onOpen={glance}
         onCreate={(n) => onLink(createPath(n, true, current ?? ""), true)}
         onRestore={(v, path) => setRestore({ v, path })}
+        reveal={versionsOf}
         graph={
           current && t === "md" ? (
             <HubGraph focus={current} links={allLinks} items={items} local onOpen={glance} />
