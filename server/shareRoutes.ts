@@ -279,7 +279,7 @@ export const ANSWERS: Routes<HubCtx> = {
 /** A server event as another computer hears it, or null: the hub's files, views, log and outputs, a session's state
  *  where cells run; nothing of the computer's (its settings, its packages, its container engine, a hub opening). */
 export function plainMessage(e: Record<string, unknown>, cells: boolean): Record<string, unknown> | null {
-  if (["files", "views", "cell", "alive"].includes(e.type as string)) return e;
+  if (["files", "moved", "views", "cell", "alive"].includes(e.type as string)) return e;
   if (e.type === "log") return { type: "log", event: plainEvent(e.event as Event) };
   if (e.type === "session" && cells) return e;
   return null;

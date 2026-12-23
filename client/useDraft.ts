@@ -6,12 +6,13 @@
 // A save names the text it was made on. A file that moved on meanwhile (another window or program wrote it) refuses
 // it (malachite#523): the two are merged in their lines and saved again, and where both changed the same lines the
 // window asks which stays (`clash`), writing nothing until it is told. A text whose save failed keeps the text it was
-// typed on, so this holds for it too, shown or not.
+// typed on, so this holds for it too, shown or not. A save of a file that was renamed or moved meanwhile is refused
+// too (malachite#561): it goes to the new name, with all that is held for it.
 import type { LiveSession } from "./liveSession.ts";
 import type { Toast } from "@paperboatlab/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { baseName } from "@paperboatlab/ui/workspace";
-import { api, movedOn, NoAnswer } from "./api.ts";
+import { api, movedOn, NoAnswer, wentTo } from "./api.ts";
 import { toast } from "./help.ts";
 import { merge3 } from "./merge.ts";
 
@@ -26,6 +27,8 @@ export function useDraft(o: {
   locked: () => string | undefined;
   /** A file saved by this page. */
   onSaved: (path: string) => void;
+  /** A save said its file is called `to` now: the whole window follows (and calls `moved` here). */
+  onMoved: (from: string, to: string) => void;
   /** A key in a file: its text, and whether it is the first key in that file since the last save or discard. */
   onTyped: (path: string, text: string, first: boolean) => void;
   /** The file read `mine` and now reads `merged`: its editor takes the difference, if one shows it, the caret and
@@ -191,13 +194,19 @@ export function useDraft(o: {
       try {
         // again after each merge; one that keeps moving is said, and typing or Ctrl S tries once more
         for (let tries = 0; ; tries++) {
-          const base = disk.current.get(p);
+          const base = disk.current.get(p),
+            asked = p;
           try {
-            const r = await api.save(p, text, base);
+            // renamed while it was on its way (`moved`): what follows is said of its new name
+            const r = await api.save(p, text, base).finally(() => {
+              p = saving.current ?? p;
+            });
             saved.current = `${p}:${r.mtime}`;
             unsure.current.delete(p);
             break;
           } catch (e) {
+            const to = wentTo(e);
+            if (to !== undefined) return on.current.onMoved(asked, to); // saved there instead (`moved`)
             if (e instanceof NoAnswer) unsure.current.set(p, [text, ...(unsure.current.get(p) ?? [])]);
             const theirs = movedOn(e);
             if (theirs === undefined || base === undefined || tries === 5) throw e;
@@ -312,6 +321,30 @@ export function useDraft(o: {
   useEffect(() => {
     if (!o.asking && draft.current && !o.session?.(draft.current.path)) arm();
   }, [o.asking, arm]);
+  /** `from` (a file or a folder) is called `to` now: what is typed in it and not saved, and the text that was typed
+   *  on, go on under the new name, and are saved there. */
+  const moved = useCallback(
+    (from: string, to: string) => {
+      const at = (p: string) => (p === from || p.startsWith(`${from}/`) ? to + p.slice(from.length) : p);
+      const gone = [...kept.current.keys(), ...(draft.current ? [draft.current.path] : [])].filter((p) => at(p) !== p);
+      for (const map of [disk, unsure, held, refused, failures, kept] as { current: Map<string, unknown> }[])
+        for (const [p, v] of [...map.current])
+          if (at(p) !== p) {
+            map.current.delete(p);
+            map.current.set(at(p), v);
+          }
+      if (draft.current) draft.current = { ...draft.current, path: at(draft.current.path) };
+      if (saving.current) saving.current = at(saving.current);
+      setClash((c) => c && at(c));
+      setUnsent((was) => ([...was].some((p) => at(p) !== p) ? new Set([...was].map(at)) : was));
+      mark();
+      // a save that waited under the old name finds nothing there: the new name gets its own
+      for (const p of gone.map(at))
+        if (draft.current?.path === p) arm();
+        else if (!held.current.has(p)) void send(p);
+    },
+    [mark, send, arm],
+  );
   /** A key in an editor: the text is held, the save armed; the page redraws only when it becomes dirty. */
   const typed = useCallback(
     (path: string, text: string) => {
@@ -379,6 +412,7 @@ export function useDraft(o: {
   return {
     liveText,
     liveFailed,
+    moved,
     savedAgain,
     restoreBlocked,
     draft,

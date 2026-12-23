@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -7,7 +8,7 @@ import { Index } from "../server/noteIndex.ts";
 import { hubLinks } from "../client/graphLinks.ts";
 import { split } from "../server/note.ts";
 import { execFileSync } from "node:child_process";
-import { Hub, ignoreTest, machine } from "../server/hub.ts";
+import { Hub, ignoreTest, machine, Moved } from "../server/hub.ts";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 
@@ -68,6 +69,31 @@ test("create, write, move, seal, trash; every one a log line", () => {
     "note.created",
     "hub.created",
   ]);
+});
+
+test("a save of a file that was renamed or moved away is refused with its new name, not written anew", () => {
+  const v = new Hub(tmp());
+  const p = v.create("notes", "Pump"),
+    text = v.read(p),
+    base = createHash("sha256").update(text).digest("hex"),
+    save = (rel: string) => v.write(rel, text + "typed on\n", base);
+  const moved = (to: string) => (e: unknown) => e instanceof Moved && e.status === 409 && e.to === to;
+  v.rename(p, "notes/pump-1.md");
+  assert.throws(() => save(p), moved("notes/pump-1.md"));
+  assert.ok(!fs.existsSync(path.join(v.root, p)));
+  // renamed again, then its folder: where it is now
+  v.rename("notes/pump-1.md", "notes/pump-2.md");
+  v.rename("notes", "lab");
+  assert.throws(() => save(p), moved("lab/pump-2.md"));
+  assert.throws(() => save("notes/pump-2.md"), moved("lab/pump-2.md"));
+  // to the trash since: it hasn't a new name
+  v.trash("lab/pump-2.md");
+  assert.equal(v.movedTo(p), undefined);
+  // another file takes the old name and is then deleted by another program: the move before it isn't its own
+  v.write(p, text);
+  fs.rmSync(path.join(v.root, p));
+  save(p);
+  assert.equal(v.read(p), text + "typed on\n");
 });
 
 test("a damaged log line is shown, not dropped", () => {

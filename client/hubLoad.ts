@@ -196,7 +196,9 @@ export function useHubLoad(o: HubLoadOf) {
       const unsaved = !disk && savingOf(p);
       if (unsaved) return void unsaved.then(() => currentRef.current === p && load(p));
       const t = extOf(p),
-        was = onDisk(p);
+        was = onDisk(p),
+        // not of a file no longer shown: read by the name it had, just before it was renamed
+        failed = (e: unknown) => currentRef.current === p && fail(e);
       if (textShown.current !== p) textShown.current = null;
       if (t === "md") {
         api.note(p).then((n) => {
@@ -220,7 +222,7 @@ export function useHubLoad(o: HubLoadOf) {
           setNote(n);
           if (draft.current?.path !== p) setFront(null);
           setPlain(null);
-        }, fail);
+        }, failed);
         loadLinks(p, () => setLinks(null));
       } else {
         setNote(null);
@@ -236,7 +238,7 @@ export function useHubLoad(o: HubLoadOf) {
             if (disk || textShown.current !== p) fromDisk(p, s);
             textShown.current = p;
             setPlain({ path: p, text: s });
-          }, fail);
+          }, failed);
         else setPlain(null);
       }
     },

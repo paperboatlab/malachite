@@ -32,10 +32,13 @@ export function FileView({
   onApp,
   example = false,
   states,
+  editorKey,
   onView,
   onLines,
 }: {
   states?: DocStates;
+  /** The key of the file's editor, the same while it is renamed or moved (steadyKeys.ts). */
+  editorKey?: number;
   onLines?: (lines: number) => void;
   onView?: (v: EditorView | null) => void;
   path: string;
@@ -124,7 +127,7 @@ export function FileView({
       {text !== null && (
         <div className="fedit">
           <Editor
-            key={path}
+            key={`${editorKey ?? path}:${extOf(path)}`} // its language is its name's
             path={path}
             states={states}
             extra={lines?.extension}

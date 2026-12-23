@@ -13,7 +13,7 @@ import { withLock } from "./fileLock.ts";
 import { viewsPlace, type ViewsPlace } from "./gitIgnore.ts";
 import { FolderTrash, TrashError, stampOf, type Stamp } from "@paperboatlab/ui/trash-server";
 import { checkWithin, checkWritable, removeWithin, writeNew, writeWhole } from "@paperboatlab/ui/write-server";
-import { checkWho, mayWrite, whoActs } from "./who.ts";
+import { checkWho, mayRead, mayWrite, whoActs } from "./who.ts";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
 import { byName } from "../shared/reader/paths.ts";
 import { withoutBom } from "../shared/text.ts";
@@ -71,6 +71,14 @@ export class MovedOn extends HubError {
   constructor(rel: string, text: string) {
     super(say("malachite.msg.changed-on-disk", { path: rel }), 409);
     this.text = text;
+  }
+}
+/** A file asked for by a name it no longer has: a rename or a move took it, and it is `to` now. */
+export class Moved extends HubError {
+  readonly to: string;
+  constructor(rel: string, to: string) {
+    super(say("malachite.msg.file-gone", { error: `${rel} is ${to} now` }), 409);
+    this.to = to;
   }
 }
 const textHash = (text: string) => createHash("sha256").update(withoutBom(text)).digest("hex");
@@ -1030,15 +1038,38 @@ export class Hub {
     return fs.readFileSync(abs, "utf8");
   }
 
+  /** Where the file that was at `rel` is now, when a rename or a move in this hub took it from there (this server's
+   *  or another's, by the log). Undefined: something is at `rel`, it went another way (the trash, another program), or
+   *  who asks may not read its new name. */
+  movedTo(rel: string): string | undefined {
+    if (fs.existsSync(this.resolve(rel))) return;
+    const covers = (dir: unknown, p: string): dir is string =>
+      typeof dir === "string" && (p === dir || p.startsWith(`${dir}/`));
+    let at: string | undefined = rel;
+    // shortcut: a move further back than this many events isn't found, and the name is written anew
+    for (const e of this.events(500).reverse()) {
+      if ("damaged" in e) continue;
+      const { action, target, details } = e;
+      if (at && action === "file.moved" && covers(details?.from, at)) at = target + at.slice(details.from.length);
+      else if (at && action === "file.trashed" && covers(target, at)) at = undefined;
+      // a file at `rel` again since: what came before it isn't this file's
+      if (target === rel && action !== "file.trashed" && action !== "file.deleted") at = rel;
+    }
+    return at && at !== rel && fs.existsSync(this.resolve(at)) && mayRead(at) ? at : undefined;
+  }
+
   /** Writes a note; a sealed one refuses (corrections are annotations or a new note). `base`: the hash of the text
    *  the new one was made on; a file that holds another by now (another window or program wrote it) is left, and said
-   *  (`MovedOn`). Without one, written whatever is there. */
+   *  (`MovedOn`), and one that was renamed or moved away isn't made again (`Moved`). Without one, written whatever is
+   *  there. */
   write(rel: string, text: string, base?: string) {
     this.writable(rel);
     const abs = this.resolve(rel);
     // asked of the file as it is when the new one is whole, right before that takes its place
     const check = () => {
       const now = fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null;
+      const to = base !== undefined && now === null ? this.movedTo(rel) : undefined;
+      if (to) throw new Moved(rel, to);
       if (now !== null && split(now).props.sealed)
         throw new HubError(say("malachite.msg.note-sealed", { path: rel }), 409);
       if (split(text).props.sealed) throw new HubError(say("malachite.msg.seal-by-writing"), 409);
