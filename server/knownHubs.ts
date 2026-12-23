@@ -313,12 +313,19 @@ export function watchSettings(on: () => void): () => void {
   const dir = paperboatHome();
   fs.mkdirSync(dir, { recursive: true });
   let t: ReturnType<typeof setTimeout> | undefined;
-  const w = fs.watch(dir, (_e, f) => {
-    if (f === "settings.json") {
-      clearTimeout(t);
-      t = setTimeout(on, 100);
-    }
-  });
+  let w: fs.FSWatcher;
+  try {
+    w = fs.watch(dir, (_e, f) => {
+      if (f === "settings.json") {
+        clearTimeout(t);
+        t = setTimeout(on, 100);
+      }
+    });
+  } catch (e) {
+    // no watcher to be had (every inotify instance in use): it starts, and a reload reads the settings
+    console.error(`malachite: settings.json isn't watched: ${(e as Error).message}`);
+    return () => {};
+  }
   w.on("error", () => {});
   return () => {
     clearTimeout(t);

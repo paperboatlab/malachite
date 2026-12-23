@@ -652,11 +652,17 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
   process.env.PAPERBOAT_FROM ||= "malachite";
   // `paperboat example open` says the folder is an example (PAPERBOAT_EXAMPLE): it opens as the hub, as it
   // is; else a folder in a hub opens that hub, and a plain one is the Start page, asking to make it one
-  const root = dir ? (launched(dir) ? path.resolve(dir) : hubAbove(dir)) : null;
   const failed = (e: Error) => {
     console.error(`malachite: ${e.message}`);
     process.exit(1);
   };
+  let root: string | null = null;
+  try {
+    root = dir ? (launched(dir) ? path.resolve(dir) : hubAbove(dir)) : null;
+  } catch (e) {
+    if (!(e instanceof HubError)) throw e;
+    failed(e);
+  }
   let to: ShareTo | undefined;
   if (asked || cells || fresh)
     try {
