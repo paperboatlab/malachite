@@ -494,7 +494,7 @@ test("a paragraph one person deletes while another types in it goes, with their 
     assert.deepEqual((await ada.steps("a.md", 1, 0, [gone])).json, { version: 1 });
     assert.deepEqual((await bo.steps("a.md", 1, 0, [typed])).json.steps, [{ version: 1, step: gone, by: ada.id }]);
     // Bo's words can't be put on the note any more: he keeps them, and they wait before Ada's part
-    assert.deepEqual((await bo.post("keep", { path: "a.md", version: 0, text: mine })).json, { kept: true });
+    assert.equal((await bo.post("keep", { path: "a.md", version: 0, text: mine })).json.kept, true);
     // nobody may keep words for a note they haven't open
     const cy = await t.window("Cy", "cy-window-1");
     assert.equal((await cy.post("keep", { path: "a.md", version: 0, text: mine })).status, 409);
@@ -531,9 +531,10 @@ test("a keep before a pending deletion is retrievable at the reply, even when th
     fs.chmodSync(t.root, 0o555);
     assert.deepEqual((await peer.steps(path, 1, 0, [drop(NOTE, "two")])).json, { version: 1 });
     assert.equal((await owner.post("steps", { path, session, epoch: 1, version: 0, steps: [typed] })).status, 409);
-    assert.deepEqual(await keep(), { status: 200, json: { kept: true } });
+    const kept = await keep();
     const recovery = (await t.versions()).find((v) => t.at(v) === text);
     assert.ok(recovery);
+    assert.deepEqual(kept, { status: 200, json: { kept: true, version: recovery.id } });
     assert.equal(recovery.author, "Owner");
     const diff = await t.own("GET", `/api/version-diff?path=a.md&id=${recovery.id}`);
     assert.equal((await diff.json()).before, text);
@@ -733,7 +734,7 @@ test("repeated replacements keep a stale draft visible and preserve a later requ
     }
     assert.equal((await ada.post("save", { path })).json.saved, false);
     assert.equal((await bo.steps(path, 1, 0, [type(NOTE, "tw", " Bo;")])).status, 409);
-    assert.deepEqual((await keepBo()).json, { kept: true });
+    assert.equal((await keepBo()).json.kept, true);
     const first = await t.versions();
     assert.deepEqual(
       first.map((v) => [v.author, t.at(v)]),
@@ -747,7 +748,7 @@ test("repeated replacements keep a stale draft visible and preserve a later requ
     assert.deepEqual(await t.versions(), first);
     // Cat was silent until after the first recovery became durable.
     assert.equal((await cat.steps(path, 1, 100, [type(middle, "19", " Cat;")])).status, 409);
-    assert.deepEqual((await keepCat()).json, { kept: true });
+    assert.equal((await keepCat()).json.kept, true);
     const versions = await t.versions();
     assert.deepEqual(versions.slice(0, first.length), first);
     assert.deepEqual(
@@ -830,10 +831,10 @@ for (const kind of ["deletions", "replacements", "mixed steps"])
         const requests = laterFirst ? [keepCat, keepBo] : [keepBo, keepCat];
         const ids: string[] = [];
         for (const keep of requests) {
-          assert.deepEqual((await keep()).json, { kept: true });
+          assert.equal((await keep()).json.kept, true);
           const head = t.git("rev-parse", "HEAD");
           ids.push(head.trim().slice(0, 12));
-          assert.deepEqual((await keep()).json, { kept: true });
+          assert.equal((await keep()).json.kept, true);
           assert.equal(t.git("rev-parse", "HEAD"), head);
         }
         await t.own("POST", "/api/versions/checkpoint", {});
@@ -1024,7 +1025,7 @@ test("the owner's offline typing is a version even when the file after restart i
     const owner = await t.window("Owner", "owner-window-1", { own: true });
     await owner.join("a.md");
     const mine = NOTE.replace("two", "two owner25;");
-    assert.deepEqual((await owner.post("keep", { path: "a.md", version: 0, text: mine })).json, { kept: true });
+    assert.equal((await owner.post("keep", { path: "a.md", version: 0, text: mine })).json.kept, true);
     assert.equal(t.text(), NOTE);
     assert.deepEqual(
       (await t.versions()).map((v) => [v.author, t.at(v)]),
@@ -1117,7 +1118,7 @@ test("the owner's recovered text stays separate from the owner's pending save", 
     await owner.join("a.md");
     const mine = NOTE.replace("two", "two offline");
     await owner.steps("a.md", 1, 0, [type(NOTE, "one", " online")]);
-    assert.deepEqual((await owner.post("keep", { path: "a.md", version: 0, text: mine })).json, { kept: true });
+    assert.equal((await owner.post("keep", { path: "a.md", version: 0, text: mine })).json.kept, true);
     await owner.post("save", { path: "a.md" });
     assert.equal(t.text(), NOTE.replace("one", "one online"));
     assert.ok((await t.versions()).some((v) => t.at(v) === mine));
@@ -1141,7 +1142,7 @@ test("words kept once the deletion is a version already: a version of their own 
     await ada.steps("a.md", 1, 0, [drop(NOTE, "two")]);
     await until(() => ada.of("live-saved").length === 1);
     // Bo was on a slow line: he hears of the deletion only now, and his words are kept all the same
-    assert.deepEqual((await bo.post("keep", { path: "a.md", version: 0, text: mine })).json, { kept: true });
+    assert.equal((await bo.post("keep", { path: "a.md", version: 0, text: mine })).json.kept, true);
     assert.equal(t.text(), gone);
     const [, ...rest] = await t.versions();
     assert.deepEqual(

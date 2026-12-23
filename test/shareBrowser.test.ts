@@ -1236,6 +1236,60 @@ test("the replacement waits for a second keep before showing saved", { skip: her
   }
 });
 
+test("words with no place any more are told once, and Show them opens Versions at the copy", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await httpShare();
+  try {
+    const a = await t.person("Ada"),
+      b = await t.person("Grace");
+    const panel = a.locator('.panel[aria-label="Links"]'),
+      versions = panel.locator(".sh").getByText("Versions");
+    await versions.waitFor();
+    await a.keyboard.press(`${MOD}+Alt+b`); // the Links panel is hidden
+    await a.locator('.panel[aria-label="Links"].hidden').waitFor({ state: "attached" });
+    let release!: () => void;
+    const held = new Promise<void>((done) => (release = done));
+    await a.route("**/api/live/steps", async (r) => {
+      await held;
+      await r.continue();
+    });
+    const sending = a.waitForRequest("**/api/live/steps");
+    await at(a, "middle line");
+    await type(a, " lost words");
+    await sending;
+    // Grace takes the paragraph away before anything Ada typed in it has arrived
+    await b.locator(".pm-doc").getByText("middle line").click();
+    await b.keyboard.press("Home");
+    await b.keyboard.press("Shift+ArrowDown"); // the whole paragraph, its break too
+    await b.keyboard.press("Backspace");
+    await waitForFile(t.file, (text) => !text.includes("middle line"));
+    release();
+    const told = a.locator(".toast", { hasText: "Some of your words are not in the note" });
+    await told.getByText("They could not be placed where you typed them. A copy is in Versions.").waitFor();
+    await told.getByRole("button", { name: "Dismiss" }).first().waitFor();
+    assert.equal(await told.count(), 1);
+    assert.equal(await b.locator(".toast").count(), 0); // Grace typed nothing that is missing
+    await told.getByRole("button", { name: "Show them" }).click();
+    await told.waitFor({ state: "detached" });
+    await a.locator('.panel[aria-label="Links"]:not(.hidden)').waitFor();
+    assert.equal(await panel.getByRole("radio", { name: "This note" }).isChecked(), true);
+    const copy = panel.locator(".ver[aria-current]");
+    await a.waitForFunction(() => {
+      const box = document.querySelector('.panel[aria-label="Links"] .ver[aria-current]')?.getBoundingClientRect();
+      return !!box && box.top >= 0 && box.bottom <= window.innerHeight && box.right <= window.innerWidth;
+    });
+    assert.equal(await copy.count(), 1);
+    assert.match(await copy.innerText(), /Ada/);
+    await copy.getByRole("button", { name: "Restore" }).click();
+    await a.getByRole("dialog").getByText("middle line lost words").first().waitFor();
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 for (const restart of [true, false])
   test(`an accepted edit survives a lost reply and a peer edit across ${restart ? "restart" : "log truncation"}`, {
     skip: here,

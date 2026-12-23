@@ -379,6 +379,7 @@ a.web-embed { text-decoration: none; }
 .fileview .media { margin: 0; }
 .vers { padding: 0 var(--panel-pad) 12px; display: flex; flex-direction: column; }
 .ver { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; min-height: 28px; padding-block: 2px; font: var(--size-2xs) var(--font-mono); }
+.ver[aria-current] { margin-inline: -6px; padding-inline: 6px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .ver time { color: var(--text-muted); }
 .ver em { font-style: normal; color: var(--text-muted); }
 /* who a History or Versions row is by: their disc, then their name */

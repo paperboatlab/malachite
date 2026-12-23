@@ -456,6 +456,10 @@ export class Edits {
     if (!this.history.hasVersion(rel, text)) throw notKept(rel, this.history);
     return true;
   }
+  /** The version of `rel` that has this text, as Versions names it. */
+  versionOf(rel: string, text: string) {
+    return this.history.versionOf(rel, text);
+  }
   private keepText(rel: string, text: string, by: Who | null, commit: () => unknown) {
     const f = this.files.get(rel);
     if (f?.now.equals(Buffer.from(text, "utf8"))) {

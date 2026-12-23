@@ -66,9 +66,10 @@ import { hasTocBlock, useHubContents } from "./tocLook.ts";
 import { tocFixes } from "./tocFixes.ts";
 import { type FilesOrder, hasToctree, NO_GHOSTS, ordered } from "./treeOrder.ts";
 import { hubLinks } from "./Graph.tsx";
-import { docsAt, HELP, news } from "./help.ts";
+import { docsAt, HELP, news, toast } from "./help.ts";
 import type { MessageId } from "../shared/messages.ts";
 import { Disconnected } from "./Disconnected.tsx";
+import type { AskedVersion } from "./Side.tsx";
 import { HubBanners } from "./HubBanners.tsx";
 import { HubDialogs } from "./HubDialogs.tsx";
 import { opened, useHubFlow } from "./hubFlow.ts";
@@ -376,6 +377,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       }
     },
     reload: (p) => load(p, true),
+    lost: wordsKept,
   });
   const changeTheme = (t: Theme) => set("theme", t);
   useEffect(() => writeStored("malachite.rail.wide", wide), [wide]);
@@ -584,6 +586,25 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     strip,
     unsavedFiles,
   });
+  // words typed here are only in a version now: one toast a note, for the last such version
+  const keptToasts = useRef(new Map<string, number>());
+  const [versionsOf, setVersionsOf] = useState<AskedVersion | null>(null);
+  function wordsKept(path: string, version?: string) {
+    const run = () => {
+      open(path);
+      fit.set("r", false);
+      setVersionsOf({ path, version });
+    };
+    const id = show({
+      ...toast("malachite.msg.words-kept"),
+      id: keptToasts.current.get(path),
+      actions: [
+        { label: "Dismiss", run() {} },
+        { label: "Show them", primary: true, run },
+      ],
+    });
+    keptToasts.current.set(path, id);
+  }
   useEffect(() => {
     const pg = new URLSearchParams(location.search).get("page");
     if (pg === "graph" || pg === "views" || pg === "log") setPage(pg);
@@ -1201,6 +1222,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     t,
                     width: linksW,
                     onWidth: setLinksW,
+                    versionsOf,
                   }}
                 />
               </div>

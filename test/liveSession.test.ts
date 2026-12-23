@@ -13,7 +13,7 @@ import { TextSelection } from "prosemirror-state";
 import { Transform } from "prosemirror-transform";
 import { liveKey, type LiveState } from "../client/editor/livePlugin.ts";
 import { undo } from "../client/editor/ownUndo.ts";
-import { type Answer, type Head, LiveSession, type LiveStatus } from "../client/liveSession.ts";
+import { type Answer, type Head, lacks, LiveSession, type LiveStatus } from "../client/liveSession.ts";
 import type { Edits, Part } from "../server/edits.ts";
 import { type Hub, HubError } from "../server/hub.ts";
 import { Live, type LiveTimes } from "../server/live.ts";
@@ -113,6 +113,7 @@ class World {
           world.rescued.push({ text, by });
           return true;
         },
+        versionOf: () => `version ${world.rescued.length}`,
       } as unknown as Edits;
     return new Live({
       hub: () => hub,
@@ -172,6 +173,10 @@ class Win {
   /** Let the stream and typing overtake one HTTP reply. */
   delay?: { route: string; until: Promise<void> };
   asks: string[] = [];
+  /** How often a session said that typed words are only in a version now. */
+  told = 0;
+  /** The version it named last. */
+  copy?: string;
   /** Everything the server wrote to its stream. */
   heard: Record<string, any>[] = [];
   who: Who;
@@ -191,6 +196,10 @@ class Win {
       window: this.id,
       path,
       text,
+      lost: (version) => {
+        this.told++;
+        this.copy = version;
+      },
       ask: async (route, body) => {
         this.asks.push(route);
         if (this.unreachable) {
@@ -219,7 +228,8 @@ class Win {
           : { status: 200, body: json as Answer["body"] };
       },
       connected: () => this.online,
-      later: (fn) => void world.timers.push(fn),
+      // what is only put off to the end of this turn isn't one of the session's waits, which the tests step by hand
+      later: (fn, ms) => void (ms ? world.timers.push(fn) : setImmediate(fn)),
     });
   }
   /** The window shows b.md as well: a session of its own, under the same window. */
@@ -2848,6 +2858,90 @@ for (const paragraph of [false, true]) {
     await restartTyping(world, capture, disk);
   });
 }
+
+test("words with no place any more are said to be in a version, once however many there are", async (t) => {
+  const world = new World({ writeMs: 60_000 }),
+    a = world.open("Ada", "win-ada-0001"),
+    b = world.open("Bo", "win-bo-0002");
+  t.after(() => world.stop());
+  await world.tick();
+  b.offline();
+  let typed = "beta";
+  for (const letter of " lost words") {
+    b.type(letter, typed);
+    typed += letter;
+  }
+  a.dropParagraph("beta");
+  await world.tick();
+  b.back();
+  await world.tick();
+  assert.equal(b.text, "alpha\n\ngamma\n");
+  assert.deepEqual([b.told, a.told], [1, 0]); // the window that typed them, and no other
+  assert.equal(b.copy, "version 1");
+});
+
+test("typing that a file changed outside took the place of is said to be in a version", async (t) => {
+  const world = new World({ writeMs: 60_000 }),
+    a = world.open("Ada", "win-ada-0001");
+  t.after(() => world.stop());
+  await world.tick();
+  a.type(" mine", "alpha"); // not sent yet
+  world.outside("# Other\n\nfrom another program\n");
+  await world.tick();
+  assert.equal(world.rescued.length, 1);
+  assert.equal(a.told, 1);
+});
+
+test("an unsent word a restart can't place is said to be in a version, once the version is made", async (t) => {
+  const world = new World({ writeMs: 60_000 }),
+    a = world.open("Ada", "win-ada-0001");
+  t.after(() => world.stop());
+  await world.tick();
+  a.unreachable = true;
+  a.type(" uncertain", "alpha");
+  await world.tick();
+  world.stop();
+  world.live = world.make({ writeMs: 60_000 });
+  world.outside(NOTE.replace("gamma", "gamma peer"));
+  world.live.open(a.stream as unknown as http.ServerResponse, a.id, a.who);
+  world.failKeep = true;
+  a.back();
+  await world.tick();
+  assert.equal(a.told, 0); // it is not in a version yet
+  world.failKeep = false;
+  await world.tick();
+  assert.equal(world.rescued.length, 1);
+  assert.equal(a.told, 1);
+});
+
+test("nothing is said of a version that holds nothing the note lacks", async (t) => {
+  const world = new World({ writeMs: 60_000 }),
+    a = world.open("Ada", "win-ada-0001");
+  t.after(() => world.stop());
+  await world.tick();
+  a.unreachable = true;
+  a.type(" ", "gamma"); // a space no server took
+  await world.tick();
+  world.stop();
+  world.live = world.make({ writeMs: 60_000 });
+  world.outside(NOTE.replace("alpha", "alpha peer"));
+  world.live.open(a.stream as unknown as http.ServerResponse, a.id, a.who);
+  a.back();
+  await world.tick();
+  assert.equal(world.rescued.length, 1);
+  assert.equal(a.told, 0);
+});
+
+test("a kept version lacks nothing when every letter of it is in the note where it was", () => {
+  const note = "alpha\n\nbeta one two\n\ngamma\n";
+  assert.equal(lacks(note, note), false);
+  assert.equal(lacks(note, "alpha\n\nbeta one\n\ngamma\n"), false); // the note has more
+  assert.equal(lacks(note, "alpha\n\nbeta  one two \n\ngamma\n\n"), false); // only its spacing differs
+  assert.equal(lacks(note, "alpha\n\nbeta one\n\ntwo\n\ngamma\n"), false); // only its paragraphs are split
+  assert.equal(lacks(note, "alpha\n\nbeta one two six\n\ngamma\n"), true);
+  assert.equal(lacks(note, "alpha beta one two\n\nbeta one two\n\ngamma\n"), true); // the words stand elsewhere only
+  assert.equal(lacks(note, "alpha\n\nbeta one two\n\ndelta\n\ngamma\n"), true);
+});
 
 for (const [name, lines] of [
   ["two spaces a line ends with", 1],
