@@ -563,7 +563,7 @@ export class History {
       return diff("--numstat")
         .split("\0")
         .filter(Boolean)
-        .map((line) => {
+        .map((line): VersionDiffFile => {
           // "added<TAB>removed<TAB>path" (a binary file: "-<TAB>-")
           const [added, removed, ...rest] = line.split("\t"),
             p = rest.join("\t"),
@@ -574,7 +574,8 @@ export class History {
             added: Number(added) || 0,
             removed: Number(removed) || 0,
           };
-        });
+        })
+        .filter((f) => !unread(f.path));
     } finally {
       fs.rmSync(index, { force: true });
       fs.rmSync(`${index}.lock`, { force: true });
@@ -691,7 +692,7 @@ export class History {
     for (let i = 0; i + 1 < diff.length; i += 2) {
       const [, mode, , sha] = diff[i].split(" "),
         rel = diff[i + 1];
-      if (mode === "000000" || mode === "160000") continue; // not in the version; a repository of its own
+      if (mode === "000000" || mode === "160000" || unread(rel)) continue; // not in the version; a repository of its own
       if (inside(rel) !== rel) throw unsafe(rel); // checkPaths again, by our own rule, before the first write
       checkWho(rel, "write");
       files.push({ mode, sha, rel });
@@ -891,6 +892,9 @@ export function safePath(rel: string, windows = process.platform === "win32"): b
   });
 }
 
+/** In `.malachite/`, where Malachite kept its files before `.paperboat/`: a version from then holds them. Nothing reads
+ *  them any more, so neither Restore nor its preview takes them. */
+const unread = (rel: string) => rel.startsWith(".malachite/");
 /** The refusal of a whole Restore, naming the path (its invisible characters written out). */
 function unsafe(rel: string): HubError {
   const shown = rel.replace(IGNORED, (c) => `\\u${c.charCodeAt(0).toString(16)}`);
