@@ -1193,6 +1193,11 @@
       "title": "live editing isn't on for this hub"
     },
     {
+      "id": "malachite.msg.words-kept",
+      "kind": "message",
+      "title": "Some of your words are not in the note"
+    },
+    {
       "id": "malachite.msg.live-too-many",
       "kind": "message",
       "title": "too many changes at once"

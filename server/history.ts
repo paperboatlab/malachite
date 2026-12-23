@@ -267,27 +267,30 @@ export class History {
     }
   }
 
-  /** Does a version in this file's Versions list contain these exact bytes? Compare
+  /** The newest version in this file's Versions list that has these exact bytes. Compare
    *  blob ids so a retry doesn't have to read every copy of a large note. */
-  hasVersion(rel: string, text: string): boolean {
-    if (!this.ok || !this.hasHead()) return false;
+  versionOf(rel: string, text: string): string | undefined {
+    if (!this.ok || !this.hasHead()) return;
     const blob = this.run(["hash-object", "--stdin"], undefined, text).toString().trim();
     const listed = this.git(
       "log",
       "--ignore-submodules=none", // as with every log and diff here: the hub's .gitmodules is not asked
       `-n${VERSION_LIMIT}`,
       "--full-history",
-      "--format=",
+      "--format=%x1e%H",
       "--raw",
       "--no-abbrev",
       "--no-renames",
       "--",
       rel,
     )
-      .split("\n")
-      .some((line) => line.startsWith(":") && line.split(" ", 4)[3] === blob);
+      .split("\x1e")
+      .find((made) => made.split("\n").some((line) => line.startsWith(":") && line.split(" ", 4)[3] === blob));
     // The log alone also names missing objects and files Versions can't show as text.
-    return listed && asText(this.run(["cat-file", "blob", blob])) === text;
+    return listed && asText(this.run(["cat-file", "blob", blob])) === text ? listed.slice(0, 12) : undefined;
+  }
+  hasVersion(rel: string, text: string): boolean {
+    return this.versionOf(rel, text) !== undefined;
   }
 
   /** Several versions of whatever changed, in order, each under its own name. The first has what no step names too.
