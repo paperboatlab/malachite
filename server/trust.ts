@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { writeWhole } from "@paperboatlab/ui/write-server";
+import { withLock } from "./fileLock.ts";
 import { paperboatHome } from "./hub.ts";
 
 export type Trusted = { id: string; path: string; at: number };
@@ -13,6 +14,10 @@ export type Trusted = { id: string; path: string; at: number };
 export type Asked = { id: string; path: string; name: string; version: string };
 
 const file = () => path.join(paperboatHome(), "trusted-hubs.json");
+
+/** Holds the lock of the list of hubs and the list of trusted ones while `fn` reads, changes and writes one of them: two
+ *  at once would each write the list without the other's change. `paperboat hub` takes the same lock. */
+export const withHubLists = <T>(fn: () => T): T => withLock(path.join(paperboatHome(), "hubs.lock"), fn);
 
 /** A folder as trust keys it: links resolved, no trailing separator; as it is when it doesn't exist (yet). */
 export function canonical(p: string): string {
@@ -52,10 +57,12 @@ export function askedBefore(id: string, root: string, name: string, version: str
 }
 /** You were asked about these: not again until a new version comes. */
 export function markAsked(id: string, root: string, list: { name: string; version: string }[]) {
-  const at = canonical(root),
-    { hubs, asked } = read();
-  const kept = asked.filter((a) => !(a.id === id && a.path === at && list.some((x) => x.name === a.name)));
-  write(hubs, [...kept, ...list.map((x) => ({ id, path: at, name: x.name, version: x.version }))]);
+  const at = canonical(root);
+  withHubLists(() => {
+    const { hubs, asked } = read();
+    const kept = asked.filter((a) => !(a.id === id && a.path === at && list.some((x) => x.name === a.name)));
+    write(hubs, [...kept, ...list.map((x) => ({ id, path: at, name: x.name, version: x.version }))]);
+  });
 }
 
 /** The hub in `root` claiming `id` is one you trust: both match, the folder as it really is. */
@@ -67,25 +74,29 @@ export function isTrusted(id: string, root: string): boolean {
 /** Trust the hub in `root` claiming `id` (once). */
 export function trust(id: string, root: string) {
   const at = canonical(root);
-  save([
-    ...trustedHubs().filter((h) => !(h.id === id && h.path === at)),
-    { id, path: at, at: Math.floor(Date.now() / 1000) },
-  ]);
+  withHubLists(() =>
+    save([
+      ...trustedHubs().filter((h) => !(h.id === id && h.path === at)),
+      { id, path: at, at: Math.floor(Date.now() / 1000) },
+    ]),
+  );
 }
 
 /** Trust the hub in `root` no more; `id` given, only its entry for that folder. */
 export function untrust(root: string, id?: string) {
   const at = canonical(root);
-  save(trustedHubs().filter((h) => !(h.path === at && (id === undefined || h.id === id))));
+  withHubLists(() => save(trustedHubs().filter((h) => !(h.path === at && (id === undefined || h.id === id)))));
 }
 
 /** A hub Malachite moved: its trust goes with it, from its old folder to its new one. */
 export function moveTrust(id: string, from: string, to: string) {
   const was = path.resolve(from);
-  const list = trustedHubs();
-  if (!list.some((h) => h.id === id && (h.path === was || h.path === canonical(from)))) return;
-  save([
-    ...list.filter((h) => !(h.id === id && (h.path === was || h.path === canonical(from)))),
-    { id, path: canonical(to), at: Math.floor(Date.now() / 1000) },
-  ]);
+  withHubLists(() => {
+    const list = trustedHubs();
+    if (!list.some((h) => h.id === id && (h.path === was || h.path === canonical(from)))) return;
+    save([
+      ...list.filter((h) => !(h.id === id && (h.path === was || h.path === canonical(from)))),
+      { id, path: canonical(to), at: Math.floor(Date.now() / 1000) },
+    ]);
+  });
 }
