@@ -909,9 +909,10 @@ export class Hub {
     return [{ path: ".paperboat", name: ".paperboat", kind: "dir", minor: true, children: own }, ...this.tree()];
   }
 
-  /** `lenient`: a folder or file below the root that can't be read (no permission) is left out, not thrown: for the
-   *  overview, which counts what it can read. The root's own errors still throw. */
-  tree(dir = this.root, rel = this.rel(dir), skip?: (rel: string) => boolean, lenient = false): Entry[] {
+  /** A folder or file below `dir` that can't be read (no permission) is left out, as one that is gone, so that one of
+   *  them never keeps the hub shut; with `lenient` false it is thrown, for what mustn't miss a file unsaid. `dir`'s own
+   *  errors throw. */
+  tree(dir = this.root, rel = this.rel(dir), skip?: (rel: string) => boolean, lenient = true): Entry[] {
     const out: Entry[] = [];
     for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
       if (hiddenName(d.name)) continue;
@@ -997,14 +998,19 @@ export class Hub {
     };
   }
 
-  /** Every file, relative (the index walks this): the hub's, or one folder's (none in an ignored one). */
-  files(under = "", skip?: (rel: string) => boolean, lenient = false): Entry[] {
+  /** Every file, relative (the index walks this): the hub's, or one folder's (none in an ignored one, or one that
+   *  can't be read). `lenient`: as `tree`'s. */
+  files(under = "", skip?: (rel: string) => boolean, lenient = true): Entry[] {
     const out: Entry[] = [];
     if (this.ignored(under, true) || skip?.(under)) return out;
     const walk = (es: Entry[]) => {
       for (const e of es) e.kind === "dir" ? walk(e.children!) : out.push(e);
     };
-    walk(this.tree(under ? this.resolve(under) : this.root, under, skip, lenient));
+    try {
+      walk(this.tree(under ? this.resolve(under) : this.root, under, skip, lenient));
+    } catch (e) {
+      if (!under || !skipped(e, lenient)) throw e; // the hub's own folder: nothing to serve
+    }
     return out;
   }
 
