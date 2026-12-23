@@ -1,27 +1,20 @@
-// Three windows on one note of a shared hub (every third round, a text file), typing at random while their networks come and go and the server is started
-// again (malachite#557, #558, #560): the owner's, and two people's from another address, one of them in Edit source. At
-// the end everything is answered and saved, and then every word typed is in the file or in a version, and the three
-// windows read as the file. One round of 30 s; PB_ROUNDS=<n> plays more, PB_SEED=<n> starts from another, and PB_LOG=<dir>
-// keeps each round's log (what was typed, asked, cut off, and each window's unsaved mark), which a failure prints too.
+// Three windows on one note of a shared hub (every third round, a text file), typing at random while their networks
+// come and go and the server is started again (malachite#557, #558, #560, #582): the owner's, and two people's from
+// another address, one of them in Edit source. At the end everything is answered and saved, and then every word typed
+// is whole in the file or in a version, and the three windows read as the file. One round of 30 s; PB_ROUNDS=<n> plays
+// more, PB_SEED=<n> starts from another, and PB_LOG=<dir> keeps each round's log (what was typed, asked, cut off, and
+// each window's unsaved mark), which a failure prints too.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
-import type { Page } from "playwright-core";
+import type { Page, Request } from "playwright-core";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 import { readCode } from "../server/shareCode.ts";
-import {
-  checkTypingNote,
-  interleaving,
-  type Key,
-  type Letter,
-  type Sample,
-  observeTyping,
-  replayTyping,
-} from "./typing.ts";
+import { checkTypingNote, type Key, observeTyping, replayTyping } from "./typing.ts";
 import { sanitizeFailureTrace, type FailureWire } from "./threeWindowsDiagnostic.ts";
 import { network } from "./network.ts";
 import { CTRL, END, makeHub, skip, startApp, tempDir } from "./browser.ts";
@@ -32,7 +25,50 @@ const NAME = "hub.test";
 const ROUND_MS = 30_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-type Win = { name: string; page: Page; net: Awaited<ReturnType<typeof network>>; n: number; typed: string[] };
+type Win = {
+  name: string;
+  page: Page;
+  net: Awaited<ReturnType<typeof network>>;
+  n: number;
+  typed: string[];
+  asks: Set<Request>;
+};
+
+async function signIn(page: Page, name: string, code: string) {
+  await page.getByLabel("Your name").fill(name);
+  await page.getByLabel("Code").fill(code);
+  await page.getByRole("button", { name: "Open the hub" }).click();
+  await page.locator("header.bar").waitFor();
+}
+
+/** The live requests a page has sent and had no answer to. */
+function asksOf(page: Page) {
+  const asks = new Set<Request>();
+  page.on("request", (r) => void (new URL(r.url()).pathname.startsWith("/api/live/") && asks.add(r)));
+  page.on("requestfinished", (r) => void asks.delete(r));
+  page.on("requestfailed", (r) => void asks.delete(r));
+  return asks;
+}
+
+/** What windows have yet to hear from the server. A read-only one has no unsaved mark, so only its stream and its
+ *  requests show it: one its network took, the page gives up in its own time and sends again. */
+const waits = (wins: Win[], connected: string[]) =>
+  wins.flatMap((w) => [
+    ...(w.name !== "owner" && !connected.includes(w.name) ? [w.name + ": waiting for the event stream"] : []),
+    ...[...w.asks].map((r) => w.name + ": waiting for " + new URL(r.url()).pathname),
+  ]);
+
+/** What a window says of its note at the end. It says "saving…" while it joins the note again, as it does when its live
+ *  socket opens, so it is asked until it has that answer. */
+async function says(w: Win, what: RegExp, end: number) {
+  const status = w.page.locator(".crumb .row-end > span").first();
+  let said = await status.innerText();
+  while (!what.test(said) && Date.now() < end) {
+    await sleep(100);
+    said = await status.innerText();
+  }
+  assert.match(said, what, `${w.name} says "${said}"`);
+}
 
 async function readNote(page: Page) {
   return page.locator(".pm-doc").evaluate((root) => {
@@ -53,121 +89,78 @@ async function readNote(page: Page) {
   });
 }
 
-async function sourceText(page: Page) {
-  // Chromium counts the placeholder <br> inside an empty CodeMirror line
-  // as an extra newline. Preserve exactly the line boundaries in the DOM.
-  return (await page.locator(".cm-content .cm-line").allTextContents()).join("\n");
-}
-
-test("source counts a split word across exactly one blank Markdown line", { skip }, async () => {
-  const tmp = tempDir("mlc-split-");
-  const hub = makeHub(path.join(tmp, "hub"), { id: "h_split", name: "split" });
-  const run = "owner\n\nada26;21;";
-  const note = "# Shared\n\nline one " + run + " last\n";
-  fs.writeFileSync(path.join(hub, "a.md"), note);
-  const app = await startApp(hub, { tmp });
+// The reader of a failed round asked to join just as its network dropped everything: it was still waiting for that
+// answer, and showed the note as before, when the round ended and compared it.
+test("a round does not end while a window waits for an answer", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const tmp = tempDir("mlc-asks-"),
+    hub = makeHub(path.join(tmp, "hub"), { id: "h_three", name: "lab" });
+  fs.writeFileSync(path.join(hub, "a.md"), NOTE);
+  fs.writeFileSync(path.join(hub, "b.md"), "# Other\n");
+  const share = { at: [{ ip: "127.0.0.2", name: NAME }], cells: false };
+  const app = await startApp(hub, { tmp, share, args: [`--host-resolver-rules=MAP ${NAME} 127.0.0.2`] });
+  const way = await network(Number(new URL(app.url).port), "127.0.0.2");
   try {
-    const page = await app.browser.newPage();
-    await page.goto(app.url + "?open=a.md&mode=source");
-    await page.locator(".cm-content").getByText("ada26;21; last").waitFor({ timeout: 5000 });
-    const shown = await sourceText(page);
-    assert.equal(shown, note);
-    assert.equal(shown.includes("owner\n\n\nada26;21;"), false);
-    assert.equal(shown.split(run).length, 2);
+    const owner = await app.browser.newPage();
+    await owner.goto(`${app.url}?open=a.md`);
+    await owner.locator(".pm-doc").getByText("line six").click();
+    await owner.keyboard.press(END);
+    const page = await (await app.browser.newContext({ proxy: { server: way.url } })).newPage();
+    const reader: Win = { name: "grace", page, net: way, n: 0, typed: [], asks: asksOf(page) };
+    const shared = app.share!.urls()[0];
+    await page.goto(shared);
+    await signIn(page, reader.name, readCode(hub)!);
+    await page.goto(`${shared}?open=a.md`);
+    await page.locator(".pm-doc").getByText("line six").waitFor();
+    await page.locator('.file-row[data-path="b.md"]').click();
+    await page.locator(".pm-doc").getByText("Other").waitFor();
+    let take = true,
+      taken = () => {};
+    const lost = new Promise<void>((r) => (taken = r));
+    await page.route("**/api/live/join", async (route) => {
+      const first = take;
+      take = false;
+      if (first) way.set("lost");
+      await route.continue();
+      if (first) taken();
+    });
+    await page.locator('.file-row[data-path="a.md"]').click();
+    await lost;
+    await sleep(500);
+    way.set("up");
+    await owner.keyboard.type(" owner1;");
+    const shown = () => page.locator(".pm-doc").innerText();
+    assert.doesNotMatch(await shown(), /owner1;/);
+    const end = Date.now() + 60_000;
+    for (let quiet = 0; quiet < 3; ) {
+      assert.ok(Date.now() < end, "something stays unanswered");
+      const connected = app.share!.people.connected().map((p) => p.name);
+      quiet = waits([reader], connected).length ? 0 : quiet + 1;
+      await sleep(600);
+    }
+    assert.match(await shown(), /owner1;/);
+    // A saved note that is joined again says "saving…" until the answer comes.
+    let answer = () => {};
+    const answered = new Promise<void>((r) => (answer = r));
+    await page.unroute("**/api/live/join");
+    await page.route("**/api/live/join", async (route) => {
+      await answered;
+      await route.continue();
+    });
+    await page.locator('.file-row[data-path="b.md"]').click();
+    await page.locator(".pm-doc").getByText("Other").waitFor();
+    await page.locator('.file-row[data-path="a.md"]').click();
+    await page.locator(".pm-doc").getByText("line six").waitFor();
+    await assert.rejects(says(reader, /^saved$/, Date.now() + 500), /saving…/);
+    const saved = says(reader, /^saved$/, Date.now() + 20_000);
+    answer();
+    await saved;
   } finally {
+    way.close();
     await app.close();
   }
-});
-
-test("only an exact peer insertion before restart can split a typed word", () => {
-  const words = new Map<string, Sample>([
-    ["owner9;", { by: "owner", start: 1, end: 4 }],
-    ["ada11;", { by: "ada", start: 2, end: 3 }],
-  ]);
-  const run = (parts: string[]) =>
-    parts
-      .flatMap((part, i) => [...part].map((char) => ({ by: i % 2 ? "ada" : "owner", char })))
-      .map((letter, i) => ({ ...letter, base: 131 + i, version: 132 + i, at: 116 + i }));
-  const parts = [" ow", " ada11;", "ner9;"];
-  const file = parts.join("");
-  const letters = run(parts);
-  const proof = (steps: Letter[], disk = file) => interleaving("owner9;", words, [steps], disk);
-  assert.equal(proof(letters), file.trim());
-  // Neither end may omit part of a submission, even when the file
-  // contains exactly one copy of the shorter run.
-  assert.equal(proof(letters.with(0, { ...letters[0], base: letters[0].base - 1 })), undefined);
-  const last = letters.at(-1)!;
-  assert.equal(
-    proof([...letters, { ...last, at: last.at + 1, version: last.version + 1, char: " " }], file + " "),
-    undefined,
-  );
-  const alternating = [" ow", " ad", "ne", "a11;", "r9;"];
-  assert.equal(proof(run(alternating), alternating.join("")), alternating.join("").trim());
-  for (const bad of [file.replace("ner", "nr"), file.replace("ner", "enr"), file.replace("ada", "aa"), file + file])
-    assert.equal(proof(letters, bad), undefined);
-  for (const change of [{ by: "owner" }, { at: 42 }, { version: 999 }, { char: "x" }])
-    assert.equal(proof(letters.map((l, i) => (i === 4 ? { ...l, ...change } : l))), undefined);
-  assert.equal(proof(letters, "word" + file), file.trim());
-  assert.equal(proof(letters, "word\n\n" + file.trim()), file.trim());
-  assert.equal(proof(letters, "word" + file.trim()), undefined);
-  assert.equal(proof(letters, "word\n" + file.trim()), undefined);
-  const duplicate = letters.map((l) => ({ ...l, version: l.version + 40, at: l.at + 20 }));
-  assert.equal(proof(letters.concat(duplicate)), undefined);
-  assert.equal(interleaving("owner9;", words, [letters, duplicate], file), undefined);
-  assert.equal(proof([letters[0], ...letters]), undefined);
-  assert.equal(proof([{ ...letters[0], by: "ada" }, ...letters]), undefined);
-  const peer = words.get("ada11;")!;
-  words.set("ada11;", { ...peer, start: 5, end: 6 });
-  assert.equal(proof(letters), undefined);
-  words.delete("ada11;");
-  assert.equal(proof(letters), undefined);
-  words.set("ada11;", peer);
-  // A word completed across the restart has no pre-stop sample, even with matching fragments.
-  words.delete("owner9;");
-  assert.equal(proof(letters), undefined);
-});
-
-test("an accepted batch can join two peer words while the first writer still has pending edits", () => {
-  const words = new Map<string, Sample>([
-    ["owner14;", { by: "owner", start: 10631.4, end: 11156.1 }],
-    ["ada16;", { by: "ada", start: 10702.6, end: 10961.9 }],
-    ["ada17;", { by: "ada", start: 11201.3, end: 11477.6 }],
-  ]);
-  const batches: [string, number, string][] = [
-    ["owner", 209, " ow"],
-    ["ada", 212, " ada"],
-    ["owner", 216, "ner1"],
-    ["ada", 220, "16; "],
-    ["owner", 224, "4;"],
-    ["ada", 226, "ada1"],
-    ["ada", 230, "7;"],
-  ];
-  const letters = batches.flatMap(([by, base, text]) =>
-    [...text].map((char, i) => ({ by, base, char, version: base + i + 1, at: 138 + base - 209 + i })),
-  );
-  const file = " ow adaner116; 4;ada17;";
-  const proof = (steps: Letter[], disk = file) => interleaving("owner14;", words, [steps], disk);
-  assert.equal(proof(letters), file.trim());
-  // A separate POST for the space cannot establish that the earlier peer edits were pending.
-  assert.equal(proof(letters.map((l) => (l.version === 224 ? { ...l, base: 223 } : l))), undefined);
-  // If the owner finished before the second space was accepted, that space
-  // cannot account for the split on disk.
-  const finished = letters
-    .toSpliced(14, 3, letters[15], letters[16], letters[14])
-    .map((l, i) => ({ ...l, version: 210 + i, at: 138 + i, base: 209 + i }));
-  assert.equal(proof(finished), undefined);
-  const sequential = new Map(words);
-  sequential.set("ada16;", { by: "ada", start: 11160, end: 11200 });
-  assert.equal(interleaving("owner14;", sequential, [letters], file), undefined);
-  assert.equal(proof([...letters, ...letters]), undefined);
-  assert.equal(proof([...letters, { ...letters[14], char: "x" }]), undefined);
-  assert.equal(proof(letters.filter((l) => l.version !== 225)), undefined);
-  assert.equal(proof(letters.toSpliced(14, 2, letters[15], letters[14])), undefined);
-  assert.equal(proof(letters, file.replace("; ", ";")), undefined);
-  assert.equal(proof(letters, file + file), undefined);
-  assert.equal(interleaving("owner14;", words, [letters.slice(0, 15), letters.slice(15)], file), undefined);
-  words.delete("ada17;");
-  assert.equal(proof(letters), undefined);
 });
 
 async function round(t: TestContext, seed: number) {
@@ -191,11 +184,9 @@ async function round(t: TestContext, seed: number) {
     people = app.share!.people,
     versionsText = "",
     versionsCaptured = false;
-  const samples = new Map<string, Sample>(),
-    keys: Key[] = [],
+  const keys: Key[] = [],
     windows = new Map<string, string>(),
     inputOnly = new Set<string>(),
-    splits = new Map<string, string>(),
     capture = observeTyping(t),
     phases: ReturnType<typeof capture.cut>[] = [],
     requests: FailureWire[] = [],
@@ -209,12 +200,6 @@ async function round(t: TestContext, seed: number) {
     const closed = new Promise((r) => server.close(r));
     server.closeAllConnections();
     await closed;
-  };
-  const signIn = async (page: Page, name: string) => {
-    await page.getByLabel("Your name").fill(name);
-    await page.getByLabel("Code").fill(readCode(hub)!);
-    await page.getByRole("button", { name: "Open the hub" }).click();
-    await page.locator("header.bar").waitFor();
   };
   const wins: Win[] = [];
   const source = (who: string) => plain || who === "grace";
@@ -239,9 +224,7 @@ async function round(t: TestContext, seed: number) {
       salt: diagnosticSalt,
       keys,
       typed: wins.flatMap((w) => w.typed.map((word) => ({ by: w.name, word }))),
-      samples,
       inputOnly,
-      splits,
       windows,
       phases: history,
       requests,
@@ -277,7 +260,7 @@ async function round(t: TestContext, seed: number) {
       await tab
         .goto(shared, { timeout: 4000 })
         .then(() => tab.getByLabel("Your name").count())
-        .then((out) => (out ? signIn(tab, w.name) : undefined))
+        .then((out) => (out ? signIn(tab, w.name, readCode(hub)!) : undefined))
         .then(
           () => say(`${w.name} signed in again`),
           (e) => say(`${w.name} couldn't sign in: ${String(e).split("\n")[0]}`),
@@ -335,13 +318,13 @@ async function round(t: TestContext, seed: number) {
     const after = await typing;
     const there = (await text(w)).includes(word),
       input = await w.page.evaluate(() => {
-        const { typed, start, end } = document.documentElement.dataset;
+        const { typed } = document.documentElement.dataset;
         const strokes = JSON.parse(document.documentElement.dataset.strokes ?? "[]") as Pick<
           Key,
           "char" | "left" | "block" | "right"
         >[];
         delete document.documentElement.dataset.strokes;
-        return { typed, start: Number(start), end: Number(end), strokes };
+        return { typed, strokes };
       }),
       entered = input.typed?.endsWith(word),
       asked = await dialog(w);
@@ -351,8 +334,6 @@ async function round(t: TestContext, seed: number) {
     for (const stroke of input.strokes) keys.push({ ...stroke, by: w.name, word, after });
     if (there || entered) {
       w.typed.push(word);
-      if (input.typed?.endsWith(" " + word) && input.start < input.end)
-        samples.set(word, { by: w.name, start: input.start, end: input.end });
       if (!there) inputOnly.add(word);
     } else if (asked === null) say(`${w.name}: nothing took the keys`);
     await sleep(rnd(700));
@@ -366,7 +347,8 @@ async function round(t: TestContext, seed: number) {
     ]) {
       const way = await network(port, host),
         context = await app.browser.newContext({ proxy: { server: way.url } }),
-        page = await context.newPage();
+        page = await context.newPage(),
+        asks = asksOf(page);
       page.on("request", (request) => {
         const url = new URL(request.url());
         if (url.pathname === "/api/live/steps" && request.method() === "POST") {
@@ -523,7 +505,7 @@ async function round(t: TestContext, seed: number) {
       page.on("pageerror", (e) => errors.push(`${who}: ${e}`));
       if (who !== "owner") {
         await page.goto(url);
-        await signIn(page, who);
+        await signIn(page, who, readCode(hub)!);
       }
       await page.goto(`${url}?open=${name}${who === "grace" && !plain ? "&mode=source" : ""}`);
       // The caret can move during keyboard.type. Count a whole word delivered to the
@@ -562,8 +544,6 @@ async function round(t: TestContext, seed: number) {
               data.strokes = JSON.stringify(strokes);
             }
             context = undefined;
-            data.end = String(performance.timeOrigin + event.timeStamp);
-            if (event.data === " ") data.start = data.end;
             data.typed = ((data.typed ?? "") + (event.data ?? "")).slice(-32);
           },
           true,
@@ -573,7 +553,19 @@ async function round(t: TestContext, seed: number) {
         .locator(source(who) ? ".cm-content" : ".pm-doc")
         .getByText("line six")
         .click();
-      wins.push({ name: who, page, net: way, n: 0, typed: [] });
+      wins.push({ name: who, page, net: way, n: 0, typed: [], asks });
+    }
+    // Source unlocks for a reader left alone, and two writers can be without a connection at once: one's network is
+    // down while the other's stream is not back yet. A window of the owner's that only looks stays connected, so a
+    // probe is never the only one on the note.
+    if (!plain) {
+      const looker = await app.browser.newPage();
+      // The replay knows every window on the note by its writer.
+      looker.on("request", (request) => {
+        if (new URL(request.url()).pathname === "/api/live/join") windows.set(request.postDataJSON().window, "owner");
+      });
+      await looker.goto(`${app.url}?open=${name}`);
+      await looker.locator(".pm-doc").getByText("line six").waitFor();
     }
     const until = Date.now() + ROUND_MS;
     const faults = (async () => {
@@ -634,12 +626,13 @@ async function round(t: TestContext, seed: number) {
       }
       // A read-only source window has no dirty mark. After a restart it may still be
       // waiting for the sign-in dialog, especially if its network dropped the reply.
-      const connected = people.connected().map((p) => p.name);
-      for (const w of wins)
-        if (w.name !== "owner" && !connected.includes(w.name)) {
-          say(`${w.name}: waiting for the event stream`);
-          busy = true;
-        }
+      for (const what of waits(
+        wins,
+        people.connected().map((p) => p.name),
+      )) {
+        say(what);
+        busy = true;
+      }
       quiet = busy ? 0 : quiet + 1;
       await sleep(600);
     }
@@ -648,8 +641,7 @@ async function round(t: TestContext, seed: number) {
       say(`${w.name}: ${dirty ? "unsaved" : "all saved"}`);
       assert.equal(dirty, 0, w.name + " is still saving");
       assert.equal(await dialog(w), null, w.name + " is still waiting for an answer");
-      const status = await w.page.locator(".crumb .row-end > span").first().innerText();
-      assert.match(status, source(w.name) ? /^(saved|[Rr]ead-only\b.*)$/ : /^saved$/, w.name);
+      await says(w, source(w.name) ? /^(saved|[Rr]ead-only\b.*)$/ : /^saved$/, end);
     }
     await wins[0].page.evaluate(() =>
       fetch("/api/versions/checkpoint", {
@@ -677,36 +669,25 @@ async function round(t: TestContext, seed: number) {
         for (const { scope } of phase.batches)
           assert.notEqual(windows.get(scope.window), "grace", "read-only Source submitted an edit");
     }
-    const missing = [...inputOnly].filter((word) => !now.includes(word) && !versions.includes(word));
-    let replay: ReturnType<typeof replayTyping> | undefined;
-    if (missing.length) {
-      for (const word of missing) say(word + " inputs " + JSON.stringify(keys.filter((k) => k.word === word)));
+    const typed = wins.flatMap((w) => w.typed),
+      repeated = typed.filter((word) => now.split(word).length > 2),
+      gone = typed.filter((word) => !now.includes(word) && !versions.includes(word));
+    for (const word of gone) say(`${word} inputs ${JSON.stringify(keys.filter((k) => k.word === word))}`);
+    // What was accepted goes into the log before anything is compared.
+    let note: ReturnType<typeof replayTyping> | undefined, fault: unknown;
+    if (!plain)
       try {
-        const prove = replayTyping(hub, NOTE, history, keys, windows, say);
-        replay = prove;
-        for (const word of missing) {
-          const run = prove(word, samples);
-          if (run) {
-            say(word + " interleaved as " + run);
-            splits.set(word, run);
-          } else say(word + " has no unique advancing peer insertion");
-        }
+        note = replayTyping(hub, NOTE, history, keys, windows, say);
       } catch (e) {
-        say("Cannot prove peer typing: " + String(e));
+        fault = e;
       }
-    }
     await record(now, history);
     log.push("the file:", now);
-    const typed = wins.flatMap((w) => w.typed),
-      gone = typed.filter((x) => !now.includes(x) && !versions.includes(x) && !splits.has(x)),
-      inFile = typed.filter((x) => now.includes(x) || splits.has(x)).length;
-    const repeated = typed.filter((word) => now.split(word).length > 2);
     assert.deepEqual(repeated, [], `seed ${seed}: repeated typing on disk`);
     assert.deepEqual(gone, [], `seed ${seed}: words in neither the file nor a version`);
+    if (fault) throw fault;
     for (const w of wins) {
       const shown = await text(w);
-      const paragraphs = source(w.name) ? await sourceText(w.page) : shown;
-      for (const run of splits.values()) assert.equal(paragraphs.split(run).length, 2, w.name + " missing " + run);
       for (const word of typed)
         assert.equal(shown.split(word).length, now.split(word).length, w.name + " count of " + word);
       const other = typed.filter((x) => now.includes(x) !== shown.includes(x));
@@ -722,13 +703,12 @@ async function round(t: TestContext, seed: number) {
           dom.map((b) => ({ ...b, plain: true })),
           w.name,
         );
-        replay ??= replayTyping(hub, NOTE, history, keys, windows, () => {});
-        checkTypingNote(replay.doc, now, dom);
+        checkTypingNote(note!, now, dom);
       }
     }
     assert.equal(fs.readFileSync(file, "utf8"), now, "file changed during comparison");
     assert.deepEqual(errors, []);
-    return { words: typed.length, inFile, log };
+    return { words: typed.length, inFile: typed.filter((word) => now.includes(word)).length, log };
   } catch (e) {
     if (!recorded) {
       const disk = fs.readFileSync(file, "utf8");

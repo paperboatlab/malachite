@@ -1,0 +1,68 @@
+// The list of hubs and the list of trusted ones are each read, changed and written under one lock, which `paperboat hub`
+// takes too ($PAPERBOAT_HOME/hubs.lock): two commands at once lose no entry.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "pblists-")));
+const bin = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "bin", "malachite");
+const hub = (...a: string[]) => {
+  const child = spawn(bin, ["hub", ...a], { env: { ...process.env, PAPERBOAT_HOME: home, HOME: home } });
+  let err = "",
+    ended = false;
+  child.stderr.on("data", (d) => (err += d));
+  child.stdout.resume();
+  const code = new Promise<number | null>((done) =>
+    child.on("close", (c) => {
+      ended = true;
+      done(c);
+    }),
+  );
+  return { code, err: () => err, ended: () => ended };
+};
+const listFile = path.join(home, "hubs.toml");
+const trustFile = path.join(home, "trusted-hubs.json");
+const listed = () =>
+  [...fs.readFileSync(listFile, "utf8").matchAll(/^path = (".*")$/gm)]
+    .map((m) => path.basename(JSON.parse(m[1])))
+    .sort();
+const trusted = () =>
+  (JSON.parse(fs.readFileSync(trustFile, "utf8")).hubs as { path: string }[]).map((h) => path.basename(h.path)).sort();
+
+const names = Array.from({ length: 8 }, (_, i) => `lab-${i}`);
+
+test("eight hubs made at once are all listed and trusted", async () => {
+  const made = names.map((n) => hub("new", n));
+  for (const m of made) assert.equal(await m.code, 0, m.err());
+  assert.deepEqual(listed(), names);
+  assert.deepEqual(trusted(), names);
+});
+
+test("a command waits for another writer of the lists, and keeps what that one wrote", async () => {
+  const lock = path.join(home, "hubs.lock");
+  const list = fs.readFileSync(listFile, "utf8"),
+    trust = JSON.parse(fs.readFileSync(trustFile, "utf8"));
+  // the other writer is in the middle of its change: it holds the lock, and has read both files
+  fs.mkdirSync(lock);
+  fs.writeFileSync(path.join(lock, "pid"), String(process.pid));
+  const made = hub("new", "waited");
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(made.ended(), false, "it waits");
+  const other = path.join(home, "other");
+  fs.mkdirSync(path.join(other, ".paperboat"), { recursive: true });
+  fs.writeFileSync(path.join(other, ".paperboat", "hub.toml"), 'id = "hother"\nname = "other"\n');
+  fs.writeFileSync(listFile, `${list}\n[[hub]]\nid = "hother"\npath = ${JSON.stringify(other)}\nplace = "local"\n`);
+  fs.writeFileSync(
+    trustFile,
+    JSON.stringify({ ...trust, hubs: [...trust.hubs, { id: "hother", path: other, at: 1 }] }),
+  );
+  fs.rmSync(lock, { recursive: true });
+  assert.equal(await made.code, 0, made.err());
+  assert.deepEqual(listed(), [...names, "other", "waited"].sort());
+  assert.deepEqual(trusted(), [...names, "other", "waited"].sort());
+  assert.ok(!fs.existsSync(lock), "it lets the lock go");
+});

@@ -6,7 +6,7 @@ import { keymap } from "prosemirror-keymap";
 import type { Node } from "prosemirror-model";
 import { Plugin, TextSelection, type Command, type EditorState } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "prosemirror-view";
-import { registerBlock } from "./blocks.ts";
+import { outsideText, registerBlock } from "./blocks.ts";
 import { GapCursor, gapValid } from "./gap.ts";
 import { isClosed } from "./livePlugin.ts";
 import { schema } from "../../shared/noteDocument.ts";
@@ -83,7 +83,7 @@ export class EquationView implements NodeView {
   }
   view: EditorView;
   ignoreMutation(m: { target: globalThis.Node; type: string }) {
-    return !this.contentDOM.contains(m.target) && m.type !== "selection";
+    return outsideText(this, m);
   }
 }
 

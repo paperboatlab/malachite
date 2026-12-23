@@ -43,6 +43,41 @@ test("saves are versions with words; Restore brings a file back and keeps the cu
     assert.equal(h.save(), null, "Malachite's own files are not versioned");
   }));
 
+test("a version from before .paperboat/ holds .malachite/: Restore and its preview leave it, and make no folder", () =>
+  on(tmp("pb-"), "lab", async () => {
+    const hub = new Hub(tmp("hub-")),
+      h = new History(hub),
+      at = (rel: string) => path.join(hub.root, rel);
+    const git = (...args: string[]) =>
+      execFileSync("git", [
+        `--git-dir=${path.join(process.env.PAPERBOAT_HOME as string, "hubs", hub.id, "git")}`,
+        `--work-tree=${hub.root}`,
+        ...["-c", "user.name=lab", "-c", "user.email=lab@example.invalid", ...args],
+      ]).toString();
+    fs.writeFileSync(at("a.md"), "one\n");
+    h.save();
+    // a version as Malachite recorded one then, its settings and a view among the files
+    fs.mkdirSync(at(".malachite/views"), { recursive: true });
+    fs.writeFileSync(at(".malachite/hub.toml"), 'name = "lab"\n');
+    fs.writeFileSync(at(".malachite/views/open.toml"), 'name = "Open"\n');
+    git("add", "-f", ".malachite");
+    git("commit", "-qm", "Edited");
+    const old = git("rev-parse", "HEAD").trim();
+    fs.rmSync(at(".malachite"), { recursive: true });
+    fs.writeFileSync(at("a.md"), "two\n");
+    h.save();
+    const paths = (await h.diffSummary(old)).map((f) => f.path);
+    assert.ok(paths.includes("a.md"));
+    assert.deepEqual(
+      paths.filter((p) => p.startsWith(".malachite/")),
+      [],
+      "the preview lists only what Restore brings back",
+    );
+    h.restore(old);
+    assert.equal(fs.readFileSync(at("a.md"), "utf8"), "one\n");
+    assert.ok(!fs.existsSync(at(".malachite")));
+  }));
+
 test("two machines: the files come by the sync, each one's bundle brings its past", () => {
   const a = tmp("hub-a-"),
     homeA = tmp("pb-a-"),

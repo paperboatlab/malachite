@@ -9,6 +9,7 @@ import type { Contents } from "../shared/reader/contents.ts";
 import { api, type Item, type NoteData } from "./api.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
 import type { TocLook } from "./editor/toctreeBlock.ts";
+import { targetFor } from "./tocEdits.ts";
 import { fixedTarget, type tocFixes } from "./tocFixes.ts";
 import type { Ghost } from "./treeOrder.ts";
 
@@ -41,7 +42,7 @@ export function useHubContents(items: Item[], wanted: boolean): Contents | null 
 export function useTocLook(o: {
   items: Item[];
   note: NoteData | null;
-  resolve: (l: string) => string | null;
+  resolve: (l: string, from: string) => string | null;
   blocksApi: RefObject<BlockApi | null>;
   contents: Contents | null;
   fixes: ReturnType<typeof tocFixes>;
@@ -59,12 +60,12 @@ export function useTocLook(o: {
     const name = (p: string) => baseName(p).replace(/\.md$/i, "");
     return {
       note: (t) => {
-        const p = resolve(t),
+        const p = resolve(t, here ?? ""),
           title = p ? titles.get(p) : undefined;
         return p && title !== undefined ? { path: p, title: title || name(p) } : null;
       },
       // the file name where it finds the note, else its path from the hub's root
-      link: (p) => `[[${resolve(name(p)) === p ? name(p) : p.replace(/\.md$/i, "")}]]`,
+      link: (p) => `[[${targetFor(p, here ?? "", resolve)}]]`,
       problems: () => contents?.problems.filter((x) => x.note === here) ?? [],
       // a line to no note as the contents know it (as last saved): renamed, a folder, or no such note
       miss: (t) => {

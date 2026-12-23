@@ -16,6 +16,7 @@ import { type Problem, toctreeLines } from "../../shared/reader/contents.ts";
 import { esc, icon } from "../../shared/reader/embeds.ts";
 import { schema } from "../../shared/noteDocument.ts";
 import { isClosed, liveKey } from "./livePlugin.ts";
+import { outsideText } from "./blocks.ts";
 
 const C = schema.nodes.code_block;
 /** Whether a node is a toctree block (its info string `toctree`, as the reader reads it). */
@@ -364,7 +365,7 @@ export class TocView implements NodeView {
     return !this.contentDOM.contains(e.target as globalThis.Node) && e.type !== "dragstart";
   }
   ignoreMutation(m: { target: globalThis.Node; type: string }) {
-    return !this.contentDOM.contains(m.target) && m.type !== "selection";
+    return outsideText(this, m);
   }
 }
 

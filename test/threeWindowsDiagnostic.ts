@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import type { Key, Sample, observeTyping } from "./typing.ts";
+import type { Key, observeTyping } from "./typing.ts";
 
 export type FailurePhase = ReturnType<ReturnType<typeof observeTyping>["cut"]>;
 export type FailureWire = {
@@ -31,9 +31,7 @@ export type FailureTrace = {
   salt: string;
   keys: Key[];
   typed: { by: string; word: string }[];
-  samples: Map<string, Sample>;
   inputOnly: Set<string>;
-  splits: Map<string, string>;
   windows: Map<string, string>;
   phases: FailurePhase[];
   requests: FailureWire[];
@@ -108,21 +106,20 @@ export function sanitizeFailureTrace(trace: FailureTrace) {
   }
 
   const words = wordEvents.map((event) => {
-    const sample = trace.samples.get(event.word),
-      renderedAtFailure = [
-        ...trace.views
-          .filter(
-            (view) =>
-              view.by === event.by &&
-              [...(view.model ?? []).map((block) => block.text), ...(view.dom ?? []).map((block) => block.text)].some(
-                (text) => text.includes(event.word),
-              ),
-          )
-          .map((view) => writer(view.by)),
-        ...trace.lines
-          .filter((view) => view.by === event.by && view.lines.join("\n").includes(event.word))
-          .map((view) => writer(view.by)),
-      ];
+    const renderedAtFailure = [
+      ...trace.views
+        .filter(
+          (view) =>
+            view.by === event.by &&
+            [...(view.model ?? []).map((block) => block.text), ...(view.dom ?? []).map((block) => block.text)].some(
+              (text) => text.includes(event.word),
+            ),
+        )
+        .map((view) => writer(view.by)),
+      ...trace.lines
+        .filter((view) => view.by === event.by && view.lines.join("\n").includes(event.word))
+        .map((view) => writer(view.by)),
+    ];
     return {
       id: event.id,
       writer: writer(event.by),
@@ -132,10 +129,8 @@ export function sanitizeFailureTrace(trace: FailureTrace) {
       renderedImmediately: event.typed && !trace.inputOnly.has(event.word),
       renderedAtFailure: [...new Set(renderedAtFailure)],
       inputOnly: trace.inputOnly.has(event.word),
-      sampleSpan: sample ? Math.max(0, sample.end - sample.start) : null,
       exactInDisk: trace.disk.includes(event.word),
       exactInVersions: trace.versions.includes(event.word),
-      splitProof: trace.splits.has(event.word),
       wordFingerprint: hash(trace.salt, event.word),
     };
   });

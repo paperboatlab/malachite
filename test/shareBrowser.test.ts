@@ -867,6 +867,64 @@ for (const [name, { from, move, to }] of Object.entries(moves))
     }
   });
 
+test("typing over selected words leaves what another person typed right beside them", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await httpShare();
+  try {
+    const a = await t.person("Ada"),
+      b = await t.person("Bo");
+    await at(a, "alpha line");
+    for (let i = 0; i < 4; i++) await a.keyboard.press("Shift+ArrowLeft");
+    await at(b, "alpha line");
+    await type(b, " and more");
+    await shows(a, "alpha line and more");
+    assert.equal(await a.evaluate(() => getSelection()!.toString()), "line");
+    await type(a, "row");
+    await waitForFile(t.file, NOTE.replace("alpha line", "alpha row and more"));
+    await shows(b, "alpha row and more");
+    assert.deepEqual([t.errors, t.refused], [[], []]);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a word typed over another one stays whole beside another person's caret or selection", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await httpShare();
+  try {
+    const a = await t.person("Ada"),
+      b = await t.person("Bo");
+    let line = "alpha line";
+    for (const [word, selects] of [
+      ["path", false],
+      ["road", true],
+    ] as const) {
+      await at(a, line);
+      if (selects) for (let i = 0; i < 4; i++) await a.keyboard.press("Shift+ArrowLeft");
+      await at(b, line);
+      for (let i = 0; i < 4; i++) await b.keyboard.press("Shift+ArrowLeft");
+      await type(b, word[0]);
+      await shows(a, `alpha ${word[0]}`);
+      await type(b, word.slice(1));
+      await shows(a, `alpha ${word}`);
+      await type(a, "way");
+      await waitForFile(t.file, NOTE.replace("alpha line", `alpha ${word}way`));
+      await shows(b, `alpha ${word}way`);
+      if (selects) break;
+      for (let i = 0; i < 3; i++) await a.keyboard.press("Backspace");
+      line = `alpha ${word}`;
+      await shows(b, line);
+    }
+    assert.deepEqual([t.errors, t.refused], [[], []]);
+  } finally {
+    await t.close();
+  }
+});
+
 test("Ctrl Z and Ctrl Shift Z never take another person's words, whatever came in between, in a file shown again too", {
   skip: here,
   timeout: 120_000,
@@ -1125,16 +1183,17 @@ test("typing while an older version is being kept reaches the peer and disk", {
     await at(a, "alpha line");
     await a.keyboard.insertText(" old");
     await sending;
-    fs.writeFileSync(t.file, NOTE.replace("alpha line", "other line"));
+    // another program takes out the paragraph typed in
+    fs.writeFileSync(t.file, NOTE.replace("alpha line\n\n", ""));
     await keeping;
     await at(a, "beta line");
     await a.keyboard.insertText(" new");
     release();
     for (const p of [a, b]) {
       await shows(p, "beta line new");
-      await shows(p, "other line");
+      await p.locator(".pm-doc").getByText("alpha line").waitFor({ state: "detached" });
     }
-    await waitForFile(t.file, (s) => s.includes("beta line new\n") && s.includes("other line\n"));
+    await waitForFile(t.file, (s) => s.includes("beta line new\n") && !s.includes("alpha line"));
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();
@@ -1159,11 +1218,14 @@ test("the replacement waits for a second keep before showing saved", { skip: her
     await at(a, "alpha line");
     await a.keyboard.insertText(" old");
     await sending;
-    fs.writeFileSync(t.file, "# Elsewhere\n");
+    // another program takes out the paragraph typed in, then everything
+    fs.writeFileSync(t.file, NOTE.replace("alpha line\n\n", ""));
     await keeping;
-    await shows(b, "Elsewhere");
+    await b.locator(".pm-doc").getByText("alpha line").waitFor({ state: "detached" });
     await at(a, "beta line");
     await a.keyboard.insertText(" new");
+    fs.writeFileSync(t.file, "# Elsewhere\n");
+    await shows(b, "Elsewhere");
     const again = a.waitForRequest("**/api/live/keep");
     releaseFirst();
     assert.match((await again).postDataJSON().text, /beta line new/);
@@ -1172,6 +1234,60 @@ test("the replacement waits for a second keep before showing saved", { skip: her
     releaseSecond();
     await a.locator(".crumb").getByText("saved", { exact: true }).waitFor();
     assert.equal(fs.readFileSync(t.file, "utf8"), "# Elsewhere\n");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("words with no place any more are told once, and Show them opens Versions at the copy", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await httpShare();
+  try {
+    const a = await t.person("Ada"),
+      b = await t.person("Grace");
+    const panel = a.locator('.panel[aria-label="Links"]'),
+      versions = panel.locator(".sh").getByText("Versions");
+    await versions.waitFor();
+    await a.keyboard.press(`${MOD}+Alt+b`); // the Links panel is hidden
+    await a.locator('.panel[aria-label="Links"].hidden').waitFor({ state: "attached" });
+    let release!: () => void;
+    const held = new Promise<void>((done) => (release = done));
+    await a.route("**/api/live/steps", async (r) => {
+      await held;
+      await r.continue();
+    });
+    const sending = a.waitForRequest("**/api/live/steps");
+    await at(a, "middle line");
+    await type(a, " lost words");
+    await sending;
+    // Grace takes the paragraph away before anything Ada typed in it has arrived
+    await b.locator(".pm-doc").getByText("middle line").click();
+    await b.keyboard.press("Home");
+    await b.keyboard.press("Shift+ArrowDown"); // the whole paragraph, its break too
+    await b.keyboard.press("Backspace");
+    await waitForFile(t.file, (text) => !text.includes("middle line"));
+    release();
+    const told = a.locator(".toast", { hasText: "Some of your words are not in the note" });
+    await told.getByText("They could not be placed where you typed them. A copy is in Versions.").waitFor();
+    await told.getByRole("button", { name: "Dismiss" }).first().waitFor();
+    assert.equal(await told.count(), 1);
+    assert.equal(await b.locator(".toast").count(), 0); // Grace typed nothing that is missing
+    await told.getByRole("button", { name: "Show them" }).click();
+    await told.waitFor({ state: "detached" });
+    await a.locator('.panel[aria-label="Links"]:not(.hidden)').waitFor();
+    assert.equal(await panel.getByRole("radio", { name: "This note" }).isChecked(), true);
+    const copy = panel.locator(".ver[aria-current]");
+    await a.waitForFunction(() => {
+      const box = document.querySelector('.panel[aria-label="Links"] .ver[aria-current]')?.getBoundingClientRect();
+      return !!box && box.top >= 0 && box.bottom <= window.innerHeight && box.right <= window.innerWidth;
+    });
+    assert.equal(await copy.count(), 1);
+    assert.match(await copy.innerText(), /Ada/);
+    await copy.getByRole("button", { name: "Restore" }).click();
+    await a.getByRole("dialog").getByText("middle line lost words").first().waitFor();
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();
@@ -1199,6 +1315,7 @@ for (const restart of [true, false])
           if (String(args[0]) === "/api/live/join" && data().accepted) await reconnected;
           const reply = await request(...args);
           if (String(args[0]) === "/api/live/steps" && reply.ok && !data().accepted) {
+            data().acceptedVersion = String((await reply.clone().json()).version);
             data().accepted = String(JSON.parse(String(args[1]?.body)).epoch);
             await new Promise<void>((done) => window.addEventListener("lose", () => done(), { once: true }));
             throw new TypeError("lost reply");
@@ -1231,13 +1348,13 @@ for (const restart of [true, false])
       let b = restart ? undefined : await t.person("Grace");
       await at(a, "alpha line");
       await a.keyboard.insertText(" arrived");
-      await a.locator('html[data-accepted="2"]').waitFor();
+      await a.locator('html[data-accepted="1"]').waitFor();
       const arrived = changed.replace("alpha line", "alpha line arrived");
       await waitForFile(t.file, arrived);
       await a.context().setOffline(true);
       await a.evaluate(() => window.dispatchEvent(new Event("lose")));
       await a.locator(".crumb").getByText("not sent").waitFor();
-      await a.locator(".live-offline").waitFor();
+      await a.locator(".pb-banner").waitFor();
       if (!b) {
         const port = Number(new URL(t.url).port),
           closed = new Promise((r) => t.server.close(r));
@@ -1255,10 +1372,14 @@ for (const restart of [true, false])
       const peer = arrived.replace("beta line", "beta line peer");
       await waitForFile(t.file, peer);
       await a.context().setOffline(false);
-      await a.locator(`html[data-joined-again="${restart ? 1 : 2}"]`).waitFor();
+      await a.locator('html[data-joined-again="1"]').waitFor();
       await at(b, "replacement paragraph");
       await b.keyboard.insertText(" later");
-      await a.locator(`html[data-saved-version="${restart ? 2 : 3}"]`).waitFor();
+      // the peer's two edits after the accepted one, or a new server's first two
+      await a.waitForFunction((restart) => {
+        const d = document.documentElement.dataset;
+        return Number(d.savedVersion) === (restart ? 2 : Number(d.acceptedVersion) + 2);
+      }, restart);
       assert.equal(await saved.isVisible(), false);
       await a.evaluate(() => window.dispatchEvent(new Event("release")));
       await shows(a, "replacement paragraph later");
@@ -1277,6 +1398,36 @@ for (const restart of [true, false])
       await t.close();
     }
   });
+
+test("closing the page asks while words typed in a live note haven't reached the server", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await httpShare();
+  try {
+    const a = await t.person("Ada");
+    const saved = a.locator(".crumb").getByText("saved", { exact: true });
+    const asks = () => a.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+    await saved.waitFor();
+    assert.equal(await asks(), false);
+    let send!: () => void;
+    const held = new Promise<void>((done) => (send = done));
+    await a.route("**/api/live/steps", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await at(a, "alpha line");
+    await a.keyboard.insertText(" arrived");
+    await a.locator(".crumb").getByText("saving…").waitFor();
+    assert.equal(await asks(), true);
+    send();
+    await saved.waitFor();
+    assert.equal(await asks(), false);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
 
 test("an accepted request with a lost reply stays on disk once after the last window leaves and a peer edits", {
   skip: here,
@@ -1553,6 +1704,39 @@ test("the desktop example offer retries open without reinstalling, while a gatew
   }
 });
 
+// The three-window test keeps such a window, so that a reader is never alone on the note (malachite#582).
+test("a window that only looks keeps a reader's Source locked while the people typing are gone", {
+  skip: here,
+  timeout: 45000,
+}, async () => {
+  const t = await httpShare();
+  try {
+    const owner = async () => {
+      const page = await (await t.browser.newContext()).newPage();
+      await page.goto(`${t.url}?open=a.md`);
+      await page.locator(".pm-doc").getByText("beta line").waitFor();
+      return page;
+    };
+    await owner();
+    const typing = await owner(),
+      ada = await t.person("Ada"),
+      grace = await t.person("Grace");
+    await grace.goto(t.shared + "?open=a.md&mode=source");
+    const locked = grace.locator('.cm-content[aria-readonly="true"]');
+    await locked.waitFor();
+    await ada.close();
+    await typing.close();
+    await grace.waitForFunction(() => document.querySelectorAll(".bar .pb-person.here").length === 1);
+    await grace.locator(".cm-line").nth(3).click();
+    await type(grace, "g");
+    assert.equal((await grace.locator(".cm-line").allTextContents()).join("\n"), NOTE);
+    assert.equal(await locked.count(), 1);
+    assert.equal(fs.readFileSync(t.file, "utf8"), NOTE);
+  } finally {
+    await t.close();
+  }
+});
+
 test("a Source keystroke made alone can reach Blocks after a peer returns", {
   skip: here,
   timeout: 45000,
@@ -1679,7 +1863,7 @@ test("offline typing stays in the note while blocks are closed, then rejoins the
     await at(b, "beta line");
     await b.context().setOffline(true);
     await b.locator(".pm-code.pm-closed .pm-lang[readonly]").waitFor();
-    await b.locator(".live-offline").waitFor();
+    await b.locator(".pb-banner").waitFor();
     await type(b, " offline");
     await b.locator(".crumb").getByText("not sent").waitFor();
     await shows(b, "beta line offline");
@@ -2022,7 +2206,7 @@ test("Malachite started again on the computer that shares the hub: sign in again
     const closed = new Promise((r) => t.server.close(r));
     t.server.closeAllConnections();
     await closed;
-    await a.locator(".live-offline").waitFor({ timeout: 10_000 });
+    await a.locator(".pb-banner").waitFor({ timeout: 10_000 });
     assert.ok(!fs.readFileSync(t.file, "utf8").includes("typed late"));
     next = serve(t.hub, port, new Control(path.join(path.dirname(t.hub), "none.sock"), false), undefined, {
       share: t.share!.to,
@@ -2186,3 +2370,75 @@ test("a hub shared by Paperboat: the icon's window has its name and Sign out, th
     await t.close();
   }
 });
+
+/** The page's live socket is `ms` late each way; how many messages went through it. */
+async function late(page: Page, ms: number) {
+  const through = { n: 0 };
+  await page.routeWebSocket(/\/api\/live\/socket/, (ws) => {
+    const server = ws.connectToServer();
+    const send = (to: typeof ws) => (message: string | Buffer) =>
+      setTimeout(() => {
+        through.n++;
+        to.send(message);
+      }, ms);
+    ws.onMessage(send(server));
+    server.onMessage(send(ws));
+  });
+  await page.reload();
+  await shows(page, "beta line");
+  return through;
+}
+
+for (const ms of [100, 300])
+  for (const where of ["alpha line", "beta line"]) {
+    const line = where === "beta line" ? "the same line" : "another line";
+    test(`a program writes ${line} of the file while somebody types, ${ms} ms each way: no letter is lost`, {
+      skip: here,
+      timeout: 120_000,
+    }, async () => {
+      const t = await setup();
+      let program: NodeJS.Timeout | undefined;
+      try {
+        const a = await t.person("Ada"),
+          through = await late(a, ms);
+        await at(a, "beta line");
+        // 250 letters and spaces, no two words alike
+        const typed = Array.from({ length: 50 }, (_, i) => ` k${String(i).padStart(3, "0")}`).join("");
+        let n = 0;
+        // another program on this computer, saving in place or putting a new file in the note's place
+        program = setInterval(() => {
+          const text = fs.readFileSync(t.file, "utf8").replace(new RegExp(`^${where}.*$`, "m"), (l) => `${l} ⟨${++n}⟩`);
+          if (n % 2) fs.writeFileSync(t.file, text);
+          else {
+            fs.writeFileSync(`${t.file}.new`, text);
+            fs.renameSync(`${t.file}.new`, t.file);
+          }
+        }, 530);
+        for (let i = 0; i < 10; i++) {
+          await type(a, typed.slice(i * 25, (i + 1) * 25));
+          if (i % 2) await a.waitForTimeout(900); // the note is written meanwhile
+        }
+        clearInterval(program);
+        const beta = (s: string) => /^beta line.*$/m.exec(s)?.[0] ?? "";
+        const plain = (s: string) => s.replace(/ ⟨\d+⟩/g, "");
+        const marks = (s: string) => [...s.matchAll(/⟨(\d+)⟩/g)].map((m) => Number(m[1])).sort((x, y) => x - y);
+        const all = Array.from({ length: n }, (_, i) => i + 1);
+        await waitForFile(t.file, (s) => plain(beta(s)) === `beta line${typed}` && marks(s).length === n, 30_000);
+        await a.waitForTimeout(2000); // nothing comes after that would change it
+        const file = fs.readFileSync(t.file, "utf8");
+        assert.equal(plain(beta(file)), `beta line${typed}`);
+        assert.deepEqual(marks(file), all);
+        // the window has what the file has
+        await a.waitForFunction(
+          (want) => [...document.querySelectorAll(".pm-doc p")].some((p) => p.textContent === want),
+          beta(file),
+        );
+        assert.ok(n >= 8 && through.n > 10, `${n} writes, ${through.n} messages`);
+        assert.equal(await a.locator(".toast.failed").count(), 0);
+        assert.deepEqual(t.errors, []);
+      } finally {
+        clearInterval(program);
+        await t.close();
+      }
+    });
+  }

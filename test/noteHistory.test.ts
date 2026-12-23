@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { recordVisit } from "../client/noteHistory.ts";
-import { makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
+import { makeHub, openNotch, skip, startApp, tempDir, waitForFile } from "./browser.ts";
 
 test("history follows the requested occurrence, branches on new visits and resets across hubs", () => {
   const a = { hub: "one", visits: ["a", "b", "a", "c"], index: 3 };
@@ -34,12 +34,7 @@ test("note dock navigates without discarding edits", { skip, timeout: 60000 }, a
         .first()
         .click();
     await visit("Alpha");
-    const reveal = async () => {
-      const peek = page.locator(".note .notch-peek");
-      if ((await peek.getAttribute("aria-expanded")) !== "true") await peek.hover();
-      await page.locator(".note .notch[data-open] .notch-full:not([inert])").waitFor();
-    };
-    await reveal();
+    await openNotch(page);
     assert.equal(await page.locator(".note .notch").getAttribute("data-edge"), "bottom");
     if (process.env.PB_SHOTS) {
       await page.waitForTimeout(600);
@@ -52,19 +47,19 @@ test("note dock navigates without discarding edits", { skip, timeout: 60000 }, a
     await page.keyboard.type("kept");
     await pick("Beta");
     await visit("Beta");
-    await reveal();
+    await openNotch(page);
     await back.click();
     await visit("Alpha");
     await waitForFile(path.join(hub, "Alpha.md"), (text) => text.includes("kept"));
-    await reveal();
+    await openNotch(page);
     await forward.click();
     await visit("Beta");
-    await reveal();
+    await openNotch(page);
     await back.click();
     await visit("Alpha");
     await pick("Gamma");
     await visit("Gamma");
-    await reveal();
+    await openNotch(page);
     assert.ok(await forward.isDisabled());
   } finally {
     await close();
@@ -87,12 +82,12 @@ test("the notch counts LOC for text files and words for Markdown", { skip, timeo
     await page.keyboard.press("Control+End");
     await page.keyboard.type("c = 3");
     await peek.filter({ hasText: "4 LOC" }).waitFor();
-    await peek.hover();
+    await openNotch(page);
     await page.locator(".note .notch[data-open] .note-info").filter({ hasText: "4 LOC" }).waitFor();
     assert.doesNotMatch(await page.locator(".note .efoot").innerText(), /words|cells|links/i);
     await page.getByRole("treeitem", { name: /^Note/ }).first().click();
     await peek.filter({ hasText: "words" }).waitFor();
-    await peek.hover();
+    await openNotch(page);
     await page.locator(".efoot").getByRole("button", { name: "Back", exact: true }).click();
     await peek.filter({ hasText: "4 LOC" }).waitFor();
     await waitForFile(path.join(hub, "sample.py"), (text) => text.includes("c = 3"));

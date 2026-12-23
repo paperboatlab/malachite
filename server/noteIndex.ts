@@ -7,10 +7,10 @@ import { fenceAt } from "../shared/cells.ts";
 import { headings } from "../shared/reader/content.ts";
 import { split } from "../shared/frontmatter.ts";
 import { destText, diagramLinks, mdDests, parse, unread } from "./note.ts";
-import { mdTarget } from "../shared/reader/paths.ts";
+import { linkNames, mdResolver, resolveIn } from "../shared/reader/paths.ts";
 import type { Hub } from "./hub.ts";
 import type { Item } from "../shared/types.ts";
-import { isWebAddress, wikiLink } from "../shared/wikilink.ts";
+import { wikiLink } from "../shared/wikilink.ts";
 
 export type { Item };
 
@@ -176,7 +176,7 @@ export class Index {
     }
     if (!this.all.has(rel)) {
       this.came = true;
-      for (const k of keys(it)) {
+      for (const k of linkNames(rel)) {
         let s = this.named.get(k);
         if (!s) this.named.set(k, (s = new Set()));
         s.add(rel);
@@ -192,7 +192,7 @@ export class Index {
     if (!it) return false;
     this.all.delete(rel);
     this.came = true;
-    for (const k of keys(it)) {
+    for (const k of linkNames(rel)) {
       const s = this.named.get(k);
       s?.delete(rel);
       if (s && !s.size) this.named.delete(k);
@@ -232,7 +232,7 @@ export class Index {
   backlinkCounts(rel: string): { path: string; count: number }[] {
     const out: { path: string; count: number; title: string }[] = [],
       to = this.all.get(rel),
-      names = new Set(to ? keys(to) : []);
+      names = new Set(to ? linkNames(rel) : []);
     // a link can only find `rel` when its last part is rel's name or file name: only those are resolved
     const may = (l: string) => {
       const low = l.replace(/\\/g, "/").toLowerCase(),
@@ -274,75 +274,6 @@ export class Index {
   list(): Item[] {
     return [...this.items.values()].sort((a, b) => a.path.localeCompare(b.path));
   }
-}
-
-const keys = (it: Item) => [it.name.toLowerCase(), path.posix.basename(it.path).toLowerCase()];
-const shared = (a: string, b: string) => {
-  const x = a.split("/"),
-    y = b.split("/");
-  let n = 0;
-  while (n < x.length && x[n] === y[n]) n++;
-  return n;
-};
-
-/** `[[x]]` to a file among some: a hub path, a note's name (case-insensitive), or any file's name with its extension.
- *  `has`: is this path one of them; `named`: a lower-cased name or file name to the paths that have it (every match
- *  has the link's last part as its name or file name: only those are looked at). The nearest to the linking note
- *  `from` wins (as Obsidian does). */
-function resolveIn(
-  has: (p: string) => boolean,
-  named: ReadonlyMap<string, ReadonlySet<string>>,
-  link: string,
-  from = "",
-): string | null {
-  if (isWebAddress(link)) return null; // no file of the hub, whatever its last part is called
-  const l = link.replace(/\\/g, "/").replace(/^\.?\//, "");
-  if (has(l)) return l;
-  if (has(`${l}.md`)) return `${l}.md`;
-  const rel = path.posix.normalize(path.posix.join(path.posix.dirname(from), l));
-  if (has(rel)) return rel;
-  if (has(`${rel}.md`)) return `${rel}.md`;
-  const low = l.toLowerCase();
-  let best: string | null = null;
-  for (const p of named.get(low.slice(low.lastIndexOf("/") + 1)) ?? []) {
-    const base = path.posix.basename(p).toLowerCase();
-    if (
-      base.replace(/\.md$/i, "") === low ||
-      base === low ||
-      p.toLowerCase().endsWith(`/${low}`) ||
-      p.toLowerCase().endsWith(`/${low}.md`)
-    ) {
-      // the nearest one to the linking note wins (as Obsidian does)
-      if (!best || shared(p, from) > shared(best, from)) best = p;
-    }
-  }
-  return best;
-}
-
-/** How links resolve among `paths`, as `Index.resolve` resolves them, for a state of the hub that isn't the one on
- *  disk: a move about to happen, or one that just did. */
-export function linkResolver(paths: Iterable<string>): (link: string, from?: string) => string | null {
-  const all = new Set(paths),
-    named = new Map<string, Set<string>>();
-  for (const p of all)
-    for (const k of [
-      path.posix.basename(p).replace(/\.md$/i, "").toLowerCase(),
-      path.posix.basename(p).toLowerCase(),
-    ]) {
-      let s = named.get(k);
-      if (!s) named.set(k, (s = new Set()));
-      s.add(p);
-    }
-  return (link, from = "") => resolveIn((p) => all.has(p), named, link, from);
-}
-
-/** How a Markdown path (decoded) from a note finds a file among the paths `has` holds: that path from the note's
- *  folder, or that path's note (`[t](other)` for `other.md`), as the renderer finds it; never by name. */
-export function mdResolver(has: (p: string) => boolean): (p: string, from: string) => string | null {
-  return (p, from) => {
-    const t = mdTarget(from, p);
-    return t && has(t) ? t : t && has(`${t}.md`) ? `${t}.md` : null;
-  };
 }
 
 /** `text` with every `[[x]]` and `![[x]]` whose target is a key of `map` written with the mapped target: the display

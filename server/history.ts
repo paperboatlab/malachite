@@ -5,7 +5,7 @@
 // hub elsewhere takes in every other machine's bundle and merges it: the files came by the sync, the
 // bundles bring their past. People see versions and Restore. Nothing of the hub says how Git runs (git.ts), and Git is
 // never let into a folder of the hub that is a repository of its own.
-import { execFileSync } from "node:child_process";
+import { type ChildProcess, execFile, execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -19,7 +19,11 @@ import { checkWho, type Who, whoActs } from "./who.ts";
 import { say } from "../shared/messages.ts";
 import type { VersionDiffFile } from "../shared/types.ts";
 
-export type Version = { id: string; time: string; author: string; what: string };
+/** `color`: the person's, where a sign-in gave one (a hub shared by Paperboat): kept in the version itself, so that
+ *  they keep it when they are gone. `outside`: the changes were made outside Malachite. */
+export type Version = { id: string; time: string; author: string; what: string; color?: number; outside?: boolean };
+/** The version made at the start of what changed with no Malachite watching. */
+export const CLOSED_CHANGES = "Changes while Malachite was closed";
 /** What the server's idle version timer offers the routes (server/main.ts): a version now, whatever it had pending;
  *  its id, or null when nothing had changed. */
 export type FlushHistory = (rest?: Who) => string | null;
@@ -32,6 +36,8 @@ export const TEXT_MAX = 16 << 20;
 const BATCH_FILES = 200,
   BATCH_BYTES = 32 << 20;
 const VERSION_LIMIT = 200;
+/** The trailer of a version that names its person's colour. */
+const COLOR = "Person-Color";
 
 /** Given to Git in the history's `info/attributes`, which comes before every `.gitattributes` in the hub: no filter,
  *  diff command, merge driver or change of a file's bytes is picked from there. */
@@ -48,6 +54,24 @@ export type Step = { by?: Who; files: Map<string, Buffer | null> };
 
 /** A file of a version, as `git diff --raw` names it. */
 type Blob = { mode: string; sha: string; rel: string };
+
+/** Bundles being written while the server goes on (packSoon), by the file each becomes: one at a time for a file, whoever
+ *  asks, a hub closed and opened again too. `again`: who asked for one meanwhile. */
+const writing = new Map<string, { git: ChildProcess; tmp: string; history: History; again?: History }>();
+
+/** What `packSoon` still writes is written now, before the server goes: Git is stopped and `pack` waits for its own. */
+export function finishPacks(failed: (e: Error) => void) {
+  for (const [to, { git, tmp, history, again }] of writing) {
+    writing.delete(to);
+    git.kill();
+    try {
+      fs.rmSync(tmp, { force: true });
+      (again ?? history).pack();
+    } catch (e) {
+      failed(e as Error);
+    }
+  }
+}
 
 export { machine };
 
@@ -142,17 +166,20 @@ export class History {
       stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
       input,
       maxBuffer: 1 << 30, // a status of 30 000 new files is past the default 1 MiB
-      env: {
-        ...ownEnv(this.hub.root, this.gitDir, this.hub.root),
-        GIT_ATTR_SOURCE: this.emptyTree, // Git 2.41 and later don't open the hub's .gitattributes at all
-        GIT_LITERAL_PATHSPECS: "1", // a path is a name, never a pattern: `[g]lob.md`, `:(a).md`
-        GIT_AUTHOR_NAME: this.hub.author,
-        GIT_AUTHOR_EMAIL: `${this.hub.author}@${machine()}`,
-        GIT_COMMITTER_NAME: "Malachite",
-        GIT_COMMITTER_EMAIL: `malachite@${machine()}`,
-        ...env,
-      },
+      env: this.env(env),
     });
+  }
+  private env(more?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    return {
+      ...ownEnv(this.hub.root, this.gitDir, this.hub.root),
+      GIT_ATTR_SOURCE: this.emptyTree, // Git 2.41 and later don't open the hub's .gitattributes at all
+      GIT_LITERAL_PATHSPECS: "1", // a path is a name, never a pattern: `[g]lob.md`, `:(a).md`
+      GIT_AUTHOR_NAME: this.hub.author,
+      GIT_AUTHOR_EMAIL: `${this.hub.author}@${machine()}`,
+      GIT_COMMITTER_NAME: "Malachite",
+      GIT_COMMITTER_EMAIL: `malachite@${machine()}`,
+      ...more,
+    };
   }
 
   /** What is never versioned: what no file tree shows (dot files and folders: Malachite's own but hub.toml, reader.toml, icons.toml and views/*.toml,
@@ -261,27 +288,30 @@ export class History {
     }
   }
 
-  /** Does a version in this file's Versions list contain these exact bytes? Compare
+  /** The newest version in this file's Versions list that has these exact bytes. Compare
    *  blob ids so a retry doesn't have to read every copy of a large note. */
-  hasVersion(rel: string, text: string): boolean {
-    if (!this.ok || !this.hasHead()) return false;
+  versionOf(rel: string, text: string): string | undefined {
+    if (!this.ok || !this.hasHead()) return;
     const blob = this.run(["hash-object", "--stdin"], undefined, text).toString().trim();
     const listed = this.git(
       "log",
       "--ignore-submodules=none", // as with every log and diff here: the hub's .gitmodules is not asked
       `-n${VERSION_LIMIT}`,
       "--full-history",
-      "--format=",
+      "--format=%x1e%H",
       "--raw",
       "--no-abbrev",
       "--no-renames",
       "--",
       rel,
     )
-      .split("\n")
-      .some((line) => line.startsWith(":") && line.split(" ", 4)[3] === blob);
+      .split("\x1e")
+      .find((made) => made.split("\n").some((line) => line.startsWith(":") && line.split(" ", 4)[3] === blob));
     // The log alone also names missing objects and files Versions can't show as text.
-    return listed && asText(this.run(["cat-file", "blob", blob])) === text;
+    return listed && asText(this.run(["cat-file", "blob", blob])) === text ? listed.slice(0, 12) : undefined;
+  }
+  hasVersion(rel: string, text: string): boolean {
+    return this.versionOf(rel, text) !== undefined;
   }
 
   /** Several versions of whatever changed, in order, each under its own name. The first has what no step names too.
@@ -396,7 +426,14 @@ export class History {
       .filter((l) => l && l[0] !== " " && l[0] !== "?");
     if (!status.length) return false;
     this.run(
-      ["commit", "-q", "--no-verify", "-m", what ?? describe(status)],
+      [
+        "commit",
+        "-q",
+        "--no-verify",
+        "-m",
+        what ?? describe(status),
+        ...(by?.color ? ["-m", `${COLOR}: ${by.color}`] : []),
+      ],
       by && { GIT_AUTHOR_NAME: by.name, GIT_AUTHOR_EMAIL: `${by.guest}@guest.${machine()}` },
     );
     return true;
@@ -435,7 +472,7 @@ export class History {
       // every side of a merge: one that takes in another machine's past keeps this one's files, and Git would else
       // follow that side alone and leave the other's versions out (malachite#543)
       "--full-history",
-      "--format=%x1e%h%x09%aI%x09%an%x09%s",
+      `--format=%x1e%h%x09%aI%x09%an%x09%(trailers:key=${COLOR},valueonly,separator=%x2C)%x09%s`,
       "--abbrev=12",
       ...(one ? ["--name-status"] : []),
       "--",
@@ -454,7 +491,8 @@ export class History {
       .filter((c) => c.trim())
       .map((c) => {
         const [head, ...files] = c.split("\n").filter(Boolean);
-        const [id, time, author, subject] = head.split("\t");
+        const [id, time, author, color, ...words] = head.split("\t"),
+          subject = words.join("\t");
         const mine = files.find((f) => f.split("\t").pop() === rel);
         const what = !one
           ? subject
@@ -463,7 +501,14 @@ export class History {
             : mine && !/^(History from|Before a restore)/.test(subject)
               ? (said[mine[0]] ?? "Edited")
               : subject;
-        return { id, time, author, what };
+        return {
+          id,
+          time,
+          author,
+          what,
+          ...(/^[1-5]$/.test(color) && { color: Number(color) }),
+          ...(subject === CLOSED_CHANGES && { outside: true }),
+        };
       });
   }
 
@@ -563,7 +608,7 @@ export class History {
       return diff("--numstat")
         .split("\0")
         .filter(Boolean)
-        .map((line) => {
+        .map((line): VersionDiffFile => {
           // "added<TAB>removed<TAB>path" (a binary file: "-<TAB>-")
           const [added, removed, ...rest] = line.split("\t"),
             p = rest.join("\t"),
@@ -574,7 +619,8 @@ export class History {
             added: Number(added) || 0,
             removed: Number(removed) || 0,
           };
-        });
+        })
+        .filter((f) => !unread(f.path));
     } finally {
       fs.rmSync(index, { force: true });
       fs.rmSync(`${index}.lock`, { force: true });
@@ -691,7 +737,7 @@ export class History {
     for (let i = 0; i + 1 < diff.length; i += 2) {
       const [, mode, , sha] = diff[i].split(" "),
         rel = diff[i + 1];
-      if (mode === "000000" || mode === "160000") continue; // not in the version; a repository of its own
+      if (mode === "000000" || mode === "160000" || unread(rel)) continue; // not in the version; a repository of its own
       if (inside(rel) !== rel) throw unsafe(rel); // checkPaths again, by our own rule, before the first write
       checkWho(rel, "write");
       files.push({ mode, sha, rel });
@@ -806,16 +852,68 @@ export class History {
     return parts;
   }
 
-  /** This machine's history, packed in one file in the hub (written whole, then renamed). */
+  /** This machine's history, packed in one file in the hub (written whole, then renamed). Nothing is written when the
+   *  file ends at the newest version already: packing takes as long as the history is big, and a sync client would send
+   *  the whole file again. */
   pack() {
-    if (!this.ok || !this.hasHead()) return;
-    const dir = path.join(this.hub.root, ".paperboat", "history"),
-      to = path.join(dir, `${machine()}.bundle`),
-      tmp = `${to}.${process.pid}.tmp`;
-    checkWithin(this.hub.root, to);
-    fs.mkdirSync(dir, { recursive: true });
+    const to = this.toPack();
+    if (!to) return;
+    const tmp = `${to}.${process.pid}.tmp`;
     this.git("bundle", "create", "-q", tmp, "main");
     fs.renameSync(tmp, to);
+  }
+
+  /** `pack` without being waited for, so that a close answers at once: Git writes the file while the server goes on,
+   *  and `failed` hears what stopped it. Git reads versions and writes the one file, so it holds no lock. */
+  packSoon(failed: (e: Error) => void) {
+    try {
+      const to = this.toPack();
+      if (!to) return;
+      const now = writing.get(to);
+      if (now) {
+        now.again = this;
+        return;
+      }
+      const tmp = `${to}.${process.pid}.later.tmp`;
+      const git = execFile(
+        gitProgram(this.hub.root),
+        ["bundle", "create", "-q", tmp, "main"],
+        { cwd: this.hub.root, env: this.env() },
+        (error, _out, said) => {
+          const done = writing.get(to);
+          if (done?.git !== git) return; // finishPacks has it
+          writing.delete(to);
+          try {
+            if (error) throw new Error(said.trim() || error.message);
+            checkWithin(this.hub.root, to);
+            fs.renameSync(tmp, to);
+          } catch (e) {
+            fs.rmSync(tmp, { force: true });
+            return failed(e as Error);
+          }
+          done.again?.packSoon(failed);
+        },
+      );
+      writing.set(to, { git, tmp, history: this });
+    } catch (e) {
+      failed(e as Error);
+    }
+  }
+
+  /** Where this machine's bundle goes, if it lacks the newest version; "" when there is nothing to write. */
+  private toPack(): string {
+    if (!this.ok || !this.hasHead()) return "";
+    const dir = path.join(this.hub.root, ".paperboat", "history"),
+      to = path.join(dir, `${machine()}.bundle`);
+    checkWithin(this.hub.root, to);
+    fs.mkdirSync(dir, { recursive: true });
+    let has = "";
+    try {
+      has = this.git("bundle", "list-heads", to).split(" ")[0];
+    } catch {
+      /* none yet, or a damaged one */
+    }
+    return has === this.git("rev-parse", "main").trim() ? "" : to;
   }
 
   /** The newest version two pasts share, or "" when they share none: each machine began its history before the
@@ -891,6 +989,9 @@ export function safePath(rel: string, windows = process.platform === "win32"): b
   });
 }
 
+/** In `.malachite/`, where Malachite kept its files before `.paperboat/`: a version from then holds them. Nothing reads
+ *  them any more, so neither Restore nor its preview takes them. */
+const unread = (rel: string) => rel.startsWith(".malachite/");
 /** The refusal of a whole Restore, naming the path (its invisible characters written out). */
 function unsafe(rel: string): HubError {
   const shown = rel.replace(IGNORED, (c) => `\\u${c.charCodeAt(0).toString(16)}`);

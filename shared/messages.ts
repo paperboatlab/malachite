@@ -1892,6 +1892,16 @@ export const MESSAGES = msg([
     fix: "Nothing to do; its notes are saved as they always were.",
   },
   {
+    id: "malachite.msg.words-kept",
+    level: "warning",
+    from: "page",
+    title: "Some of your words are not in the note",
+    detail: "They could not be placed where you typed them. A copy is in Versions.",
+    meaning:
+      "In a shared hub, something you typed couldn't go back where you typed it: the text there changed meanwhile, or Malachite started again. Your text, as you had it, is a version of the note.",
+    fix: "Press Show them: Versions opens at the copy. Restore on it shows the copy beside the note. Copy the words you are missing.",
+  },
+  {
     id: "malachite.msg.live-too-many",
     level: "error",
     from: "server",

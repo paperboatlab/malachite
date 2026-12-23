@@ -26,7 +26,6 @@ import { DocStates, editorOf, editorPatch, type EditorSettings, orderTabs } from
 import { normalizeReaderMargin, READER_MARGINS } from "@paperboatlab/ui/reader";
 import type { FileEntry, FileTreeHandle } from "@paperboatlab/ui/files";
 import {
-  baseName,
   fileClick,
   type LoadedSettings,
   Morph,
@@ -37,6 +36,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { split } from "../shared/frontmatter.ts";
 import { LANGS } from "../shared/langs.ts";
+import { linkResolver, walkOrder } from "../shared/reader/paths.ts";
 import {
   api,
   listen,
@@ -66,9 +66,10 @@ import { hasTocBlock, useHubContents } from "./tocLook.ts";
 import { tocFixes } from "./tocFixes.ts";
 import { type FilesOrder, hasToctree, NO_GHOSTS, ordered } from "./treeOrder.ts";
 import { hubLinks } from "./Graph.tsx";
-import { docsAt, HELP, news } from "./help.ts";
+import { docsAt, HELP, news, toast } from "./help.ts";
 import type { MessageId } from "../shared/messages.ts";
 import { Disconnected } from "./Disconnected.tsx";
+import type { AskedVersion } from "./Side.tsx";
 import { HubBanners } from "./HubBanners.tsx";
 import { HubDialogs } from "./HubDialogs.tsx";
 import { opened, useHubFlow } from "./hubFlow.ts";
@@ -376,6 +377,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       }
     },
     reload: (p) => load(p, true),
+    lost: wordsKept,
   });
   const changeTheme = (t: Theme) => set("theme", t);
   useEffect(() => writeStored("malachite.rail.wide", wide), [wide]);
@@ -584,6 +586,25 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     strip,
     unsavedFiles,
   });
+  // words typed here are only in a version now: one toast a note, for the last such version
+  const keptToasts = useRef(new Map<string, number>());
+  const [versionsOf, setVersionsOf] = useState<AskedVersion | null>(null);
+  function wordsKept(path: string, version?: string) {
+    const run = () => {
+      open(path);
+      fit.set("r", false);
+      setVersionsOf({ path, version });
+    };
+    const id = show({
+      ...toast("malachite.msg.words-kept"),
+      id: keptToasts.current.get(path),
+      actions: [
+        { label: "Dismiss", run() {} },
+        { label: "Show them", primary: true, run },
+      ],
+    });
+    keptToasts.current.set(path, id);
+  }
   useEffect(() => {
     const pg = new URLSearchParams(location.search).get("page");
     if (pg === "graph" || pg === "views" || pg === "log") setPage(pg);
@@ -615,17 +636,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   // links resolve by path and name only: the same function while only what is in files changes (a save), so a
   // note's rendering stays as it is
   const pathList = useMemo(() => items.map((i) => i.path).join("\n"), [items]);
-  const resolve = useMemo(() => {
-    const paths = pathList ? pathList.split("\n") : [],
-      byName = new Map<string, string>();
-    for (const p of paths) {
-      const n = baseName(p).toLowerCase();
-      byName.set(n.replace(/\.md$/, ""), p);
-      byName.set(n, p);
-    }
-    const has = new Set(paths);
-    return (l: string) => (has.has(l) ? l : has.has(`${l}.md`) ? `${l}.md` : (byName.get(l.toLowerCase()) ?? null));
-  }, [pathList]);
+  const resolve = useMemo(() => linkResolver(pathList ? pathList.split("\n").sort(walkOrder) : []), [pathList]);
   const allLinks = useMemo(() => hubLinks(items, resolve), [items, resolve]);
   /** The open note's links to files not written yet that Create can start (Note › Create all missing). */
   const missing = useMemo(() => (note ? missingIn(note.body, note.path, resolve) : []), [note, resolve]);
@@ -1201,6 +1212,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     t,
                     width: linksW,
                     onWidth: setLinksW,
+                    versionsOf,
                   }}
                 />
               </div>

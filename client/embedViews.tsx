@@ -16,7 +16,7 @@ import { RunCard, type CardActs, type CodeLook } from "./Note.tsx";
 import { isDiagram, toSvg } from "../shared/diagram.ts";
 import { twinOf } from "../shared/reader/pairs.ts";
 import { isWebAddress, webWords } from "../shared/wikilink.ts";
-import { isWebPicture } from "../shared/reader/embeds.ts";
+import { isWebPicture, type Resolve } from "../shared/reader/embeds.ts";
 
 /** a/b/../c → a/c */
 const normalise = (p: string) =>
@@ -38,7 +38,7 @@ export type EmbedEnv = {
   look: CodeLook;
   card: Pick<CardActs, "open" | "clear">;
   stopCell: (c: Cell) => void;
-  resolve: (name: string) => string | null;
+  resolve: Resolve;
   appFor: (p: string) => RegistryApp | undefined;
   openApp: (app: string, p: string, copy: boolean) => unknown;
   open: (p: string) => void;
@@ -119,10 +119,10 @@ export function embedViews(env: EmbedEnv) {
   /** An embed as the note names it: a wikilink's target resolved, a Markdown path from the note's folder. */
   const embedPath = (target: string, wiki: boolean) =>
     wiki
-      ? resolve(target)
+      ? resolve(target, current ?? "")
       : /^[a-z][\w+.-]*:/i.test(target)
         ? null
-        : resolve(normalise(current ? `${folderOf(current)}/${decoded(target)}` : decoded(target)));
+        : resolve(normalise(current ? `${folderOf(current)}/${decoded(target)}` : decoded(target)), current ?? "");
   /** An embed in a note, as Blocks draws it: a cell's run card, a flow card, a note's section, a diagram
    *  (Edit opens its surface), media; a file not written yet, a card that creates it; a draft (Blocks' new diagram),
    *  the drawing surface until Done writes it. */

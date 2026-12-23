@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-help-ids/1",
   "app": "malachite",
-  "version": "0.15.1",
+  "version": "0.15.2",
   "ids": [
     {
       "id": "malachite.page.start",
@@ -1191,6 +1191,11 @@
       "id": "malachite.msg.live-off",
       "kind": "message",
       "title": "live editing isn't on for this hub"
+    },
+    {
+      "id": "malachite.msg.words-kept",
+      "kind": "message",
+      "title": "Some of your words are not in the note"
     },
     {
       "id": "malachite.msg.live-too-many",

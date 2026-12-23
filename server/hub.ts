@@ -7,7 +7,7 @@ import path from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { bodyHash, diagramLinks, join, split } from "./note.ts";
-import { starter } from "../shared/starters.ts";
+import { hiddenName, starter } from "../shared/starters.ts";
 import { packagesIn, withPackage, withoutPackage } from "./hubToml.ts";
 import { withLock } from "./fileLock.ts";
 import { viewsPlace, type ViewsPlace } from "./gitIgnore.ts";
@@ -15,6 +15,7 @@ import { FolderTrash, TrashError, stampOf, type Stamp } from "@paperboatlab/ui/t
 import { checkWithin, checkWritable, removeWithin, writeNew, writeWhole } from "@paperboatlab/ui/write-server";
 import { checkWho, mayWrite, whoActs } from "./who.ts";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
+import { byName } from "../shared/reader/paths.ts";
 import { withoutBom } from "../shared/text.ts";
 import type { Entry, Trashed, ViewFile } from "../shared/types.ts";
 
@@ -25,6 +26,8 @@ export type Event = {
   time: string;
   actor: string;
   guest?: string;
+  /** Their colour, where their sign-in gave one. */
+  color?: number;
   action: string;
   target?: string;
   details?: Record<string, unknown>;
@@ -72,14 +75,8 @@ export class MovedOn extends HubError {
 }
 const textHash = (text: string) => createHash("sha256").update(withoutBom(text)).digest("hex");
 
-const HIDDEN = new Set([".paperboat", ".git", "node_modules", ".DS_Store"]);
-/** A name the tree never lists: what is Malachite's or the platform's (HIDDEN), a dot file or folder, a write in progress
- *  (`.tmp`). */
-const hiddenName = (name: string) => HIDDEN.has(name) || name.startsWith(".") || name.endsWith(".tmp");
 export const SCHEMA = 3; // 1: hub.toml at the root; 2: .paperboat/hub.toml, with an id; 3: the log in .paperboat/log/
 const MONTH = /^\d{4}-\d{2}\.jsonl$/;
-// one collator for the tree's order: `localeCompare` with options builds one per call (seconds on a big hub)
-const byName = new Intl.Collator(undefined, { numeric: true }).compare;
 /** A walk's error to pass over: what was removed mid-walk, and, when `lenient`, what can't be read. */
 const skipped = (e: unknown, lenient: boolean) => {
   const code = (e as NodeJS.ErrnoException).code;
@@ -174,6 +171,22 @@ export const newId = (prefix = "n") => `${prefix}_${Date.now().toString(36)}${ra
 
 /** The settings file of a hub folder: where schema 2 keeps it, else where schema 1 did. */
 export const configFile = (root: string) => path.join(root, ".paperboat", "hub.toml");
+/** A hub.toml's text. One that is there and can't be read (a folder, no permission) is refused by its name, not thrown
+ *  as the system's error; the code is kept for who words it without the path (knownHubs.ts). */
+function readConf(file: string): string {
+  try {
+    return fs.readFileSync(file, "utf8");
+  } catch (e) {
+    const { code, message } = e as NodeJS.ErrnoException;
+    const why =
+      code === "EISDIR"
+        ? `${file} is a folder`
+        : code === "EACCES" || code === "EPERM"
+          ? `${file} can't be read: no permission`
+          : `${file} can't be read: ${message}`;
+    throw Object.assign(new HubError(say("malachite.msg.server-failed", { error: why }), 500), { code });
+  }
+}
 const oldConfigFile = (root: string) => path.join(root, "hub.toml");
 
 /** Paperboat's home, as the paperboat CLI finds it (src/lib/paths.cpp). */
@@ -279,7 +292,7 @@ export function exampleAbove(p: string): (Example & { root: string }) | null {
 export function peek(root: string): (Partial<HubConfig> & { schema: number }) | null {
   for (const f of [configFile(root), oldConfigFile(root)]) {
     if (fs.existsSync(f)) {
-      const c = readToml(fs.readFileSync(f, "utf8"));
+      const c = readToml(readConf(f));
       return { ...c, schema: Number(c.schema ?? 1) } as Partial<HubConfig> & { schema: number };
     }
   }
@@ -450,7 +463,7 @@ export class Hub {
       fs.renameSync(old, file);
       upgraded = true;
     }
-    const c = fs.existsSync(file) ? readToml(fs.readFileSync(file, "utf8")) : {};
+    const c = fs.existsSync(file) ? readToml(readConf(file)) : {};
     if (!fresh && Number(c.schema ?? 1) < 3 && this.moveOldLog()) upgraded = true;
     if (c.schema && Number(c.schema) > SCHEMA)
       throw new HubError(say("malachite.msg.hub-schema-newer", { schema: String(c.schema), reads: SCHEMA }));
@@ -907,9 +920,10 @@ export class Hub {
     return [{ path: ".paperboat", name: ".paperboat", kind: "dir", minor: true, children: own }, ...this.tree()];
   }
 
-  /** `lenient`: a folder or file below the root that can't be read (no permission) is left out, not thrown: for the
-   *  overview, which counts what it can read. The root's own errors still throw. */
-  tree(dir = this.root, rel = this.rel(dir), skip?: (rel: string) => boolean, lenient = false): Entry[] {
+  /** A folder or file below `dir` that can't be read (no permission) is left out, as one that is gone, so that one of
+   *  them never keeps the hub shut; with `lenient` false it is thrown, for what mustn't miss a file unsaid. `dir`'s own
+   *  errors throw. */
+  tree(dir = this.root, rel = this.rel(dir), skip?: (rel: string) => boolean, lenient = true): Entry[] {
     const out: Entry[] = [];
     for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
       if (hiddenName(d.name)) continue;
@@ -945,10 +959,8 @@ export class Hub {
    *  recursive watch there also watches every file, stats it on each change, and loses a file once a rename
    *  replaces it (every save here is one), so a note saved once never showed a change from outside again. */
   watch(on: (rel: string) => void): { close: () => void } {
-    const hidden = (rel: string) =>
-      rel.split("/").some((p) => p.startsWith(".") || HIDDEN.has(p)) || rel.endsWith(".tmp");
     const tell = (rel: string) => {
-      if (!hidden(rel) && !this.ignored(rel)) on(rel);
+      if (!this.hidden(rel) && !this.ignored(rel)) on(rel);
     };
     if (process.platform !== "linux") {
       const w = fs.watch(this.root, { recursive: true }, (_e, f) => f && tell(f.toString().split(path.sep).join("/")));
@@ -963,7 +975,7 @@ export class Hub {
         }
     };
     const add = (rel: string) => {
-      if (dirs.has(rel) || (rel && (hidden(rel) || this.ignored(rel, true)))) return; // a build folder's thousands unwatched
+      if (dirs.has(rel) || (rel && (this.hidden(rel) || this.ignored(rel, true)))) return; // a build folder's thousands unwatched
       const abs = path.join(this.root, rel);
       let w: fs.FSWatcher, ds: fs.Dirent[];
       try {
@@ -995,14 +1007,19 @@ export class Hub {
     };
   }
 
-  /** Every file, relative (the index walks this): the hub's, or one folder's (none in an ignored one). */
-  files(under = "", skip?: (rel: string) => boolean, lenient = false): Entry[] {
+  /** Every file, relative (the index walks this): the hub's, or one folder's (none in an ignored one, or one that
+   *  can't be read). `lenient`: as `tree`'s. */
+  files(under = "", skip?: (rel: string) => boolean, lenient = true): Entry[] {
     const out: Entry[] = [];
     if (this.ignored(under, true) || skip?.(under)) return out;
     const walk = (es: Entry[]) => {
       for (const e of es) e.kind === "dir" ? walk(e.children!) : out.push(e);
     };
-    walk(this.tree(under ? this.resolve(under) : this.root, under, skip, lenient));
+    try {
+      walk(this.tree(under ? this.resolve(under) : this.root, under, skip, lenient));
+    } catch (e) {
+      if (!under || !skipped(e, lenient)) throw e; // the hub's own folder: nothing to serve
+    }
     return out;
   }
 
@@ -1332,6 +1349,7 @@ export class Hub {
       time: new Date().toISOString(),
       actor: this.actor,
       ...(whoActs() ? { guest: whoActs()!.guest } : {}),
+      ...(whoActs()?.color ? { color: whoActs()!.color } : {}),
       action,
       ...(target ? { target } : {}),
       ...(details ? { details } : {}),

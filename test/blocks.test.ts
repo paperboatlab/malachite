@@ -10,7 +10,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
 import { fromSvg, toSvg } from "../shared/diagram.ts";
-import { chrome, END, HOME, makeHub, tempDir, skip, startApp, waitForFile } from "./browser.ts";
+import { chrome, END, HOME, makeHub, openNotch, tempDir, skip, startApp, waitForFile } from "./browser.ts";
 
 const NOTE =
   "---\ntags: [tank]\n---\n# Tank fill\n\nThe level follows $\\dot h = q/A$, see [[Pump notes]].\n\n| a | b |\n| - | - |\n| 1 | 2 |\n";
@@ -486,6 +486,40 @@ test("Blocks: a snippet's code is edited in place; a julia one has Run (Ctrl Ent
   } finally {
     await close();
   }
+});
+
+test("Blocks: a code block, an equation and a Contents card emptied stay: what is typed next is theirs", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  await gapHub("emptied", async ({ page, open, saved, dir }) => {
+    const doc = page.locator(".pm-doc"),
+      f = "emptied.md",
+      note = (code: string, tex: string, line: string) =>
+        `# T\n\nStart.\n\n\`\`\`toml\n${code}\n\`\`\`\n\n$$\n${tex}\n$$\n\n\`\`\`toctree\n${line}\n\`\`\`\n\nEnd.\n`;
+    fs.writeFileSync(path.join(dir, f), note("x", "y", "Pump notes"));
+    await open(f);
+    // Chrome takes an emptied <code> away with the last letter: what came next was never in the note
+    await doc.locator(".pm-code-src code").click();
+    await page.keyboard.press(END);
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type("two", { delay: 20 });
+    await saved(f, note("two", "y", "Pump notes"));
+    await doc.locator(".pm-math-block").click();
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type("z", { delay: 20 });
+    await saved(f, note("two", "z", "Pump notes"));
+    await doc.locator(".pm-toc-card").click({ position: { x: 4, y: 4 } });
+    for (let i = 0; i < "Pump notes".length; i++) await page.keyboard.press("Backspace");
+    await page.keyboard.type("Tank", { delay: 20 });
+    await saved(f, note("two", "z", "Tank"));
+    // and one more Backspace in the cleared code block takes the block away, the caret on the line before
+    await doc.locator(".pm-code-src code").click();
+    await page.keyboard.press(END);
+    for (let i = 0; i < "two".length + 1; i++) await page.keyboard.press("Backspace");
+    await page.keyboard.type(" More", { delay: 20 });
+    await saved(f, note("two", "z", "Tank").replace("Start.\n\n```toml\ntwo\n```", "Start. More"));
+  });
 });
 
 test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the toolbar's column, alignment and delete; '/' Table", {
@@ -2185,7 +2219,7 @@ test("Blocks is the one view: old ?mode= links open it (edit, the source), Ctrl 
     await command("Edit source");
     await page.locator(".note .cm-content", { hasText: "tags: [tank]" }).waitFor();
     assert.equal(await page.locator(".pm-doc").count(), 0);
-    await page.locator(".note .notch-peek").hover();
+    await openNotch(page);
     await page.locator(".efoot").getByRole("button", { name: "Back to the note" }).click();
     await page.locator(".pm-doc h1", { hasText: "Tank fill" }).waitFor();
     await command("Edit source");

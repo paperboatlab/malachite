@@ -378,9 +378,16 @@ a.web-embed { text-decoration: none; }
 .embed-card.pick { border-style: dashed; cursor: pointer; margin: 0; } .embed-card.pick b { font: 500 var(--size-sm) var(--font-sans); }
 .fileview .media { margin: 0; }
 .vers { padding: 0 var(--panel-pad) 12px; display: flex; flex-direction: column; }
-.ver { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; min-height: 28px; font: var(--size-2xs) var(--font-mono); }
+.ver { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; min-height: 28px; padding-block: 2px; font: var(--size-2xs) var(--font-mono); }
+.ver[aria-current] { margin-inline: -6px; padding-inline: 6px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .ver time { color: var(--text-muted); }
 .ver em { font-style: normal; color: var(--text-muted); }
+/* who a History or Versions row is by: their disc, then their name */
+.rowby { display: inline-flex; align-items: baseline; gap: 5px; max-width: 100%; } /* the name's baseline is the row's */
+.rowby em { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rowby > [aria-hidden] { display: flex; align-self: center; }
+.outside { display: inline-grid; place-items: center; width: var(--person-size-small); height: var(--person-size-small); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-well); color: var(--text-muted); vertical-align: -1.5px; } /* stands where a disc would */
+.outside .pb-icon { width: 11px; height: 11px; }
 .fcard-keys { grid-column: 3; grid-row: 1 / span 2; display: inline-flex; gap: 6px; }
 
 /* the Start page (the one file workflow): no hub, so no rail; the bay holds the kit's Start */
@@ -672,5 +679,4 @@ a.web-embed { text-decoration: none; }
 .unsaved-text > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; font: var(--size-2xs) var(--font-mono); overflow-wrap: anywhere; }
 .unsaved-text textarea { box-sizing: border-box; width: 100%; height: 22vh; resize: vertical; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-ground); color: var(--text); font: var(--size-xs)/1.5 var(--font-mono); }
 
-.live-offline { position: fixed; bottom: var(--gutter); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); background: var(--surface-raised); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-md); z-index: 10; }
 .pm-doc .pm-closed { pointer-events: none; opacity: .65; }

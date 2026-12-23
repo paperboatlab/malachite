@@ -7,14 +7,15 @@ import { HubError, MovedOn, type Hub } from "../hub.ts";
 import { type StationInfo, flowStation, stationInfo } from "../station.ts";
 import { TYPES, stream } from "../responses.ts";
 import { bodyHash, parse } from "../note.ts";
-import { type Index, linkResolver, mdResolver, rewriteLinks } from "../noteIndex.ts";
-import { mdTarget } from "../../shared/reader/paths.ts";
+import { type Index, rewriteLinks } from "../noteIndex.ts";
+import { linkResolver, mdResolver, mdTarget } from "../../shared/reader/paths.ts";
 import { copyFolder, paperboat, registryApps } from "../paperboatCli.ts";
 import { reveal } from "@paperboatlab/ui/app-server";
 import { split } from "../../shared/frontmatter.ts";
 import { say } from "../../shared/messages.ts";
 import { tilde } from "../knownHubs.ts";
 import { mayWrite } from "../who.ts";
+import { nameColors } from "../sharePeople.ts";
 import { TEXT_MAX, asText } from "../history.ts";
 import { notKept, unkept } from "../kept.ts";
 import { moveIcons, pruneIcons, readIcons, setIcon, withIcons } from "../folderIcons.ts";
@@ -243,12 +244,15 @@ function staleLinks(hub: Hub, index: Index, renames: ReadonlyMap<string, string>
 }
 
 export const fileRoutes: Routes<HubCtx> = {
-  "GET /api/versions": async ({ url, hub, history }) => ({
-    ok: history.ok,
-    example: !!hub.example,
-    full: history.full,
-    versions: history.versions(url.searchParams.get("path") ?? ""),
-  }),
+  "GET /api/versions": async ({ url, hub, history }) => {
+    const color = nameColors(hub.root);
+    return {
+      ok: history.ok,
+      example: !!hub.example,
+      full: history.full,
+      versions: history.versions(url.searchParams.get("path") ?? "").map((v) => ({ color: color(v.author), ...v })),
+    };
+  },
   /** What a version would bring back, against the files on disk now: the changed files with their lines added and
    *  removed, and the text of one (the named file; else the first changed one that is text) on both sides. */
   "GET /api/version-diff": async ({ url, q, hub, history }) => {
@@ -563,7 +567,8 @@ export const fileRoutes: Routes<HubCtx> = {
     return {};
   },
   "GET /api/links": async ({ q, hub, index }) => {
-    const p = q("path");
+    const p = q("path"),
+      color = nameColors(hub.root);
     return {
       links: index.links(p),
       backlinks: index.backlinkCounts(p).map(({ path: b, count }) => ({
@@ -572,7 +577,7 @@ export const fileRoutes: Routes<HubCtx> = {
         title: index.items.get(b)?.title ?? b,
         context: index.context(b, p),
       })),
-      history: hub.events(20, p),
+      history: hub.events(20, p).map((e) => ("damaged" in e ? e : { color: color(e.actor), ...e })),
     };
   },
   "POST /api/reveal": async ({ body, hub }) => {

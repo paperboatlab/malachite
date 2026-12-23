@@ -5,7 +5,7 @@ import type { Node } from "prosemirror-model";
 import { keymap } from "prosemirror-keymap";
 import { TextSelection } from "prosemirror-state";
 import type { Decoration, EditorView, NodeView } from "prosemirror-view";
-import { registerBlock } from "./blocks.ts";
+import { outsideText, registerBlock } from "./blocks.ts";
 import { isClosed, liveKey } from "./livePlugin.ts";
 import { schema } from "../../shared/noteDocument.ts";
 import { isToc } from "./toctreeBlock.ts";
@@ -149,7 +149,7 @@ export class SnippetView implements NodeView {
     return !this.contentDOM.contains(e.target as globalThis.Node) && e.type !== "dragstart";
   }
   ignoreMutation(m: { target: globalThis.Node; type: string }) {
-    return !this.contentDOM.contains(m.target) && m.type !== "selection";
+    return outsideText(this, m);
   }
   destroy() {
     if (this.out) this.cells?.unmount(this.out);

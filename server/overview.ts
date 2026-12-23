@@ -154,7 +154,7 @@ export function summarize(
 /** The hub's overview and totals. `items`: the files the server's note index holds (no disk is read); without them the
  *  hub is walked once, a folder that can't be read left out. */
 export function summaryOf(hub: Hub, opts: { limit?: number; now?: number; items?: Iterable<CountedFile> } = {}) {
-  return summarize(hub.id, opts.items ?? hub.files("", dependency, true), opts);
+  return summarize(hub.id, opts.items ?? hub.files("", dependency), opts);
 }
 
 export const overviewOf = (hub: Hub, opts: { limit?: number; now?: number; items?: Iterable<CountedFile> } = {}) =>
