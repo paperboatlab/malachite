@@ -1,6 +1,22 @@
 # Make a table
 
-Use this to set out values in rows and columns.
+A table sets out values in rows and columns. You fill it in the note, sort it, and paste rows into it from a spreadsheet.
+
+## Start a table
+
+Type `/table` on an empty line and press {kbd}`Enter`, or choose {menu}`Note > Insert table`. The new table has three columns, a header and two empty rows. Its first header is selected, so type to replace it.
+
+| Key | Where it takes you |
+| --- | --- |
+| {kbd}`Tab` | The next cell |
+| {kbd}`Shift Tab` | The cell before |
+| {kbd}`Enter` | The cell below. In the last row it adds a row. |
+
+A cell holds text, formulas and links, each on one line.
+
+## Change it with the bar
+
+A bar stands above the table while the cursor is in it.
 
 > [!note] Picture: malachite-make-a-table-bar
 > **Shows:** a table with the bar that changes it.
@@ -9,22 +25,46 @@ Use this to set out values in rows and columns.
 > **Alt:** A table of three tests with a bar above it: add a row or a column, align, sort and header.
 > **Caption:** The bar shows while the cursor is in the table.
 
-1. Type `/` and choose **Table**, or choose {menu}`Note > Insert table`.
-2. Type in the first cell.
-3. Press {kbd}`Tab` for the next cell, or {kbd}`Shift Tab` for the one before.
-4. Press {kbd}`Enter` for the cell below. On the last row it adds a row.
+| Control | What it does |
+| --- | --- |
+| **Row**, **Column** | Add one after the cell you are in |
+| **Left**, **Center**, **Right** | Align the column. Press the same one again to clear it. |
+| **Sort A–Z** | Sort the rows by this column. Numbers sort by size. Press it again for the other direction. |
+| **Header** | Turn the header row on or off |
+| **⋯** | Insert a row above or below, or a column left or right; delete a row, a column or the table; copy it for a spreadsheet |
 
-A bar over the table shows its size and has **Row**, **Column**, **Left**, **Center**, **Right**, **Sort A–Z**, **Header** and a **More** menu. **More** has **Insert a row above** and **below**, **Delete the row**, **Insert a column left** and **right**, **Delete the column**, **Width: fit the text**, **Copy as tab-separated** and **Delete the table**.
+Drag the edge of a column to make it wider. **Width: fit the text** in the **⋯** menu gives the width back to the table.
 
-## Variations
+## Paste from a spreadsheet
 
-- **Column width:** drag a column's edge.
-- **No header row:** leave every header cell empty.
-- **From a spreadsheet:** paste its rows into a cell. They fill from that cell, and the table grows.
-- **Sort:** **Sort A–Z** orders the rows by the caret's column; press it again to reverse.
-- **Alignment:** **Left**, **Center** or **Right**; press the same one again to clear it.
-- **In a link:** write a bar inside a table as `\|`, as in `[[note\|words]]`.
+Copy the cells in the spreadsheet, click the cell of the table where they should start, and paste. The cells fill from there, and the table grows where it is too small. *Pasted 4 × 3* tells you how many rows and columns came in.
+
+For the other direction, choose **Copy as tab-separated** in the **⋯** menu and paste in the spreadsheet.
+
+## What the file holds
+
+The table is ordinary Markdown, with the columns lined up so that it also reads well as text:
+
+```markdown
+| Test | Setpoint [cm] | Overshoot |
+| ---- | ------------: | --------: |
+| 1    |             5 |     8.4 % |
+| 2    |            10 |    11.2 % |
+```
+
+| Test | Setpoint [cm] | Overshoot |
+| ---- | ------------: | --------: |
+| 1    |             5 |     8.4 % |
+| 2    |            10 |    11.2 % |
+
+Type a vertical bar inside a cell as `\|`. That also goes for the bar in a link: `[[pump-check\|the check]]`.
+
+## Tips
+
+- For more than about twenty rows, keep the data in a CSV file and [[guides/write/add-pictures-and-files|show it in the note]]. A script can then read the same file.
+- A table without a header has a header row of empty cells in the file.
 
 ## See also
 
-- [[reference/note-syntax|Note syntax]]: the Markdown of a table.
+- **Topics:** [[guides/write/add-pictures-and-files|Add pictures and files]], [[guides/write/write-equations|Write equations]]
+- **Reference:** [[reference/note-syntax#tables|Tables in the note syntax]]

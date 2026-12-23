@@ -1,6 +1,10 @@
 # Link notes
 
-Use this to connect notes and files, and to show one file inside another.
+A link joins two notes, or a note and a file. Malachite follows it in both directions: the note you link to shows, under **Backlinks**, that you mentioned it. When you rename a file, its links are rewritten.
+
+## Link to a note or a file
+
+Type `[[` and a part of the name, choose the note in the list, and press {kbd}`Enter`.
 
 > [!note] Picture: malachite-link-notes-picker
 > **Shows:** the list of notes that opens when you type two square brackets.
@@ -9,6 +13,30 @@ Use this to connect notes and files, and to show one file inside another.
 > **Alt:** A list of notes and headings that match the word sensor.
 > **Caption:** Type `[[` and a part of the name. {kbd}`Enter` puts the link in.
 
+The list also has the headings of your notes, shown as `note › Heading`, and the other files of the hub: scripts, data, flows. A click on the link opens the note. A file of another Paperboat app opens in that app.
+
+To link words you have already written, select them first and then type `[[`. The words stay, and the link lies behind them.
+
+| You write | The link goes to |
+| --- | --- |
+| `[[pump-check]]` | The note `pump-check.md`, wherever it is in the hub |
+| `[[pump-check#Result]]` | The heading *Result* in it |
+| `[[pump-check\|the pump test]]` | The same note, with your own words |
+| `[[#Result]]` | A heading in this note |
+| `[[https://example.org]]` | A web page |
+
+An ordinary Markdown link, `[the pump test](pump-check.md)`, works too. Its path starts at the folder of the note.
+
+## Create a note from a link
+
+Link to a note before you write it. Type `[[Valve check`. When nothing in the hub has that name, the list offers **Create “Valve check”**: press {kbd}`Enter`, and the note exists and is linked. **Undo** in the message that follows takes it back.
+
+A link that somebody typed by hand, or a script wrote, may also name a file that isn't there. It shows as *not written yet*, and a click on it creates the file with a first line or two inside. That works for notes, diagrams, tables, and the files of Julia, Python, Simplicial and Articula. {menu}`Note > Create all missing` creates every file the open note still lacks.
+
+## Change a link
+
+Point at a link. The pencil changes where it goes. The **⋯** menu acts on the note behind it: open it, rename it, copy the link, or move the note to the trash.
+
 > [!note] Picture: malachite-link-notes-menu
 > **Shows:** the keys and the menu of a link.
 > **State:** a copy of the example Tank Lab; *Pump check* open; the pointer on the link *step-response-5cm*, its ⋯ menu open.
@@ -16,54 +44,29 @@ Use this to connect notes and files, and to show one file inside another.
 > **Alt:** A link with a pencil and a menu key beside it, the menu open.
 > **Caption:** Point at a link to change it.
 
-## Link to a note or file
+## Rename a note that others link to
 
-1. Type `[[`.
-2. Type part of the name.
-3. Press {kbd}`Enter` on the file you want.
+Rename a note with {menu}`Edit > Rename…`, or from its menu in **Files**. The dialog says how many links it is about to rewrite, for example *Rewrites 4 links across 3 notes*. The same happens when you drag a file to another folder.
 
-A click on the link opens the file: a note in Malachite, another app's file in its app when it is installed.
+| Link before | After renaming `pump-check` to `pump-test` |
+| --- | --- |
+| `[[pump-check]]` | `[[pump-test]]` |
+| `[[pump-check#Result\|the test]]` | `[[pump-test#Result\|the test]]` |
+| `![[pump-check]]` | `![[pump-test]]` |
+| `[the test](pump-check.md)` | `[the test](pump-test.md)` |
 
-## Embed a file
+Undo the rename, and the links go back with it. [[guides/organise/seal-a-note|Sealed]] notes keep the old name, because nothing in them may change; a message says how many there are.
 
-1. Type `![[` on an empty line.
-2. Choose the file.
+If you renamed a file in another program, open its menu in **Files** and choose **Rewrite links to this note**. Malachite offers this once it has recognised the renamed file.
 
-The note draws the file read-only, with a key to open it. [[reference/embeds|Embeds]] says what each kind draws.
+## Troubleshooting
 
-## Link to what is not written yet
-
-1. Type `[[pump check]]` for a note, or `![[models/plant.jl]]` for a script.
-2. The link shows as *not written yet*.
-3. Click it.
-
-The file is made where the link says, with a starter inside, and its folders if needed. A plain name is made beside the note; a path in `[[ ]]` starts at the hub's root. **Undo** removes the file and the folders it made while they are empty. Other kinds of file are not offered, and an example offers none. {menu}`Note > Create all missing` makes all of them at once. Undo moves them to the trash.
-
-## Change a link
-
-1. Point at the link and press the ⋯ beside it, or right-click it.
-2. Choose from the menu. A file has **Open**, **Rename…**, **Copy link**, **Edit link** and **Move to trash**. A link not written yet has **Create & open**, **Edit link** and **Copy link**. An embed has **Open**, **Rename…**, **Copy link**, **Edit embed** and **Move to trash**. Sealed notes and examples show none of these.
-
-## Variations
-
-- **A heading:** `[[note#Heading]]`.
-- **Other words:** `[[note|the words shown]]`.
-- **A web page:** type `[[https://example.org]]`, or choose {menu}`Note > Insert web link…`.
-- **Markdown links:** `[words](path.md)` works too, with a path from the note's folder.
-
-## Rename without breaking links
-
-**Rename…** and moving a file rewrite every link that named it, and the dialog says how many first. That covers `[[links]]`, embeds, `toctree` lines, Markdown links, images and reference lines. The words after `|`, the `#part`, a title, `%20` and `<…>` stay as written. A plain name stays plain where it still finds the file; else it becomes a path.
-
-Moving a note rewrites its own relative paths. A moved folder's contents keep theirs. Web and absolute addresses are left alone, and so are links in code and comments.
-
-Undo the rename and the links come back with it. Sealed notes keep the old name, and a notification counts them. If a file was renamed outside Malachite, its menu in Files offers **Rewrite links to this note** (or **to this file**) once the history has seen the rename.
-
-## If it doesn't work
-
-- **The link says *not written yet* though the file exists:** check the path. A plain name finds a file by name; a path is from the hub's root. See [[concepts/links-and-contents|Links and contents]].
+| Problem | Cause and fix |
+| --- | --- |
+| A link says *not written yet*, but the file exists | The name or the path is spelled differently. A name alone finds the file in any folder; a path such as `[[notes/pump-check]]` starts at the top of the hub. |
+| A link opens the wrong note | Two files have the same name. Write the link with its folder. [[concepts/links-and-contents\|Links and contents]] says which one a short name finds. |
 
 ## See also
 
-- [[guides/see-results/explore-links|Explore links]]
-- [[reference/note-syntax|Note syntax]]
+- **Topics:** [[guides/see-results/explore-links|Explore links]], [[concepts/links-and-contents|Links and contents]]
+- **Reference:** [[reference/note-syntax#links|Links in the note syntax]]

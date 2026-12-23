@@ -1,31 +1,69 @@
 # Add pictures and files
 
-Use this to bring a picture, video, sound or data file into a note.
+Bring a photo, a video, a recording or a data file into a note. Malachite copies the file into the hub beside the note, so the two stay together when you move or share the hub.
+
+## Add a file from your computer
+
+Drag the file from its folder onto the note and drop it between two lines. A screenshot or a picture you copied can be pasted with {kbd}`Ctrl V`.
+
+You can also type `/image`, `/video` or `/audio` on an empty line, press {kbd}`Enter` and choose **From this computer…**.
+
+| What you add | What the note shows |
+| --- | --- |
+| A picture (`.png`, `.jpg`, `.webp`, `.svg`, `.gif`) | The picture, with room for a caption below it |
+| A video or a sound | A player |
+| Anything else, such as a CSV file or a PDF | A link that opens the file |
+
+A pasted picture gets a name made of the date and the time, for example `pasted-20261223-212503.png`.
+
+Click **Write a caption…** below a picture to say what it shows. The caption is also what a screen reader reads out.
+
+## Show what is in a file
+
+A link names a file. An embed shows what is in it. Type `![[` on an empty line and a part of the file's name, then press {kbd}`Enter`:
+
+```markdown
+![[drain.csv]]
+```
+
+Malachite draws the numbers of a CSV file as a plot, with the first column along the bottom:
+
+![[drain.csv]]
+
+A script becomes a card that runs it, a Simplicial flow shows its blocks, and another note shows its text. [[reference/embeds|Embeds]] lists every kind of file with what the note makes of it.
+
+## Edit a picture
+
+Point at the picture and press **Edit (crop, rotate)**. In the editor you can crop and turn the picture, draw arrows and boxes, write on it, number its parts, or cover something that shouldn't be seen.
 
 > [!note] Picture: malachite-add-pictures-and-files-editor
-> **Shows:** the picture editor on the photo of the tank rig.
-> **State:** a copy of the example Tank Lab; *Step response at 5 cm* open; **Edit (crop, rotate)** pressed on the picture of the rig; the crop frame drawn around the tank and the sensor.
+> **Shows:** the picture editor on the drawing of the tank rig.
+> **State:** a copy of the example Tank Lab; *Step response at 5 cm* open; **Edit (crop, rotate)** pressed on the picture of the rig; an arrow drawn that points at the level sensor, and the numbers 1 at the pump and 2 at the outlet valve; the tool **Crop** chosen with a frame around the tank.
 > **Crop:** the editor's dialog.
-> **Alt:** A picture of a tank with a crop frame, and the tools to crop and rotate it.
-> **Caption:** Crop or rotate a picture without leaving the note.
+> **Alt:** A picture of a tank rig with an arrow, two numbers and a crop frame, and the row of tools above it.
+> **Caption:** Mark up or crop a picture without leaving the note.
 
-1. Drag the file onto the note, or paste a picture.
-2. Drop it where it should appear.
+**Save** writes over the picture. The one from before goes to the trash, where you can get it back.
 
-Malachite copies the file beside the note and embeds it. A pasted picture is named `pasted-<date>-<time>`. Other files that are not pictures, video or sound become links.
+**Full screen** beside it shows the picture as large as the screen.
 
-## Variations
+## Show a picture from the web
 
-- **A file already in the hub:** type `![[` and choose it.
-- **A picture on the web:** choose {menu}`Note > Insert web embed…` and give its `https://` address. An address that is not a picture becomes a link.
-- **Light and dark:** name two pictures `run-light.webp` and `run-dark.webp`. Embedding either one shows the one for your theme.
-- **Edit a picture:** click it, then use the picture editor.
+Choose {menu}`Note > Insert web embed…` and paste the address of the picture. The picture stays where it is: Malachite loads it each time the note opens. An address that isn't a picture becomes a link.
 
-## If it doesn't work
+## One picture for light and one for dark
 
-- **The note says it could not load a web picture:** the address is wrong or the computer is offline.
-- **The file is named and not shown:** a text file over 1 MB is not read into a note.
+Give two pictures the same name with `-light` and `-dark` at the end, for example `step-light.png` and `step-dark.png`. Embed one of them, and the note shows the one that fits the theme.
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+| --- | --- |
+| A data file shows its name and no plot | The file is over 1 MB, which is too large for a note. Write a smaller one from a script. |
+| A picture from the web is replaced by its address | The computer is offline, or the address is wrong. |
+| The file can't be dropped | The note is [[guides/organise/seal-a-note\|sealed]], or it belongs to an example. |
 
 ## See also
 
-- [[reference/embeds|Embeds]]
+- **Topics:** [[guides/see-results/show-results-in-a-note|Show results in a note]], [[guides/share/take-a-screenshot|Take a screenshot]], [[guides/write/draw-a-diagram|Draw a diagram]]
+- **Reference:** [[reference/embeds|Embeds]]

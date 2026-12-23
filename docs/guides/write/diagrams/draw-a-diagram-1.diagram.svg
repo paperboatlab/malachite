@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -24 856 184" width="856" height="184">
+<style>
+.s{fill:#ffffff;stroke:#45524d;stroke-width:1.5}
+.label .s{fill:none;stroke:none}
+.w{fill:none;stroke:#5f6d68;stroke-width:1.5}
+.ah{fill:#5f6d68}
+text{fill:#1c2321;font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-anchor:middle}
+.wl{font-size:12px;fill:#4d5a55}
+@media (prefers-color-scheme: dark){.s{fill:#1e2422;stroke:#a3b1ac}.w{stroke:#8e9c97}.ah{fill:#8e9c97}text{fill:#e4ebe8}.wl{fill:#a3b1ac}}
+</style>
+<metadata id="malachite-diagram">
+{"malachite-diagram":1,"shapes":[
+{"id":"A","kind":"box","x":0,"y":14,"w":120,"h":44,"text":"Fill to 40 cm"},
+{"id":"B","kind":"dec","x":176,"y":-8,"w":128,"h":88,"text":"Level steady?"},
+{"id":"C","kind":"box","x":352,"y":14,"w":120,"h":44,"text":"Open the valve"},
+{"id":"D","kind":"box","x":528,"y":14,"w":120,"h":44,"text":"Read the level"},
+{"id":"E","kind":"box","x":704,"y":14,"w":120,"h":44,"text":"Plot"},
+{"id":"F","kind":"box","x":176,"y":88,"w":128,"h":56,"text":"no: find the leak"}
+],"arrows":[
+{"from":"A","to":"B","text":""},
+{"from":"B","to":"C","text":"yes"},
+{"from":"C","to":"D","text":""},
+{"from":"D","to":"E","text":""}
+]}
+</metadata>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 1 9 5 0 9z"/></marker></defs>
+<g><path class="w" d="M120 36H176" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M304 36H352" marker-end="url(#ah)"/><text class="wl" x="328" y="30">yes</text></g>
+<g><path class="w" d="M472 36H528" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M648 36H704" marker-end="url(#ah)"/></g>
+<g class="box"><rect class="s" x="0" y="14" width="120" height="44" rx="6"/><text y="40.5"><tspan x="60">Fill to 40 cm</tspan></text></g>
+<g class="dec"><path class="s" d="M240 -8L304 36L240 80L176 36Z"/><text y="33"><tspan x="240">Level</tspan><tspan x="240" dy="15">steady?</tspan></text></g>
+<g class="box"><rect class="s" x="352" y="14" width="120" height="44" rx="6"/><text y="40.5"><tspan x="412">Open the valve</tspan></text></g>
+<g class="box"><rect class="s" x="528" y="14" width="120" height="44" rx="6"/><text y="40.5"><tspan x="588">Read the level</tspan></text></g>
+<g class="box"><rect class="s" x="704" y="14" width="120" height="44" rx="6"/><text y="40.5"><tspan x="764">Plot</tspan></text></g>
+<g class="box"><rect class="s" x="176" y="88" width="128" height="56" rx="6"/><text y="113"><tspan x="240">no: find the</tspan><tspan x="240" dy="15">leak</tspan></text></g>
+</svg>

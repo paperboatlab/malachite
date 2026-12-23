@@ -1,6 +1,6 @@
 # Add properties
 
-Use this to give a note a status, tags, a due date or any other fact that views and search can use.
+Properties are short facts about a note: what kind it is, how far it has got, when it is due. They stand above the title, and [[guides/see-results/use-views|views]] sort and filter notes by them.
 
 > [!note] Picture: malachite-add-properties-table
 > **Shows:** the properties of a note, with the menu that adds one.
@@ -9,25 +9,67 @@ Use this to give a note a status, tags, a due date or any other fact that views 
 > **Alt:** A list of properties with created, author, project, kind, status and tags, and a menu that offers due and assignee.
 > **Caption:** The menu offers the properties this note doesn't have yet.
 
-1. Open the note.
-2. In the properties above the text, add a property.
-3. Choose `kind`, `status`, `project`, `tags`, `due`, `assignee`, or **Other…**.
-4. Pick or type the value. `due` starts as today.
+## Add a property
 
-The value is written in the note's front matter. To add another tag or list item, press **+**. To remove a property, press **×** on its row.
+1. Press **Add property** above the title.
+2. Choose a property from the menu.
+3. Choose its value, or type it.
 
-## Variations
+| Property | What it says | How you set it |
+| --- | --- | --- |
+| `kind` | The sort of note: a note, an experiment, a protocol | A menu with the kinds your hub already uses |
+| `status` | How far it has got: open, in progress, done | A menu with the values your hub already uses |
+| `project` | The project it belongs to | Type it |
+| `tags` | Words to find it by | **+** adds one, **×** takes one off |
+| `due` | The day it has to be ready | A date field that starts as today |
+| `assignee` | Who works on it | Type the name |
 
-- **Tags in the text:** `#pump` anywhere in the text is a tag too.
-- **Dates:** write them as `YYYY-MM-DD`; a date field then appears.
-- **Fixed properties:** `created`, `author` and `sealed` are written by Malachite and can't be changed here.
+In the menus of `kind` and `status`, **Other…** takes a value your hub doesn't have yet. From then on the menu offers it in every note.
 
-## If it doesn't work
+`created` and `author` are written by Malachite when it makes the note, and `sealed` when you [[guides/organise/seal-a-note|seal]] it. You can't change these three.
 
-- **The properties don't change:** the note is sealed.
-- **A view does not show the note:** check the view's filters.
+## Make your own property
+
+Choose **Other…** in the menu of **Add property** and type a name and a value with a colon between them, for example `supply: 24 V`. A value written as a date, `2027-03-01`, gets a date field.
+
+To take a property off, press the **×** at the end of its row.
+
+## Tag words in the text
+
+`#pump` anywhere in the text is a tag as well. It counts like the ones above the title: a click shows every note with that tag.
+
+## What the file holds
+
+The properties are the first lines of the file, between two rows of dashes:
+
+```markdown
+---
+kind: experiment
+status: done
+project: tank-level
+tags: [pump]
+supply: 24 V
+---
+
+# Pump check
+```
+
+You can type them there yourself with {menu}`View > Edit source`, or have a script write them. [[reference/note-syntax#properties|Note syntax]] has the rules for names and values.
+
+## Tips
+
+- Agree on a few values for `status` and use them in every note. A [[guides/see-results/use-views|board]] makes one column for each value, so *done* and *finished* would stand apart.
+- On a board you don't need to open the note: drag its card to another column and Malachite changes the property.
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+| --- | --- |
+| The properties can't be changed | The note is [[guides/organise/seal-a-note\|sealed]], or it belongs to an example. Copy the example to change it. |
+| A view doesn't show the note | The view filters by another value. Look at the chips above the view. |
+| A timeline leaves the note out | Its date isn't written as `YYYY-MM-DD`. |
 
 ## See also
 
-- [[reference/formats|Formats]]: the front matter.
-- [[guides/see-results/use-views|Use views]]
+- **Topics:** [[guides/see-results/use-views|Use views]], [[guides/see-results/search-a-hub|Search a hub]]
+- **Reference:** [[reference/note-syntax|Note syntax]], [[reference/formats|File formats]]

@@ -1,6 +1,18 @@
 # Edit a note
 
-Use this to write and change a note's text.
+You edit a note as it reads. What you type takes its final form at once, so there is no preview to switch to, and the file stays plain Markdown.
+
+A note is made of blocks: a heading, a paragraph, a list, a table, a cell. {kbd}`Enter` starts the next one.
+
+## Shape a line as you type
+
+A few characters at the start of a line decide what the line becomes. Type `## Setup`, and as soon as the space is there, the line is a heading. The same goes for `- ` (a list), `1. ` (a numbered list), `[] ` (a to-do) and `> ` (a quote). Type `---` on an empty line for a separator.
+
+Press {kbd}`Backspace` right after the change to get the characters back as text. [[reference/note-syntax|Note syntax]] shows every form with its result.
+
+## Insert a block from the menu
+
+Type `/` on an empty line, or after a space, to see everything a note can hold. Go on typing to narrow the list, for example `/eq` for an equation, and press {kbd}`Enter`.
 
 > [!note] Picture: malachite-edit-a-note-slash
 > **Shows:** the menu of blocks, opened by a slash on an empty line.
@@ -9,6 +21,19 @@ Use this to write and change a note's text.
 > **Alt:** A menu with blocks to insert: a code block, text, three headings, lists and a to-do.
 > **Caption:** Type `/` on an empty line, then a few letters of what you want.
 
+| Group | What it has |
+| --- | --- |
+| Math & code | Code block, equation, Julia snippet, Python snippet |
+| Basic | Text, headings 1 to 3, lists, to-do, quote |
+| Insert | Table, separator, a note or file, image, video, audio, diagram |
+| Inline | Bold, italic, strikethrough, code, a formula, a link or an embed in the line |
+
+{kbd}`Esc` closes the menu and leaves the `/` as text.
+
+## Format words
+
+Select words, and a small bar appears above them.
+
 > [!note] Picture: malachite-edit-a-note-format
 > **Shows:** the format bar above selected words.
 > **State:** a copy of the example Tank Lab; *Pump check* open; the words *60 % in 0.8 s* selected with the mouse.
@@ -16,68 +41,63 @@ Use this to write and change a note's text.
 > **Alt:** A small bar with bold, italic, strikethrough, code, link and formula above selected words.
 > **Caption:** The bar appears over the words you select.
 
-## Write in blocks
-
-A note opens in Blocks: drawn as it reads, with no Markdown marks showing.
-
-1. Click where you want to write.
-2. Type.
-3. Press {kbd}`Enter` for a new block.
-
-A shortcut at the start of a line changes the block as you type. For example `## ` makes a heading and `- ` a list. {kbd}`Backspace` right after it gives the text back. [[reference/note-syntax|Note syntax]] lists them all.
-
-## Insert a block from the menu
-
-1. Type `/` on a line.
-2. Type part of the name, such as `equation`.
-3. Press {kbd}`Enter`.
-
-## Format words
-
-1. Select the words.
-2. Press a key of the bar that shows: **B**, **I**, **S**, code, link or maths.
-
-You can also type the marks, such as `**bold**`. The mode stays on until you type the closing mark or press {kbd}`Esc`.
+You can type the marks instead: `**bold**`, `*italic*`, `~~struck out~~` and `` `code` ``. The format starts with the opening mark and ends with the closing one, or with {kbd}`Esc`.
 
 ## Move and change blocks
 
-1. Point at a block. Its kind shows as a glyph in the margin.
-2. Drag the glyph to move the block, or click it for **Add a block below**, **Delete**, **Duplicate**, **Move up**, **Move down** and **Turn into**.
+Point at a block. A small sign at its left shows what kind it is. Drag the sign to move the block. Click it for a menu that adds a block below, deletes, duplicates or moves this one, or turns it into another kind, for example a paragraph into a heading.
 
-The keys for blocks are in [[reference/shortcuts|Shortcuts]].
+The keyboard does the same. {kbd}`Esc` selects the block the cursor is in; then:
 
-## Edit the Markdown
+| Keys | What they do |
+| --- | --- |
+| {kbd}`Up`, {kbd}`Down` | Select the block above or below |
+| {kbd}`Shift Up`, {kbd}`Shift Down` | Select more blocks |
+| {kbd}`Alt Shift Up`, {kbd}`Alt Shift Down` | Move the selected blocks |
+| {kbd}`Ctrl D` | Duplicate them |
+| {kbd}`Del` | Delete them |
+| {kbd}`Enter` | Go back to typing |
 
-1. Choose {menu}`View > Edit source`.
-2. Change the text.
-3. Choose {menu}`View > Back to the note`.
+{kbd}`Ctrl A` selects the text of one block. Press it again for the whole note.
 
-Malachite writes a block you did not touch exactly as it was.
+## Paste
+
+Markdown that you paste becomes blocks, whether it comes from a web page, a chat or a code editor. {kbd}`Ctrl Shift V` pastes it as plain text, with its marks. What you copy from a note arrives in other programs as Markdown.
 
 ## Find and replace
 
-Press {kbd}`Ctrl F`. The bar has match case, regular expression, whole word, replace and replace all.
+{kbd}`Ctrl F` opens a bar above the note with **Find** and **Replace**. It can match the case, whole words, or a regular expression. To look through the whole hub, [[guides/see-results/search-a-hub|search it]].
 
-## Saving
+## Edit the Markdown itself
 
-A note saves itself shortly after you stop typing. {kbd}`Ctrl S` saves at once. Closing the file, or switching the hub, while something is not saved asks **Save**, **Don't save** or **Cancel**.
+Choose {menu}`View > Edit source` to see the file as it is on disk, and {menu}`View > Back to the note` to return. Malachite writes blocks that you didn't touch exactly as they were, so a file you keep in a repository shows only your changes.
 
-The same note open in two windows keeps what you type in both. If another app changed the file, your changes and theirs are merged when they are on different lines. When they are on the same lines, a dialog asks **Load from disk**, **Keep mine** or **Not now**.
+The source can use the keys of Vim or Helix: choose them in {menu}`Edit`, or in {menu}`Settings > Editor`.
 
-## Variations
+## Save and undo
 
-- **Paste Markdown:** it becomes blocks. {kbd}`Ctrl Shift V` pastes the text as it is.
-- **Text size:** {kbd}`Ctrl =`, {kbd}`Ctrl -` and {kbd}`Ctrl 0`, or the − and + at the foot of the note.
-- **Width:** {menu}`Settings > Malachite > Margin` has Zen, Normal and Fill.
-- **Vim or Helix:** {menu}`Settings > Editor`.
-- **Focus mode:** {kbd}`Ctrl Shift F` folds both side panels.
+A note saves itself about a second after you stop typing, and {kbd}`Ctrl S` saves at once. The head of the note says *saving…* and *saved*.
 
-## If it doesn't work
+{kbd}`Ctrl Z` takes back your last change, also after you looked at other notes in between. It forgets what you did before you reloaded the window or changed the hub. For anything older, [[guides/organise/restore-a-version|restore a version]].
 
-- **The note takes no typing:** it is sealed, or in an example.
-- **A message says it isn't saved:** the file is read-only, or the disk is full. The file stays as it was and your text stays on screen. See [[troubleshooting|Troubleshooting]].
+## When the file changes elsewhere
+
+Another program may write the same file while you have it open: an editor, a script, a sync app. Malachite puts its changes and yours together when they are in different lines. When both changed the same line, a dialog asks:
+
+| Choice | What happens |
+| --- | --- |
+| **Load from disk** | The other program's lines win. Your changes in other lines stay. |
+| **Keep mine** | Your lines win. The file as it was stays in its versions. |
+| **Not now** | Nothing is written. Malachite asks again when you type on or save. |
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+| --- | --- |
+| The note takes no typing | It is [[guides/organise/seal-a-note\|sealed]], or you are in an example. Copy the example to change it. |
+| A message says the note isn't saved | The disk is full or the file is read-only. Your text stays in the window: free some room or change the file's permissions, then press {kbd}`Ctrl S`. |
 
 ## See also
 
-- [[reference/note-syntax|Note syntax]]
-- [[guides/organise/restore-a-version|Restore a version]]
+- **Topics:** [[guides/write/write-lists-and-to-dos|Write lists and to-dos]], [[guides/write/link-notes|Link notes]], [[guides/organise/arrange-the-window|Arrange the window]]
+- **Reference:** [[reference/note-syntax|Note syntax]], [[reference/shortcuts|Keyboard shortcuts]]
