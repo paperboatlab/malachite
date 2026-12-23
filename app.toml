@@ -1,0 +1,15 @@
+# What Paperboat knows of this app (paperboat docs/technical/config.md, "app.toml"). Needs Paperboat 0.13.1: an older
+# one refuses it for the `hub` commands of commands.toml, so the archive `paperboat app update` takes has none; the
+# package index names the archive that has it (release.yml).
+name = "malachite"
+label = "Malachite"
+description = "The hub of your work: notes, cells and every app's files"
+launch = "bin/malachite"
+port = 30474
+runtimes = ["julia@1.11", "python@3.12"]
+commands = []
+hosts = ["template"]
+opens = ["md"]
+views = ["pbr"]
+uses = ["julia-package", "python-package"]
+needs = ["node"]
