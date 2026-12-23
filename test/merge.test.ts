@@ -64,3 +64,56 @@ test("diff: the hunks make a into b, whatever the two are", () => {
     assert.deepEqual(out, b, `${a} → ${b}`);
   }
 });
+
+// a line diff takes the blank line for one that stayed, and read their change of the line as two changes
+test("a changed line beside a blank one is kept once, whichever side is picked (malachite#575)", () => {
+  const texts = ["\nshared words\n", "\nshared words left\nbelow", "above\nshared words right\n\n"];
+  for (const eol of ["\n", "\r\n"]) {
+    const [was, mine, theirs] = texts.map((t) => t.replaceAll("\n", eol));
+    // Keep mine: my line and my end without a newline, and their new first line
+    const kept = merge3(was, mine, theirs);
+    assert.equal(kept.text, `above${eol}shared words left${eol}below`);
+    assert.ok(kept.clashes);
+    // Load from disk: their text, whose end has the blank line they added
+    const loaded = merge3(was, theirs, mine);
+    assert.equal(loaded.text, theirs);
+    assert.ok(loaded.clashes);
+  }
+  // a rule or a fence beside it says as little
+  const ruled = merge3(
+    "---\nshared words\n---\n",
+    "---\nshared words left\n---\n",
+    "title\nshared words right\n---\n---\n",
+  );
+  assert.equal(ruled.text, "title\nshared words left\n---\n---\n");
+});
+
+// the old line's place in their text is a blank one: the line diff says it was replaced, not taken out
+test("a changed line that a blank one took the place of is still one line (malachite#575)", () => {
+  const was = "# Balance\n\nTune the gain\n",
+    mine = "# Balance\n\nTune the gain with LQR\nthen check it\n",
+    theirs = "# Balance\nMeasured on the bench.\nTune the gain by hand\n\n\n";
+  // my line once, and the blank lines they added at the end
+  assert.equal(
+    merge3(was, mine, theirs).text,
+    "# Balance\nMeasured on the bench.\nTune the gain with LQR\nthen check it\n\n\n",
+  );
+  assert.equal(merge3(was, theirs, mine).text, theirs);
+});
+
+test("lines said twice on purpose stay twice, and changes apart from each other are both kept", () => {
+  const was = "go\n\ngo\n\ngo\n";
+  assert.deepEqual(merge3(was, "go\n\nstop\n\ngo\n", "first\n\ngo\n\ngo\n\ngo\n"), {
+    text: "first\n\ngo\n\nstop\n\ngo\n",
+    clashes: 0,
+  });
+  // one side moved a paragraph over a blank line, the other changed one further on
+  assert.deepEqual(
+    merge3(
+      "one two\n\nthree four\n\nfive six\n",
+      "three four\n\none two\n\nfive six\n",
+      "one two\n\nthree four\n\nfive six B\n",
+    ),
+    { text: "three four\n\none two\n\nfive six B\n", clashes: 0 },
+  );
+});
