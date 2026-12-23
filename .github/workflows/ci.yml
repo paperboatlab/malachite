@@ -90,11 +90,11 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run build
       - run: scripts/sandbox.sh -- scripts/pack-check.sh "$(scripts/pack.sh "$RUNNER_TEMP/pack")"
-      # what Paperboat knows of Malachite (app.toml): 0.13.0 is the first release that takes its `hub` commands
-      - name: app.toml as Paperboat 0.13.0 checks it
+      # what Paperboat knows of Malachite (app.toml): 0.13.1 is the first release that takes its `hub` commands
+      - name: app.toml as Paperboat 0.13.1 checks it
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release download v0.13.0 -R paperboatlab/paperboat -p 'paperboat-cli_*_amd64.deb' -D "$RUNNER_TEMP/pb"
+          gh release download v0.13.1 -R paperboatlab/paperboat -p 'paperboat-cli_*_amd64.deb' -D "$RUNNER_TEMP/pb"
           dpkg-deb -x "$RUNNER_TEMP"/pb/paperboat-cli_*_amd64.deb "$RUNNER_TEMP/pb/root"
           "$RUNNER_TEMP/pb/root/usr/bin/paperboat" app check .
 

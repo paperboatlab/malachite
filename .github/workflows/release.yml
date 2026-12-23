@@ -79,17 +79,17 @@ jobs:
         with: { repository: paperboatlab/paperboat, ref: 6c9bad52c0cc560ec21f986190fe027b49caaf55, path: .paperboat, persist-credentials: false }
       - uses: actions/download-artifact@v4
         with: { pattern: "release-app*", merge-multiple: true, path: archives }
-      - name: paperboat-cli 0.13.0, the first that reads Malachite's app.toml
+      - name: paperboat-cli 0.13.1, the first that reads Malachite's app.toml
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release download v0.13.0 -R paperboatlab/paperboat -p 'paperboat-cli_*_amd64.deb' -D "$RUNNER_TEMP/pb"
+          gh release download v0.13.1 -R paperboatlab/paperboat -p 'paperboat-cli_*_amd64.deb' -D "$RUNNER_TEMP/pb"
           dpkg-deb -x "$RUNNER_TEMP"/pb/paperboat-cli_*_amd64.deb "$RUNNER_TEMP/pb/root"
       - run: |
           case $GITHUB_REF_TYPE/$GITHUB_REF_NAME in tag/*-*) exit 0 ;; esac
           v=$(node -p 'require("./package.json").version')
           python3 .paperboat/scripts/index_entry.py index-entry \
             "linux-x86_64=archives/malachite-$v-app.tar.gz" "darwin-arm64=archives/malachite-$v-darwin-arm64-app.tar.gz" \
-            --repo "https://github.com/$GITHUB_REPOSITORY" --license GPL-3.0-only --requires ">=0.13.0" \
+            --repo "https://github.com/$GITHUB_REPOSITORY" --license GPL-3.0-only --requires ">=0.13.1" \
             --paperboat "$RUNNER_TEMP/pb/root/usr/bin/paperboat"
           tar -czf "index-entry-malachite-$v.tar.gz" -C index-entry packages
       - uses: actions/upload-artifact@v4

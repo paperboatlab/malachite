@@ -1,4 +1,4 @@
-# What Paperboat knows of this app (paperboat docs/technical/config.md, "app.toml"). Needs Paperboat 0.13.0: an older
+# What Paperboat knows of this app (paperboat docs/technical/config.md, "app.toml"). Needs Paperboat 0.13.1: an older
 # one refuses it for the `hub` commands of commands.toml, so the archive `paperboat app update` takes has none; the
 # package index names the archive that has it (release.yml).
 name = "malachite"
