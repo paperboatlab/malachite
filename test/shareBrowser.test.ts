@@ -867,6 +867,29 @@ for (const [name, { from, move, to }] of Object.entries(moves))
     }
   });
 
+test("typing over selected words leaves what another person typed right beside them", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await httpShare();
+  try {
+    const a = await t.person("Ada"),
+      b = await t.person("Bo");
+    await at(a, "alpha line");
+    for (let i = 0; i < 4; i++) await a.keyboard.press("Shift+ArrowLeft");
+    await at(b, "alpha line");
+    await type(b, " and more");
+    await shows(a, "alpha line and more");
+    assert.equal(await a.evaluate(() => getSelection()!.toString()), "line");
+    await type(a, "row");
+    await waitForFile(t.file, NOTE.replace("alpha line", "alpha row and more"));
+    await shows(b, "alpha row and more");
+    assert.deepEqual([t.errors, t.refused], [[], []]);
+  } finally {
+    await t.close();
+  }
+});
+
 test("Ctrl Z and Ctrl Shift Z never take another person's words, whatever came in between, in a file shown again too", {
   skip: here,
   timeout: 120_000,
