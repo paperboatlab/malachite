@@ -1183,16 +1183,17 @@ test("typing while an older version is being kept reaches the peer and disk", {
     await at(a, "alpha line");
     await a.keyboard.insertText(" old");
     await sending;
-    fs.writeFileSync(t.file, NOTE.replace("alpha line", "other line"));
+    // another program takes out the paragraph typed in
+    fs.writeFileSync(t.file, NOTE.replace("alpha line\n\n", ""));
     await keeping;
     await at(a, "beta line");
     await a.keyboard.insertText(" new");
     release();
     for (const p of [a, b]) {
       await shows(p, "beta line new");
-      await shows(p, "other line");
+      await p.locator(".pm-doc").getByText("alpha line").waitFor({ state: "detached" });
     }
-    await waitForFile(t.file, (s) => s.includes("beta line new\n") && s.includes("other line\n"));
+    await waitForFile(t.file, (s) => s.includes("beta line new\n") && !s.includes("alpha line"));
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();
@@ -1217,11 +1218,14 @@ test("the replacement waits for a second keep before showing saved", { skip: her
     await at(a, "alpha line");
     await a.keyboard.insertText(" old");
     await sending;
-    fs.writeFileSync(t.file, "# Elsewhere\n");
+    // another program takes out the paragraph typed in, then everything
+    fs.writeFileSync(t.file, NOTE.replace("alpha line\n\n", ""));
     await keeping;
-    await shows(b, "Elsewhere");
+    await b.locator(".pm-doc").getByText("alpha line").waitFor({ state: "detached" });
     await at(a, "beta line");
     await a.keyboard.insertText(" new");
+    fs.writeFileSync(t.file, "# Elsewhere\n");
+    await shows(b, "Elsewhere");
     const again = a.waitForRequest("**/api/live/keep");
     releaseFirst();
     assert.match((await again).postDataJSON().text, /beta line new/);
@@ -1257,6 +1261,7 @@ for (const restart of [true, false])
           if (String(args[0]) === "/api/live/join" && data().accepted) await reconnected;
           const reply = await request(...args);
           if (String(args[0]) === "/api/live/steps" && reply.ok && !data().accepted) {
+            data().acceptedVersion = String((await reply.clone().json()).version);
             data().accepted = String(JSON.parse(String(args[1]?.body)).epoch);
             await new Promise<void>((done) => window.addEventListener("lose", () => done(), { once: true }));
             throw new TypeError("lost reply");
@@ -1289,7 +1294,7 @@ for (const restart of [true, false])
       let b = restart ? undefined : await t.person("Grace");
       await at(a, "alpha line");
       await a.keyboard.insertText(" arrived");
-      await a.locator('html[data-accepted="2"]').waitFor();
+      await a.locator('html[data-accepted="1"]').waitFor();
       const arrived = changed.replace("alpha line", "alpha line arrived");
       await waitForFile(t.file, arrived);
       await a.context().setOffline(true);
@@ -1313,10 +1318,14 @@ for (const restart of [true, false])
       const peer = arrived.replace("beta line", "beta line peer");
       await waitForFile(t.file, peer);
       await a.context().setOffline(false);
-      await a.locator(`html[data-joined-again="${restart ? 1 : 2}"]`).waitFor();
+      await a.locator('html[data-joined-again="1"]').waitFor();
       await at(b, "replacement paragraph");
       await b.keyboard.insertText(" later");
-      await a.locator(`html[data-saved-version="${restart ? 2 : 3}"]`).waitFor();
+      // the peer's two edits after the accepted one, or a new server's first two
+      await a.waitForFunction((restart) => {
+        const d = document.documentElement.dataset;
+        return Number(d.savedVersion) === (restart ? 2 : Number(d.acceptedVersion) + 2);
+      }, restart);
       assert.equal(await saved.isVisible(), false);
       await a.evaluate(() => window.dispatchEvent(new Event("release")));
       await shows(a, "replacement paragraph later");
@@ -2244,3 +2253,75 @@ test("a hub shared by Paperboat: the icon's window has its name and Sign out, th
     await t.close();
   }
 });
+
+/** The page's live socket is `ms` late each way; how many messages went through it. */
+async function late(page: Page, ms: number) {
+  const through = { n: 0 };
+  await page.routeWebSocket(/\/api\/live\/socket/, (ws) => {
+    const server = ws.connectToServer();
+    const send = (to: typeof ws) => (message: string | Buffer) =>
+      setTimeout(() => {
+        through.n++;
+        to.send(message);
+      }, ms);
+    ws.onMessage(send(server));
+    server.onMessage(send(ws));
+  });
+  await page.reload();
+  await shows(page, "beta line");
+  return through;
+}
+
+for (const ms of [100, 300])
+  for (const where of ["alpha line", "beta line"]) {
+    const line = where === "beta line" ? "the same line" : "another line";
+    test(`a program writes ${line} of the file while somebody types, ${ms} ms each way: no letter is lost`, {
+      skip: here,
+      timeout: 120_000,
+    }, async () => {
+      const t = await setup();
+      let program: NodeJS.Timeout | undefined;
+      try {
+        const a = await t.person("Ada"),
+          through = await late(a, ms);
+        await at(a, "beta line");
+        // 250 letters and spaces, no two words alike
+        const typed = Array.from({ length: 50 }, (_, i) => ` k${String(i).padStart(3, "0")}`).join("");
+        let n = 0;
+        // another program on this computer, saving in place or putting a new file in the note's place
+        program = setInterval(() => {
+          const text = fs.readFileSync(t.file, "utf8").replace(new RegExp(`^${where}.*$`, "m"), (l) => `${l} ⟨${++n}⟩`);
+          if (n % 2) fs.writeFileSync(t.file, text);
+          else {
+            fs.writeFileSync(`${t.file}.new`, text);
+            fs.renameSync(`${t.file}.new`, t.file);
+          }
+        }, 530);
+        for (let i = 0; i < 10; i++) {
+          await type(a, typed.slice(i * 25, (i + 1) * 25));
+          if (i % 2) await a.waitForTimeout(900); // the note is written meanwhile
+        }
+        clearInterval(program);
+        const beta = (s: string) => /^beta line.*$/m.exec(s)?.[0] ?? "";
+        const plain = (s: string) => s.replace(/ ⟨\d+⟩/g, "");
+        const marks = (s: string) => [...s.matchAll(/⟨(\d+)⟩/g)].map((m) => Number(m[1])).sort((x, y) => x - y);
+        const all = Array.from({ length: n }, (_, i) => i + 1);
+        await waitForFile(t.file, (s) => plain(beta(s)) === `beta line${typed}` && marks(s).length === n, 30_000);
+        await a.waitForTimeout(2000); // nothing comes after that would change it
+        const file = fs.readFileSync(t.file, "utf8");
+        assert.equal(plain(beta(file)), `beta line${typed}`);
+        assert.deepEqual(marks(file), all);
+        // the window has what the file has
+        await a.waitForFunction(
+          (want) => [...document.querySelectorAll(".pm-doc p")].some((p) => p.textContent === want),
+          beta(file),
+        );
+        assert.ok(n >= 8 && through.n > 10, `${n} writes, ${through.n} messages`);
+        assert.equal(await a.locator(".toast.failed").count(), 0);
+        assert.deepEqual(t.errors, []);
+      } finally {
+        clearInterval(program);
+        await t.close();
+      }
+    });
+  }

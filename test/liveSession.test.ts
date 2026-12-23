@@ -427,7 +427,7 @@ test("what was missed while the connection was gone comes in, and what was typed
 
 for (const route of ["save", "leave"] as const)
   for (const reset of ["before", "during"] as const)
-    test(`${route} cannot confirm an ACK from a file replaced ${reset} the writer`, async (t) => {
+    test(`a ${route} right after another program wrote the note, ${reset} it was seen, keeps both`, async (t) => {
       const world = new World({ writeMs: 60_000 }),
         a = world.open("Ada", "win-ada-0001");
       t.after(() => world.stop());
@@ -435,11 +435,12 @@ for (const route of ["save", "leave"] as const)
       a.type(" draft", "alpha");
       await world.tick();
       const draft = a.text,
-        replacement = NOTE.replace("beta", "replacement");
+        replacement = NOTE.replace("beta", "replacement"),
+        both = replacement.replace("alpha", "alpha draft");
       assert.deepEqual([a.live.epoch, a.live.version, a.live.written], [1, 1, 0]);
       const stale: string[] = [];
       a.session.subscribe((s) => {
-        if (s.head === "saved" && a.live.epoch === 1) stale.push(a.text);
+        if (s.head === "saved" && world.file !== both) stale.push(world.file);
       });
       if (reset === "before") world.outside(replacement);
       else fs.writeFileSync(path.join(world.root, "a.md"), replacement);
@@ -450,58 +451,38 @@ for (const route of ["save", "leave"] as const)
       await world.tick();
       assert.deepEqual(stale, []);
       assert.deepEqual(world.replaced, [draft]);
-      assert.equal(world.file, replacement);
-      assert.equal(a.text, replacement);
+      assert.equal(a.text, both);
       assert.ok(a.asks.slice(a.asks.indexOf(route) + 1).includes("join"));
-      assert.equal(world.written.length, 0);
       const fresh = world.open("Cy", "win-cy-00003");
       await world.tick();
-      assert.equal(fresh.text, replacement);
-      assert.equal(fresh.head, "saved");
+      assert.equal(fresh.text, both);
+      assert.equal((await fresh.session.save()).saved, true);
+      assert.equal(world.file, both);
     });
 
-for (const mode of ["leave", "failed leave", "higher old version"] as const)
-  test(`a missed reset and an unwritten peer edit require a leave flush (${mode})`, async (t) => {
-    const fail = mode === "failed leave";
+for (const fail of [false, true])
+  test(`a window that missed the file's change and types, with a peer's words unwritten, leaves with them written${fail ? ", once the disk lets it" : ""}`, async (t) => {
     const world = new World({ writeMs: 60_000, retryMs: 60_000 }),
       a = world.open("Ada", "win-ada-0001"),
       b = world.open("Bo", "win-bo-0002");
     t.after(() => world.stop());
     await world.tick();
-    if (mode === "higher old version") {
-      a.type(" first", "gamma");
-      await world.tick();
-      a.type(" second", "gamma");
-      await world.tick();
-      assert.equal((await a.session.save()).saved, true);
-      await world.tick();
-    }
-    const previous = a.text,
-      writes = world.written.length;
-    const file = NOTE.replace("gamma", "changed");
+    const file = NOTE.replace("gamma", "changed"),
+      all = file.replace("alpha", "alpha local").replace("beta", "beta peer");
     world.outside(file);
     a.stream.events.length = 0;
-    await world.tick();
-    b.type(" peer", "beta");
     a.online = false;
     await world.tick();
-    a.online = true;
-    assert.deepEqual(
-      [a.live.epoch, a.live.version, b.live.epoch, b.live.version],
-      [1, mode === "higher old version" ? 2 : 0, 2, 1],
-    );
-    a.type(" local", "alpha");
-    const heads: Head[] = [];
-    a.session.subscribe((s) => heads.push(s.head));
+    b.type(" peer", "beta");
     await world.tick();
-    assert.deepEqual(
-      world.rescued.map((r) => r.text),
-      [previous.replace("alpha", "alpha local")],
-    );
+    a.online = true;
+    assert.ok(a.live.version === 0 && b.live.version > 0);
+    a.type(" local", "alpha");
+    await world.tick();
+    assert.equal(a.text, all);
+    assert.equal(b.text, all);
+    assert.deepEqual(world.rescued, []);
     assert.equal(world.file, file);
-    assert.deepEqual([a.live.epoch, a.live.version, a.live.written, a.head], [2, 1, 0, "saving"]);
-    assert.ok(!heads.includes("saved"));
-    assert.equal(a.text, b.text);
     world.failWrite = fail;
     await a.session.part();
     await world.tick();
@@ -512,8 +493,8 @@ for (const mode of ["leave", "failed leave", "higher old version"] as const)
       assert.equal((await a.session.save()).saved, true);
       await world.tick();
     }
-    assert.equal(world.file, file.replace("beta", "beta peer"));
-    assert.equal(world.written.length, writes + 1);
+    assert.equal(world.file, all);
+    assert.equal(world.written.length, 1);
     const fresh = world.open("Cy", "win-cy-00003");
     await world.tick();
     assert.equal(fresh.text, world.file);
@@ -1400,7 +1381,7 @@ test("an undo waiting to be sent leaves a peer's insertion inside the confirmed 
   assert.equal(a.text, b.text);
 });
 
-test("typing during keep survives the replacement of the note", async (t) => {
+test("typing during keep survives the file losing the paragraph typed in", async (t) => {
   const world = new World({ writeMs: 60_000 }),
     a = world.open("Ada", "win-ada-0001"),
     delay = gate();
@@ -1408,7 +1389,7 @@ test("typing during keep survives the replacement of the note", async (t) => {
   await world.tick();
   a.delay = { route: "keep", until: delay.promise };
   a.type(" old", "alpha");
-  const replacement = NOTE.replace("alpha", "other");
+  const replacement = NOTE.replace("alpha\n\n", "");
   world.outside(replacement);
   await world.tick();
   assert.equal(world.rescued[0].text, NOTE.replace("alpha", "alpha old"));
@@ -1426,7 +1407,7 @@ test("typing during keep survives the replacement of the note", async (t) => {
   await a.session.save();
 });
 
-test("typing during keep in a paragraph the replacement removes gets a version of its own", async (t) => {
+test("typing during keep in a paragraph the file then loses too gets a version of its own", async (t) => {
   const world = new World({ writeMs: 60_000 }),
     a = world.open("Ada", "win-ada-0001"),
     delay = gate();
@@ -1434,13 +1415,15 @@ test("typing during keep in a paragraph the replacement removes gets a version o
   await world.tick();
   a.delay = { route: "keep", until: delay.promise };
   a.type(" old", "alpha");
-  world.outside("# Elsewhere\n");
+  world.outside(NOTE.replace("alpha\n\n", ""));
   await world.tick();
   a.type(" new", "beta");
+  world.outside("gamma\n");
+  await world.tick();
   delay.resolve();
   await world.tick();
   assert.equal(world.rescued.length, 2);
-  assert.equal(world.rescued[1].text, "alpha old\n\nbeta new\n\ngamma\n");
+  assert.match(world.rescued[1].text, /beta new/);
   assert.equal(a.text, world.file);
 });
 
@@ -1453,15 +1436,17 @@ test("the second keep blocks saved and leave until the missing paragraph is safe
   await world.tick();
   a.delay = { route: "keep", until: first.promise };
   a.type(" old", "alpha");
-  world.outside("# Elsewhere\n");
+  world.outside(NOTE.replace("alpha\n\n", ""));
   await world.tick();
   a.type(" new", "beta");
+  world.outside("gamma\n");
+  await world.tick();
   const heads: Head[] = [];
   a.session.subscribe((s) => heads.push(s.head));
   a.delay = { route: "keep", until: second.promise };
   first.resolve();
   await world.tick();
-  assert.equal(world.rescued[1].text, "alpha old\n\nbeta new\n\ngamma\n");
+  assert.match(world.rescued[1].text, /beta new/);
   assert.equal(a.text, world.file);
   assert.ok(!heads.includes("saved"));
   assert.equal(a.session.pending, true);
@@ -1475,6 +1460,24 @@ test("the second keep blocks saved and leave until the missing paragraph is safe
   assert.equal(a.asks.at(-1), "leave");
 });
 
+test("a window too far behind the file's changes sends its words again on the new text, and sets none aside", async (t) => {
+  const world = new World({ writeMs: 60_000, logMax: 1 }),
+    a = world.open("Ada", "win-ada-0001");
+  t.after(() => world.stop());
+  await world.tick();
+  a.type(" typed", "alpha");
+  const file = NOTE.replace("beta", "beta one").replace("gamma", "gamma two");
+  world.outside(file);
+  a.stream.events.length = 0; // it never heard of them: its steps are answered "resync"
+  await world.tick();
+  const all = file.replace("alpha", "alpha typed");
+  assert.equal(a.text, all);
+  assert.equal(a.session.pending, false);
+  assert.deepEqual(world.rescued, []);
+  assert.equal((await a.session.save()).saved, true);
+  assert.equal(world.file, all);
+});
+
 test("a delayed restart join buffers the new server's steps and save even from a higher old epoch", async (t) => {
   const world = new World({ writeMs: 60_000 }),
     a = world.open("Ada", "win-ada-0001"),
@@ -1483,7 +1486,7 @@ test("a delayed restart join buffers the new server's steps and save even from a
   await world.tick();
   world.outside(NOTE.replace("alpha", "changed"));
   await world.tick();
-  assert.equal(a.live.epoch, 2);
+  assert.ok(a.live.version > 0);
   a.offline();
   world.stop();
   world.live = world.make({ writeMs: 60_000 });
