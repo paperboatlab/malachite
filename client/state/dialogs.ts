@@ -8,7 +8,7 @@ import type { HubPackages } from "../api.ts";
 import type { Brought } from "../hubAsk.ts";
 
 /** The workflow's dialogs: Connect, Open (the hub's picker), Save as, a typed path for a folder or a file, Copy to. */
-export type OpenAsk = "" | "connect" | "open" | "save" | "folder" | "file" | "copy";
+export type OpenAsk = "" | "open" | "save" | "folder" | "file" | "copy";
 
 /** The offer to install the package of an example you don't have: which, and what the package adds. */
 export type PackageOffer = {

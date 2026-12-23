@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-help-ids/1",
   "app": "malachite",
-  "version": "0.14.1",
+  "version": "0.15.0",
   "ids": [
     {
       "id": "malachite.page.start",
@@ -86,11 +86,6 @@
       "id": "malachite.dialog.about",
       "kind": "dialog",
       "title": "About Malachite"
-    },
-    {
-      "id": "malachite.dialog.connect-hub",
-      "kind": "dialog",
-      "title": "Connect to a hub"
     },
     {
       "id": "malachite.dialog.new-hub",

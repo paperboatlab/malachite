@@ -2,6 +2,7 @@
 // on <html>. What others can't do there isn't shown, or says why; the server refuses it all the same. In Malachite's own
 // window `guest` is null.
 import type { Command } from "@paperboatlab/ui";
+import type { HubData } from "@paperboatlab/ui/hub";
 import type { SettingsIO } from "@paperboatlab/ui/workspace";
 
 export const appBase = typeof document === "undefined" ? "" : (document.documentElement.dataset.base ?? "");
@@ -62,7 +63,7 @@ export const unasked = (method: string, url: string): unknown =>
 
 /** The commands others haven't: other hubs and folders, and the computer's apps, packages and runtimes. */
 const OFF =
-  /^(file\.(open|openFolder|recent|connect|saveAs|closeWorkspace)|note\.(fromTemplate|makePackage|runtimes)|reader\.export|hub\.switch|example:.*)$/;
+  /^(file\.(open|openFolder|recent|saveAs|closeWorkspace)|note\.(fromTemplate|makePackage|runtimes)|reader\.export|hub\.switch|example:.*)$/;
 const CELL_COMMANDS = /^note\.(runall|restart\..*)$/;
 
 /** Signs out of a hub shared by Paperboat, which holds the sign-in for every app; undefined where there is no sign-out:
@@ -74,6 +75,15 @@ export const signOut = appBase
       form.action = appBase.slice(0, -"malachite".length) + "auth/sign-out";
       document.body.append(form);
       form.submit();
+    }
+  : undefined;
+
+/** What a shared hub holds, for the page's own hub window: the route of the Paperboat that shares it. */
+export const hubData = appBase
+  ? async (): Promise<HubData> => {
+      const r = await fetch(appBase.slice(0, -"malachite".length) + "api/launcher/overview");
+      if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+      return r.json();
     }
   : undefined;
 
