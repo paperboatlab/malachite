@@ -10,7 +10,7 @@ Versions are made with Git, kept outside the hub so the folder stays plain. They
 
 ## What it means in practice
 
-- A version is made when the files have been still for two minutes, when you switch notes or save, and around a restore. Changes made while Malachite was closed become one version when it opens.
+- A version is made when the files have been still for two minutes, when you switch notes or save, around a restore, and when Malachite closes the hub. Changes made while Malachite was closed become one version when it opens.
 - Versions are all kept. The hub's **Keep versions** setting limits how long the trash keeps files.
 - Left out: dot files (except the hub, reader, icon and view settings), `*.tmp` files and what `ignore` names, such as `out/`.
 - A version made on another computer shows in the same list once its history file is in the hub. A Git repository inside the hub does not change how versions are recorded.

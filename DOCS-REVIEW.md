@@ -128,7 +128,6 @@ Reference and the rest
 - Containers on a Mac (Podman, Docker, Colima tested; Docker Desktop not) come from paperboat#580.
 - `technical/docs-and-ci` shows `hub-site@v1.0.0`: the tag does not exist until the release.
 - The spec asks `with-other-apps` for "Cell integration when files are linked". I read it as: a cell reads the other apps' files by path. Is something else meant?
-- `pb:paperboat/reference/commands` is linked for `paperboat example`; check that page covers it.
 - There is no query language; "queries" is covered as view filters and search (`reference/views`).
 - Are the tutorials enough? Both use only a hub you make yourself, no example package.
 
@@ -147,7 +146,7 @@ Reference and the rest
 | `malachite-run-cells-output` | `guides/run/run-cells` | a note with a Julia cell that drew a plot and a Python cell with an error. |
 | `malachite-explore-links-graph` | `guides/see-results/explore-links` | the Graph page. |
 | `malachite-search-a-hub-palette` | `guides/see-results/search-a-hub` | the search palette with note, tag and command results. |
-| `malachite-show-results-embeds` | `guides/see-results/show-results-in-a-note` | one note with a CSV plot, a run card and a flow drawing. |
+| `malachite-show-results-in-a-note-embeds` | `guides/see-results/show-results-in-a-note` | one note with a CSV plot, a run card and a flow drawing. |
 | `malachite-use-views-board` | `guides/see-results/use-views` | the Views page as a board. |
 | `malachite-read-a-hub-window` | `guides/share/read-a-hub` | Malachite reader on a chapter's page. |
 | `malachite-work-in-a-shared-hub-people` | `guides/share/work-in-a-shared-hub` | a note two people edit, with the people menu open. |
@@ -173,11 +172,22 @@ Reader
 - #454: `reader.toml`'s icon may 404 when the hub is a folder inside a repository, as this one is.
 
 Links into other guides
-- Checked against each repo's `origin/docs/1.0.0` as it was while the others were still writing. Missing: `pb:simplicial/with-other-apps`.
-- Heading ids of other guides are not used.
+- Checked with all five guides' `docs/1.0.0` exported together and `--guides` given: every `pb:` link written in a page, with its heading, resolves. The shared line that a `reference` block draws still links old Paperboat pages (below).
 
 Not on main, so not documented
 - PR #617: Tank Lab moves into Malachite's `examples/` (draft).
 - PR #615: `app.toml` and the release archive for the package index (draft).
 - PR #627: Malachite 0.15.2, two fixes for notes several people edit at once. No docs change needed.
 - Milestone 1.0.0 issues with nothing on main to document: #330 (`.pbr` embed), #326 (F1 in a docs panel), #171, #172, #173 (cloud sync, iOS, cloud-hub live editing).
+
+## Cross-check of the five guides
+
+Changed:
+
+- `concepts/history-and-sealing`: a version is also made when Malachite closes the hub (`server/main.ts`, `close`).
+
+**App bug (Malachite's reader, `shared/reader/reference.ts`), affects the four app guides:** the line a `reference` block writes about shared entries links `user/shortcuts`, `user/commands`, `user/settings` and `user/messages-launcher` in the Paperboat guide. At 1.0.0 those pages are `reference/...`, so 16 links (four in each app guide) lead nowhere on the site. The export's `--check` does not report them. No docs change can fix it without stand-in pages at the old addresses.
+
+To check by hand:
+
+- [ ] `concepts/history-and-sealing`: close a hub right after an edit and see the version.
