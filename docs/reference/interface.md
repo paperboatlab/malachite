@@ -1,0 +1,227 @@
+---
+help: ["malachite.page.start#start-page", "malachite.panel.rail#rail", "malachite.panel.example-banner#example-banner", "malachite.panel.hub-needs#packages-notice", "malachite.page.notes#notes-page", "malachite.panel.files#files-panel", "malachite.panel.trash#trash-panel", "malachite.panel.note#note", "malachite.panel.links#links-panel", "malachite.page.views#views-page", "malachite.page.graph#graph-page", "malachite.page.log#activity-log-page", "malachite.page.reader#malachite-reader-window", "malachite.dialog.search#search", "malachite.dialog.settings#settings", "malachite.dialog.about#about-malachite", "malachite.dialog.new-hub#new-hub", "malachite.dialog.not-a-hub#not-a-hub", "malachite.dialog.server-gone#malachite-stopped", "malachite.dialog.typed-path#type-a-path", "malachite.dialog.open-from-hub#open-from-the-hub", "malachite.dialog.save-to-hub#save-as-in-the-hub", "malachite.dialog.unsaved#save-changes", "malachite.dialog.changed-on-disk#a-file-changed-on-disk", "malachite.dialog.new-file#new-file", "malachite.dialog.new-folder#new-folder", "malachite.dialog.template-picker#new-note-from-a-template", "malachite.dialog.template-name#name-the-note-from-a-template", "malachite.dialog.rename#rename", "malachite.dialog.move-folder#move-a-large-folder", "malachite.dialog.toc-line#change-the-line-too", "malachite.dialog.rename-from-toc#rename-the-note-too", "malachite.dialog.seal#seal-a-note", "malachite.dialog.property-value#a-property-s-value", "malachite.dialog.restore-version#restore-a-version", "malachite.dialog.empty-trash#empty-the-trash", "malachite.dialog.view-name#name-a-view", "malachite.dialog.rename-hub#rename-the-hub", "malachite.dialog.remove-hub#remove-a-hub-from-your-list", "malachite.dialog.hub-question#a-hub-s-packages-question", "malachite.dialog.make-package#make-a-package", "malachite.dialog.choose-folder#choose-a-folder", "malachite.dialog.example-offer#open-an-example-of-a-package-you-don-t-have", "malachite.dialog.app-switcher#switch-app"]
+---
+
+# Interface
+
+Every part of the window, its pages and dialogs. {kbd}`F1` on a panel or dialog opens its section here.
+
+The bar at the top holds the menus **File**, **Edit**, **View**, **Note** and **Help**, the hub you work in (its icon opens the hubs; its name shows Files), **New note**, the people in a shared hub, the runtimes, notifications and the panels key. When the bar is narrow, the menus become one **Menu** key ({kbd}`F10`).
+
+## Start page
+
+The page while no hub is open. **Open a hub…**, **New hub…**, **Open folder…**, **Open file…**, and the hubs and notes opened last. See [[guides/organise/manage-hubs|Make, open and move hubs]].
+
+## Rail
+
+The strip at the window's left edge.
+
+| Item | Keys | Opens |
+| --- | --- | --- |
+| **Notes** | {kbd}`Alt 1` | Files, the note and Links |
+| **Views** | {kbd}`Alt 2` | Notes by property |
+| **Graph** | {kbd}`Alt 3` | The graph of the hub |
+| **Log** | {kbd}`Alt 4` | The activity log |
+| **Search** | {kbd}`Ctrl K` | The search palette |
+| **Settings** | {kbd}`Ctrl ,` | Settings |
+| **Help** | | About Malachite |
+
+In a window narrower than 860 px the rail moves to the bottom.
+
+## Example banner
+
+A line at the top of an example hub. It says the hub is an example and offers **copy it** to make a hub of your own that you can change. An example takes no typing, saves nothing and keeps no versions.
+
+## Packages notice
+
+A line at the top of a hub that asks for packages that are not met. One row per package, with **Install**, and **Install all**. **×** hides it until the hub opens again. See [[guides/organise/manage-hub-packages|Manage a hub's packages]].
+
+## Notes page
+
+The main page: the Files panel, the tabs with the note in the middle, and the Links panel. {kbd}`Ctrl B` and {kbd}`Ctrl Alt B` hide or show the side panels. {kbd}`Ctrl Shift F` is focus mode: both fold, and the same key opens them as they were. In a narrow window they fold to slim bars and lie over the note when opened.
+
+**Tabs.** A file you only look at opens in a preview tab, in italics; the next one takes its place. It becomes a kept tab when you type in it, run it, double-click it, pin it or choose **Keep open**. Up to 12 tabs are kept. A tab's menu has **Close**, **Close others**, **Close to the right**, **Close saved**, **Close all**, **Pin** and **Reveal in Files**, then the file's menu.
+
+## Files panel
+
+The hub's files as a tree. The head has **New note**, **New folder**, the trash and a ⋯ menu.
+
+| Menu item | Meaning |
+| --- | --- |
+| **All files** | Show settings, environment and generated files too. Off: your own files only |
+| **Contents order**, **By name** | The order of the tree |
+| **Collapse all** | Close every folder |
+
+| File's menu | Keys |
+| --- | --- |
+| **Open**, **Open to the side** | {kbd}`Enter`, {kbd}`Ctrl Enter` |
+| **New file here…**, **New folder here** | |
+| **Seal…**, **Open in browser**, **Make a package from these…** | |
+| **Rename…** | {kbd}`F2` |
+| **Set icon…**, **Reset icon** (folders) | |
+| **Rewrite links to this note** or **file** | |
+| **Copy link**, **Copy path**, **Reveal in file manager** | |
+| **Show in graph**, **Backlinks** | |
+| **Move to trash** | {kbd}`Del` |
+
+A file of another app has **Open in** that app. See [[guides/organise/manage-files|Manage files]].
+
+## Trash panel
+
+The hub's trash, newest first, with where each file was, when and who. **Restore**, **Delete forever**, **Empty trash**. See [[guides/organise/use-the-trash|Use the trash]].
+
+## Note
+
+The note, in Blocks or as Markdown source. The head has the path and the seal key. Properties sit above the text. The foot has Back and Forward, the file's information (words and cells, or lines of code), **Back to the note** in source, and the text size.
+
+A file that is not a note shows as what it is: a picture, video, sound, CSV plot, or its text, with **Open in** its app.
+
+## Links panel
+
+About the open note: **Local graph**, **Backlinks**, **Links**, **History** and **Versions**. {kbd}`Ctrl Alt B`. See [[guides/see-results/explore-links|Explore links]].
+
+## Views page
+
+The hub's notes by their properties, as **Board**, **List** or **Timeline**, with **group by**, filter chips, **Save view** and the Views menu. See [[reference/views|Views]].
+
+## Graph page
+
+Every note and every linked file, with the links between them. **Whole hub** drops the current view's filters. The head counts notes and links.
+
+## Activity log page
+
+What was done in the hub, newest first, with time, file and who. It is only added to.
+
+## Malachite reader window
+
+The reader's window: the bar with **Search** and the contents key; the contents at the left; the page; **On this page** at the right; **Previous** and **Next** at the foot. {kbd}`Ctrl K` searches, {kbd}`Ctrl B` shows the contents. See [[guides/share/read-a-hub|Read a hub as a book]].
+
+## Search
+
+{kbd}`Ctrl K`. Finds notes, files, diagram labels and tags, and runs commands. Scopes: **All**, **Notes**, **Files**, **Commands**. See [[guides/see-results/search-a-hub|Search a hub]].
+
+## Settings
+
+One window with the pages **General**, **Malachite**, **Editor**, **Hub** and **Shortcuts**. {kbd}`Ctrl ,`. Every setting is in [[reference/settings|Settings]].
+
+## About Malachite
+
+{menu}`Help > About Malachite`, or **Help** on the rail. Shows the version, the hub format, the Paperboat it runs on and the credits.
+
+## New hub
+
+Asks a name and makes the hub in the folder of {menu}`Settings > Malachite > New hubs`.
+
+## Not a hub
+
+Shown when you open a plain folder. Make it a hub, leaving its files where they are, or open one of your hubs.
+
+## Malachite stopped
+
+Shown when the window can't reach Malachite. First it says *Malachite isn't answering*, lists what is not saved, with **Copy** for each file, and goes on by itself when Malachite answers; after a minute it says *Malachite stopped*. **Try now** looks again. When another server answers, or another hub is open, it offers **Reload**.
+
+## Type a path
+
+In a browser, **Open folder…** and **Open file…** ask for a path. In a Paperboat window they open the system's dialog.
+
+## Open from the hub
+
+**Open file…** ({kbd}`Ctrl O`) lists the hub's notes to choose from.
+
+## Save as, in the hub
+
+**Save as…** ({kbd}`Ctrl Shift S`) asks a name and a folder of the hub.
+
+## Save changes?
+
+Closing a file, or switching or closing a hub, while text is not saved asks **Save**, **Don't save** or **Cancel**.
+
+## A file changed on disk
+
+Another app changed lines you typed in. **Load from disk** takes the file's text, **Keep mine** yours, **Not now** ({kbd}`Esc`) leaves it for later.
+
+## New file
+
+Asks a name and a type: a note, or a file another app opens.
+
+## New folder
+
+Asks a folder's name.
+
+## New note from a template
+
+Installed templates, by package, with **Find a template** and a preview. **Next…** asks the name. See [[guides/write/create-a-note|Create a note]].
+
+## Name the note from a template
+
+Asks the title and shows the file name it becomes. **Make the note** creates it.
+
+## Rename
+
+Asks the new name and says how many links it will rewrite.
+
+## Move a large folder
+
+A drag of a folder with more than 100 files asks before moving.
+
+## Change the line too
+
+Renaming a note that a `toctree` lists asks whether to change its line too.
+
+## Rename the note too
+
+Editing a `toctree` line to a name no note has asks whether to rename the note.
+
+## Seal a note
+
+Asks before freezing a note. See [[guides/organise/seal-a-note|Seal a note]].
+
+## A property's value
+
+Asks the value of a property when none is picked from the list.
+
+## Restore a version
+
+Shows the difference in **Unified** or **Split** view, then **Restore this version**. See [[guides/organise/restore-a-version|Restore a version]].
+
+## Empty the trash
+
+Asks before deleting everything in the trash. It can't be undone.
+
+## Name a view
+
+Asks the name of a view to save or make.
+
+## Rename the hub
+
+Changes the name every app shows. The folder keeps its name.
+
+## Remove a hub from your list
+
+The folder stays on disk. Packages only this hub brought can be removed too.
+
+## A hub's packages question
+
+A hub you don't trust asks before installing its own packages: who made it, what each adds, and **Trust this hub**. **Open without them** or **Install and open**.
+
+## Make a package
+
+Pick files, name the package, see what it becomes and choose where. See [[guides/organise/make-a-package|Make a package]].
+
+## Choose a folder
+
+Asks for a folder, for a package or a site export. A Paperboat window opens the system's dialog; a browser takes a typed path.
+
+## Open an example of a package you don't have
+
+Says what the package adds. **Install and open** installs it for you, then opens the example.
+
+## Switch app
+
+{kbd}`Alt A`. The Paperboat apps running on this hub and its recent files. {kbd}`Alt Left` goes back to the app you came from.
+
+## See also
+
+- [[reference/shortcuts|Shortcuts]]
+- [[reference/commands|Commands]]
+- [Interface in the Paperboat guide](pb:paperboat/reference/interface)
