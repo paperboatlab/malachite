@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { HubError, exampleAbove, exampleAt, paperboatHome, peek } from "./hub.ts";
-import { isTrusted } from "./trust.ts";
+import { isTrusted, withHubLists } from "./trust.ts";
 import { diskFull } from "./disk.ts";
 import { say } from "../shared/messages.ts";
 
@@ -60,9 +60,8 @@ export const defaultFolder = (name: string) => {
   return path.join(os.homedir(), "Documents", "paperboat", name);
 };
 
-/** The hubs this machine knows. An example opened where it is is none of them (a copy of it is): an entry an
- *  earlier Malachite wrote for one leaves the list here, and the file with it. */
-export function known(): Known[] {
+/** hubs.toml as it is. */
+function read(): Known[] {
   const f = listFile();
   if (!fs.existsSync(f)) return [];
   const out: Known[] = [];
@@ -76,11 +75,17 @@ export function known(): Known[] {
     const m = /^\s*(\w+)\s*=\s*"((?:[^"\\]|\\.)*)"\s*$/.exec(line);
     if (cur && m) (cur as Record<string, string>)[m[1]] = JSON.parse(`"${m[2]}"`);
   }
-  const all = out.filter((k) => k.id && k.path),
+  return out.filter((k) => k.id && k.path);
+}
+
+/** The hubs this machine knows. An example opened where it is is none of them (a copy of it is): an entry an
+ *  earlier Malachite wrote for one leaves the list here, and the file with it. */
+export function known(): Known[] {
+  const all = read(),
     list = all.filter((k) => !exampleAt(k.path));
   if (list.length < all.length)
     try {
-      save(list);
+      withHubLists(() => save(read().filter((k) => !exampleAt(k.path))));
     } catch (e) {
       if (!diskFull(e)) throw e; // no room: the file keeps them until a later read
     }
@@ -104,12 +109,14 @@ function save(list: Known[]) {
 /** Adds a hub, or notes where it is now (opened from another folder after a move); an example where it is never. */
 export function remember(id: string, root: string, place: Place = "local") {
   if (exampleAt(root)) return;
-  const list = known().filter((k) => k.id !== id && path.resolve(k.path) !== path.resolve(root));
-  save([...list, { id, path: root, place }].sort((a, b) => a.path.localeCompare(b.path)));
+  withHubLists(() => {
+    const list = known().filter((k) => k.id !== id && path.resolve(k.path) !== path.resolve(root));
+    save([...list, { id, path: root, place }].sort((a, b) => a.path.localeCompare(b.path)));
+  });
 }
 
 export function forget(id: string) {
-  save(known().filter((k) => k.id !== id));
+  withHubLists(() => save(known().filter((k) => k.id !== id)));
 }
 
 /** Why a hub.toml that is there can't be read, in words that name no path (the list is shown to people). */
