@@ -1,6 +1,25 @@
 # Run a script from a note
 
-Use this to run a `.jl` or `.py` file of the hub and keep its result in a note.
+A script that lives in a file of its own can stay there. Put it in a note as a card, press **Run**, and its output appears in the note. The card shows the file itself, so the note and the script can't come apart.
+
+## Put a script in a note
+
+1. Type `![[` on an empty line.
+2. Type a part of the script's name, and press {kbd}`Enter` on the file.
+3. Press **Run** on the card.
+
+The example My Hub does this in the note *How fast does my coffee cool?*. The line in the note is short:
+
+```markdown
+![[cooling.jl]]
+```
+
+The script steps a cup of coffee from 90 °C down to room temperature with Euler's method, and prints:
+
+```text
+Drinkable after 11.0 min by Euler (dt = 1.0), 11.2 min exactly.
+Euler is never more than 0.66 °C off in the first hour.
+```
 
 > [!note] Picture: malachite-run-a-script-card
 > **Shows:** the card of a Julia script after a run, its source folded.
@@ -10,33 +29,57 @@ Use this to run a `.jl` or `.py` file of the hub and keep its result in a note.
 > **Alt:** A card with the name of a script, a Run key, the folded source and the printed result.
 > **Caption:** The card shows the script itself, so the note and the file never differ.
 
-1. On an empty line, type `![[` and choose the script.
-2. Press **Run** on the card, or {kbd}`Ctrl Enter`.
+The code is folded; press **Source** to read it. The script runs in its own folder, so it finds the files beside it by their plain names.
 
-The script runs in the hub's session, in the script's own folder. Its output shows under the card.
+## Change the script
 
-| The card says | It means |
+Click the path on the card. A Julia script opens in Julix if you have it, otherwise the file opens in Malachite.
+
+In `cooling.jl`, change the step `dt` from `1.0` to `5.0` and save. The card in the note notices: it says *stale · file changed*, and the old output stays below, dimmed. Press **Rerun**:
+
+```text
+Drinkable after 10.0 min by Euler (dt = 5.0), 11.2 min exactly.
+Euler is never more than 3.6 °C off in the first hour.
+```
+
+With steps five times as long, the error is about five times as large.
+
+## What the card says
+
+| State | What it means |
 | --- | --- |
-| *not run* | No result is kept. |
-| *cached* | The result of the file as it is now, with the time it ran. |
-| *stale · file changed* | The file changed since. The old output stays, dimmed; **Rerun** runs it again. |
-| *failed* | The run failed. The error shows above the last good result. |
+| *not run* | There is no result yet. |
+| *cached* and a time | The output belongs to the file as it is now. |
+| *stale · file changed* | The file changed after this output was made. |
+| *failed* and a time | The last run ended with an error. The error shows above the last good output. |
 
-The card's menu has **Open**, **Copy path**, **Rerun** and **Clear output**.
+The **⋯** menu of the card has **Open**, **Copy path**, **Rerun** and **Clear output**.
 
-## Variations
+## Go on with the result in a cell
 
-- **Every card and cell:** {kbd}`Ctrl Shift Enter` runs them in order.
-- **In Edit source:** {kbd}`Ctrl Enter` on the embed's line runs it.
-- **A failed run** keeps the last good result until a run succeeds or you choose **Clear output**.
-- **The code** is folded on the card. The path on it opens the file.
+A script runs in the same [[concepts/cells-and-sessions|session]] as the cells of its language. After the run, a cell below the card can use what the script defined, here the times `ts` and the temperatures `Ts`:
 
-## If it doesn't work
+```julia
+ts[end], round(Ts[end]; digits = 1)
+```
 
-- **The card says the file is too big:** a script over 1 MB is not run from a note.
-- **The path opens the file as text:** Julix is not installed.
+```text
+(60.0, 23.2)
+```
+
+That keeps the long part in a file, where you can test it, and leaves the short questions in the note.
+
+{kbd}`Ctrl Shift Enter` runs all cards and cells of the note from top to bottom.
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+| --- | --- |
+| *Too big to run in a note* | The script is over 1 MB. Run it in Julix or in a terminal. |
+| The path opens the file as text | Julix isn't installed. You can edit the script as text, or add Julix in the Launcher. |
+| A cell below the card doesn't know a variable | The script hasn't run in this session yet. Press **Run** on the card, then run the cell. |
 
 ## See also
 
-- [[reference/embeds|Embeds]]
-- [[with-other-apps|With other apps]]
+- **Topics:** [[guides/run/run-cells|Run cells]], [[guides/see-results/show-results-in-a-note|Show results in a note]], [Julix](pb:julix/index)
+- **Reference:** [[reference/embeds|Embeds]]

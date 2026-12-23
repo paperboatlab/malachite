@@ -8,7 +8,7 @@ Cells and scripts run in a session, a running Julia or Python that remembers its
 
 > [!note] Picture: malachite-run-note
 > **Shows:** a script's card and a cell in one note, each with its output below it.
-> **State:** a copy of the example Tank Lab; *Step response at 5 cm* open, **Run all runs** done once in {menu}`Note`; scrolled so that the card of `svgplot.py` and the cell `Plot(rows)` with its plot are in view.
+> **State:** a copy of the example Tank Lab; *Step response at 5 cm* open, run once with {menu}`Note > Run all cells` (the first Julia run installs packages for some minutes); scrolled so that the card of `svgplot.py` and the cell `Plot(rows)` with its plot are in view.
 > **Crop:** the note.
 > **Alt:** A note with a Python script shown as a card, a short cell below it, and the plot the cell drew.
 > **Caption:** A script and a cell in one note. The cell uses what the script defined.
@@ -30,10 +30,14 @@ Cells and scripts run in a session, a running Julia or Python that remembers its
 
 ## Commands
 
-| Command | Key | What it does |
-| --- | --- | --- |
-| **Run cell** | {kbd}`Ctrl Enter` | Runs the cell the cursor is in |
-| **Run all runs** | | Runs every cell and card of the note, from top to bottom |
+| Key or command | What it does |
+| --- | --- |
+| {kbd}`Ctrl Enter` | Runs the cell or the card the cursor is in |
+| {kbd}`Ctrl Shift Enter`, **Run all cells** | Runs every cell and card of the note, from top to bottom |
+| **Restart the Julia session**, **Restart the Python session** | Starts the language afresh, without the variables |
+| **Manage runtimes…** | Opens the Launcher where the languages and their packages are |
+
+The commands are in the menu {menu}`Note` and in the search, {kbd}`Ctrl K`.
 
 ## Examples
 

@@ -1,38 +1,116 @@
 # Show results in a note
 
-Use this to put data, scripts, models and flows next to what you wrote about them.
+Put the data, the plot or the flow beside the words about it. An embed draws a file in the note, and it draws the file as it is at that moment: when the file changes, so does the note.
 
-1. On an empty line, type `![[`.
-2. Choose the file.
+## Show a data file
 
-The note draws it read-only, with a key to open it in its app.
+Type `![[` on an empty line, a part of the file's name, and {kbd}`Enter`:
 
-| You embed | You see |
-| --- | --- |
-| A `.csv` file | A plot of its numeric columns, or its first rows |
-| A `.jl` or `.py` file | A [[guides/run/run-a-script\|run card]] |
-| A Modelica `.mo` file | The class it declares and the classes inside |
-| A Simplicial flow or station | A drawing of its blocks and wires |
-| A note, or `note#Heading` | Its text, or that section |
+```markdown
+![[drain.csv]]
+```
+
+![[drain.csv]]
+
+Malachite plots every column of numbers against the first one. In the app you can drag the plot, zoom into it, and measure between two cursors.
 
 > [!note] Picture: malachite-show-results-in-a-note-card
-> **Shows:** a CSV file drawn as a plot in a note, with the menu of its card.
-> **State:** a copy of the example Tank Lab; a note *Level* beside `runs/2026-11-17_14-01/level.csv` with the line `![[level.csv]]`; the ⋯ menu of the card open.
-> **Crop:** the card with the menu.
-> **Alt:** A plot of the level over the time, on a card with the name of its file and a menu.
-> **Caption:** Every embedded file sits on a card. Its menu opens the file where it belongs.
+> **Shows:** a CSV file drawn as a plot in a note, with two cursors that measure.
+> **State:** a hub `tank-study` with `drain.csv` (the file `docs/examples/drain.csv`) and a note *Drain readings* with the line `![[drain.csv]]`; **A/B** pressed below the plot and the two cursors at 20 s and 60 s; the pointer on the card, so that its menu key shows.
+> **Labels:** 1 the file, 2 its menu, 3 the cursors, 4 the keys of the plot.
+> **Crop:** the card.
+> **Alt:** A plot of the level over the time, on a card with the name of its file, with two cursors and the values between them.
+> **Caption:** **A/B** puts two cursors on the plot and shows the difference between them.
 
-## Variations
+| Key below the plot | What it does |
+| --- | --- |
+| **Pan** | Drag to move the plot |
+| **Box zoom** | Drag a rectangle to enlarge it |
+| **A/B** | Two cursors, with the distance between them |
+| **grid** | The grid on or off |
+| **Home view** | Everything in view again |
 
-- **One part of a flow:** `![[flows/mix.psf#Shake]]` draws only that group, subsystem or story.
-- **A light and dark pair:** embed either picture of a `-light` and `-dark` pair.
+A file without columns of numbers shows its first rows as a table.
 
-## If it doesn't work
+## Draw a plot in a cell
 
-- **The card says the app:** that file opens in its app and is not drawn.
-- **A heading is not found:** the card lists the headings the note has.
+A plot from a [[guides/run/run-cells|cell]] can hold several lines, a legend and the names of the axes. JulixPlot, the plotting package that comes with Julix, draws it. This cell sets the measured level beside the one the theory gives:
+
+```julia
+using JulixPlot
+
+rows = [parse.(Float64, split(line, ",")) for line in readlines("drain.csv")[2:end]]
+t, level = first.(rows), last.(rows)
+
+fig = Figure(; size = (640, 320))
+ax = Axis(fig[1, 1]; xlabel = "time [s]", ylabel = "level [cm]")
+scatter!(ax, t, level; label = "measured")
+lines!(ax, t, (sqrt(40) .- 0.0715 .* t) .^ 2; label = "model")
+axislegend(ax)
+fig
+```
+
+> [!note] Picture: malachite-show-results-in-a-note-plot
+> **Shows:** the output of a Julia cell: a plot with points and a line.
+> **State:** the note *Drain readings* with the Julia cell of this page, run once.
+> **Crop:** the output of the cell, from its head with the time to its foot.
+> **Alt:** The measured levels as points on the curve of the model, both falling from 40 cm to 0 in 85 s, with a legend.
+> **Caption:** The last line of the cell is the figure, so the cell shows it.
+
+If you don't have Julix, install the package by itself with `paperboat package install julixplot`. [Draw a figure](pb:julix/guides/see-results/draw-a-figure) in the Julix guide shows what else it can draw.
+
+## Show a figure from Python
+
+A cell doesn't draw the figures of matplotlib, but it can save them. Write the figure to a file and embed the file:
+
+```python
+import csv
+import matplotlib.pyplot as plt
+
+with open("drain.csv") as f:
+    rows = [(float(r["time"]), float(r["level"])) for r in csv.DictReader(f)]
+
+plt.figure(figsize=(6, 3))
+plt.plot(*zip(*rows), marker="o")
+plt.savefig("drain-plot.svg", bbox_inches="tight")
+```
+
+```markdown
+![[drain-plot.svg]]
+```
+
+Each run of the cell writes the file again, and the picture in the note follows. The line below the cell, *Figures from Python aren't shown …*, is about the cell only: the file is there all the same.
+
+## Show a flow, a model or another note
+
+The files of the other Paperboat apps show in a note as well. This is the flow that waters the pots in the example My Hub:
+
+```markdown
+![[watering.psf]]
+```
+
+![[watering.psf]]
+
+| You write | The note shows |
+| --- | --- |
+| `![[watering.psf]]` | A flow of Simplicial with its blocks and wires |
+| `![[watering.psf#Each pot]]` | One group of blocks from it |
+| `![[ToneFilter.mo]]` | What a Modelica file declares, with its diagram if you have Articula |
+| `![[cooling.jl]]` | A script with a key to [[guides/run/run-a-script\|run it]] |
+| `![[pump-check]]` | The text of another note |
+| `![[pump-check#Result]]` | One section of it |
+
+An embed only shows the file. Point at it and press the key at its right to open the file in the app it belongs to. The **⋯** menu beside it can also rename the file, copy the link, put another file in its place with **Edit embed**, or move it to the trash.
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+| --- | --- |
+| The card names an app and draws nothing | Malachite doesn't draw this kind of file. Press the key on the card to open it. |
+| The card says that a heading isn't there | The section was renamed. The card lists the headings the note has. |
+| *an embed reads files up to 1 MB* | Write a shorter file, for example with every tenth row, and embed that one. |
 
 ## See also
 
-- [[reference/embeds|Embeds]]
-- [[with-other-apps|With other apps]]
+- **Topics:** [[guides/run/run-cells|Run cells]], [[guides/write/add-pictures-and-files|Add pictures and files]], [[with-other-apps|Work with other apps]]
+- **Reference:** [[reference/embeds|Embeds]]

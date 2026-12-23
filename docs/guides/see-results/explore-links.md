@@ -1,6 +1,10 @@
 # Explore links
 
-Use this to see what links to a note, how the whole hub hangs together, and what happened in it.
+Every link in a hub can be followed in both directions. Look at a single note's neighbours in the **Links** panel, or at the whole hub in the graph.
+
+## See what mentions a note
+
+Open a note and look at **Links** at the right. {kbd}`Ctrl Alt B` shows the panel or hides it.
 
 > [!note] Picture: malachite-explore-links-panel
 > **Shows:** the **Links** panel of a note, with its local graph, backlinks and links.
@@ -9,6 +13,20 @@ Use this to see what links to a note, how the whole hub hangs together, and what
 > **Alt:** A panel with a small graph of notes, four notes that link here with the line of each, and the links of the note.
 > **Caption:** Each backlink shows the line that holds the link.
 
+| Part | What it shows |
+| --- | --- |
+| **Local graph** | This note and its direct neighbours |
+| **Backlinks** | The notes that link here, each with the line that does. The number counts the links. |
+| **Links** | The notes and files this one links to. One that doesn't exist says *not yet*; click it to create it. |
+| **History** | What was done with this note, and by whom |
+| **Versions** | How the note was at earlier times. [[guides/organise/restore-a-version\|Restore a version]] uses them. |
+
+Backlinks answer a question that folders can't: where did I use this? In Tank Lab, *Pump check* holds the gains of a controller. Its backlinks name the two tests that worked with them.
+
+## See the whole hub
+
+Press {kbd}`Alt 3`, or **Graph** at the left edge of the window.
+
 > [!note] Picture: malachite-explore-links-graph
 > **Shows:** the graph of the whole hub.
 > **State:** a copy of the example Tank Lab; **Graph** open with **Whole hub** on; the pointer on *Step response at 5 cm*, so that its neighbours stand out.
@@ -16,31 +34,19 @@ Use this to see what links to a note, how the whole hub hangs together, and what
 > **Alt:** Notes and files as circles with lines between them, one note and its neighbours in colour.
 > **Caption:** The notes and files of the hub, and the links between them.
 
-## Backlinks and links
+Every circle is a note or a file that a note links to, with the sign of its kind. A line is a link, thicker where there are several. Click a circle to open it, drag one to move it, and point at one to see what belongs to it.
 
-1. Open a note.
-2. Press {kbd}`Ctrl Alt B` to show the Links panel.
+The graph starts with the [[guides/see-results/use-views|view]] you chose last, in Tank Lab the notes of one project. **Whole hub** shows everything.
 
-The panel has the **Local graph**, **Backlinks** with the line that links, **Links** (one not written yet says *not yet*), **History** and **Versions**.
+To find the open note in it, choose {menu}`Note > Show in graph`.
 
-## The graph
+A circle without lines is a note with no link to or from it. Look for these now and then: nobody finds such a note by following links.
 
-1. Press {kbd}`Alt 3`.
-2. Click a node to open it, or drag it to move it.
+## See what happened
 
-The graph draws every note and every file a note links to. The open note has a ring. It uses the current view's filters; **Whole hub** shows everything.
-
-## The activity log
-
-1. Press {kbd}`Alt 4`.
-
-The Log lists what was done in the hub, newest first: what, when, on which file and by whom.
-
-## Variations
-
-- **One note in the graph:** {menu}`Note > Show in graph`, or **Show in graph** on a file in Files.
+Press {kbd}`Alt 4`, or **Log** at the left edge. The log lists what was done in the hub, the newest first: notes made and changed, cells run, files renamed, with the time and the name of the person. In a shared hub it is where you see what the others did.
 
 ## See also
 
-- [[guides/write/link-notes|Link notes]]
-- [[guides/organise/restore-a-version|Restore a version]]
+- **Topics:** [[guides/write/link-notes|Link notes]], [[guides/organise/restore-a-version|Restore a version]]
+- **Reference:** [[concepts/links-and-contents|Links and contents]], [[reference/interface#links-panel|The Links panel]]

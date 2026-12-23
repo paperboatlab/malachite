@@ -36,7 +36,7 @@ To take a property off, press the **×** at the end of its row.
 
 ## Tag words in the text
 
-`#pump` anywhere in the text is a tag as well. It counts like the ones above the title: a click shows every note with that tag.
+`#pump` anywhere in the text is a tag as well. Views and the [[guides/see-results/search-a-hub|search]] count it with the ones above the title.
 
 ## What the file holds
 
