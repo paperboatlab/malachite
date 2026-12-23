@@ -1,6 +1,6 @@
 # Write a lab report
 
-You record a measurement, plot it, and send the result as one HTML file. You need a hub and a Python or Julia runtime.
+You record a measurement, plot it, and send the result as one HTML file. You need a hub and a Python runtime.
 
 ## 1. Make the data file
 

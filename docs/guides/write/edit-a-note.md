@@ -67,7 +67,7 @@ If another app changed the file, your changes and theirs are merged when they ar
 ## If it doesn't work
 
 - **The note takes no typing:** it is sealed, or in an example.
-- **A yellow or grey message says it isn't saved:** see [[troubleshooting|Troubleshooting]].
+- **A message says it isn't saved:** see [[troubleshooting|Troubleshooting]].
 
 ## See also
 
