@@ -10,7 +10,7 @@ The bar at the top holds the menus **File**, **Edit**, **View**, **Note** and **
 
 ## Start page
 
-The page while no hub is open. **Open a hub…**, **New hub…**, **Open folder…**, **Open file…**, and the hubs and notes opened last. See [[guides/organise/manage-hubs|Make, open and move hubs]].
+The page while no hub is open. **Open a hub…**, **New hub…**, **Open folder…**, **Open file…**, and the folders, hubs and notes opened last. {kbd}`Ctrl K` runs commands and opens examples here too. See [[guides/organise/manage-hubs|Make, open and move hubs]].
 
 ## Rail
 
@@ -40,11 +40,15 @@ A line at the top of a hub that asks for packages that are not met. One row per 
 
 The main page: the Files panel, the tabs with the note in the middle, and the Links panel. {kbd}`Ctrl B` and {kbd}`Ctrl Alt B` hide or show the side panels. {kbd}`Ctrl Shift F` is focus mode: both fold, and the same key opens them as they were. In a narrow window they fold to slim bars and lie over the note when opened.
 
-**Tabs.** A file you only look at opens in a preview tab, in italics; the next one takes its place. It becomes a kept tab when you type in it, run it, double-click it, pin it or choose **Keep open**. Up to 12 tabs are kept. A tab's menu has **Close**, **Close others**, **Close to the right**, **Close saved**, **Close all**, **Pin** and **Reveal in Files**, then the file's menu.
+**Tabs.** A file you only look at opens in a preview tab, in italics; the next one takes its place. It becomes a kept tab when you type in it, run it, double-click it, pin it or choose **Keep open**. A preview comes from a click or {kbd}`Enter` in Files, a search pick, a followed link, a backlink, a graph node or a Views row. A new note, a file opened with **Open…** and a renamed preview are kept. The preview is remembered per hub across a reload. Up to 12 tabs are kept; past that the leftmost that is not pinned or shown closes. {menu}`Settings > Editor > Preview tabs` turns previews off. A tab's menu has **Close**, **Close others**, **Close to the right**, **Close saved**, **Close all**, **Pin** and **Reveal in Files**, then the file's menu.
 
 ## Files panel
 
 The hub's files as a tree. The head has **New note**, **New folder**, the trash and a ⋯ menu.
+
+The tree opens with the top level and the open note's folders, and remembers per hub which folders you opened. The open note is shown in it. A chain of folders with one child each is one row, such as `notes/2026`. A long name is cut in the middle and keeps its extension; the tooltip has the full path.
+
+{kbd}`Left` and {kbd}`Backspace` go up to the folder above. Only {kbd}`Del` moves to the trash, and on a Mac also {kbd}`⌘ Backspace`. Undo in Files keeps the last 50 steps. A step is dropped when its file is gone, and it stays when something is now in the way.
 
 | Menu item | Meaning |
 | --- | --- |
@@ -72,13 +76,13 @@ The hub's trash, newest first, with where each file was, when and who. **Restore
 
 ## Note
 
-The note, in Blocks or as Markdown source. The head has the path and the seal key. Properties sit above the text. The foot has Back and Forward, the file's information (words and cells, or lines of code), **Back to the note** in source, and the text size.
+The note, in Blocks or as Markdown source. The head has the path and the seal key; the path says *sealed*, or that the note is not saved. Properties sit above the text. The foot has Back and Forward, the file's information (words and cells, or lines of code), **Back to the note** in source, and the text size.
 
-A file that is not a note shows as what it is: a picture, video, sound, CSV plot, or its text, with **Open in** its app.
+A click on an embed, not on its key or a link in it, chooses another file. A file that is not a note shows as what it is: a picture, video, sound, CSV plot, or its text, with **Open in** its app.
 
 ## Links panel
 
-About the open note: **Local graph**, **Backlinks**, **Links**, **History** and **Versions**. {kbd}`Ctrl Alt B`. See [[guides/see-results/explore-links|Explore links]].
+About the open note: **Local graph** (one link away, either way), **Backlinks** with the line that links, **Links** (a link not written yet says *not yet*; a click creates it), **History** (its lines of the log) and **Versions**, each with **Restore** except the newest. {kbd}`Ctrl Alt B`. See [[guides/see-results/explore-links|Explore links]].
 
 ## Views page
 
@@ -86,11 +90,11 @@ The hub's notes by their properties, as **Board**, **List** or **Timeline**, wit
 
 ## Graph page
 
-Every note and every linked file, with the links between them. **Whole hub** drops the current view's filters. The head counts notes and links.
+Every note and every linked file, with the links between them, coloured by file type. The open note has a ring. The graph follows the current view: the head names it and counts, such as *Work board · 19 notes · 7 links*. **Whole hub** shows everything. A view picked here or on Views stays after a reload.
 
 ## Activity log page
 
-What was done in the hub, newest first, with time, file and who. It is only added to.
+What was done in the hub, newest first, with time, file and who. It is only added to; each computer writes its own file for each month.
 
 ## Malachite reader window
 
@@ -98,7 +102,7 @@ The reader's window: the bar with **Search** and the contents key; the contents 
 
 ## Search
 
-{kbd}`Ctrl K`. Finds notes, files, diagram labels and tags, and runs commands. Scopes: **All**, **Notes**, **Files**, **Commands**. See [[guides/see-results/search-a-hub|Search a hub]].
+{kbd}`Ctrl K`. Finds notes, files, diagram labels and tags, and runs commands. Scopes: **All**, **Notes**, **Files**, **Commands**. It shows the files that Files shows: important ones, or all. See [[guides/see-results/search-a-hub|Search a hub]].
 
 ## Settings
 
@@ -142,7 +146,7 @@ Another app changed lines you typed in. **Load from disk** takes the file's text
 
 ## New file
 
-Asks a name and a type: a note, or a file another app opens.
+Asks a name and a type: a note, or a file another app opens. A new file of another type takes no caret.
 
 ## New folder
 
@@ -150,15 +154,15 @@ Asks a folder's name.
 
 ## New note from a template
 
-Installed templates, by package, with **Find a template** and a preview. **Next…** asks the name. See [[guides/write/create-a-note|Create a note]].
+Installed templates, by package and version, with **Find a template** and a preview of each file's look. **Next…**, or {kbd}`Enter`, asks the name. The list is read again when the window gets the focus. See [[guides/write/create-a-note|Create a note]].
 
 ## Name the note from a template
 
-Asks the title and shows the file name it becomes. **Make the note** creates it.
+Asks the title and shows where it goes, such as *In runs/ as pump-3-at-40.md*. **Make the note** creates it in the folder of the open note.
 
 ## Rename
 
-Asks the new name and says how many links it will rewrite.
+Asks the new name and says what it rewrites, such as *Rewrites 7 links across 4 notes*.
 
 ## Move a large folder
 

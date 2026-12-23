@@ -23,12 +23,12 @@ The note draws the file read-only, with a key to open it. [[reference/embeds|Emb
 2. The link shows as *not written yet*.
 3. Click it.
 
-The file is made where the link says, with a starter inside. {menu}`Note > Create all missing` makes all of them at once. Undo moves them to the trash.
+The file is made where the link says, with a starter inside, and its folders if needed. A plain name is made beside the note; a path in `[[ ]]` starts at the hub's root. **Undo** removes the file and the folders it made while they are empty. Other kinds of file are not offered, and an example offers none. {menu}`Note > Create all missing` makes all of them at once. Undo moves them to the trash.
 
 ## Change a link
 
 1. Point at the link and press the ⋯ beside it, or right-click it.
-2. Choose **Rename…**, **Copy link**, **Edit link** or **Move to trash**.
+2. Choose from the menu. A file has **Open**, **Rename…**, **Copy link**, **Edit link** and **Move to trash**. A link not written yet has **Create & open**, **Edit link** and **Copy link**. An embed has **Open**, **Rename…**, **Copy link**, **Edit embed** and **Move to trash**. Sealed notes and examples show none of these.
 
 ## Variations
 
@@ -39,7 +39,11 @@ The file is made where the link says, with a starter inside. {menu}`Note > Creat
 
 ## Rename without breaking links
 
-**Rename…** and moving a file rewrite every link that named it, and the dialog says how many first. Sealed notes are not changed. If a file was renamed outside Malachite, its menu in Files offers **Rewrite links to this note** once the history has seen the rename.
+**Rename…** and moving a file rewrite every link that named it, and the dialog says how many first. That covers `[[links]]`, embeds, `toctree` lines, Markdown links, images and reference lines. The words after `|`, the `#part`, a title, `%20` and `<…>` stay as written. A plain name stays plain where it still finds the file; else it becomes a path.
+
+Moving a note rewrites its own relative paths. A moved folder's contents keep theirs. Web and absolute addresses are left alone, and so are links in code and comments.
+
+Undo the rename and the links come back with it. Sealed notes keep the old name, and a notification counts them. If a file was renamed outside Malachite, its menu in Files offers **Rewrite links to this note** (or **to this file**) once the history has seen the rename.
 
 ## If it doesn't work
 

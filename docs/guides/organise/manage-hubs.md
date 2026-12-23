@@ -23,11 +23,13 @@ Renaming changes the name apps show; the folder keeps its name.
 1. Open {menu}`Settings > Hub`.
 2. Press **Remove from the list** and confirm.
 
-The folder and its files stay. Packages that only this hub brought are offered for removal too.
+The folder and its files stay. Packages that only this hub brought, installed from its folder, are offered for removal, ticked; what stays says why. Trust in the hub is dropped. An example installs nothing.
 
 ## Variations
 
 - **From a terminal:** `paperboat hub list`, `new`, `add`, `rename`, `move` and `remove`. See [[reference/command-line|Command line]].
+- **Switching hubs** saves and ends the sessions of the hub you leave, without a restart. Each app keeps its own hub; the Launcher picks none for it. **Close hub** goes to the Start page.
+- **A plain folder on the command line** gets hub settings the first time Malachite opens it.
 - **A hub in a synced folder:** see [[guides/share/sync-with-a-cloud-folder|Sync with a cloud folder]].
 
 ## If it doesn't work

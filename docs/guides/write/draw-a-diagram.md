@@ -21,6 +21,10 @@ The drawing is a file, `diagrams/<note>-<number>.diagram.svg`, that any picture 
 - **Align:** select several shapes, then align them. With three or more, **Spread evenly** works too.
 - **From Mermaid:** a Mermaid block that is a flow chart can be converted to a drawing.
 - **As a file:** open the `.diagram.svg` from Files to draw on it.
+- **Edit:** double-click the drawing, or press **Edit**.
+- **Arrows** start at a shape's dot and snap to another. Shapes snap to an 8 px grid and to each other's edges and centres.
+- **Select several:** drag on empty canvas, or {kbd}`Shift` click.
+- **Words** in a shape take several lines; the shape grows. {kbd}`Ctrl Enter`, {kbd}`Esc` or a click away ends.
 
 ## If it doesn't work
 

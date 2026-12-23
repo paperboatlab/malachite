@@ -17,9 +17,21 @@
 | `https://…` picture | The web picture, without sending a referrer |
 | Any other file | A card with its name and the app that opens it |
 
-A file over 1 MB is named and not read into the note. A `.jl` or `.py` over 1 MB is not run.
+A file over 1 MB is named and not read into the note. A `.jl` or `.py` over 1 MB is not run. A click on an embed, not on its key or a link in it, opens the picker, with *Embedded now* first.
 
-A click on an embed opens the picker to choose another file.
+## Flows and stations
+
+Blocks show their type and name; step wires are thicker and have arrows. Frames group blocks, and a subsystem or a story is one block. A drawing fits its width; you can zoom and drag it. The foot names the station and the station values that the flow changes.
+
+`#part` matches a group, subsystem or story by its label, in any case, or by its id; wires to the rest show as dashed stubs. A missing part lists the parts. A plain link `[[flows/mix.psf#Shake]]` reads *flows/mix.psf › Shake*. A file that can't be read says why.
+
+A station shows its name, version, objects, toolkits and starter flow, or the hub's flows that were made on it.
+
+In an example, the card's key copies the flow to Simplicial instead of opening it.
+
+## Pictures and tables
+
+A pair `name-light` and `name-dark` draws as one picture for your theme, in Blocks, the reader and an exported site. GitHub shows the named one. **Edit** changes the one shown; a file opened on its own shows each. A CSV plot draws each numeric column against the first column.
 
 ## Run card states
 

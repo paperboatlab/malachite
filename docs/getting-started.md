@@ -11,6 +11,8 @@ paperboat app install malachite
 paperboat app open malachite
 ```
 
+It runs at `http://127.0.0.1:30474`.
+
 `paperboat app open malachite <folder>` opens that folder as a hub. `paperboat app stop malachite` stops it.
 
 ## The window
@@ -81,7 +83,9 @@ The result shows under the cell. The first run downloads the runtime and can tak
 
 ## Try an example
 
-Press {kbd}`Ctrl K` and choose one of the **Open example: …** commands. An example opens read-only in a new window. Its **copy it** button makes a copy of your own that you can change.
+Press {kbd}`Ctrl K` and choose one of the **Open example: …** commands. An example opens read-only in a new window. Its cells run but write nothing into it, and it keeps no versions. **copy it** makes a copy of your own that you can change, next to the hub you opened it from.
+
+More examples come with packages: the same list shows the ones you lack, and installs the package first.
 
 ## Next
 

@@ -3,8 +3,8 @@
 Use this to give notes, scripts or models to other hubs and people. Notes become templates.
 
 1. Choose {menu}`Note > Make a package…`, or right-click files and choose **Make a package from these…**.
-2. Tick the files. A file nothing takes is greyed.
-3. Type a name in lower case with digits and `-`.
+2. Tick the files. Notes become templates, `.pss` files Simplicial subsystems and `.jl` files a Julia package. A file nothing takes is greyed; `packages/` and `.paperboat/` are not listed.
+3. Type a name in lower case with digits and `-`, up to 64 characters. The version starts at 0.1.0.
 4. Read **It becomes**: what each file turns into.
 5. Choose **Where**: in the hub (`packages/<name>`) or a folder.
 6. Press **Make package**.
@@ -22,6 +22,10 @@ Your files are copied, never moved.
 ## Variations
 
 - **In the hub:** the package is added to `hub.toml`, so everyone who opens the hub is offered it.
+- **Licence:** CC-BY-4.0 for notes and models and MIT for code, both for a mix. Apache-2.0, GPL-3.0-only and CC0-1.0 are offered too. A package is always free to the person who installs it.
+- **A folder** is remembered for the next package. **Install it for me now** is on by default.
+- **A refusal** shows the reason from `paperboat package` and writes nothing. If the install fails, the package stays.
+- **Show in Packages** on the notification opens it.
 - **Templates:** after installing, {menu}`Note > New note from a template…` lists the notes.
 
 ## If it doesn't work

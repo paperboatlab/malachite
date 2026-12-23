@@ -6,7 +6,9 @@ Use this to give a hub chapters and a reading order. The reader, the site export
 2. Put one link on each line.
 3. For a chapter that has pages, give its folder an `index.md` with its own `toctree` block.
 
-The block shows as a **Contents** card. Files lists notes in that order.
+The block shows as a **Contents** card with numbered lines, linked by title. Click a link to follow it, or click elsewhere in the card to edit the text. The marks reflect the last saved note.
+
+By convention the block ends a folder's `index.md`. Files then puts the start note first, shows file names, puts a folder where its first listed note is and unlisted notes after, tagged *other page*. A hub whose start has no `toctree` is listed by name, and **Contents order** is greyed.
 
 > [!note] Screenshot placeholder: malachite-set-contents-order-card
 > - **Shows:** a Contents card in a note and the same order in Files.
@@ -16,13 +18,13 @@ The block shows as a **Contents** card. Files lists notes in that order.
 
 ## Change the order
 
-- **Drag in Files:** drop a note between two rows. Its line moves. A note with no line gets one.
+- **Drag in Files:** drop a note between two rows. Its line moves. A note with no line gets one. A note from another folder moves there first. Dropped onto a folder, the file moves and its line goes to the end of that folder's index. By name, a drag only moves files.
 - **In the block:** click the card, then {kbd}`Alt Up` or {kbd}`Alt Down` move the line.
 - **Add a note that is not listed:** press **Add here** under the card.
 
 ## Fix a dashed row
 
-Press the row in Files, or use the keys at its right in the card: **Create**, **Pick…**, **Change the line** or **Remove the line**.
+Press the row in Files, or use the keys at its right in the card: **Create**, **Pick…**, **Change the line** or **Remove the line**. Each but **Create** is one step that {kbd}`Ctrl Z` takes back. Renaming a listed note asks to change its line, and editing a line to an unknown name asks to rename the note.
 
 | The mark says | It means |
 | --- | --- |

@@ -8,7 +8,7 @@ Use this to start a new note, blank or from a template.
 2. Press {kbd}`Ctrl N`, or press **New note** in the bar.
 3. Type the title and press {kbd}`Enter`.
 
-The note opens with the caret at the end of its title. Its properties hold `kind: note`, `status: open`, an id, the time and your name. The file name comes from the title, in lower case with `-` between words.
+The note opens with the caret at the end of its title. Text typed after {kbd}`Enter` goes below the title. Its properties hold `kind: note`, `status: open`, an id, the time and your name. The file name comes from the title, in lower case with `-` between words.
 
 ## A note from a template
 
@@ -17,7 +17,7 @@ The note opens with the caret at the end of its title. Its properties hold `kind
 3. Press **Next…**.
 4. Type the name and press **Make the note**.
 
-The new note has the template's properties and body, with its own id, time and author. It never takes the template's title or seal.
+The new note has the template's properties and body, with its own id, time and author. It never takes the template's title or seal; the template's first heading outside code becomes its title. Templates are installed for you, not for a hub.
 
 > [!note] Screenshot placeholder: malachite-create-a-note-templates
 > - **Shows:** the *New note from a template* dialog with templates from two packages.

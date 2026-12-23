@@ -9,7 +9,7 @@ Each computer keeps its own version history file, and the histories travel with 
 
 ## Conflict copies
 
-When two computers change the same file, the sync app leaves a conflict copy. Malachite recognises Dropbox, Syncthing and rclone copies. It marks them in Files and says so when the hub opens.
+When two computers change the same file, the sync app leaves a conflict copy. Malachite recognises copies named *(… conflicted copy …)*, *.sync-conflict-…* and *.conflictN*. It marks them *conflict* in Files and says so when the hub opens. `paperboat hub list` counts them and names the provider from the folder's path.
 
 1. Open both files.
 2. Keep what you want in one.

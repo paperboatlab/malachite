@@ -15,6 +15,10 @@ The reader opens in its own window at the note you had open. It follows changes 
 
 ## Variations
 
+- **Look:** the theme follows {menu}`Settings`. Pictures open large on a click, code has a copy key, and wide tables scroll.
+- **Contents:** chapters are numbered and fold. A note in no toctree is under **Other pages**, outside **Previous** and **Next**.
+- **Links:** a link to another note moves there, and Back returns. Other links open a new tab.
+- **On this page** can be hidden. In a narrow window it goes first, and the contents fold to a slim bar that lies over the page until you pick or press {kbd}`Esc`.
 - **Search:** {kbd}`Ctrl K` in the reader.
 - **Contents:** {kbd}`Ctrl B` shows and hides them.
 - **Title, icon and margin:** [[reference/reader-settings|Reader settings]].

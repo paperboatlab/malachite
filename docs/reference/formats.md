@@ -15,6 +15,10 @@ A hub is plain files. This is what Malachite writes.
 | `.paperboat/trash/` | The trash |
 | `.paperboat/out/<note id>/` | Cell outputs |
 
+Older hubs with `hub.toml` at the root are moved into `.paperboat/` when opened. A hub with `.malachite/` from before 0.14.0 is not recognised; rename that folder to `.paperboat`.
+
+A folder icon is one emoji. Renaming or moving the folder keeps it, and deleting the folder for good drops its line. The file goes when its last icon goes.
+
 Dot files, `.git`, `node_modules` and `*.tmp` are hidden. Files hides, until **All files**: `.paperboat/`, `Project.toml`, `Manifest.toml` and their Julia names, `station.toml`, `descriptor.toml`, view files, `example.toml`, `build/`, `out/`, `__pycache__/`, `*.pyc`, lock files.
 
 ## A note
@@ -72,7 +76,7 @@ One JSON object a line, with `time`, `actor`, `action`, `target` and `details`, 
 
 ## Paperboat's home
 
-`$PAPERBOAT_HOME` is `$XDG_DATA_HOME/paperboat` or `~/.local/share/paperboat`, and `%LOCALAPPDATA%\paperboat` on Windows. It holds `hubs.toml`, `recent.json`, `settings.json`, templates, example outputs, share codes and each hub's Git history.
+`$PAPERBOAT_HOME` is `$XDG_DATA_HOME/paperboat` or `~/.local/share/paperboat`, and `%LOCALAPPDATA%\paperboat` on Windows. It holds `hubs.toml` (your list of hubs), `recent.json` (the last 40 things opened), `settings.json` (shared by every app), templates, example outputs, share codes and each hub's Git history. Settings from an older `malachite.toml` are moved into `settings.json` once.
 
 ## See also
 

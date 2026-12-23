@@ -4,7 +4,7 @@
 paperboat hub site <hub> <folder> [--check] [--json] [--guides <file>] [--unreleased] [--version <v>] [--site <url>] [--search <url>]
 ```
 
-The hub is a folder, or the name or id of a hub. The export only reads it. {kbd}`Ctrl K` then **Export hub as a site…** does the same from the window.
+The hub is a folder, or the name or id of a hub; a folder wins over a name. The export only reads it, and writes nothing in the hub or in Paperboat's home. It needs no running Malachite. {kbd}`Ctrl K` then **Export hub as a site…** does the same from the window.
 
 | Option | Meaning |
 | --- | --- |
@@ -29,7 +29,17 @@ help/<id>.html             one per help id, goes on to its page
 README.txt, .malachite-site
 ```
 
-Pages read without script. The folder must be outside the hub and empty or an earlier export; files you added beside it are kept.
+Pages read without script; margins work without it too. Nothing else goes out: a link to a file that no page shows becomes text. The folder must be outside the hub and empty or an earlier export; files you added beside it, such as `CNAME`, are kept. A folder with other files is refused.
+
+The window asks for the folder the first time and reuses it. The notification counts the pages and offers **Open in browser**, which Malachite serves read-only at `/site/`, and **Show folder**.
+
+## Headings and ids
+
+Every heading from `##` to `######` has an id: its words in lower case with `-` between, such as *Read-only projects: examples* → `read-only-projects-examples`. A second heading of the same words ends in `-2`. A link may also use GitHub's id. **On this page** lists levels 2 and 3.
+
+## In a frame or another page
+
+The element draws itself apart from the page's styles, 640 px tall unless you set its height, and follows the system's theme. It uses only fonts the page declares. A link inside the book moves within the element; other links open a new tab. {kbd}`Ctrl K` and {kbd}`Ctrl B` work while the focus is inside. A page can hold two readers. With **Guide** and **Version** in the bar, another version opens on the same page when it has one, else at the start; search has **All guides** and **This guide**.
 
 ## What --check reports
 

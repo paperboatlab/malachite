@@ -15,6 +15,8 @@
 
 In {menu}`Settings > Hub`: **Name** and **Author**; **Folder** with **Move…**; **Keep versions** (90 days, 1 year, Always) and **Leave out**; **Remove from the list**; **Packages** and **Reader**. An example's rows are read-only, with **Copy it…**.
 
+A new hub does not version `out/` folders. To keep them, take `out/` off the list. A hub made before this keeps the list it has.
+
 Patterns are as in Git: `dir/`, anchored when they hold `/`, `*`, `?`, `**` and `!`.
 
 ```toml

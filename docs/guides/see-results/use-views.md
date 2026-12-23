@@ -26,7 +26,9 @@ The view is now in the Views menu. A saved view that you change is written again
 
 ## Variations
 
-- **Rename or delete a view:** its ⋯ menu. A deleted view goes to the trash.
+- **Rename or delete a view:** its ⋯ menu. A deleted view goes to the trash, and Undo brings it back.
+- **An example's view** changes on the page only; cards do not move.
+- **Saved views** are files in the hub, so everyone who opens it has them.
 - **Another starting view:** **All notes** shows every note by status.
 
 ## If it doesn't work

@@ -12,6 +12,7 @@ A package is installed once, for you, and every hub has it. A new one is ready i
 ## Variations
 
 - **A hub's own environment:** a hub's `Project.toml` and `Manifest.toml` are used in that hub. On a new computer, the first Julia session installs what the Manifest records.
+- **An installed package** is taken up by Python at once; a removed one stays loaded until you restart.
 - **Packages a hub asks for:** see [[guides/organise/manage-hub-packages|Manage a hub's packages]].
 
 ## If it doesn't work

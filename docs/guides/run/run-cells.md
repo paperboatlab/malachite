@@ -20,7 +20,8 @@ The output shows under the cell: text, values, errors with their traceback, and 
 - **Stop:** press **Stop** on the running cell. A cell that does not stop in 3 seconds restarts its session.
 - **Start afresh:** {menu}`Note > Restart the Julia session` or **Restart the Python session**. Variables are lost.
 - **Share a variable:** every note of the hub uses one session per language. A variable set in one note is there in the next.
-- **Write a file:** a relative path lands beside the note. `out/` folders are left out of history.
+- **Write a file:** a relative path lands beside the note; `../` and absolute paths stay within the hub. The files appear in Files and are versioned a few seconds later. `out/` folders are left out of history.
+- **HTML output** shows as text.
 
 ## If it doesn't work
 
