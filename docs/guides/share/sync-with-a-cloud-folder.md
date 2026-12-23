@@ -1,0 +1,25 @@
+# Sync with a cloud folder
+
+Use this to keep a hub in Dropbox, OneDrive, Google Drive or iCloud Drive. Paperboat syncs nothing itself: the provider's app does.
+
+1. Put the hub's folder inside the synced folder, or move it there with **Move…** in {menu}`Settings > Hub`.
+2. Open the hub on each computer.
+
+Each computer keeps its own version history file, and the histories travel with the hub.
+
+## Conflict copies
+
+When two computers change the same file, the sync app leaves a conflict copy. Malachite recognises Dropbox, Syncthing and rclone copies. It marks them in Files and says so when the hub opens.
+
+1. Open both files.
+2. Keep what you want in one.
+3. Move the other to the trash.
+
+## If it doesn't work
+
+- **A copy is not marked:** other apps name their copies differently. Compare the files yourself.
+
+## See also
+
+- [[guides/organise/manage-hubs|Make, open and move hubs]]
+- [[guides/organise/restore-a-version|Restore a version]]
