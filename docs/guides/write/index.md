@@ -21,6 +21,7 @@ Notes are Markdown files that you edit as they read. These pages say how to make
 **Reference**
 
 - [[reference/note-syntax|Note syntax]]: every block, mark, role and callout.
+- [[reference/editing|Editing]]: how the keys behave in lists, to-dos, paste and undo.
 - [[reference/embeds|Embeds]]: what `![[file]]` draws for each kind of file.
 - [[reference/shortcuts|Shortcuts]]: every key.
 
