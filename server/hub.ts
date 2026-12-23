@@ -7,7 +7,7 @@ import path from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { bodyHash, diagramLinks, join, split } from "./note.ts";
-import { starter } from "../shared/starters.ts";
+import { hiddenName, starter } from "../shared/starters.ts";
 import { packagesIn, withPackage, withoutPackage } from "./hubToml.ts";
 import { withLock } from "./fileLock.ts";
 import { viewsPlace, type ViewsPlace } from "./gitIgnore.ts";
@@ -75,10 +75,6 @@ export class MovedOn extends HubError {
 }
 const textHash = (text: string) => createHash("sha256").update(withoutBom(text)).digest("hex");
 
-const HIDDEN = new Set([".paperboat", ".git", "node_modules", ".DS_Store"]);
-/** A name the tree never lists: what is Malachite's or the platform's (HIDDEN), a dot file or folder, a write in progress
- *  (`.tmp`). */
-const hiddenName = (name: string) => HIDDEN.has(name) || name.startsWith(".") || name.endsWith(".tmp");
 export const SCHEMA = 3; // 1: hub.toml at the root; 2: .paperboat/hub.toml, with an id; 3: the log in .paperboat/log/
 const MONTH = /^\d{4}-\d{2}\.jsonl$/;
 /** A walk's error to pass over: what was removed mid-walk, and, when `lenient`, what can't be read. */
@@ -963,10 +959,8 @@ export class Hub {
    *  recursive watch there also watches every file, stats it on each change, and loses a file once a rename
    *  replaces it (every save here is one), so a note saved once never showed a change from outside again. */
   watch(on: (rel: string) => void): { close: () => void } {
-    const hidden = (rel: string) =>
-      rel.split("/").some((p) => p.startsWith(".") || HIDDEN.has(p)) || rel.endsWith(".tmp");
     const tell = (rel: string) => {
-      if (!hidden(rel) && !this.ignored(rel)) on(rel);
+      if (!this.hidden(rel) && !this.ignored(rel)) on(rel);
     };
     if (process.platform !== "linux") {
       const w = fs.watch(this.root, { recursive: true }, (_e, f) => f && tell(f.toString().split(path.sep).join("/")));
@@ -981,7 +975,7 @@ export class Hub {
         }
     };
     const add = (rel: string) => {
-      if (dirs.has(rel) || (rel && (hidden(rel) || this.ignored(rel, true)))) return; // a build folder's thousands unwatched
+      if (dirs.has(rel) || (rel && (this.hidden(rel) || this.ignored(rel, true)))) return; // a build folder's thousands unwatched
       const abs = path.join(this.root, rel);
       let w: fs.FSWatcher, ds: fs.Dirent[];
       try {
