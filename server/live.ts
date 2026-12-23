@@ -19,7 +19,7 @@ import { people, TextPresenceRelay } from "@paperboatlab/collab/presence";
 import { applySteps } from "@paperboatlab/collab/rich-text/server";
 import { say } from "../shared/messages.ts";
 import { parse, serialize } from "../shared/noteDocument.ts";
-import { apart, keeps, mergeText, take } from "../shared/noteMerge.ts";
+import { mergeText, readBefore, take } from "../shared/noteMerge.ts";
 import type { Presence } from "../shared/types.ts";
 import type { Edits, Part } from "./edits.ts";
 import { type Hub, HubError } from "./hub.ts";
@@ -55,8 +55,10 @@ const RATE_MS = 10_000,
 const COLORS = 5;
 /** How long before it saves a program may have read a note and still not take back what was typed since. */
 const STALE_MS = 30_000;
-/** How long a file that holds only the start of what it held, just now written, is left to be written to its end. */
-const HALF_MS = 100;
+/** How long after it last changed a file that a program may still be writing is waited for, and how often it is looked
+ *  at meanwhile. */
+const REST_MS = 10_000,
+  LOOK_MS = 250;
 /** What the file's own changes are by, among the steps: no window's name (WINDOW_ID). */
 const FILE = "file";
 
@@ -103,6 +105,8 @@ type Session = {
     conflicts: Map<string, number>;
   };
   timer: NodeJS.Timeout | undefined;
+  /** The file while it is waited for, half written: what it holds, since when, and the next look at it. */
+  half?: { bytes: Buffer; since: number; look: NodeJS.Timeout };
   /** Why the file isn't written, while it can't be. */
   held: string | undefined;
 };
@@ -118,6 +122,8 @@ export type LiveOf = {
   writeMs?: number;
   /** How long the file is left when it can't be written now, or the file's change can't be taken yet. */
   retryMs?: number;
+  /** How long a file that may be half written is waited for. */
+  restMs?: number;
   /** The tests' own times and limits, shorter than the ones above. */
   sweepMs?: number;
   lostMs?: number;
@@ -228,6 +234,7 @@ export class Live {
   private now: () => number;
   private writeMs: number;
   private retryMs: number;
+  private restMs: number;
   private lostMs: number;
   private goneMs: number;
   private logMax: number;
@@ -239,6 +246,7 @@ export class Live {
     this.now = o.now ?? Date.now;
     this.writeMs = o.writeMs ?? WRITE_MS;
     this.retryMs = o.retryMs ?? RETRY_MS;
+    this.restMs = o.restMs ?? REST_MS;
     this.lostMs = o.lostMs ?? LOST_MS;
     this.goneMs = o.goneMs ?? GONE_MS;
     this.logMax = o.logMax ?? LOG_MAX;
@@ -780,7 +788,13 @@ export class Live {
     if (!hub) return;
     for (const s of [...this.sessions.values()]) {
       const now = read(hub.resolve(s.rel));
-      if (!now || !now.equals(s.written)) this.outside(s, now, seen);
+      // a file that is waited for stays so, whoever else wrote meanwhile
+      if (!now || !now.equals(s.written)) this.outside(s, now, seen && !s.half);
+      // a half written file is as it was again: what waits to be written has its time again
+      else if (s.half) {
+        this.waited(s);
+        if (s.pending.length) s.timer ??= setTimeout(() => this.write(s.rel), this.writeMs).unref();
+      }
     }
   }
   /** Whether windows have the note `rel` open. */
@@ -810,6 +824,7 @@ export class Live {
     // the file is not what this note was made on: somebody else wrote it. Never write over that: it is taken first.
     const now = read(hub.resolve(rel));
     if ((!now || !now.equals(s.written)) && (!this.outside(s, now) || !s.pending.length)) return;
+    this.waited(s);
     const before = s.written;
     try {
       edits.saves(rel, s.pending, this.o.commit, (text, by) => {
@@ -860,12 +875,11 @@ export class Live {
    *  own first, and when none can be made the file's change waits too. Then the change comes into the note as steps,
    *  as another window's do: a window keeps what it typed and hasn't sent. What both put in is there, and only what
    *  both started from is taken out (mergeText). `seen`: the file's text was made on what it held; else a program may
-   *  have read it a little earlier. Whether the note goes on with it. */
+   *  have read it a little earlier, or may still be writing it. Whether the note goes on with it. */
   private outside(s: Session, now: Buffer | null, seen = false): boolean {
-    if (!seen && now && this.half(s, now)) {
-      setTimeout(() => this.settle(), HALF_MS).unref();
-      return false;
-    }
+    const half = !seen && !!now && this.halfWritten(s, now);
+    if (half && this.wait(s, now!)) return false;
+    this.waited(s);
     const edits = this.o.edits(),
       typed = s.pending;
     if (typed.length && edits) {
@@ -887,14 +901,16 @@ export class Live {
       return false;
     }
     const was = s.written.toString("utf8"),
-      base = (seen ? undefined : this.earlier(s, text)) ?? was,
+      recent = s.past.flatMap((p) => (this.now() - p.until < STALE_MS ? [p.text] : [])),
+      base = seen || half ? was : (readBefore(text, recent, was) ?? was),
       // with nothing waiting the note is what the file held
       mine = typed.length ? serialize(s.doc) : was,
-      merged = mergeText(base, mine, text),
+      // a file left empty is what the note says: what was typed is in Versions, and isn't written back
+      merged = half && !text ? text : mergeText(base, mine, text),
       from = s.order.version;
     s.written = now!;
     const tr = new Transform(s.doc);
-    take(tr, parse(mine), parse(merged));
+    take(tr, parse(half && !text ? serialize(s.doc) : mine), parse(merged));
     this.put(s, tr);
     // what the file hasn't of what was typed goes back to it: each person's turn, with the file's change under it
     if (merged !== text) {
@@ -903,35 +919,49 @@ export class Live {
       if (last) last.text = serialize(s.doc);
       else s.pending.push({ by: s.typist, text: serialize(s.doc), from });
       s.timer = setTimeout(() => this.write(s.rel), this.writeMs).unref();
-    } else this.saved(s);
+    } else {
+      this.saved(s);
+      if (!s.windows.size) this.sessions.delete(s.rel);
+    }
     return true;
   }
 
-  /** A program that writes a file in place empties it first: what is there just now is only its start. */
-  private half(s: Session, now: Buffer) {
-    if (now.length >= s.written.length || !s.written.subarray(0, now.length).equals(now)) return false;
-    try {
-      return Date.now() - fs.statSync(this.need().resolve(s.rel)).mtimeMs < HALF_MS;
-    } catch {
-      return false;
-    }
+  /** Whether the file may be one a program hasn't written to its end: nothing, only the start of what it held, or a
+   *  shorter text that stops inside a line. */
+  private halfWritten(s: Session, now: Buffer) {
+    const was = s.written;
+    if (now.length >= was.length) return false;
+    if (was.subarray(0, now.length).equals(now)) return !now.length || !!was.toString("utf8", now.length).trim();
+    return was.at(-1) === 10 && now.at(-1) !== 10;
   }
 
-  /** A text the note's own writes have since replaced that `text` was made from, rather than from what the file held
-   *  just now: more than half of the words written since aren't in it. So a save from a copy read a moment ago doesn't
-   *  take back what was typed since. A text put back just as it was is taken as it is. */
-  private earlier(s: Session, text: string): string | undefined {
-    const latest = s.written.toString("utf8");
-    let base: string | undefined,
-      least = Infinity;
-    for (let i = s.past.length - 1; i >= 0; i--) {
-      const { text: was, until } = s.past[i];
-      if (this.now() - until >= STALE_MS) break;
-      const theirs = apart(was, text);
-      if (!theirs) return; // put back as it was
-      if (theirs < least && !keeps(text, was, latest)) [base, least] = [was, theirs];
+  /** A half written file is waited for, while it changes and for a while after: the note's own write and the file's
+   *  change wait, and what was typed is a version meanwhile. False once it has stayed so long enough to be taken. */
+  private wait(s: Session, now: Buffer): boolean {
+    const since = s.half?.bytes.equals(now) ? s.half.since : Date.now(),
+      left = since + this.restMs - Date.now();
+    if (left <= 0) return false;
+    clearTimeout(s.half?.look);
+    s.half = { bytes: now, since, look: setTimeout(() => this.settle(), Math.min(left, LOOK_MS)).unref() };
+    clearTimeout(s.timer);
+    s.timer = undefined;
+    const edits = this.o.edits(),
+      last = s.pending.at(-1);
+    if (last && !last.queued && edits) {
+      try {
+        edits.asVersions(s.rel, s.pending, this.o.commit, s.written);
+        // the last one holds all that was typed, and is a version now
+        s.pending = [{ ...last, queued: true }];
+      } catch (e) {
+        this.waiting(s, words(e));
+      }
     }
-    return base;
+    return true;
+  }
+
+  private waited(s: Session) {
+    clearTimeout(s.half?.look);
+    s.half = undefined;
   }
 
   /** The file's change, as steps of the note: every window takes them as it takes another's typing. */
@@ -967,6 +997,7 @@ export class Live {
   private end(s: Session) {
     clearTimeout(s.timer);
     s.timer = undefined;
+    this.waited(s);
     // Departures need the original session and its recipients. Once membership
     // is gone, a later stream or socket close cannot find this note.
     for (const id of s.windows) this.peers.clear(id, s.rel);

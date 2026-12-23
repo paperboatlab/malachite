@@ -1580,6 +1580,187 @@ test("a file a program is still writing in place is not taken for one cut short"
   }
 });
 
+/** A program that writes `a.md` in place, slowly: emptied (or holding `first`), and `rest` after `ms`. */
+async function slowly(root: string, ms: number, rest: string, first = "", during?: () => unknown) {
+  const fd = fs.openSync(path.join(root, "a.md"), "w");
+  fs.writeSync(fd, first);
+  await sleep(ms / 2);
+  await during?.();
+  await sleep(ms / 2);
+  fs.writeSync(fd, rest);
+  fs.closeSync(fd);
+}
+
+test("a program that empties the file and writes its text later loses nothing", { skip }, async () => {
+  for (const ms of [300, 900]) {
+    const t = await shared({ writeMs: 60 });
+    try {
+      const ada = await t.window("Ada", "ada-window-1");
+      await ada.join("a.md");
+      const s1 = type(NOTE, "one", " typed");
+      await ada.steps("a.md", 1, 0, [s1]);
+      const typed = withSteps(NOTE, [s1]);
+      await until(() => t.text() === typed);
+      const whole = typed.replace("three", "three and four");
+      await slowly(t.root, ms, whole);
+      await sleep(600);
+      assert.equal(t.text(), whole, `${ms} ms`);
+      assert.equal((await ada.join("a.md")).json.text, whole, `${ms} ms`);
+    } finally {
+      await t.close();
+    }
+  }
+});
+
+test("a program that writes slowly, with words typed and not written yet and more typed while it does: all are in the file", {
+  skip,
+}, async () => {
+  const t = await shared({ writeMs: 300 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    const s1 = type(NOTE, "one", " waiting"),
+      s2 = type(withSteps(NOTE, [s1]), "two", " during");
+    await ada.steps("a.md", 1, 0, [s1]);
+    await slowly(t.root, 900, NOTE.replace("three", "three and four"), "", async () => {
+      assert.equal((await ada.steps("a.md", 1, 1, [s2])).status, 200);
+      await sleep(400); // past the note's own write: the file is still the program's
+      assert.equal(t.text(), "");
+    });
+    const both = withSteps(NOTE, [s1, s2]).replace("three", "three and four");
+    await until(() => t.text() === both);
+    assert.equal((await ada.join("a.md")).json.text, both);
+    // what was typed was a version while the file was waited for
+    await t.own("POST", "/api/versions/checkpoint", {});
+    assert.ok((await t.versions()).some((v) => v.author === "Ada" && t.at(v) === withSteps(NOTE, [s1])));
+  } finally {
+    await t.close();
+  }
+});
+
+test("a program that writes the same text again, slowly: what waits to be written is written then", {
+  skip,
+}, async () => {
+  const t = await shared({ writeMs: 200 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    const s1 = type(NOTE, "one", " waiting");
+    await ada.steps("a.md", 1, 0, [s1]);
+    await slowly(t.root, 600, NOTE);
+    await until(() => t.text() === withSteps(NOTE, [s1]));
+    assert.equal((await ada.join("a.md")).json.text, t.text());
+  } finally {
+    await t.close();
+  }
+});
+
+test("a program that writes in pieces and stops inside a line is waited for", { skip }, async () => {
+  const t = await shared({ writeMs: 60 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    const s1 = type(NOTE, "one", " typed");
+    await ada.steps("a.md", 1, 0, [s1]);
+    const typed = withSteps(NOTE, [s1]);
+    await until(() => t.text() === typed);
+    const whole = typed.replace("# Pump", "# The pump");
+    await slowly(t.root, 600, whole.slice(14), whole.slice(0, 14));
+    await sleep(400);
+    assert.equal(t.text(), whole);
+    assert.equal((await ada.join("a.md")).json.text, whole);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a file left empty is what the note says, after a while: what was typed is in Versions, and isn't written back", {
+  skip,
+}, async () => {
+  const t = await shared({ writeMs: 60_000, restMs: 300 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    const s1 = type(NOTE, "one", " typed");
+    await ada.steps("a.md", 1, 0, [s1]);
+    fs.writeFileSync(path.join(t.root, "a.md"), "");
+    await sleep(100);
+    assert.equal(ada.of("live-steps").filter((e) => e.by === "file").length, 0, "waited for first");
+    await until(() => ada.of("live-steps").some((e) => e.by === "file"));
+    assert.equal((await ada.join("a.md")).json.text, "");
+    await sleep(200);
+    assert.equal(t.text(), "");
+    assert.ok((await t.versions()).some((v) => v.author === "Ada" && t.at(v) === withSteps(NOTE, [s1])));
+  } finally {
+    await t.close();
+  }
+});
+
+test("a paragraph a program takes off the end is taken after a while, and what was typed elsewhere stays", {
+  skip,
+}, async () => {
+  const t = await shared({ writeMs: 60, restMs: 500 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    const s1 = type(NOTE, "one", " typed");
+    await ada.steps("a.md", 1, 0, [s1]);
+    const typed = withSteps(NOTE, [s1]),
+      cut = typed.replace("\nthree\n", "");
+    await until(() => t.text() === typed);
+    fs.writeFileSync(path.join(t.root, "a.md"), cut);
+    await until(() => ada.of("live-steps").some((e) => e.by === "file"));
+    assert.equal((await ada.join("a.md")).json.text, cut);
+    assert.equal(t.text(), cut);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a paragraph a program takes out and puts back, while somebody typed in it, is there at the end", {
+  skip,
+}, async () => {
+  for (const word of ["two", "three"]) {
+    const t = await shared({ writeMs: 60 });
+    try {
+      const ada = await t.window("Ada", "ada-window-1");
+      await ada.join("a.md");
+      const s1 = type(NOTE, word, " typed");
+      await ada.steps("a.md", 1, 0, [s1]);
+      const typed = withSteps(NOTE, [s1]);
+      await until(() => t.text() === typed);
+      fs.writeFileSync(path.join(t.root, "a.md"), typed.replace(`\n${word} typed\n`, ""));
+      await sleep(600);
+      fs.writeFileSync(path.join(t.root, "a.md"), typed);
+      await sleep(600);
+      assert.equal(t.text(), typed, word);
+      assert.equal((await ada.join("a.md")).json.text, typed, word);
+    } finally {
+      await t.close();
+    }
+  }
+});
+
+test("a paragraph a program takes out with words still to write in it: the words stay apart, and it can be put back", {
+  skip,
+}, async () => {
+  const t = await shared({ writeMs: 300 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    await ada.steps("a.md", 1, 0, [type(NOTE, "two", " typed")]);
+    fs.writeFileSync(path.join(t.root, "a.md"), NOTE.replace("\ntwo\n", ""));
+    await until(() => t.text() === "# Pump\n\none\n\n typed\n\nthree\n");
+    fs.writeFileSync(path.join(t.root, "a.md"), NOTE);
+    await sleep(600);
+    const text = (await ada.join("a.md")).json.text;
+    assert.equal(t.text(), text);
+    for (const word of ["one", "two", "three", "typed"]) assert.equal(text.split(word).length, 2, `${word}: ${text}`);
+  } finally {
+    await t.close();
+  }
+});
+
 test("a sealed note is only looked at; one that is sealed or moved while open lets its windows go", {
   skip,
 }, async () => {
