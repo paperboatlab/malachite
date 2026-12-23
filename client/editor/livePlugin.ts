@@ -4,6 +4,7 @@ import type { EditorState, Transaction } from "prosemirror-state";
 import { AddMarkStep, AttrStep, RemoveMarkStep, ReplaceAroundStep, ReplaceStep } from "prosemirror-transform";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { liveKey, livePlugin as sharedPlugin, type Theirs, type RichTextOptions } from "@paperboatlab/collab/rich-text";
+import { diff } from "../../shared/diff.ts";
 import { parse, schema, serialize } from "../../shared/noteDocument.ts";
 import { mergeStep, towards } from "./mergeDoc.ts";
 
@@ -28,26 +29,75 @@ function snapshot(theirs: Theirs) {
   return doc.type.create({ ...doc.attrs, orig: file.attrs.orig }, doc.content);
 }
 
-// Markdown drops leading spaces after Enter. Remove just those characters before comparing
-// attributes, or several adjacent paragraphs can be replaced together, losing every position inside.
-function trimParagraphs(tr: Transaction, doc: Node) {
-  const before = tr.doc;
-  if (before.childCount !== doc.childCount) return;
-  let pos = before.content.size;
-  for (let i = before.childCount - 1; i >= 0; i--) {
-    const old = before.child(i),
-      next = doc.child(i),
-      extra = old.nodeSize - next.nodeSize;
-    pos -= old.nodeSize;
-    if (
-      old.type === schema.nodes.paragraph &&
-      next.type === old.type &&
-      extra > 0 &&
-      /^[ \t]+$/.test(old.textBetween(0, extra, "", "\ufffc")) &&
-      old.content.cut(extra).eq(next.content)
-    )
-      tr.delete(pos + 1, pos + 1 + extra);
+/** How many spaces a paragraph opens and ends with. A file holds neither. */
+function spaces(n: Node): [number, number] {
+  if (n.type !== schema.nodes.paragraph) return [0, 0];
+  const text = n.textBetween(0, n.content.size, "", "\ufffc"),
+    open = /^[ \t]*/.exec(text)![0].length;
+  return [open, open === text.length ? 0 : /[ \t]*$/.exec(text)![0].length];
+}
+
+/** A block as a file would say it: without those spaces and its own line endings. */
+function said(n: Node) {
+  const [open, end] = spaces(n),
+    words = open || end ? n.copy(n.content.cut(open, n.content.size - end)) : n;
+  return JSON.stringify(words.toJSON(), (k, v) => (k === "gap" || k === "eol" ? undefined : v));
+}
+
+/** `old`, at `pos`, takes the spaces and line endings of `next`, the same block, without being replaced. */
+function fit(tr: Transaction, pos: number, old: Node, next: Node) {
+  if (old.type !== next.type) return;
+  const [open, end] = spaces(old),
+    [nextOpen, nextEnd] = spaces(next),
+    size = old.content.size;
+  // the end first: the opening's positions are the same after it
+  if (end !== nextEnd) tr.replace(pos + 1 + size - end, pos + 1 + size, next.slice(next.content.size - nextEnd));
+  if (open !== nextOpen) tr.replace(pos + 1, pos + 1 + open, next.slice(0, nextOpen));
+  const now = tr.doc.nodeAt(pos)!;
+  if (now.nodeSize !== next.nodeSize) return;
+  const set = (at: number, node: Node, to: Node) => {
+    if (!node.sameMarkup(to))
+      for (const key of Object.keys(to.attrs))
+        if (JSON.stringify(node.attrs[key]) !== JSON.stringify(to.attrs[key]))
+          tr.setNodeAttribute(at, key, to.attrs[key]);
+  };
+  set(pos, now, next);
+  next.descendants((to, at) => {
+    if (to.isText) return;
+    const node = now.nodeAt(at);
+    if (node?.type !== to.type || node.nodeSize !== to.nodeSize) return false;
+    set(pos + 1 + at, node, to);
+  });
+}
+
+// A paragraph read back from a file loses the spaces it opens with and gets other line endings,
+// and `towards` pairs blocks by those: it could take one for the next, moving what is typed in it,
+// and its undo history. So the blocks that say the same are matched first, however many were put
+// in or taken out around them.
+function align(tr: Transaction, doc: Node) {
+  const old: { node: Node; pos: number }[] = [];
+  tr.doc.forEach((node, pos) => old.push({ node, pos }));
+  const next = doc.content.content,
+    hunks = diff(
+      old.map((k) => said(k.node)),
+      next.map(said),
+    );
+  let i = old.length,
+    j = next.length;
+  // the last first: the positions of the ones before stay
+  const same = (to: number) => {
+    while (i > to) {
+      i--;
+      j--;
+      fit(tr, old[i].pos, old[i].node, next[j]);
+    }
+  };
+  for (const h of hunks.reverse()) {
+    same(h.to);
+    i = h.from;
+    j -= h.with.length;
   }
+  same(0);
 }
 
 function snapshotChange(state: EditorState, theirs: Theirs) {
@@ -55,21 +105,9 @@ function snapshotChange(state: EditorState, theirs: Theirs) {
     tr = mergeStep(state, text, theirs.text, false) ?? state.tr,
     doc = snapshot(theirs);
   if (!tr.doc.eq(doc)) {
-    // mergeStep has already applied the peer's Markdown changes. Even when the files
-    // differed, each remaining indentation change can be checked against its own paragraph.
-    trimParagraphs(tr, doc);
-    // A paragraph created by Enter acquires a gap and line ending when read back. Changing those
-    // attributes must not replace the paragraph and invalidate the positions in its undo history.
-    if (tr.doc.content.size === doc.content.size)
-      doc.descendants((node, pos) => {
-        if (node.isText) return;
-        const old = tr.doc.nodeAt(pos);
-        if (old?.type !== node.type || old.nodeSize !== node.nodeSize) return false;
-        if (!old.sameMarkup(node))
-          for (const key of Object.keys(node.attrs))
-            if (JSON.stringify(old.attrs[key]) !== JSON.stringify(node.attrs[key]))
-              tr.setNodeAttribute(pos, key, node.attrs[key]);
-      });
+    // mergeStep has already applied the peer's Markdown changes. What still differs is mostly
+    // what a file can't hold, which each block takes in place.
+    align(tr, doc);
     towards(tr, tr.doc, doc, 0);
     for (const key of Object.keys(doc.attrs))
       if (key !== "orig" && tr.doc.attrs[key] !== doc.attrs[key]) tr.setDocAttribute(key, doc.attrs[key]);

@@ -84,8 +84,6 @@ function fixture(
   return {
     seed: 1,
     salt: "test-only-private-diagnostic-salt",
-    samples: new Map(),
-    splits: new Map(),
     windows: new Map([
       ["window-owner-secret", "owner"],
       ["window-ada-secret", "ada"],
