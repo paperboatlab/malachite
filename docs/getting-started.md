@@ -17,7 +17,7 @@ On this page you make a hub, write down a measurement, compute something from it
 The numbers are those in the picture.
 
 1. **Menu bar.** Every command, with its key.
-2. **Hub.** The hub you work in. Click it to open another one.
+2. **Hub.** The hub you work in. The sign before its name opens another one.
 3. **New note.** Makes a note. The arrow beside it makes one from a template.
 4. **Rail.** The pages of the hub: **Notes**, **Views**, **Graph** and **Log**. **Search**, **Settings** and **Help** are at its foot.
 5. **Files.** The notes and files of the hub.

@@ -1,6 +1,6 @@
 # Manage files
 
-Use this to create, rename, move and tidy the files of a hub.
+**Files**, at the left of the window, is the folder of your hub. Make, rename, move and delete files there: Malachite then keeps the links between your notes right, and you can undo every step.
 
 > [!note] Picture: malachite-manage-files-menu
 > **Shows:** the menu of a note in **Files**.
@@ -9,34 +9,71 @@ Use this to create, rename, move and tidy the files of a hub.
 > **Alt:** A tree of files with the menu of one note: open, seal, make a package, rename, copy a link, move to trash.
 > **Caption:** A right-click opens the menu of a file or folder.
 
+## Make files and folders
+
+Right-click the folder where the new one should go, and choose **New file here…** or **New folder here**. A file can be a note, a diagram, a table or a script: [[guides/write/create-a-note#make-another-kind-of-file|Create a note]] lists the kinds.
+
+A file you already have goes in from outside. Copy it into the hub's folder with your file manager, and **Files** shows it a moment later. Or drop it on a note, and Malachite puts it beside the note and links it.
+
+## Rename and move
+
+Press {kbd}`F2` on a file to rename it. In Tank Lab, do it on `pump-check.md`. The field holds its whole path in the hub, so change only the last part:
+
+```text
+projects/tank-level/notes/pump-test.md
+```
+
+Above the field you read what else happens, here *Rewrites 5 links across 4 notes*. Press **Rename**. The other notes now say `[[pump-test]]`.
+
+To move a file, drag it onto a folder. You can also change the folders in the path. A name with no folder before it moves the file to the top of the hub.
+
+A folder moves with everything in it. For one with more than 100 files, Malachite asks first.
+
+## Undo a step
+
+{kbd}`Ctrl Z` takes back the last step in **Files**, with the links it rewrote, and {kbd}`Ctrl Shift Z` does it again. Click in **Files** first, because the same key in a note takes back your typing. The menu **Edit** names the step, for example **Undo rename of pump-check.md**. The notification after a step also has **Undo**.
+
+## Get back a deleted file
+
+{kbd}`Del`, or **Move to trash** in the menu, asks nothing. The file goes to the trash of the hub, and you can get it back later:
+
+1. Open the menu **⋯** at the head of **Files** and choose **Trash**.
+2. Press **Restore** beside the file.
+
 > [!note] Picture: malachite-manage-files-trash
 > **Shows:** the trash of a hub with two files in it.
-> **State:** a copy of the example Tank Lab; `sweep.jl` and a note *Old pump check* moved to the trash; **Trash** chosen in the ⋯ menu of **Files**.
+> **State:** a copy of the example Tank Lab; `projects/tank-level/sweep.jl` and `projects/tank-level/media/step-5cm.webm` moved to the trash; **Trash** chosen in the **⋯** menu of **Files**.
 > **Crop:** the **Trash** panel.
-> **Alt:** The trash with two files, each with its folder, the day it was deleted and a key to restore it.
+> **Alt:** The trash with two files, each with its folder, a key to restore it and one to delete it.
 > **Caption:** The trash takes the place of the tree. **Files** brings the tree back.
 
-1. Right-click a file or folder in Files.
-2. Choose **New file here…**, **New folder here**, **Rename…** or **Move to trash**.
+The file goes back to its folder. If another file has the name by now, the old one comes back as `sweep (restored).jl`.
 
-To move a file, drag it onto a folder. A folder with over 100 files asks first. **Move to trash** does not ask. Each of these is one step that {kbd}`Ctrl Z` takes back while Files has the focus, and {kbd}`Ctrl Shift Z` does again; {menu}`Edit > Undo` names it. Unsaved text is saved before a move. Undo puts diagrams and rewritten links back too, and a trashed file's tabs reopen.
+**Keep versions** in the [[reference/hub-settings|hub's settings]] says how long the trash keeps a file. The **×** beside a file, **Delete forever**, and **Empty trash…** remove it for good, and both ask first. All Paperboat apps use the same trash for a hub: [Get back what you deleted](pb:paperboat/guides/organise/trash).
 
-The keys in Files are {kbd}`F2` to rename and {kbd}`Del` to trash. {kbd}`Left` and {kbd}`Backspace` go up to the folder above.
+## Choose what Files shows
 
-## Variations
+**Files** leaves out what you rarely open: settings, environments and what programs produce. **All files** in the menu **⋯** shows them.
 
-- **Important files and All files:** Files shows your own files. To see generated and settings files too, choose **All files** in the ⋯ menu at the head of Files, or {menu}`View > All files`.
-- **Order:** **Contents order** or **By name**, in the same menu. See [[guides/organise/set-contents-order|Set the contents order]].
-- **Folder icons:** **Set icon…** on a folder picks an emoji; search it or take a recent one. **Reset icon**, in the menu or at the foot of the picker, removes it. Each is an undo step. Other people see the icon too.
-- **Undo a new file:** it goes to the trash, with a warning if you changed it.
-- **Reveal:** **Reveal in Files** on a tab shows its file in the tree; **Reveal in file manager** shows it on your computer.
-- **Web pages:** an `.html` file opens as source, with **Open in browser**. The page runs apart from Malachite and reaches only the hub's files, never `.paperboat/` or hidden ones.
+**Order**, in the same menu, sorts the files **By name** or in **Contents order**, the order in which a book lists its chapters. [[guides/organise/set-contents-order|Set the contents order]] explains it.
 
-## If it doesn't work
+**Set icon…** in the menu of a folder gives it an emoji instead of the folder sign, so that you find it at a glance. The icon belongs to the hub, and others who open the hub see it too. **Reset icon** takes it away.
 
-- **Undo refuses:** something is now in the way, such as a new file with the old name. Move it and try again.
+## Tips
+
+- **Reveal in file manager** opens the folder of a file outside Malachite.
+- A file of another Paperboat app has **Open in** with the name of the app in its menu.
+- An `.html` file opens as text. **Open in browser** shows it as a page, which reaches the files of the hub and nothing else of Malachite.
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+| --- | --- |
+| An undo is refused | Something is in the way, such as a newer file with the old name. Rename that one and undo again. |
+| The menu greys **Rename…** and **Move to trash** | The hub is an example. [[guides/organise/open-an-example\|Copy it]] to change it. |
+| A file of the hub isn't in **Files** | Choose **All files**. Files in a folder `out` never show, because the hub's settings leave that folder out. |
 
 ## See also
 
-- [[guides/write/link-notes|Link notes]]: what a rename does to links.
-- [[guides/organise/manage-files|Use the trash]]
+- **Topics:** [[guides/write/link-notes|Link notes]], [[guides/organise/restore-a-version|Restore a version]], [Manage files in the Paperboat guide](pb:paperboat/guides/organise/files)
+- **Reference:** [[reference/interface#files-panel|The Files panel]]

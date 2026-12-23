@@ -1,43 +1,96 @@
 # Set the contents order
 
-Use this to give a hub chapters and a reading order. The reader, the site export and Files use it.
+Give the notes of a hub an order, like the chapters of a book. **Files**, the [[guides/share/read-a-hub|reader]] and an [[guides/share/export-a-site|exported site]] then all follow it. A hub of loose notes does well without; a guide, a thesis or course notes want it.
 
 > [!note] Picture: malachite-set-contents-order-card
 > **Shows:** the contents block of a note, and **Files** in the same order.
-> **State:** the hub *Rig guide* of the tutorial *Publish a hub as a book*, finished; the root `index.md` open; the pointer on the contents block, so that its keys show; every folder open in **Files**, which is in contents order.
+> **State:** the hub *Rig guide* of the tutorial *Publish a book*, finished; the root `index.md` open with the cursor outside the contents block, so that it shows as a card; the folder `rig` open in **Files**.
 > **Crop:** **Files** and the note beside it.
-> **Alt:** A tree of files in reading order, and the note that sets this order with a list of chapters.
+> **Alt:** A tree of files in reading order, and the note that sets this order with a list of three chapters.
 > **Caption:** The list in the note sets the order of the tree and of the book.
 
-1. In the hub's start note (`index.md`), add a code block and set its language to `toctree`.
-2. Put one link on each line.
-3. For a chapter that has pages, give its folder an `index.md` with its own `toctree` block.
+## Write the list
 
-The block shows as a **Contents** card with numbered lines, linked by title. Click a link to follow it, or click elsewhere in the card to edit the text. The marks reflect the last saved note.
+The order stands in the notes themselves. A block with the language `toctree` in `index.md`, the start note of the hub, names the next pages, one link on each line:
 
-By convention the block ends a folder's `index.md`. Files then puts the start note first, shows file names, puts a folder where its first listed note is and unlisted notes after, tagged *other page*. A hub whose start has no `toctree` is listed by name, and **Contents order** is greyed.
+````markdown
+```toctree
+[[before-you-start]]
+[[rig/index]]
+[[step-test]]
+```
+````
+
+To write such a block:
+
+1. Type three backticks on an empty line. A code block opens.
+2. Click **language** above it, type `toctree`, and press {kbd}`Enter`.
+3. Type the links, one on each line.
+
+When you click somewhere else, the block turns into a card, **Contents**, that shows the titles of the notes. You can also list notes that you haven't written yet: {menu}`Note > Create all missing` makes them all.
+
+## Make a chapter
+
+A chapter is a folder with an `index.md` of its own. The list names that note, like `[[rig/index]]` above, and the note names the pages in the folder:
+
+````markdown
+```toctree
+[[tank-and-pump]]
+[[wiring]]
+```
+````
+
+The reader numbers the pages from both lists:
+
+```text
+Rig guide
+1    Before you start
+2    The rig
+2.1  Tank and pump
+2.2  Wiring
+3    Run a step test
+```
+
+In a long list, put a heading above each group of pages and give every group a block of its own. The headings then show in the contents too, as *Topics* and *Reference* do in this guide.
 
 ## Change the order
 
-- **Drag in Files:** drop a note between two rows. Its line moves. A note with no line gets one. A note from another folder moves there first. Dropped onto a folder, the file moves and its line goes to the end of that folder's index. By name, a drag only moves files.
-- **In the block:** click the card, then {kbd}`Alt Up` or {kbd}`Alt Down` move the line.
-- **Add a note that is not listed:** press **Add here** under the card.
+Drag a note in **Files** to its new place between two others. Its line in the list moves with it. A note from another folder moves into this one at the same time. Drop a note on a folder, and its line goes to the end of that folder's list.
 
-## Fix a dashed row
+In the list itself, click the card and press {kbd}`Alt Up` or {kbd}`Alt Down` to move the line with the cursor.
 
-Press the row in Files, or use the keys at its right in the card: **Create**, **Pick…**, **Change the line** or **Remove the line**. Each but **Create** is one step that {kbd}`Ctrl Z` takes back. Renaming a listed note asks to change its line, and editing a line to an unknown name asks to rename the note.
+## Add a note to the list
 
-| The mark says | It means |
+A note that no list names stays readable. **Files** puts it after the others with the words *other page*, and the reader has it under **Other pages** at the end. To give it a place, open the `index.md` of its folder and press **Add here** under the card.
+
+## Repair a line
+
+When you rename or move a note in Malachite, its line follows. A line can still go wrong, for example when another program renames a file. The card then says what is the matter, with a key that repairs it. **Files** shows the line as a grey row, and a right-click on it has the same choices.
+
+| The card says | What to press |
 | --- | --- |
-| *no such note* | The line names no note |
-| *renamed* | The note was renamed; change the line |
-| *a folder* | Name the folder's index, such as `[[reference/index]]` |
-| *listed twice* | Only the first place counts |
-| *lists its parent* | The line would make a loop |
-| *not a link* | The line holds something else |
-| *other page* | The note is in no toctree |
+| *no such note* | **Create** makes the note. **Pick…** chooses the one the line means |
+| *renamed to* another name | **Change the line** |
+| *a folder, not a note* | The key that names the folder's `index` |
+| *already listed above*, or in another note | **Remove**. Only the first place counts |
+| *contains this note: left out* | Click the card and delete the line: a chapter can't hold itself |
+| *not a link* | Click the card and write one link on the line |
+
+## Tips
+
+- **Contents order** in the **⋯** menu of **Files** is the default. **By name** sorts by file name instead, and a drag there only moves files.
+- Write another name in a line, and Malachite asks whether to rename the note as well.
+- To begin with a note other than `index.md`, choose it as **Start** in {menu}`Settings > Hub`, under **Reader**. This guide starts with `getting-started.md`.
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+| --- | --- |
+| **Contents order** is grey | The start note has no `toctree` block. Write one. |
+| The reader lists every note under **Other pages** | The start note is another one than you think. Look at **Start** in the hub's settings. |
 
 ## See also
 
-- [[concepts/links-and-contents|Links and contents]]
-- [[reference/note-syntax|Note syntax]]: the `toctree` block.
+- **Examples:** [[tutorials/publish-a-book|Publish a book]]
+- **Concepts:** [[concepts/links-and-contents|Links and contents]]
+- **Reference:** [[reference/note-syntax|Note syntax]], [[reference/reader-settings|Reader settings]]

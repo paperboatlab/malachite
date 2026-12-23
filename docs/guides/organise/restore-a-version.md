@@ -1,32 +1,72 @@
 # Restore a version
 
-Use this to go back to how a note, or the whole hub, was before.
+Malachite keeps the earlier versions of your notes and files. When a sentence was better yesterday, or a script worked before you changed it, look at the old version and bring it back.
+
+## Bring back a note
+
+Suppose you tried new gains in *Pump check* of Tank Lab, and the old ones were better.
+
+1. Open the note.
+2. Go to **Versions** at the foot of the panel **Links**. Each row says when the version was made, what happened and who did it.
+3. Press **Restore** on the version from before the change. A dialog shows what is different.
+4. Press **Restore this version**.
 
 > [!note] Picture: malachite-restore-a-version-diff
 > **Shows:** the dialog that restores a version, with the lines that would change.
-> **State:** a copy of the example Tank Lab; in *Pump check* the gains changed from `kp 40, ki 2` to `kp 55, ki 3` and a second paragraph added, each kept as a version; **Restore** pressed on the first version.
+> **State:** a copy of the example Tank Lab; in *Pump check* the gains changed from `kp 40, ki 2` to `kp 55, ki 3` and a second paragraph added, each kept as a version; **Restore** pressed on the first version; **Unified** chosen.
 > **Crop:** the dialog.
-> **Alt:** A dialog with two columns of text, the changed words marked, and a key that restores the version.
-> **Caption:** Before anything changes you see what comes back.
+> **Alt:** A dialog with the text of a note, one line marked with a minus and three with a plus, and a key that restores the version.
+> **Caption:** The lines with a minus come back. The lines with a plus go.
 
-1. Open the note.
-2. In the Links panel, find **Versions**.
-3. Press **Restore** on the version.
-4. Read the differences, in **Unified** or **Split** view.
-5. Press **Restore this version**.
+Read the dialog from the old version to the present. Lines with a minus are in the old version, and you get them back. Lines with a plus are in the note now, and they go:
 
-The old text is back. The current one stays in the versions, so you can return to it.
+```text
+- These gains go into [[step-response-5cm]]: kp 40, ki 2.
++ These gains go into [[step-response-5cm]]: kp 55, ki 3.
+```
 
-## Variations
+**Split** shows the two texts beside each other, the old one at the left.
 
-- **The whole hub:** switch from **This note** to **Whole hub**. The dialog lists the files that change.
-- **From a terminal:** `paperboat hub history <hub> [path]` and `paperboat hub restore <hub> <version> [path]`.
+Nothing is lost by going back. The text you had a moment ago is a version too, so you can restore it in the same way.
 
-## If it doesn't work
+## Bring back any other file
 
-- **Nothing was restored:** the note has text that is not saved. Save it first.
-- **No versions:** history needs Git on the computer. An example keeps none.
+Scripts, data and pictures have versions as well. Click the file in **Files**: its versions are in the same place. For a file that you deleted, [[guides/organise/manage-files#get-back-a-deleted-file|the trash]] is quicker.
+
+## Bring back the whole hub
+
+Choose **Whole hub** above the versions. The list now has every change in the hub, such as *Added 3 files* or *Removed tag-check.md*. The dialog lists the files that differ, and a click on one shows its lines.
+
+Restoring the hub puts every file of that version back as it was and brings back the ones deleted since. Files you made later stay.
+
+In a terminal, name the hub, the version and, for a single file, its path:
+
+```text
+$ paperboat hub history "Tank study" levels.md
+VERSION        WHEN               WHO   WHAT
+e2c047d91a7f   2026-12-23 22:42   Mei   Edited
+c67c4acaef68   2026-12-23 22:41   Mei   Added
+$ paperboat hub restore "Tank study" c67c4acaef68 levels.md
+restored levels.md from c67c4acaef68; the version before is kept
+```
+
+## Know what is kept
+
+Malachite makes a version when you press {kbd}`Ctrl S`, when you go to another note, when the files have been still for two minutes, and when you close the hub. So press {kbd}`Ctrl S` before a change you aren't sure about. What another program changes while Malachite is closed becomes one version the next time you open the hub.
+
+Versions are kept for as long as the hub exists. The panel lists the last 30 of them, the command the last 200. [[concepts/history-and-sealing|History and sealing]] explains what is left out, and how the history travels with the hub.
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+| --- | --- |
+| *History needs Git on this computer* | The versions are stored with the program Git. Install it and open the hub again. |
+| *An example keeps no versions* | [[guides/organise/open-an-example#make-a-copy-to-change\|Copy the example]]. The copy keeps them. |
+| A file has no versions | Its name is under **Leave out** in the [[reference/hub-settings\|hub's settings]], or it is in a folder that is a Git repository of its own. |
+| Several versions show as one row, *2 rapid edits* | They were made within half a minute of each other. Click the row to see each. |
 
 ## See also
 
-- [[concepts/history-and-sealing|History and sealing]]
+- **Topics:** [[guides/organise/seal-a-note|Seal a note]], [Go back to an earlier version](pb:paperboat/guides/hubs/history)
+- **Concepts:** [[concepts/history-and-sealing|History and sealing]]
+- **Reference:** [[reference/interface#links-panel|The Links panel]]

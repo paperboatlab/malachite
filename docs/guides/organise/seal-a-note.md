@@ -1,33 +1,60 @@
 # Seal a note
 
-Use this to freeze a note that records something, such as a test or a sign-off.
+Seal a note when its text must stay as it is: a finished measurement, a calibration, a report you signed off. Malachite then takes no more changes to it, and stores a fingerprint of the text with the date and your name.
+
+## Seal it
+
+1. Open the note and read it once more. What you typed last is sealed too.
+2. Press **Seal…** at the right of the note's path.
+3. Press **Seal**.
 
 > [!note] Picture: malachite-seal-a-note-sealed
-> **Shows:** a sealed note, with its seal in the head.
+> **Shows:** a sealed note, with the word *sealed* in its head and the time among its properties.
 > **State:** a copy of the example Tank Lab; *Pump check* sealed with **Seal…**, with the author *Mei*.
 > **Crop:** the note from its path to the end of the text.
-> **Alt:** A note with a seal in its head that names who sealed it and when.
-> **Caption:** A sealed note says who sealed it and when.
+> **Alt:** A note whose head says sealed, with the status sealed and the time of the seal among its properties.
+> **Caption:** A sealed note says so in its head, and shows when it was sealed.
 
-1. Open the note.
-2. Press the seal key at the right of the note's path, or choose {menu}`Note > Seal…`.
-3. Confirm.
+The note now says *sealed* where it said *saved*, its **status** is *sealed*, and the time stands among its properties. In the file they are four lines:
 
-The path line says *sealed*. The properties gain who sealed it, when, and a hash of the text, and `status` becomes `sealed`. The log records it.
+```yaml
+status: sealed
+sealed: "2026-12-23T21:53:49Z"
+sealed_by: Mei
+hash: "sha256:9ae010003aba0a1f46a36462c6b5c4a539abc9e269b22da20446e5138d956ad3"
+```
 
-> [!warning]
-> Sealing can't be undone. To correct a sealed note, write a new one.
+The [[guides/see-results/explore-links#see-what-happened|log]] of the hub records the seal as well.
 
-## Variations
+## What a seal stops
 
-- **From Files:** **Seal…** is in a note's menu.
-- **Links:** a rename or move elsewhere leaves a sealed note's links as they are, and a notification counts them.
+In Malachite you can still read a sealed note, copy from it and link to it. You can't type in it, change its properties, or run its cells. Their results stay as they were. The file can be renamed and moved, because its name isn't part of the text.
 
-## If it doesn't work
+A link in a sealed note stays as it was written. When you rename the note it points to, a message says so: *1 link left in 1 sealed note*.
 
-- **The note takes no typing and its cells don't run:** that is the seal. A sealed note keeps its cells' outputs.
+To correct something, write a new note and link the sealed one, for example with the line `Replaces [[pump-check]]: the gains were for the old sensor.`
+
+## What a seal doesn't stop
+
+A seal protects a note from changes by accident. It is no lock against somebody who wants to change it:
+
+- Another program can write the file, and Malachite doesn't point that out.
+- A version from before the seal can be [[guides/organise/restore-a-version|restored]], and the note is then open again. The sealed text stays in its versions.
+
+The fingerprint tells you whether the text is still the one that was sealed. It is the SHA-256 sum of everything below the properties. In a terminal, in the folder of the note:
+
+```sh
+sed '1,/^---$/d' pump-check.md | sha256sum
+```
+
+```text
+9ae010003aba0a1f46a36462c6b5c4a539abc9e269b22da20446e5138d956ad3  -
+```
+
+The two are the same, so nobody has touched the text. On a Mac, write `shasum -a 256` for `sha256sum`. Somebody who changes the text can also write a new fingerprint, so for a proof keep the number in another place too, for example in an email to a colleague.
 
 ## See also
 
-- [[concepts/history-and-sealing|History and sealing]]
-- [[reference/formats|Formats]]: the seal's properties.
+- **Topics:** [[guides/organise/restore-a-version|Restore a version]], [[guides/share/export-a-note|Export a note]]
+- **Concepts:** [[concepts/history-and-sealing|History and sealing]]
+- **Reference:** [[reference/formats|File formats]]
