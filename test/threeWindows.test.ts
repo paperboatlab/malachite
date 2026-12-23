@@ -58,6 +58,18 @@ const waits = (wins: Win[], connected: string[]) =>
     ...[...w.asks].map((r) => w.name + ": waiting for " + new URL(r.url()).pathname),
   ]);
 
+/** What a window says of its note at the end. It says "saving…" while it joins the note again, as it does when its live
+ *  socket opens, so it is asked until it has that answer. */
+async function says(w: Win, what: RegExp, end: number) {
+  const status = w.page.locator(".crumb .row-end > span").first();
+  let said = await status.innerText();
+  while (!what.test(said) && Date.now() < end) {
+    await sleep(100);
+    said = await status.innerText();
+  }
+  assert.match(said, what, `${w.name} says "${said}"`);
+}
+
 async function readNote(page: Page) {
   return page.locator(".pm-doc").evaluate((root) => {
     // ProseMirror's root view description holds the document it rendered.
@@ -79,7 +91,7 @@ async function readNote(page: Page) {
 
 // The reader of a failed round asked to join just as its network dropped everything: it was still waiting for that
 // answer, and showed the note as before, when the round ended and compared it.
-test("a round does not end while a reader waits for an answer its network took", {
+test("a round does not end while a window waits for an answer", {
   skip,
   timeout: 90_000,
 }, async () => {
@@ -129,6 +141,22 @@ test("a round does not end while a reader waits for an answer its network took",
       await sleep(600);
     }
     assert.match(await shown(), /owner1;/);
+    // A saved note that is joined again says "saving…" until the answer comes.
+    let answer = () => {};
+    const answered = new Promise<void>((r) => (answer = r));
+    await page.unroute("**/api/live/join");
+    await page.route("**/api/live/join", async (route) => {
+      await answered;
+      await route.continue();
+    });
+    await page.locator('.file-row[data-path="b.md"]').click();
+    await page.locator(".pm-doc").getByText("Other").waitFor();
+    await page.locator('.file-row[data-path="a.md"]').click();
+    await page.locator(".pm-doc").getByText("line six").waitFor();
+    await assert.rejects(says(reader, /^saved$/, Date.now() + 500), /saving…/);
+    const saved = says(reader, /^saved$/, Date.now() + 20_000);
+    answer();
+    await saved;
   } finally {
     way.close();
     await app.close();
@@ -613,8 +641,7 @@ async function round(t: TestContext, seed: number) {
       say(`${w.name}: ${dirty ? "unsaved" : "all saved"}`);
       assert.equal(dirty, 0, w.name + " is still saving");
       assert.equal(await dialog(w), null, w.name + " is still waiting for an answer");
-      const status = await w.page.locator(".crumb .row-end > span").first().innerText();
-      assert.match(status, source(w.name) ? /^(saved|[Rr]ead-only\b.*)$/ : /^saved$/, w.name);
+      await says(w, source(w.name) ? /^(saved|[Rr]ead-only\b.*)$/ : /^saved$/, end);
     }
     await wins[0].page.evaluate(() =>
       fetch("/api/versions/checkpoint", {

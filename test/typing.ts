@@ -295,9 +295,10 @@ function reopen(doc: Node, disk: string) {
 /** An Enter or a letter in a note. A paragraph an Enter made again as it was keeps what it was read from. */
 function insert(doc: Node, step: ReplaceStep) {
   const block = doc.resolve(step.from).index(0),
-    was = doc.child(block),
+    was = doc.maybeChild(block),
     { doc: next } = step.apply(doc);
   assert.ok(next, "invalid step at " + step.from);
+  if (!was) return next; // a paragraph behind the last one
   const source = readFrom(was);
   for (const now of [next.child(block), next.maybeChild(block + 1)])
     if (source !== null && now && now !== was && now.eq(was)) {
@@ -331,7 +332,8 @@ export function replayTyping(
     const first = opened[0];
     assert.equal(first.text, expected, "wrong initial join");
     expected = disk;
-    const seen = new Set<string>();
+    const seen = new Set<string>(),
+      wrote = new Set<string>();
     let version = 0,
       opening = 0;
     function checkJoins(until: number) {
@@ -385,26 +387,36 @@ export function replayTyping(
         id + " unbound writer " + by,
       );
       authors.set(by, window);
+      // The first submission of a window that comes back after a restart also has what the file didn't hold of the
+      // place it goes on from: an empty paragraph, or the spaces before a word. Nobody typed those again.
+      const back = p > 0 && !wrote.has(by);
+      wrote.add(by);
+      const all = steps.map((json) => Step.fromJSON(schema, json));
       const put: string[] = [];
-      for (const json of steps) {
-        const step = Step.fromJSON(schema, json);
+      for (const [i, step] of all.entries()) {
         assert.ok(step instanceof ReplaceStep && step.from === step.to, id + " unexpected replacement");
-        const { from: at, slice } = step;
-        const char = slice.content.firstChild?.text ?? "";
+        const { from: at, slice } = step,
+          { openStart, openEnd, size, content } = slice,
+          next = all[i + 1];
+        const char = content.firstChild?.text ?? "";
         const enter =
-          slice.openStart === 1 &&
-          slice.openEnd === 1 &&
-          slice.size === 2 &&
-          slice.content.childCount === 2 &&
-          slice.content.firstChild?.isTextblock &&
-          slice.content.lastChild?.isTextblock;
-        assert.ok(
-          enter || (char.length === 1 && slice.size === 1 && !slice.openStart && !slice.openEnd),
-          id + " unexpected insertion",
-        );
+          openStart === 1 &&
+          openEnd === 1 &&
+          size === 2 &&
+          content.childCount === 2 &&
+          content.firstChild?.isTextblock &&
+          content.lastChild?.isTextblock;
+        const text = char.length === size && !openStart && !openEnd;
+        const again =
+          back &&
+          next instanceof ReplaceStep &&
+          (text
+            ? /^ +$/.test(char) && next.from === at + size && /^\S/.test(next.slice.content.firstChild?.text ?? "")
+            : !openStart && size === 2 && content.firstChild?.type === schema.nodes.paragraph && next.from === at + 1);
+        assert.ok(enter || again || (text && size === 1), id + " unexpected insertion");
         version++;
         doc = insert(doc, step);
-        if (char) letters.push({ by, char, call, at: id });
+        if (char && !again) letters.push({ by, char, call, at: id });
         put.push(at + ":" + JSON.stringify(char));
       }
       say(id + " " + by + " " + put.join(" "));

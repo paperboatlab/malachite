@@ -2203,6 +2203,11 @@ test("the accepted steps of two people typing over a restart make the file, and 
     step.to--;
   }, /reproduce the file/);
   refuse(([a]) => {
+    const step = a.batches[1].batch.steps[0] as { slice: { content: { text: string }[] } };
+    assert.equal(step.slice.content[0].text, " ");
+    step.slice.content[0].text = "  "; // only a window that comes back after a restart puts in two at once
+  }, /unexpected insertion/);
+  refuse(([a]) => {
     a.batches[1].batch.batch = a.batches[0].batch.batch;
   }, /duplicate or empty/);
   refuse(([, b]) => {
@@ -2911,6 +2916,64 @@ test("an Enter at the end of a reopened line leaves the space it was read with",
   const shown = doc.content.content.map((n) => ({ type: n.type.name, text: n.textContent }));
   checkTypingNote(doc, disk, shown);
 });
+
+for (const [name, text, begin] of [
+  [
+    // The letter that was on its way takes its whole word to Versions, and the two spaces around it stay.
+    "the spaces before a word",
+    " owner1;  owner3;",
+    async ({ owner, type, send, move }) => {
+      await send(owner, 1, " owner1;");
+      owner.unreachable = true;
+      await send(owner, 2, " o");
+      type(owner, 2, "wner2;");
+      move(owner, "owner1; "); // the end of a long line on the screen
+      type(owner, 3, " owner3;");
+    },
+  ],
+  [
+    "the empty line a word was begun on",
+    "\n\nowner1;",
+    async ({ world, owner, type }) => {
+      owner.session.apply(owner.session.state.tr.split(owner.session.state.selection.head));
+      await world.tick();
+      owner.offline();
+      type(owner, 1, " owner1;");
+    },
+  ],
+] as [string, string, (pair: Awaited<ReturnType<typeof typingPair>>) => Promise<void>][])
+  test("a window puts back " + name + " after a restart, and the steps make the file", async (t) => {
+    const pair = await typingPair(t),
+      { world, ada, owner, initial, capture, keys, windows, send, move } = pair;
+    await begin(pair);
+    for (const w of world.wins) w.offline();
+    world.live.close();
+    world.stop();
+    const first = capture.cut(world.file);
+    world.live = world.make({ writeMs: 60_000 });
+    const back = async (w: Win) => {
+      w.stream = new Stream();
+      world.live.open(w.stream as unknown as http.ServerResponse, w.id, w.who);
+      w.back();
+      await world.tick();
+    };
+    await back(ada);
+    move(ada, "line five");
+    await send(ada, 1, " ada1;");
+    await back(owner);
+    assert.equal((await owner.session.save()).saved, true);
+    await world.tick();
+    const disk = initial.replace("line five", "line five ada1;").replace("line six", "line six" + text);
+    assert.deepEqual([world.file, ada.text, owner.text], [disk, disk, disk]);
+    // what was typed and has no place in the note is whole in a version
+    for (const { word } of keys) assert.ok([disk, ...world.rescued.map((r) => r.text)].some((x) => x.includes(word)));
+    const doc = replayTyping(world.root, initial, [first, capture.cut(disk)], keys, windows, () => {});
+    checkTypingNote(
+      doc,
+      disk,
+      owner.session.state.doc.content.content.map((n) => ({ type: n.type.name, text: n.textContent })),
+    );
+  });
 
 test("a paragraph of only spaces is an empty line in the file", () => {
   const first = parse("owner18; \n");
