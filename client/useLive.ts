@@ -28,6 +28,8 @@ export function useLive(o: {
   saved: (path: string) => void;
   failed: (path: string, text: string, why: string, shown: boolean) => void;
   reload: (path: string) => void;
+  /** Words typed in the note are only in this version of it now. */
+  lost: (path: string, version?: string) => void;
 }) {
   const current = useRef(o);
   current.current = o;
@@ -47,8 +49,9 @@ export function useLive(o: {
     if (!path || !o.note) return;
     const known = sessions.get(path);
     if (known && !known.status().gone && !known.status().off && known.status().sealed === !!sealed) return known;
+    const lost = (version?: string) => current.current.lost(path, version);
     return new LiveSession(
-      { path, window: windowId, text: o.note.text, ask: socket.ask, connected },
+      { path, window: windowId, text: o.note.text, ask: socket.ask, connected, lost },
       guest ? socket : undefined,
     );
   }, [path, sealed, sessions, socket]);
@@ -76,9 +79,15 @@ export function useLive(o: {
     const leave = (e: PageTransitionEvent) => {
       if (!e.persisted && connected()) void request("leave", { window: windowId, closing: true }, true).catch(() => {});
     };
+    // as for a note edited alone, closing the page asks while words typed here haven't reached the server
+    const unsent = (e: BeforeUnloadEvent) => {
+      if ([...sessions.values()].some((s) => s.pending)) e.preventDefault();
+    };
     addEventListener("offline", offline);
     addEventListener("pagehide", leave);
+    addEventListener("beforeunload", unsent);
     return () => {
+      removeEventListener("beforeunload", unsent);
       removeEventListener("offline", offline);
       removeEventListener("pagehide", leave);
       socket.close();

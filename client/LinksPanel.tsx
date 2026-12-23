@@ -6,7 +6,7 @@ import { api, type Item, type Links, type NoteData, type Version } from "./api.t
 import { createPath } from "./create.ts";
 import { HubGraph, type Link } from "./Graph.tsx";
 import { HELP } from "./help.ts";
-import { LinksCard, RestoreDialog } from "./Side.tsx";
+import { type AskedVersion, LinksCard, RestoreDialog } from "./Side.tsx";
 import { LINKS_W } from "./widths.ts";
 
 export type LinksPanelProps = {
@@ -33,6 +33,7 @@ export type LinksPanelProps = {
   saveAll: (paths?: string[]) => Promise<boolean>;
   unsavedFiles: () => string[];
   restoreBlocked: (path: string) => void;
+  versionsOf: AskedVersion | null;
 };
 
 export function LinksPanel(o: LinksPanelProps) {
@@ -59,6 +60,7 @@ export function LinksPanel(o: LinksPanelProps) {
     saveAll,
     restoreBlocked,
     unsavedFiles,
+    versionsOf,
   } = o;
   /** What is typed and not yet saved in the files a restore writes over is saved first, so that the version it keeps
    *  holds it; false, and nothing is restored, when it can't be (malachite#541). */
@@ -102,6 +104,7 @@ export function LinksPanel(o: LinksPanelProps) {
         onOpen={glance}
         onCreate={(n) => onLink(createPath(n, true, current ?? ""), true)}
         onRestore={(v, path) => setRestore({ v, path })}
+        reveal={versionsOf}
         graph={
           current && t === "md" ? (
             <HubGraph focus={current} links={allLinks} items={items} local onOpen={glance} />

@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-help-ids/1",
   "app": "malachite",
-  "version": "0.14.1",
+  "version": "0.15.2",
   "ids": [
     {
       "id": "malachite.page.start",
@@ -86,11 +86,6 @@
       "id": "malachite.dialog.about",
       "kind": "dialog",
       "title": "About Malachite"
-    },
-    {
-      "id": "malachite.dialog.connect-hub",
-      "kind": "dialog",
-      "title": "Connect to a hub"
     },
     {
       "id": "malachite.dialog.new-hub",
@@ -1138,6 +1133,11 @@
       "title": "{path} is in the hub's own packages: changed only on the computer that shares this hub"
     },
     {
+      "id": "malachite.msg.share-hub-file",
+      "kind": "message",
+      "title": "{path} isn't changed from another computer while the hub's file can't be read"
+    },
+    {
       "id": "malachite.msg.share-whole-hub",
       "kind": "message",
       "title": "the whole hub is restored, moved or trashed only on the computer that shares it"
@@ -1191,6 +1191,11 @@
       "id": "malachite.msg.live-off",
       "kind": "message",
       "title": "live editing isn't on for this hub"
+    },
+    {
+      "id": "malachite.msg.words-kept",
+      "kind": "message",
+      "title": "Some of your words are not in the note"
     },
     {
       "id": "malachite.msg.live-too-many",

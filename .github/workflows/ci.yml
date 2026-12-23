@@ -3,17 +3,24 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
 
-# A newer push cancels the run before it on the same branch, main's included: only main's newest commit needs a full
-# run. A tag's release.yml is never cancelled.
+# A pull request and the merge queue run the quick jobs and `ready`; main and Run workflow run everything, the browser
+# tests too (Run workflow on a branch is how to run those before a merge).
+
+# A pull request's newer push cancels its older run. A running run of main is never cancelled: GitHub keeps one more
+# waiting, and a newer one takes its place, so several merges get one full run. A queue entry's run is its own group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref_type == 'tag' && github.run_id || github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  group: ${{ github.workflow }}-${{ (github.ref_type == 'tag' || github.event_name == 'merge_group') && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # format, lint, types, docs/export, and the tests that start no browser (scripts/test-files.sh)
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - run: scripts/lint-workflows.sh  # a workflow GitHub can't parse never runs, and says so nowhere
@@ -25,9 +32,31 @@ jobs:
       - run: npm ci
       - run: npm run check   # format, lint (errors only) and typecheck: what `npm run check` says locally
       - run: npm run docs:export -- --check   # docs/export/ is what the code makes now (paperboat-ui docs/export.md)
-      - run: npm run build   # before the tests: keys.test.ts drives the built page in Chrome
-      - run: npm test
+      - run: npm run build
+      - run: TEST_FILES="$(scripts/test-files.sh other)" npm test
         env: { PAPERBOAT_EXAMPLES_DIR: "${{ github.workspace }}/.examples" }
+
+  # the tests that start a browser, in two halves side by side (Node splits the files): slow, not on a pull request or
+  # in the merge queue
+  browser:
+    name: browser tests
+    if: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
+    strategy:
+      fail-fast: false  # every file runs, whatever the other half found
+      matrix:
+        shard: [1, 2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: paperboatlab/paperboat-examples, ref: fed9390b23ce7c67c2ce3e38f90f380f4590f00c, path: .examples }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build   # before the tests: keys.test.ts drives the built page in Chrome
+      - run: TEST_FILES="$(scripts/test-files.sh browser)" npm test
+        env: { PAPERBOAT_EXAMPLES_DIR: "${{ github.workspace }}/.examples", TEST_SHARD: "${{ matrix.shard }}/2" }
 
   # Malachite's own docs hub (docs/), exported as the site at this pull request's own build (a release from before the
   # hub's settings moved to .paperboat/ would not read the hub's reader.toml: its title and icon would go and the check
@@ -135,3 +164,18 @@ jobs:
       - name: The broken fixture failed its check
         if: steps.broken.outcome != 'failure'
         run: echo "::error::the action passed test/hubs/docs-broken, whose index.md links a note it hasn't"; exit 1
+
+  # the one check a pull request and the merge queue require: every quick job passed. A new quick job goes in `needs`
+  ready:
+    name: ready
+    needs: [check, docs, tarball, hub-site]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every quick job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(to_entries[]; .value.result == "success")' <<< "$NEEDS" > /dev/null

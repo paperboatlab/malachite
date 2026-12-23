@@ -5,9 +5,9 @@ import { type DialogsAction, dialogSetters, dialogsReducer, NO_DIALOGS } from ".
 import { firstPage, pageReducer } from "../client/state/page.ts";
 
 test("a dialog shows while it holds what it asks for, and shuts with null, false or nothing", () => {
-  let s = dialogsReducer(NO_DIALOGS, { type: "dialogs/show", dialog: "dlg", holds: "connect" });
-  assert.equal(s.dlg, "connect");
-  assert.equal(dialogsReducer(s, { type: "dialogs/show", dialog: "dlg", holds: "connect" }), s);
+  let s = dialogsReducer(NO_DIALOGS, { type: "dialogs/show", dialog: "dlg", holds: "open" });
+  assert.equal(s.dlg, "open");
+  assert.equal(dialogsReducer(s, { type: "dialogs/show", dialog: "dlg", holds: "open" }), s);
   s = dialogsReducer(s, { type: "dialogs/show", dialog: "settings", holds: "editor" });
   s = dialogsReducer(s, { type: "dialogs/show", dialog: "dlg", holds: "" });
   assert.deepEqual([s.dlg, s.settings], ["", "editor"]);

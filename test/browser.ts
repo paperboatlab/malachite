@@ -141,5 +141,20 @@ export async function filesMore(page: Page, name: string | RegExp) {
     .click();
 }
 
+/** The kit's NOTCH_GUARD_MS (paperboat-ui#548), which it doesn't export. */
+const NOTCH_GUARD_MS = 300;
+
+/** Opens the note's notch as a person does, so that a press on its keys counts: one that comes with the pointer's
+ *  arrival only keeps it open. */
+export async function openNotch(page: Page) {
+  const peek = page.locator(".note .notch-peek");
+  // open already: the resting key takes no pointer, and there is no arrival to wait out
+  if ((await peek.getAttribute("aria-expanded")) !== "true") {
+    await peek.hover();
+    await page.waitForTimeout(NOTCH_GUARD_MS);
+  }
+  await page.locator(".note .notch[data-open] .notch-full:not([inert])").waitFor();
+}
+
 /** Ctrl as the page shows it: ⌘ on a Mac (paperboat-ui's describe, malachite#243). */
 export const CTRL = process.platform === "darwin" ? "⌘" : "Ctrl";

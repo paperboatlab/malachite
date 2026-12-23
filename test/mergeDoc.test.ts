@@ -6,6 +6,7 @@ import { history, undo } from "prosemirror-history";
 import { EditorState, TextSelection, type Transaction } from "prosemirror-state";
 import { mergeStep } from "../client/editor/mergeDoc.ts";
 import { parse, serialize } from "../shared/noteDocument.ts";
+import { mergeText, readBefore } from "../shared/noteMerge.ts";
 import { merge3 } from "../client/merge.ts";
 import { mergeView } from "../client/mergeView.ts";
 import { EditorState as Source } from "@codemirror/state";
@@ -138,4 +139,48 @@ test("merge into Edit source: the text is the merged one, whatever changed", () 
     mergeView(view, now, false);
     assert.equal(state.doc.toString(), now, `${JSON.stringify(was)} → ${JSON.stringify(now)}`);
   }
+});
+
+test("two changes of one text made into one keep what both put in, and take out only what both started from", () => {
+  const base = "alpha one\n\nbeta two\n";
+  const both = (typed: string, written: string) => mergeText(base, typed, written);
+  // the same place: both are there
+  assert.equal(
+    both(base.replace("one", "one typed"), base.replace("one", "one theirs")),
+    "alpha one theirs typed\n\nbeta two\n",
+  );
+  // a word typed on while the other side adds after it
+  assert.equal(both(base.replace("one", "onexx"), base.replace("one", "one, so")), "alpha onexx, so\n\nbeta two\n");
+  // one side takes words out, the other adds elsewhere
+  assert.equal(both(base.replace("alpha ", ""), base.replace("two", "two three")), "one\n\nbeta two three\n");
+  // the same change is made once
+  assert.equal(both(base.replace("one", "1"), base.replace("one", "1")), base.replace("one", "1"));
+  // words typed into a line the other side takes out stay a line of their own
+  assert.equal(both(base.replace("one", "one typed"), "beta two\n"), " typed\n\nbeta two\n");
+  // one side only
+  assert.equal(both(base, base.replace("one", "uno")), base.replace("one", "uno"));
+  assert.equal(both(base.replace("one", "uno"), base), base.replace("one", "uno"));
+});
+
+test("the older copy a program read: the nearest of those whose words put in since aren't in its text", () => {
+  const first = "# T\n\nold one\n",
+    second = "# T\n\none\n", // a word taken out
+    latest = "# T\n\none typed here\n",
+    past = [first, second],
+    renamed = (text: string) => text.replace("# T", "# New");
+  // the program's change on top of what the file held, one of the typed words put right in it too: no older copy
+  assert.equal(readBefore(renamed(latest), past, latest), undefined);
+  assert.equal(readBefore(latest.replace("typed", "types"), past, latest), undefined);
+  // saved from an older copy: that one, also when something was taken out after it was read
+  assert.equal(readBefore(renamed(second), past, latest), second);
+  assert.equal(readBefore(renamed(first), past, latest), first);
+  // put back as it was
+  assert.equal(readBefore(first, past, latest), undefined);
+  // the typed words went with the older ones around them: removed, not missed by an older copy
+  assert.equal(readBefore("# T\n", past, latest), undefined);
+  // where nothing was put in since, there is nothing to miss: what the file held just before is the base
+  assert.equal(readBefore(renamed(first), [first], second), undefined);
+  assert.equal(readBefore(renamed(first), [first], ""), undefined);
+  // too much differs to be looked through in time
+  assert.equal(readBefore(renamed(first) + "more\n".repeat(2000), past, latest), undefined);
 });

@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { END, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
+import { END, makeHub, openNotch, skip, startApp, tempDir, waitForFile } from "./browser.ts";
 
 const NOTE = "# Pick\n\nLook\n";
 const FILES: Record<string, string> = {
@@ -241,7 +241,7 @@ for (const keys of ["standard", "vim", "helix"] as const) {
       assert.equal(await page.locator(".search.line").count(), 0, "no list in the source");
       if (keys !== "standard") await page.keyboard.press("Escape");
       await waitForFile(file, (t) => /^# Pick\n\nLook\n\n!\[\[script\.jl\]\]\n?$/.test(t));
-      await page.locator(".note .notch-peek").hover();
+      await openNotch(page);
       await page.getByRole("button", { name: "Back to the note" }).click();
       await runCard(page).waitFor();
       assert.deepEqual(errors, []);

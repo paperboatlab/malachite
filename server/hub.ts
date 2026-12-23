@@ -25,6 +25,8 @@ export type Event = {
   time: string;
   actor: string;
   guest?: string;
+  /** Their colour, where their sign-in gave one. */
+  color?: number;
   action: string;
   target?: string;
   details?: Record<string, unknown>;
@@ -1332,6 +1334,7 @@ export class Hub {
       time: new Date().toISOString(),
       actor: this.actor,
       ...(whoActs() ? { guest: whoActs()!.guest } : {}),
+      ...(whoActs()?.color ? { color: whoActs()!.color } : {}),
       action,
       ...(target ? { target } : {}),
       ...(details ? { details } : {}),

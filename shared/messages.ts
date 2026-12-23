@@ -1782,6 +1782,16 @@ export const MESSAGES = msg([
     fix: "Change it there, or put your file in another folder.",
   },
   {
+    id: "malachite.msg.share-hub-file",
+    level: "error",
+    from: "server",
+    title: "{path} isn't changed from another computer while the hub's file can't be read",
+    params: { path: "the file or folder to change" },
+    meaning:
+      "The hub's file, .paperboat/hub.toml, names the hub's own packages, which others don't change. It can't be read or is empty, so they stay closed.",
+    fix: "Ask whoever shares the hub to look at .paperboat/hub.toml.",
+  },
+  {
     id: "malachite.msg.share-whole-hub",
     level: "error",
     from: "server",
@@ -1880,6 +1890,16 @@ export const MESSAGES = msg([
     meaning:
       "Live editing works in a hub that is shared with others, on the computer that shares it and on theirs. This hub isn't shared, or another one is open on that computer now.",
     fix: "Nothing to do; its notes are saved as they always were.",
+  },
+  {
+    id: "malachite.msg.words-kept",
+    level: "warning",
+    from: "page",
+    title: "Some of your words are not in the note",
+    detail: "They could not be placed where you typed them. A copy is in Versions.",
+    meaning:
+      "In a shared hub, something you typed couldn't go back where you typed it: the text there changed meanwhile, or Malachite started again. Your text, as you had it, is a version of the note.",
+    fix: "Press Show them: Versions opens at the copy. Restore on it shows the copy beside the note. Copy the words you are missing.",
   },
   {
     id: "malachite.msg.live-too-many",

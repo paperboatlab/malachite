@@ -8,19 +8,19 @@ import os from "node:os";
 import path from "node:path";
 import { after, test, type TestContext } from "node:test";
 import { closeHistory } from "prosemirror-history";
-import type { Node } from "prosemirror-model";
+import { Fragment, type Node } from "prosemirror-model";
 import { TextSelection } from "prosemirror-state";
 import { Transform } from "prosemirror-transform";
 import { liveKey, type LiveState } from "../client/editor/livePlugin.ts";
 import { undo } from "../client/editor/ownUndo.ts";
-import { type Answer, type Head, LiveSession, type LiveStatus } from "../client/liveSession.ts";
+import { type Answer, type Head, lacks, LiveSession, type LiveStatus } from "../client/liveSession.ts";
 import type { Edits, Part } from "../server/edits.ts";
 import { type Hub, HubError } from "../server/hub.ts";
 import { Live, type LiveTimes } from "../server/live.ts";
 import { Reply } from "../server/routes/context.ts";
 import type { Who } from "../server/who.ts";
 import { parse, schema, serialize, sourceOf } from "../shared/noteDocument.ts";
-import { checkTypingNote, type Key, type Sample, observeTyping, replayTyping } from "./typing.ts";
+import { checkTypingNote, type Key, observeTyping, replayTyping } from "./typing.ts";
 
 const NOTE = "alpha\n\nbeta\n\ngamma\n";
 const OTHER = "# B\n\nsecond\n";
@@ -113,6 +113,7 @@ class World {
           world.rescued.push({ text, by });
           return true;
         },
+        versionOf: () => `version ${world.rescued.length}`,
       } as unknown as Edits;
     return new Live({
       hub: () => hub,
@@ -172,6 +173,10 @@ class Win {
   /** Let the stream and typing overtake one HTTP reply. */
   delay?: { route: string; until: Promise<void> };
   asks: string[] = [];
+  /** How often a session said that typed words are only in a version now. */
+  told = 0;
+  /** The version it named last. */
+  copy?: string;
   /** Everything the server wrote to its stream. */
   heard: Record<string, any>[] = [];
   who: Who;
@@ -191,6 +196,10 @@ class Win {
       window: this.id,
       path,
       text,
+      lost: (version) => {
+        this.told++;
+        this.copy = version;
+      },
       ask: async (route, body) => {
         this.asks.push(route);
         if (this.unreachable) {
@@ -219,7 +228,8 @@ class Win {
           : { status: 200, body: json as Answer["body"] };
       },
       connected: () => this.online,
-      later: (fn) => void world.timers.push(fn),
+      // what is only put off to the end of this turn isn't one of the session's waits, which the tests step by hand
+      later: (fn, ms) => void (ms ? world.timers.push(fn) : setImmediate(fn)),
     });
   }
   /** The window shows b.md as well: a session of its own, under the same window. */
@@ -427,7 +437,7 @@ test("what was missed while the connection was gone comes in, and what was typed
 
 for (const route of ["save", "leave"] as const)
   for (const reset of ["before", "during"] as const)
-    test(`${route} cannot confirm an ACK from a file replaced ${reset} the writer`, async (t) => {
+    test(`a ${route} right after another program wrote the note, ${reset} it was seen, keeps both`, async (t) => {
       const world = new World({ writeMs: 60_000 }),
         a = world.open("Ada", "win-ada-0001");
       t.after(() => world.stop());
@@ -435,11 +445,12 @@ for (const route of ["save", "leave"] as const)
       a.type(" draft", "alpha");
       await world.tick();
       const draft = a.text,
-        replacement = NOTE.replace("beta", "replacement");
+        replacement = NOTE.replace("beta", "replacement"),
+        both = replacement.replace("alpha", "alpha draft");
       assert.deepEqual([a.live.epoch, a.live.version, a.live.written], [1, 1, 0]);
       const stale: string[] = [];
       a.session.subscribe((s) => {
-        if (s.head === "saved" && a.live.epoch === 1) stale.push(a.text);
+        if (s.head === "saved" && world.file !== both) stale.push(world.file);
       });
       if (reset === "before") world.outside(replacement);
       else fs.writeFileSync(path.join(world.root, "a.md"), replacement);
@@ -450,58 +461,38 @@ for (const route of ["save", "leave"] as const)
       await world.tick();
       assert.deepEqual(stale, []);
       assert.deepEqual(world.replaced, [draft]);
-      assert.equal(world.file, replacement);
-      assert.equal(a.text, replacement);
+      assert.equal(a.text, both);
       assert.ok(a.asks.slice(a.asks.indexOf(route) + 1).includes("join"));
-      assert.equal(world.written.length, 0);
       const fresh = world.open("Cy", "win-cy-00003");
       await world.tick();
-      assert.equal(fresh.text, replacement);
-      assert.equal(fresh.head, "saved");
+      assert.equal(fresh.text, both);
+      assert.equal((await fresh.session.save()).saved, true);
+      assert.equal(world.file, both);
     });
 
-for (const mode of ["leave", "failed leave", "higher old version"] as const)
-  test(`a missed reset and an unwritten peer edit require a leave flush (${mode})`, async (t) => {
-    const fail = mode === "failed leave";
+for (const fail of [false, true])
+  test(`a window that missed the file's change and types, with a peer's words unwritten, leaves with them written${fail ? ", once the disk lets it" : ""}`, async (t) => {
     const world = new World({ writeMs: 60_000, retryMs: 60_000 }),
       a = world.open("Ada", "win-ada-0001"),
       b = world.open("Bo", "win-bo-0002");
     t.after(() => world.stop());
     await world.tick();
-    if (mode === "higher old version") {
-      a.type(" first", "gamma");
-      await world.tick();
-      a.type(" second", "gamma");
-      await world.tick();
-      assert.equal((await a.session.save()).saved, true);
-      await world.tick();
-    }
-    const previous = a.text,
-      writes = world.written.length;
-    const file = NOTE.replace("gamma", "changed");
+    const file = NOTE.replace("gamma", "changed"),
+      all = file.replace("alpha", "alpha local").replace("beta", "beta peer");
     world.outside(file);
     a.stream.events.length = 0;
-    await world.tick();
-    b.type(" peer", "beta");
     a.online = false;
     await world.tick();
-    a.online = true;
-    assert.deepEqual(
-      [a.live.epoch, a.live.version, b.live.epoch, b.live.version],
-      [1, mode === "higher old version" ? 2 : 0, 2, 1],
-    );
-    a.type(" local", "alpha");
-    const heads: Head[] = [];
-    a.session.subscribe((s) => heads.push(s.head));
+    b.type(" peer", "beta");
     await world.tick();
-    assert.deepEqual(
-      world.rescued.map((r) => r.text),
-      [previous.replace("alpha", "alpha local")],
-    );
+    a.online = true;
+    assert.ok(a.live.version === 0 && b.live.version > 0);
+    a.type(" local", "alpha");
+    await world.tick();
+    assert.equal(a.text, all);
+    assert.equal(b.text, all);
+    assert.deepEqual(world.rescued, []);
     assert.equal(world.file, file);
-    assert.deepEqual([a.live.epoch, a.live.version, a.live.written, a.head], [2, 1, 0, "saving"]);
-    assert.ok(!heads.includes("saved"));
-    assert.equal(a.text, b.text);
     world.failWrite = fail;
     await a.session.part();
     await world.tick();
@@ -512,8 +503,8 @@ for (const mode of ["leave", "failed leave", "higher old version"] as const)
       assert.equal((await a.session.save()).saved, true);
       await world.tick();
     }
-    assert.equal(world.file, file.replace("beta", "beta peer"));
-    assert.equal(world.written.length, writes + 1);
+    assert.equal(world.file, all);
+    assert.equal(world.written.length, 1);
     const fresh = world.open("Cy", "win-cy-00003");
     await world.tick();
     assert.equal(fresh.text, world.file);
@@ -770,7 +761,7 @@ test("the file changes on disk: what was typed is a version of its own, and the 
   world.stop();
 });
 
-test("a peer insertion between a sent prefix and its offline ending keeps the intact word in a version", async (t) => {
+test("the offline ending of a word stays with its sent beginning when a peer typed there", async (t) => {
   const world = new World({ writeMs: 60_000 }),
     a = world.open("Ada", "win-ada-0001"),
     b = world.open("Bo", "win-bo-0002");
@@ -787,9 +778,9 @@ test("a peer insertion between a sent prefix and its offline ending keeps the in
   a.back();
   await world.tick();
   await a.session.save();
-  assert.equal(world.file, "alpha ow peerner5;\n\nbeta\n\ngamma\n");
-  assert.equal(b.text, world.file);
-  assert.ok(world.written.flatMap((w) => w.parts).some((p) => p.text === intact));
+  assert.equal(intact, "alpha owner5;\n\nbeta\n\ngamma\n");
+  assert.equal(world.file, "alpha owner5; peer\n\nbeta\n\ngamma\n");
+  assert.deepEqual([a.text, b.text, world.rescued], [world.file, world.file, []]);
 });
 
 test("when the server starts again with the same file, unsent words go onto the saved text", async () => {
@@ -1108,6 +1099,50 @@ test("repeated stream refusals after joining keep live edits out of the whole-fi
   assert.deepEqual([a.text, b.text, world.file, a.head], [expected, expected, expected, "saved"]);
 });
 
+// The page opens its event stream again while its join is on the way. The server takes the join, then hears that the
+// old stream ended, which takes the window out of its notes; the new stream then says to join again.
+for (const unsaved of [false, true])
+  test(`a join answered before the page's old stream ends is made again: ${unsaved ? "words to keep" : "nothing to send"}`, async (t) => {
+    const world = new World(),
+      a = world.open("Ada", "win-ada-0001");
+    t.after(() => world.stop());
+    await world.tick();
+    if (unsaved) {
+      // the server takes her words and the answer is lost; the server then lets the note go, as for a last window
+      a.drop.add("steps");
+      a.type(" arrived", "alpha");
+      await eventually(world, () => !a.online, "the lost answer");
+      world.live.leave({ window: a.id, path: "a.md" }, a.who);
+      assert.ok(world.file.includes("arrived"));
+    }
+    const b = world.open("Bo", "win-bo-0002");
+    await world.tick();
+    if (unsaved) {
+      b.type(" peer", "beta");
+      await eventually(world, () => world.file.includes("peer"), "Bo's words in the file");
+    }
+    const answer = gate();
+    a.delay = { route: "join", until: answer.promise };
+    a.back();
+    await world.tick();
+    world.live.closed(a.stream as unknown as http.ServerResponse);
+    a.stream = new Stream();
+    world.live.open(a.stream as unknown as http.ServerResponse, a.id, a.who);
+    a.session.again(); // what the new stream's "joined" does
+    a.delay = undefined;
+    answer.resolve();
+    await world.tick();
+    b.type(" later", "gamma");
+    await eventually(world, () => world.file.includes("later"), "Bo's next words in the file");
+    await world.tick();
+    assert.ok(a.text.includes("gamma later"), "Ada hears what Bo writes next");
+    assert.equal(a.head, "saved");
+    a.type(" more", "alpha");
+    await eventually(world, () => world.file.includes("more"), "what Ada types next in the file");
+    await world.tick();
+    assert.deepEqual([a.text, b.text, a.head], [world.file, world.file, "saved"]);
+  });
+
 for (const delayed of [true, false])
   test(`an intentional repeat survives a ${delayed ? "delayed" : "lost"} acknowledgement and rejoin`, async (t) => {
     const world = new World({ writeMs: 60_000 }),
@@ -1400,7 +1435,7 @@ test("an undo waiting to be sent leaves a peer's insertion inside the confirmed 
   assert.equal(a.text, b.text);
 });
 
-test("typing during keep survives the replacement of the note", async (t) => {
+test("typing during keep survives the file losing the paragraph typed in", async (t) => {
   const world = new World({ writeMs: 60_000 }),
     a = world.open("Ada", "win-ada-0001"),
     delay = gate();
@@ -1408,7 +1443,7 @@ test("typing during keep survives the replacement of the note", async (t) => {
   await world.tick();
   a.delay = { route: "keep", until: delay.promise };
   a.type(" old", "alpha");
-  const replacement = NOTE.replace("alpha", "other");
+  const replacement = NOTE.replace("alpha\n\n", "");
   world.outside(replacement);
   await world.tick();
   assert.equal(world.rescued[0].text, NOTE.replace("alpha", "alpha old"));
@@ -1426,7 +1461,7 @@ test("typing during keep survives the replacement of the note", async (t) => {
   await a.session.save();
 });
 
-test("typing during keep in a paragraph the replacement removes gets a version of its own", async (t) => {
+test("typing during keep in a paragraph the file then loses too gets a version of its own", async (t) => {
   const world = new World({ writeMs: 60_000 }),
     a = world.open("Ada", "win-ada-0001"),
     delay = gate();
@@ -1434,13 +1469,15 @@ test("typing during keep in a paragraph the replacement removes gets a version o
   await world.tick();
   a.delay = { route: "keep", until: delay.promise };
   a.type(" old", "alpha");
-  world.outside("# Elsewhere\n");
+  world.outside(NOTE.replace("alpha\n\n", ""));
   await world.tick();
   a.type(" new", "beta");
+  world.outside("gamma\n");
+  await world.tick();
   delay.resolve();
   await world.tick();
   assert.equal(world.rescued.length, 2);
-  assert.equal(world.rescued[1].text, "alpha old\n\nbeta new\n\ngamma\n");
+  assert.match(world.rescued[1].text, /beta new/);
   assert.equal(a.text, world.file);
 });
 
@@ -1453,15 +1490,17 @@ test("the second keep blocks saved and leave until the missing paragraph is safe
   await world.tick();
   a.delay = { route: "keep", until: first.promise };
   a.type(" old", "alpha");
-  world.outside("# Elsewhere\n");
+  world.outside(NOTE.replace("alpha\n\n", ""));
   await world.tick();
   a.type(" new", "beta");
+  world.outside("gamma\n");
+  await world.tick();
   const heads: Head[] = [];
   a.session.subscribe((s) => heads.push(s.head));
   a.delay = { route: "keep", until: second.promise };
   first.resolve();
   await world.tick();
-  assert.equal(world.rescued[1].text, "alpha old\n\nbeta new\n\ngamma\n");
+  assert.match(world.rescued[1].text, /beta new/);
   assert.equal(a.text, world.file);
   assert.ok(!heads.includes("saved"));
   assert.equal(a.session.pending, true);
@@ -1475,6 +1514,24 @@ test("the second keep blocks saved and leave until the missing paragraph is safe
   assert.equal(a.asks.at(-1), "leave");
 });
 
+test("a window too far behind the file's changes sends its words again on the new text, and sets none aside", async (t) => {
+  const world = new World({ writeMs: 60_000, logMax: 1 }),
+    a = world.open("Ada", "win-ada-0001");
+  t.after(() => world.stop());
+  await world.tick();
+  a.type(" typed", "alpha");
+  const file = NOTE.replace("beta", "beta one").replace("gamma", "gamma two");
+  world.outside(file);
+  a.stream.events.length = 0; // it never heard of them: its steps are answered "resync"
+  await world.tick();
+  const all = file.replace("alpha", "alpha typed");
+  assert.equal(a.text, all);
+  assert.equal(a.session.pending, false);
+  assert.deepEqual(world.rescued, []);
+  assert.equal((await a.session.save()).saved, true);
+  assert.equal(world.file, all);
+});
+
 test("a delayed restart join buffers the new server's steps and save even from a higher old epoch", async (t) => {
   const world = new World({ writeMs: 60_000 }),
     a = world.open("Ada", "win-ada-0001"),
@@ -1483,7 +1540,7 @@ test("a delayed restart join buffers the new server's steps and save even from a
   await world.tick();
   world.outside(NOTE.replace("alpha", "changed"));
   await world.tick();
-  assert.equal(a.live.epoch, 2);
+  assert.ok(a.live.version > 0);
   a.offline();
   world.stop();
   world.live = world.make({ writeMs: 60_000 });
@@ -1847,6 +1904,56 @@ test("a restart that still has the full word prefix replays its offline ending o
   assert.equal(world.rescued.length, 0);
 });
 
+// Reading a note from its file gives a paragraph no closing spaces. The word typed after one stays a word of its own.
+for (const { when, sent, lands, versions } of [
+  { when: "the file has the space", sent: "saved", lands: " ada46; ada47; ada48;", versions: [] },
+  {
+    when: "the file never got what was taken",
+    sent: "unwritten",
+    lands: " ada47; ada48;",
+    versions: [" ada46; ada47; ada48;"],
+  },
+  {
+    when: "no server took the space",
+    sent: "lost",
+    lands: " ada46; ada47; ada48;",
+    versions: [" ada46; "],
+  },
+])
+  test(`a word typed after a space stays apart when the server starts again and ${when}`, async (t) => {
+    const world = new World({ writeMs: 60_000 }),
+      a = world.open("Ada", "win-ada-0001");
+    t.after(() => world.stop());
+    const type = (keys: string) => {
+      for (const key of keys) a.session.apply(a.session.state.tr.insertText(key));
+    };
+    await world.tick();
+    a.type(" ada46;", "gamma");
+    await world.tick();
+    if (sent !== "unwritten") await a.session.save();
+    a.unreachable = sent === "lost";
+    type(" ");
+    await world.tick();
+    if (sent === "saved") await a.session.save();
+    a.offline();
+    type("ada47; ada48;");
+    world.stop();
+    world.live = world.make({ writeMs: 60_000 });
+    // an edit elsewhere in the note, else the batch no server took would simply be sent again
+    world.outside(world.file.replace("alpha", "alpha peer"));
+    world.live.open(a.stream as unknown as http.ServerResponse, a.id, a.who);
+    a.back();
+    await world.tick();
+    await a.session.save();
+    await world.tick();
+    const note = (words: string) => NOTE.replace("alpha", "alpha peer").replace("gamma", "gamma" + words);
+    assert.deepEqual([world.file, a.text, a.head], [note(lands), note(lands), "saved"]);
+    assert.deepEqual(
+      world.rescued.map((r) => r.text),
+      versions.map((words) => NOTE.replace("gamma", "gamma" + words)),
+    );
+  });
+
 test("when a request never reached the old server, a changed file leaves the uncertain prefix in Versions", async (t) => {
   const world = new World({ writeMs: 60_000 }),
     a = world.open("Ada", "win-ada-0001");
@@ -2041,177 +2148,191 @@ test("a failed leave flush stays subscribed and a late failure cannot undo the r
   assert.equal(a.asks.at(-1), "leave");
 });
 
-// Both samples can already be split when keyboard.type returns. Stop after
-// Ada's semicolon, with the owner's caret still at that advancing edge.
-for (const when of ["mid-word", "after restart"]) {
-  test("accepted peer typing " + when + " accounts for both inputs exactly once", async (t) => {
-    const capture = observeTyping(t),
-      world = new World({ writeMs: 60_000 });
+test("the accepted steps of two people typing over a restart make the file, and no others do", async (t) => {
+  const capture = observeTyping(t),
+    world = new World({ writeMs: 60_000 });
+  t.after(() => world.stop());
+  const ada = world.open("ada", "win-ada-0001"),
+    owner = world.open("owner", "win-owner-002");
+  world.open("grace", "win-grace-003");
+  await world.tick();
+  const windows = new Map(world.wins.map((w) => [w.id, w.who.name]));
+  const keys: Key[] = [];
+  const phases: ReturnType<typeof capture.cut>[] = [];
+  const disk = NOTE.replace("alpha", "alpha\n\nada35; ada36; owner30; owner31;");
+  const stop = () => {
+    for (const w of world.wins) w.offline();
+    world.live.close();
+    world.stop();
+    phases.push(capture.cut(world.file));
+  };
+  const restart = async () => {
+    world.live = world.make({ writeMs: 60_000 });
+    for (const w of world.wins) {
+      w.stream = new Stream();
+      world.live.open(w.stream as unknown as http.ServerResponse, w.id, w.who);
+      w.back();
+    }
+    await world.tick();
+  };
+  const type = async (w: Win, n: number, part: string, after?: string) => {
+    if (after) {
+      const { doc, tr } = w.session.state;
+      w.session.apply(tr.setSelection(TextSelection.create(doc, place(doc, after))));
+    }
+    const by = w.who.name,
+      word = by + n + ";";
+    for (const char of part) {
+      const head = w.session.state.selection.$head;
+      keys.push({
+        by,
+        word,
+        char,
+        block: head.index(0),
+        left: head.parent.textContent.slice(0, head.parentOffset),
+        right: head.parent.textContent.slice(head.parentOffset),
+        after: capture.count(),
+      });
+      w.session.apply(w.session.state.tr.insertText(char));
+    }
+    await world.tick();
+  };
+  // The leading space will disappear on disk, so the same position
+  // after restart has a different ProseMirror offset.
+  const end = place(ada.session.state.doc, "alpha");
+  ada.session.apply(ada.session.state.tr.split(end, 1, [{ type: schema.nodes.paragraph }]));
+  await world.tick();
+  ada.session.apply(ada.session.state.tr.setSelection(TextSelection.create(ada.session.state.doc, end + 2)));
+  await type(ada, 35, " ada35");
+  await type(owner, 30, " owner30;", "ada35");
+  await type(ada, 35, ";");
+  await type(ada, 36, " ad");
+  await type(owner, 31, " ow");
+  await type(ada, 36, "a36;");
+  assert.ok(ada.text.includes("ada36;"));
+  stop(); // the owner is in the middle of a word
+  await type(owner, 31, "ner31;");
+  assert.ok(owner.text.includes("owner31;"));
+  await restart();
+  assert.equal((await owner.session.save()).saved, true);
+  await world.tick();
+  phases.push(capture.cut(world.file));
+  assert.equal(world.file, disk);
+  assert.deepEqual(world.rescued, []);
+  for (const w of world.wins) assert.deepEqual([w.text, w.head], [disk, "saved"]);
+
+  const replay = (history = phases, input = keys) => replayTyping(world.root, NOTE, history, input, windows, () => {});
+  assert.equal(serialize(replay()), disk);
+  // A letter the server took is one that its writer's window took, in the order it was typed there.
+  const other = /ada accepted more or different text/;
+  assert.throws(() => replay(phases, keys.toSpliced(0, 1)), other);
+  assert.throws(() => replay(phases, keys.with(1, { ...keys[1], char: "b" })), other);
+  assert.throws(() => replay(phases, keys.with(1, keys[2]).with(2, keys[1])), other);
+  const last = keys.findLastIndex((k) => k.by === "ada");
+  assert.throws(() => replay(phases, keys.with(last, { ...keys[last], after: capture.count() })), other);
+  assert.throws(() => replay(phases, keys.with(last, { ...keys[last], after: 0 })), /inconsistent submission order/);
+  // One that never came to the server is for the file and the versions to show.
+  assert.equal(serialize(replay(phases, [...keys, { ...keys[last], word: "ada37;" }])), disk);
+  // Keep the final file unchanged. It alone shows none of these.
+  const refuse = (change: (trace: typeof phases) => void, reason: RegExp) => {
+    const trace = structuredClone(phases);
+    change(trace);
+    assert.throws(() => replay(trace), reason);
+  };
+  refuse(([a]) => {
+    a.disk = a.disk.replace("; owner30", ";owner30");
+  }, /reproduce the file/);
+  refuse(([, b]) => {
+    b.opened[0].text = NOTE;
+  }, /wrong initial join/);
+  refuse(([, b]) => {
+    b.opened = [];
+  }, /missing or repeated session/);
+  refuse(([, b]) => {
+    b.batches[0].batch.session = "unrelated";
+  }, /discontinuous/);
+  refuse(([, b]) => {
+    b.batches[0].batch.epoch++;
+  }, /discontinuous/);
+  refuse(([, b]) => {
+    const step = b.batches[0].batch.steps[0] as { from: number; to: number };
+    step.from--;
+    step.to--;
+  }, /reproduce the file/);
+  refuse(([a]) => {
+    const step = a.batches[1].batch.steps[0] as { slice: { content: { text: string }[] } };
+    assert.equal(step.slice.content[0].text, " ");
+    step.slice.content[0].text = "  "; // only a window that comes back after a restart puts in two at once
+  }, /unexpected insertion/);
+  refuse(([a]) => {
+    a.batches[1].batch.batch = a.batches[0].batch.batch;
+  }, /duplicate or empty/);
+  refuse(([, b]) => {
+    b.batches[0].scope.actor = ada.who.guest;
+  }, /unbound writer/);
+  refuse(([, b]) => {
+    b.batches[0].scope.window = ada.id;
+  }, /unbound writer/);
+  refuse(([a]) => {
+    a.batches.pop();
+  }, /reproduce the file/);
+  refuse(([a]) => {
+    a.batches.push(a.batches.at(-1)!);
+  }, /discontinuous/);
+  refuse(([a]) => {
+    a.batches.reverse();
+  }, /discontinuous/);
+  refuse(([, b]) => {
+    b.batches[0].result.from++;
+  }, /discontinuous/);
+});
+
+for (const [what, begun] of [
+  ["a line begun with a space", " owner;"],
+  ["an empty line", ""],
+]) {
+  test("words typed while the server was down stay on their line after a peer put in " + what, async (t) => {
+    const world = new World();
     t.after(() => world.stop());
     const ada = world.open("ada", "win-ada-0001"),
       owner = world.open("owner", "win-owner-002");
-    world.open("grace", "win-grace-003");
     await world.tick();
-    const windows = new Map(world.wins.map((w) => [w.id, w.who.name]));
-    const keys: Key[] = [],
-      samples = new Map<string, Sample>();
-    const phases: ReturnType<typeof capture.cut>[] = [];
-    const disk = NOTE.replace("alpha", "alpha\n\nada35 owner30;; ad owa36;ner31;");
-    const stop = () => {
-      for (const w of world.wins) w.offline();
-      world.live.close();
-      world.stop();
-      phases.push(capture.cut(world.file));
+    const enter = (w: Win, after: string, words: string) => {
+      const at = place(w.session.state.doc, after),
+        split = w.session.state.tr.split(at, 1, [{ type: schema.nodes.paragraph }]);
+      w.session.apply(split.insertText(words, at + 2));
     };
-    const restart = async () => {
-      world.live = world.make({ writeMs: 60_000 });
-      for (const w of world.wins) {
-        w.stream = new Stream();
-        world.live.open(w.stream as unknown as http.ServerResponse, w.id, w.who);
-        w.back();
-      }
-      await world.tick();
-    };
-    const type = async (w: Win, n: number, part: string, after?: string) => {
-      if (after) {
-        const { doc, tr } = w.session.state;
-        w.session.apply(tr.setSelection(TextSelection.create(doc, place(doc, after))));
-      }
-      const by = w.who.name,
-        word = by + n + ";";
-      const start = samples.get(word)?.start ?? keys.length;
-      for (const char of part) {
-        const head = w.session.state.selection.$head;
-        keys.push({
-          by,
-          word,
-          char,
-          block: head.index(0),
-          left: head.parent.textContent.slice(0, head.parentOffset),
-          right: head.parent.textContent.slice(head.parentOffset),
-          after: capture.count(),
-        });
-        w.session.apply(w.session.state.tr.insertText(char));
-      }
-      samples.set(word, { by, start, end: keys.length });
-      await world.tick();
-    };
-    // The leading space will disappear on disk, so the same position
-    // after restart has a different ProseMirror offset.
-    const end = place(ada.session.state.doc, "alpha");
-    ada.session.apply(ada.session.state.tr.split(end, 1, [{ type: schema.nodes.paragraph }]));
+    enter(owner, "gamma", "delta");
     await world.tick();
-    ada.session.apply(ada.session.state.tr.setSelection(TextSelection.create(ada.session.state.doc, end + 2)));
-    await type(ada, 35, " ada35");
-    await type(owner, 30, " owner30;", "ada35");
-    await type(ada, 35, ";");
-    if (when === "after restart") {
-      stop();
-      await restart();
-    }
-    await type(ada, 36, " ad");
-    await type(owner, 31, " ow");
-    await type(ada, 36, "a36;");
-    assert.ok(!ada.text.includes("ada36;"));
-    if (when === "mid-word") stop();
-    await type(owner, 31, "ner31;");
-    assert.ok(!owner.text.includes("owner31;"));
-    if (when === "mid-word") await restart();
     assert.equal((await owner.session.save()).saved, true);
     await world.tick();
-    phases.push(capture.cut(world.file));
-    assert.equal(world.file, disk);
+    for (const w of world.wins) w.offline();
+    world.live.close();
+    world.stop();
+    ada.type(" ada;", "gamma");
+    world.live = world.make();
+    for (const w of [owner, ada]) {
+      w.stream = new Stream();
+      world.live.open(w.stream as unknown as http.ServerResponse, w.id, w.who);
+    }
+    owner.back();
+    await world.tick();
+    enter(owner, "alpha", begun);
+    await world.tick();
+    ada.back();
+    await world.tick();
     assert.deepEqual(world.rescued, []);
-    for (const w of world.wins) assert.deepEqual([w.text, w.head], [disk, "saved"]);
-
-    const prove = (history = phases, input = keys) => {
-      const proof = replayTyping(world.root, NOTE, history, input, windows, () => {});
-      return ["ada36;", "owner31;"].map((word) => proof(word, samples));
-    };
-    const run = "ad owa36;ner31;";
-    assert.deepEqual(prove(), [run, run]);
-    if (when !== "mid-word") return;
-    // Keep the final file unchanged. It alone cannot prove any of these.
-    const refuse = (change: (trace: typeof phases) => void, reason: RegExp) => {
-      const trace = structuredClone(phases);
-      change(trace);
-      assert.throws(() => prove(trace), reason);
-    };
-    refuse(([a]) => {
-      a.disk = a.disk.replace(";; ad", ";;ad");
-    }, /reproduce the file/);
-    refuse(([, b]) => {
-      b.opened[0].text = NOTE;
-    }, /wrong initial join/);
-    refuse(([, b]) => {
-      b.opened = [];
-    }, /missing or repeated session/);
-    refuse(([, b]) => {
-      b.batches[0].batch.session = "unrelated";
-    }, /discontinuous/);
-    refuse(([, b]) => {
-      b.batches[0].batch.epoch++;
-    }, /discontinuous/);
-    refuse(([, b]) => {
-      const step = b.batches[0].batch.steps[0] as { from: number; to: number };
-      step.from--;
-      step.to--;
-    }, /reproduce the file/);
-    refuse(([a]) => {
-      a.batches[1].batch.batch = a.batches[0].batch.batch;
-    }, /duplicate or empty/);
-    refuse(([, b]) => {
-      b.batches[0].scope.actor = ada.who.guest;
-    }, /unbound writer/);
-    refuse(([, b]) => {
-      b.batches[0].scope.window = ada.id;
-    }, /unbound writer/);
-    refuse(([a]) => {
-      a.batches.pop();
-    }, /reproduce the file/);
-    refuse(([a]) => {
-      a.batches.push(a.batches.at(-1)!);
-    }, /discontinuous/);
-    refuse(([a]) => {
-      a.batches.reverse();
-    }, /discontinuous/);
-    refuse(([, b]) => {
-      b.batches[0].result.from++;
-    }, /discontinuous/);
-    const n = keys.length - 6,
-      first = keys.findIndex((k) => k.word === "owner31;");
-    const key = keys[n];
-    assert.equal(key.left, " ada35 owner30;; ad owa36;");
-    // The full peer batch may already be visible or still in flight. A
-    // post-restart view can lose exactly the opening indent of this block.
-    const reopened = keys.map((k, i) => (i < n ? k : { ...k, left: k.left!.slice(1) }));
-    assert.deepEqual(prove(phases, reopened), [run, run]);
-    assert.deepEqual(prove(phases, keys.with(n, { ...key, left: key.left.slice(0, -4) })), [run, run]);
-    // A later retained draft cannot supply Ada's earlier semicolon.
-    const extra = { ...keys[n - 1], word: "ada37;", after: capture.count() };
-    assert.deepEqual(prove(phases, [...keys, extra]), [run, run]);
-    assert.throws(() => prove(phases, [...keys, { ...extra, after: keys[n - 1].after }]), /ambiguous key/);
-    assert.throws(() => prove(phases, [...keys, { ...extra, after: 0 }]), /inconsistent submission order/);
-    for (const input of [
-      keys.toSpliced(first, 1),
-      keys.toSpliced(n, 1),
-      keys.toSpliced(n, 0, key),
-      keys.toSpliced(n, 2, keys[n + 1], key),
-      keys.with(n, { ...key, by: "ada" }),
-      keys.with(n, { ...key, left: "beta" }),
-      keys.with(n, { ...key, left: " " + key.left }),
-      keys.with(n, { ...key, left: key.left.slice(0, -3) }),
-      keys.with(n, { ...key, right: "tail" }),
-      keys.with(n, { ...key, block: key.block + 1 }),
-      keys.with(n, reopened[n]),
-      keys.with(n, { ...key, left: null }),
-      keys.with(n, { ...key, word: "owner32;" }),
-    ])
-      assert.throws(() => prove(phases, input), /accepted more|ambiguous key|caret left|incomplete/);
+    const lines = ["alpha", begun, "beta", "gamma ada;", "delta"];
+    for (const w of world.wins)
+      assert.deepEqual(
+        w.session.state.doc.content.content.map((n) => n.textContent),
+        lines,
+      );
+    assert.equal(ada.session.state.selection.$head.parent.textContent, "gamma ada;");
   });
 }
 
-test("an edit-free rejoin preserves a completed split and a live space stays visible until reopen", (t) => {
+test("a rejoin without an edit changes nothing, and a space at the end of a line shows until the note is read again", (t) => {
   const capture = observeTyping(t),
     world = new World({ writeMs: 60_000 });
   t.after(() => world.stop());
@@ -2264,11 +2385,6 @@ test("an edit-free rejoin preserves a completed split and a live space stays vis
   send(owner, "owner2;", " ow", base, 88);
   const request = send(ada, "ada2;", "a2;", base + " ad ow", 91);
   send(owner, "owner2;", "ner2;", base + " ad ow", 94);
-  // Both words started after call 3. Ada's final batch reached the
-  // owner between 'r' and '2', while the owner's suffix was still local.
-  for (const k of keys) if (k.word === "owner2;") k.after = 4;
-  keys.at(-2)!.left = base + " ad owa2;ner";
-  keys.at(-1)!.left = base + " ad owa2;ner2";
   // Retries and rejected edits must contribute no accepted keys.
   assert.ok(world.live.steps({ ...request, batch: "stale" }, ada.who) instanceof Reply);
   assert.deepEqual(world.live.steps(request, ada.who), { version: 23 });
@@ -2281,19 +2397,7 @@ test("an edit-free rejoin preserves a completed split and a live space stays vis
   world.live.closed(idle.res);
   const next = join(owner.window, null);
   join(ada.window, ada.who);
-  const samples = new Map<string, Sample>([
-    ["ada2;", { by: "ada", start: 1, end: 3 }],
-    ["owner2;", { by: "owner", start: 2, end: 4 }],
-  ]);
-  const run = "ad owa2;ner2;";
-  const prove = (last: typeof first, input = keys) => {
-    const check = replayTyping(world.root, initial, [first, last], input, windows, () => {});
-    assert.deepEqual(
-      [...samples.keys()].map((word) => check(word, samples)),
-      [run, run],
-    );
-    return check.doc;
-  };
+  const prove = (last: typeof first) => replayTyping(world.root, initial, [first, last], keys, windows, () => {});
   const empty = capture.snapshot(world.file);
   assert.notEqual(idle.session, next.session);
   assert.deepEqual(
@@ -2310,11 +2414,6 @@ test("an edit-free rejoin preserves a completed split and a live space stays vis
   world.live.close();
   const live = capture.cut(world.file);
   const doc = prove(live);
-  // The next word is outside the split and accepted in a new session.
-  // The owner already saw Ada's call 6 while typing owner2.
-  const nextWord = (after: number) => prove(live, keys.with(-1, { ...keys.at(-1)!, after }));
-  assert.throws(() => nextWord(6), /owner2; saw call 6/);
-  assert.ok(nextWord(7).eq(doc));
   assert.equal(doc.child(2).textContent, "line two ");
   const shown = doc.content.content.map((n) => ({ type: n.type.name, text: n.textContent }));
   checkTypingNote(doc, live.disk, shown);
@@ -2360,8 +2459,7 @@ async function typingPair(t: TestContext) {
     owner = world.open("owner", "win-owner-002");
   await world.tick();
   const windows = new Map(world.wins.map((w) => [w.id, w.who.name]));
-  const keys: Key[] = [],
-    samples = new Map<string, Sample>();
+  const keys: Key[] = [];
   function move(w: Win, after: string) {
     const { doc, tr } = w.session.state;
     w.session.apply(tr.setSelection(TextSelection.create(doc, place(doc, after))));
@@ -2369,8 +2467,6 @@ async function typingPair(t: TestContext) {
   function type(w: Win, n: number, part: string) {
     const by = w.who.name,
       word = by + n + ";";
-    // Give each key distinct start and end times, even for adjacent words.
-    const start = samples.get(word)?.start ?? keys.length * 2;
     const after = keys.find((k) => k.word === word)?.after ?? capture.count();
     for (const char of part) {
       const head = w.session.state.selection.$head;
@@ -2385,7 +2481,6 @@ async function typingPair(t: TestContext) {
       });
       w.session.apply(w.session.state.tr.insertText(char));
     }
-    samples.set(word, { by, start, end: keys.length * 2 - 1 });
   }
   async function send(w: Win, n: number, part: string) {
     type(w, n, part);
@@ -2406,7 +2501,7 @@ async function typingPair(t: TestContext) {
       [version, pos, pending],
     );
   }
-  return { world, ada, owner, initial, capture, keys, samples, windows, type, move, send, post, deliver };
+  return { world, ada, owner, initial, capture, keys, windows, type, move, send, post, deliver };
 }
 
 test("replay verifies edited lifetimes and an empty rejoin between two writers after restart", async (t) => {
@@ -2456,7 +2551,7 @@ test("replay verifies edited lifetimes and an empty rejoin between two writers a
     ],
   );
   assert.equal(last.disk, written.replace("owner2;", "owner2; ada1;"));
-  const prove = (trace: typeof last) => replayTyping(world.root, initial, [first, trace], keys, windows, () => {}).doc;
+  const prove = (trace: typeof last) => replayTyping(world.root, initial, [first, trace], keys, windows, () => {});
   assert.equal(serialize(prove(last)), last.disk);
   // Keep the final file intact. Each of these breaks the intervening proof.
   const reject = (change: (trace: typeof last) => void, reason: RegExp) => {
@@ -2524,14 +2619,14 @@ test("replay verifies edited lifetimes and an empty rejoin between two writers a
   }, /duplicate or empty/);
 });
 
-test("a whole peer batch can move pending typing over Enter and into the new paragraph", async (t) => {
-  const { world, ada, owner, initial, capture, keys, samples, windows, type, post, deliver } = await typingPair(t);
+test("pending typing stays on its line when a peer began a paragraph there", async (t) => {
+  const { world, ada, owner, initial, capture, type, post, deliver } = await typingPair(t);
   owner.session.apply(owner.session.state.tr.split(71, 1, [{ type: schema.nodes.paragraph }]));
   type(ada, 1, " ad");
   type(owner, 1, " o");
   type(ada, 1, "a1;");
   await post();
-  deliver(ada, 3, 81, 6);
+  deliver(ada, 3, 77, 6);
   type(owner, 1, "w");
   await post();
   deliver(owner, 9, 82, 1);
@@ -2539,7 +2634,7 @@ test("a whole peer batch can move pending typing over Enter and into the new par
   type(ada, 2, " ");
   type(owner, 1, "ner");
   await post();
-  deliver(ada, 13, 86, 1);
+  deliver(ada, 13, 78, 1);
   type(ada, 2, "ad");
   type(owner, 1, "1;");
   await post();
@@ -2549,28 +2644,18 @@ test("a whole peer batch can move pending typing over Enter and into the new par
   await world.tick();
   assert.equal((await owner.session.save()).saved, true);
   await world.tick();
-  const run = "o ada1;wner ad1;a2;",
-    disk = initial + "\n" + run + "\n";
+  // Ada stays on the line where she typed, and the owner has the new one
+  const disk = initial.replace("line six", "line six ada1; ada2;\n\nowner1;");
   assert.deepEqual([world.file, ada.text, owner.text, ada.head, owner.head], [disk, disk, disk, "saved", "saved"]);
   const phase = capture.cut(disk);
   assert.deepEqual(
     phase.batches.map((b) => b.result.version),
     [3, 9, 13, 16, 18, 21],
   );
-  const prove = (input = keys) =>
-    replayTyping(world.root, initial, [phase], input, windows, () => {})("owner1;", samples);
-  assert.equal(prove(), run);
-  // Ada saw the original paragraph. She cannot see just the Enter,
-  // or switch back to that paragraph after the rest of the POST.
-  for (const change of [{ block: 7, left: "" }, { block: 7, left: " " }, { block: 5 }, { right: "x" }])
-    assert.throws(() => prove(keys.with(0, { ...keys[0], ...change })), /caret left/);
-  const first = keys.findIndex((k) => k.word === "ada2;");
-  assert.throws(() => prove(keys.with(first, { ...keys[first], block: 6, left: "line six ada1;" })), /caret left/);
 });
 
-test("a pending suffix crosses complete peer words and a batch that splits another paragraph", async (t) => {
-  const { world, ada, owner, initial, capture, keys, samples, windows, type, move, send, post, deliver } =
-    await typingPair(t);
+test("a pending ending stays with its word across many peer words and a batch that splits another paragraph", async (t) => {
+  const { world, ada, owner, initial, capture, type, move, send, post, deliver } = await typingPair(t);
   await send(ada, 1, " ada1;");
   await send(owner, 1, " ow");
   await send(owner, 1, "ner");
@@ -2579,11 +2664,10 @@ test("a pending suffix crosses complete peer words and a batch that splits anoth
   await send(owner, 2, " ow");
   await send(ada, 2, "a2;");
   await send(owner, 2, "ner2;");
-  const base = "line six ada1; owner1; ad owa2;ner2;";
   type(ada, 3, " ad");
   type(owner, 3, " o");
   await post();
-  deliver(owner, 31, 104, 2);
+  deliver(owner, 31, 89, 2);
   type(ada, 3, "a");
   await post();
   deliver(ada, 33, 105, 1);
@@ -2591,7 +2675,7 @@ test("a pending suffix crosses complete peer words and a batch that splits anoth
   type(owner, 3, "wne");
   await post(true); // The owner's next POST overtakes Ada's queued suffix.
   deliver(ada, 36, 110, 3);
-  assert.equal(ada.session.state.selection.$head.parent.textContent, base + " ad ownea3;");
+  assert.equal(ada.session.state.selection.$head.parent.textContent, "line six owner1; owner2; owne ada1; ada2; ada3;");
   ada.offline();
   await send(owner, 3, "r");
   await send(owner, 3, "3");
@@ -2614,74 +2698,24 @@ test("a pending suffix crosses complete peer words and a batch that splits anoth
   assert.equal(ada.live.unconfirmed.length, 22);
   type(owner, 5, "5;");
   await post();
-  deliver(owner, 75, 149, 2);
+  deliver(owner, 75, 125, 2);
   await send(owner, 6, " owner6");
   await send(owner, 6, ";");
   assert.equal((await owner.session.save()).saved, true);
   await world.tick();
   const disk = initial
     .replace("line four", "line four\n\nada5; ada6;")
-    .replace("line six", base + " ad owner3; owner4; ownera3; ada4;5; owner6;");
+    .replace("line six", "line six owner1; owner2; owner3; owner4; owner5; owner6; ada1; ada2; ada3; ada4;");
   assert.deepEqual([world.file, ada.text, owner.text, ada.head, owner.head], [disk, disk, disk, "saved", "saved"]);
   const phase = capture.cut(disk);
   assert.deepEqual(
     phase.batches.slice(8).map((b) => b.result.version),
     [31, 33, 36, 37, 38, 40, 41, 44, 47, 50, 51, 53, 75, 84, 85],
   );
-  const prove = (input = keys, history = phase, spans = samples) =>
-    replayTyping(world.root, initial, [history], input, windows, () => {})("ada3;", spans);
-  const run = "ad owner3; owner4; ownera3; ada4;5; owner6;";
-  assert.equal(prove(), run);
-  // Ada saw call 9 inside ada3. Call 10 can arrive between the count
-  // at the start of ada4 and its first recorded input.
-  const count = (word: string, after: number) => keys.map((k) => (k.word === word ? { ...k, after } : k));
-  assert.throws(() => prove(count("ada4;", 9)), /ada3; saw call 9/);
-  assert.equal(prove(count("ada4;", 10)), run);
-  assert.throws(() => prove(count("ada5;", 12)), /inconsistent submission order/);
-  // Keep the final bytes identical. The space and 'o' arrive together.
-  const n = keys.findIndex((k) => k.word === "ada3;" && k.char === "3");
-  assert.equal(keys[n].left, base + " ad oa");
-  // Move both peer batches to the semicolon without changing any accepted text.
-  const jump = (after: number) =>
-    count("ada4;", after)
-      .with(n, { ...keys[n], left: base + " ada" })
-      .with(n + 1, { ...keys[n + 1], left: base + " ad ownea3" });
-  assert.throws(() => prove(jump(10)), /ada3; saw call 10/);
-  assert.equal(prove(jump(11)), run);
-  assert.throws(() => prove(keys.with(n, { ...keys[n], left: base + " ad owner3; owner4; ownera" })), /future typing/);
-  assert.throws(() => prove(keys.with(n, { ...keys[n], left: base + " ad a" })), /caret left/);
-  assert.throws(
-    () =>
-      prove(
-        keys.map((k) =>
-          k.word === "ada3;" && k.left?.includes(" ad oa") ? { ...k, left: k.left.replace(" ad oa", " ada") } : k,
-        ),
-      ),
-    /no peer delivery/,
-  );
-  // A complete proof also needs the other paragraph, both parts of the
-  // crossing word and the rest of each writer's final batch.
-  for (const word of ["owner3;", "owner4;", "owner5;", "ada4;", "ada5;", "ada6;", "owner6;"]) {
-    const i = keys.findLastIndex((k) => k.word === word);
-    const k = keys[i];
-    assert.throws(() => prove(keys.with(i, { ...k, block: k.block + 1 })), /caret left/);
-    assert.throws(() => prove(keys.toSpliced(i, 1)), /accepted more/);
-    assert.equal(prove(keys.toSpliced(i - 1, 0, { ...keys[i - 1] })), undefined);
-    const missing = new Map(samples);
-    missing.delete(word);
-    assert.equal(prove(keys, phase, missing), undefined);
-  }
-  const partial = structuredClone(phase);
-  const suffix = partial.batches.find((b) => b.result.version === 75)!;
-  suffix.batch.steps = suffix.batch.steps.slice(0, -1);
-  assert.throws(() => prove(keys, partial), /discontinuous/);
-  const other = structuredClone(phase);
-  other.batches.find((b) => b.result.version === 75)!.batch.session = "other";
-  assert.throws(() => prove(keys, other), /discontinuous/);
 });
 
 test("a delayed POST spans two paragraphs and the final POST also includes the next word", async (t) => {
-  const { world, ada, owner, initial, capture, keys, samples, windows, type, move, send } = await typingPair(t);
+  const { world, ada, owner, initial, capture, type, move, send } = await typingPair(t);
   ada.offline();
   type(ada, 1, " ada1;");
   move(ada, "line four");
@@ -2696,7 +2730,7 @@ test("a delayed POST spans two paragraphs and the final POST also includes the n
   await send(owner, 3, " owner3;");
   assert.equal((await owner.session.save()).saved, true);
   await world.tick();
-  const run = "ow ada1;ner2; owner3;";
+  const run = "owner2; owner3; ada1;";
   const disk = initial.replace("line four", "line four ada2;").replace("line six", "line six owner1;\n\n" + run);
   assert.deepEqual([world.file, ada.text, owner.text], [disk, disk, disk]);
   const phase = capture.cut(disk);
@@ -2704,14 +2738,6 @@ test("a delayed POST spans two paragraphs and the final POST also includes the n
     phase.batches.map((b) => b.result.version),
     [8, 12, 24, 37],
   );
-  const prove = (input = keys) =>
-    replayTyping(world.root, initial, [phase], input, windows, () => {})("owner2;", samples);
-  assert.equal(prove(), run);
-  for (const word of ["owner1;", "ada2;", "owner3;"]) {
-    const i = keys.findIndex((k) => k.word === word);
-    assert.throws(() => prove(keys.with(i, { ...keys[i], left: "unseen" })), /caret left/);
-    assert.throws(() => prove(keys.toSpliced(i, 1)), /accepted more/);
-  }
 });
 
 for (const size of [41, 788])
@@ -2784,8 +2810,8 @@ for (const size of [41, 788])
     }
   });
 
-test("a peer paragraph between two keys must start at the writer's exact edge", async (t) => {
-  const { world, ada, owner, initial, capture, keys, samples, windows, move, send } = await typingPair(t);
+test("a peer's Enter behind a half-typed word leaves the word whole", async (t) => {
+  const { world, ada, owner, initial, move, send } = await typingPair(t);
   await send(owner, 1, " ow");
   move(ada, " ow");
   ada.session.apply(ada.session.state.tr.split(ada.session.state.selection.head));
@@ -2793,20 +2819,13 @@ test("a peer paragraph between two keys must start at the writer's exact edge", 
   await send(owner, 1, "ner1;");
   assert.equal((await owner.session.save()).saved, true);
   await world.tick();
-  const run = "ow\n\nada1;ner1;";
+  const run = "owner1;\n\nada1;";
   const disk = initial.replace("line six", "line six " + run);
   assert.deepEqual([world.file, ada.text, owner.text], [disk, disk, disk]);
-  const phase = capture.cut(disk);
-  const prove = (input = keys) =>
-    replayTyping(world.root, initial, [phase], input, windows, () => {})("owner1;", samples);
-  assert.equal(prove(), run);
-  const i = keys.findIndex((k) => k.by === "owner" && k.char === "n");
-  assert.throws(() => prove(keys.with(i, { ...keys[i], block: keys[i].block - 1 })), /caret left/);
-  assert.throws(() => prove(keys.toSpliced(i, 1)), /accepted more/);
 });
 
-test("a peer appends before Enter and later typing extends the first paragraph", async (t) => {
-  const { world, ada, owner, initial, capture, keys, samples, windows, move, send } = await typingPair(t);
+test("a peer's words and Enter behind a half-typed word leave the word whole", async (t) => {
+  const { world, ada, owner, initial, move, send } = await typingPair(t);
   await send(owner, 1, " ow");
   move(ada, " ow");
   await send(ada, 1, " ada1;");
@@ -2817,20 +2836,17 @@ test("a peer appends before Enter and later typing extends the first paragraph",
   await send(owner, 2, " owner2;");
   assert.equal((await owner.session.save()).saved, true);
   await world.tick();
-  const run = "ow ada1; owner2;\n\nada2;ner1;";
+  const run = "owner1; ada1; owner2;\n\nada2;";
   const disk = initial.replace("line six", "line six " + run);
   assert.deepEqual([world.file, ada.text, owner.text], [disk, disk, disk]);
-  const phase = capture.cut(disk);
-  const prove = (input = keys) =>
-    replayTyping(world.root, initial, [phase], input, windows, () => {})("owner1;", samples);
-  assert.equal(prove(), run);
-  const last = keys.at(-1)!;
-  assert.equal(prove(keys.with(-1, { ...last, block: last.block + 1 })), undefined);
-  assert.equal(prove(keys.with(-1, { ...last, left: "" })), undefined);
-  assert.throws(() => prove(keys.slice(0, -1)), /accepted more/);
 });
 
-async function restartTyping(world: World, capture: ReturnType<typeof observeTyping>, disk: string) {
+async function restartTyping(
+  world: World,
+  capture: ReturnType<typeof observeTyping>,
+  disk: string,
+  more?: () => Promise<void>,
+) {
   for (const w of world.wins) w.offline();
   world.live.close();
   world.stop();
@@ -2844,11 +2860,12 @@ async function restartTyping(world: World, capture: ReturnType<typeof observeTyp
     await world.tick();
     assert.equal(w.text, disk);
   }
+  await more?.();
   return [first, capture.cut(world.file)];
 }
 
-test("a peer's last key crosses the other writer's paragraph break", async (t) => {
-  const { world, ada, owner, initial, capture, keys, samples, windows, send } = await typingPair(t);
+test("a last key stays with its word when the other writer began a paragraph there", async (t) => {
+  const { world, ada, owner, initial, capture, send } = await typingPair(t);
   await send(ada, 35, " ada35");
   owner.session.apply(owner.session.state.tr.split(owner.session.state.selection.head));
   await send(owner, 31, " ow");
@@ -2856,21 +2873,14 @@ test("a peer's last key crosses the other writer's paragraph break", async (t) =
   await send(owner, 31, "ner31;");
   assert.equal((await owner.session.save()).saved, true);
   await world.tick();
-  const run = "ada35\n\now;ner31;";
-  const disk = initial.replace("line six", "line six " + run);
+  const run = "\n\nowner31; ada35;";
+  const disk = initial.replace("line six", "line six" + run);
   assert.deepEqual([world.file, ada.text, owner.text], [disk, disk, disk]);
-  const history = await restartTyping(world, capture, disk);
-  const prove = (input = keys) =>
-    replayTyping(world.root, initial, history, input, windows, () => {})("owner31;", samples);
-  assert.equal(replayTyping(world.root, initial, [history[0]], keys, windows, () => {})("owner31;", samples), run);
-  assert.equal(prove(), run);
-  const i = keys.findIndex((k) => k.word === "ada35;" && k.char === ";");
-  assert.throws(() => prove(keys.toSpliced(i, 1)), /accepted more/);
-  assert.throws(() => prove(keys.with(i, { ...keys[i], left: "wrong" })), /caret left/);
+  await restartTyping(world, capture, disk);
 });
 
-test("a later paragraph separates the two surviving halves of a word", async (t) => {
-  const { world, ada, owner, initial, capture, keys, samples, windows, send, move } = await typingPair(t);
+test("a word is only cut where another person puts their caret into it", async (t) => {
+  const { world, ada, owner, initial, capture, send, move } = await typingPair(t);
   await send(owner, 23, " owner");
   move(ada, " owner");
   ada.session.apply(ada.session.state.tr.split(ada.session.state.selection.head));
@@ -2882,22 +2892,15 @@ test("a later paragraph separates the two surviving halves of a word", async (t)
   await send(ada, 34, " ada34;");
   assert.equal((await owner.session.save()).saved, true);
   await world.tick();
-  const run = "owner ada33;\n\nada34;\n\nada22;23;";
+  const run = "owner ada33;\n\nada34;23;\n\nada22;";
   const disk = initial.replace("line six", "line six " + run);
   assert.deepEqual([world.file, ada.text, owner.text], [disk, disk, disk]);
-  const history = await restartTyping(world, capture, disk);
-  const prove = (input = keys) =>
-    replayTyping(world.root, initial, history, input, windows, () => {})("owner23;", samples);
-  assert.equal(replayTyping(world.root, initial, [history[0]], keys, windows, () => {})("owner23;", samples), run);
-  assert.equal(prove(), run);
-  const last = keys.at(-1)!;
-  assert.equal(prove(keys.with(-1, { ...last, block: last.block + 1 })), undefined);
-  assert.throws(() => prove(keys.slice(0, -1)), /accepted more/);
+  await restartTyping(world, capture, disk);
 });
 
 for (const paragraph of [false, true]) {
   test(`a queued writer returns inside a later pending word (paragraph ${paragraph})`, async (t) => {
-    const { world, ada, owner, initial, capture, keys, samples, windows, type, move, send } = await typingPair(t);
+    const { world, ada, owner, initial, capture, type, move, send } = await typingPair(t);
     await send(ada, 20, " ad");
     await send(owner, 17, " owner1");
     owner.offline();
@@ -2921,16 +2924,210 @@ for (const paragraph of [false, true]) {
     await world.tick();
     assert.equal((await owner.session.save()).saved, true);
     await world.tick();
-    const run = "ad owner1a20; ada21;7; owner18; owner19;  owner22;" + (paragraph ? "\n\nowner23;" : "") + "owner20;";
+    const run = "owner17; owner18; owner19;  owner22;" + (paragraph ? "\n\nowner23;" : "") + "owner20; ada20; ada21;";
     const disk = initial.replace("line four", "line four  owner24;owner21;").replace("line six", "line six " + run);
     assert.deepEqual([world.file, ada.text, owner.text], [disk, disk, disk]);
-    const history = await restartTyping(world, capture, disk);
-    const prove = (input = keys) =>
-      replayTyping(world.root, initial, history, input, windows, () => {})("ada20;", samples);
-    assert.equal(prove(), run);
-    const i = keys.findIndex((k) => k.word === "owner22;");
-    assert.equal(keys[i].right, "owner20;");
-    assert.throws(() => prove(keys.with(i, { ...keys[i], right: "" })), /caret left/);
-    assert.throws(() => prove(keys.toSpliced(i, 1)), /accepted more/);
+    await restartTyping(world, capture, disk);
   });
 }
+
+test("words with no place any more are said to be in a version, once however many there are", async (t) => {
+  const world = new World({ writeMs: 60_000 }),
+    a = world.open("Ada", "win-ada-0001"),
+    b = world.open("Bo", "win-bo-0002");
+  t.after(() => world.stop());
+  await world.tick();
+  b.offline();
+  let typed = "beta";
+  for (const letter of " lost words") {
+    b.type(letter, typed);
+    typed += letter;
+  }
+  a.dropParagraph("beta");
+  await world.tick();
+  b.back();
+  await world.tick();
+  assert.equal(b.text, "alpha\n\ngamma\n");
+  assert.deepEqual([b.told, a.told], [1, 0]); // the window that typed them, and no other
+  assert.equal(b.copy, "version 1");
+});
+
+test("typing that a file changed outside took the place of is said to be in a version", async (t) => {
+  const world = new World({ writeMs: 60_000 }),
+    a = world.open("Ada", "win-ada-0001");
+  t.after(() => world.stop());
+  await world.tick();
+  a.type(" mine", "alpha"); // not sent yet
+  world.outside("# Other\n\nfrom another program\n");
+  await world.tick();
+  assert.equal(world.rescued.length, 1);
+  assert.equal(a.told, 1);
+});
+
+test("an unsent word a restart can't place is said to be in a version, once the version is made", async (t) => {
+  const world = new World({ writeMs: 60_000 }),
+    a = world.open("Ada", "win-ada-0001");
+  t.after(() => world.stop());
+  await world.tick();
+  a.unreachable = true;
+  a.type(" uncertain", "alpha");
+  await world.tick();
+  world.stop();
+  world.live = world.make({ writeMs: 60_000 });
+  world.outside(NOTE.replace("gamma", "gamma peer"));
+  world.live.open(a.stream as unknown as http.ServerResponse, a.id, a.who);
+  world.failKeep = true;
+  a.back();
+  await world.tick();
+  assert.equal(a.told, 0); // it is not in a version yet
+  world.failKeep = false;
+  await world.tick();
+  assert.equal(world.rescued.length, 1);
+  assert.equal(a.told, 1);
+});
+
+test("nothing is said of a version that holds nothing the note lacks", async (t) => {
+  const world = new World({ writeMs: 60_000 }),
+    a = world.open("Ada", "win-ada-0001");
+  t.after(() => world.stop());
+  await world.tick();
+  a.unreachable = true;
+  a.type(" ", "gamma"); // a space no server took
+  await world.tick();
+  world.stop();
+  world.live = world.make({ writeMs: 60_000 });
+  world.outside(NOTE.replace("alpha", "alpha peer"));
+  world.live.open(a.stream as unknown as http.ServerResponse, a.id, a.who);
+  a.back();
+  await world.tick();
+  assert.equal(world.rescued.length, 1);
+  assert.equal(a.told, 0);
+});
+
+test("a kept version lacks nothing when every letter of it is in the note where it was", () => {
+  const note = "alpha\n\nbeta one two\n\ngamma\n";
+  assert.equal(lacks(note, note), false);
+  assert.equal(lacks(note, "alpha\n\nbeta one\n\ngamma\n"), false); // the note has more
+  assert.equal(lacks(note, "alpha\n\nbeta  one two \n\ngamma\n\n"), false); // only its spacing differs
+  assert.equal(lacks(note, "alpha\n\nbeta one\n\ntwo\n\ngamma\n"), false); // only its paragraphs are split
+  assert.equal(lacks(note, "alpha\n\nbeta one two six\n\ngamma\n"), true);
+  assert.equal(lacks(note, "alpha beta one two\n\nbeta one two\n\ngamma\n"), true); // the words stand elsewhere only
+  assert.equal(lacks(note, "alpha\n\nbeta one two\n\ndelta\n\ngamma\n"), true);
+});
+
+for (const [name, lines] of [
+  ["two spaces a line ends with", 1],
+  ["two lines that each end with a space", 2],
+] as const)
+  test(`a restart can read ${name} out of the note`, async (t) => {
+    const { world, ada, owner, initial, capture, keys, windows, send, move } = await typingPair(t);
+    await send(owner, 1, " owner1; ");
+    move(ada, lines === 1 ? "owner1; " : "line five");
+    await send(ada, 1, lines === 1 ? " " : " ada1; ");
+    assert.equal((await owner.session.save()).saved, true);
+    await world.tick();
+    const disk =
+      lines === 1
+        ? initial.replace("line six", "line six owner1;  ")
+        : initial.replace("line six", "line six owner1; ").replace("line five", "line five ada1; ");
+    assert.deepEqual([world.file, ada.text, owner.text], [disk, disk, disk]);
+    const history = await restartTyping(world, capture, disk);
+    const doc = replayTyping(world.root, initial, history, keys, windows, () => {});
+    const shown = doc.content.content.map((n) => ({ type: n.type.name, text: n.textContent }));
+    checkTypingNote(doc, disk, shown);
+    assert.throws(() => checkTypingNote(parse(disk), disk, shown), /unproven terminal space/);
+  });
+
+test("an Enter at the end of a reopened line leaves the space it was read with", async (t) => {
+  const { world, ada, owner, initial, capture, keys, windows, send, move } = await typingPair(t);
+  await send(owner, 1, " owner1; ");
+  assert.equal((await owner.session.save()).saved, true);
+  await world.tick();
+  const read = initial.replace("line six", "line six owner1; ");
+  const disk = initial.replace("line six", "line six owner1; \n\nada2;");
+  const history = await restartTyping(world, capture, read, async () => {
+    move(ada, "owner1;");
+    ada.session.apply(ada.session.state.tr.split(ada.session.state.selection.head));
+    await send(ada, 2, " ada2;");
+    assert.equal((await ada.session.save()).saved, true);
+    await world.tick();
+  });
+  assert.deepEqual([world.file, ada.text, owner.text], [disk, disk, disk]);
+  const doc = replayTyping(world.root, initial, history, keys, windows, () => {});
+  const shown = doc.content.content.map((n) => ({ type: n.type.name, text: n.textContent }));
+  checkTypingNote(doc, disk, shown);
+});
+
+for (const [name, text, begin] of [
+  [
+    // The letter that was on its way takes its whole word to Versions, and the two spaces around it stay.
+    "the spaces before a word",
+    " owner1;  owner3;",
+    async ({ owner, type, send, move }) => {
+      await send(owner, 1, " owner1;");
+      owner.unreachable = true;
+      await send(owner, 2, " o");
+      type(owner, 2, "wner2;");
+      move(owner, "owner1; "); // the end of a long line on the screen
+      type(owner, 3, " owner3;");
+    },
+  ],
+  [
+    "the empty line a word was begun on",
+    "\n\nowner1;",
+    async ({ world, owner, type }) => {
+      owner.session.apply(owner.session.state.tr.split(owner.session.state.selection.head));
+      await world.tick();
+      owner.offline();
+      type(owner, 1, " owner1;");
+    },
+  ],
+] as [string, string, (pair: Awaited<ReturnType<typeof typingPair>>) => Promise<void>][])
+  test("a window puts back " + name + " after a restart, and the steps make the file", async (t) => {
+    const pair = await typingPair(t),
+      { world, ada, owner, initial, capture, keys, windows, send, move } = pair;
+    await begin(pair);
+    for (const w of world.wins) w.offline();
+    world.live.close();
+    world.stop();
+    const first = capture.cut(world.file);
+    world.live = world.make({ writeMs: 60_000 });
+    const back = async (w: Win) => {
+      w.stream = new Stream();
+      world.live.open(w.stream as unknown as http.ServerResponse, w.id, w.who);
+      w.back();
+      await world.tick();
+    };
+    await back(ada);
+    move(ada, "line five");
+    await send(ada, 1, " ada1;");
+    await back(owner);
+    assert.equal((await owner.session.save()).saved, true);
+    await world.tick();
+    const disk = initial.replace("line five", "line five ada1;").replace("line six", "line six" + text);
+    assert.deepEqual([world.file, ada.text, owner.text], [disk, disk, disk]);
+    // what was typed and has no place in the note is whole in a version
+    for (const { word } of keys) assert.ok([disk, ...world.rescued.map((r) => r.text)].some((x) => x.includes(word)));
+    const doc = replayTyping(world.root, initial, [first, capture.cut(disk)], keys, windows, () => {});
+    checkTypingNote(
+      doc,
+      disk,
+      owner.session.state.doc.content.content.map((n) => ({ type: n.type.name, text: n.textContent })),
+    );
+  });
+
+test("a paragraph of only spaces is an empty line in the file", () => {
+  const first = parse("owner18; \n");
+  const p = (text: string) => schema.nodes.paragraph.create(null, schema.text(text));
+  // The first paragraph keeps the space it was read with, and reading the file again must still find it.
+  for (const doc of [
+    first.copy(first.content.append(Fragment.from([p(" "), p(" ada2;")]))),
+    schema.nodes.doc.create(first.attrs, [p("owner18;"), p(" "), p(" ada2;")]),
+  ]) {
+    const disk = serialize(doc);
+    assert.match(disk, /^owner18; ?\n\n\n\nada2;\n$/);
+    const shown = ["owner18;", " ", " ada2;"].map((text) => ({ type: "paragraph", text }));
+    checkTypingNote(doc, disk, shown);
+    assert.throws(() => checkTypingNote(doc, disk, shown.toSpliced(1, 1)), /window differs/);
+  }
+});

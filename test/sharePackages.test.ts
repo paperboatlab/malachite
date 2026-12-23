@@ -301,3 +301,48 @@ test("a view that is a package's file isn't written from there", { skip }, async
     await t.close();
   }
 });
+
+test("while hub.toml can't be read, packages stay closed: by the last list read, else all of the hub", {
+  skip,
+}, async () => {
+  const files = { "tools/own/note.md": "# Own\n", "notes/b.md": "# B\n" };
+  const put = (t: Awaited<ReturnType<typeof shared>>, who: "eve" | "owner", p: string) =>
+    t[who]("PUT", `/api/note?path=${p}`, { text: "# New\n" });
+  const gone = (at: string) => fs.rmSync(at, { recursive: true, force: true });
+  const ways: [string, (at: string) => void][] = [
+    ["emptied", (at) => fs.writeFileSync(at, "")],
+    ["removed", gone],
+    // (a folder in its place: no permission bits, which root would read through)
+    ["unreadable", (at) => (gone(at), fs.mkdirSync(at))],
+  ];
+  // the named folder is a link: the folder it leads to is closed too
+  const read = await shared(files, { linked: "tools/own" });
+  try {
+    read.packages({ own: "linked" });
+    refused(await put(read, "eve", "tools/own/note.md"), "share-packages");
+    for (const [how, lose] of ways) {
+      lose(read.at(".paperboat/hub.toml"));
+      for (const p of ["tools/own/note.md", "linked/note.md", "packages/x.md"])
+        refused(await put(read, "eve", p), "share-packages", [how, p]);
+      refused(await read.eve("POST", "/api/move", { from: "tools", to: "elsewhere" }), "share-packages", how);
+      assert.equal((await put(read, "eve", "notes/b.md"))[0], 200, how);
+    }
+  } finally {
+    await read.close();
+  }
+  for (const [how, lose] of ways) {
+    const t = await shared(files);
+    try {
+      lose(t.at(".paperboat/hub.toml"));
+      refused(await put(t, "eve", "notes/b.md"), "share-hub-file", how);
+      refused(await t.eve("POST", "/api/move", { from: "notes/b.md", to: "c.md" }), "share-hub-file", how);
+      refused(await t.eve("POST", "/api/trash", { path: "notes/b.md" }), "share-hub-file", how);
+      assert.equal(t.read("notes/b.md"), "# B\n");
+      // reading stays, and the computer that shares the hub is not held back
+      assert.equal((await t.eve("GET", "/api/note?path=notes/b.md"))[0], 200, how);
+      assert.equal((await put(t, "owner", "notes/b.md"))[0], 200, how);
+    } finally {
+      await t.close();
+    }
+  }
+});

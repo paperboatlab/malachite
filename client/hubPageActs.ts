@@ -1,5 +1,5 @@
 // The hub page's actions (Settings › Hub): copy an example, connect, make a package, the hub's settings, rename, move, remove, install a need.
-import type { useToasts } from "@paperboatlab/ui";
+import { hubsWindow, type useToasts } from "@paperboatlab/ui";
 import type { Dispatch, SetStateAction } from "react";
 import { api, type HubConf, type KnownHub } from "./api.ts";
 import { HELP, toast } from "./help.ts";
@@ -20,10 +20,10 @@ export type HubPageActsOf = {
 
 export function useHubPageActs(o: HubPageActsOf) {
   const { copyTo, fail, hub, installNeeds, loadWs, setHub, setHubs, show } = o;
-  const { setDlg, setAsk, setMaking, setRemoving } = useDialogs();
+  const { setAsk, setMaking, setRemoving } = useDialogs();
   const hubPageActs: HubPageActs = {
     copy: () => copyTo(),
-    connect: () => setDlg("connect"),
+    connect: hubsWindow(hub?.root),
     make: () => setMaking({}),
     hubSet: (k, v) => api.hubSet(k, v).then(setHub, fail),
     rename: () =>

@@ -64,7 +64,7 @@ export type NoteData = {
   outputs: Record<string, Run>;
 };
 export type LogEvent =
-  | { time: string; actor: string; action: string; target?: string; details?: Record<string, unknown> }
+  | { time: string; actor: string; color?: number; action: string; target?: string; details?: Record<string, unknown> }
   | { damaged: string };
 export type Links = {
   links: { link: string; path: string | null }[];
@@ -118,7 +118,8 @@ export type Workspace = {
 };
 /** Opening a workspace: the hub, and the file to open in it (a file opened from outside). */
 export type Entered = { workspace: Workspace | null; open?: string };
-export type Version = { id: string; time: string; author: string; what: string };
+/** `color`: the person's (1 to 5). `outside`: the changes were made outside Malachite, by nobody Malachite knows. */
+export type Version = { id: string; time: string; author: string; what: string; color?: number; outside?: boolean };
 export type Peek = { sessions: Session[]; runtimes: { name: string; version: string }[] };
 
 /** A refusal's HTTP status as undo in Files reads it (the kit's FileOpReason): something in the way, the file gone,

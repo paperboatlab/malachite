@@ -26,7 +26,8 @@ import type { HubNeedRow } from "./hubNotice.ts";
  *  setting set, its rename, move and removal, a package installed, a failure shown. */
 export type HubPageActs = {
   copy: () => void;
-  connect: () => void;
+  /** The Hubs window; undefined where no Launcher can draw it. */
+  connect?: () => void;
   make: () => void;
   hubSet: (key: "author" | "keep" | "ignore", value: string) => void;
   rename: () => void;
@@ -177,15 +178,17 @@ export function SettingsDialog({
                   label="No hub open"
                   hint="A hub's name, author, history and folder are set here once one is open"
                 >
-                  <Key
-                    size="sm"
-                    onClick={() => {
-                      onClose();
-                      on.connect();
-                    }}
-                  >
-                    Connect to a hub…
-                  </Key>
+                  {on.connect && (
+                    <Key
+                      size="sm"
+                      onClick={() => {
+                        onClose();
+                        on.connect!();
+                      }}
+                    >
+                      Connect to a hub…
+                    </Key>
+                  )}
                 </SettingRow>
               </SettingsSection>
             ),
@@ -221,5 +224,4 @@ export const kitHub = (h: {
   notHub: h.notHub,
   problem: h.problem,
   conflicts: h.conflicts?.length,
-  holds: h.notes === undefined ? undefined : `${h.notes} note${h.notes === 1 ? "" : "s"}`,
 });

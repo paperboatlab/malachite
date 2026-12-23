@@ -233,14 +233,14 @@ test("the whole and local graph receive live link counts and settle at their str
     await watch(main);
     await main.goto(url);
     await main.getByRole("button", { name: "Graph", exact: true }).first().click();
-    const whole = main.getByRole("img", { name: /^Hub graph: 406 notes, 1 links$/ });
+    const whole = main.getByRole("img", { name: /^Hub graph: 406 notes, 1 link$/ });
     await whole.waitFor();
     await main.locator(".note-graph-wait").waitFor({ state: "visible" });
 
     const local = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
     await watch(local);
     await local.goto(`${url}?open=target.md&mode=blocks`);
-    const small = local.locator(".lgraph canvas[aria-label^='Local graph: 2 notes, 1 links']");
+    const small = local.locator(".lgraph canvas[aria-label^='Local graph: 2 notes, 1 link']");
     await small.waitFor();
     await local.locator(".note-graph-wait").waitFor({ state: "detached" });
     await local.waitForFunction(() => {
@@ -424,8 +424,10 @@ test("switching hubs starts from the new hub's first view and drops the old ?vie
     const page = await graphPage(browser, url, ".paperboat/views/solo.toml");
     await headHas(page, /Solo · 1 note/);
     assert.match(page.url(), /view=\.paperboat(%2F|\/)views(%2F|\/)solo\.toml/);
-    await page.getByRole("button", { name: "lab" }).first().click();
-    await page.getByText("second", { exact: true }).click();
+    // a page in a browser goes to another hub through File (the hub's key only says the hub it is on)
+    await page.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Open recent" }).click();
+    await page.getByRole("menuitem", { name: "two", exact: true }).click(); // listed by its folder
     // the new hub's first view, no notice, and the old address dropped
     await headHas(page, /Other · 1 note · 0 links/);
     assert.equal(await page.getByRole("status").filter({ hasText: "isn't there" }).count(), 0);

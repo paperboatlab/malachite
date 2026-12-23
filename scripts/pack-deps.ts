@@ -12,12 +12,13 @@ if (!process.argv[2]) {
   process.exit(2);
 }
 // Include the production dependency tree at the same paths npm ci used. Some imports
-// come through shared/ (the note parser), and a dependency can have a nested version.
+// come through shared/ (the note parser), and a dependency can have a nested version. What only the page's build or
+// a package's optional part asks for (devOptional: the editor's) is in dist/ already.
 const { packages } = JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "utf8")) as {
-  packages: Record<string, { dev?: boolean }>;
+  packages: Record<string, { dev?: boolean; devOptional?: boolean }>;
 };
 for (const [folder, pkg] of Object.entries(packages)) {
-  if (!folder.startsWith("node_modules/") || pkg.dev) continue;
+  if (!folder.startsWith("node_modules/") || pkg.dev || pkg.devOptional) continue;
   const dest = path.join(out, folder.slice("node_modules/".length));
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.cpSync(path.join(root, folder), dest, { recursive: true, filter: (s) => path.basename(s) !== "node_modules" });

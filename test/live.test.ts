@@ -453,7 +453,8 @@ test("two changes made on the same version at once: the one the server took firs
 });
 
 test("two people in one line: the first one's words are a version before the second's", { skip }, async () => {
-  const t = await shared();
+  // written when asked: a timer could write Ada's words before Bo's have arrived
+  const t = await shared({ writeMs: 60_000 });
   try {
     const ada = await t.window("Ada", "ada-window-1"),
       bo = await t.window("Bo", "bo-window-1");
@@ -462,6 +463,7 @@ test("two people in one line: the first one's words are a version before the sec
     const s1 = type(NOTE, "one", " Ada");
     await ada.steps("a.md", 1, 0, [s1]);
     await bo.steps("a.md", 1, 1, [type(withSteps(NOTE, [s1]), "Ada", " Bo")]);
+    assert.equal((await bo.post("save", { path: "a.md" })).json.saved, true);
     await until(() => ada.of("live-saved").length === 1);
     assert.equal(t.text(), "# Pump\n\none Ada Bo\n\ntwo\n\nthree\n");
     const [, ...rest] = await t.versions();
@@ -494,7 +496,7 @@ test("a paragraph one person deletes while another types in it goes, with their 
     assert.deepEqual((await ada.steps("a.md", 1, 0, [gone])).json, { version: 1 });
     assert.deepEqual((await bo.steps("a.md", 1, 0, [typed])).json.steps, [{ version: 1, step: gone, by: ada.id }]);
     // Bo's words can't be put on the note any more: he keeps them, and they wait before Ada's part
-    assert.deepEqual((await bo.post("keep", { path: "a.md", version: 0, text: mine })).json, { kept: true });
+    assert.equal((await bo.post("keep", { path: "a.md", version: 0, text: mine })).json.kept, true);
     // nobody may keep words for a note they haven't open
     const cy = await t.window("Cy", "cy-window-1");
     assert.equal((await cy.post("keep", { path: "a.md", version: 0, text: mine })).status, 409);
@@ -531,9 +533,10 @@ test("a keep before a pending deletion is retrievable at the reply, even when th
     fs.chmodSync(t.root, 0o555);
     assert.deepEqual((await peer.steps(path, 1, 0, [drop(NOTE, "two")])).json, { version: 1 });
     assert.equal((await owner.post("steps", { path, session, epoch: 1, version: 0, steps: [typed] })).status, 409);
-    assert.deepEqual(await keep(), { status: 200, json: { kept: true } });
+    const kept = await keep();
     const recovery = (await t.versions()).find((v) => t.at(v) === text);
     assert.ok(recovery);
+    assert.deepEqual(kept, { status: 200, json: { kept: true, version: recovery.id } });
     assert.equal(recovery.author, "Owner");
     const diff = await t.own("GET", `/api/version-diff?path=a.md&id=${recovery.id}`);
     assert.equal((await diff.json()).before, text);
@@ -733,7 +736,7 @@ test("repeated replacements keep a stale draft visible and preserve a later requ
     }
     assert.equal((await ada.post("save", { path })).json.saved, false);
     assert.equal((await bo.steps(path, 1, 0, [type(NOTE, "tw", " Bo;")])).status, 409);
-    assert.deepEqual((await keepBo()).json, { kept: true });
+    assert.equal((await keepBo()).json.kept, true);
     const first = await t.versions();
     assert.deepEqual(
       first.map((v) => [v.author, t.at(v)]),
@@ -747,7 +750,7 @@ test("repeated replacements keep a stale draft visible and preserve a later requ
     assert.deepEqual(await t.versions(), first);
     // Cat was silent until after the first recovery became durable.
     assert.equal((await cat.steps(path, 1, 100, [type(middle, "19", " Cat;")])).status, 409);
-    assert.deepEqual((await keepCat()).json, { kept: true });
+    assert.equal((await keepCat()).json.kept, true);
     const versions = await t.versions();
     assert.deepEqual(versions.slice(0, first.length), first);
     assert.deepEqual(
@@ -830,10 +833,10 @@ for (const kind of ["deletions", "replacements", "mixed steps"])
         const requests = laterFirst ? [keepCat, keepBo] : [keepBo, keepCat];
         const ids: string[] = [];
         for (const keep of requests) {
-          assert.deepEqual((await keep()).json, { kept: true });
+          assert.equal((await keep()).json.kept, true);
           const head = t.git("rev-parse", "HEAD");
           ids.push(head.trim().slice(0, 12));
-          assert.deepEqual((await keep()).json, { kept: true });
+          assert.equal((await keep()).json.kept, true);
           assert.equal(t.git("rev-parse", "HEAD"), head);
         }
         await t.own("POST", "/api/versions/checkpoint", {});
@@ -1024,7 +1027,7 @@ test("the owner's offline typing is a version even when the file after restart i
     const owner = await t.window("Owner", "owner-window-1", { own: true });
     await owner.join("a.md");
     const mine = NOTE.replace("two", "two owner25;");
-    assert.deepEqual((await owner.post("keep", { path: "a.md", version: 0, text: mine })).json, { kept: true });
+    assert.equal((await owner.post("keep", { path: "a.md", version: 0, text: mine })).json.kept, true);
     assert.equal(t.text(), NOTE);
     assert.deepEqual(
       (await t.versions()).map((v) => [v.author, t.at(v)]),
@@ -1117,7 +1120,7 @@ test("the owner's recovered text stays separate from the owner's pending save", 
     await owner.join("a.md");
     const mine = NOTE.replace("two", "two offline");
     await owner.steps("a.md", 1, 0, [type(NOTE, "one", " online")]);
-    assert.deepEqual((await owner.post("keep", { path: "a.md", version: 0, text: mine })).json, { kept: true });
+    assert.equal((await owner.post("keep", { path: "a.md", version: 0, text: mine })).json.kept, true);
     await owner.post("save", { path: "a.md" });
     assert.equal(t.text(), NOTE.replace("one", "one online"));
     assert.ok((await t.versions()).some((v) => t.at(v) === mine));
@@ -1141,7 +1144,7 @@ test("words kept once the deletion is a version already: a version of their own 
     await ada.steps("a.md", 1, 0, [drop(NOTE, "two")]);
     await until(() => ada.of("live-saved").length === 1);
     // Bo was on a slow line: he hears of the deletion only now, and his words are kept all the same
-    assert.deepEqual((await bo.post("keep", { path: "a.md", version: 0, text: mine })).json, { kept: true });
+    assert.equal((await bo.post("keep", { path: "a.md", version: 0, text: mine })).json.kept, true);
     assert.equal(t.text(), gone);
     const [, ...rest] = await t.versions();
     assert.deepEqual(
@@ -1310,46 +1313,55 @@ for (const route of ["save", "leave"] as const) {
         status: 409,
         json: { join: true },
       });
-      assert.equal(t.text(), outside);
+      // both are in the file: what was typed, and what the program wrote
+      const both = withSteps(NOTE, steps).replace("two", "outside");
+      assert.equal(t.text(), both);
       const kept = (await t.versions()).filter((v) => v.author === "Ada");
       assert.deepEqual(
         kept.map((v) => t.at(v)),
-        [withSteps(NOTE, steps)],
+        [withSteps(NOTE, steps), both],
       );
-      // The same window is still joined and can edit the replacement.
-      const next = [type(outside, "three", " next")];
-      assert.equal((await a.post("steps", { ...body, epoch: 2, steps: next })).json.version, 1);
-      const position = { session, epoch: 2, version: 1 };
+      // The same window is still joined, takes the file's change and goes on.
+      const { version } = (await a.post("join", { path: file, scoped: true })).json;
+      const next = [type(both, "three", " next")];
+      assert.equal((await a.post("steps", { ...body, version, steps: next })).json.version, version + 1);
+      const position = { session, epoch: 1, version: version + 1 };
       assert.deepEqual(await a.post("leave", { ...position, path: file, flush: true }), {
         status: 200,
         json: { ...position, saved: true },
       });
-      assert.equal(t.text(), withSteps(outside, next));
+      assert.equal(t.text(), withSteps(both, next));
       const b = await t.window("Bo", "bo-window-1");
-      assert.equal((await b.join(file)).json.text, withSteps(outside, next));
+      assert.equal((await b.join(file)).json.text, withSteps(both, next));
     } finally {
       await t.close();
     }
   });
 }
 
-test("a file that changes on disk: what was typed and not written is a version of its own first, then the note is read again", {
+test("a file that changes on disk: what was typed and not written is a version of its own first, then both are in the note", {
   skip,
 }, async () => {
-  const t = await shared({ writeMs: 60_000 });
+  const t = await shared({ writeMs: 200 });
   try {
     const ada = await t.window("Ada", "ada-window-1"),
       bo = await t.window("Bo", "bo-window-1");
     await ada.join("a.md");
     await bo.join("a.md");
     const s1 = type(NOTE, "one", " by Ada"),
-      outside = "# Pump\n\none from outside\n\ntwo\n\nthree\n";
+      outside = "# Pump\n\none\n\ntwo from outside\n\nthree\n",
+      both = "# Pump\n\none by Ada\n\ntwo from outside\n\nthree\n";
     await ada.steps("a.md", 1, 0, [s1]);
     fs.writeFileSync(path.join(t.root, "a.md"), outside);
-    await until(() => ada.of("live-resync").length === 1 && bo.of("live-resync").length === 1);
-    const resync = { type: "live-resync", path: "a.md", epoch: 2, version: 0, text: outside };
-    assert.deepEqual([ada.of("live-resync")[0], bo.of("live-resync")[0]], [resync, resync]);
-    assert.equal(t.text(), outside);
+    await until(() => ada.of("live-saved").length === 1 && bo.of("live-saved").length === 1);
+    assert.equal(t.text(), both);
+    // the file's change came to each window as steps of the note, by no window
+    for (const w of [ada, bo]) {
+      const by = w.of("live-steps").map((e) => [e.epoch, e.by]);
+      assert.deepEqual(by.at(-1), [1, "file"]);
+      assert.equal(w.of("live-resync").length, 0);
+    }
+    assert.equal((await bo.join("a.md")).json.text, both);
     const [first, ...rest] = await t.versions();
     assert.equal(t.at(first), NOTE);
     assert.deepEqual(
@@ -1357,28 +1369,31 @@ test("a file that changes on disk: what was typed and not written is a version o
       [
         ["Ada", withSteps(NOTE, [s1])],
         ["Owner", outside],
+        ["Ada", both],
       ],
     );
-    // the note goes on from what the file says; a step of the old document is not taken
-    const s2 = type(outside, "two", " by Bo");
-    assert.deepEqual((await bo.steps("a.md", 2, 0, [s2])).json, { version: 1 });
-    assert.equal((await ada.steps("a.md", 1, 1, [s1])).json.resync, true);
+    // the note goes on, and a step made before the file changed is told what it missed
+    const late = await bo.steps("a.md", 1, 1, [type(withSteps(NOTE, [s1]), "three", " by Bo")]);
+    assert.equal(late.status, 409);
+    assert.ok(late.json.steps.length && late.json.steps.every((step: { by: string }) => step.by === "file"));
     // the file is gone: the windows leave the note, and what Bo typed is a version
+    const s2 = type(both, "two from outside", " by Bo");
+    assert.deepEqual((await bo.steps("a.md", 1, late.json.version, [s2])).json, { version: late.json.version + 1 });
     fs.rmSync(path.join(t.root, "a.md"));
     await until(() => ada.of("live-gone").length === 1 && bo.of("live-gone").length === 1);
     assert.deepEqual(ada.of("live-gone")[0], { type: "live-gone", path: "a.md" });
     const kept = (await t.versions()).find((v) => v.author === "Bo");
-    assert.equal(t.at(kept!), withSteps(outside, [s2]), "what Bo typed is a version, though the file is gone");
+    assert.equal(t.at(kept!), withSteps(both, [s2]), "what Bo typed is a version, though the file is gone");
   } finally {
     await t.close();
   }
 });
 
-test("a file that changes on disk while no version can be made: nothing is lost, and the note is read again once one can", {
+test("a file that changes on disk while no version can be made: nothing is lost, and the file's change comes into the note once one can", {
   skip,
 }, async () => {
   const disk = fullGit(tmp),
-    t = await shared({ writeMs: 60_000, retryMs: 50 });
+    t = await shared({ writeMs: 200, retryMs: 50 });
   try {
     const ada = await t.window("Ada", "ada-window-1"),
       bo = await t.window("Bo", "bo-window-1");
@@ -1397,14 +1412,15 @@ test("a file that changes on disk while no version can be made: nothing is lost,
     // they go on typing
     const s2 = type(withSteps(NOTE, [s1]), "two", " by Bo");
     assert.deepEqual(await bo.steps("a.md", 1, 1, [s2]), { status: 200, json: { version: 2 } });
-    // room again: what they typed is a version of its own, and the note is what the file says
+    // room again: what they typed is a version of its own, and both are in the note
     disk.room();
     assert.equal((await t.own("PUT", "/api/note?path=b.md", { text: "# B\n\nsecond, by the owner\n" })).status, 200);
-    await until(() => ada.of("live-resync").length === 1 && bo.of("live-resync").length === 1);
-    const resync = { type: "live-resync", path: "a.md", epoch: 2, version: 0, text: outside };
-    assert.deepEqual([ada.of("live-resync")[0], bo.of("live-resync")[0]], [resync, resync]);
-    assert.deepEqual([ada.of("live-held").length, bo.of("live-held").length], [1, 1], "told once, not at every try");
-    assert.equal(t.text(), outside);
+    const both = "# Pump\n\none from outside by Ada\n\ntwo by Bo\n\nthree\n";
+    await until(() => t.text() === both);
+    for (const w of [ada, bo]) {
+      const why = w.of("live-held").map((e) => e.why);
+      assert.equal(new Set(why).size, why.length, "told once for each reason, not at every try");
+    }
     const [first, ...rest] = await t.versions();
     assert.equal(t.at(first), NOTE);
     assert.deepEqual(
@@ -1413,6 +1429,8 @@ test("a file that changes on disk while no version can be made: nothing is lost,
         ["Ada", withSteps(NOTE, [s1])],
         ["Bo", withSteps(NOTE, [s1, s2])],
         ["Owner", outside],
+        ["Ada", both.replace(" by Bo", "")],
+        ["Bo", both],
       ],
     );
   } finally {
@@ -1421,7 +1439,7 @@ test("a file that changes on disk while no version can be made: nothing is lost,
   }
 });
 
-test("a route that writes a note others have open: what was typed is written first, then the route's change; the note is read again", {
+test("a route that writes a note others have open: what was typed is written first, then the route's change comes into the note", {
   skip,
 }, async () => {
   const t = await shared({ writeMs: 60_000 });
@@ -1435,14 +1453,9 @@ test("a route that writes a note others have open: what was typed is written fir
     await ada.steps("a.md", 1, 0, [s1]);
     const put = await t.raw(t.there, bo.cookie, "PUT", "/api/note?path=a.md", { text: theirs });
     assert.equal(put.status, 200);
-    await until(() => ada.of("live-resync").length === 1 && bo.of("live-resync").length === 1);
-    assert.deepEqual(ada.of("live-resync")[0], {
-      type: "live-resync",
-      path: "a.md",
-      epoch: 2,
-      version: 0,
-      text: theirs,
-    });
+    await until(() => ada.of("live-steps").some((e) => e.by === "file"));
+    assert.equal(ada.of("live-resync").length, 0);
+    assert.equal((await ada.join("a.md")).json.text, theirs);
     assert.equal(t.text(), theirs);
     await t.own("POST", "/api/versions/checkpoint", {});
     const [, ...rest] = await t.versions();
@@ -1458,7 +1471,7 @@ test("a route that writes a note others have open: what was typed is written fir
   }
 });
 
-test("while a route writes the file, a change waits; once it has, the note is what the file says", {
+test("while a route writes the file, a change waits; once it has, the file's change comes into the note", {
   skip,
 }, async () => {
   const t = await shared({ writeMs: 60_000 });
@@ -1490,17 +1503,287 @@ test("while a route writes the file, a change waits; once it has, the note is wh
     assert.deepEqual(await ada.steps("a.md", 1, 1, [s2]), { status: 409, json: { busy: true, version: 1 } });
     up.end("half");
     assert.equal(await answered, 200);
-    await until(() => ada.of("live-resync").length === 1);
-    assert.deepEqual(ada.of("live-resync")[0], {
-      type: "live-resync",
-      path: "a.md",
-      epoch: 2,
-      version: 0,
-      text: "halfhalf",
-    });
+    await until(() => ada.of("live-steps").some((e) => e.by === "file"));
+    assert.equal((await ada.join("a.md")).json.text, "halfhalf");
     assert.equal(t.text(), "halfhalf");
   } finally {
     up.destroy();
+    await t.close();
+  }
+});
+
+test("a program that rewrites most of a long note: the note is the file, and what was typed is a version", {
+  skip,
+}, async () => {
+  const t = await shared({ writeMs: 60_000 });
+  try {
+    const long = "# Pump\n\none\n\n" + Array.from({ length: 3000 }, (_, i) => `- row ${i} holds its flow\n`).join(""),
+      outside = long.replaceAll("holds its flow", "keeps the flow"),
+      file = path.join(t.root, "a.md");
+    fs.writeFileSync(file, long);
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    const step = type(long, "one", " by Ada");
+    await ada.steps("a.md", 1, 0, [step]);
+    fs.writeFileSync(file, outside);
+    await until(() => ada.of("live-saved").length === 1, 30_000);
+    assert.equal(t.text(), outside);
+    assert.equal(fs.readFileSync(file, "utf8"), outside);
+    const typed = (await t.versions()).find((v) => v.author === "Ada");
+    assert.equal(t.at(typed!), withSteps(long, [step]));
+  } finally {
+    await t.close();
+  }
+});
+
+test("a program that saves from a copy it read a moment ago doesn't take back what was typed since", {
+  skip,
+}, async () => {
+  const t = await shared({ writeMs: 20 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    const first = type(NOTE, "one", " first");
+    await ada.steps("a.md", 1, 0, [first]);
+    const early = withSteps(NOTE, [first]);
+    await until(() => t.text() === early);
+    const second = type(early, "first", " second");
+    await ada.steps("a.md", 1, 1, [second]);
+    const now = withSteps(NOTE, [first, second]);
+    await until(() => t.text() === now);
+    // the copy is changed far from the typing, and in the same line
+    fs.writeFileSync(path.join(t.root, "a.md"), early.replace("three", "three, far"));
+    await until(() => t.text() === now.replace("three", "three, far")).catch(() =>
+      assert.equal(t.text(), now.replace("three", "three, far")),
+    );
+    fs.writeFileSync(
+      path.join(t.root, "a.md"),
+      early.replace("one first", "one first (seen)").replace("three", "three, far"),
+    );
+    await until(() => t.text().includes("(seen)") && t.text().includes("second")).catch(() =>
+      assert.equal(t.text(), "?"),
+    );
+    assert.equal(t.text().replace(" (seen)", ""), now.replace("three", "three, far"));
+    assert.equal((await ada.join("a.md")).json.text, t.text());
+  } finally {
+    await t.close();
+  }
+});
+
+test("a text put back as it was a moment ago is taken as it is", { skip }, async () => {
+  const t = await shared({ writeMs: 20 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    const s1 = type(NOTE, "one", " typed");
+    await ada.steps("a.md", 1, 0, [s1]);
+    await until(() => t.text() === withSteps(NOTE, [s1]));
+    fs.writeFileSync(path.join(t.root, "a.md"), NOTE); // as git checkout puts it back
+    await until(() => ada.of("live-steps").some((e) => e.by === "file"));
+    assert.equal((await ada.join("a.md")).json.text, NOTE);
+    await new Promise((done) => setTimeout(done, 100));
+    assert.equal(t.text(), NOTE);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a file a program is still writing in place is not taken for one cut short", { skip }, async () => {
+  const t = await shared({ writeMs: 60_000 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    const s1 = type(NOTE, "one", " typed");
+    await ada.steps("a.md", 1, 0, [s1]);
+    const whole = NOTE.replace("three", "three and four");
+    fs.writeFileSync(path.join(t.root, "a.md"), ""); // emptied first, its text on the way
+    await new Promise((done) => setTimeout(done, 40));
+    fs.writeFileSync(path.join(t.root, "a.md"), whole);
+    await until(() => ada.of("live-steps").some((e) => e.by === "file"));
+    await new Promise((done) => setTimeout(done, 200));
+    assert.equal((await ada.join("a.md")).json.text, withSteps(NOTE, [s1]).replace("three", "three and four"));
+  } finally {
+    await t.close();
+  }
+});
+
+/** A program that writes `a.md` in place, slowly: emptied (or holding `first`), and `rest` after `ms`. */
+async function slowly(root: string, ms: number, rest: string, first = "", during?: () => unknown) {
+  const fd = fs.openSync(path.join(root, "a.md"), "w");
+  fs.writeSync(fd, first);
+  await sleep(ms / 2);
+  await during?.();
+  await sleep(ms / 2);
+  fs.writeSync(fd, rest);
+  fs.closeSync(fd);
+}
+
+test("a program that empties the file and writes its text later loses nothing", { skip }, async () => {
+  for (const ms of [300, 900]) {
+    const t = await shared({ writeMs: 60 });
+    try {
+      const ada = await t.window("Ada", "ada-window-1");
+      await ada.join("a.md");
+      const s1 = type(NOTE, "one", " typed");
+      await ada.steps("a.md", 1, 0, [s1]);
+      const typed = withSteps(NOTE, [s1]);
+      await until(() => t.text() === typed);
+      const whole = typed.replace("three", "three and four");
+      await slowly(t.root, ms, whole);
+      await sleep(600);
+      assert.equal(t.text(), whole, `${ms} ms`);
+      assert.equal((await ada.join("a.md")).json.text, whole, `${ms} ms`);
+    } finally {
+      await t.close();
+    }
+  }
+});
+
+test("a program that writes slowly, with words typed and not written yet and more typed while it does: all are in the file", {
+  skip,
+}, async () => {
+  const t = await shared({ writeMs: 300 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    const s1 = type(NOTE, "one", " waiting"),
+      s2 = type(withSteps(NOTE, [s1]), "two", " during");
+    await ada.steps("a.md", 1, 0, [s1]);
+    await slowly(t.root, 900, NOTE.replace("three", "three and four"), "", async () => {
+      assert.equal((await ada.steps("a.md", 1, 1, [s2])).status, 200);
+      await sleep(400); // past the note's own write: the file is still the program's
+      assert.equal(t.text(), "");
+    });
+    const both = withSteps(NOTE, [s1, s2]).replace("three", "three and four");
+    await until(() => t.text() === both);
+    assert.equal((await ada.join("a.md")).json.text, both);
+    // what was typed was a version while the file was waited for
+    await t.own("POST", "/api/versions/checkpoint", {});
+    assert.ok((await t.versions()).some((v) => v.author === "Ada" && t.at(v) === withSteps(NOTE, [s1])));
+  } finally {
+    await t.close();
+  }
+});
+
+test("a program that writes the same text again, slowly: what waits to be written is written then", {
+  skip,
+}, async () => {
+  const t = await shared({ writeMs: 200 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    const s1 = type(NOTE, "one", " waiting");
+    await ada.steps("a.md", 1, 0, [s1]);
+    await slowly(t.root, 600, NOTE);
+    await until(() => t.text() === withSteps(NOTE, [s1]));
+    assert.equal((await ada.join("a.md")).json.text, t.text());
+  } finally {
+    await t.close();
+  }
+});
+
+test("a program that writes in pieces and stops inside a line is waited for", { skip }, async () => {
+  const t = await shared({ writeMs: 60 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    const s1 = type(NOTE, "one", " typed");
+    await ada.steps("a.md", 1, 0, [s1]);
+    const typed = withSteps(NOTE, [s1]);
+    await until(() => t.text() === typed);
+    const whole = typed.replace("# Pump", "# The pump");
+    await slowly(t.root, 600, whole.slice(14), whole.slice(0, 14));
+    await sleep(400);
+    assert.equal(t.text(), whole);
+    assert.equal((await ada.join("a.md")).json.text, whole);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a file left empty is what the note says, after a while: what was typed is in Versions, and isn't written back", {
+  skip,
+}, async () => {
+  const t = await shared({ writeMs: 60_000, restMs: 300 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    const s1 = type(NOTE, "one", " typed");
+    await ada.steps("a.md", 1, 0, [s1]);
+    fs.writeFileSync(path.join(t.root, "a.md"), "");
+    await sleep(100);
+    assert.equal(ada.of("live-steps").filter((e) => e.by === "file").length, 0, "waited for first");
+    await until(() => ada.of("live-steps").some((e) => e.by === "file"));
+    assert.equal((await ada.join("a.md")).json.text, "");
+    await sleep(200);
+    assert.equal(t.text(), "");
+    assert.ok((await t.versions()).some((v) => v.author === "Ada" && t.at(v) === withSteps(NOTE, [s1])));
+  } finally {
+    await t.close();
+  }
+});
+
+test("a paragraph a program takes off the end is taken after a while, and what was typed elsewhere stays", {
+  skip,
+}, async () => {
+  const t = await shared({ writeMs: 60, restMs: 500 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    const s1 = type(NOTE, "one", " typed");
+    await ada.steps("a.md", 1, 0, [s1]);
+    const typed = withSteps(NOTE, [s1]),
+      cut = typed.replace("\nthree\n", "");
+    await until(() => t.text() === typed);
+    fs.writeFileSync(path.join(t.root, "a.md"), cut);
+    await until(() => ada.of("live-steps").some((e) => e.by === "file"));
+    assert.equal((await ada.join("a.md")).json.text, cut);
+    assert.equal(t.text(), cut);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a paragraph a program takes out and puts back, while somebody typed in it, is there at the end", {
+  skip,
+}, async () => {
+  for (const word of ["two", "three"]) {
+    const t = await shared({ writeMs: 60 });
+    try {
+      const ada = await t.window("Ada", "ada-window-1");
+      await ada.join("a.md");
+      const s1 = type(NOTE, word, " typed");
+      await ada.steps("a.md", 1, 0, [s1]);
+      const typed = withSteps(NOTE, [s1]);
+      await until(() => t.text() === typed);
+      fs.writeFileSync(path.join(t.root, "a.md"), typed.replace(`\n${word} typed\n`, ""));
+      await sleep(600);
+      fs.writeFileSync(path.join(t.root, "a.md"), typed);
+      await sleep(600);
+      assert.equal(t.text(), typed, word);
+      assert.equal((await ada.join("a.md")).json.text, typed, word);
+    } finally {
+      await t.close();
+    }
+  }
+});
+
+test("a paragraph a program takes out with words still to write in it: the words stay apart, and it can be put back", {
+  skip,
+}, async () => {
+  const t = await shared({ writeMs: 300 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    await ada.steps("a.md", 1, 0, [type(NOTE, "two", " typed")]);
+    fs.writeFileSync(path.join(t.root, "a.md"), NOTE.replace("\ntwo\n", ""));
+    await until(() => t.text() === "# Pump\n\none\n\n typed\n\nthree\n");
+    fs.writeFileSync(path.join(t.root, "a.md"), NOTE);
+    await sleep(600);
+    const text = (await ada.join("a.md")).json.text;
+    await until(() => t.text() === text);
+    for (const word of ["one", "two", "three", "typed"]) assert.equal(text.split(word).length, 2, `${word}: ${text}`);
+  } finally {
     await t.close();
   }
 });
@@ -2272,4 +2555,120 @@ test("gateway guests persist both edits before disconnect and see them after res
     }
     assert.equal(fs.readFileSync(file, "utf8"), expected);
   }
+});
+
+test("a program that writes a note in parts, pausing between them, keeps all of it and what was typed", {
+  skip,
+}, async () => {
+  for (const pause of [1000, 2500]) {
+    const t = await shared({ writeMs: 100 });
+    try {
+      const ada = await t.window("Ada", "ada-window-1"),
+        first = "# Pump\n\none\n\nTWO\n\n",
+        rest = "three, new\n\nfour\n";
+      await ada.join("a.md");
+      await ada.steps("a.md", 1, 0, [type(NOTE, "one", " by Ada")]);
+      await slowly(t.root, pause, rest, first, async () => {
+        const now = (await ada.join("a.md")).json;
+        assert.equal((await ada.steps("a.md", now.epoch, now.version, [type(now.text, "TWO", " too")])).status, 200);
+        await sleep(400); // past the note's own write: the file is still the program's, the words a version
+        assert.equal(t.text(), first);
+        assert.ok(
+          (await t.versions()).some((v) => t.at(v).includes("TWO too")),
+          `${pause} ms`,
+        );
+      });
+      const both = first.replace("one", "one by Ada").replace("TWO", "TWO too") + rest;
+      await until(() => t.text() === both, 15_000);
+      assert.equal((await ada.join("a.md")).json.text, both, `${pause} ms`);
+    } finally {
+      await t.close();
+    }
+  }
+});
+
+test("a program that appends to a note line by line keeps every line, with what was typed", { skip }, async () => {
+  const t = await shared({ writeMs: 100 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    await ada.steps("a.md", 1, 0, [type(NOTE, "one", " by Ada")]);
+    const fd = fs.openSync(path.join(t.root, "a.md"), "a");
+    let all = NOTE;
+    for (const word of ["four", "five", "six", "seven"]) {
+      fs.writeSync(fd, `\n${word}\n`);
+      all += `\n${word}\n`;
+      await sleep(900);
+    }
+    fs.closeSync(fd);
+    const both = all.replace("one", "one by Ada");
+    await until(() => t.text() === both, 15_000);
+    assert.equal((await ada.join("a.md")).json.text, both);
+    // what was typed is a version once, and once more as it was written: not one for each line of the program's
+    await t.own("POST", "/api/versions/checkpoint", {});
+    assert.equal((await t.versions()).filter((v) => v.author === "Ada").length, 2);
+  } finally {
+    await t.close();
+  }
+});
+
+test("after a program's write, what waits is in the note at once and in the file once the file has rested", {
+  skip,
+}, async () => {
+  const t = await shared({ writeMs: 100 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1"),
+      outside = NOTE.replace("three", "three, by a program"),
+      both = outside.replace("one", "one by Ada");
+    await ada.join("a.md");
+    await ada.steps("a.md", 1, 0, [type(NOTE, "one", " by Ada")]);
+    const at = Date.now();
+    fs.writeFileSync(path.join(t.root, "a.md"), outside);
+    await until(() => ada.of("live-steps").some((e) => e.by === "file"));
+    assert.equal((await ada.join("a.md")).json.text, both);
+    assert.equal(t.text(), outside);
+    await until(() => t.text() === both, 15_000);
+    assert.ok(Date.now() - at >= 3000, `written after ${Date.now() - at} ms`);
+  } finally {
+    await t.close();
+  }
+});
+
+test("words that wait for a file to rest are written at once by Ctrl S and by leaving the note", { skip }, async () => {
+  for (const route of ["save", "leave"] as const) {
+    const t = await shared({ writeMs: 100, partMs: 60_000 });
+    try {
+      const ada = await t.window("Ada", "ada-window-1"),
+        bo = await t.window("Bo", "bo-window-1"),
+        outside = NOTE.replace("three", "three, by a program");
+      await ada.join("a.md");
+      const { session } = (await bo.join("a.md")).json;
+      await ada.steps("a.md", 1, 0, [type(NOTE, "one", " by Ada")]);
+      fs.writeFileSync(path.join(t.root, "a.md"), outside);
+      await until(() => ada.of("live-steps").some((e) => e.by === "file"));
+      await sleep(400); // past the note's own write
+      assert.equal(t.text(), outside);
+      assert.equal((await bo.post(route, { path: "a.md", session, flush: true })).json.saved, true);
+      assert.equal(t.text(), outside.replace("one", "one by Ada"), route);
+    } finally {
+      await t.close();
+    }
+  }
+});
+
+test("a stop of the server writes what waits for a file to rest, with what the program wrote", { skip }, async () => {
+  const t = await shared({ writeMs: 100, partMs: 60_000 }),
+    outside = NOTE.replace("three", "three, by a program");
+  try {
+    const ada = await t.window("Ada", "ada-window-1");
+    await ada.join("a.md");
+    await ada.steps("a.md", 1, 0, [type(NOTE, "one", " by Ada")]);
+    fs.writeFileSync(path.join(t.root, "a.md"), outside);
+    await until(() => ada.of("live-steps").some((e) => e.by === "file"));
+    await sleep(400); // past the note's own write
+    assert.equal(t.text(), outside);
+  } finally {
+    await t.close();
+  }
+  assert.equal(t.text(), outside.replace("one", "one by Ada"));
 });

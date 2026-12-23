@@ -32,7 +32,6 @@ export const INTERFACE = [
   { id: "malachite.dialog.search", kind: "dialog", title: "Search (Ctrl K)" },
   { id: "malachite.dialog.settings", kind: "dialog", title: "Settings" },
   { id: "malachite.dialog.about", kind: "dialog", title: "About Malachite" },
-  { id: "malachite.dialog.connect-hub", kind: "dialog", title: "Connect to a hub" },
   { id: "malachite.dialog.new-hub", kind: "dialog", title: "New hub" },
   { id: "malachite.dialog.not-a-hub", kind: "dialog", title: "Not a hub" },
   { id: "malachite.dialog.server-gone", kind: "dialog", title: "Malachite stopped" },

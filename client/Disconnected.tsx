@@ -1,7 +1,7 @@
 // The window while its Malachite doesn't answer (connection.ts, malachite#558), one with something not saved whose hub
 // is no longer the open one, and others' page whose sign-in ended or whose hub was closed. It goes on by itself once its own hub answers, so there is nothing to choose: the dialog says
 // what it waits for and whether something typed isn't saved, and gives that to read and to copy.
-import { Dialog, Key, windowControls } from "@paperboatlab/ui";
+import { Banner, Dialog, Key, windowControls } from "@paperboatlab/ui";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { freshUrl, look, lostSince, onWay, type Way, wayNow } from "./connection.ts";
 import { guest } from "./guest.ts";
@@ -50,12 +50,16 @@ export function Disconnected({ unsaved, live }: { live?: boolean; unsaved: () =>
   if (way === "here" || way === closed || (way === "lost" && lasted < SAY_MS)) return null;
   if (live && way === "lost")
     return (
-      <div className="live-offline" role="status">
-        No connection · You can keep typing{" "}
-        <Key size="sm" onClick={() => void look()}>
-          Try now
-        </Key>
-      </div>
+      <Banner
+        float
+        keys={
+          <Key size="sm" onClick={() => void look()}>
+            Try now
+          </Key>
+        }
+      >
+        No connection · You can keep typing
+      </Banner>
     );
   const ended = way === "signed-out" || way === "hub-closed",
     stopped = way === "lost" && lasted >= STOPPED_MS,
