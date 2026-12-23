@@ -113,6 +113,7 @@ class World {
           world.rescued.push({ text, by });
           return true;
         },
+        versionOf: () => `version ${world.rescued.length}`,
       } as unknown as Edits;
     return new Live({
       hub: () => hub,
@@ -174,6 +175,8 @@ class Win {
   asks: string[] = [];
   /** How often a session said that typed words are only in a version now. */
   told = 0;
+  /** The version it named last. */
+  copy?: string;
   /** Everything the server wrote to its stream. */
   heard: Record<string, any>[] = [];
   who: Who;
@@ -193,7 +196,10 @@ class Win {
       window: this.id,
       path,
       text,
-      lost: () => this.told++,
+      lost: (version) => {
+        this.told++;
+        this.copy = version;
+      },
       ask: async (route, body) => {
         this.asks.push(route);
         if (this.unreachable) {
@@ -3007,6 +3013,7 @@ test("words with no place any more are said to be in a version, once however man
   await world.tick();
   assert.equal(b.text, "alpha\n\ngamma\n");
   assert.deepEqual([b.told, a.told], [1, 0]); // the window that typed them, and no other
+  assert.equal(b.copy, "version 1");
 });
 
 test("typing that a file changed outside took the place of is said to be in a version", async (t) => {

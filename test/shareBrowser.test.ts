@@ -1105,7 +1105,7 @@ test("the replacement waits for a second keep before showing saved", { skip: her
   }
 });
 
-test("words with no place any more are told once, and Show versions opens the note's Versions", {
+test("words with no place any more are told once, and Show them opens Versions at the copy", {
   skip: here,
   timeout: 60_000,
 }, async () => {
@@ -1135,24 +1135,24 @@ test("words with no place any more are told once, and Show versions opens the no
     await b.keyboard.press("Backspace");
     await waitForFile(t.file, (text) => !text.includes("middle line"));
     release();
-    const told = a.locator(".toast", {
-      hasText: "Some words you typed couldn't be placed. They are kept in Versions.",
-    });
-    await told.waitFor();
+    const told = a.locator(".toast", { hasText: "Some of your words are not in the note" });
+    await told.getByText("They could not be placed where you typed them. A copy is in Versions.").waitFor();
+    await told.getByRole("button", { name: "Dismiss" }).first().waitFor();
     assert.equal(await told.count(), 1);
     assert.equal(await b.locator(".toast").count(), 0); // Grace typed nothing that is missing
-    await told.getByRole("button", { name: "Show versions" }).click();
+    await told.getByRole("button", { name: "Show them" }).click();
     await told.waitFor({ state: "detached" });
     await a.locator('.panel[aria-label="Links"]:not(.hidden)').waitFor();
     assert.equal(await panel.getByRole("radio", { name: "This note" }).isChecked(), true);
+    const copy = panel.locator(".ver[aria-current]");
     await a.waitForFunction(() => {
-      const head = [...document.querySelectorAll('.panel[aria-label="Links"] .sh b')].find(
-        (b) => b.textContent === "Versions",
-      );
-      const box = head?.getBoundingClientRect();
+      const box = document.querySelector('.panel[aria-label="Links"] .ver[aria-current]')?.getBoundingClientRect();
       return !!box && box.top >= 0 && box.bottom <= window.innerHeight && box.right <= window.innerWidth;
     });
-    await panel.locator(".ver").first().waitFor();
+    assert.equal(await copy.count(), 1);
+    assert.match(await copy.innerText(), /Ada/);
+    await copy.getByRole("button", { name: "Restore" }).click();
+    await a.getByRole("dialog").getByText("middle line lost words").first().waitFor();
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();

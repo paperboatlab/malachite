@@ -1195,7 +1195,7 @@
     {
       "id": "malachite.msg.words-kept",
       "kind": "message",
-      "title": "Some words you typed couldn't be placed. They are kept in Versions."
+      "title": "Some of your words are not in the note"
     },
     {
       "id": "malachite.msg.live-too-many",

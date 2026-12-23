@@ -736,7 +736,7 @@ export class Live {
         if (recovery?.parts.at(-1)?.queued)
           for (const index of recovery.included) s.replay!.prefixes[index] = undefined;
       }
-      return { kept: true };
+      return { kept: true, version: edits.versionOf(s.rel, text) };
     } catch (e) {
       return { kept: false, why: who ? withoutPlaces(this.need().root, words(e)) : words(e) };
     }

@@ -58,8 +58,7 @@ export function LinksCard({
   links: Links | null;
   self: string;
   graph?: ReactNode;
-  /** Show this note's Versions: a new object each time it is asked. */
-  reveal?: { path: string } | null;
+  reveal?: AskedVersion | null;
   onOpen: (p: string) => void;
   onCreate: (name: string) => void;
   /** Restore a version of `path` ("" for the whole hub). */
@@ -138,9 +137,21 @@ const whenShown = (v: Version) =>
   new Date(v.time).toDateString() === new Date().toDateString() ? v.time.slice(11, 16) : v.time.slice(5, 10);
 
 /** One version's row: when, who, what, Restore (not on the newest: it is what is there now; `off`: why it can't). */
-function Ver({ v, newest, off, onRestore }: { v: Version; newest: boolean; off?: string; onRestore: () => void }) {
+function Ver({
+  v,
+  newest,
+  asked,
+  off,
+  onRestore,
+}: {
+  v: Version;
+  newest: boolean;
+  asked: boolean;
+  off?: string;
+  onRestore: () => void;
+}) {
   return (
-    <div className="ver">
+    <div className="ver" aria-current={asked || undefined}>
       <time title={v.time}>{whenShown(v)}</time>
       <span>
         {v.what} <em>{v.author}</em>
@@ -154,7 +165,9 @@ function Ver({ v, newest, off, onRestore }: { v: Version; newest: boolean; off?:
   );
 }
 
-/** The askings for a note's Versions already answered: the panel mounts again with its page. */
+/** Show a note's Versions, at one of them: a new object each time it is asked. */
+export type AskedVersion = { path: string; version?: string };
+/** The askings already answered: the panel mounts again with its page. */
 const brought = new WeakSet<object>();
 
 /** The note's versions, or the whole hub's (the switch in its head): when, who, what, Restore. A run of versions made
@@ -167,7 +180,7 @@ function Versions({
 }: {
   path: string;
   changed: unknown;
-  reveal?: { path: string } | null;
+  reveal?: AskedVersion | null;
   onRestore: (v: Version, path: string) => void;
 }) {
   const [whole, setWhole] = useState(false);
@@ -184,17 +197,25 @@ function Versions({
       live = false;
     };
   }, [p, changed, reveal]);
-  // asked for: this note's, brought into view once its list is read
+  // asked for: this note's, brought into view once its list is read, a row of rapid edits opened for the one in it
   const head = useRef<HTMLDivElement>(null);
+  const asked = reveal && reveal.path === p ? reveal.version : undefined;
   useEffect(() => {
     if (reveal?.path === path) setWhole(false);
   }, [reveal]);
   useEffect(() => {
     if (!reveal || brought.has(reveal) || reveal.path !== vs?.p || !head.current) return;
+    const row = groupBursts(vs.versions.slice(0, 30)).find(
+      (r) => r.kind === "burst" && r.versions.some((v) => v.id === asked),
+    );
+    if (row?.kind === "burst" && !open.includes(row.id)) return setOpen([...open, row.id]);
     brought.add(reveal);
-    head.current.scrollIntoView({ block: "start" });
-  }, [reveal, vs]);
+    const at = head.current.parentElement?.querySelector(".ver[aria-current]");
+    if (at) at.scrollIntoView({ block: "center" });
+    else head.current.scrollIntoView({ block: "start" });
+  }, [reveal, vs, open]);
   if (!vs || vs.p !== p) return null;
+  // the one asked for has words the note hasn't, so it can be looked at and restored even when it is the newest
   const newest = vs.versions[0]?.id,
     off = whole ? NO_WHOLE_HUB : undefined;
   return (
@@ -230,7 +251,8 @@ function Versions({
             <Ver
               key={row.version.id}
               v={row.version}
-              newest={row.version.id === newest}
+              newest={row.version.id === newest && row.version.id !== asked}
+              asked={row.version.id === asked}
               off={off}
               onRestore={() => onRestore(row.version, p)}
             />
@@ -254,7 +276,14 @@ function Versions({
               </div>
               {open.includes(row.id) &&
                 row.versions.map((v) => (
-                  <Ver key={v.id} v={v} newest={v.id === newest} off={off} onRestore={() => onRestore(v, p)} />
+                  <Ver
+                    key={v.id}
+                    v={v}
+                    newest={v.id === newest && v.id !== asked}
+                    asked={v.id === asked}
+                    off={off}
+                    onRestore={() => onRestore(v, p)}
+                  />
                 ))}
             </Fragment>
           ),

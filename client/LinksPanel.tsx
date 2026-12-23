@@ -6,7 +6,7 @@ import { api, type Item, type Links, type NoteData, type Version } from "./api.t
 import { createPath } from "./create.ts";
 import { HubGraph, type Link } from "./Graph.tsx";
 import { HELP } from "./help.ts";
-import { LinksCard, RestoreDialog } from "./Side.tsx";
+import { type AskedVersion, LinksCard, RestoreDialog } from "./Side.tsx";
 import { LINKS_W } from "./widths.ts";
 
 export type LinksPanelProps = {
@@ -33,8 +33,7 @@ export type LinksPanelProps = {
   saveAll: (paths?: string[]) => Promise<boolean>;
   unsavedFiles: () => string[];
   restoreBlocked: (path: string) => void;
-  /** Show this note's Versions: a new object each time it is asked. */
-  versionsOf: { path: string } | null;
+  versionsOf: AskedVersion | null;
 };
 
 export function LinksPanel(o: LinksPanelProps) {

@@ -69,6 +69,7 @@ import { hubLinks } from "./Graph.tsx";
 import { docsAt, HELP, news, toast } from "./help.ts";
 import type { MessageId } from "../shared/messages.ts";
 import { Disconnected } from "./Disconnected.tsx";
+import type { AskedVersion } from "./Side.tsx";
 import { HubBanners } from "./HubBanners.tsx";
 import { HubDialogs } from "./HubDialogs.tsx";
 import { opened, useHubFlow } from "./hubFlow.ts";
@@ -585,19 +586,22 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     strip,
     unsavedFiles,
   });
-  // words typed here are only in a version now: one toast a note, until it is dismissed or Versions is opened
+  // words typed here are only in a version now: one toast a note, for the last such version
   const keptToasts = useRef(new Map<string, number>());
-  const [versionsOf, setVersionsOf] = useState<{ path: string } | null>(null);
-  function wordsKept(path: string) {
+  const [versionsOf, setVersionsOf] = useState<AskedVersion | null>(null);
+  function wordsKept(path: string, version?: string) {
     const run = () => {
       open(path);
       fit.set("r", false);
-      setVersionsOf({ path });
+      setVersionsOf({ path, version });
     };
     const id = show({
       ...toast("malachite.msg.words-kept"),
       id: keptToasts.current.get(path),
-      actions: [{ label: "Show versions", run }],
+      actions: [
+        { label: "Dismiss", run() {} },
+        { label: "Show them", primary: true, run },
+      ],
     });
     keptToasts.current.set(path, id);
   }

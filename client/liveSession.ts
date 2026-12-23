@@ -23,15 +23,16 @@ export function lacks(note: string, kept: string): boolean {
 export class LiveSession extends RichTextSession {
   readonly socket?: PresenceChannel;
   /** `lost`: a version was kept and has typing of this window's that the note no longer has. */
-  constructor(o: LiveOptions & { lost?: () => void }, socket?: PresenceChannel) {
+  constructor(o: LiveOptions & { lost?: (version?: string) => void }, socket?: PresenceChannel) {
     const later = o.later ?? ((fn: () => void, ms: number) => void setTimeout(fn, ms));
-    let kept: ((text: string) => void) | undefined;
+    let kept: ((text: string, version?: string) => void) | undefined;
     super(
       {
         ...o,
         async ask(route, body, keepalive) {
           const r = await o.ask(route, body, keepalive);
-          if (route === "keep" && r.body?.kept === true) kept?.((body as { text: string }).text);
+          if (route === "keep" && r.body?.kept === true)
+            kept?.((body as { text: string }).text, r.body.version as string | undefined);
           return r;
         },
         refusal(r) {
@@ -44,7 +45,7 @@ export class LiveSession extends RichTextSession {
     );
     this.socket = socket;
     // Compared a moment later: a version of a draft is made before the session puts the server's note in its place.
-    kept = (text) => later(() => void (lacks(this.text, text) && o.lost?.()), 0);
+    kept = (text, version) => later(() => void (lacks(this.text, text) && o.lost?.(version)), 0);
   }
   /** The note's text was edited as source: the difference comes in as a change made here, one step of its own. */
   source(text: string) {
