@@ -12,7 +12,7 @@ In Malachite, **Save…** writes into the hub's `screenshots/` folder, with a `-
 ## If it doesn't work
 
 - **Save… is greyed:** no hub is open, or it is an example. **Copy** still works.
-- **With Helix keys,** {kbd}`Alt S` in a code editor is Helix's own: use {kbd}`Ctrl K`.
+- **In a shared hub over plain `http`:** the browser may refuse to capture the tab, and says why.
 
 ## See also
 
