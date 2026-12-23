@@ -103,7 +103,9 @@ export function withLock<T>(dir: string, fn: () => T): T {
       const pid = owner(dir);
       if (stale(dir, pid)) fs.rmSync(dir, { recursive: true, force: true });
       else if (Date.now() > until)
-        throw new Error(`${path.basename(dir)} is in use by ${pid ? `process ${pid}` : "another process"}: try again when it is done`);
+        throw new Error(
+          `${path.basename(dir)} is in use by ${pid ? `process ${pid}` : "another process"}: try again when it is done`,
+        );
       else sleep(wait);
     }
   }
