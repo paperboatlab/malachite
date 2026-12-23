@@ -93,6 +93,24 @@ More examples come with packages: the same list shows the ones you lack, and ins
 - [[guides/write/index|Write]] for everything a note can hold.
 - [[concepts/hubs-and-files|Hubs and files]] to see what is on disk.
 
+## All the documentation
+
+```toctree
+[[index|Malachite: what it is]]
+[[tutorials/index]]
+[[guides/write/index]]
+[[guides/run/index]]
+[[guides/see-results/index]]
+[[guides/organise/index]]
+[[guides/share/index]]
+[[concepts/index]]
+[[reference/index]]
+[[with-other-apps]]
+[[troubleshooting]]
+[[release-notes]]
+[[technical/index]]
+```
+
 ## See also
 
 - [[reference/shortcuts|Shortcuts]]
