@@ -98,6 +98,17 @@ test("where a link makes its file; a note's links that could be created", () => 
   );
 });
 
+test("nothing is started under a hidden name: the tree lists none, so no link would find the file", () => {
+  const body =
+    "[[.claude/log]] [g](../.github/guide.md) ![[node_modules/pkg/run.csv]] [[runs/.cache/fit.py]] [[.env.py]]";
+  assert.deepEqual(
+    missingIn(body, "notes/a.md", () => null),
+    [],
+  );
+  assert.equal(createIn(".claude/log", "notes/a.md"), null, "nor from an embed picker");
+  assert.equal(createIn(".draft", "notes/a.md"), null);
+});
+
 test("a link's % that isn't an escape stays as written: never an error (it blanked the page)", () => {
   assert.equal(decoded("results-50%.csv"), "results-50%.csv");
   assert.equal(decoded("a%20b.csv"), "a b.csv");

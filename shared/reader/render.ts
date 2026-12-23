@@ -10,7 +10,7 @@ import { Marked, type Tokens } from "marked";
 import { LANGS } from "../langs.ts";
 import { highlight, highlightLang } from "./highlight.ts";
 import { roleHtml, type Role } from "./roles.ts";
-import { startable } from "../starters.ts";
+import { startable, startKind } from "../starters.ts";
 import { isWebAddress, webWords, wikiLink } from "../wikilink.ts";
 import { calloutKind } from "./callouts.ts";
 import {
@@ -283,7 +283,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         const file = t.href.replace(/[#?].*$/s, ""); // a heading or a query after the file: the file is checked
         const at = file ? resolve(normal(decoded(dir + file))) : undefined;
         if (file && !at) miss(t.href, "link");
-        if (startable(to) && !resolve(to)) return missLink(to, text);
+        if (startKind(to) && !resolve(to)) return missLink(to, text);
         // the file resolved, with its #heading (or query) kept after it
         return fileLink(hub, resolve(to) ?? (at ? at + t.href.slice(file.length) : decoded(dir + t.href)), text);
       },
@@ -293,7 +293,8 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         const p = normal(decoded(dir + t.href));
         const found = resolve(p);
         if (!found) miss(t.href, "embed");
-        if (startable(p) && !found) return missCard(p, t.text || p); // a diagram not drawn yet
+        // not in the hub's list (a hidden file either): never read by its path, whether Create is offered or not
+        if (startKind(p) && !found) return missCard(p, t.text || p); // a diagram not drawn yet
         if (flat || !(CARD.test(p) || mediaOf(p)))
           return found === p && mediaOf(p) === "image"
             ? pictureHtml(hub, p, t.text)
