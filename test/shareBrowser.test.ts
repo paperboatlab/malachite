@@ -219,6 +219,15 @@ test("a successful flush clears the hidden draft of a reader after switching not
     await at(a, "alpha line");
     await a.keyboard.insertText(" first");
     await shows(b, "alpha line first");
+    // Ctrl S is heard by the window and by Save, and each asks for a save. A later one that arrived once the file can be
+    // written would write it before the reader leaves, with nothing left to flush: it waits until the reader has
+    let saves = 0,
+      flushed!: () => void;
+    const after = new Promise<void>((done) => (flushed = done));
+    await a.route("**/api/live/save", async (r) => {
+      if (saves++) await after;
+      await r.continue();
+    });
     fs.chmodSync(t.file, 0o444);
     await a.keyboard.press(MOD + "+s");
     await b.locator('html[data-held="1"]').waitFor({ timeout: 5000 });
@@ -230,6 +239,7 @@ test("a successful flush clears the hidden draft of a reader after switching not
     await b.evaluate(() => window.dispatchEvent(new Event("live-held")));
     await b.waitForFunction(dirty, undefined, { timeout: 5000 });
     await b.locator('html[data-flushed="true"]').waitFor({ timeout: 5000 });
+    flushed();
     await b.evaluate(() => window.dispatchEvent(new Event("release")));
     await b.waitForFunction(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })), undefined, {
       timeout: 5000,
