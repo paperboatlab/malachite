@@ -87,7 +87,8 @@ export function readBefore(text: string, past: string[], latest: string): string
   for (const h of theirs.hunks) lost.fill(1, h.from, h.to);
   let base: string | undefined,
     least = Infinity;
-  for (let i = past.length - 1; i >= 0 && performance.now() < until; i--) {
+  // the newest few whatever the time: what a program most likely read
+  for (let i = past.length - 1; i >= 0 && (i >= past.length - 5 || performance.now() < until); i--) {
     const since = changes(now, at, lined(past[i]));
     if (!since) break; // the ones before it differ more still
     const newer = new Uint8Array(words.length),
