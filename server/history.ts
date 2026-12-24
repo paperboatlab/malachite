@@ -13,7 +13,7 @@ import { checkWithin, checkWritable, writeWhole } from "@paperboatlab/ui/write-s
 import { diskFull } from "./disk.ts";
 import { LONG_MS, withLock } from "./fileLock.ts";
 import { gitProgram, ownEnv, ownSettings, programEnv, userSettings } from "./git.ts";
-import { HubError, machine, type Hub } from "./hub.ts";
+import { gitIgnore, HubError, machine, type Hub } from "./hub.ts";
 import { paperboatHome } from "./knownHubs.ts";
 import { checkWho, mayWrite, type Who, whoActs } from "./who.ts";
 import { say } from "../shared/messages.ts";
@@ -191,7 +191,7 @@ export class History {
   }
 
   /** What is never versioned: what no file tree shows (dot files and folders: Malachite's own but hub.toml, reader.toml, icons.toml and views/*.toml,
-   *  an app's own like `.julix/`) and the hub's `ignore`. */
+   *  an app's own like `.julix/`) and the hub's `ignore`, as far as Git can say it (hub.ts's gitIgnore). */
   excludes() {
     const lines = [
       ".*",
@@ -204,7 +204,7 @@ export class History {
       "/.paperboat/views/*",
       "!/.paperboat/views/*.toml",
       "*.tmp",
-      ...this.hub.conf.ignore.split(/\s+/).filter(Boolean),
+      ...gitIgnore(this.hub.conf.ignore),
     ];
     // whole or not at all: Git reads this file in another process meanwhile, and an empty one would version what is hidden
     const file = path.join(this.gitDir, "info", "exclude");
@@ -283,7 +283,7 @@ export class History {
   }
 
   /** `git status` of the hub or of `under`, one entry a file. A folder that is a repository of its own shows as one
-   *  unknown folder: it is none of the history's. */
+   *  unknown folder: it is none of the history's, and neither is a file the hub leaves out. */
   private status(under?: string): string[] {
     return this.git(
       "--no-optional-locks",
@@ -296,7 +296,7 @@ export class History {
       ...(under === undefined ? [] : ["--", under]),
     )
       .split("\0")
-      .filter((l) => l && !(l.startsWith("??") && l.endsWith("/")));
+      .filter((l) => l && !(l.startsWith("??") && (l.endsWith("/") || this.hub.ignored(l.slice(3)))));
   }
   /** A file as the last version has it, or null. */
   last(rel: string): Buffer | null {
@@ -382,10 +382,17 @@ export class History {
     for (let i = 0; i < named.length; i += 200) this.add(["-f", "--", ...named.slice(i, i + 200)]);
     // files versioned before they were excluded (an older hub, a new `ignore`) leave the history from here on
     const keep = new Set(always);
-    const stale = this.git("ls-files", "-z", "-c", "-i", "--exclude-standard")
-      .split("\0")
-      .filter((f) => f && !keep.has(f));
-    this.drop(stale);
+    this.drop(this.stale().filter((f) => !keep.has(f)));
+  }
+
+  /** The files the index has that are left out by now. */
+  private stale(env?: NodeJS.ProcessEnv): string[] {
+    const files = (...args: string[]) =>
+      this.run(["ls-files", "-z", "-c", ...args], env)
+        .toString("utf8")
+        .split("\0")
+        .filter(Boolean);
+    return [...files("-i", "--exclude-standard"), ...files().filter((f) => this.hub.ignored(f))];
   }
 
   /** `paths` out of the index; the files stay. */
@@ -397,19 +404,25 @@ export class History {
   /** The folders of the hub that are repositories of their own, which Git is never let into, before it looks at the
    *  files. `links`: those the history holds one commit of, as Malachite 0.14 and before recorded one for each: they
    *  stay as they are, marked so Git never looks at the folder; one whose folder is gone leaves, as a removed file does.
-   *  `others`, asked for with `untracked`: those it has nothing of, as Git finds them, for `add` to leave out. */
-  private folders(env?: NodeJS.ProcessEnv, untracked = false): { links: string[]; others: string[] } {
+   *  `others`, asked for with `untracked`: those it has nothing of, as Git finds them, for `add` to leave out; and
+   *  `left`, the files and folders the hub leaves out that Git's own list missed. */
+  private folders(env?: NodeJS.ProcessEnv, untracked = false) {
     const listed = this.run(["ls-files", "-z", "-t", "-s", ...(untracked ? ["-o", "--exclude-standard"] : [])], env)
       .toString("utf8")
       .split("\0");
     const links: string[] = [],
       unmarked: string[] = [],
       gone: string[] = [],
-      others: string[] = [];
+      others: string[] = [],
+      left = new Set<string>();
     for (const l of listed) {
       // "<tag> <mode> <sha> <stage><TAB><path>", or "? <path>" for what the index lacks
       if (l.startsWith("? ")) {
-        if (l.endsWith("/")) others.push(l.slice(2, -1));
+        const dir = l.endsWith("/"),
+          rel = l.slice(2, dir ? -1 : undefined),
+          out = this.hub.leftOut(rel, dir);
+        if (out) left.add(out);
+        else if (dir) others.push(rel);
       } else if (l.startsWith("160000 ", 2)) {
         const rel = l.slice(l.indexOf("\t") + 1);
         if (!isFolder(path.join(this.hub.root, rel))) gone.push(rel);
@@ -422,17 +435,19 @@ export class History {
     this.drop(gone, env);
     if (unmarked.length)
       this.run(["update-index", "--skip-worktree", "-z", "--stdin"], env, unmarked.map((p) => `${p}\0`).join(""));
-    return { links, others };
+    return { links, others, left: [...left] };
   }
 
-  /** `git add -A` over the hub, but for the folders that are repositories of their own: they are answered. */
+  /** `git add -A` over the hub, but for what it leaves out and the folders that are repositories of their own: those
+   *  are answered. */
   private addAll(env?: NodeJS.ProcessEnv): string[] {
-    const { links, others } = this.folders(env, true);
-    if (others.length)
+    const { links, others, left } = this.folders(env, true),
+      not = [...others, ...left];
+    if (not.length)
       this.add(
         ["-A", "--pathspec-from-file=-", "--pathspec-file-nul"],
         { ...env, GIT_LITERAL_PATHSPECS: "0" },
-        [".", ...others.map((d) => `:(exclude,literal)${d}`)].join("\0"),
+        [".", ...not.map((d) => `:(exclude,literal)${d}`)].join("\0"),
       );
     else this.add(["-A"], env);
     return [...links, ...others];
@@ -608,13 +623,7 @@ export class History {
       if (fs.existsSync(own)) fs.copyFileSync(own, index);
       else this.run(["read-tree", id], env);
       this.addAll(env);
-      this.drop(
-        this.run(["ls-files", "-z", "-c", "-i", "--exclude-standard"], env)
-          .toString("utf8")
-          .split("\0")
-          .filter(Boolean),
-        env,
-      );
+      this.drop(this.stale(env), env);
       const diff = (format: string) =>
         this.run(
           ["diff", "--cached", "--ignore-submodules=none", "--no-renames", "-z", format, id, "--", under],
