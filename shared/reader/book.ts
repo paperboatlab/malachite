@@ -28,13 +28,15 @@ export const VERSIONS_SCHEMA = "malachite-reader-versions/1";
 export type BookBuild = { version?: string; unreleased?: boolean; site?: string; search?: string };
 
 /** contents.json: the contents as the kit draws them, with the hub's own title, icon (a URL), accent and links when it
- *  has them, and what the docs build says of itself. */
+ *  has them, the page it opens on when that isn't the contents' root (`start`, its id), and what the docs build says of
+ *  itself. */
 export type BookContents = {
   schema: typeof CONTENTS_SCHEMA;
   title?: string;
   icon?: string;
   accent?: ReaderAccent;
   links?: ReaderLink[];
+  start?: string;
   contents: ReaderContents;
 } & BookBuild;
 
@@ -85,6 +87,7 @@ export function bookContents(
     ...(o.icon ? { icon: o.icon } : {}),
     ...(o.accent && o.accent !== "green" ? { accent: o.accent } : {}),
     ...(o.links?.length ? { links: o.links } : {}),
+    ...(c.opens ? { start: pageId(c.opens) } : {}),
     ...(o.build?.version ? { version: o.build.version } : {}),
     ...(o.build?.unreleased ? { unreleased: true } : {}),
     ...(o.build?.site ? { site: o.build.site } : {}),

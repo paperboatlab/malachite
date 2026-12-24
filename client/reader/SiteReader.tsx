@@ -29,6 +29,7 @@ import {
   chapterContents,
   contentsPages,
   type EmbedOptions,
+  firstPage,
   otherHits,
   pageFile,
   pageOfUrl,
@@ -134,7 +135,7 @@ export function SiteReader({
   const pages = useMemo(() => new Set(contentsPages(contents)), [contents]);
   const [at, setAt] = useState<Place>(start);
   useEffect(() => setAt(start), [start]);
-  const shown = at.page && (pages.has(at.page) || mode === "page") ? at.page : contents.root.id;
+  const shown = at.page && (pages.has(at.page) || mode === "page") ? at.page : firstPage(file, contents);
   const cache = useRef(new Map<string, SitePage>(initial ? [[initial.id, initial]] : []));
   const [page, setPage] = useState<SitePage | null>(initial && initial.id === shown ? initial : null);
   const docBox = useRef<HTMLDivElement>(null);
