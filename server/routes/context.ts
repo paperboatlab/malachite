@@ -25,6 +25,8 @@ export type Open = {
   /** A version now, that has the file `rel` as it is (none: whatever changed); a refusal that says why there is none.
    *  `over`: the file to name then, when `rel` is none. */
   keepNow: (rel?: string, over?: () => string | undefined) => void;
+  /** Another server shares this hub, and has made the versions of who wrote in it (sharing.ts). */
+  theirs: () => Promise<boolean>;
   index: Index;
   sessions: Sessions;
   saveSoon: () => void;

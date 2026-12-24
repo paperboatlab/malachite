@@ -5,6 +5,7 @@
 // can't drive it.
 import fs from "node:fs";
 import http from "node:http";
+import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isTrustedHub, PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
@@ -20,6 +21,7 @@ import { hold, isBusy, LONG_MS, whenFree, withLock } from "./fileLock.ts";
 import { CLOSED_CHANGES, finishPacks, History, historyLock, plainGit } from "./history.ts";
 import { exampleAt, Hub, HubError, isViewPath, launched, Moved, peek } from "./hub.ts";
 import { addRecent, hubAbove, remember, settings, watchSettings } from "./knownHubs.ts";
+import { asksVersions, mayAsk, sharer, sharerVersions, shares, sharesNot } from "./sharing.ts";
 import { say } from "../shared/messages.ts";
 import { HUB_HEADER, hubTag } from "../shared/hubTag.ts";
 import { diskFull } from "./disk.ts";
@@ -147,13 +149,17 @@ export function serve(
     doing("Reading the history");
     const history = new History(hub, 0);
     if (history.full) hub.notice(notKept(VERSIONS));
+    const edits = sharing && !hub.example ? new Edits(hub, history) : undefined;
+    // another server shares this hub: what changed in it is for that one to make versions of, with the names (sharing.ts)
+    const elsewhere = () => !edits && !!sharer(hub);
+    const left = elsewhere();
     keep(hub, VERSIONS, () => {
+      if (left) return;
       history.merge();
       history.save(history.versions(".", 1).length ? CLOSED_CHANGES : undefined);
     });
     let packTimer: NodeJS.Timeout | undefined, saveTimer: NodeJS.Timeout | undefined;
     // one version, now: whatever changed since the last one (null when nothing did)
-    const edits = sharing && !hub.example ? new Edits(hub, history) : undefined;
     const save = (rest?: Who) => (edits ? edits.version(rest) : history.save());
     let saidFull = false; // no version for want of room: said once, until one is made again
     let failure: unknown; // why the last version couldn't be made
@@ -173,7 +179,7 @@ export function serve(
         return id;
       } catch (e) {
         failure = e ?? new Error("no version");
-        if (isBusy(e)) again = setTimeout(() => commit(), Math.min(historyIdleMs, AGAIN_MS)).unref();
+        if (isBusy(e)) again = setTimeout(due, Math.min(historyIdleMs, AGAIN_MS)).unref();
         if (!isBusy(e) || !waited) console.error(`malachite: history: ${(e as Error).message}`);
         if (diskFull(e) && !saidFull) {
           saidFull = true;
@@ -182,10 +188,17 @@ export function serve(
         return null;
       }
     };
+    let closed = false;
+    const theirs = async () => !edits && (await sharerVersions(hub));
+    /** The version nobody asked for: none by this server while another shares the hub. */
+    const due = () => {
+      if (!elsewhere()) return void commit();
+      void theirs().then((made) => made || closed || commit());
+    };
     const saveSoon = () => {
       // a version once the files have been still for a while; the bundle every few minutes after that
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => commit(), historyIdleMs).unref(); // never what keeps the process up: closing saves anyway
+      saveTimer = setTimeout(due, historyIdleMs).unref(); // never what keeps the process up: closing saves anyway
     };
     /** A version now, not when the idle time is over: what the timer had pending is committed, not dropped. */
     const flushHistory = (rest?: Who) => {
@@ -242,7 +255,9 @@ export function serve(
         saveSoon();
       }, 120);
     });
+    if (left) saveSoon();
     const end = (stopping: boolean) => {
+      closed = true;
       if (live && shared?.root === real(hub.root)) live.close(); // what was typed in the live notes is written
       watcher.close();
       viewsWatcher.close();
@@ -253,12 +268,13 @@ export function serve(
       clearTimeout(packTimer);
       sessions.stop(); // this hub's sessions end; the daemon connection stays for the next hub
       try {
-        save();
+        if (!elsewhere()) save();
         if (stopping) history.pack();
         else history.packSoon(notPacked);
       } catch {
         /* the next open saves it */
       }
+      if (edits) sharesNot(hub);
       try {
         if (!hub.example && fs.readFileSync(serving, "utf8") === String(process.pid)) removeWithin(hub.root, serving);
       } catch {
@@ -292,6 +308,7 @@ export function serve(
       holdSave,
       flushHistory,
       keepNow,
+      theirs,
       close,
       get live() {
         return live && shared?.root === real(hub.root) ? live : undefined;
@@ -316,12 +333,32 @@ export function serve(
           ...(cur.hub.example ? { example: cur.hub.example } : {}),
         }
       : null;
+  let listens = 0; // the port, once it does
+  /** Other programs on this computer ask this server for the versions of the hub it shares (sharing.ts). */
+  const says = () => {
+    if (cur?.edits && listens) shares(cur.hub, listens);
+  };
+  /** Another program is about to make a version: those of who wrote until now come first. */
+  const versionsFirst = async (req: http.IncomingMessage, res: http.ServerResponse) => {
+    const open = cur;
+    if (!mayAsk(req) || !open?.edits) return send(res, 403, { made: false });
+    const done = open.live?.hold(); // what is typed in the live notes is written, and is in their versions too
+    try {
+      await whenFree([open.history.lock], () => open.keepNow(), soonMs);
+      send(res, 200, { made: true });
+    } catch (e) {
+      send(res, 500, { made: false, error: (e as Error).message });
+    } finally {
+      done?.();
+    }
+  };
   /** The new hub opens before the old one closes, so one that can't open leaves the page where it was. */
   const swap = (dir: string | null) => {
     const next = dir ? work(dir) : null;
     cur?.close();
     cur = next;
     ask = undefined;
+    says();
     if (cur) {
       const { hub } = cur;
       keep(hub, "this hub in your recent files", () => addRecent({ kind: "hub", path: hub.root, hub: hub.id }));
@@ -498,6 +535,7 @@ export function serve(
           if (cur !== open) throw new HubError(say("malachite.msg.other-hub"), 409); // another one opened meanwhile
           return answered();
         };
+        await open.theirs(); // before this server takes the history: the other one needs it
         return respond(res, await whenFree([history.lock], kept, soonMs));
       }
       return send(res, 404, refusal(say("malachite.msg.bad-request", { why: `no ${route}` })));
@@ -523,7 +561,8 @@ export function serve(
     }
   };
   const server = http.createServer((req, res) => {
-    if (gateway) void shared!.gateway(req, res, gateway);
+    if (asksVersions(req)) void versionsFirst(req, res);
+    else if (gateway) void shared!.gateway(req, res, gateway);
     else void answer(req, res);
   });
   if (sharing) {
@@ -549,6 +588,10 @@ export function serve(
     if (gateway) shared.attachGateway(server, gateway);
   }
 
+  server.once("listening", () => {
+    listens = (server.address() as AddressInfo).port;
+    says();
+  });
   server.listen(port, "127.0.0.1");
   // settings.json changed (another app, the Launcher, another window): every page takes it at once
   // a page that hears nothing for a while asks whether the server is still there (client/connection.ts, malachite#560)
