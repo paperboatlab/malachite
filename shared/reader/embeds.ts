@@ -38,6 +38,9 @@ export type ReaderHub = {
   outputs?: Readonly<Record<string, Run>>;
   /** Where a file's bytes are, for a picture, a video or a sound: the server's /api/raw unless given. */
   src?: (path: string) => string;
+  /** How wide a picture is drawn (never wider than the column), where that isn't its size in pixels: a screenshot taken at
+   *  a higher density (reader.toml's `shots_scale`). */
+  width?: (path: string) => number | undefined;
   /** Where a link to a hub file goes (the export's page); none unless given: the page opens `data-wl` itself. */
   href?: (path: string) => string | undefined;
   /** A note's title (its front matter title, else its first heading): the words of a `toctree` block's list; none given
@@ -235,8 +238,9 @@ export function mediaHtml(hub: ReaderHub, p: string, alt: string): string {
 /** A picture: the file, or the light and dark pair it is one of (pairs.ts), each shown in its theme by app.css. */
 export function pictureHtml(hub: ReaderHub, p: string, alt: string, cls = ""): string {
   const img = (f: string, side?: "light" | "dark") => {
-    const c = [cls, side && `pair-${side}`].filter(Boolean).join(" ");
-    return `<img${c ? ` class="${c}"` : ""} src="${esc((hub.src ?? rawSrc)(f))}" alt="${esc(alt)}">`;
+    const c = [cls, side && `pair-${side}`].filter(Boolean).join(" "),
+      w = hub.width?.(f);
+    return `<img${c ? ` class="${c}"` : ""} src="${esc((hub.src ?? rawSrc)(f))}" alt="${esc(alt)}"${w ? ` width="${w}"` : ""}>`;
   };
   const pair = pairOf(p, (t) => hub.resolve(t) === t);
   return pair ? img(pair.light, "light") + img(pair.dark, "dark") : img(p);
