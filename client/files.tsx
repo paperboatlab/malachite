@@ -1,8 +1,6 @@
-// What the page knows about file types: their icon (the kit's, brand.html §11), the app that owns them,
-// and which ones show as text (which are media is the kit's mediaOf).
-import { Icon } from "@paperboatlab/ui";
-import { fileIconFor } from "@paperboatlab/ui/files";
-import { baseName, ownerOf as kitOwnerOf, type AppEntry } from "@paperboatlab/ui/workspace";
+// What the page knows about file types: the app that owns them, and which ones show as text (their icon is the kit's
+// FileIcon, which are media its mediaOf).
+import { ownerOf as kitOwnerOf, type AppEntry } from "@paperboatlab/ui/workspace";
 
 /** The registry's apps and the types each opens (apps.toml `opens`, from /api/apps), for "Open in" and embeds: set
  *  by the page when they come; none known till then. */
@@ -39,23 +37,3 @@ export const TEXT = new Set([
 ]);
 /** A path's type and whether it is media: the kit's, from the same lists as its icons. */
 export { extOf, mediaOf } from "@paperboatlab/ui/files";
-
-/** A file's or folder's icon in its type's colour. */
-export function FileGlyph({
-  path,
-  dir,
-  open,
-  size = 16,
-}: {
-  path: string;
-  dir?: boolean;
-  open?: boolean;
-  size?: number;
-}) {
-  const { icon, tone } = fileIconFor(baseName(path), dir ? "folder" : "file", open);
-  return (
-    <span className="fi" style={{ color: `var(--file-${tone})` }}>
-      <Icon name={icon} size={size} />
-    </span>
-  );
-}

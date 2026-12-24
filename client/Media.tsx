@@ -4,12 +4,13 @@
 // dark twin (`twin`, shared/reader/pairs.ts) is drawn as the pair, app.css showing the theme's one; Edit edits the
 // one shown.
 import { Dialog, Key } from "@paperboatlab/ui";
+import { FileIcon } from "@paperboatlab/ui/files";
 import { ImageEditor, MediaPlayer } from "@paperboatlab/ui/media";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { type RefObject, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "./api.ts";
-import { EDITABLE, FileGlyph, mediaOf, extOf } from "./files.tsx";
+import { EDITABLE, mediaOf, extOf } from "./files.tsx";
 import { NOT_LOADED } from "../shared/reader/embeds.ts";
 import { sideOf } from "../shared/reader/pairs.ts";
 
@@ -144,7 +145,7 @@ export function MediaEmbed({
           <Dialog
             full
             title={`Edit ${baseName(editing.path)}`}
-            icon={<FileGlyph path={editing.path} />}
+            icon={<FileIcon name={editing.path} />}
             aside="Save writes over the file; the original goes to the trash."
             onClose={() => setEditing(null)}
           >
