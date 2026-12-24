@@ -3,7 +3,7 @@
 // out, as `toctreeLines` and the contents' problems count them. Pure: tested in test/tocEdits.test.ts.
 import { fenceAt } from "../shared/cells.ts";
 import { split } from "../shared/frontmatter.ts";
-import { type Contents, type Entry, toctreeLines } from "../shared/reader/contents.ts";
+import { type Contents, type Entry, toctreeFence, toctreeLines } from "../shared/reader/contents.ts";
 
 /** How many lines of `text` come before its body (its front matter's). */
 export function bodyStart(text: string): number {
@@ -52,7 +52,7 @@ export function appendLine(text: string, words: string): string {
   for (let i = 0; i < all.length; i++) {
     const fence = fenceAt(all, i);
     if (!fence) continue;
-    if (/^(`{3,}|~{3,})\s*toctree\s*$/i.test(all[i])) close = fence.close;
+    if (toctreeFence(all[i])) close = fence.close;
     i = fence.close;
   }
   if (close < 0) return `${text}${text.endsWith("\n") || !text ? "" : "\n"}\n\`\`\`toctree\n${words}\n\`\`\`\n`;

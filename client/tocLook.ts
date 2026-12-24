@@ -5,7 +5,7 @@
 // files change.
 import { baseName } from "@paperboatlab/ui/workspace";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import type { Contents } from "../shared/reader/contents.ts";
+import { type Contents, toctreeFence } from "../shared/reader/contents.ts";
 import { api, type Item, type NoteData } from "./api.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
 import type { TocLook } from "./editor/toctreeBlock.ts";
@@ -15,9 +15,8 @@ import type { Ghost } from "./treeOrder.ts";
 
 const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 
-const HAS_TOC = /^(`{3,}|~{3,})\s*toctree\s*$/im;
 /** Whether a note's text has a toctree block. */
-export const hasTocBlock = (text?: string | null) => !!text && HAS_TOC.test(text);
+export const hasTocBlock = (text?: string | null) => !!text?.split("\n").some(toctreeFence);
 
 /** The hub's contents (`GET /api/reader/contents`) while `wanted`, fetched again as the hub's files change; else null. */
 export function useHubContents(items: Item[], wanted: boolean): Contents | null {

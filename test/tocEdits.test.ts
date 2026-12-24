@@ -59,6 +59,10 @@ test("a line moved within its toctree, down and up; Add here's line at the end o
     appendLine(two, "[[c]]"),
     "# x\n\n```toctree\n[[a]]\n```\n\n```py\n```toctree\n```\n\n~~~toctree\n[[b]]\n[[c]]\n~~~\nend\n",
   );
+  assert.equal(
+    appendLine("```toctree\n[[a]]\n```\n\n```toctree hidden\n[[b]]\n```\n", "[[c]]"),
+    "```toctree\n[[a]]\n```\n\n```toctree hidden\n[[b]]\n[[c]]\n```\n",
+  );
   assert.equal(appendLine("# x\n", "[[a]]"), "# x\n\n```toctree\n[[a]]\n```\n");
   assert.equal(appendLine("# x", "[[a]]"), "# x\n\n```toctree\n[[a]]\n```\n");
 });
