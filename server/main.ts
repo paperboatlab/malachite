@@ -431,8 +431,8 @@ export function serve(
         if (req.method !== "GET" && req.headers.origin && !host().some((h) => req.headers.origin === `http://${h}`))
           return send(res, 403, refusal(say("malachite.msg.wrong-origin")));
       }
-      // a web page in the hub, for the user's browser (the kit's Open in browser): sandboxed, its files beside it, its
-      // scripts only in a hub the user trusts
+      // a web page in the hub, for the user's browser (the kit's Open in browser): sandboxed. Its scripts run, and read
+      // the hub's files only in a hub the user trusts
       if (url.pathname.startsWith(PAGE_ROUTE))
         return servePage(req, res, cur?.hub.root, url.pathname, {
           scripts: isTrustedHub(cur?.hub.id, cur?.hub.root),

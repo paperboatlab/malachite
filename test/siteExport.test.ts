@@ -102,23 +102,29 @@ test("POST /api/reader/export: the folder remembered, the next export there; /si
     assert.equal((await fetch(`${base}/site/${MARK}`)).status, 404, "no dot file");
     assert.equal((await fetch(`${base}/site/..%2Fhub%2Findex.md`)).status, 404, "nothing outside the folder");
     assert.equal((await fetch(`${base}/site/index.html`, { method: "PUT", body: "x" })).status, 405);
-    // its scripts run in a hub the user trusts, and a web page's of the hub: in no other, nor with the hub's id alone
+    // its scripts read the files beside it in a hub the user trusts, and a web page's of the hub: in no other, nor with
+    // the hub's id alone
     fs.writeFileSync(path.join(hub, "stations", "rig.html"), "<h1>Rig</h1>");
-    const runs = async () =>
+    const ask = (at: string, headers: http.OutgoingHttpHeaders) =>
+      new Promise<http.IncomingHttpHeaders>((ok, no) =>
+        http.get(base + at, { headers }, (r) => ok(r.resume().headers)).on("error", no),
+      );
+    const reads = async () =>
       Promise.all(
         ["/site/", "/page/stations/rig.html"].map(async (at) => {
-          const r = await fetch(base + at);
-          assert.equal(r.status, 200, at);
-          return /\ballow-scripts\b/.test(r.headers.get("content-security-policy") ?? "allow-scripts");
+          const { location = at } = await ask(at, { "sec-fetch-mode": "navigate" }); // where the browser is sent on to
+          const answer = await ask(location, { origin: "null" }); // the page's own origin
+          assert.match(String(answer["content-security-policy"]), /^sandbox allow-scripts (?!.*allow-same-origin)/, at);
+          return answer["access-control-allow-origin"] === "null";
         }),
       );
-    assert.deepEqual(await runs(), [false, false], "a hub not trusted");
+    assert.deepEqual(await reads(), [false, false], "a hub not trusted");
     trust("h_siteroute", path.join(tmp, "another"));
-    assert.deepEqual(await runs(), [false, false], "another folder with its id is trusted");
+    assert.deepEqual(await reads(), [false, false], "another folder with its id is trusted");
     trust("h_siteroute", hub);
-    assert.deepEqual(await runs(), [true, true]);
+    assert.deepEqual(await reads(), [true, true]);
     untrust(hub);
-    assert.deepEqual(await runs(), [false, false], "not trusted any more");
+    assert.deepEqual(await reads(), [false, false], "not trusted any more");
   } finally {
     await new Promise((r) => server.close(r));
     if (was === undefined) delete process.env.PAPERBOAT_HOME;
@@ -159,16 +165,16 @@ test("Ctrl K › Export hub as a site…: the folder asked, the toast, Open in b
       page.getByRole("button", { name: "Open in browser" }).click(),
     ]);
     await site.waitForLoadState();
-    // at an address with the hub's key of this run, which the site's own links keep
-    assert.match(site.url(), /\/site\/~[\w-]{32}\/$/);
     const title = site.getByRole("heading", { name: "Rig guide", level: 1 }),
       bar = site.locator(".pb-reader-bar");
     await title.waitFor();
-    // a hub not trusted: the page as it reads without script; trusted (Settings › Hub), the reader over it
-    assert.equal(await bar.count(), 0, "a hub not trusted: the reader's script doesn't run");
+    // a hub not trusted: the page as written, which reads without script; trusted (Settings › Hub), the reader over it
+    assert.equal(await bar.count(), 0, "a hub not trusted: the reader has none of its files");
     trust("h_siteui", hub);
     await site.reload();
     await bar.getByText("Search").waitFor({ timeout: 10_000 });
+    // at an address with the hub's key of this run, which the site's own links keep
+    assert.match(site.url(), /\/site\/~[\w-]{32}\/$/);
     await title.waitFor();
 
     // the export from any static server, from a path of its own (/docs/), script off: the contents and previous and
