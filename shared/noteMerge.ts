@@ -233,12 +233,13 @@ function rebase(tr: Transform, cur: Node, start: number, a: Node, b: Node) {
   unchanged(0);
 }
 
-/** A line's characters and inline nodes, each one position wide, with their marks. */
+/** A line's characters and inline nodes, each one position wide, with their marks. An emoji takes two positions, each
+ *  with all of it: another in its place is a change of both, never of the half they don't share. */
 function letters(n: Node) {
   const out: string[] = [];
   n.content.forEach((c) => {
     const rest = JSON.stringify(c.marks.map((m) => m.toJSON()));
-    if (c.isText) for (let i = 0; i < c.text!.length; i++) out.push(c.text![i] + rest);
+    if (c.isText) for (const sign of c.text!) for (let i = 0; i < sign.length; i++) out.push(i + sign + rest);
     else out.push(JSON.stringify(c.toJSON()));
   });
   return out;
