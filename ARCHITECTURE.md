@@ -164,6 +164,7 @@ in Node and in the page (`test/reader.test.ts`).
 | `FileView.tsx` | A file that isn't a note, in its tab: another app's file (open it there or copy it out), media, a CSV's plot, its text in the kit's editor |
 | `Side.tsx` | The Links card and the runtimes key |
 | `GraphPage.tsx` + `Graph.tsx`, `ViewsPage.tsx` + `viewFiles.ts`, `Trash.tsx` | The Graph page (the hub as a graph or as a tree from one note, both drawn by the kit's `NoteGraph`) and the Links card's local graph; board, list and timeline views over `views/*.toml`; the trash |
+| `PointerMenu.tsx` | The kit's menu at the pointer: a right-click in a note, in its source or on the Graph page |
 | `files.tsx`, `fileMenu.ts`, `filesShown.ts`, `create.ts` | File types, icons and owning apps; the Files menu; Important or All files; where a link's new file goes |
 | `EmbedCards.tsx` | Embeds of a note's section (drawn by `shared/reader/render.ts`), a CSV and a Modelica file |
 | `FlowCard.tsx` | Embeds of Simplicial flows, stations and subsystems, read-only |
