@@ -112,8 +112,9 @@ const composed = (s: string) => (process.platform === "darwin" ? s.normalize("NF
 
 /** A hub's `ignore` as a test of one hub-relative path, with Git's meaning (the history leaves out the same files:
  *  `gitIgnore`): `dir/` only a folder, a pattern with a `/` anchored at the root, else any name at any depth; `*` and
- *  `?` within a name, `**` across; `!` takes a path back in, but not one under an ignored folder. */
-export function ignoreTest(patterns: string): (rel: string, dir?: boolean) => boolean {
+ *  `?` within a name, `**` across; `!` takes a path back in, but not one under an ignored folder. `folds`: `A` and `a`
+ *  are one letter, as on a Mac's disk. */
+export function ignoreTest(patterns: string, folds = false): (rel: string, dir?: boolean) => boolean {
   const rules = composed(patterns)
     .split(/\s+/)
     .filter((p) => p && !p.startsWith("#"))
@@ -141,7 +142,7 @@ export function ignoreTest(patterns: string): (rel: string, dir?: boolean) => bo
         )
         .join("");
       // by character (`u`): `?` is one, whatever it takes to write it
-      return { not, dir, re: new RegExp(anchored ? `^${re}$` : `^(?:.*/)?${re}$`, "u") };
+      return { not, dir, re: new RegExp(anchored ? `^${re}$` : `^(?:.*/)?${re}$`, folds ? "iu" : "u") };
     });
   const one = (rel: string, dir: boolean) => {
     let out = false;
@@ -160,12 +161,14 @@ export function ignoreTest(patterns: string): (rel: string, dir?: boolean) => bo
 /** What of a hub's `ignore` Git is given for the history (`info/exclude`). Git leaves nothing out by it that `ignoreTest`
  *  doesn't, or a file would have no versions and nothing would say so; what it misses, the history names to it
  *  (`Hub.leftOut`). Git's `?` is a byte: here a character of one byte. `[` and `\` are letters in `ignore`. What a `!` with
- *  a `?` or `**` takes back can't be said by bytes, so nothing before it is given. */
-export function gitIgnore(patterns: string): string[] {
+ *  a `?` or `**` takes back can't be said by bytes, so nothing before it is given; nor, where the disk `folds`, what one
+ *  with an accent does: Git has `A` and `a` as one there, but not `É` and `é`. */
+export function gitIgnore(patterns: string, folds = false): string[] {
+  const unsaid = folds ? /^!.*(\?|\*\*|[^ -~])/ : /^!.*(\?|\*\*)/;
   let out: string[] = [];
   for (const p of composed(patterns).split(/\s+/)) {
     if (!p || p.startsWith("#")) continue;
-    if (/^!.*(\?|\*\*)/.test(p)) out = [];
+    if (unsaid.test(p)) out = [];
     else out.push(p.replace(/[[\\]/g, "\\$&").replaceAll("?", "[ -~]").replace(/\/+$/, "/"));
   }
   return out;
@@ -908,11 +911,16 @@ export class Hub {
     }
   }
 
+  /** Whether the hub's disk takes `A` and `a` for one name, as a Mac's does. Git finds it out the same way. */
+  get folds(): boolean {
+    return fs.existsSync(path.join(path.dirname(configFile(this.root)), "HUB.TOML"));
+  }
+
   private ignoring?: { patterns: string; test: (rel: string, dir?: boolean) => boolean };
   /** What the hub's `ignore` keeps out of the tree, the index and the history (a build folder, what apps export). */
   ignored(rel: string, dir = false): boolean {
     if (this.ignoring?.patterns !== this.conf.ignore)
-      this.ignoring = { patterns: this.conf.ignore, test: ignoreTest(this.conf.ignore) };
+      this.ignoring = { patterns: this.conf.ignore, test: ignoreTest(this.conf.ignore, this.folds) };
     return !!rel && this.ignoring.test(rel, dir);
   }
 

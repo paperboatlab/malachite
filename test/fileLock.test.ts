@@ -33,6 +33,51 @@ test("a lock is taken over when its owner is gone, or its pid is another process
   }
 });
 
+test("two programs that find a dead program's lock at one moment go in one after the other", {
+  timeout: 20_000,
+}, async () => {
+  const dir = oldLock(Number(execFileSync(process.execPath, ["-p", "process.pid"], { encoding: "utf8" })));
+  // the one that was killed was removing another's
+  fs.cpSync(dir, `${dir}.free`, { recursive: true });
+  const at = (name: string) => path.join(path.dirname(dir), name);
+  const nap = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  // the other program stops for a moment between looking at the lock and removing it
+  const other = spawn(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `import fs from "node:fs";
+      import { withLock } from ${JSON.stringify(path.join(import.meta.dirname, "../server/fileLock.ts"))};
+      const [dir, found, go, inside] = ${JSON.stringify([dir, at("found"), at("go"), at("inside")])};
+      const remove = fs.rmSync;
+      fs.rmSync = (what, how) => {
+        if (what === dir && !fs.existsSync(found)) {
+          fs.writeFileSync(found, "");
+          for (let i = 0; i < 100 && !fs.existsSync(go); i++)
+            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+        }
+        remove(what, how);
+      };
+      withLock(dir, () => fs.writeFileSync(inside, ""));`,
+    ],
+    { stdio: ["ignore", "ignore", "inherit"] },
+  );
+  const closed = once(other, "close");
+  while (!fs.existsSync(at("found"))) await new Promise((r) => setTimeout(r, 10));
+  withLock(dir, () => {
+    if (fs.existsSync(at("inside"))) return; // it was there before
+    fs.writeFileSync(at("go"), "");
+    for (let i = 0; i < 100; i++) {
+      assert.equal(fs.existsSync(at("inside")), false, "both are in");
+      nap(10);
+    }
+  });
+  assert.deepEqual(await closed, [0, null]);
+  assert.ok(fs.existsSync(at("inside")));
+  assert.deepEqual(fs.readdirSync(path.dirname(dir)).sort(), ["found", "inside"]);
+});
+
 /** The system's first process, when it has been there for longer than the lock: an owner that still runs. */
 const up = () => {
   try {

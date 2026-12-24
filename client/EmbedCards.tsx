@@ -72,7 +72,7 @@ function Frame({
       aria-label={`Embed ${crumb ? `${path}#${crumb}` : path}`}
     >
       <div className="chd">
-        <FileIcon name={path} size={14} />
+        <FileIcon name={path} />
         <button type="button" className="rpath" title={`Open ${path}`} onClick={() => acts.open(path)}>
           {title ?? path}
         </button>
@@ -123,7 +123,7 @@ function Frame({
 }
 const nudge = (text: ReactNode) => (
   <div className="nudge" role="status">
-    <Icon name="warning" size={14} />
+    <Icon name="warning" />
     <span>{text}</span>
   </div>
 );

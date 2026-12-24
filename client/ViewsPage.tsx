@@ -140,7 +140,7 @@ export function ViewsPage({
           >
             <em>group by</em>
             {view.group}
-            <Icon name="chevron-down" size={12} />
+            <Icon name="chevron-down" />
           </MenuKey>
           <Segmented label="Show as" value={view.show} onChange={(show) => update({ show })} options={SHOWS} />
         </span>
@@ -181,7 +181,7 @@ function Card({ it, onOpen, fixed }: { it: Item; onOpen: (p: string) => void; fi
       tabIndex={0}
     >
       <div className="top">
-        <FileIcon name={it.path} size={14} />
+        <FileIcon name={it.path} />
         {first(it, "kind") || "note"}
         {sealed ? " · sealed" : ""}
         {d !== null && <small>{short(d)}</small>}
@@ -280,7 +280,7 @@ function List({ items, onOpen }: { items: Item[]; onOpen: (p: string) => void })
             return (
               <tr key={i.path} onClick={() => onOpen(i.path)}>
                 <td>
-                  <FileIcon name={i.path} size={14} className="fi" />
+                  <FileIcon name={i.path} className="fi" />
                   {i.title}
                 </td>
                 <td>{first(i, "kind")}</td>
@@ -351,7 +351,7 @@ function Timeline({ items, view, onOpen }: { items: Item[]; view: View; onOpen: 
               cls = /done|closed|sealed/.test(st) ? " done" : /progress/.test(st) ? " act" : "";
             return [
               <div key={`n${i.path}`} className="nm" role="button" tabIndex={0} onClick={() => onOpen(i.path)}>
-                <FileIcon name={i.path} size={14} />
+                <FileIcon name={i.path} />
                 <span className="nt">{i.title}</span>
                 <small>{short(s)}</small>
               </div>,
