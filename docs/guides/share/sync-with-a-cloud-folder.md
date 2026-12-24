@@ -55,5 +55,5 @@ Malachite looks for such copies when a hub opens. The bar says how many there ar
 
 ## See also
 
-- **Topics:** [[guides/organise/manage-hubs|Make and open hubs]], [[guides/organise/restore-a-version|Restore a version]], [[guides/share/share-a-hub|Share a hub]]
-- **Paperboat guide:** [Hubs](pb:paperboat/concepts/hubs), [Rename, move or remove a hub](pb:paperboat/guides/hubs/organise)
+- **Topics:** [[guides/organise/manage-hubs|Make and open hubs]], [[guides/organise/restore-a-version|Restore a version]], [[guides/share/share-a-hub|Share a hub]], [Rename, move or remove a hub](pb:paperboat/guides/hubs/organise)
+- **Concepts:** [[concepts/history-and-sealing|History and sealing]], [Hubs](pb:paperboat/concepts/hubs)

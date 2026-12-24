@@ -53,4 +53,4 @@ The cells of an [[guides/organise/open-an-example|example]] run too, but they ca
 ## See also
 
 - **Topics:** [[guides/run/run-cells|Run cells]], [[guides/run/run-a-script|Run a script from a note]], [[guides/run/add-packages|Add Julia and Python packages]]
-- **Paperboat:** [Runtimes](pb:paperboat/concepts/runtimes), [Sessions](pb:paperboat/concepts/sessions)
+- **Concepts:** [Runtimes](pb:paperboat/concepts/runtimes) and [Sessions](pb:paperboat/concepts/sessions) in the Paperboat guide

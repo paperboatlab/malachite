@@ -63,4 +63,5 @@ Press {kbd}`Alt 4`, or **Log** at the left edge. The log lists what was done in 
 ## See also
 
 - **Topics:** [[guides/write/link-notes|Link notes]], [[guides/organise/restore-a-version|Restore a version]]
-- **Reference:** [[concepts/links-and-contents|Links and contents]], [[reference/interface#links-panel|The Links panel]]
+- **Concepts:** [[concepts/links-and-contents|Links and contents]]
+- **Reference:** [[reference/interface#links-panel|The Links panel]]

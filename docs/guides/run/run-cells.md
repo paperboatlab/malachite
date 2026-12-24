@@ -126,4 +126,5 @@ A cell can write anywhere in the hub except in `.paperboat/`, where Malachite ke
 ## See also
 
 - **Topics:** [[guides/run/run-a-script|Run a script from a note]], [[guides/run/add-packages|Add Julia and Python packages]], [[guides/see-results/show-results-in-a-note|Show results in a note]]
-- **Reference:** [[concepts/cells-and-sessions|Cells and sessions]], [[reference/messages|Messages]]
+- **Concepts:** [[concepts/cells-and-sessions|Cells and sessions]]
+- **Reference:** [[reference/messages|Messages]]

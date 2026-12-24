@@ -145,4 +145,4 @@ Every other guide is known by the first word of its hub's name. A hub named *Ben
 
 - **Topics:** [[guides/share/export-a-site|Export a hub as a website]], [[guides/share/publish-on-a-website|Publish on a website]]
 - **Reference:** [[reference/site-export|Site export]], [[reference/reader-settings|Reader settings]], [[reference/note-syntax|Note syntax]]
-- **Paperboat guide:** [Write docs](pb:paperboat/develop/writing-docs), [Write an app](pb:paperboat/develop/writing-an-app)
+- **For developers:** [Write docs](pb:paperboat/develop/writing-docs), [Write an app](pb:paperboat/develop/writing-an-app)

@@ -81,5 +81,6 @@ That keeps the long part in a file, where you can test it, and leaves the short 
 
 ## See also
 
-- **Topics:** [[guides/run/run-cells|Run cells]], [[guides/see-results/show-results-in-a-note|Show results in a note]], [Julix](pb:julix/index)
+- **Topics:** [[guides/run/run-cells|Run cells]], [[guides/see-results/show-results-in-a-note|Show results in a note]], [Run a script in Julix](pb:julix/guides/run/run-code)
+- **Concepts:** [[concepts/cells-and-sessions|Cells and sessions]]
 - **Reference:** [[reference/embeds|Embeds]]

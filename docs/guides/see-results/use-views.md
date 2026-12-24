@@ -80,5 +80,6 @@ tags = "level-sensor"
 
 ## See also
 
-- **Topics:** [[guides/write/add-properties|Add properties]], [[tutorials/lab-notebook|Keep a lab notebook]]
+- **Topics:** [[guides/write/add-properties|Add properties]]
+- **Examples:** [[tutorials/lab-notebook|Keep a lab notebook]]
 - **Reference:** [[reference/views|Views]]

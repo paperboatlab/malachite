@@ -54,6 +54,5 @@ Don't close the tab while the note says *not sent*. The browser asks before it c
 
 ## See also
 
-- **Topics:** [[guides/share/share-a-hub|Share a hub]], [[guides/organise/restore-a-version|Restore a version]]
+- **Topics:** [[guides/share/share-a-hub|Share a hub]], [[guides/organise/restore-a-version|Restore a version]], [Share a hub with all its apps](pb:paperboat/guides/hubs/share)
 - **Concepts:** [[concepts/live-editing|Live editing]]
-- **Paperboat guide:** [Share a hub with all its apps](pb:paperboat/guides/hubs/share)

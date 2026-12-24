@@ -60,5 +60,5 @@ A hub can also ask for Paperboat packages, such as a set of blocks for Simplicia
 
 ## See also
 
-- **Topics:** [[guides/run/run-cells|Run cells]], [[guides/organise/manage-hub-packages|Manage a hub's packages]]
-- **Paperboat:** [Add packages](pb:paperboat/guides/packages/index), [Runtimes](pb:paperboat/concepts/runtimes)
+- **Topics:** [[guides/run/run-cells|Run cells]], [[guides/organise/manage-hub-packages|Manage a hub's packages]], [Add packages](pb:paperboat/guides/packages/index) in the Paperboat guide
+- **Concepts:** [[concepts/cells-and-sessions|Cells and sessions]], [Runtimes](pb:paperboat/concepts/runtimes)

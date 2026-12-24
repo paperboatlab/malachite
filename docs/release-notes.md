@@ -11,6 +11,5 @@ You also find them where you need them:
 
 ## See also
 
-- **Topics:** [Update Paperboat and the apps](pb:paperboat/guides/install/update)
-- **Tutorials:** [[getting-started|Getting started with Malachite]]
+- **Topics:** [[getting-started|Getting started with Malachite]], [Update Paperboat and the apps](pb:paperboat/guides/install/update)
 - **Reference:** [[troubleshooting|Troubleshooting]]
