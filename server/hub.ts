@@ -97,11 +97,14 @@ export type HubConfig = {
 };
 export type HubKey = "name" | "author" | "keep" | "ignore";
 
-/** A hub's `ignore` as a test of one hub-relative path, with Git's meaning (the history's exclude is the same
- *  patterns): `dir/` only a folder, a pattern with a `/` anchored at the root, else any name at any depth; `*` and
+/** A name as Git has it: an accent that a Mac writes as a character of its own is one with its letter there. */
+const composed = (s: string) => (process.platform === "darwin" ? s.normalize("NFC") : s);
+
+/** A hub's `ignore` as a test of one hub-relative path, with Git's meaning (the history leaves out the same files:
+ *  `gitIgnore`): `dir/` only a folder, a pattern with a `/` anchored at the root, else any name at any depth; `*` and
  *  `?` within a name, `**` across; `!` takes a path back in, but not one under an ignored folder. */
 export function ignoreTest(patterns: string): (rel: string, dir?: boolean) => boolean {
-  const rules = patterns
+  const rules = composed(patterns)
     .split(/\s+/)
     .filter((p) => p && !p.startsWith("#"))
     .map((p) => {
@@ -137,10 +140,25 @@ export function ignoreTest(patterns: string): (rel: string, dir?: boolean) => bo
   };
   return (rel, dir = false) => {
     if (!rules.length) return false;
+    rel = composed(rel);
     const parts = rel.split("/");
     for (let i = 1; i < parts.length; i++) if (one(parts.slice(0, i).join("/"), true)) return true;
     return one(rel, dir);
   };
+}
+
+/** What of a hub's `ignore` Git is given for the history (`info/exclude`). Git leaves nothing out by it that `ignoreTest`
+ *  doesn't, or a file would have no versions and nothing would say so; what it misses, the history names to it
+ *  (`Hub.leftOut`). Git's `?` is a byte: here a character of one byte. `[` and `\` are letters in `ignore`. What a `!` with
+ *  a `?` or `**` takes back can't be said by bytes, so nothing before it is given. */
+export function gitIgnore(patterns: string): string[] {
+  let out: string[] = [];
+  for (const p of composed(patterns).split(/\s+/)) {
+    if (!p || p.startsWith("#")) continue;
+    if (/^!.*(\?|\*\*)/.test(p)) out = [];
+    else out.push(p.replace(/[[\\]/g, "\\$&").replaceAll("?", "[ -~]").replace(/\/+$/, "/"));
+  }
+  return out;
 }
 
 /** What Important files (the default) leaves out and All files shows, with `ignore`'s meaning: the
@@ -886,6 +904,17 @@ export class Hub {
     if (this.ignoring?.patterns !== this.conf.ignore)
       this.ignoring = { patterns: this.conf.ignore, test: ignoreTest(this.conf.ignore) };
     return !!rel && this.ignoring.test(rel, dir);
+  }
+
+  /** What takes `rel` out of the history by the hub's `ignore`: the highest folder above it that is left out, or itself. */
+  leftOut(rel: string, dir = false): string | undefined {
+    if (!this.ignored(rel, dir)) return;
+    const parts = rel.split("/");
+    for (let i = 1; i < parts.length; i++) {
+      const above = parts.slice(0, i).join("/");
+      if (this.ignored(above, true)) return above;
+    }
+    return rel;
   }
 
   private minorTest?: (rel: string, dir?: boolean) => boolean;
