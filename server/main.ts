@@ -10,6 +10,8 @@ import { fileURLToPath } from "node:url";
 import { PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
 import { checkWritable, removeWithin, WriteError, writeWhole } from "@paperboatlab/ui/write-server";
 import { SITE_ROUTE, serveSite } from "./site.ts";
+import { isTrusted } from "./trust.ts";
+import { keptApart } from "./webPage.ts";
 import { Control, ControlError } from "./control.ts";
 import { Index } from "./noteIndex.ts";
 import { NoSession, Sessions } from "./sessions.ts";
@@ -338,6 +340,12 @@ export function serve(
         if (req.method !== "GET" && req.headers.origin && !host().some((h) => req.headers.origin === `http://${h}`))
           return send(res, 403, refusal(say("malachite.msg.wrong-origin")));
       }
+      // for the two below: a page's scripts read the files beside it only in a hub the user trusts
+      if (
+        [PAGE_ROUTE, SITE_ROUTE].some((r) => url.pathname.startsWith(r)) &&
+        !(cur && isTrusted(cur.hub.id, cur.hub.root))
+      )
+        keptApart(res);
       // a web page in the hub, for the user's browser (the kit's Open in browser): sandboxed, its files beside it
       if (url.pathname.startsWith(PAGE_ROUTE)) return servePage(req, res, cur?.hub.root, url.pathname);
       // the open hub's last site export, read-only, as a static server shows it (the export's Open in browser)
