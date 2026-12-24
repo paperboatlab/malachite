@@ -11,6 +11,7 @@ import { execFileSync } from "node:child_process";
 import { Hub, ignoreTest, machine, Moved } from "../server/hub.ts";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
+import { twoCases } from "./browser.ts";
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "malachite-"));
 // a Paperboat home of their own: serving a hub records it in hubs.toml and keeps its history there
@@ -94,6 +95,38 @@ test("a save of a file that was renamed or moved away is refused with its new na
   fs.rmSync(path.join(v.root, p));
   save(p);
   assert.equal(v.read(p), text + "typed on\n");
+});
+
+test("a rename only in case: a save by the old name is refused with the new one, and another file stays in the way", {
+  skip: twoCases,
+}, () => {
+  const v = new Hub(tmp());
+  const p = v.create("notes", "Pump"),
+    text = v.read(p),
+    base = createHash("sha256").update(text).digest("hex"),
+    save = (rel: string) => v.write(rel, text + "typed on\n", base);
+  const moved = (to: string) => (e: unknown) => e instanceof Moved && e.status === 409 && e.to === to;
+  v.rename(p, "notes/Pump.md");
+  assert.deepEqual(fs.readdirSync(path.join(v.root, "notes")), ["Pump.md"]);
+  assert.throws(() => save(p), moved("notes/Pump.md"));
+  v.rename("notes", "Notes");
+  assert.throws(() => save(p), moved("Notes/Pump.md"));
+  assert.throws(() => save("notes/Pump.md"), moved("Notes/Pump.md"));
+  assert.equal(v.read("Notes/Pump.md"), text);
+  save("Notes/Pump.md");
+  assert.deepEqual(fs.readdirSync(path.join(v.root, "Notes")), ["Pump.md"], "and nothing is left beside it");
+  // another file, a hard link of it by another name, and the name it has already
+  const there = { status: 409, id: "malachite.msg.file-in-the-way" };
+  v.write("Notes/tank.md", "# Tank\n");
+  fs.linkSync(path.join(v.root, "Notes/tank.md"), path.join(v.root, "Notes/same.md"));
+  for (const [from, to] of [
+    ["Notes/Pump.md", "Notes/TANK.md"],
+    ["Notes/same.md", "Notes/Tank.md"],
+    ["Notes/tank.md", "Notes/tank.md"],
+    ["Notes/TANK.md", "Notes/tank.md"],
+  ])
+    assert.throws(() => v.rename(from, to), there, `${from} to ${to}`);
+  assert.deepEqual(fs.readdirSync(path.join(v.root, "Notes")).sort(), ["Pump.md", "same.md", "tank.md"]);
 });
 
 test("a damaged log line is shown, not dropped", () => {

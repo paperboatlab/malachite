@@ -12,7 +12,7 @@ import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 import { rewriteLinks } from "../server/noteIndex.ts";
 import { linkResolver } from "../shared/reader/paths.ts";
-import { makeHub, skip, startApp, tempDir } from "./browser.ts";
+import { makeHub, skip, startApp, tempDir, twoCases } from "./browser.ts";
 
 const tmp = (p: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));
 const bin = path.join(tmp("links-bin-"), "paperboat");
@@ -166,6 +166,98 @@ test("a rename rewrites every link that named the note, and one undo takes the n
     const again = await ask("POST", "/api/move", { from: "alpha.md", to: "renamed.md", undone: true });
     assert.equal(again.status, 200, JSON.stringify(again.json));
     assert.equal(read("gamma.md"), GAMMA.replaceAll("[[alpha]]", "[[renamed]]"));
+  } finally {
+    close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/** The notes and files the server's index has, sorted, once `there` is among them (the watcher takes a moment). */
+async function indexed(ask: Awaited<ReturnType<typeof open>>["ask"], there: string): Promise<string[]> {
+  for (let n = 0; ; n++) {
+    const paths = (await ask("GET", "/api/index")).json.map((i: { path: string }) => i.path).sort();
+    if (paths.includes(there) || n === 100) return paths;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+test("a note and a folder renamed only in case: the links follow, and one undo takes them back", {
+  skip: twoCases,
+}, async () => {
+  const dir = makeHub(tmp("links-case-"), { id: "h_links_case", name: "links" });
+  hubFiles(dir);
+  const PATHS = "# Paths\n\n[a](alpha.md), [[notes/deep]] and [d](notes/deep.md)\n";
+  fs.writeFileSync(path.join(dir, "paths.md"), PATHS);
+  const { ask, close } = await open(dir);
+  const read = (p: string) => fs.readFileSync(path.join(dir, p), "utf8");
+  const files = (...changed: string[]) =>
+    ["alpha.md", "beta.md", "gamma.md", "index.md", "notes/deep.md", "paths.md"]
+      .map((p) => changed.find((c) => c.toLowerCase() === p) ?? p)
+      .sort();
+  try {
+    const note = await ask("POST", "/api/move", { from: "alpha.md", to: "Alpha.md" });
+    assert.equal(note.status, 200, JSON.stringify(note.json));
+    assert.deepEqual(note.json.links, { notes: [...NOTES, "paths.md"], links: 10, sealed: [], sealedLinks: 0 });
+    assert.ok(fs.readdirSync(dir).includes("Alpha.md"), "the disk has the new name");
+    assert.equal(read("index.md"), indexNaming("Alpha"));
+    assert.equal(read("paths.md"), PATHS.replace("(alpha.md)", "(Alpha.md)"));
+    assert.deepEqual(await indexed(ask, "Alpha.md"), files("Alpha.md"), "the old name is in the index no more");
+
+    const folder = await ask("POST", "/api/move", { from: "notes", to: "Notes" });
+    assert.equal(folder.status, 200, JSON.stringify(folder.json));
+    assert.ok(fs.readdirSync(dir).includes("Notes"));
+    assert.equal(
+      read("paths.md"),
+      PATHS.replace("(alpha.md)", "(Alpha.md)").replaceAll("notes/deep", "Notes/deep"),
+      "a wiki link and a Markdown path into the folder",
+    );
+    assert.deepEqual(await indexed(ask, "Notes/deep.md"), files("Alpha.md", "Notes/deep.md"));
+
+    for (const [from, to] of [
+      ["Notes", "notes"],
+      ["Alpha.md", "alpha.md"],
+    ])
+      assert.equal((await ask("POST", "/api/move", { from, to, undone: true })).status, 200, `undo of ${to}`);
+    assert.deepEqual([read("index.md"), read("gamma.md"), read("paths.md")], [INDEX, GAMMA, PATHS]);
+    assert.deepEqual(await indexed(ask, "alpha.md"), files());
+    assert.ok(["alpha.md", "notes"].every((n) => fs.readdirSync(dir).includes(n)));
+  } finally {
+    close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("renamed only in case outside Malachite: the index has the new name alone, and its links can be rewritten", {
+  skip: twoCases,
+}, async () => {
+  const dir = makeHub(tmp("links-case-outside-"), { id: "h_links_case_outside", name: "links" });
+  hubFiles(dir);
+  const { ask, close } = await open(dir);
+  const rename = (from: string, to: string) => {
+    fs.renameSync(path.join(dir, from), path.join(dir, "on its way"));
+    fs.renameSync(path.join(dir, "on its way"), path.join(dir, to));
+  };
+  try {
+    fs.writeFileSync(path.join(dir, "paths.md"), "[a](alpha.md)\n");
+    await indexed(ask, "paths.md");
+    await ask("POST", "/api/versions/checkpoint", {});
+    rename("alpha.md", "Alpha.md");
+    rename("notes", "Notes");
+    await indexed(ask, "Alpha.md");
+    assert.deepEqual(await indexed(ask, "Notes/deep.md"), [
+      "Alpha.md",
+      "Notes/deep.md",
+      "beta.md",
+      "gamma.md",
+      "index.md",
+      "paths.md",
+    ]);
+    await ask("POST", "/api/versions/checkpoint", {});
+    const stale = [{ path: "Alpha.md", from: "alpha.md", links: 10, notes: 4 }];
+    assert.deepEqual((await ask("GET", "/api/link-impact?path=Alpha.md")).json.stale, stale);
+    const done = await ask("POST", "/api/rewrite-links", { from: "alpha.md", to: "Alpha.md" });
+    assert.equal(done.status, 200, JSON.stringify(done.json));
+    assert.ok(fs.readFileSync(path.join(dir, "paths.md"), "utf8").includes("(Alpha.md)"));
   } finally {
     close();
     fs.rmSync(dir, { recursive: true, force: true });
