@@ -285,7 +285,7 @@ export const fileRoutes: Routes<HubCtx> = {
     return { id, path: rel, before: null, after: null, files } satisfies VersionDiffResponse;
   },
   /** A version now, whatever the idle time left pending: the page's note switch and explicit save. */
-  "POST /api/versions/checkpoint": async (c) => ({ id: c.flushHistory() }),
+  "POST /api/versions/checkpoint": async (c) => ({ id: (await c.theirs()) ? null : c.flushHistory() }),
   /** Before a file is written over (Keep mine): it is in a version as it is now, or this is refused. */
   "POST /api/versions/keep": async ({ body, hub, keepNow }) => {
     const p = String(body.path);
