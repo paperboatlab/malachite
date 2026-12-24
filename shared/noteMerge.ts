@@ -301,6 +301,24 @@ export function towards(tr: Transform, a: Node, b: Node, start: number) {
   }
 }
 
+/** The blocks that say what `b`'s say take the blank lines around them from there, where they stand. `towards` tells
+ *  blocks apart by those too: it would put such a block in anew, and the place beside it, where the undo of a move
+ *  puts a block back, would be gone. */
+function blankLines(tr: Transform, b: Node) {
+  const was = tr.doc.content.content,
+    now = b.content.content;
+  let i = 0,
+    j = 0,
+    pos = 0;
+  for (const h of [...diff(was, now, same), { from: was.length, to: was.length, with: [] }]) {
+    for (; i < h.from; pos += was[i++].nodeSize, j++)
+      for (const k of ["gap", "eol"])
+        if (was[i].attrs[k] !== now[j].attrs[k]) tr.setNodeAttribute(pos, k, now[j].attrs[k]);
+    while (i < h.to) pos += was[i++].nodeSize;
+    j += h.with.length;
+  }
+}
+
 /** The note in `tr` becomes `b`, all of it at once. */
 export function become(tr: Transform, b: Node) {
   tr.replaceWith(0, tr.doc.content.size, b.content);
@@ -315,6 +333,7 @@ export function take(tr: Transform, a: Node, b: Node) {
   learn(tr.doc, b); // a block changed in place is written as the other side wrote it
   // never less than the merged text: where the blocks placed don't read as it does, what still differs is put in
   if (!same(parse(serialize(tr.doc)), b)) {
+    blankLines(tr, b);
     towards(tr, tr.doc, b, 0);
     for (const k of ["front", "lead", "tail", "orig"]) tr.setDocAttribute(k, b.attrs[k]);
   }
