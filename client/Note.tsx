@@ -90,7 +90,7 @@ export function PropsEditor({
         );
         return [
           <dt key={`${k}-t`}>
-            <Icon name={icon} size={14} />
+            <Icon name={icon} />
             {label}
           </dt>,
           <dd key={`${k}-d`}>
@@ -146,7 +146,7 @@ export function PropsEditor({
                 ]}
               >
                 {v}
-                <Icon name="chevron-down" size={10} />
+                <Icon name="chevron-down" />
               </MenuKey>
             ) : (
               <input
@@ -356,14 +356,14 @@ export function RunCard({
     fresh: <>cached · {clockTime(run?.ran)}</>,
     stale: (
       <>
-        <Icon name="warning" size={12} />
+        <Icon name="warning" />
         stale · file changed
       </>
     ),
     never: <>not run</>,
     error: (
       <>
-        <Icon name="error" size={12} />
+        <Icon name="error" />
         failed · {clockTime(run?.ran)}
       </>
     ),
@@ -384,12 +384,12 @@ export function RunCard({
   const shown = busy && !run?.outputs.length ? good : run; // while it runs, the last result stays, dimmed, until output comes
   const head = (
     <div className="chd">
-      <Icon name="file-code" size={14} />
+      <Icon name="file-code" />
       <button type="button" className="rpath" title="Open the file" onClick={() => acts.open(file)}>
         {file}
       </button>
       <span className="tag">
-        <Icon name={cell.lang === "julia" ? "lang-julia" : "lang-python"} size={12} /> {cell.lang}
+        <Icon name={cell.lang === "julia" ? "lang-julia" : "lang-python"} /> {cell.lang}
       </span>
       {cell.big ? (
         <span className="rstate big">too big</span>
@@ -485,7 +485,7 @@ export function RunCard({
     >
       {head}
       <button type="button" className="rsrc" aria-expanded={src} onClick={() => setSrc((o) => !o)}>
-        <Icon name={src ? "chevron-down" : "chevron-right"} size={12} />
+        <Icon name={src ? "chevron-down" : "chevron-right"} />
         <b>Source</b> {lines} {lines === 1 ? "line" : "lines"}
         <span className="row-end">{cell.hash.slice(0, 7)}</span>
       </button>
@@ -503,7 +503,7 @@ export function RunCard({
       )}
       {state === "stale" && run && (
         <div className="nudge" role="status">
-          <Icon name="warning" size={14} />
+          <Icon name="warning" />
           <span>
             <b>{name} changed</b>
             {cell.mtime ? ` at ${day(cell.mtime)}` : ""}, after this ran. The output below is from {day(run.ran)}.

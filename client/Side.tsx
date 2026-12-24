@@ -134,7 +134,7 @@ export function LinksCard({
               onClick={() => onCreate(l.link)}
               title="Not written yet: click to create"
             >
-              <Icon name="file" size={16} />
+              <Icon name="file" />
               {l.link}
               <small>not yet</small>
             </button>

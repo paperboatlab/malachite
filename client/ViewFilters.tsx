@@ -20,7 +20,7 @@ export function ViewMenu({ onNew }: { onNew?: () => void }) {
   return (
     <MenuKey plain align="end" menu="Views" className="chip" items={entries}>
       Views
-      <Icon name="chevron-down" size={12} />
+      <Icon name="chevron-down" />
     </MenuKey>
   );
 }
@@ -61,7 +61,7 @@ export function ViewFilters({
         >
           <em>{k}</em>
           {v}
-          <Icon name="chevron-down" size={12} />
+          <Icon name="chevron-down" />
         </MenuKey>
       ))}
       <MenuKey
