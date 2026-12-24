@@ -15,9 +15,9 @@ export function fenceAt(lines: string[], i: number): { info: string; close: numb
 }
 
 /** What a cell's hash is taken over. A run card's has its file's path too: two files of the same text keep their
- *  own outputs. */
+ *  own outputs. A cell in a note is the same one whatever the note's line endings: an editor counts each as "\n". */
 export const cellHashInput = (lang: Lang, code: string, file?: string) =>
-  file ? `${lang}\n${file}\n${code}` : `${lang}\n${code}`;
+  file ? `${lang}\n${file}\n${code}` : `${lang}\n${code.replace(/\r(?=\n|$)/g, "")}`;
 
 /** The cell around `pos` in a note's whole text: its language, code and line in the body, else null (outside any
  *  fenced block, or in one of no runtime's language). */
