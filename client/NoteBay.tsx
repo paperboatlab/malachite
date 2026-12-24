@@ -606,7 +606,7 @@ export function NoteBay(o: NoteBayProps) {
                 data-notch-fit
                 title={note ? `Markdown · ${info} · ${counts}` : `${typeLabel} · ${lines} lines of code`}
               >
-                <Icon name={icon} label={typeLabel} size={16} /> {info}
+                <Icon name={icon} label={typeLabel} /> {info}
                 {note && <span className="note-links"> · {counts}</span>}
               </span>
               {note && mode === "source" && (

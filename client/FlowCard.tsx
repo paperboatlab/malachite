@@ -138,7 +138,7 @@ export function FlowCard({
   );
   const head = (tag: ReactNode, state?: ReactNode) => (
     <div className="chd">
-      <FileIcon name={path} size={14} />
+      <FileIcon name={path} />
       <button type="button" className="rpath" title={`Open ${path}`} onClick={() => acts.open(path)}>
         {part ? baseName(path) : path}
       </button>
@@ -168,7 +168,7 @@ export function FlowCard({
   );
   const nudge = (text: ReactNode) => (
     <div className="nudge" role="status">
-      <Icon name="warning" size={14} />
+      <Icon name="warning" />
       <span>{text}</span>
     </div>
   );
@@ -334,7 +334,7 @@ export function FlowCard({
         <div className="fflows">
           {s.flows.map((p) => (
             <button key={p} type="button" className="link" onClick={() => acts.open(p)}>
-              <FileIcon name={p} size={12} /> {p}
+              <FileIcon name={p} /> {p}
             </button>
           ))}
         </div>

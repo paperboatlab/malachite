@@ -79,7 +79,7 @@ export function FileView({
     <div className="fileview">
       {(owner || mediaOf(path) || text === null) && (
         <div className="fcard">
-          <FileIcon name={path} size={20} />
+          <FileIcon name={path} />
           <b>{baseName(path)}</b>
           <small>
             {app

@@ -84,7 +84,7 @@ export function ReaderSettings({ readOnly, onFail }: { readOnly?: boolean; onFai
         {text}
         {wrong.map((w) => (
           <span key={w.title} className="reader-wrong" role="status">
-            <Icon name="warning" size={12} />
+            <Icon name="warning" />
             {w.detail ? `${w.title} · ${w.detail}` : w.title}
           </span>
         ))}
@@ -208,7 +208,7 @@ export function ReaderSettings({ readOnly, onFail }: { readOnly?: boolean; onFai
               onClick={() => set("hidden", JSON.stringify(hidden.filter((x) => x !== p)))}
             >
               {p}
-              <Icon name="remove" size={12} />
+              <Icon name="remove" />
             </button>
           ))}
           {!readOnly && (
