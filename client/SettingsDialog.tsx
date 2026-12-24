@@ -215,7 +215,7 @@ export const kitHub = (h: {
   problem?: string;
   conflicts?: string[];
   notes?: number;
-}): KitHub => ({
+}): KitHub & { place: Place } => ({
   id: h.id,
   name: h.name,
   place: h.place,

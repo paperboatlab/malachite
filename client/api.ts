@@ -9,7 +9,7 @@ import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml } from "@paperboatlab/ui/editor";
 import { shownIn } from "./filesShown.ts";
 import { withoutBom } from "../shared/text.ts";
-import type { HubPlace as Place } from "@paperboatlab/ui/hub";
+import type { HubPlace } from "@paperboatlab/ui/hub";
 import type { FileOpReason, FileOps, Stamp } from "@paperboatlab/ui/files";
 import { httpSettingsIO, type SettingsIO, type AppSession, type RecentStore } from "@paperboatlab/ui/workspace";
 import type { RegistryApp } from "./files.tsx";
@@ -91,7 +91,7 @@ export type HubConf = {
   conflicts: string[];
 };
 /** A hub this machine knows ($PAPERBOAT_HOME/hubs.toml). */
-export type { Place };
+export type Place = Exclude<HubPlace, "remote">;
 export type KnownHub = {
   id: string;
   path: string;
