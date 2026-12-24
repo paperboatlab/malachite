@@ -965,7 +965,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
 
   const {
     commands: registered,
-    exampleFooter,
     searchItems: listed,
     shot,
   } = useWindowCommands({
@@ -1278,7 +1277,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             commands,
             editor,
             example,
-            exampleFooter,
+            examples,
             hub,
             hubPageActs,
             exampleOfferAdapter,

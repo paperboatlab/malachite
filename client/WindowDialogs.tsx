@@ -1,8 +1,11 @@
 // The window's dialogs: Switch app (Alt A), Ctrl K's search, the offer of an example's package, and Settings.
 import {
   type Command,
+  type Example,
+  exampleFooter,
   ExampleOffer,
   type ExampleOfferAdapter,
+  firstSteps,
   HelpScope,
   Search,
   type SearchItem,
@@ -13,7 +16,7 @@ import type { HubConf, Workspace } from "./api.ts";
 import type { Mode } from "./commands.ts";
 import type { RegistryApp } from "./files.tsx";
 import { HELP } from "./help.ts";
-import { firstSteps } from "./searchItems.ts";
+import { FIRST } from "./searchItems.ts";
 import { type HubPageActs, SettingsDialog } from "./SettingsDialog.tsx";
 import { useDialogs } from "./state/context.tsx";
 import type { PackageOffer } from "./state/dialogs.ts";
@@ -24,7 +27,7 @@ export type WindowDialogsProps = {
   commands: Command[];
   editor: EditorSettings;
   example: { id: string; name?: string } | undefined;
-  exampleFooter: (sel: SearchItem | undefined) => string | undefined;
+  examples: Example[];
   hub: HubConf | null;
   hubPageActs: HubPageActs;
   exampleOfferAdapter: (o: PackageOffer) => ExampleOfferAdapter;
@@ -47,7 +50,7 @@ export function WindowDialogs(o: WindowDialogsProps) {
     commands,
     editor,
     example,
-    exampleFooter,
+    examples,
     hub,
     hubPageActs,
     exampleOfferAdapter,
@@ -90,8 +93,8 @@ export function WindowDialogs(o: WindowDialogsProps) {
           <Search
             items={found}
             app="malachite"
-            footer={exampleFooter}
-            start={firstSteps(!!ws, found)}
+            footer={(sel) => exampleFooter(examples, sel)}
+            start={firstSteps(ws ? FIRST.hub : FIRST.none, found)}
             onClose={() => setSearch(false)}
           />
         </HelpScope>

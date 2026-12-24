@@ -2,8 +2,6 @@
 // that says what it does. The commands the kit makes (File, Focus mode, Editor keys, screenshots) have the kit's words;
 // the "/" menu's kinds of block have theirs beside them (`BlockKind.keys`). test/searchWords.test.ts holds the words
 // people typed in a study, each with the row it must find.
-import type { Command } from "@paperboatlab/ui";
-
 type Words = { description?: string; alias: string[] };
 const words = (description: string, ...alias: string[]): Words => ({ description, alias });
 
@@ -205,10 +203,3 @@ export const COMMAND_WORDS: Readonly<Record<string, Words>> = {
     "print",
   ),
 };
-
-/** The commands with their words; one that has words of its own keeps its sentence, and its words come after. */
-export const withWords = (commands: Command[]): Command[] =>
-  commands.map((c) => {
-    const w = COMMAND_WORDS[c.id];
-    return w ? { ...c, alias: [...w.alias, ...(c.alias ?? [])], description: w.description ?? c.description } : c;
-  });

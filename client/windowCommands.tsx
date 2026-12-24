@@ -6,8 +6,6 @@ import type { EditorView } from "@codemirror/view";
 import {
   type Command,
   type Example,
-  exampleLine,
-  EXAMPLES_TO_INSTALL_LABEL,
   hubsWindow,
   type MenuEntry,
   type SearchItem,
@@ -370,15 +368,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
   // what Search offers: built when it opens (every note and file: not on every redraw)
   const listed = (): SearchItem[] =>
     searchItems({ commands, shown: shownItems, items, open: glance, showViews: () => setPage("views") });
-  // Ctrl K's line over the keys for an example of a package you don't have: what Enter does
-  const exampleFooter = (sel: SearchItem | undefined) => {
-    const e =
-      sel?.group === EXAMPLES_TO_INSTALL_LABEL
-        ? examples.find((x) => `example:${x.id}` === sel.id && x.source === "index")
-        : undefined;
-    return e ? exampleLine(e) : undefined;
-  };
 
   /** Our picker's preview of a note: its title, when it changed, its size. */
-  return { commands, exampleFooter, searchItems: listed, shot };
+  return { commands, searchItems: listed, shot };
 }
