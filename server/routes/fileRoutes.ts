@@ -293,7 +293,8 @@ export const fileRoutes: Routes<HubCtx> = {
       from = String(body.id),
       rel = String(body.path ?? "");
     hub.writable(...(rel ? [rel] : []));
-    keepNow(); // edits not a version yet become one first: nothing is lost when the old one comes back
+    // edits not a version yet become one first: nothing is lost when the old one comes back
+    keepNow(undefined, () => history.changedOver(from, rel));
     const lost = await unkept(hub, history, from, rel);
     if (lost !== undefined) throw notKept(lost, history);
     const id = history.restore(from, rel);

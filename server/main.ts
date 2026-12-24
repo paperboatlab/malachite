@@ -182,11 +182,12 @@ export function serve(
       saveTimer = undefined;
       return commit(rest);
     };
-    const keepNow = (rel?: string) => {
+    const keepNow = (rel?: string, over?: () => string | undefined) => {
       flushHistory();
       if (rel !== undefined && kept(history)(rel)) return;
       if (rel === undefined && failure !== undefined && !diskFull(failure)) throw plainGit(failure);
-      if (failure !== undefined || !history.ok || rel !== undefined) throw notWritten(rel ?? "", history, failure);
+      if (failure !== undefined || !history.ok || rel !== undefined)
+        throw notWritten(rel ?? ((history.ok && over?.()) || ""), history, failure);
     };
     // what was trashed longer ago than the hub's keep leaves (Settings › Hub › Keep history)
     try {
