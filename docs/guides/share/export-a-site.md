@@ -25,6 +25,8 @@ reader/
 README.txt               how to show the folder
 ```
 
+The address of the website opens `index.html`, the page of `index.md`. When the hub has another [[reference/reader-settings#start|start page]], it leads on to that one.
+
 Text, formulas, plots and the saved results of cells are on the pages themselves. Pictures, videos and other files come along when a page shows them. Everything else stays at home: files that no page shows, the version history, and all of `.paperboat/`. A link to a file that isn't part of the website becomes plain words.
 
 To keep a note or a folder out, add it to **Hidden** in {menu}`Settings > Hub > Reader`.
