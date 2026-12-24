@@ -9,6 +9,7 @@ import { Hub } from "../server/hub.ts";
 import { serve } from "../server/main.ts";
 import { describe, History } from "../server/history.ts";
 import { kept } from "../server/kept.ts";
+import { twoCases } from "./browser.ts";
 
 const tmp = (p: string) => fs.mkdtempSync(path.join(os.tmpdir(), p));
 /** Runs `f` as another machine: its own Paperboat home (its own Git folders) and name. */
@@ -44,17 +45,9 @@ test("saves are versions with words; Restore brings a file back and keeps the cu
     assert.equal(h.save(), null, "Malachite's own files are not versioned");
   }));
 
-/** Whether this disk takes `A` and `a` for one name, as a Mac's does. */
-const folds = (() => {
-  const dir = tmp("case-");
-  fs.writeFileSync(path.join(dir, "a"), "");
-  return fs.existsSync(path.join(dir, "A"));
-})();
 test(
   "a note or a folder renamed only in case has its versions by the new name, and the old name is in none",
-  {
-    skip: !folds && "this disk has tank.md and Tank.md as two files",
-  },
+  { skip: twoCases },
   () =>
     on(tmp("pb-"), "lab", async () => {
       const hub = new Hub(tmp("hub-")),

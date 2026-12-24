@@ -442,25 +442,11 @@ export class History {
     return { links, others, left: [...left] };
   }
 
-  /** Those of `files` that have another name on disk by now, where the disk takes both for one (`tank.md`, renamed
-   *  `Tank.md`; or the folder it is in). Git finds the file by its old name there, and would keep that. */
+  /** Those of `files` that have another name on disk by now, where the disk takes both for one. Git finds the file by
+   *  its old name there, and would keep that. */
   private otherCase(files: string[]): string[] {
-    if (!this.hub.folds) return [];
-    const folders = new Map<string, Set<string> | undefined>();
-    const has = (rel: string): boolean => {
-      const dir = path.posix.dirname(rel);
-      if (dir !== "." && !has(dir)) return false;
-      if (!folders.has(dir))
-        try {
-          // Git has a name with its accents composed, whatever a Mac's disk says
-          const names = fs.readdirSync(path.join(this.hub.root, dir)).map((n) => n.normalize("NFC"));
-          folders.set(dir, new Set(names));
-        } catch {
-          folders.set(dir, undefined); // it can't be read: its files stay as they are
-        }
-      return folders.get(dir)?.has(path.posix.basename(rel).normalize("NFC")) ?? true;
-    };
-    return files.filter((f) => !has(f) && fs.existsSync(path.join(this.hub.root, f))); // one that is gone is Git's to find
+    const folders = new Map();
+    return this.hub.folds ? files.filter((f) => this.hub.otherCase(f, folders)) : [];
   }
 
   /** `git add -A` over the hub, but for what it leaves out and the folders that are repositories of their own: those

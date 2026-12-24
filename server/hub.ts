@@ -916,6 +916,27 @@ export class Hub {
     return fs.existsSync(path.join(path.dirname(configFile(this.root)), "HUB.TOML"));
   }
 
+  /** Whether what is at `rel` has another name by now, where the disk takes both for one (`tank.md`, renamed `Tank.md`;
+   *  or a folder it is in): it is still found by the old one there. `folders`: the names read so far, for many files. */
+  otherCase(rel: string, folders = new Map<string, Set<string> | undefined>()): boolean {
+    if (!this.folds) return false;
+    const has = (p: string): boolean => {
+      if (p === ".") return true;
+      const dir = path.posix.dirname(p);
+      if (!has(dir)) return false;
+      if (!folders.has(dir))
+        try {
+          // a Mac's disk also takes a name with its accents composed or not for one
+          const names = fs.readdirSync(path.join(this.root, dir)).map((n) => n.normalize("NFC"));
+          folders.set(dir, new Set(names));
+        } catch {
+          folders.set(dir, undefined); // it can't be read: what is in it stays as it is
+        }
+      return folders.get(dir)?.has(path.posix.basename(p).normalize("NFC")) ?? true;
+    };
+    return !has(path.posix.join(".", rel)) && fs.existsSync(path.join(this.root, rel)); // one that is gone has no name
+  }
+
   private ignoring?: { patterns: string; test: (rel: string, dir?: boolean) => boolean };
   /** What the hub's `ignore` keeps out of the tree, the index and the history (a build folder, what apps export). */
   ignored(rel: string, dir = false): boolean {
@@ -1096,7 +1117,7 @@ export class Hub {
    *  or another's, by the log). Undefined: something is at `rel`, it went another way (the trash, another program), or
    *  who asks may not read its new name. */
   movedTo(rel: string): string | undefined {
-    if (fs.existsSync(this.resolve(rel))) return;
+    if (fs.existsSync(this.resolve(rel)) && !this.otherCase(rel)) return;
     const covers = (dir: unknown, p: string): dir is string =>
       typeof dir === "string" && (p === dir || p.startsWith(`${dir}/`));
     let at: string | undefined = rel;
@@ -1122,7 +1143,7 @@ export class Hub {
     // asked of the file as it is when the new one is whole, right before that takes its place
     const check = () => {
       const now = fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null;
-      const to = base !== undefined && now === null ? this.movedTo(rel) : undefined;
+      const to = base !== undefined ? this.movedTo(rel) : undefined;
       if (to) throw new Moved(rel, to);
       if (now !== null && split(now).props.sealed)
         throw new HubError(say("malachite.msg.note-sealed", { path: rel }), 409);
@@ -1270,7 +1291,10 @@ export class Hub {
     if (a === this.root) throw new HubError(say("malachite.msg.hub-cant-move"));
     const was = stampOf(a);
     if (!was) throw new HubError(say("malachite.msg.file-gone", { error: `${from} isn't there now` }), 404);
-    if (fs.existsSync(b))
+    // only the case of its name changes: on a disk that takes both for one, what is at `to` is the file itself
+    const small = (p: string) => path.basename(p).normalize("NFC").toLowerCase(),
+      itself = path.dirname(a) === path.dirname(b) && small(a) === small(b) && this.otherCase(this.rel(b));
+    if (fs.existsSync(b) && !itself)
       throw new HubError(say("malachite.msg.file-in-the-way", { error: `${to} is there now` }), 409);
     // a note's diagrams go with it to its new folder, so its `diagrams/…` lines still show them; one
     // another note's line shows too is copied, so both lines still do. Settled before anything moves; a carry that
@@ -1294,7 +1318,7 @@ export class Hub {
       }
     }
     fs.mkdirSync(path.dirname(b), { recursive: true });
-    fs.renameSync(a, b);
+    this.moveFile(a, b);
     const done: [string, string, boolean][] = [];
     try {
       for (const [f, t] of carry) {
@@ -1324,6 +1348,21 @@ export class Hub {
         copied: carry.filter(([f]) => shared.has(f)).map(([, t]) => ({ path: t })),
       },
     };
+  }
+
+  /** `fs.renameSync`, also where only the case of the name changes: Linux leaves it as it is on a disk that takes both
+   *  for one, so there it goes by way of a third name. */
+  moveFile(a: string, b: string) {
+    fs.renameSync(a, b);
+    if (!fs.existsSync(a) || !this.otherCase(this.rel(b))) return;
+    const on = `${b}.${process.pid}.tmp`;
+    fs.renameSync(a, on);
+    try {
+      fs.renameSync(on, b);
+    } catch (e) {
+      fs.renameSync(on, a);
+      throw e;
+    }
   }
 
   /** The hub's trash, in the format every app writes (the kit's trash-server): `.paperboat/trash/<id>/<path>` with

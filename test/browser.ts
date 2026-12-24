@@ -48,6 +48,16 @@ export const PAPERBOAT_WINDOW = `window.paperboatWindow = { platform: "linux", m
 /** A new empty folder under the system's temporary folder, by its real path (the server compares real paths). */
 export const tempDir = (prefix: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
 
+/** Why a test of a name that changes only in case can't run here, or false on a disk that takes `A` and `a` for one
+ *  name, as a Mac's does: the `skip` option of `test`. */
+export const twoCases = (() => {
+  const dir = tempDir("case-");
+  fs.writeFileSync(path.join(dir, "a"), "");
+  const one = fs.existsSync(path.join(dir, "A"));
+  fs.rmSync(dir, { recursive: true });
+  return !one && "this disk has tank.md and Tank.md as two files";
+})();
+
 /** An empty hub at `dir`, folders made: its `.paperboat/hub.toml`, schema 3. */
 export function makeHub(dir: string, o: { id: string; name: string }) {
   fs.mkdirSync(path.join(dir, ".paperboat"), { recursive: true });

@@ -473,7 +473,7 @@ export const fileRoutes: Routes<HubCtx> = {
           /* said in the refusal */
         }
       try {
-        fs.renameSync(hub.resolve(to), hub.resolve(from));
+        hub.moveFile(hub.resolve(to), hub.resolve(from));
       } catch {
         /* said in the refusal */
       }
@@ -510,7 +510,7 @@ export const fileRoutes: Routes<HubCtx> = {
     hub.writable(from, to);
     if (!fs.existsSync(hub.resolve(to)))
       throw new HubError(say("malachite.msg.file-gone", { error: `${to} isn't there now` }), 404);
-    if (fs.existsSync(hub.resolve(from)))
+    if (fs.existsSync(hub.resolve(from)) && !hub.otherCase(from))
       throw new HubError(say("malachite.msg.file-in-the-way", { error: `${from} is there now` }), 409);
     // the file is at `to`: links that still name `from` are written to name it; `undo` puts the notes back as they
     // were (QA M2), and a redo puts its rewrite back; a note changed since is rewritten instead
