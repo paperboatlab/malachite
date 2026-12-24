@@ -507,7 +507,8 @@ export function plugins(live = false): Plugin[] {
     ...(live ? [] : ownHistory(200)), // kept per note across switches
     keymap({
       "Mod-z": undo,
-      "Mod-Shift-z": redo,
+      // with nothing to redo it is still this key's: with Caps Lock on it is a small z, and Mod-z would be tried next
+      "Mod-Shift-z": chainCommands(redo, stay),
       "Mod-y": redo,
       "Mod-a": blockFirst,
       Backspace: chainCommands(
