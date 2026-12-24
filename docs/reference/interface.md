@@ -282,7 +282,7 @@ The line below the list says what the selected row does, or why it can't run now
 
 ## About Malachite
 
-{menu}`Help > About Malachite` shows the version, the version of Paperboat below it, the format of the hub, and the software that Malachite is built on. **Copy version info** is for a report of a fault. **Check for updates** looks for a newer version.
+{menu}`Help > About Malachite` shows the version, the version of Paperboat below it, the format of the hub, and the software that Malachite is built on. **Copy version info** is for a report of a fault. **Check for updates** opens the list of versions on GitHub, with what is new in each.
 
 ## Malachite stopped
 
