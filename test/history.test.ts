@@ -8,6 +8,7 @@ import { Control } from "../server/control.ts";
 import { Hub } from "../server/hub.ts";
 import { serve } from "../server/main.ts";
 import { describe, History } from "../server/history.ts";
+import { kept } from "../server/kept.ts";
 
 const tmp = (p: string) => fs.mkdtempSync(path.join(os.tmpdir(), p));
 /** Runs `f` as another machine: its own Paperboat home (its own Git folders) and name. */
@@ -42,6 +43,57 @@ test("saves are versions with words; Restore brings a file back and keeps the cu
     fs.writeFileSync(path.join(hub.root, ".paperboat", "out", "x.json"), "{}");
     assert.equal(h.save(), null, "Malachite's own files are not versioned");
   }));
+
+/** Whether this disk takes `A` and `a` for one name, as a Mac's does. */
+const folds = (() => {
+  const dir = tmp("case-");
+  fs.writeFileSync(path.join(dir, "a"), "");
+  return fs.existsSync(path.join(dir, "A"));
+})();
+test(
+  "a note or a folder renamed only in case has its versions by the new name, and the old name is in none",
+  {
+    skip: !folds && "this disk has tank.md and Tank.md as two files",
+  },
+  () =>
+    on(tmp("pb-"), "lab", async () => {
+      const hub = new Hub(tmp("hub-")),
+        h = new History(hub),
+        at = (rel: string) => path.join(hub.root, rel);
+      const put = (names: string[], text: string) => names.forEach((n, i) => fs.writeFileSync(at(n), `${i} ${text}`));
+      const was = ["tank.md", "été.md", "runs/a.md"],
+        now = ["Tank.md", "Été.md", "Runs/a.md"];
+      fs.mkdirSync(at("runs"));
+      put([...was, "other.md"], "one\n");
+      const first = h.save()!;
+      for (const [from, to] of [
+        ["tank.md", "Tank.md"],
+        ["été.md", "Été.md"],
+        ["runs", "Runs"],
+      ]) {
+        fs.renameSync(at(from), at("on its way"));
+        fs.renameSync(at("on its way"), at(to));
+      }
+      assert.ok(h.save(), "the rename is a version");
+      put(now, "two\n");
+      const last = h.save()!;
+      for (const [i, name] of now.entries()) {
+        const [edited, renamed, ...more] = h.versions(name);
+        assert.deepEqual([edited?.id, more.length], [last, 0], name);
+        assert.equal(await h.show(edited.id, name), `${i} two\n`);
+        assert.equal(await h.show(renamed.id, name), `${i} one\n`);
+        assert.ok(kept(h)(name), `${name} is in a version, so Keep mine goes on`);
+      }
+      for (const [i, name] of was.entries()) {
+        assert.equal(await h.show(last, name), null, name);
+        assert.equal(h.renames().get(name), now[i]);
+      }
+      // the hub as it was before the rename
+      h.restore(first);
+      for (const [i, name] of now.entries()) assert.equal(fs.readFileSync(at(name), "utf8"), `${i} one\n`);
+      assert.equal(h.save(), null, "and nothing is left to save");
+    }),
+);
 
 test("a version from before .paperboat/ holds .malachite/: Restore and its preview leave it, and make no folder", () =>
   on(tmp("pb-"), "lab", async () => {

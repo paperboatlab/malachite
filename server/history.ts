@@ -406,12 +406,14 @@ export class History {
    *  files. `links`: those the history holds one commit of, as Malachite 0.14 and before recorded one for each: they
    *  stay as they are, marked so Git never looks at the folder; one whose folder is gone leaves, as a removed file does.
    *  `others`, asked for with `untracked`: those it has nothing of, as Git finds them, for `add` to leave out; and
-   *  `left`, the files and folders the hub leaves out that Git's own list missed. */
+   *  `left`, the files and folders the hub leaves out that Git's own list missed. Then a file renamed only in case leaves
+   *  by its old name, too, for `add` to take it in by its new one. */
   private folders(env?: NodeJS.ProcessEnv, untracked = false) {
     const listed = this.run(["ls-files", "-z", "-t", "-s", ...(untracked ? ["-o", "--exclude-standard"] : [])], env)
       .toString("utf8")
       .split("\0");
-    const links: string[] = [],
+    const files: string[] = [],
+      links: string[] = [],
       unmarked: string[] = [],
       gone: string[] = [],
       others: string[] = [],
@@ -432,12 +434,33 @@ export class History {
           links.push(rel);
           if (l[0] !== "S") unmarked.push(rel);
         }
-      }
+      } else if (l) files.push(l.slice(l.indexOf("\t") + 1));
     }
-    this.drop(gone, env);
+    this.drop([...gone, ...(untracked ? this.otherCase(files) : [])], env);
     if (unmarked.length)
       this.run(["update-index", "--skip-worktree", "-z", "--stdin"], env, unmarked.map((p) => `${p}\0`).join(""));
     return { links, others, left: [...left] };
+  }
+
+  /** Those of `files` that have another name on disk by now, where the disk takes both for one (`tank.md`, renamed
+   *  `Tank.md`; or the folder it is in). Git finds the file by its old name there, and would keep that. */
+  private otherCase(files: string[]): string[] {
+    if (!this.hub.folds) return [];
+    const folders = new Map<string, Set<string> | undefined>();
+    const has = (rel: string): boolean => {
+      const dir = path.posix.dirname(rel);
+      if (dir !== "." && !has(dir)) return false;
+      if (!folders.has(dir))
+        try {
+          // Git has a name with its accents composed, whatever a Mac's disk says
+          const names = fs.readdirSync(path.join(this.hub.root, dir)).map((n) => n.normalize("NFC"));
+          folders.set(dir, new Set(names));
+        } catch {
+          folders.set(dir, undefined); // it can't be read: its files stay as they are
+        }
+      return folders.get(dir)?.has(path.posix.basename(rel).normalize("NFC")) ?? true;
+    };
+    return files.filter((f) => !has(f) && fs.existsSync(path.join(this.hub.root, f))); // one that is gone is Git's to find
   }
 
   /** `git add -A` over the hub, but for what it leaves out and the folders that are repositories of their own: those
