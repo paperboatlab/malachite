@@ -1,17 +1,33 @@
 // The list of hubs and the list of trusted ones are each read, changed and written under one lock, which `paperboat hub`
-// takes too ($PAPERBOAT_HOME/hubs.lock): two commands at once lose no entry.
+// takes too ($PAPERBOAT_HOME/hubs.lock): two programs at once lose no entry.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { makeHub } from "./browser.ts";
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "pblists-")));
-const bin = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "bin", "malachite");
-const hub = (...a: string[]) => {
-  const child = spawn(bin, ["hub", ...a], { env: { ...process.env, PAPERBOAT_HOME: home, HOME: home } });
+const server = (file: string) => new URL(`../server/${file}`, import.meta.url).href;
+const labs = path.join(home, "labs");
+/** A program of its own that opens a hub, which puts it on the list, and trusts it. */
+const hub = (name: string) => {
+  const root = makeHub(path.join(labs, name), { id: `h_${name}`, name });
+  const child = spawn(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `const { remember } = await import(${JSON.stringify(server("knownHubs.ts"))});
+       const { trust } = await import(${JSON.stringify(server("trust.ts"))});
+       remember(process.argv[1], process.argv[2]);
+       trust(process.argv[1], process.argv[2]);`,
+      `h_${name}`,
+      root,
+    ],
+    { env: { ...process.env, PAPERBOAT_HOME: home, HOME: home } },
+  );
   let err = "",
     ended = false;
   child.stderr.on("data", (d) => (err += d));
@@ -35,21 +51,21 @@ const trusted = () =>
 
 const names = Array.from({ length: 8 }, (_, i) => `lab-${i}`);
 
-test("eight hubs made at once are all listed and trusted", async () => {
-  const made = names.map((n) => hub("new", n));
+test("eight hubs opened and trusted at once are all listed and trusted", async () => {
+  const made = names.map((n) => hub(n));
   for (const m of made) assert.equal(await m.code, 0, m.err());
   assert.deepEqual(listed(), names);
   assert.deepEqual(trusted(), names);
 });
 
-test("a command waits for another writer of the lists, and keeps what that one wrote", async () => {
+test("a program waits for another writer of the lists, and keeps what that one wrote", async () => {
   const lock = path.join(home, "hubs.lock");
   const list = fs.readFileSync(listFile, "utf8"),
     trust = JSON.parse(fs.readFileSync(trustFile, "utf8"));
   // the other writer is in the middle of its change: it holds the lock, and has read both files
   fs.mkdirSync(lock);
   fs.writeFileSync(path.join(lock, "pid"), String(process.pid));
-  const made = hub("new", "waited");
+  const made = hub("waited");
   await new Promise((r) => setTimeout(r, 1500));
   assert.equal(made.ended(), false, "it waits");
   const other = path.join(home, "other");

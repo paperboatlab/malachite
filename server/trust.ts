@@ -83,16 +83,3 @@ export function untrust(root: string, id?: string) {
   const at = canonical(root);
   withHubLists(() => save(trustedHubs().filter((h) => !(h.path === at && (id === undefined || h.id === id)))));
 }
-
-/** A hub Malachite moved: its trust goes with it, from its old folder to its new one. */
-export function moveTrust(id: string, from: string, to: string) {
-  const was = path.resolve(from);
-  withHubLists(() => {
-    const list = trustedHubs();
-    if (!list.some((h) => h.id === id && (h.path === was || h.path === canonical(from)))) return;
-    save([
-      ...list.filter((h) => !(h.id === id && (h.path === was || h.path === canonical(from)))),
-      { id, path: canonical(to), at: Math.floor(Date.now() / 1000) },
-    ]);
-  });
-}
