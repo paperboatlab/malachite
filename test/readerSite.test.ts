@@ -437,6 +437,65 @@ test("a hub exported by the site export: the reader over its pages, its contents
   assert.deepEqual(failures(page), []);
 });
 
+test("a hub that opens on another page than index.md: its address shows that page, index.html the overview", {
+  skip: skipped,
+  timeout: 90_000,
+}, async () => {
+  const { hub, index, sessions } = hubOf("opens", "h_siteopens", {
+    ".paperboat/reader.toml": 'start = "getting started.md"\n',
+    "index.md": "# Rig guide\n\nRead this first.\n\n```toctree\n[[getting started]]\n[[stations/index]]\n```\n",
+    "getting started.md": "# Getting started\n\n## Install\n\nWhat it is: [[index|the overview]].\n",
+    "stations/index.md": "# Stations\n\nBack to [[index|the overview]].\n",
+  });
+  const out = path.join(dir, "opens-export");
+  await exportSite({ hub, index, sessions }, out, fileURLToPath(SITE));
+  const at = `${url}opens-export/`,
+    begin = `${at}getting%20started.html`;
+  const page = await opened(1400, 900);
+  const doc = page.locator(".reader-doc"),
+    toc = page.getByRole("navigation", { name: "Contents" });
+  const shows = async (title: string, address: string) => {
+    await doc.getByRole("heading", { name: title, level: 1 }).waitFor({ timeout: 15_000 });
+    await toc.waitFor();
+    assert.equal(page.url(), address);
+  };
+  // the folder's address, as an app's Documentation opens it, with all of the contents
+  await page.goto(at);
+  await shows("Getting started", begin);
+  assert.match(await toc.innerText(), /^Rig guide\s*Getting started\s*1\s*Stations\s*2$/);
+  await page.goto(`${at}#install`);
+  await shows("Getting started", `${begin}#install`);
+  // the overview, by a link, by the contents, loaded again, and by its address
+  await doc.getByRole("link", { name: "the overview" }).click();
+  await shows("Rig guide", `${at}index.html`);
+  await page.reload();
+  await shows("Rig guide", `${at}index.html`);
+  await page.goto(`${at}stations/index.html`);
+  await toc.getByText("Rig guide").click();
+  await shows("Rig guide", `${at}index.html`);
+
+  // without script: the overview at every address, its contents a click away
+  const off = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
+  await off.goto(`${at}stations/index.html`);
+  await off.getByRole("link", { name: "the overview" }).click();
+  await off.getByRole("heading", { name: "Rig guide", level: 1 }).waitFor();
+  await off.goto(at);
+  await off.getByRole("heading", { name: "Rig guide", level: 1 }).waitFor();
+
+  // <malachite-reader> with no page of its own; a chapter opens on its first
+  fs.writeFileSync(
+    path.join(dir, "opens.html"),
+    `<!doctype html><html><head><meta charset="utf-8"><title>Host</title>
+<script type="module" src="/opens-export/reader.js"></script></head><body style="margin:0">
+<malachite-reader id="whole" src="/opens-export/" style="height:50vh"></malachite-reader>
+<malachite-reader id="part" src="/opens-export/" chapter="stations" style="height:50vh"></malachite-reader></body></html>`,
+  );
+  await page.goto(`${url}opens.html`);
+  await page.locator("#whole").getByRole("heading", { name: "Getting started", level: 1 }).waitFor();
+  await page.locator("#part").getByRole("heading", { name: "Stations", level: 1 }).waitFor();
+  assert.deepEqual(failures(page), []);
+});
+
 test("a hub exported with a Margin: the column's width and gutter, under reader.js, without script and in the element", {
   skip: skipped,
   timeout: 90_000,

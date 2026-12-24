@@ -143,7 +143,10 @@ export function ReaderSettings({ readOnly, onFail }: { readOnly?: boolean; onFai
           {conf.links.length ? `${conf.links.length} ${conf.links.length === 1 ? "link" : "links"}` : "None"}
         </span>
       </SettingRow>
-      <SettingRow label="Start" hint={hint("The note the contents start from: its toctree is the root", "start")}>
+      <SettingRow
+        label="Start"
+        hint={hint("The page the reader opens on; the contents start there when it has a toctree", "start")}
+      >
         <Select
           label="Start"
           size="sm"

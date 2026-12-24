@@ -85,6 +85,11 @@ const splitHeading = (p: string): [string, string] => {
 const redirectHtml = (title: string, href: string) =>
   `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="robots" content="noindex">\n<meta http-equiv="refresh" content="0; url=${esc(href)}">\n<title>${esc(title)}</title>\n</head>\n<body><p><a href="${esc(href)}">${esc(title)}</a></p></body>\n</html>\n`;
 
+/** index.md's page, when the hub opens on another (reader.toml's `start`, at `href`): the folder's address, which an
+ *  app's Documentation opens, goes on to that one, and index.html, which every link to this page names, stays. */
+const opensOn = (href: string) =>
+  `<script>if(location.pathname.endsWith("/"))location.replace(${JSON.stringify(href)}+location.search+location.hash)</script>\n`;
+
 /** Why `folder` can't take an export of `hub`, or null: in the hub, or holding files no export made. */
 export function refusal(hub: Hub, folder: string): ReturnType<typeof say> | null {
   const rel = path.relative(hub.root, folder);
@@ -189,6 +194,8 @@ function pageHtml(o: {
   margin: ReaderConf["margin"];
   accent: ReaderConf["accent"];
   links: ReaderConf["links"];
+  /** The page the folder's address goes on to (`opensOn`), on index.html. */
+  opens?: string;
 }): string {
   const root = "../".repeat(o.rel.split("/").length - 1),
     id = pageId(o.rel);
@@ -198,7 +205,7 @@ function pageHtml(o: {
 ${htmlTag(o.accent)}
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+${o.opens ? opensOn(o.opens) : ""}<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="malachite-reader" content="${root}">
 <meta name="referrer" content="same-origin">
 <title>${esc(o.title)} · ${esc(o.name)}</title>
@@ -337,6 +344,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
   }
   const name = conf.own ? conf.title : hub.name;
 
+  const first = c.opens ?? pages[0]; // the page the folder's address shows
   for (const rel of pages) {
     const out = htmlOf(rel);
     const page = await readerPage(o, rel, {
@@ -385,12 +393,12 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
         margin: conf.margin,
         accent: conf.accent,
         links: conf.links,
+        opens: out === "index.html" && first !== rel ? relUrl(out, htmlOf(first)) : undefined,
       }),
     );
   }
-  // the start note is the folder's index.html; with another start (or none), index.html goes to it
+  // the start note is the folder's index.html; with no index.md, index.html goes to it
   if (!written.has("index.html")) {
-    const first = pages[0];
     write(
       "index.html",
       first

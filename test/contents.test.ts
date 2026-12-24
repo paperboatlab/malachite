@@ -220,6 +220,41 @@ test("a start that isn't a note: no contents, every note an Other page; another 
   assert.deepEqual(fromA.problems, [], "a.md isn't an index note: nothing of its folder is flagged");
 });
 
+test("a start with no toctree that index.md lists: the page the reader opens on, and index.md's contents", () => {
+  const notes = ["index.md", "begin.md", "more/index.md", "more/deep.md", "alone.md"].map((path) => ({
+    path,
+    title: path,
+  }));
+  const texts: Record<string, string> = {
+    "index.md": "```toctree\n[[begin]]\n[[more/index]]\n```\n",
+    "more/index.md": "```toctree\n[[more/deep]]\n```\n",
+  };
+  const from = (start: string, o: { hidden?: string[]; texts?: Record<string, string> } = {}) =>
+    contents({
+      notes,
+      body: (p) => ({ ...texts, ...o.texts })[p] ?? "",
+      resolve: (l) => `${l}.md`,
+      start,
+      hidden: (p) => !!o.hidden?.includes(p),
+    });
+  const all = ["index.md", "begin.md", "more/index.md", "more/deep.md"];
+  for (const start of ["begin.md", "more/deep.md"]) {
+    const c = from(start);
+    assert.deepEqual([c.start?.path, c.opens, c.order], ["index.md", start, all], start);
+    assert.deepEqual(c.other, [{ path: "alone.md", title: "alone.md" }]);
+  }
+  assert.equal(from("index.md").opens, undefined);
+  assert.deepEqual(from("begin.md", { hidden: ["begin.md"] }).order, all, "the start note is never hidden");
+  // the contents start at `start`: it has a toctree of its own, index.md's don't list it, or the hub hides index.md
+  const own = from("begin.md", { texts: { "begin.md": "```toctree\n[[more/deep]]\n```\n" } });
+  for (const [c, order] of [
+    [own, ["begin.md", "more/deep.md"]],
+    [from("alone.md"), ["alone.md"]],
+    [from("begin.md", { hidden: ["index.md"] }), ["begin.md"]],
+  ] as const)
+    assert.deepEqual([c.start?.path, c.opens, c.order], [order[0], undefined, order]);
+});
+
 test("a toctree's lines are links: the index's links and backlinks, Create all missing", () => {
   assert.deepEqual(parse(GUIDE["stations/index.md"]).links, [
     "what-a-station-is",
