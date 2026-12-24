@@ -16,8 +16,8 @@ drain-study/
     views/tests.toml
     out/n_my221jf681decb38/caf7cdb2d91bad24.json
     trash/2026-12-23T22-00-27-758Z-f569b1/old-test.md
-    log/thinkpad/2026-12.jsonl
-    history/thinkpad.bundle
+    log/lab-pc/2026-12.jsonl
+    history/lab-pc.bundle
 ```
 
 | Name | What it holds |
@@ -133,7 +133,7 @@ A file for each month, and in it a JSON object on each line:
 Each computer writes its versions into one file in `history/`, which is a bundle, a whole Git repository in one file. Malachite shows them under **Versions**, and Git reads them without Malachite:
 
 ```text
-$ git clone -b main .paperboat/history/thinkpad.bundle ~/drain-study-versions
+$ git clone -b main .paperboat/history/lab-pc.bundle ~/drain-study-versions
 $ cd ~/drain-study-versions
 $ git log --oneline -- drain-test.md
 ea71fec Edited drain-test.md
@@ -191,5 +191,5 @@ What belongs to you and not to a hub is in one folder for all apps: `~/.local/sh
 ## See also
 
 - **Concepts:** [[concepts/hubs-and-files|Hubs and files]], [[concepts/history-and-sealing|History and sealing]]
-- **Topics:** [[guides/organise/manage-files|Manage files]], [[guides/share/sync-with-a-cloud-folder|Keep a hub in a cloud folder]]
+- **Topics:** [[guides/organise/manage-files|Manage files]], [[guides/share/sync-with-a-cloud-folder|Sync with a cloud folder]]
 - **Reference:** [[reference/note-syntax|Note syntax]], [[reference/views|Views]], [[reference/hub-settings|Hub settings]]

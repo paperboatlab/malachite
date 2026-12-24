@@ -118,5 +118,5 @@ rsync -a --delete ~/rig-guide-site/ web.example.org:/srv/rig-guide/
 
 ## See also
 
-- **Topics:** [[guides/organise/manage-hubs|Make, open and move hubs]], [[guides/organise/restore-a-version|Restore a version]], [[guides/share/export-a-site|Export a hub as a website]], [[guides/share/share-a-hub|Share a hub]]
+- **Topics:** [[guides/organise/manage-hubs|Make and open hubs]], [[guides/organise/restore-a-version|Restore a version]], [[guides/share/export-a-site|Export a hub as a website]], [[guides/share/share-a-hub|Share a hub]]
 - **Reference:** [[reference/hub-settings|Hub settings]], [[reference/site-export|Site export]], [Commands](pb:paperboat/reference/commands) in the Paperboat guide

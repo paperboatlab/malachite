@@ -33,7 +33,8 @@ You can also show the book below your own header. In this example the exported f
   </head>
   <body>
     <header>Furuta Lab</header>
-    <malachite-reader src="/guide/" page="rig/wiring" style="height: calc(100vh - 60px)"></malachite-reader>
+    <malachite-reader src="/guide/" page="rig/wiring"
+      style="height: calc(100vh - 60px)"></malachite-reader>
   </body>
 </html>
 ```
@@ -71,7 +72,7 @@ If your hub is in a Git repository, let the server do the export. [[technical/do
 | Problem | Cause and fix |
 | --- | --- |
 | The element stays empty | Look into the console of the browser. If the book is on another server than your page, that server must allow it with the header `Access-Control-Allow-Origin`. A frame works without. |
-| The pages show, but without the search | They were opened as files. Put the folder on a web server, or [[guides/share/export-a-site#show-it-on-your-computer|start a small one]]. |
+| The pages show, but without the search | They were opened as files. Put the folder on a web server, or [[guides/share/export-a-site#show-it-on-your-computer\|start a small one]]. |
 
 ## See also
 

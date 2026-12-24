@@ -144,5 +144,5 @@ Copy the folder to a web server, and the book is online. After a change, export 
 
 ## See also
 
-- **Topics:** [[guides/organise/set-contents-order|Set the contents order]], [[guides/share/read-a-hub|Read a hub]], [[guides/share/export-a-site|Export a hub as a site]]
+- **Topics:** [[guides/organise/set-contents-order|Set the contents order]], [[guides/share/read-a-hub|Read a hub as a book]], [[guides/share/export-a-site|Export a hub as a website]]
 - **Reference:** [[reference/reader-settings|Reader settings]], [[reference/site-export|Site export]]

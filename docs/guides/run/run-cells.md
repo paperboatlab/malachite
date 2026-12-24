@@ -121,7 +121,7 @@ A cell can write anywhere in the hub except in `.paperboat/`, where Malachite ke
 | A variable has an old value | A cell you changed hasn't run again. Restart the session and run the whole note. |
 | **Run** is grey | The note is [[guides/organise/seal-a-note\|sealed]]. Its output stays as it is. |
 | *Temporary failure in name resolution* | The code asks for something from the internet, and cells have no network. Download the file yourself and put it in the hub. |
-| No cell runs at all | Paperboat finds neither Podman or Docker nor a Julia or Python of your own. Its [requirements](pb:paperboat/reference/requirements) say what to install. |
+| No cell runs at all | Paperboat finds no Podman, no Docker, and no Julia or Python of your own. Its [requirements](pb:paperboat/reference/requirements) say what to install. |
 
 ## See also
 

@@ -301,7 +301,7 @@ Below the text stands what you typed and Malachite couldn't save, each file with
 
 ### New hub
 
-Asks for a name. The hub is a folder of that name in your folder for hubs, usually `Documents/paperboat`, and opens at once. See [[guides/organise/manage-hubs|Make, open and move hubs]].
+Asks for a name. The hub is a folder of that name in your folder for hubs, usually `Documents/paperboat`, and opens at once. See [[guides/organise/manage-hubs|Make and open hubs]].
 
 ### Not a hub
 

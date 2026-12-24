@@ -37,7 +37,7 @@ Click the link `tank-characterisation-v2`. This note is the plan: three tests at
 
 1. Click behind the last word of the first paragraph.
 2. Type a space, `The second one: `, and two square brackets, `[[`. A list of your notes opens.
-3. Type `step-response-10cm`, and choose **Create "step-response-10cm"** at the end of the list.
+3. Type `step-response-10cm`, and choose **Create “step-response-10cm”** at the end of the list.
 
 Malachite makes the note in the folder of the plan and says *Created step-response-10cm.md*.
 
@@ -104,7 +104,7 @@ Click the card *Step response at 10 cm* to go back to the note. In the lab you n
 The level went up to 11.1 cm on the sensor and settled after 39 s. That fits the plan.
 ```
 
-The Links panel at the right has kept the trail meanwhile. **Backlinks** names the plan that led to this test, and **History** lists each run and each change with its time. In a year you can still follow how the result came about.
+The panel **Links** at the right has kept the trail meanwhile. **Backlinks** names the plan that led to this test, and **History** lists each run and each change with its time. In a year you can still follow how the result came about.
 
 ## Where to go from here
 

@@ -53,7 +53,7 @@ Templates belong to you, not to a hub, so the list is the same wherever you work
 
 ## Start from a link
 
-You can also write the link first and make the note from it. Type `[[Valve check` in another note and press {kbd}`Enter` on **Create “Valve check”**. [[guides/write/link-notes#create-a-note-from-a-link|Link notes]] has the details.
+You can also write the link first and make the note from it. Type `[[Valve check` in another note and press {kbd}`Enter` on **Create “Valve check”**. The file then has the name as you typed it, `Valve check.md`. [[guides/write/link-notes#create-a-note-from-a-link|Link notes]] has the details.
 
 ## Troubleshooting
 

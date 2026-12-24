@@ -154,7 +154,7 @@ A `-` after the bracket folds the callout until somebody clicks its title. A `+`
 | `danger` | `error` | red |
 | `bug` | | red |
 
-Any other word gives a `note`. Write callouts in the source: the `/` menu has none.
+Any other word gives a `note`. The `/` menu has no callouts, so write them in the source, with {menu}`View > Edit source`.
 
 ## Tables
 

@@ -32,7 +32,7 @@ What goes wrong most often in Malachite, and what to do. When Malachite shows a 
 | Problem | Cause and fix |
 | --- | --- |
 | The first run takes minutes | Julia or Python is being downloaded, or the packages in the hub's `Manifest.toml` are. This happens once, and a message says what is going on. |
-| No cell runs at all | Paperboat finds neither Podman or Docker nor a Julia or Python of your own. Its [requirements](pb:paperboat/reference/requirements) say what to install. |
+| No cell runs at all | Paperboat finds no Podman, no Docker, and no Julia or Python of your own. Its [requirements](pb:paperboat/reference/requirements) say what to install. |
 | *Read-only file system* | The code wrote outside the hub, into `.paperboat/`, or into an example. Write beside the note, or into a folder `out`. |
 | *No module named …* or *Package … not found* | The package isn't installed. [[guides/run/add-packages\|Add it]]; the session needs no restart for that. |
 | A package is still the old one after an update | The session loaded it before. Choose {menu}`Note > Restart the Python session`, or the same for Julia. |
