@@ -9,7 +9,6 @@ import {
   describe,
   Icon,
   Key,
-  Menu,
   Notch,
   type MenuEntry,
   type useToasts,
@@ -51,6 +50,7 @@ import { HELP, toast } from "./help.ts";
 import type { PlainText } from "./hubLoad.ts";
 import { type CodeLook, NoteCell, PropsEditor } from "./Note.tsx";
 import { NOTE_SIZES } from "./noteSize.ts";
+import { PointerMenu } from "./PointerMenu.tsx";
 import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
 import { valuesIn } from "./viewFiles.ts";
@@ -69,6 +69,8 @@ export type NoteBayProps = {
   dirty: boolean;
   others: ReadonlySet<string>;
   docStates: DocStates;
+  /** The key of a file's editor: the same while it is renamed or moved (steadyKeys.ts). */
+  editorKey: (path: string) => number;
   draft: RefObject<Draft | null>;
   dropBlocks: (files: File[]) => Promise<Dropped[]>;
   embedCreatable: (name: string) => boolean;
@@ -87,6 +89,8 @@ export type NoteBayProps = {
   links: Links | null;
   toc: TocLook;
   session?: LiveSession;
+  /** The note's editor began with a session (useLive.ts): it stays as it is when live editing ends. */
+  began: boolean;
   editing: string;
   liveProps: Props;
   liveView: RefObject<EditorView | null>;
@@ -167,6 +171,7 @@ export function NoteBay(o: NoteBayProps) {
     dirty,
     others,
     docStates,
+    editorKey,
     draft,
     dropBlocks,
     embedCreatable,
@@ -185,6 +190,7 @@ export function NoteBay(o: NoteBayProps) {
     links,
     toc,
     session,
+    began,
     editing,
     liveProps,
     liveView,
@@ -394,11 +400,7 @@ export function NoteBay(o: NoteBayProps) {
                 setCtx({ x: e.clientX, y: e.clientY, at: null });
               }}
             >
-              {ctx && (
-                <div className="ctxmenu" style={{ left: ctx.x, top: ctx.y }}>
-                  <Menu label="Note" items={noteMenu(null)} onClose={() => setCtx(null)} />
-                </div>
-              )}
+              {ctx && <PointerMenu at={ctx} label="Note" entries={noteMenu(null)} onClose={() => setCtx(null)} />}
               <div className="livecol">
                 <PropsEditor
                   props={liveProps}
@@ -422,7 +424,7 @@ export function NoteBay(o: NoteBayProps) {
                   }
                 />
                 <BlockEditor
-                  key={`${note.path}:${note.sealed}:${restored}:${!!session}`}
+                  key={`${editorKey(note.path)}:${note.sealed}:${restored}:${began}`}
                   session={session}
                   path={note.path}
                   states={docStates}
@@ -489,7 +491,7 @@ export function NoteBay(o: NoteBayProps) {
             (() => {
               const editor = (
                 <Editor
-                  key={`${note.path}:${note.sealed}:${mode}:${restored}`}
+                  key={`${editorKey(note.path)}:${note.sealed}:${mode}:${restored}`}
                   path={`${note.path}#source`}
                   states={docStates}
                   value={session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text)}
@@ -529,11 +531,7 @@ export function NoteBay(o: NoteBayProps) {
                 >
                   {editor}
                   {sourceModal && <CursorIndicator {...cursorIndicatorPropsOf(sourceCursorSnapshot)} />}
-                  {ctx && (
-                    <div className="ctxmenu" style={{ left: ctx.x, top: ctx.y }}>
-                      <Menu label="Note" items={noteMenu(ctx.at)} onClose={() => setCtx(null)} />
-                    </div>
-                  )}
+                  {ctx && <PointerMenu at={ctx} label="Note" entries={noteMenu(ctx.at)} onClose={() => setCtx(null)} />}
                 </div>
               );
             })()}
@@ -568,6 +566,7 @@ export function NoteBay(o: NoteBayProps) {
           {current && t !== "md" && t !== "svg" && (
             <FileView
               states={docStates}
+              editorKey={editorKey(current)}
               onLines={setLines}
               onView={(v) => {
                 plainView.current = v;
@@ -610,7 +609,7 @@ export function NoteBay(o: NoteBayProps) {
                 data-notch-fit
                 title={note ? `Markdown · ${info} · ${counts}` : `${typeLabel} · ${lines} lines of code`}
               >
-                <Icon name={icon} label={typeLabel} size={16} /> {info}
+                <Icon name={icon} label={typeLabel} /> {info}
                 {note && <span className="note-links"> · {counts}</span>}
               </span>
               {note && mode === "source" && (

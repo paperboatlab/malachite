@@ -13,8 +13,8 @@ export type BlockKind = {
   icon?: IconName;
   /** The Markdown shortcut that makes the same (shown in the key column). */
   shortcut?: string;
-  /** More words it is found by (latex, math). */
-  keys?: string;
+  /** Other words it is found by ("latex" for Equation): up to 8, each up to 24 letters. */
+  alias?: readonly string[];
   /** Whether a block in the note is of this kind (its handle shows this kind's glyph; a Basic one is a Turn into). */
   is?: (node: import("prosemirror-model").Node) => boolean;
   /** Makes the block where the caret is (the '/' already removed). */

@@ -1439,6 +1439,61 @@ test("a file that changes on disk while no version can be made: nothing is lost,
   }
 });
 
+test("a note renamed or moved while two people are in it: their session goes on under the new name", {
+  skip,
+}, async () => {
+  const t = await shared({ writeMs: 60_000 });
+  try {
+    const ada = await t.window("Ada", "ada-window-1"),
+      bo = await t.window("Bo", "bo-window-1");
+    const { session } = (await ada.join("a.md")).json;
+    await bo.join("a.md");
+    const first = type(NOTE, "one", " by Ada");
+    await ada.steps("a.md", 1, 0, [first]);
+    assert.equal((await t.own("POST", "/api/move", { from: "a.md", to: "notes/c.md" })).status, 200);
+    await until(() => ada.of("moved").some((e) => e.from === "a.md" && e.to === "notes/c.md"));
+    // what was typed is written first, and is in the file under its new name
+    assert.equal(t.text("notes/c.md"), withSteps(NOTE, [first]));
+    // asked by the old name, the server says the new one; the old file isn't made again
+    const second = type(withSteps(NOTE, [first]), "two", " by Bo"),
+      old = await bo.steps("a.md", 1, 1, [second]);
+    assert.deepEqual([old.status, old.json.moved], [409, "notes/c.md"]);
+    assert.equal((await bo.join("a.md")).json.moved, "notes/c.md");
+    assert.equal((await bo.steps("notes/c.md", 1, 1, [second])).status, 200);
+    await until(() => ada.of("live-steps").some((e) => e.path === "notes/c.md" && e.by === "bo-window-1"));
+    // the socket's answer says it too
+    const ws = new WebSocket(t.there.replace("http:", "ws:") + "/api/live/socket?window=" + ada.id, {
+      headers: { cookie: ada.cookie!, origin: t.there },
+    });
+    await once(ws, "open");
+    const answer = once(ws, "message"),
+      body = { window: ada.id, path: "a.md", session, epoch: 1, version: 2, steps: [] };
+    ws.send(JSON.stringify({ type: "request", id: "1", route: "steps", body }));
+    const said = JSON.parse(String((await answer)[0]));
+    assert.deepEqual([said.status, said.body.moved], [409, "notes/c.md"]);
+    ws.close();
+    // and so with its folder: the one session still, its steps and all
+    assert.equal((await t.own("POST", "/api/move", { from: "notes", to: "lab" })).status, 200);
+    const now = (await ada.join("lab/c.md")).json;
+    assert.deepEqual([now.session, now.version], [session, 2]);
+    assert.equal((await ada.post("save", { path: "lab/c.md", session, epoch: 1, version: 2 })).json.saved, true);
+    assert.equal(t.text("lab/c.md"), withSteps(NOTE, [first, second]));
+    assert.ok(!fs.existsSync(path.join(t.root, "a.md")) && !fs.existsSync(path.join(t.root, "notes")));
+    assert.equal(ada.of("live-gone").length + bo.of("live-gone").length, 0);
+    // to a hidden name: it isn't theirs to read, nor to hear of
+    assert.equal((await t.own("POST", "/api/move", { from: "lab/c.md", to: ".c.md" })).status, 200);
+    await until(() => ada.of("live-gone").length > 0 && bo.of("live-gone").length > 0);
+    const gone = await bo.join("lab/c.md");
+    assert.notEqual(gone.status, 200);
+    assert.ok(!JSON.stringify([gone.json, ada.of("moved"), ada.of("live-gone")]).includes(".c.md"));
+    await bo.join("b.md");
+    await until(() => ada.who().some((p) => p.name === "Bo" && p.note === "b.md"));
+    assert.ok(!JSON.stringify(ada.of("who")).includes(".c.md"), "nor who is in it");
+  } finally {
+    await t.close();
+  }
+});
+
 test("a route that writes a note others have open: what was typed is written first, then the route's change comes into the note", {
   skip,
 }, async () => {
@@ -1809,9 +1864,9 @@ test("a sealed note is only looked at; one that is sealed or moved while open le
     assert.equal((await t.own("POST", "/api/seal", { path: "a.md" })).status, 200);
     await until(() => ada.of("live-gone").length === 1 && bo.of("live-gone").length === 1);
     assert.match(t.text(), /^---\n[\s\S]*sealed:[\s\S]*one by Ada/);
-    // one that is moved
+    // one another program moves (one the hub moves goes on under its new name)
     await bo.join("b.md");
-    assert.equal((await t.own("POST", "/api/move", { from: "b.md", to: "c.md" })).status, 200);
+    fs.renameSync(path.join(t.root, "b.md"), path.join(t.root, "c.md"));
     await until(() => bo.of("live-gone").length === 2);
     assert.deepEqual(bo.of("live-gone")[1], { type: "live-gone", path: "b.md" });
   } finally {

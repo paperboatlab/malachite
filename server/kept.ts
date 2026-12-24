@@ -1,9 +1,10 @@
 // What is written over is in a version first, or nothing is written: what Keep mine, Restore and a save in a shared hub
-// (edits.ts) promise, checked. A version may not be there for want of room on the settings' disk, without Git, or for a
-// file the versions leave out.
+// (edits.ts) promise, checked. A version may not be there for want of room on the settings' disk, without Git, while
+// another program works on the hub's history, or for a file the versions leave out.
 import fs from "node:fs";
 import path from "node:path";
 import { diskFull } from "./disk.ts";
+import { isBusy } from "./fileLock.ts";
 import type { History } from "./history.ts";
 import { type Hub, HubError } from "./hub.ts";
 import { whoActs } from "./who.ts";
@@ -18,7 +19,9 @@ export function notKept(rel: string, history: History, e?: unknown): HubError {
       ? "this hub keeps no versions"
       : e === undefined
         ? "its versions leave this file out"
-        : "Malachite couldn't make one";
+        : isBusy(e)
+          ? e.use
+          : "Malachite couldn't make one";
   return new HubError(say("malachite.msg.not-written-over", { path: rel || "the hub", why }), full ? 507 : 409);
 }
 

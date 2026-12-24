@@ -3,13 +3,29 @@ import type { useToasts } from "@paperboatlab/ui";
 import { useNeeds } from "@paperboatlab/ui/packages";
 import { useRef } from "react";
 import { api, type HubPackages } from "./api.ts";
-import { news } from "./help.ts";
-import { failedToast, installedToast } from "./hubAsk.ts";
+import { failed, news, toast } from "./help.ts";
+import { installedToast } from "./hubAsk.ts";
 import type { HubNeedRow } from "./hubNotice.ts";
 import { useDialogs } from "./state/context.tsx";
 
 /** The NeedsNotice's one key: the open hub (its name the key's context). */
 export const NEEDS = "hub";
+/** One of the hub's packages that didn't install: why, as the kit takes it from what the CLI said, and Details for all
+ *  of it. */
+export const refusedToast = (hub: string, x: { name: string; version: string; why: string }) =>
+  failed("malachite.msg.hub-package-failed", x.why, { name: x.name, version: x.version, hub });
+
+/** The hub's [packages] that `paperboat package check` can't read (a range it doesn't take): said, in its
+ *  words, rather than nothing at all, since none of the hub's needs can be checked then. A CLI with no package
+ *  command (older than hub packages) says "no command 'package'": that is the CLI's age, not the list (#386). */
+export const unreadToast = (hub: string, e: unknown) => {
+  const why = String((e as Error)?.message ?? e);
+  const old = /no command '[^']*'/.exec(why);
+  return old
+    ? toast("malachite.msg.hub-packages-old-cli", { hub, error: old[0] })
+    : failed("malachite.msg.hub-packages-unreadable", why, { hub });
+};
+
 export type HubNeedsOf = {
   fail: (e: unknown, title?: string) => number;
   show: ReturnType<typeof useToasts>["show"];
@@ -48,7 +64,7 @@ export function useHubNeeds(o: HubNeedsOf) {
       .hubPackagesAnswer({ install, trust, asked: o.ask.map((a) => ({ name: a.name, version: a.version })) })
       .then((r) => {
         r.installed.forEach((x) => show(news(installedToast(o.hub, x))));
-        r.failed.forEach((x) => show(news(failedToast(o.hub, x))));
+        r.failed.forEach((x) => show(refusedToast(o.hub, x)));
         setRows(r.notice);
       }, fail);
   };

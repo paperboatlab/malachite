@@ -11,9 +11,10 @@ import { hiddenName, starter } from "../shared/starters.ts";
 import { packagesIn, withPackage, withoutPackage } from "./hubToml.ts";
 import { withLock } from "./fileLock.ts";
 import { viewsPlace, type ViewsPlace } from "./gitIgnore.ts";
+import { HubUnreadable, hubToml } from "@paperboatlab/ui/app-server";
 import { FolderTrash, TrashError, stampOf, type Stamp } from "@paperboatlab/ui/trash-server";
 import { checkWithin, checkWritable, removeWithin, writeNew, writeWhole } from "@paperboatlab/ui/write-server";
-import { checkWho, mayWrite, whoActs } from "./who.ts";
+import { checkWho, mayRead, mayWrite, whoActs } from "./who.ts";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
 import { byName } from "../shared/reader/paths.ts";
 import { withoutBom } from "../shared/text.ts";
@@ -73,6 +74,14 @@ export class MovedOn extends HubError {
     this.text = text;
   }
 }
+/** A file asked for by a name it no longer has: a rename or a move took it, and it is `to` now. */
+export class Moved extends HubError {
+  readonly to: string;
+  constructor(rel: string, to: string) {
+    super(say("malachite.msg.file-gone", { error: `${rel} is ${to} now` }), 409);
+    this.to = to;
+  }
+}
 const textHash = (text: string) => createHash("sha256").update(withoutBom(text)).digest("hex");
 
 export const SCHEMA = 3; // 1: hub.toml at the root; 2: .paperboat/hub.toml, with an id; 3: the log in .paperboat/log/
@@ -99,11 +108,18 @@ export type HubConfig = {
 };
 export type HubKey = "name" | "author" | "keep" | "ignore";
 
-/** A hub's `ignore` as a test of one hub-relative path, with Git's meaning (the history's exclude is the same
- *  patterns): `dir/` only a folder, a pattern with a `/` anchored at the root, else any name at any depth; `*` and
- *  `?` within a name, `**` across; `!` takes a path back in, but not one under an ignored folder. */
-export function ignoreTest(patterns: string): (rel: string, dir?: boolean) => boolean {
-  const rules = patterns
+/** A name as a disk that takes `A` and `a` for one compares it. */
+const smallName = (s: string) => s.normalize("NFC").toLowerCase();
+
+/** A name as Git has it: an accent that a Mac writes as a character of its own is one with its letter there. */
+const composed = (s: string) => (process.platform === "darwin" ? s.normalize("NFC") : s);
+
+/** A hub's `ignore` as a test of one hub-relative path, with Git's meaning (the history leaves out the same files:
+ *  `gitIgnore`): `dir/` only a folder, a pattern with a `/` anchored at the root, else any name at any depth; `*` and
+ *  `?` within a name, `**` across; `!` takes a path back in, but not one under an ignored folder. `folds`: `A` and `a`
+ *  are one letter, as on a Mac's disk. */
+export function ignoreTest(patterns: string, folds = false): (rel: string, dir?: boolean) => boolean {
+  const rules = composed(patterns)
     .split(/\s+/)
     .filter((p) => p && !p.startsWith("#"))
     .map((p) => {
@@ -129,7 +145,8 @@ export function ignoreTest(patterns: string): (rel: string, dir?: boolean) => bo
                     : t.replace(/[.+^${}()|[\]\\]/g, "\\$&"),
         )
         .join("");
-      return { not, dir, re: new RegExp(anchored ? `^${re}$` : `^(?:.*/)?${re}$`) };
+      // by character (`u`): `?` is one, whatever it takes to write it
+      return { not, dir, re: new RegExp(anchored ? `^${re}$` : `^(?:.*/)?${re}$`, folds ? "iu" : "u") };
     });
   const one = (rel: string, dir: boolean) => {
     let out = false;
@@ -138,10 +155,27 @@ export function ignoreTest(patterns: string): (rel: string, dir?: boolean) => bo
   };
   return (rel, dir = false) => {
     if (!rules.length) return false;
+    rel = composed(rel);
     const parts = rel.split("/");
     for (let i = 1; i < parts.length; i++) if (one(parts.slice(0, i).join("/"), true)) return true;
     return one(rel, dir);
   };
+}
+
+/** What of a hub's `ignore` Git is given for the history (`info/exclude`). Git leaves nothing out by it that `ignoreTest`
+ *  doesn't, or a file would have no versions and nothing would say so; what it misses, the history names to it
+ *  (`Hub.leftOut`). Git's `?` is a byte: here a character of one byte. `[` and `\` are letters in `ignore`. What a `!` with
+ *  a `?` or `**` takes back can't be said by bytes, so nothing before it is given; nor, where the disk `folds`, what one
+ *  with an accent does: Git has `A` and `a` as one there, but not `É` and `é`. */
+export function gitIgnore(patterns: string, folds = false): string[] {
+  const unsaid = folds ? /^!.*(\?|\*\*|[^ -~])/ : /^!.*(\?|\*\*)/;
+  let out: string[] = [];
+  for (const p of composed(patterns).split(/\s+/)) {
+    if (!p || p.startsWith("#")) continue;
+    if (unsaid.test(p)) out = [];
+    else out.push(p.replace(/[[\\]/g, "\\$&").replaceAll("?", "[ -~]").replace(/\/+$/, "/"));
+  }
+  return out;
 }
 
 /** What Important files (the default) leaves out and All files shows, with `ignore`'s meaning: the
@@ -171,20 +205,41 @@ export const newId = (prefix = "n") => `${prefix}_${Date.now().toString(36)}${ra
 
 /** The settings file of a hub folder: where schema 2 keeps it, else where schema 1 did. */
 export const configFile = (root: string) => path.join(root, ".paperboat", "hub.toml");
-/** A hub.toml's text. One that is there and can't be read (a folder, no permission) is refused by its name, not thrown
- *  as the system's error; the code is kept for who words it without the path (knownHubs.ts). */
-function readConf(file: string): string {
+/** A hub whose hub.toml is there and can't be read, or is empty (paperboat#751): never "no hub". `dir`: its folder; `why`:
+ *  the words after the file's name, which name no path (knownHubs.ts); `code`: the system's, none for an empty file. */
+export class UnreadHub extends HubError {
+  readonly dir: string;
+  readonly why: string;
+  readonly code?: string;
+  constructor(dir: string, file: string, said: string, code?: string) {
+    const why =
+      code === "EISDIR"
+        ? "is a folder"
+        : `can't be read: ${code === "EACCES" || code === "EPERM" ? "no permission" : said}`;
+    super(say("malachite.msg.server-failed", { error: `${file} ${why}` }), 500);
+    this.dir = dir;
+    this.why = why;
+    this.code = code;
+  }
+}
+/** The text of a hub's own hub.toml, as every app reads it (the kit's hubToml): undefined when it isn't there, refused
+ *  (UnreadHub) when it can't be read or is empty. */
+function ownToml(root: string): string | undefined {
+  try {
+    return hubToml(root);
+  } catch (e) {
+    throw e instanceof HubUnreadable ? new UnreadHub(root, configFile(root), e.why, e.code) : e;
+  }
+}
+/** The text of the hub.toml that schema 1 had at the root, where the hub has no other; undefined when it isn't there. */
+function oldToml(root: string): string | undefined {
+  const file = oldConfigFile(root);
+  if (!fs.existsSync(file)) return undefined;
   try {
     return fs.readFileSync(file, "utf8");
   } catch (e) {
     const { code, message } = e as NodeJS.ErrnoException;
-    const why =
-      code === "EISDIR"
-        ? `${file} is a folder`
-        : code === "EACCES" || code === "EPERM"
-          ? `${file} can't be read: no permission`
-          : `${file} can't be read: ${message}`;
-    throw Object.assign(new HubError(say("malachite.msg.server-failed", { error: why }), 500), { code });
+    throw new UnreadHub(root, file, message, code);
   }
 }
 const oldConfigFile = (root: string) => path.join(root, "hub.toml");
@@ -288,15 +343,13 @@ export function exampleAbove(p: string): (Example & { root: string }) | null {
   return null;
 }
 
-/** A folder's hub settings without opening it (no file is written), or null when it isn't a hub. */
+/** A folder's hub settings without opening it (no file is written), or null when it isn't a hub. One whose hub.toml can't
+ *  be read is refused (UnreadHub). */
 export function peek(root: string): (Partial<HubConfig> & { schema: number }) | null {
-  for (const f of [configFile(root), oldConfigFile(root)]) {
-    if (fs.existsSync(f)) {
-      const c = readToml(readConf(f));
-      return { ...c, schema: Number(c.schema ?? 1) } as Partial<HubConfig> & { schema: number };
-    }
-  }
-  return null;
+  const text = ownToml(root) ?? oldToml(root);
+  if (text === undefined) return null;
+  const c = readToml(text);
+  return { ...c, schema: Number(c.schema ?? 1) } as Partial<HubConfig> & { schema: number };
 }
 
 /** The files of `.paperboat/` that belong to the hub, not to a machine: they travel with it, are versioned, and
@@ -454,16 +507,17 @@ export class Hub {
     if (fs.lstatSync(this.state, { throwIfNoEntry: false })?.isSymbolicLink())
       throw new HubError(say("malachite.msg.hub-folder-link", { path: this.state }));
     const file = configFile(this.root),
-      old = oldConfigFile(this.root);
-    const fresh = !fs.existsSync(file) && !fs.existsSync(old);
+      own = ownToml(this.root), // refused here when it can't be read: a new id would be written over the hub's
+      old = own === undefined ? oldToml(this.root) : undefined;
+    const fresh = own === undefined && old === undefined;
     let upgraded = false;
-    if (!fs.existsSync(file) && fs.existsSync(old)) {
+    if (old !== undefined) {
       // schema 1 → 2: the settings move out of sight
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.renameSync(old, file);
+      fs.renameSync(oldConfigFile(this.root), file);
       upgraded = true;
     }
-    const c = fs.existsSync(file) ? readToml(readConf(file)) : {};
+    const c = readToml(own ?? old ?? "");
     if (!fresh && Number(c.schema ?? 1) < 3 && this.moveOldLog()) upgraded = true;
     if (c.schema && Number(c.schema) > SCHEMA)
       throw new HubError(say("malachite.msg.hub-schema-newer", { schema: String(c.schema), reads: SCHEMA }));
@@ -788,13 +842,9 @@ export class Hub {
         (k) => `${k} = ${typeof c[k] === "number" ? c[k] : JSON.stringify(c[k])}`,
       ),
     );
-    // the settings are the top-level keys; the file's tables after them ([packages]) are kept as written
-    let was = "";
-    try {
-      was = fs.readFileSync(file, "utf8");
-    } catch {
-      /* a new hub */
-    }
+    // the settings are the top-level keys; the file's tables after them ([packages]) are kept as written. While the file
+    // can't be read they aren't known, and nothing is written over it
+    const was = ownToml(this.root) ?? "";
     const at = was.split("\n").findIndex((l) => /^\s*\[/.test(l));
     const tables = at < 0 ? "" : was.split("\n").slice(at).join("\n");
     const text = lines.join("\n") + "\n" + (tables ? `\n${tables.endsWith("\n") ? tables : tables + "\n"}` : "");
@@ -815,7 +865,7 @@ export class Hub {
   setPackage(name: string, value: string | null): boolean {
     this.writable();
     const file = configFile(this.root),
-      was = fs.readFileSync(file, "utf8");
+      was = ownToml(this.root) ?? fs.readFileSync(file, "utf8"); // not over one that can't be read, nor one that is gone
     let now: string | null;
     try {
       now = value === null ? withoutPackage(was, name) : withPackage(was, name, value);
@@ -865,12 +915,84 @@ export class Hub {
     }
   }
 
+  /** Whether a page may show the file `rel` because a note names it: in the hub, and in no dot folder nor a dot file,
+   *  as it is written and where a link leads. */
+  showable(rel: string): boolean {
+    try {
+      const abs = this.resolve(rel);
+      return [abs, this.real(abs)].every(
+        (p) =>
+          !this.rel(p)
+            .split("/")
+            .some((s) => s.startsWith(".")),
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  /** Whether the hub's disk takes `A` and `a` for one name, as a Mac's does. Git finds it out the same way. */
+  get folds(): boolean {
+    return fs.existsSync(path.join(path.dirname(configFile(this.root)), "HUB.TOML"));
+  }
+
+  /** Whether what is at `rel` has another name by now, where the disk takes both for one (`tank.md`, renamed `Tank.md`;
+   *  or a folder it is in): it is still found by the old one there. `folders`: the names read so far, for many files. */
+  otherCase(rel: string, folders = new Map<string, Set<string> | undefined>()): boolean {
+    if (!this.folds) return false;
+    const has = (p: string): boolean => {
+      if (p === ".") return true;
+      const dir = path.posix.dirname(p);
+      if (!has(dir)) return false;
+      if (!folders.has(dir))
+        try {
+          // a Mac's disk also takes a name with its accents composed or not for one
+          const names = fs.readdirSync(path.join(this.root, dir)).map((n) => n.normalize("NFC"));
+          folders.set(dir, new Set(names));
+        } catch {
+          folders.set(dir, undefined); // it can't be read: what is in it stays as it is
+        }
+      return folders.get(dir)?.has(path.posix.basename(p).normalize("NFC")) ?? true;
+    };
+    return !has(path.posix.join(".", rel)) && fs.existsSync(path.join(this.root, rel)); // one that is gone has no name
+  }
+
+  /** `rel` with the folders it is in named as the disk lists them, where the disk takes a name typed in another case for
+   *  the same one (`Runs/tank.md`, in the folder `runs`). What isn't there yet, and the last name, stay as typed. */
+  inFolders(rel: string): string {
+    if (!this.folds) return rel;
+    const names = rel.split("/");
+    for (let i = 0; i < names.length - 1; i++) {
+      const dir = path.join(this.root, ...names.slice(0, i)),
+        name = names[i];
+      if (!fs.existsSync(path.join(dir, name))) break; // a new folder
+      try {
+        const there = fs.readdirSync(dir);
+        if (!there.includes(name)) names[i] = there.find((n) => smallName(n) === smallName(name)) ?? name;
+      } catch {
+        /* it can't be read: the name stays as typed */
+      }
+    }
+    return names.join("/");
+  }
+
   private ignoring?: { patterns: string; test: (rel: string, dir?: boolean) => boolean };
   /** What the hub's `ignore` keeps out of the tree, the index and the history (a build folder, what apps export). */
   ignored(rel: string, dir = false): boolean {
     if (this.ignoring?.patterns !== this.conf.ignore)
-      this.ignoring = { patterns: this.conf.ignore, test: ignoreTest(this.conf.ignore) };
+      this.ignoring = { patterns: this.conf.ignore, test: ignoreTest(this.conf.ignore, this.folds) };
     return !!rel && this.ignoring.test(rel, dir);
+  }
+
+  /** What takes `rel` out of the history by the hub's `ignore`: the highest folder above it that is left out, or itself. */
+  leftOut(rel: string, dir = false): string | undefined {
+    if (!this.ignored(rel, dir)) return;
+    const parts = rel.split("/");
+    for (let i = 1; i < parts.length; i++) {
+      const above = parts.slice(0, i).join("/");
+      if (this.ignored(above, true)) return above;
+    }
+    return rel;
   }
 
   private minorTest?: (rel: string, dir?: boolean) => boolean;
@@ -1030,15 +1152,38 @@ export class Hub {
     return fs.readFileSync(abs, "utf8");
   }
 
+  /** Where the file that was at `rel` is now, when a rename or a move in this hub took it from there (this server's
+   *  or another's, by the log). Undefined: something is at `rel`, it went another way (the trash, another program), or
+   *  who asks may not read its new name. */
+  movedTo(rel: string): string | undefined {
+    if (fs.existsSync(this.resolve(rel)) && !this.otherCase(rel)) return;
+    const covers = (dir: unknown, p: string): dir is string =>
+      typeof dir === "string" && (p === dir || p.startsWith(`${dir}/`));
+    let at: string | undefined = rel;
+    // shortcut: a move further back than this many events isn't found, and the name is written anew
+    for (const e of this.events(500).reverse()) {
+      if ("damaged" in e) continue;
+      const { action, target, details } = e;
+      if (at && action === "file.moved" && covers(details?.from, at)) at = target + at.slice(details.from.length);
+      else if (at && action === "file.trashed" && covers(target, at)) at = undefined;
+      // a file at `rel` again since: what came before it isn't this file's
+      if (target === rel && action !== "file.trashed" && action !== "file.deleted") at = rel;
+    }
+    return at && at !== rel && fs.existsSync(this.resolve(at)) && mayRead(at) ? at : undefined;
+  }
+
   /** Writes a note; a sealed one refuses (corrections are annotations or a new note). `base`: the hash of the text
    *  the new one was made on; a file that holds another by now (another window or program wrote it) is left, and said
-   *  (`MovedOn`). Without one, written whatever is there. */
+   *  (`MovedOn`), and one that was renamed or moved away isn't made again (`Moved`). Without one, written whatever is
+   *  there. */
   write(rel: string, text: string, base?: string) {
     this.writable(rel);
     const abs = this.resolve(rel);
     // asked of the file as it is when the new one is whole, right before that takes its place
     const check = () => {
       const now = fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null;
+      const to = base !== undefined ? this.movedTo(rel) : undefined;
+      if (to) throw new Moved(rel, to);
       if (now !== null && split(now).props.sealed)
         throw new HubError(say("malachite.msg.note-sealed", { path: rel }), 409);
       if (split(text).props.sealed) throw new HubError(say("malachite.msg.seal-by-writing"), 409);
@@ -1185,7 +1330,10 @@ export class Hub {
     if (a === this.root) throw new HubError(say("malachite.msg.hub-cant-move"));
     const was = stampOf(a);
     if (!was) throw new HubError(say("malachite.msg.file-gone", { error: `${from} isn't there now` }), 404);
-    if (fs.existsSync(b))
+    // only the case of its name changes: on a disk that takes both for one, what is at `to` is the file itself
+    const small = (p: string) => smallName(path.basename(p)),
+      itself = path.dirname(a) === path.dirname(b) && small(a) === small(b) && this.otherCase(this.rel(b));
+    if (fs.existsSync(b) && !itself)
       throw new HubError(say("malachite.msg.file-in-the-way", { error: `${to} is there now` }), 409);
     // a note's diagrams go with it to its new folder, so its `diagrams/…` lines still show them; one
     // another note's line shows too is copied, so both lines still do. Settled before anything moves; a carry that
@@ -1209,7 +1357,7 @@ export class Hub {
       }
     }
     fs.mkdirSync(path.dirname(b), { recursive: true });
-    fs.renameSync(a, b);
+    this.moveFile(a, b);
     const done: [string, string, boolean][] = [];
     try {
       for (const [f, t] of carry) {
@@ -1239,6 +1387,21 @@ export class Hub {
         copied: carry.filter(([f]) => shared.has(f)).map(([, t]) => ({ path: t })),
       },
     };
+  }
+
+  /** `fs.renameSync`, also where only the case of the name changes: Linux leaves it as it is on a disk that takes both
+   *  for one, so there it goes by way of a third name. */
+  moveFile(a: string, b: string) {
+    fs.renameSync(a, b);
+    if (!fs.existsSync(a) || !this.otherCase(this.rel(b))) return;
+    const on = `${b}.${process.pid}.tmp`;
+    fs.renameSync(a, on);
+    try {
+      fs.renameSync(on, b);
+    } catch (e) {
+      fs.renameSync(on, a);
+      throw e;
+    }
   }
 
   /** The hub's trash, in the format every app writes (the kit's trash-server): `.paperboat/trash/<id>/<path>` with

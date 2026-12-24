@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -7,9 +8,10 @@ import { Index } from "../server/noteIndex.ts";
 import { hubLinks } from "../client/graphLinks.ts";
 import { split } from "../server/note.ts";
 import { execFileSync } from "node:child_process";
-import { Hub, ignoreTest, machine } from "../server/hub.ts";
+import { Hub, ignoreTest, machine, Moved } from "../server/hub.ts";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
+import { twoCases } from "./browser.ts";
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "malachite-"));
 // a Paperboat home of their own: serving a hub records it in hubs.toml and keeps its history there
@@ -68,6 +70,90 @@ test("create, write, move, seal, trash; every one a log line", () => {
     "note.created",
     "hub.created",
   ]);
+});
+
+test("a save of a file that was renamed or moved away is refused with its new name, not written anew", () => {
+  const v = new Hub(tmp());
+  const p = v.create("notes", "Pump"),
+    text = v.read(p),
+    base = createHash("sha256").update(text).digest("hex"),
+    save = (rel: string) => v.write(rel, text + "typed on\n", base);
+  const moved = (to: string) => (e: unknown) => e instanceof Moved && e.status === 409 && e.to === to;
+  v.rename(p, "notes/pump-1.md");
+  assert.throws(() => save(p), moved("notes/pump-1.md"));
+  assert.ok(!fs.existsSync(path.join(v.root, p)));
+  // renamed again, then its folder: where it is now
+  v.rename("notes/pump-1.md", "notes/pump-2.md");
+  v.rename("notes", "lab");
+  assert.throws(() => save(p), moved("lab/pump-2.md"));
+  assert.throws(() => save("notes/pump-2.md"), moved("lab/pump-2.md"));
+  // to the trash since: it hasn't a new name
+  v.trash("lab/pump-2.md");
+  assert.equal(v.movedTo(p), undefined);
+  // another file takes the old name and is then deleted by another program: the move before it isn't its own
+  v.write(p, text);
+  fs.rmSync(path.join(v.root, p));
+  save(p);
+  assert.equal(v.read(p), text + "typed on\n");
+});
+
+test("a rename only in case: a save by the old name is refused with the new one, and another file stays in the way", {
+  skip: twoCases,
+}, () => {
+  const v = new Hub(tmp());
+  const p = v.create("notes", "Pump"),
+    text = v.read(p),
+    base = createHash("sha256").update(text).digest("hex"),
+    save = (rel: string) => v.write(rel, text + "typed on\n", base);
+  const moved = (to: string) => (e: unknown) => e instanceof Moved && e.status === 409 && e.to === to;
+  v.rename(p, "notes/Pump.md");
+  assert.deepEqual(fs.readdirSync(path.join(v.root, "notes")), ["Pump.md"]);
+  assert.throws(() => save(p), moved("notes/Pump.md"));
+  v.rename("notes", "Notes");
+  assert.throws(() => save(p), moved("Notes/Pump.md"));
+  assert.throws(() => save("notes/Pump.md"), moved("Notes/Pump.md"));
+  assert.equal(v.read("Notes/Pump.md"), text);
+  save("Notes/Pump.md");
+  assert.deepEqual(fs.readdirSync(path.join(v.root, "Notes")), ["Pump.md"], "and nothing is left beside it");
+  // another file, a hard link of it by another name, and the name it has already
+  const there = { status: 409, id: "malachite.msg.file-in-the-way" };
+  v.write("Notes/tank.md", "# Tank\n");
+  fs.linkSync(path.join(v.root, "Notes/tank.md"), path.join(v.root, "Notes/same.md"));
+  for (const [from, to] of [
+    ["Notes/Pump.md", "Notes/TANK.md"],
+    ["Notes/same.md", "Notes/Tank.md"],
+    ["Notes/tank.md", "Notes/tank.md"],
+    ["Notes/TANK.md", "Notes/tank.md"],
+  ])
+    assert.throws(() => v.rename(from, to), there, `${from} to ${to}`);
+  assert.deepEqual(fs.readdirSync(path.join(v.root, "Notes")).sort(), ["Pump.md", "same.md", "tank.md"]);
+});
+
+test("a path typed in another case is in the folders as the disk lists them; a new folder and the last name stay as typed", (t) => {
+  const v = new Hub(tmp());
+  v.write("runs/été/a.md", "# A\n");
+  const paths = [
+    ["RUNS/a.md", "runs/a.md"],
+    ["Runs/E\u0301té/B.md", "runs/été/B.md"], // its accent a character of its own, as a Mac may type it
+    ["runs/été/a.md", "runs/été/a.md"],
+    ["Runs/New/été/a.md", "runs/New/été/a.md"],
+    ["New/runs/a.md", "New/runs/a.md"],
+    ["Runs", "Runs"],
+  ];
+  if (twoCases) {
+    for (const [typed] of paths) assert.equal(v.inFolders(typed), typed, "another folder, where A and a are two names");
+    // the rest as on a disk that takes both for one name
+    const there = fs.existsSync,
+      known = /(?<=\/)(hub\.toml|runs|été)(?=\/|$)/giu;
+    t.mock.method(fs, "existsSync", (p: fs.PathLike) =>
+      there(
+        String(p)
+          .normalize("NFC")
+          .replace(known, (n) => n.toLowerCase()),
+      ),
+    );
+  }
+  for (const [typed, listed] of paths) assert.equal(v.inFolders(typed), listed, typed);
 });
 
 test("a damaged log line is shown, not dropped", () => {
@@ -532,6 +618,68 @@ test("the watcher tells the page what changed, with its items, and never what it
       index.map((i: any) => i.path),
       ["notes/a.md", "notes/new/x.md"],
     );
+  } finally {
+    ac.abort();
+    server.close();
+  }
+});
+
+test("the other pages hear of what one page made, moved or trashed, though the server read it first", {
+  timeout: 20_000,
+}, async () => {
+  const { serve } = await import("../server/main.ts");
+  const { Control } = await import("../server/control.ts");
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "a.md"), "# A\n");
+  const { server } = serve(dir, 0, new Control(path.join(dir, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const base = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
+  const ac = new AbortController();
+  const es = await fetch(`${base}/events`, { signal: ac.signal });
+  // what another page holds, patched by the events as the page does it
+  const has = new Set(["a.md"]);
+  let trees = 0;
+  (async () => {
+    let buf = "";
+    for await (const c of es.body!) {
+      buf += new TextDecoder().decode(c);
+      let i: number;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const l = buf.slice(0, i);
+        buf = buf.slice(i + 2);
+        const e = l.startsWith("data: ") ? JSON.parse(l.slice(6)) : null;
+        if (e?.type !== "files") continue;
+        for (const p of e.gone) has.delete(p);
+        for (const it of e.items) has.add(it.path);
+        if (e.tree) trees++;
+      }
+    }
+  })().catch(() => {});
+  const send = async (method: string, url: string, body: unknown) => {
+    const r = await fetch(base + url, {
+      method,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    assert.equal(r.status, 200, url);
+    return r.json() as Promise<any>;
+  };
+  const holds = async (paths: string[]) => {
+    const before = trees;
+    for (let i = 0; i < 200 && (trees === before || [...has].sort().join() !== paths.join()); i++)
+      await new Promise((r) => setTimeout(r, 25));
+    assert.deepEqual([...has].sort(), paths);
+    assert.ok(trees > before, "and the tree is asked for again");
+    await new Promise((r) => setTimeout(r, 200));
+  };
+  try {
+    // a diagram drawn in a note: its folder is made with it (malachite#578)
+    await send("PUT", "/api/note?path=diagrams/loop.diagram.svg", { text: "<svg/>" });
+    await holds(["a.md", "diagrams/loop.diagram.svg"]);
+    await send("POST", "/api/move", { from: "a.md", to: "notes/b.md" });
+    await holds(["diagrams/loop.diagram.svg", "notes/b.md"]);
+    await send("POST", "/api/trash", { path: "notes/b.md" });
+    await holds(["diagrams/loop.diagram.svg"]);
   } finally {
     ac.abort();
     server.close();

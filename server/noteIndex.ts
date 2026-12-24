@@ -48,6 +48,8 @@ export class Index {
   private named = new Map<string, Set<string>>();
   private md = mdResolver((p) => this.all.has(p));
   private came = false; // a file came or went since the last `apply`: the page's tree is out of date
+  private untold = new Set<string>(); // the paths read anew or dropped since the last `news`
+  private retree = false; // and whether one of those came or went
   private hub: Hub;
   constructor(hub: Hub) {
     this.hub = hub;
@@ -64,7 +66,8 @@ export class Index {
     const files = this.hub.files("", dependency);
     found?.(files.length);
     for (const f of files) this.update(f.path, path.join(this.hub.root, f.path)); // the walk stays in the hub
-    this.came = false;
+    this.came = this.retree = false;
+    this.untold.clear();
   }
 
   /** What the watcher saw change (hub-relative files and folders), and only that: a named file is read again,
@@ -73,11 +76,12 @@ export class Index {
    *  the network. `tree`: a file came or went since the last call (here, or by the API before its event). */
   apply(changed: string[]): { items: Item[]; gone: string[]; tree: boolean } {
     const items = new Map<string, Item>(),
-      gone = new Set<string>();
+      gone = new Set<string>(),
+      folders = new Map();
     // `walked`: it came from the walk of a folder, which lists no hidden name and walks into no link
     const read = (rel: string, walked = false) => {
       const had = this.all.has(rel),
-        it = this.update(rel, walked ? path.join(this.hub.root, rel) : undefined);
+        it = this.update(rel, walked ? path.join(this.hub.root, rel) : undefined, folders);
       if (it) {
         items.set(rel, it);
         gone.delete(rel);
@@ -89,6 +93,15 @@ export class Index {
         // what the tree never lists, nor walks into (a dot folder, a link): not in the index, nor anything under it
         for (const p of this.under(rel)) read(p);
         read(rel);
+        continue;
+      }
+      if (this.hub.otherCase(rel, folders)) {
+        // renamed only in case: the disk still finds it by this name, which nothing has any more
+        for (const p of [rel, ...this.under(rel)])
+          if (this.delete(p)) {
+            gone.add(p);
+            items.delete(p);
+          }
         continue;
       }
       let st: fs.Stats | null = null;
@@ -115,6 +128,24 @@ export class Index {
     return { items: [...items.values()], gone: [...gone], tree };
   }
 
+  /** `apply`, as the watcher tells the pages: with all that was read or dropped since it last did. An API reads what it
+   *  changed before the watcher's event, so `apply` alone finds it as it is (a file in a folder made for it, a move:
+   *  malachite#578). */
+  news(changed: string[]): { items: Item[]; gone: string[]; tree: boolean } {
+    const now = this.apply(changed),
+      items = new Map(now.items.map((i) => [i.path, i])),
+      gone = new Set(now.gone);
+    for (const p of this.untold) {
+      const it = this.all.get(p);
+      if (it) items.set(p, it);
+      else gone.add(p);
+    }
+    const tree = this.retree;
+    this.untold.clear();
+    this.retree = false;
+    return { items: [...items.values()], gone: [...gone], tree };
+  }
+
   private under(dir: string): string[] {
     const pre = `${dir}/`;
     return [...this.all.keys()].filter((p) => p.startsWith(pre));
@@ -122,11 +153,12 @@ export class Index {
 
   /** Re-read one file; gone, it leaves the index. Returns its item, or null when it isn't (or is no longer) a file:
    *  also one that can't be read (no permission), one now reached through a link (a folder become a link, malachite#544;
-   *  a link to a file), and one the tree leaves out by its name (a dot folder's). The walk lists none of them, so the
-   *  index holds none (the overview counts what it holds). `abs`: given by a walk (`build`, a folder's), which lists
-   *  only files that are none of these. Never throws: the watcher's timer calls this. */
-  update(rel: string, abs?: string): Item | null {
-    if (!abs && (this.hub.hidden(rel) || this.hub.linked(rel))) {
+   *  a link to a file), one the tree leaves out by its name (a dot folder's), and one that has its name in another case
+   *  now (`Hub.otherCase`, with its `folders`). The walk lists none of them, so the index holds none (the overview
+   *  counts what it holds). `abs`: given by a walk (`build`, a folder's), which lists only files that are none of
+   *  these. Never throws: the watcher's timer calls this. */
+  update(rel: string, abs?: string, folders?: Parameters<Hub["otherCase"]>[1]): Item | null {
+    if (!abs && (this.hub.hidden(rel) || this.hub.linked(rel) || this.hub.otherCase(rel, folders))) {
       this.delete(rel);
       return null;
     }
@@ -174,8 +206,10 @@ export class Index {
       const ds = diagramLinks(text).map((l) => path.posix.join(path.posix.dirname(rel), l));
       if (ds.length) it.diagrams = [...new Set(ds)];
     }
-    if (!this.all.has(rel)) {
-      this.came = true;
+    const was = this.all.get(rel);
+    if (!was || was.mtime !== it.mtime || was.size !== it.size) this.untold.add(rel);
+    if (!was) {
+      this.came = this.retree = true;
       for (const k of linkNames(rel)) {
         let s = this.named.get(k);
         if (!s) this.named.set(k, (s = new Set()));
@@ -191,7 +225,8 @@ export class Index {
     const it = this.all.get(rel);
     if (!it) return false;
     this.all.delete(rel);
-    this.came = true;
+    this.untold.add(rel);
+    this.came = this.retree = true;
     for (const k of linkNames(rel)) {
       const s = this.named.get(k);
       s?.delete(rel);

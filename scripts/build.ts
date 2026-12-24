@@ -2,8 +2,8 @@
 // (dist/site/reader.js), its fonts, the app mark's frames (AppMark loads them
 // beside the bundle) and index.html; and the note renderer (shared/reader/render.ts) for Node, dist/render.js, which
 // the server imports: it keeps no runtime dependency, the kit, marked and KaTeX are in the bundle; and a note's
-// styles with their fonts inside, dist/note.css, for Export note as HTML. `--watch` rebuilds
-// on change.
+// styles with their fonts inside, dist/note.css, for Export note as HTML; and the kit's icons, dist/icons.json, for the
+// server (server/icons.ts). `--watch` rebuilds on change.
 import * as esbuild from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
@@ -51,6 +51,16 @@ fs.writeFileSync(
 </html>
 `,
 );
+// the kit's icons for the server: its registry is TypeScript, which Node doesn't read from node_modules
+const registry = await esbuild.build({
+  entryPoints: [path.join(root, "node_modules/@paperboatlab/ui/src/icons/iconSet.ts")],
+  format: "esm",
+  write: false,
+});
+const { ICONS } = await import(
+  `data:text/javascript;base64,${Buffer.from(registry.outputFiles[0].contents).toString("base64")}`
+);
+fs.writeFileSync(path.join(dist, "icons.json"), JSON.stringify(ICONS));
 // About shows the version and, from a git checkout, the commit
 const version = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version;
 let commit = "";

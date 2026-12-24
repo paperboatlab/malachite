@@ -38,6 +38,12 @@ export function hubLinks(items: Item[], resolve: (l: string, from: string) => st
   return out;
 }
 
+/** The note a tree of the graph starts from: the one `asked` for, or else the hub's `start` note; null when neither is
+ *  drawn (the kit then takes the one whose links lead to the most files). */
+export function treeRoot(nodes: string[], asked: string | null, start = "index.md"): string | null {
+  return [asked, start].find((p) => p && nodes.includes(p)) ?? null;
+}
+
 /** What the Graph page draws: with no filter set, the whole hub (every note, and every file a note links to); with
  *  the view's filter, only the notes it matches (`itemsOf`, the board's own function) and the links among them. */
 export function viewGraph(items: Item[], links: Link[], view: View | undefined): { nodes: string[]; links: Link[] } {

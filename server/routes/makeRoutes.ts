@@ -4,7 +4,7 @@ import path from "node:path";
 import { checkWithin } from "@paperboatlab/ui/write-server";
 import { HubError } from "../hub.ts";
 import { installMade, make, makeDry, makeFiles } from "../make.ts";
-import { paperboat } from "../paperboatCli.ts";
+import { folderArg, paperboat } from "../paperboatCli.ts";
 import { say } from "../../shared/messages.ts";
 import { type HubCtx, type Routes, routesFor } from "./context.ts";
 
@@ -32,18 +32,18 @@ export const makeRoutes: Routes<HubCtx> = {
     if (!files.length) throw new HubError(say("malachite.msg.no-files-to-make"), 400);
     const abs = files.map((f) => hub.resolve(f));
     const run = (a: string[]) => paperboat(a, undefined, route === "POST /api/make" ? 30 * 60_000 : 60_000);
-    if (route === "POST /api/make/dry") return await makeDry(run, hub.root, name, abs);
+    const folder = body.folder ? folderArg(body.folder) : ""; // as typed: ~ is the home folder
+    if (route === "POST /api/make/dry") return await makeDry(run, folder ? { folder } : { hub: hub.root }, name, abs);
     const licence = String(body.licence ?? "");
     if (!/^[A-Za-z0-9.+-]{1,64}( (AND|OR|WITH) [A-Za-z0-9.+-]{1,64}){0,7}$/.test(licence))
       throw new HubError(say("malachite.msg.not-a-licence", { licence }), 400);
-    const inHub = body.where === "hub",
-      folder = typeof body.folder === "string" ? body.folder : "";
+    const inHub = body.where === "hub";
     if (inHub) {
       hub.writable();
       // what the CLI writes in the hub: the package's folder in packages/, and its line in hub.toml
       checkWithin(hub.root, path.join(hub.root, "packages", name));
       checkWithin(hub.root, path.join(hub.root, ".paperboat", "hub.toml"));
-    } else if (!path.isAbsolute(folder) || !fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory())
+    } else if (!folder || !fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory())
       throw new HubError(say("malachite.msg.which-folder"), 400);
     const made = await make(run, {
       name,
@@ -64,9 +64,9 @@ export const makeRoutes: Routes<HubCtx> = {
   "POST /api/make/pack": async ({ body, madeFolder }) => {
     // Save as .pbpkg… (`package pack`): the made package's folder, into a folder
     const folder = madeFolder(String(body.folder ?? "")),
-      to = String(body.to ?? "");
+      to = folderArg(body.to); // as typed: ~ is the home folder
     for (const f of [folder, to])
-      if (!path.isAbsolute(f) || !fs.statSync(f, { throwIfNoEntry: false })?.isDirectory())
+      if (!fs.statSync(f, { throwIfNoEntry: false })?.isDirectory())
         throw new HubError(say("malachite.msg.not-a-folder", { path: f }), 400);
     return await paperboat(["package", "pack", folder, "--to", to], undefined, 5 * 60_000);
   },

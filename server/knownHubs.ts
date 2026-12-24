@@ -4,8 +4,9 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { HubError, exampleAbove, exampleAt, paperboatHome, peek } from "./hub.ts";
-import { isTrusted, withHubLists } from "./trust.ts";
+import { isTrustedHub } from "@paperboatlab/ui/app-server";
+import { HubError, UnreadHub, exampleAbove, exampleAt, paperboatHome, peek } from "./hub.ts";
+import { withHubLists } from "./trust.ts";
 import { diskFull } from "./disk.ts";
 import { say } from "../shared/messages.ts";
 
@@ -119,14 +120,6 @@ export function forget(id: string) {
   withHubLists(() => save(known().filter((k) => k.id !== id)));
 }
 
-/** Why a hub.toml that is there can't be read, in words that name no path (the list is shown to people). */
-function unreadable(e: unknown): string {
-  const code = (e as NodeJS.ErrnoException)?.code;
-  if (code === "EACCES" || code === "EPERM") return ".paperboat/hub.toml can't be read: no permission";
-  if (code === "EISDIR") return ".paperboat/hub.toml is a folder";
-  return ".paperboat/hub.toml can't be read";
-}
-
 /** The known hubs with their names; a folder that can't be used says so (its last name is unknown): gone (`missing`
  *  alone), there with no hub.toml (`notHub`), or there with a hub.toml that can't be read (`problem`). */
 export function infos(): HubInfo[] {
@@ -138,7 +131,8 @@ export function infos(): HubInfo[] {
         c = peek(k.path);
         if (!c) why = { notHub: true };
       } catch (e) {
-        why = { problem: unreadable(e) };
+        // in words that name no path: the list is shown to people
+        why = { problem: `.paperboat/hub.toml ${e instanceof UnreadHub ? e.why : "can't be read"}` };
       }
     if (!c)
       return { ...k, place: placeOf(k.path), name: path.basename(k.path), shown: tilde(k.path), missing: true, ...why };
@@ -150,7 +144,7 @@ export function infos(): HubInfo[] {
       name: c.name || path.basename(k.path),
       shown: tilde(k.path),
       notes: all.filter((f) => f.endsWith(".md")).length,
-      trusted: isTrusted(c.id || k.id, k.path),
+      trusted: isTrustedHub(c.id || k.id, k.path),
       ...(conflicts.length ? { conflicts } : {}),
     };
   });

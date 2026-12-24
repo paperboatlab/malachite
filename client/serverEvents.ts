@@ -19,6 +19,8 @@ export type ServerEventsOf = {
   loadLinks: (path: string | null, onError?: (e: unknown) => void) => void;
   loadShelf: () => Promise<void>;
   loadWs: () => Promise<number | void>;
+  /** A file or a folder was renamed or moved, here or in another window: what shows goes on under the new name. */
+  moved: (from: string, to: string) => void;
   noteRef: RefObject<NoteData | null>;
   opener: ReturnType<typeof useOpening>;
   patchIndex: (updated: Item[], gone: string[]) => void;
@@ -44,6 +46,7 @@ export function useServerEvents(o: ServerEventsOf) {
     loadLinks,
     loadShelf,
     loadWs,
+    moved,
     noteRef,
     opener,
     patchIndex,
@@ -64,7 +67,10 @@ export function useServerEvents(o: ServerEventsOf) {
         if (e.type === "workspace") loadWs();
         else if (e.type === "notices")
           for (const n of e.notices as { id: MessageId; title: string; detail?: string }[]) show(news(n));
-        else if (e.type === "opening")
+        else if (e.type === "moved") {
+          moved(e.from as string, e.to as string);
+          reload(); // Files and the index: the server's own have it already, so no "files" says so
+        } else if (e.type === "opening")
           opener.detail(e.detail as string); // what the server is doing: "Indexing 4 812 files"
         else if (e.type === "files") {
           // the server says what changed: the index is patched, the tree asked for only when a file came or went
@@ -128,7 +134,7 @@ export function useServerEvents(o: ServerEventsOf) {
           if (c && extOf(c) === "md") loadLinks(c);
         }
       }),
-    [reload, load, show, loadWs],
+    [reload, load, show, loadWs, moved],
   );
   return {};
 }

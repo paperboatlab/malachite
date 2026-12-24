@@ -2,10 +2,9 @@
 // is a file (.paperboat/views/<name>.toml, client/viewFiles.ts); changing a saved one rewrites it, Rename… and Delete (the ⋯ menu) change its name and file or put it in the trash, and moving a card to
 // another column sets that property on the note.
 import { Icon, Key, MenuKey, Panel, Segmented, type MenuEntry, type ToastNews } from "@paperboatlab/ui";
-import type { FileStep } from "@paperboatlab/ui/files";
+import { FileIcon, type FileStep } from "@paperboatlab/ui/files";
 import { useMemo, useState } from "react";
 import { api, type Item } from "./api.ts";
-import { FileGlyph } from "./files.tsx";
 import { useViews } from "./state/context.tsx";
 import { useViewActions, nameTaken } from "./useViewActions.ts";
 import { useViewEdit } from "./useViewEdit.ts";
@@ -141,7 +140,7 @@ export function ViewsPage({
           >
             <em>group by</em>
             {view.group}
-            <Icon name="chevron-down" size={12} />
+            <Icon name="chevron-down" />
           </MenuKey>
           <Segmented label="Show as" value={view.show} onChange={(show) => update({ show })} options={SHOWS} />
         </span>
@@ -182,7 +181,7 @@ function Card({ it, onOpen, fixed }: { it: Item; onOpen: (p: string) => void; fi
       tabIndex={0}
     >
       <div className="top">
-        <FileGlyph path={it.path} size={14} />
+        <FileIcon name={it.path} />
         {first(it, "kind") || "note"}
         {sealed ? " · sealed" : ""}
         {d !== null && <small>{short(d)}</small>}
@@ -281,7 +280,7 @@ function List({ items, onOpen }: { items: Item[]; onOpen: (p: string) => void })
             return (
               <tr key={i.path} onClick={() => onOpen(i.path)}>
                 <td>
-                  <FileGlyph path={i.path} size={14} />
+                  <FileIcon name={i.path} className="fi" />
                   {i.title}
                 </td>
                 <td>{first(i, "kind")}</td>
@@ -352,7 +351,7 @@ function Timeline({ items, view, onOpen }: { items: Item[]; view: View; onOpen: 
               cls = /done|closed|sealed/.test(st) ? " done" : /progress/.test(st) ? " act" : "";
             return [
               <div key={`n${i.path}`} className="nm" role="button" tabIndex={0} onClick={() => onOpen(i.path)}>
-                <FileGlyph path={i.path} size={14} />
+                <FileIcon name={i.path} />
                 <span className="nt">{i.title}</span>
                 <small>{short(s)}</small>
               </div>,

@@ -22,8 +22,9 @@ export type Open = {
   live?: Live;
   /** The idle version timer, committed now: a version id, or null when nothing changed. */
   flushHistory: FlushHistory;
-  /** A version now, that has the file `rel` as it is (none: whatever changed); a refusal that says why there is none. */
-  keepNow: (rel?: string) => void;
+  /** A version now, that has the file `rel` as it is (none: whatever changed); a refusal that says why there is none.
+   *  `over`: the file to name then, when `rel` is none. */
+  keepNow: (rel?: string, over?: () => string | undefined) => void;
   index: Index;
   sessions: Sessions;
   saveSoon: () => void;
@@ -46,7 +47,7 @@ export type Ctx = {
   emit: (e: Record<string, unknown>) => void;
   workspace: () => Workspace;
   /** Switches the hub (null: none, the Start page); the new one opens before the old one closes. */
-  switchTo: (dir: string | null) => void;
+  switchTo: (dir: string | null) => Promise<void>;
   /** The open hub, or a 409 when none is. */
   need: () => Open;
   /** The open hub, or null. */

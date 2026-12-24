@@ -25,7 +25,7 @@ import { showsHub } from "./connection.ts";
 import { createExampleOfferAdapter } from "./exampleOfferAdapter.ts";
 import type { Mode } from "./commands.ts";
 import { extOf } from "./files.tsx";
-import { HELP, toast } from "./help.ts";
+import { failed, HELP, toast } from "./help.ts";
 import { useDialogs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
 
@@ -246,9 +246,8 @@ export function useHubFlow(o: HubFlowOf) {
       failed: (offer, toastId, cause) =>
         show({
           id: toastId,
-          ...toast("malachite.msg.example-not-installed", {
+          ...failed("malachite.msg.example-not-installed", cause instanceof Error ? cause.message : cause, {
             package: offer.pkg,
-            error: cause instanceof Error ? cause.message : String(cause),
           }),
         }),
       openFailed: (cause) => void fail(cause),

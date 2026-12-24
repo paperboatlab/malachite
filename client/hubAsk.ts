@@ -1,7 +1,7 @@
 // The words of a hub's packages as it opens (the server's side is hubPackages.ts):
 // the question for a hub that isn't yours, a row per
 // package with what it adds and "unverified" (it comes from the hub's folder, not an index), a toolkit's native-code
-// line, Trust this hub; and the toasts for what installed, a clash that changed nothing, and a refusal.
+// line, Trust this hub; and the toasts for what installed and a clash that changed nothing (the refusals': hubNeeds.ts).
 import { say, type Said } from "../shared/messages.ts";
 
 export type Ask = {
@@ -31,7 +31,7 @@ export function askLines(hub: string, author: string, ask: Ask[], picked: string
     native: ask.some((a) => a.native)
       ? `A toolkit is native code: it is built and runs on this computer with your rights. Install it only if you trust ${author || "who made this hub"}.`
       : undefined,
-    trust: "Trust this hub: install and update its packages without asking",
+    trust: "Trust this hub: install and update its packages without asking, and run its web pages' scripts",
     foot: "The hub opens either way.",
     skip: "Open without them",
     go: n ? `Install ${n} and open` : "Open",
@@ -73,28 +73,6 @@ export const clashToast = (hub: string, x: { name: string; have: string | null; 
     have: `${x.name}${x.have ? ` ${x.have}` : ""}`,
     from: fromWords(x.from),
   });
-
-/** A refusal in the CLI's words, without its "paperboat package install:" lead-in. */
-export const failedToast = (hub: string, x: { name: string; version: string; why: string }): Said =>
-  say("malachite.msg.hub-package-failed", {
-    name: x.name,
-    version: x.version,
-    hub,
-    error: x.why.replace(/^paperboat [\w-]+ [\w-]+: /, "").trim(),
-  });
-
-/** The hub's [packages] that `paperboat package check` can't read (a range it doesn't take): said, in its
- *  words, rather than nothing at all, since none of the hub's needs can be checked then. A CLI with no package
- *  command (older than hub packages) says "no command 'package'": that is the CLI's age, not the list (#386). */
-export const unreadToast = (hub: string, e: unknown): Said => {
-  const error = String((e as Error)?.message ?? e)
-    .replace(/^paperboat [\w-]+ [\w-]+: /, "")
-    .trim();
-  const old = /no command '[^']*'/.exec(error);
-  return old
-    ? say("malachite.msg.hub-packages-old-cli", { hub, error: old[0] })
-    : say("malachite.msg.hub-packages-unreadable", { hub, error });
-};
 
 /** What removing a hub from your list offers: the server's broughtBy. */
 export type Brought = { remove: { name: string; version: string }[]; stays: { name: string; why: string }[] };

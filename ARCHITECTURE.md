@@ -80,7 +80,7 @@ session and streams the output back as events.
 | `changes.ts` | Turns `paperboatd`'s package changes into the page's toast |
 | `note.ts` | A note's parts: title, tags, links (a `toctree` block's lines and a `reference` block's file among them), Markdown link and image paths (`mdDests`, and `destText` to write one back in its form), cells and run cards, and its front matter (`shared/frontmatter.ts`) |
 | `station.ts` | Reads a Simplicial station package (`.pst`, a zip) for its embed |
-| `trust.ts`, `hubPackages.ts`, `hubToml.ts` | Trusted hubs; a hub's packages as it opens; `hub.toml [packages]` edited as text |
+| `trust.ts`, `hubPackages.ts`, `hubToml.ts` | Trusted hubs (their own packages install without asking, the scripts of their web pages and site export run); a hub's packages as it opens; `hub.toml [packages]` edited as text |
 | `readerConf.ts` | How Malachite reader shows the hub, `.paperboat/reader.toml`: its four keys read with their defaults and why one is wrong (a picture's size for the icon), a key changed in its place |
 | `make.ts`, `templates.ts` | Make a package from hub files; note templates (the `template` add-on kind) |
 | `cli.ts` | `malachite hub …` (`site`, `trust` and `untrust` are what `paperboat hub …` runs for those three words; the other verbs are the ones it ships natively) and `malachite template …` (`addons.toml`) |
@@ -130,7 +130,7 @@ in Node and in the page (`test/reader.test.ts`).
 | --- | --- |
 | `main.tsx` | Loads the styles and the settings, then mounts `App` |
 | `App.tsx` | The shell: `App` puts the page's state (`state/`) around `Window`, which holds the hub, the note and its files, calls the hooks below in order and lays out their components: the top bar, the rail, the Start page, the banners, the notes page (Files, the note in one of two modes, Blocks (`editor/BlockEditor.tsx`) or Source (the kit's CodeMirror editor, from Ctrl K › Edit source), Links), the other pages and the dialogs |
-| `state/` | The page's shared state: one reducer (`page.ts`) over its parts, given by one context (`context.tsx`: `PageProvider` around the window, `usePage()` inside). Each part is a pure module with its own test: `dialogs.ts` (each dialog and what it holds; `useDialogs()` gives them with their setters), `layout.ts` (the page the rail shows, the rail's width and Files and Links hidden, read from what the window kept as it opens; `useLayout()`), `tabs.ts` (the open tabs, the shown one, the preview and the pinned; `useTabs()`) |
+| `state/` | The page's shared state: one reducer (`page.ts`) over its parts, given by one context (`context.tsx`: `PageProvider` around the window, `usePage()` inside). Each part is a pure module with its own test: `dialogs.ts` (each dialog and what it holds; `useDialogs()` gives them with their setters), `layout.ts` (the page the rail shows, the rail's width and Files and Links hidden, read from what the window kept as it opens; `useLayout()`), `tabs.ts` (the open tabs, the shown one, the preview and the pinned; `useTabs()`), `graph.ts` (the Graph page's layout, the tree's root and the ones before it; `useGraph()`; kept in the address, `?layout=tree&root=`) |
 | `blockLinks.ts` | What Blocks asks about links and embeds: the embed pickers' offers, files dropped or pasted in, Create for an embed not written yet, where a link goes, Convert to a drawing |
 | `embedViews.tsx` | How an embed in a note is drawn: media, a flow, a note's section, a CSV or Modelica card, a run card, a diagram or a new one's surface, a card that creates a missing file |
 | `hubEvents.ts` | What the server's events mean, pure: when a change on disk shows the open file again, what a package change offers, a session's start toast |
@@ -152,6 +152,7 @@ in Node and in the page (`test/reader.test.ts`).
 | `hubPageActs.ts` | `useHubPageActs`: what each key of Settings › Hub does (copy, connect, make a package, rename, move, remove, install a need) |
 | `hubFlow.ts` | `useHubFlow`: the one file workflow: entering a hub or none, opening a path, the unsaved note settled first, Switch, Close, New hub, an example's copy and its offer, the recent list, Open, Save as |
 | `useDraft.ts` | Autosave: what is typed and not yet saved, saved 700 ms after the last key, on Ctrl S and before what needs the file as typed |
+| `steadyKeys.ts` | A key for each file's editor that stays while the file is renamed or moved, so the editor, its caret and its focus stay too |
 | `WindowDialogs.tsx`, `OpenDialogs.tsx`, `HubDialogs.tsx` | The window's dialogs (Switch app, Ctrl K, an example's offer, Settings), the workflow's (Connect, Open and Save as over a hub, a typed path, Copy to, not a hub, Unsaved, a question, New note from a template) and a hub's (Make a package, Remove a hub, its packages' question); each reads its state from `useDialogs()` |
 | `SettingsDialog.tsx` | The Settings dialog's pages (General, Malachite, Editor, Hub, Shortcuts); what they change stays with `App` |
 | `api.ts` | The server's API, typed |
@@ -163,7 +164,8 @@ in Node and in the page (`test/reader.test.ts`).
 | `Note.tsx` | The properties table, a cell (`CellView`, and `NoteCell` for one in the note), a run card |
 | `FileView.tsx` | A file that isn't a note, in its tab: another app's file (open it there or copy it out), media, a CSV's plot, its text in the kit's editor |
 | `Side.tsx` | The Links card and the runtimes key |
-| `Graph.tsx`, `ViewsPage.tsx` + `viewFiles.ts`, `Trash.tsx` | The hub graph; board, list and timeline views over `views/*.toml`; the trash |
+| `GraphPage.tsx` + `Graph.tsx`, `ViewsPage.tsx` + `viewFiles.ts`, `Trash.tsx` | The Graph page (the hub as a graph or as a tree from one note, both drawn by the kit's `NoteGraph`) and the Links card's local graph; board, list and timeline views over `views/*.toml`; the trash |
+| `PointerMenu.tsx` | The kit's menu at the pointer: a right-click in a note, in its source or on the Graph page |
 | `files.tsx`, `fileMenu.ts`, `filesShown.ts`, `create.ts` | File types, icons and owning apps; the Files menu; Important or All files; where a link's new file goes |
 | `EmbedCards.tsx` | Embeds of a note's section (drawn by `shared/reader/render.ts`), a CSV and a Modelica file |
 | `FlowCard.tsx` | Embeds of Simplicial flows, stations and subsystems, read-only |

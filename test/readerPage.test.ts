@@ -134,7 +134,12 @@ test("Ctrl K › Open in reader is in commands.json, with no menu and no shortcu
   const c = (all.commands as { id: string; label: string; menu: string[]; keys: string[]; when?: string }[]).find(
     (x) => x.id === "reader.open",
   );
-  assert.deepEqual(c, { id: "reader.open", label: "Open in reader", menu: [], keys: [], when: "a hub is open" });
+  assert.ok(c);
+  const { id, label, menu, keys, when } = c;
+  assert.deepEqual(
+    { id, label, menu, keys, when },
+    { id: "reader.open", label: "Open in reader", menu: [], keys: [], when: "a hub is open" },
+  );
 });
 
 test("Read mode opens in the hub's theme every time, even where the system's is the other (malachite#385 L8)", {

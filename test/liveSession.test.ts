@@ -97,6 +97,7 @@ class World {
         resolve: (rel: string) => path.join(root, rel),
         rel: (abs: string) => path.relative(root, abs),
         writable: () => {},
+        movedTo: () => undefined,
         write: (rel: string, text: string) => fs.writeFileSync(path.join(root, rel), text),
       } as unknown as Hub,
       edits = {
@@ -759,6 +760,23 @@ test("the file changes on disk: what was typed is a version of its own, and the 
   assert.equal(world.rescued[1].text, "alpha\n\nbeta\n\ngamma yours\n");
   await eventually(world, () => world.file === other, "the file to stay as the other program wrote it");
   world.stop();
+});
+
+test("a program puts another emoji where somebody is just deleting one: the note has the new one, whole", async (t) => {
+  const world = new World({ partMs: 20 }),
+    a = world.open("Ada", "win-ada-0001"),
+    b = world.open("Bo", "win-bo-0002");
+  t.after(() => world.stop());
+  world.outside("state 😀 ok\n");
+  await world.tick();
+  const at = place(a.session.state.doc, "😀", 0);
+  a.session.apply(a.session.state.tr.delete(at, at + 2)); // not sent yet
+  world.outside("state 😁 ok\n"); // the two emoji share their first half
+  await world.tick();
+  a.type(" later", "ok");
+  await eventually(world, () => world.file === "state 😁 ok later\n", "the whole emoji and the typing in the file");
+  assert.equal(a.text, world.file);
+  assert.equal(b.text, world.file);
 });
 
 test("the offline ending of a word stays with its sent beginning when a peer typed there", async (t) => {
@@ -1764,9 +1782,10 @@ test("a restart mid-word follows the new paragraph even when an earlier edit nee
   const expected = saved.replace("owner32;", "owner32; ada31;\n\nada33; ada34;").replace("ada19;", "ada19; ada32;");
   assert.deepEqual([caret.parent.textContent, caret.parentOffset], [" ada33; a", 9]);
   assert.deepEqual(waiting, [saved, "not saved", false, false]);
+  // typed on while the version was being made: that is in one of its own
   assert.deepEqual(
     world.rescued.map((r) => r.text),
-    [intact],
+    [intact, intact.replace("ada33; a", "ada33; ada34;")],
   );
   assert.deepEqual([world.file, a.text, b.text, a.head], [expected, expected, expected, "saved"]);
 });

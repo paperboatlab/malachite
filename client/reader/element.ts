@@ -132,6 +132,9 @@ export class MalachiteReaderElement extends HTMLElement {
       const [css, file] = await Promise.all([styles(), loadContents(root)]);
       if (this.#drawn !== key) return; // changed meanwhile
       this.#shadow.adoptedStyleSheets = [css];
+      // the hub's accent, as an exported page has it on its <html>: Search is drawn beside the reader's frame
+      if (file.accent) this.setAttribute("data-accent", file.accent);
+      else this.removeAttribute("data-accent");
       this.#root ??= createRoot(this.#mount);
       this.#root.render(
         createElement(SiteReader, {

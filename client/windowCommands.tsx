@@ -7,10 +7,8 @@ import {
   type Command,
   type Example,
   exampleLine,
-  EXAMPLES_TO_INSTALL,
   EXAMPLES_TO_INSTALL_LABEL,
   hubsWindow,
-  isEnabled,
   type MenuEntry,
   type SearchItem,
   type Theme,
@@ -21,18 +19,18 @@ import {
 import { useScreenshot } from "@paperboatlab/ui/annotate";
 import type { EditorSettings } from "@paperboatlab/ui/editor";
 import type { FileHistory } from "@paperboatlab/ui/files";
-import { folderOf } from "@paperboatlab/ui/hub";
 import { baseName, hasShell, shell } from "@paperboatlab/ui/workspace";
 import { type Dispatch, type RefObject, type SetStateAction, useEffect } from "react";
 import { pageId } from "../shared/reader/book.ts";
 import { api, type HubConf, type Item, type NoteData, type Workspace } from "./api.ts";
-import { malachiteCommands, MENUS, type Mode } from "./commands.ts";
+import { malachiteCommands, type Mode } from "./commands.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
 import type { FileActions } from "./fileMenu.ts";
 import { guest, guestCommands } from "./guest.ts";
 import { f1Key, HELP, openDocs, toast } from "./help.ts";
 import { captureCommands } from "./plainHttp.ts";
 import { screenshotSave } from "./screenshot.ts";
+import { searchItems } from "./searchItems.ts";
 import { useDialogs, useLayout, useTabs } from "./state/context.tsx";
 import type { PackageOffer } from "./state/dialogs.ts";
 import { NO_TEMPLATES, type TemplateShelf } from "./templateWords.ts";
@@ -162,7 +160,6 @@ export function useWindowCommands(o: WindowCommandsOf) {
   const editing = () => !ro && !!note && !note.sealed && mode === "source" && !!liveView.current;
   const all: Command[] = malachiteCommands({
     ws: ws ?? null,
-    hubName: hub?.name,
     current,
     preview,
     recent: recentItems,
@@ -371,89 +368,17 @@ export function useWindowCommands(o: WindowCommandsOf) {
     return () => removeEventListener("keydown", on);
   }, []);
   // what Search offers: built when it opens (every note and file: not on every redraw)
-  const searchItems = (): SearchItem[] => [
-    ...shownItems
-      .filter((i) => i.type === "md")
-      .map(
-        (i): SearchItem => ({
-          id: `n:${i.path}`,
-          label: i.title,
-          detail: i.path,
-          group: "Notes",
-          scope: "Notes",
-          icon: "markdown",
-          run: () => glance(i.path),
-        }),
-      ),
-    ...shownItems
-      .filter((i) => i.type !== "md")
-      .map(
-        (i): SearchItem => ({
-          id: `f:${i.path}`,
-          label: baseName(i.path),
-          detail: folderOf(i.path),
-          group: "Files",
-          scope: "Files",
-          icon: "file",
-          run: () => glance(i.path),
-        }),
-      ),
-    // a note's diagrams' labels: "Retune" finds the note whose diagram says it
-    ...shownItems
-      .filter((i) => i.diagrams)
-      .flatMap((i) =>
-        [...new Set(i.diagrams!.flatMap((d) => items.find((x) => x.path === d)?.labels ?? []))].map(
-          (l): SearchItem => ({
-            id: `d:${i.path}:${l}`,
-            label: l,
-            detail: `${i.title} · in its diagram`,
-            group: "Diagrams",
-            scope: "Notes",
-            icon: "markdown",
-            run: () => glance(i.path),
-          }),
-        ),
-      ),
-    ...[...new Set(shownItems.flatMap((i) => i.tags))].sort().map(
-      (t): SearchItem => ({
-        id: `t:${t}`,
-        label: `#${t}`,
-        detail: `${shownItems.filter((i) => i.tags.includes(t)).length} notes`,
-        group: "Tags",
-        scope: "Notes",
-        icon: "tag",
-        run: () => setPage("views"),
-      }),
-    ),
-    ...commands
-      .filter((c) => !c.quiet && !c.sub)
-      .map(
-        (c): SearchItem => ({
-          id: `c:${c.id}`,
-          label: c.label,
-          shortcut: c.shortcut,
-          group:
-            c.group === EXAMPLES_TO_INSTALL
-              ? EXAMPLES_TO_INSTALL_LABEL
-              : (MENUS.find((m) => m.id === c.menu)?.label ?? "Commands"),
-          scope: "Commands",
-          icon: c.icon,
-          disabled: !isEnabled(c),
-          why: c.why,
-          run: c.run,
-          ...(c.meta ? { detail: c.meta } : {}),
-        }),
-      ),
-  ];
+  const listed = (): SearchItem[] =>
+    searchItems({ commands, shown: shownItems, items, open: glance, showViews: () => setPage("views") });
   // Ctrl K's line over the keys for an example of a package you don't have: what Enter does
   const exampleFooter = (sel: SearchItem | undefined) => {
     const e =
       sel?.group === EXAMPLES_TO_INSTALL_LABEL
-        ? examples.find((x) => `c:example:${x.id}` === sel.id && x.source === "index")
+        ? examples.find((x) => `example:${x.id}` === sel.id && x.source === "index")
         : undefined;
     return e ? exampleLine(e) : undefined;
   };
 
   /** Our picker's preview of a note: its title, when it changed, its size. */
-  return { commands, exampleFooter, searchItems, shot };
+  return { commands, exampleFooter, searchItems: listed, shot };
 }

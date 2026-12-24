@@ -26,6 +26,7 @@ import { DocStates, editorOf, editorPatch, type EditorSettings, orderTabs } from
 import { normalizeReaderMargin, READER_MARGINS } from "@paperboatlab/ui/reader";
 import type { FileEntry, FileTreeHandle } from "@paperboatlab/ui/files";
 import {
+  baseName,
   fileClick,
   type LoadedSettings,
   Morph,
@@ -85,6 +86,7 @@ import { noteSizeKeys } from "./noteSize.ts";
 import { OpenDialogs } from "./OpenDialogs.tsx";
 import { OtherPages } from "./OtherPages.tsx";
 import { useServerEvents } from "./serverEvents.ts";
+import { useSteadyKeys } from "./steadyKeys.ts";
 import { SharedStates } from "./sharedStates.ts";
 import { appBase, guest, sharedHub } from "./guest.ts";
 import { freshUrl, onBack, onLeft, onWay, showsHub, tell, waitForHub, wayNow } from "./connection.ts";
@@ -256,6 +258,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const {
     liveText,
     liveFailed,
+    liveEnded,
+    moved: draftMoved,
     savedAgain,
     restoreBlocked,
     draft,
@@ -280,6 +284,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     resolve: answer,
     later,
   } = useDraft({
+    onMoved: (from, to) => movedToRef.current(from, to),
     session: (p) => sessions.get(p),
     locked: () => lockedRef.current,
     onSaved: (p) => {
@@ -358,7 +363,14 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const ro = !!locked;
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
-  const { session, sessions, people } = useLive({
+  const {
+    session,
+    began,
+    sessions,
+    people,
+    moved: liveMoved,
+  } = useLive({
+    onMoved: (from, to) => movedToRef.current(from, to),
     hub: wsId,
     note: !ro && note?.path === current ? note : null,
     changed: (p, text) => {
@@ -377,8 +389,34 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       }
     },
     reload: (p) => load(p, true),
+    ended: (p, text, confirmed, tooLarge) => {
+      const shown = currentRef.current === p;
+      if (tooLarge) show(toast("malachite.msg.live-too-large", { name: baseName(p) }));
+      if (!liveEnded(p, text, confirmed, shown) && shown) load(p, true);
+    },
     lost: wordsKept,
   });
+  // A file renamed or moved, by this window or another (malachite#561): what shows and what is typed go on under its
+  // new name, the editor as it was (`steady`). `movedTo` (fileActions.ts) does the tabs and the histories with it.
+  const steady = useSteadyKeys();
+  const movedToRef = useRef<(from: string, to: string) => void>(() => {});
+  const moved = useCallback((from: string, to: string) => movedToRef.current(from, to), []);
+  const follow = (from: string, to: string) => {
+    const at = (p: string) => (p === from || p.startsWith(`${from}/`) ? to + p.slice(from.length) : p);
+    const named = <T extends { path: string }>(x: T | null) =>
+      x && at(x.path) !== x.path ? { ...x, path: at(x.path) } : x;
+    draftMoved(from, to);
+    liveMoved(from, to);
+    steady.moved(from, to);
+    setNote((n) => (extOf(at(n?.path ?? "")) === "md" ? named(n) : null)); // no note under its new name: read as a file
+    setPlain(named);
+    if (frontRef.current) setFront(named(frontRef.current));
+    for (const p of [...typedIn.current])
+      if (at(p) !== p) {
+        typedIn.current.delete(p);
+        typedIn.current.add(at(p));
+      }
+  };
   const changeTheme = (t: Theme) => set("theme", t);
   useEffect(() => writeStored("malachite.rail.wide", wide), [wide]);
   useEffect(() => {
@@ -538,6 +576,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     loadLinks,
     loadShelf,
     loadWs,
+    moved,
     noteRef,
     opener,
     patchIndex,
@@ -675,8 +714,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   // Rename…'s prompt for a note a toctree lists (tocFixes, set once the fixes are made below)
   const renamedRef = useRef<(from: string, to: string) => void>(() => {});
   const shownItems = useMemo(() => (allFiles ? items : items.filter((i) => !i.minor)), [items, allFiles]);
-  // the hub's contents, while Files follows them or the open note has a toctree (its Contents card checks them)
-  const contents = useHubContents(items, filesOrder === "contents" || hasTocBlock(note?.text));
+  // the hub's contents, while Files follows them, the Graph shows (its tree starts at their start note) or the open
+  // note has a toctree (its Contents card checks them)
+  const contents = useHubContents(items, filesOrder === "contents" || page === "graph" || hasTocBlock(note?.text));
   // the tree's rows in Files' order, with a ghost row for each toctree line to no note (treeOrder.ts)
   const treeRows = useMemo(() => ordered(entries, contents, filesOrder), [entries, contents, filesOrder]);
   const {
@@ -686,6 +726,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     fromTemplate,
     inFiles,
     made,
+    movedTo,
     nameFromTemplate,
     newNote,
     own,
@@ -705,6 +746,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     docStates,
     entries,
     fail,
+    follow,
     glance,
     items,
     keep,
@@ -728,6 +770,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     saveAll,
     unsavedFiles,
   });
+  movedToRef.current = movedTo;
   useEffect(() => setRevealed(null), [current]);
 
   const {
@@ -995,7 +1038,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     [registered, saveWithVersion],
   );
   const searchItems = useCallback(
-    () => listed().map((i) => (i.id === "c:file.save" ? { ...i, run: () => saveWithVersion(i.run) } : i)),
+    () => listed().map((i) => (i.id === "file.save" ? { ...i, run: () => saveWithVersion(i.run) } : i)),
     [listed, saveWithVersion],
   );
   const { collapseAll, describe, fileTree } = useFileTree({
@@ -1118,6 +1161,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     others,
                     actions,
                     apps,
+                    editorKey: steady.of,
                     blockRun,
                     blocksApi,
                     closeTabs,
@@ -1143,6 +1187,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     links,
                     toc,
                     session,
+                    began,
                     editing: people
                       .filter((p) => p.note === current && p.state !== "lost")
                       .map((p) => p.name)
@@ -1218,7 +1263,10 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
               </div>
             )}
             {page !== "notes" && (
-              <OtherPages {...{ allLinks, current, fail, glance, items, log, mdCount, ro, show, step, wsId }} />
+              <OtherPages
+                {...{ allLinks, copy, current, fail, glance, items, log, mdCount, ro, show, step, wsId }}
+                start={contents?.start?.path}
+              />
             )}
           </main>
         )}
@@ -1254,6 +1302,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             answer={(pick) => void answer(clash, pick, api.keepVersion).catch(fail)}
           />
         )}
+        {/* before the others: Make a package asks for its folder over itself */}
+        <HubDialogs {...{ answerHub, apps, fail, home, hub, loadShelf, pickFolder, setHubs, show }} />
         <OpenDialogs
           {...{
             dropAll,
@@ -1274,7 +1324,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             ws,
           }}
         />
-        <HubDialogs {...{ answerHub, apps, fail, hub, loadShelf, pickFolder, setHubs, show }} />
         <AboutDialog />
         {shot.element}
         <Toasts toasts={toasts} onDismiss={dismiss} />

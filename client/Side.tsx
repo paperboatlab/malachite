@@ -14,13 +14,13 @@ import {
   shortWhen,
 } from "@paperboatlab/ui";
 import { DiffView } from "@paperboatlab/ui/diff";
+import { FileIcon } from "@paperboatlab/ui/files";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { VersionDiffFile, VersionDiffResponse } from "../shared/types.ts";
 import { isWebAddress, wikiLink } from "../shared/wikilink.ts";
 import { api, type LogEvent, type Links, type Version } from "./api.ts";
 import { guest, NO_WHOLE_HUB } from "./guest.ts";
-import { FileGlyph } from "./files.tsx";
 import { HELP } from "./help.ts";
 import { groupBursts } from "./versionBursts.ts";
 import { count } from "./viewFiles.ts";
@@ -107,7 +107,7 @@ export function LinksCard({
       {links.backlinks.map((b) => (
         <button key={b.path} type="button" className="bl" onClick={() => onOpen(b.path)}>
           <div>
-            <FileGlyph path={b.path} />
+            <FileIcon name={b.path} />
             {b.title}
             <small aria-label={count(b.count, "link")}>{b.count}</small>
           </div>
@@ -123,7 +123,7 @@ export function LinksCard({
         {links.links.map((l) =>
           l.path ? (
             <button key={l.link} type="button" onClick={() => onOpen(l.path!)}>
-              <FileGlyph path={l.path} />
+              <FileIcon name={l.path} />
               {l.link}
             </button>
           ) : (
@@ -134,7 +134,7 @@ export function LinksCard({
               onClick={() => onCreate(l.link)}
               title="Not written yet: click to create"
             >
-              <Icon name="file" size={16} />
+              <Icon name="file" />
               {l.link}
               <small>not yet</small>
             </button>

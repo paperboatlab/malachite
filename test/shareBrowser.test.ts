@@ -57,7 +57,13 @@ async function setup(cells = false, live: LiveTimes = {}, httpOnly = false) {
     await page.locator(".pm-doc").getByText("beta line").waitFor();
     return page;
   };
-  return { ...app, hub, file, errors, refused, person, shared: url };
+  /** The hub's owner renames or moves a file. */
+  const move = async (from: string, to: string) => {
+    const headers = { "content-type": "application/json", origin: new URL(app.url).origin };
+    const r = await fetch(`${app.url}api/move`, { method: "POST", headers, body: JSON.stringify({ from, to }) });
+    assert.equal(r.status, 200);
+  };
+  return { ...app, hub, file, errors, refused, person, move, shared: url };
 }
 const httpShare = () => setup(false, undefined, true);
 
@@ -68,6 +74,9 @@ async function at(page: Page, line: string) {
 const type = (page: Page, text: string) => page.keyboard.type(text, { delay: 10 });
 const shows = (page: Page, text: string, ms = 10_000) =>
   page.locator(".pm-doc").getByText(text).waitFor({ timeout: ms });
+/** The whole line is `text`: `shows` finds it in a longer one, too, before what was taken out behind it has gone. */
+const reads = (page: Page, text: string) =>
+  page.locator(".pm-doc").getByText(text, { exact: true }).waitFor({ timeout: 10_000 });
 const question = (page: Page) => page.getByRole("dialog", { name: "a.md changed on disk" });
 
 test("an authenticated editor's repeated links update the shared backlinks, with hidden paths still refused", {
@@ -917,7 +926,7 @@ test("a word typed over another one stays whole beside another person's caret or
       if (selects) break;
       for (let i = 0; i < 3; i++) await a.keyboard.press("Backspace");
       line = `alpha ${word}`;
-      await shows(b, line);
+      await reads(b, line);
     }
     assert.deepEqual([t.errors, t.refused], [[], []]);
   } finally {
@@ -1009,7 +1018,7 @@ test("two people on one line see both insertions, then undo their own", { skip: 
       assert.equal(await question(p).count(), 0);
     }
     await b.keyboard.press(MOD + "+z");
-    for (const p of [a, b]) await shows(p, "middle line from A");
+    for (const p of [a, b]) await reads(p, "middle line from A");
     await waitForFile(t.file, (s) => s.includes("middle line from A\n"));
     assert.deepEqual(t.errors, []);
   } finally {
@@ -1668,6 +1677,7 @@ test("the desktop example offer retries open without reinstalling, while a gatew
     await page.locator(".pm-doc").getByText("beta line").waitFor();
     const choose = async () => {
       await page.keyboard.press("ControlOrMeta+k");
+      await page.keyboard.type("Tank Lab");
       const option = page.getByRole("option", { name: /Open example: Tank Lab/ });
       await option.waitFor();
       await option.click();
@@ -1911,24 +1921,31 @@ test("what isn't theirs to do is hidden or says why, at the cell too; copying wo
     assert.equal(await bar.getByRole("button", { name: /Runtimes/ }).count(), 0);
     // Ctrl K: nothing that is refused; a command that can't run says why
     await a.keyboard.press(`${MOD}+k`);
-    const list = a.locator("#pb-search-list");
+    const list = a.locator("#pb-search-list"),
+      field = a.getByRole("combobox");
     await list.waitFor();
-    const all = (await list.locator("[id^=pb-search-]").allTextContents()).join("\n");
+    // the rows for a name typed whole, once the list is the name's
+    const listed = async (name: string) => {
+      await field.fill(name);
+      await list.locator("mark").or(list.getByText(name)).first().waitFor();
+      return (await list.locator("[id^=pb-search-]").allTextContents()).join("\n");
+    };
     for (const no of [
-      /Open file…/,
-      /Open folder/,
-      /Open a hub/,
-      /Close hub/,
-      /Save as/,
-      /template/,
-      /Make a package/,
-      /Manage runtimes/,
-      /as a site/,
-      /Switch app/,
+      "Open file…",
+      "Open folder",
+      "Open a hub",
+      "Close hub",
+      "Save as",
+      "template",
+      "Make a package",
+      "Manage runtimes",
+      "as a site",
+      "Switch app",
     ])
-      assert.doesNotMatch(all, no);
-    for (const yes of [/New note/, /Export note as HTML/, /Show the trash/]) assert.match(all, yes);
-    await a.keyboard.type("Run all cells");
+      assert.ok(!(await listed(no)).includes(no), no);
+    for (const yes of ["New note", "Export note as HTML", "Show the trash"])
+      assert.ok((await listed(yes)).includes(yes), yes);
+    await field.fill("Run all cells");
     await list.getByText("Run all cells").waitFor();
     await list.locator('[title*="only on the computer that shares this hub"]').waitFor();
     await a.keyboard.press("Escape");
@@ -2109,6 +2126,86 @@ for (const fault of ["file", "folder", "full disk"]) {
     }
   });
 }
+
+const tooLarge = (page: Page) => page.locator(".toast").filter({ hasText: "a.md is too large to be edited together" });
+/** Plain text on the clipboard of `page`, pasted where its caret is. */
+const paste = (page: Page, text: string) =>
+  page.evaluate((text) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", text);
+    document
+      .querySelector(".pm-doc")!
+      .dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  }, text);
+
+for (const way of ["pasted", "typed"])
+  test(`text that makes a shared note too large to be edited together is saved at once, and the note says so: ${way}`, {
+    skip: here,
+    timeout: 60_000,
+  }, async () => {
+    const t = await setup(false, { noteMax: Buffer.byteLength(NOTE) + 40 });
+    try {
+      const a = await t.person("Ada"),
+        b = await t.person("Grace"),
+        more = way === "pasted" ? ` ${"more ".repeat(200)}end` : " and a line of more words than the note can take";
+      await at(b, "middle line");
+      await at(a, "alpha line");
+      await type(a, " by Ada");
+      await shows(b, "alpha line by Ada");
+      await b.locator(".peer-caret").waitFor();
+      if (way === "pasted") await paste(a, more);
+      else await type(a, more);
+      const text = NOTE.replace("alpha line", `alpha line by Ada${more}`);
+      await waitForFile(t.file, text); // without another key
+      await tooLarge(a).waitFor();
+      await a.locator(".crumb .row-end > span").getByText("saved", { exact: true }).waitFor();
+      await b.locator(".peer-caret").waitFor({ state: "detached" });
+      // the caret is where it was, and what the other person types comes in as before
+      await type(a, " after");
+      await waitForFile(t.file, text.replace(more, `${more} after`));
+      await shows(b, "after");
+      await at(b, "beta line");
+      await type(b, " by Grace");
+      await tooLarge(b).waitFor();
+      await shows(a, "beta line by Grace");
+      // Ctrl Z still takes back what was typed before that, and nothing of the other person's
+      const reads = () => a.locator(".pm-doc").getByText("alpha line", { exact: true }).count();
+      for (let i = 0; i < 20 && !(await reads()); i++) await a.keyboard.press(`${MOD}+z`);
+      await waitForFile(t.file, NOTE.replace("beta line", "beta line by Grace"));
+      for (const p of [a, b]) {
+        assert.equal(await question(p).count(), 0);
+        assert.equal(await tooLarge(p).count(), 1);
+      }
+      assert.deepEqual(t.errors, []);
+    } finally {
+      await t.close();
+    }
+  });
+
+test("text that makes a shared note too large is saved when another note shows before the server refused it", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await setup(false, { noteMax: Buffer.byteLength(NOTE) + 40 });
+  try {
+    const a = await t.person("Ada"),
+      more = ` ${"more ".repeat(200)}end`;
+    await at(a, "alpha line");
+    await type(a, " by Ada");
+    await paste(a, more);
+    await a.locator('.file-row[data-path="Lab notes.md"]').click();
+    await shows(a, "first sample");
+    await waitForFile(t.file, NOTE.replace("alpha line", `alpha line by Ada${more}`));
+    await tooLarge(a).waitFor();
+    await a.locator('.file-row[data-path="a.md"]').click();
+    await shows(a, "alpha line by Ada");
+    await a.locator(".crumb .row-end > span").getByText("saved", { exact: true }).waitFor();
+    assert.equal(await question(a).count(), 0);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
 
 test("a restore that can't be done says why, and what is typed stays: a full disk, a read-only file", {
   skip: here,
@@ -2442,3 +2539,116 @@ for (const ms of [100, 300])
       }
     });
   }
+
+test("a key pressed just as a note gets its new name is typed in that note, and the old name isn't made again", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const ada = await t.person("Ada");
+    // the key comes right after the page heard the name, before anything else runs
+    await ada.addInitScript(() => {
+      const Events = window.EventSource;
+      window.EventSource = class extends Events {
+        constructor(url: string | URL) {
+          super(url);
+          const key = (e: MessageEvent) =>
+            JSON.parse(e.data).type === "moved" && document.execCommand("insertText", false, "!");
+          setTimeout(() => this.addEventListener("message", key)); // after the page's own listener
+        }
+      };
+    });
+    await ada.reload();
+    await at(ada, "alpha line");
+    await type(ada, " typed");
+    await waitForFile(t.file, (s) => s.includes("alpha line typed\n"), 10_000);
+    await t.move("a.md", "b.md");
+    await waitForFile(path.join(t.hub, "b.md"), (s) => s.includes("alpha line typed!\n"), 10_000);
+    await ada.waitForTimeout(1500); // a save of the old name would have come
+    assert.ok(!fs.existsSync(t.file), "the old name isn't made again");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a note that becomes a text file while another has it open: what they type then is in that file", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const ada = await t.person("Ada"),
+      file = path.join(t.hub, "a.txt");
+    await at(ada, "alpha line");
+    await type(ada, " one two");
+    await waitForFile(t.file, (s) => s.includes("alpha line one two"), 10_000);
+    await t.move("a.md", "a.txt");
+    await ada.locator(".fedit .cm-line", { hasText: "beta line" }).click();
+    await ada.keyboard.press(END);
+    await type(ada, " by Ada");
+    await waitForFile(file, (s) => s.includes("alpha line one two\n") && s.includes("beta line by Ada\n"), 10_000);
+    await ada.waitForTimeout(1500);
+    assert.match(await ada.locator(".fedit .cm-content").innerText(), /beta line by Ada/);
+    assert.ok(!fs.existsSync(t.file), "the old name isn't made again");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+for (const [way, sharing] of [
+  ["over a WebSocket", () => setup()],
+  ["over plain HTTP", httpShare],
+] as const)
+  test(`a note renamed while another types in it, ${way}: the typing goes on under the new name, none of it lost`, {
+    skip: here,
+    timeout: 90_000,
+  }, async () => {
+    const t = await sharing();
+    try {
+      const ada = await t.person("Ada"),
+        bo = await t.person("Bo");
+      await at(ada, "alpha line");
+      // one word is written already, and the notice of that write still on its way
+      await type(ada, " one");
+      await waitForFile(t.file, (s) => s.includes("alpha line one"), 10_000);
+      const typing = ada.keyboard.type(" two three four five six", { delay: 80 });
+      await ada.waitForTimeout(100);
+      const status = await bo.evaluate(async () => {
+        const headers = { "content-type": "application/json" },
+          body = JSON.stringify({ from: "a.md", to: "b.md" });
+        return (await fetch("/api/move", { method: "POST", headers, body })).status;
+      });
+      assert.equal(status, 200);
+      await typing;
+      // no click: the editor is the one that was typed in, in both windows
+      await type(ada, " and on");
+      await at(bo, "beta line");
+      await type(bo, " by Bo");
+      const moved = path.join(t.hub, "b.md");
+      await waitForFile(
+        moved,
+        (s) => s.includes("alpha line one two three four five six and on\n") && s.includes("beta line by Bo\n"),
+        15_000,
+      );
+      await shows(bo, "alpha line one two three four five six and on");
+      await shows(ada, "beta line by Bo");
+      for (const page of [ada, bo]) {
+        await page.getByRole("tab", { name: "b" }).waitFor();
+        await page.getByRole("treeitem", { name: /^b\.md/ }).waitFor();
+        assert.equal(await page.getByRole("treeitem", { name: /^a\.md/ }).count(), 0, "Files has the new name only");
+        assert.equal(await page.locator(".toast").count(), 0, "nothing is said to have failed");
+      }
+      assert.ok(!fs.existsSync(t.file), "the old name isn't made again");
+      assert.deepEqual(t.errors, []);
+      // but for a read of it that was on its way
+      assert.deepEqual(
+        t.refused.filter((r) => r !== "404 /api/note"),
+        [],
+      );
+    } finally {
+      await t.close();
+    }
+  });

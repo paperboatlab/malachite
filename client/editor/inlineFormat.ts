@@ -495,7 +495,7 @@ registerBlock(
     group: "Inline",
     glyph: "B",
     shortcut: "**",
-    keys: "strong",
+    alias: ["strong", "heavy", "thick", "fat"],
     insert: (view) => enterInlineMark(view, "bold"),
   },
   {
@@ -504,7 +504,7 @@ registerBlock(
     group: "Inline",
     glyph: "I",
     shortcut: "*",
-    keys: "em emphasis",
+    alias: ["emphasis", "em", "slanted", "cursive"],
     insert: (view) => enterInlineMark(view, "italic"),
   },
   {
@@ -513,7 +513,7 @@ registerBlock(
     group: "Inline",
     glyph: "BI",
     shortcut: "***",
-    keys: "strong em",
+    alias: ["strong emphasis", "bold and italic", "heavy italic", "both"],
     insert: (view) => enterInlineMark(view, "bold-italic"),
   },
   {
@@ -522,7 +522,7 @@ registerBlock(
     group: "Inline",
     glyph: "S",
     shortcut: "~~",
-    keys: "strike del",
+    alias: ["crossed out", "cross out", "deleted", "strike", "line through"],
     insert: (view) => enterInlineMark(view, "strike"),
   },
   {
@@ -531,7 +531,7 @@ registerBlock(
     group: "Inline",
     glyph: "</>",
     shortcut: "`",
-    keys: "code mono",
+    alias: ["monospace", "mono", "typewriter", "code word"],
     insert: (view) => enterInlineMark(view, "code"),
   },
 );

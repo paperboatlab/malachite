@@ -141,13 +141,17 @@ test("a round does not end while a window waits for an answer", {
       await sleep(600);
     }
     assert.match(await shown(), /owner1;/);
-    // A saved note that is joined again says "saving…" until the answer comes.
-    let answer = () => {};
-    const answered = new Promise<void>((r) => (answer = r));
+    // A saved note that is joined again says "saving…" until the answer comes. Nothing else redraws the page then: only
+    // the note's own answer is late.
     await page.unroute("**/api/live/join");
-    await page.route("**/api/live/join", async (route) => {
-      await answered;
-      await route.continue();
+    await page.evaluate(() => {
+      const request = window.fetch.bind(window),
+        answered = new Promise((r) => window.addEventListener("answer", r, { once: true }));
+      window.fetch = async (...args) => {
+        const reply = await request(...args);
+        if (String(args[0]).endsWith("/api/live/join") && String(args[1]?.body).includes('"a.md"')) await answered;
+        return reply;
+      };
     });
     await page.locator('.file-row[data-path="b.md"]').click();
     await page.locator(".pm-doc").getByText("Other").waitFor();
@@ -155,7 +159,7 @@ test("a round does not end while a window waits for an answer", {
     await page.locator(".pm-doc").getByText("line six").waitFor();
     await assert.rejects(says(reader, /^saved$/, Date.now() + 500), /saving…/);
     const saved = says(reader, /^saved$/, Date.now() + 20_000);
-    answer();
+    await page.evaluate(() => void window.dispatchEvent(new Event("answer")));
     await saved;
   } finally {
     way.close();

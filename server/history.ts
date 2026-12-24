@@ -11,11 +11,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { checkWithin, checkWritable, writeWhole } from "@paperboatlab/ui/write-server";
 import { diskFull } from "./disk.ts";
-import { withLock } from "./fileLock.ts";
+import { LONG_MS, withLock } from "./fileLock.ts";
 import { gitProgram, ownEnv, ownSettings, programEnv, userSettings } from "./git.ts";
-import { HubError, machine, type Hub } from "./hub.ts";
+import { gitIgnore, HubError, machine, type Hub } from "./hub.ts";
 import { paperboatHome } from "./knownHubs.ts";
-import { checkWho, type Who, whoActs } from "./who.ts";
+import { checkWho, mayWrite, type Who, whoActs } from "./who.ts";
 import { say } from "../shared/messages.ts";
 import type { VersionDiffFile } from "../shared/types.ts";
 
@@ -75,6 +75,9 @@ export function finishPacks(failed: (e: Error) => void) {
 
 export { machine };
 
+/** The lock of the history of the hub `id`: whoever writes it has it, `paperboat hub` too. */
+export const historyLock = (id: string) => path.join(paperboatHome(), "hubs", id, "git.lock");
+
 export class History {
   readonly gitDir: string;
   readonly ok: boolean;
@@ -82,10 +85,17 @@ export class History {
   readonly full: boolean = false;
   private hub: Hub;
   private emptyTree?: string;
+  readonly lock: string;
+  private readonly wait: number;
 
-  constructor(hub: Hub) {
+  /** `wait`: how long it waits for another program that works on this history, with the whole process: a command's time.
+   *  A server gives 0, since everybody else would wait too: what it asks then is refused (fileLock.ts's `isBusy`), and
+   *  it takes the lock itself where it can wait and go on (`whenFree`). */
+  constructor(hub: Hub, wait = LONG_MS) {
     this.hub = hub;
+    this.wait = wait;
     this.gitDir = path.join(paperboatHome(), "hubs", hub.id, "git");
+    this.lock = historyLock(hub.id);
     // no Git: no history, the hub still works; an example has none (it changes in its repository, never here)
     let ok = !hub.example,
       program = "";
@@ -127,10 +137,11 @@ export class History {
     this.full = !room;
   }
 
-  /** `fn` while no other process runs Git in this hub's history (malachite#488: two servers on one hub raced on Git's
-   *  `init` and its index.lock). Held again by this process, it is not waited for twice. */
+  /** `fn` while no other process writes this hub's history (malachite#488: two servers on one hub raced on Git's `init`
+   *  and its index.lock). Held again by this process, it is not waited for twice. What only reads takes no lock: Git
+   *  writes a version whole before it names it, so a reader has the versions before or after, never half of one. */
   private locked<T>(fn: () => T): T {
-    return withLock(path.join(paperboatHome(), "hubs", this.hub.id, "git.lock"), fn);
+    return withLock(this.lock, fn, this.wait);
   }
 
   /** What Git is given in place of the user's settings and the hub's (git.ts). Written only where it changed: a full
@@ -140,7 +151,8 @@ export class History {
       was = fs.readFileSync(config, "utf8");
     this.emptyTree = EMPTY_TREE[/objectformat\s*=\s*sha256/i.test(was) ? "sha256" : "sha1"];
     for (const [name, text] of [
-      ["malachite.config", ownSettings(kept, this.gitDir)],
+      // names in either case are one as the hub's disk has it, which may not be the disk this folder is on
+      ["malachite.config", ownSettings(new Map([...kept, ["core.ignorecase", `${this.hub.folds}`]]), this.gitDir)],
       [path.join("info", "attributes"), ATTRIBUTES],
     ]) {
       const file = path.join(this.gitDir, name);
@@ -156,9 +168,6 @@ export class History {
   /** One Git command in the hub's history, as bytes; `env` adds to its environment (a second index, say), `input` is
    *  what it reads. */
   private run(args: string[], env?: NodeJS.ProcessEnv, input?: string | Buffer): Buffer {
-    return this.locked(() => this.runNow(args, env, input));
-  }
-  private runNow(args: string[], env?: NodeJS.ProcessEnv, input?: string | Buffer): Buffer {
     const program = gitProgram(this.hub.root); // looked up at each call, as a name on PATH would be
     if (!program) throw Object.assign(new Error("spawn git ENOENT"), { code: "ENOENT" });
     return execFileSync(program, args, {
@@ -183,7 +192,7 @@ export class History {
   }
 
   /** What is never versioned: what no file tree shows (dot files and folders: Malachite's own but hub.toml, reader.toml, icons.toml and views/*.toml,
-   *  an app's own like `.julix/`) and the hub's `ignore`. */
+   *  an app's own like `.julix/`) and the hub's `ignore`, as far as Git can say it (hub.ts's gitIgnore). */
   excludes() {
     const lines = [
       ".*",
@@ -196,7 +205,7 @@ export class History {
       "/.paperboat/views/*",
       "!/.paperboat/views/*.toml",
       "*.tmp",
-      ...this.hub.conf.ignore.split(/\s+/).filter(Boolean),
+      ...gitIgnore(this.hub.conf.ignore, this.hub.folds),
     ];
     // whole or not at all: Git reads this file in another process meanwhile, and an empty one would version what is hidden
     const file = path.join(this.gitDir, "info", "exclude");
@@ -263,8 +272,19 @@ export class History {
     return this.status().map((l) => ({ rel: l.slice(3), fresh: l[0] === "A" || l[0] === "?" }));
   }
 
+  /** A file changed since the last version that `rel` as version `id` has it would take the place of; undefined: none.
+   *  It only reads: no version can be made of that file when this is asked (`diffSummary` needs room for one). */
+  changedOver(id: string, rel = ""): string | undefined {
+    const under = this.check(id, rel || undefined);
+    const diff = ["--name-only", "-z", "--no-renames", "--diff-filter=a", "--ignore-submodules=all"];
+    const others = new Set(this.git("--no-optional-locks", "diff", ...diff, id, "--", under).split("\0"));
+    return this.status(under)
+      .map((l) => l.slice(3))
+      .find((p) => others.has(p) && !unread(p) && mayWrite(p) && fs.existsSync(path.join(this.hub.root, p)));
+  }
+
   /** `git status` of the hub or of `under`, one entry a file. A folder that is a repository of its own shows as one
-   *  unknown folder: it is none of the history's. */
+   *  unknown folder: it is none of the history's, and neither is a file the hub leaves out. */
   private status(under?: string): string[] {
     return this.git(
       "--no-optional-locks",
@@ -277,7 +297,7 @@ export class History {
       ...(under === undefined ? [] : ["--", under]),
     )
       .split("\0")
-      .filter((l) => l && !(l.startsWith("??") && l.endsWith("/")));
+      .filter((l) => l && !(l.startsWith("??") && (l.endsWith("/") || this.hub.ignored(l.slice(3)))));
   }
   /** A file as the last version has it, or null. */
   last(rel: string): Buffer | null {
@@ -363,10 +383,17 @@ export class History {
     for (let i = 0; i < named.length; i += 200) this.add(["-f", "--", ...named.slice(i, i + 200)]);
     // files versioned before they were excluded (an older hub, a new `ignore`) leave the history from here on
     const keep = new Set(always);
-    const stale = this.git("ls-files", "-z", "-c", "-i", "--exclude-standard")
-      .split("\0")
-      .filter((f) => f && !keep.has(f));
-    this.drop(stale);
+    this.drop(this.stale().filter((f) => !keep.has(f)));
+  }
+
+  /** The files the index has that are left out by now. */
+  private stale(env?: NodeJS.ProcessEnv): string[] {
+    const files = (...args: string[]) =>
+      this.run(["ls-files", "-z", "-c", ...args], env)
+        .toString("utf8")
+        .split("\0")
+        .filter(Boolean);
+    return [...files("-i", "--exclude-standard"), ...files().filter((f) => this.hub.ignored(f))];
   }
 
   /** `paths` out of the index; the files stay. */
@@ -378,19 +405,28 @@ export class History {
   /** The folders of the hub that are repositories of their own, which Git is never let into, before it looks at the
    *  files. `links`: those the history holds one commit of, as Malachite 0.14 and before recorded one for each: they
    *  stay as they are, marked so Git never looks at the folder; one whose folder is gone leaves, as a removed file does.
-   *  `others`, asked for with `untracked`: those it has nothing of, as Git finds them, for `add` to leave out. */
-  private folders(env?: NodeJS.ProcessEnv, untracked = false): { links: string[]; others: string[] } {
+   *  `others`, asked for with `untracked`: those it has nothing of, as Git finds them, for `add` to leave out; and
+   *  `left`, the files and folders the hub leaves out that Git's own list missed. Then a file renamed only in case leaves
+   *  by its old name, too, for `add` to take it in by its new one. */
+  private folders(env?: NodeJS.ProcessEnv, untracked = false) {
     const listed = this.run(["ls-files", "-z", "-t", "-s", ...(untracked ? ["-o", "--exclude-standard"] : [])], env)
       .toString("utf8")
       .split("\0");
-    const links: string[] = [],
+    const files: string[] = [],
+      links: string[] = [],
       unmarked: string[] = [],
       gone: string[] = [],
-      others: string[] = [];
+      others: string[] = [],
+      left = new Set<string>();
     for (const l of listed) {
       // "<tag> <mode> <sha> <stage><TAB><path>", or "? <path>" for what the index lacks
       if (l.startsWith("? ")) {
-        if (l.endsWith("/")) others.push(l.slice(2, -1));
+        const dir = l.endsWith("/"),
+          rel = l.slice(2, dir ? -1 : undefined),
+          out = this.hub.leftOut(rel, dir);
+        // a folder with its slash: a file of its name that the history has is gone, and leaves
+        if (out) left.add(out === rel && !dir ? out : `${out}/`);
+        else if (dir) others.push(rel);
       } else if (l.startsWith("160000 ", 2)) {
         const rel = l.slice(l.indexOf("\t") + 1);
         if (!isFolder(path.join(this.hub.root, rel))) gone.push(rel);
@@ -398,22 +434,31 @@ export class History {
           links.push(rel);
           if (l[0] !== "S") unmarked.push(rel);
         }
-      }
+      } else if (l) files.push(l.slice(l.indexOf("\t") + 1));
     }
-    this.drop(gone, env);
+    this.drop([...gone, ...(untracked ? this.otherCase(files) : [])], env);
     if (unmarked.length)
       this.run(["update-index", "--skip-worktree", "-z", "--stdin"], env, unmarked.map((p) => `${p}\0`).join(""));
-    return { links, others };
+    return { links, others, left: [...left] };
   }
 
-  /** `git add -A` over the hub, but for the folders that are repositories of their own: they are answered. */
+  /** Those of `files` that have another name on disk by now, where the disk takes both for one. Git finds the file by
+   *  its old name there, and would keep that. */
+  private otherCase(files: string[]): string[] {
+    const folders = new Map();
+    return this.hub.folds ? files.filter((f) => this.hub.otherCase(f, folders)) : [];
+  }
+
+  /** `git add -A` over the hub, but for what it leaves out and the folders that are repositories of their own: those
+   *  are answered. */
   private addAll(env?: NodeJS.ProcessEnv): string[] {
-    const { links, others } = this.folders(env, true);
-    if (others.length)
+    const { links, others, left } = this.folders(env, true),
+      not = [...others, ...left];
+    if (not.length)
       this.add(
         ["-A", "--pathspec-from-file=-", "--pathspec-file-nul"],
         { ...env, GIT_LITERAL_PATHSPECS: "0" },
-        [".", ...others.map((d) => `:(exclude,literal)${d}`)].join("\0"),
+        [".", ...not.map((d) => `:(exclude,literal)${d}`)].join("\0"),
       );
     else this.add(["-A"], env);
     return [...links, ...others];
@@ -589,13 +634,7 @@ export class History {
       if (fs.existsSync(own)) fs.copyFileSync(own, index);
       else this.run(["read-tree", id], env);
       this.addAll(env);
-      this.drop(
-        this.run(["ls-files", "-z", "-c", "-i", "--exclude-standard"], env)
-          .toString("utf8")
-          .split("\0")
-          .filter(Boolean),
-        env,
-      );
+      this.drop(this.stale(env), env);
       const diff = (format: string) =>
         this.run(
           ["diff", "--cached", "--ignore-submodules=none", "--no-renames", "-z", format, id, "--", under],
@@ -641,27 +680,29 @@ export class History {
     this.hub.writable(...(rel ? [rel] : []));
     if (!this.ok) throw new Error("this hub keeps no versions");
     if (!/^[0-9a-f]{7,40}$/.test(id)) throw new Error(`no version ${id}`);
-    try {
-      this.checkPaths(id); // before anything is written
-      this.save("Before a restore");
+    return this.locked(() => {
       try {
-        this.checkout(id, rel || ".");
+        this.checkPaths(id); // before anything is written
+        this.save("Before a restore");
+        try {
+          this.checkout(id, rel || ".");
+        } catch (e) {
+          throw this.stopped(plainGit(e), rel || ".");
+        }
       } catch (e) {
-        throw this.stopped(plainGit(e), rel || ".");
+        throw plainGit(e);
       }
-    } catch (e) {
-      throw plainGit(e);
-    }
-    // views/ of a version from before they moved to .paperboat/views/: moved again, and in place of the view of that
-    // name (Restore is the hub as it was; the state before it was saved first), so there are never two
-    this.hub.moveViews(this.restoredViews(id, rel));
-    const when = this.git("log", "-1", "--format=%aI", id).trim().slice(0, 16).replace("T", " ");
-    try {
-      return this.save(`Restored ${rel || "the hub"} from ${when}`, whoActs());
-    } catch (e) {
-      console.error(`malachite: history: ${(e as Error).message}`); // the files are back: the next version has them
-      return null;
-    }
+      // views/ of a version from before they moved to .paperboat/views/: moved again, and in place of the view of that
+      // name (Restore is the hub as it was; the state before it was saved first), so there are never two
+      this.hub.moveViews(this.restoredViews(id, rel));
+      const when = this.git("log", "-1", "--format=%aI", id).trim().slice(0, 16).replace("T", " ");
+      try {
+        return this.save(`Restored ${rel || "the hub"} from ${when}`, whoActs());
+      } catch (e) {
+        console.error(`malachite: history: ${(e as Error).message}`); // the files are back: the next version has them
+        return null;
+      }
+    });
   }
 
   /** A restore's failure, said as one that stopped part way when files are already as the version has them: each is
@@ -940,9 +981,11 @@ export class History {
 
   /** Every other machine's bundle, merged in: their past joins ours; the files on disk stay as they are. */
   merge(): string[] {
-    const dir = path.join(this.hub.root, ".paperboat", "history"),
-      joined: string[] = [];
-    if (!this.ok || !fs.existsSync(dir)) return joined;
+    const dir = path.join(this.hub.root, ".paperboat", "history");
+    return this.ok && fs.existsSync(dir) ? this.locked(() => this.mergeFrom(dir)) : [];
+  }
+  private mergeFrom(dir: string): string[] {
+    const joined: string[] = [];
     for (const f of fs.readdirSync(dir).filter((f) => f.endsWith(".bundle") && f !== `${machine()}.bundle`)) {
       const m = f.slice(0, -".bundle".length),
         ref = `refs/machines/${m}/main`;

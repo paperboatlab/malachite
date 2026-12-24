@@ -297,7 +297,8 @@ export const fileRoutes: Routes<HubCtx> = {
       from = String(body.id),
       rel = String(body.path ?? "");
     hub.writable(...(rel ? [rel] : []));
-    keepNow(); // edits not a version yet become one first: nothing is lost when the old one comes back
+    // edits not a version yet become one first: nothing is lost when the old one comes back
+    keepNow(undefined, () => history.changedOver(from, rel));
     const lost = await unkept(hub, history, from, rel);
     if (lost !== undefined) throw notKept(lost, history);
     const id = history.restore(from, rel);
@@ -420,10 +421,10 @@ export const fileRoutes: Routes<HubCtx> = {
   // A move rewrites the links that named the file or folder (malachite#327): found before anything moves, written
   // after it. An undo or redo puts back the notes the move it takes back wrote, as they were (QA M2); a note changed
   // since has its links rewritten the other way round instead. A link that can't be written (a sealed note) leaves
-  // the move as it is, and is named in the answer.
-  "POST /api/move": async ({ body, hub, index }) => {
+  // the move as it is, and is named in the answer. `path` in it: the one the file has now.
+  "POST /api/move": async ({ body, hub, index, live, emit }) => {
     const from = String(body.from),
-      to = String(body.to),
+      to = hub.inFolders(String(body.to)), // a folder typed in another case: the links and the tabs take its own name
       undone = body.undone === true,
       back = undone ? kept.get(hub)?.get(`${to}\n${from}`) : undefined; // what the move this takes back wrote
     let ahead = planLinks(hub, index, from, to, true);
@@ -472,7 +473,7 @@ export const fileRoutes: Routes<HubCtx> = {
           /* said in the refusal */
         }
       try {
-        fs.renameSync(hub.resolve(to), hub.resolve(from));
+        hub.moveFile(hub.resolve(to), hub.resolve(from));
       } catch {
         /* said in the refusal */
       }
@@ -482,7 +483,10 @@ export const fileRoutes: Routes<HubCtx> = {
     index.apply(wrote.map((f) => f.path));
     keep(hub, `${from}\n${to}`, wrote);
     moveIcons(hub.root, from, to); // a folder's icon, and those under it, follow it
-    return { ...r, links: rewritten([restored, ahead, behind]) };
+    // what is open under the old name goes on under the new one: the live notes, and every window's tabs and typing
+    live?.moved(from, to);
+    emit({ type: "moved", from, to });
+    return { ...r, path: to, links: rewritten([restored, ahead, behind]) };
   },
   /** What renaming `path` would rewrite now (its links, in how many notes, the sealed ones left), and the links
    *  that still name it by an old name (renamed outside Malachite). Without a path: the latter, for the whole hub. */
@@ -506,7 +510,7 @@ export const fileRoutes: Routes<HubCtx> = {
     hub.writable(from, to);
     if (!fs.existsSync(hub.resolve(to)))
       throw new HubError(say("malachite.msg.file-gone", { error: `${to} isn't there now` }), 404);
-    if (fs.existsSync(hub.resolve(from)))
+    if (fs.existsSync(hub.resolve(from)) && !hub.otherCase(from))
       throw new HubError(say("malachite.msg.file-in-the-way", { error: `${from} is there now` }), 409);
     // the file is at `to`: links that still name `from` are written to name it; `undo` puts the notes back as they
     // were (QA M2), and a redo puts its rewrite back; a note changed since is rewritten instead

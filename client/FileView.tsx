@@ -2,13 +2,14 @@
 // a video or a sound, a CSV's plot, and its text in the kit's editor.
 import { isWebPage, Key, WebPageBar } from "@paperboatlab/ui";
 import { type DocStates, Editor, languageFor, type Session } from "@paperboatlab/ui/editor";
+import { FileIcon } from "@paperboatlab/ui/files";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import { type ReactNode, useMemo } from "react";
 import type { Lang } from "../shared/langs.ts";
 import { api } from "./api.ts";
 import { CsvPlot } from "./EmbedCards.tsx";
-import { FileGlyph, extOf, mediaOf, ownerOf } from "./files.tsx";
+import { extOf, mediaOf, ownerOf } from "./files.tsx";
 import { guest } from "./guest.ts";
 import type { CodeLook } from "./Note.tsx";
 
@@ -32,10 +33,13 @@ export function FileView({
   onApp,
   example = false,
   states,
+  editorKey,
   onView,
   onLines,
 }: {
   states?: DocStates;
+  /** The key of the file's editor, the same while it is renamed or moved (steadyKeys.ts). */
+  editorKey?: number;
   onLines?: (lines: number) => void;
   onView?: (v: EditorView | null) => void;
   path: string;
@@ -75,7 +79,7 @@ export function FileView({
     <div className="fileview">
       {(owner || mediaOf(path) || text === null) && (
         <div className="fcard">
-          <FileGlyph path={path} size={20} />
+          <FileIcon name={path} />
           <b>{baseName(path)}</b>
           <small>
             {app
@@ -124,7 +128,7 @@ export function FileView({
       {text !== null && (
         <div className="fedit">
           <Editor
-            key={path}
+            key={`${editorKey ?? path}:${extOf(path)}`} // its language is its name's
             path={path}
             states={states}
             extra={lines?.extension}

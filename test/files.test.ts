@@ -81,19 +81,20 @@ test("Important files by default, All files by the toggle, kept for every window
     const searched = async (page: Page, q: string) => {
       // what Ctrl K offers for q, in its Files and Notes
       await page.keyboard.press("ControlOrMeta+k");
+      const list = page.locator("#pb-search-list");
+      const before = await list.textContent();
       await page.keyboard.type(q);
-      // read the list once it is q's (the whole query typed, and its hits' letters marked, or Nothing matches “q”), never
-      // the one drawn before it (a slow machine reads that one: the flake)
-      await page.waitForFunction((q) => {
-        const field = document.querySelector<HTMLInputElement>(".search-field input"),
-          list = document.querySelector("#pb-search-list");
-        return (
-          field?.value === q &&
-          !!list &&
-          (!!list.querySelector(".search-row mark") ||
-            (list.querySelector(".search-empty")?.textContent ?? "").includes(q))
-        );
-      }, q);
+      // read the list once it is q's (the whole query typed, and other rows than before it, or Nothing matches “q”), never
+      // the one drawn before it (a slow machine reads that one: the flake). Its letters may be marked in no row: a command
+      // found by another word ("close project" is Close hub) has none
+      await page.waitForFunction(
+        ([q, before]) => {
+          const field = document.querySelector<HTMLInputElement>(".search-field input"),
+            now = document.querySelector("#pb-search-list")?.textContent;
+          return field?.value === q && !!now && now !== before;
+        },
+        [q, before] as const,
+      );
       const got = await page.getByRole("option").allInnerTexts();
       await page.keyboard.press("Escape");
       return got.join("\n");
@@ -255,7 +256,8 @@ test("a hub's own .paperboat is never in Important files, the default; All files
     assert.equal(await one.locator(".files-chip").count(), 0, "the default has no chip");
     assert.equal(await one.locator(".files-more-key[data-marked]").count(), 0, "and ⋯ carries no mark");
     assert.equal(await count(one), "2", "the count has its two files");
-    assert.equal(await searched(one, "hub.toml"), "", "Ctrl K finds nothing of .paperboat");
+    // commands may answer ("Close hub"): the search takes hub and toml as two words
+    assert.doesNotMatch(await searched(one, "hub.toml"), /hub\.toml|\.paperboat/, "Ctrl K finds nothing of .paperboat");
     assert.equal(saved(), undefined, "the default is not written");
 
     // ⋯ offers All files, off: one check in the menu, and the other two places have the same name

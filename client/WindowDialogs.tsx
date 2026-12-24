@@ -13,6 +13,7 @@ import type { HubConf, Workspace } from "./api.ts";
 import type { Mode } from "./commands.ts";
 import type { RegistryApp } from "./files.tsx";
 import { HELP } from "./help.ts";
+import { firstSteps } from "./searchItems.ts";
 import { type HubPageActs, SettingsDialog } from "./SettingsDialog.tsx";
 import { useDialogs } from "./state/context.tsx";
 import type { PackageOffer } from "./state/dialogs.ts";
@@ -61,6 +62,7 @@ export function WindowDialogs(o: WindowDialogsProps) {
     ws,
   } = o;
   const { settings, search, switcher, offer, setSettings, setSearch, setSwitcher, setOffer } = useDialogs();
+  const found = search ? searchItems() : [];
   return (
     <>
       {switcher && (
@@ -86,10 +88,10 @@ export function WindowDialogs(o: WindowDialogsProps) {
       {search && (
         <HelpScope id={HELP.search}>
           <Search
-            items={searchItems()}
+            items={found}
+            app="malachite"
             footer={exampleFooter}
-            scopes={["All", "Notes", "Files", "Commands"]}
-            placeholder={ws ? `Search ${hub?.name ?? "the hub"} or run a command` : "Run a command or open an example"}
+            start={firstSteps(!!ws, found)}
             onClose={() => setSearch(false)}
           />
         </HelpScope>

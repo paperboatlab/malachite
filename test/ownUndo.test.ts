@@ -8,11 +8,13 @@ import { EditorState as Source } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { splitBlock } from "prosemirror-commands";
 import { closeHistory, redoDepth, undoDepth } from "prosemirror-history";
+import { Fragment } from "prosemirror-model";
 import { EditorState, TextSelection, type Transaction } from "prosemirror-state";
 import { splitListItem } from "prosemirror-schema-list";
 import { mergeStep } from "../client/editor/mergeDoc.ts";
 import { parse, schema, serialize } from "../shared/noteDocument.ts";
 import { ownHistory, redo, undo } from "../client/editor/ownUndo.ts";
+import { plugins } from "../client/editor/rules.ts";
 import { merge3 } from "../client/merge.ts";
 import { mergeView } from "../client/mergeView.ts";
 
@@ -59,6 +61,13 @@ class Blocks {
     if (!splitListItem(schema.nodes.list_item)(this.state, this.apply)) splitBlock(this.state, this.apply);
   }
   pause = () => this.apply(closeHistory(this.state.tr));
+  /** The block `from` dragged to stand before the block `to`. */
+  drag(from: number, to: number) {
+    const { doc, tr } = this.state,
+      at = (i: number) => doc.content.content.slice(0, i).reduce((n, block) => n + block.nodeSize, 0);
+    tr.delete(at(from), at(from + 1));
+    this.apply(tr.insert(tr.mapping.map(at(to)), Fragment.from(doc.child(from))));
+  }
   /** The other saved `their`; false: in the lines changed here too, which asks. */
   comes(their: string) {
     const mine = this.text,
@@ -159,6 +168,25 @@ test("the undo of an Enter another person wrote behind: the words typed go, the 
   assert.equal(w.text, "alpha Ada\n\nnew beta\n\ngamma\n");
 });
 
+test("a list dragged about goes back with Ctrl Z after another person wrote into the list beside it", () => {
+  const w = new Blocks("1. one\n2. two\n\n- red\n- blue\n\nlast\n");
+  for (const [from, to] of [
+    [0, 3],
+    [0, 2],
+    [1, 0],
+  ]) {
+    w.pause();
+    w.drag(from, to);
+  }
+  assert.equal(w.text, "- red\n- blue\n\nlast\n\n1. one\n2. two\n");
+  w.base = w.text; // saved
+  assert.ok(w.comes(w.text.replace("one\n", "one\n1. Ada\n")));
+  w.undo();
+  assert.equal(w.text, "last\n\n- red\n- blue\n\n1. one\n1. Ada\n2. two\n");
+  w.redo();
+  assert.equal(w.text, "- red\n- blue\n\nlast\n\n1. one\n1. Ada\n2. two\n");
+});
+
 const FILES = [
   "alpha one\n\nbeta two\n\ngamma three\n",
   "- one item\n- two item\n- three item\n\nalpha words\n",
@@ -225,3 +253,29 @@ for (const [name, open] of [
     for (let seed = 1; seed <= 600; seed++) merges += play(seed, open);
     assert.ok(merges > 1500, `${merges} merges`);
   });
+
+test("Ctrl Shift Z with nothing left to bring back changes nothing, with Caps Lock on or off", () => {
+  const mac = process.platform === "darwin"; // ProseMirror's Mod is Cmd there
+  let state = EditorState.create({ doc: parse("alpha\n"), plugins: plugins() });
+  const view = {
+    get state() {
+      return state;
+    },
+    dispatch: (tr: Transaction) => void (state = state.apply(tr)),
+  };
+  /** Ctrl and a key as the browser names it: Shift gives `Z`, with Caps Lock on `z`. */
+  const press = (key: string, shiftKey: boolean) => {
+    const event = { type: "keydown", key, keyCode: 90, ctrlKey: !mac, metaKey: mac, altKey: false, shiftKey };
+    return state.plugins.some((p) => p.props.handleKeyDown?.call(p, view as never, event as unknown as KeyboardEvent));
+  };
+  const text = () => serialize(state.doc);
+  view.dispatch(state.tr.insertText("beta ", 1));
+  for (const key of ["z", "Z"]) {
+    assert.ok(press("z", false));
+    assert.equal(text(), "alpha\n", `${key}: Ctrl Z took the word back`);
+    for (const time of ["it is there again", "once more, nothing changes", "and once more"]) {
+      assert.ok(press(key, true), `${key}: the key is the editor's`);
+      assert.equal(text(), "beta alpha\n", `${key}: ${time}`);
+    }
+  }
+});

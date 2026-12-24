@@ -76,3 +76,14 @@ test("the cell around a place in the text is the one the server parses there", (
   assert.equal(cellAt(NOTE, NOTE.indexOf("not a cell")), null, "a fence of no runtime's language");
   assert.equal(cellAt(NOTE, NOTE.indexOf("# Pump")), null, "outside any fence");
 });
+
+test("a cell keeps its hash whatever the note's line endings: the editor counts each as one", async () => {
+  const text = NOTE.replace("x = 1", "x = 1\nx + 1"),
+    cells = parse(text.replaceAll("\n", "\r\n")).cells;
+  assert.deepEqual(
+    cells.map((c) => c.hash),
+    parse(text).cells.map((c) => c.hash),
+  );
+  const at = cellAt(text, text.indexOf("x + 1"))!; // as Ctrl Enter in Edit source finds it
+  assert.equal(await webCellHash(at.lang, at.code), cells[0].hash);
+});

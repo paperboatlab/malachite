@@ -21,8 +21,8 @@ import type { Mode } from "./commands.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
 import { extOf, TEXT } from "./files.tsx";
 import { news, toast } from "./help.ts";
-import { clashToast, failedToast, installedToast, unreadToast } from "./hubAsk.ts";
-import { NEEDS } from "./hubNeeds.ts";
+import { clashToast, installedToast } from "./hubAsk.ts";
+import { NEEDS, refusedToast, unreadToast } from "./hubNeeds.ts";
 import type { HubNeedRow } from "./hubNotice.ts";
 import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
@@ -165,13 +165,13 @@ export function useHubLoad(o: HubLoadOf) {
             needsHub.current = o.hub;
             needs.put(NEEDS, o.hub, o.notice);
             o.installed.forEach((x) => show(news(installedToast(o.hub, x))));
-            o.failed.forEach((x) => show(news(failedToast(o.hub, x))));
+            o.failed.forEach((x) => show(refusedToast(o.hub, x)));
             o.clash.forEach((x) => show(news(clashToast(o.hub, x))));
             if (o.ask.length) setHubAsk(o);
           },
           (e: { status?: number }) => {
             // no CLI (501), no packages; the CLI's refusal (502: a range it can't read) is said
-            if (e.status === 502) show(news(unreadToast(v.name, e)));
+            if (e.status === 502) show(unreadToast(v.name, e));
           },
         );
       },
@@ -196,7 +196,9 @@ export function useHubLoad(o: HubLoadOf) {
       const unsaved = !disk && savingOf(p);
       if (unsaved) return void unsaved.then(() => currentRef.current === p && load(p));
       const t = extOf(p),
-        was = onDisk(p);
+        was = onDisk(p),
+        // not of a file no longer shown: read by the name it had, just before it was renamed
+        failed = (e: unknown) => currentRef.current === p && fail(e);
       if (textShown.current !== p) textShown.current = null;
       if (t === "md") {
         api.note(p).then((n) => {
@@ -220,7 +222,7 @@ export function useHubLoad(o: HubLoadOf) {
           setNote(n);
           if (draft.current?.path !== p) setFront(null);
           setPlain(null);
-        }, fail);
+        }, failed);
         loadLinks(p, () => setLinks(null));
       } else {
         setNote(null);
@@ -236,7 +238,7 @@ export function useHubLoad(o: HubLoadOf) {
             if (disk || textShown.current !== p) fromDisk(p, s);
             textShown.current = p;
             setPlain({ path: p, text: s });
-          }, fail);
+          }, failed);
         else setPlain(null);
       }
     },

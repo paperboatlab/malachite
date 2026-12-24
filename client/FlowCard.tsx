@@ -12,10 +12,10 @@ import {
   type FlowFileGraph,
   type FlowFileGroup,
 } from "@paperboatlab/ui/flowfile";
+import { FileIcon } from "@paperboatlab/ui/files";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { api, type Station } from "./api.ts";
-import { FileGlyph } from "./files.tsx";
 import { blockOf, findPart, partName, trail, type SubsystemFile } from "../shared/reader/flow.ts";
 
 export type FlowActs = {
@@ -138,7 +138,7 @@ export function FlowCard({
   );
   const head = (tag: ReactNode, state?: ReactNode) => (
     <div className="chd">
-      <FileGlyph path={path} size={14} />
+      <FileIcon name={path} />
       <button type="button" className="rpath" title={`Open ${path}`} onClick={() => acts.open(path)}>
         {part ? baseName(path) : path}
       </button>
@@ -168,7 +168,7 @@ export function FlowCard({
   );
   const nudge = (text: ReactNode) => (
     <div className="nudge" role="status">
-      <Icon name="warning" size={14} />
+      <Icon name="warning" />
       <span>{text}</span>
     </div>
   );
@@ -334,7 +334,7 @@ export function FlowCard({
         <div className="fflows">
           {s.flows.map((p) => (
             <button key={p} type="button" className="link" onClick={() => acts.open(p)}>
-              <FileGlyph path={p} size={12} /> {p}
+              <FileIcon name={p} /> {p}
             </button>
           ))}
         </div>

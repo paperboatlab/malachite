@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { HubError, SCHEMA, exampleAbove } from "../hub.ts";
+import { HubError, SCHEMA, UnreadHub, exampleAbove } from "../hub.ts";
 import {
   addRecent,
   defaultFolder,
@@ -22,8 +22,18 @@ import { paperboat, registryApps } from "../paperboatCli.ts";
 import { paperboatVersion } from "../control.ts";
 import { say } from "../../shared/messages.ts";
 import { HUB_HEADER, hubTag } from "../../shared/hubTag.ts";
-import { untrust } from "../trust.ts";
+import { trust, untrust } from "../trust.ts";
 import { type Ctx, type Routes, Reply, refusal } from "./context.ts";
+
+/** The hub `folder` is in, or null. The one that is open (`open`) stays the one while its hub.toml can't be read. */
+function hubOrOpen(folder: string, open?: string): string | null {
+  try {
+    return hubAbove(folder);
+  } catch (e) {
+    if (open && e instanceof UnreadHub && fs.realpathSync(e.dir) === open) return open;
+    throw e;
+  }
+}
 
 export const workspaceRoutes: Routes<Ctx> = {
   "GET /api/workspace": async ({ workspace, ask, current, req }) => {
@@ -43,12 +53,14 @@ export const workspaceRoutes: Routes<Ctx> = {
     if (typeof body.id === "string") {
       const h = infos().find((x) => x.id === body.id);
       if (!h) throw new HubError(say("malachite.msg.no-such-hub"), 404);
-      if (h.missing) throw new HubError(say("malachite.msg.hub-folder-missing", { name: h.name, path: h.shown }), 410);
-      switchTo(h.path);
+      // with a `problem` the folder is there: its hub.toml says why it can't be opened
+      if (h.missing && !h.problem)
+        throw new HubError(say("malachite.msg.hub-folder-missing", { name: h.name, path: h.shown }), 410);
+      await switchTo(h.path);
       return { workspace: workspace() };
     }
     if (typeof body.path !== "string") {
-      switchTo(null);
+      await switchTo(null);
       return { workspace: null };
     }
     const typed = body.path.trim();
@@ -61,20 +73,21 @@ export const workspaceRoutes: Routes<Ctx> = {
     }
     const isFile = fs.statSync(abs).isFile(),
       folder = isFile ? path.dirname(abs) : abs;
-    const inExample = exampleAbove(folder);
-    if (!hubAbove(folder) && body.make === true && inExample)
+    const inExample = exampleAbove(folder),
+      hub = hubOrOpen(folder, current()?.hub.root);
+    if (!hub && body.make === true && inExample)
       throw new HubError(
         say("malachite.msg.folder-in-example", { name: path.basename(folder), example: inExample.id }),
         403,
       );
-    const root = hubAbove(folder) ?? (body.make === true ? folder : null);
+    const root = hub ?? (body.make === true ? folder : null);
     // Malachite works in hubs only: a plain folder asks to become one (the page's NotAHub)
     if (!root)
       return new Reply(409, {
         ...refusal(say("malachite.msg.folder-not-a-hub", { name: path.basename(folder) })),
         notHub: { name: path.basename(folder), path: folder },
       });
-    switchTo(root);
+    await switchTo(root);
     const open = isFile
       ? path.relative(current()!.hub.root, fs.realpathSync(abs)).split(path.sep).join("/")
       : undefined;
@@ -101,13 +114,15 @@ export const workspaceRoutes: Routes<Ctx> = {
     if (k) untrust(k.path, id);
     return done;
   },
-  "POST /api/hubs/new": async ({ body, workspace, switchTo }) => {
-    // New hub…: in ~/Documents/paperboat/<name>, and Malachite works in it
+  "POST /api/hubs/new": async ({ body, workspace, switchTo, need }) => {
+    // New hub…: in ~/Documents/paperboat/<name>, and Malachite works in it; trusted, as `hub new` makes it
     const name = String(body.name ?? "").trim();
     const dir = defaultFolder(name);
     if (fs.existsSync(dir)) throw new HubError(say("malachite.msg.hub-folder-exists", { path: dir }), 409);
     fs.mkdirSync(dir, { recursive: true });
-    switchTo(dir);
+    await switchTo(dir);
+    const { hub } = need();
+    trust(hub.id, hub.root);
     return { workspace: workspace() };
   },
   "GET /api/recent": async () => ({ version: 1, recent: recent() }),

@@ -4,7 +4,7 @@ import { HelpScope, type useToasts } from "@paperboatlab/ui";
 import type { Dispatch, SetStateAction } from "react";
 import { api, type HubConf, type HubPackages, type KnownHub } from "./api.ts";
 import type { RegistryApp } from "./files.tsx";
-import { HELP, toast } from "./help.ts";
+import { failed, HELP, toast } from "./help.ts";
 import { HubQuestion } from "./HubQuestion.tsx";
 import { MakePackage } from "./MakePackage.tsx";
 import { RemoveHub } from "./RemoveHub.tsx";
@@ -14,6 +14,7 @@ export type HubDialogsProps = {
   answerHub: (o: HubPackages, install: string[], trust: boolean) => void;
   apps: RegistryApp[];
   fail: (e: unknown, title?: string) => number;
+  home: string | undefined;
   hub: HubConf | null;
   loadShelf: () => Promise<void>;
   pickFolder: (title: string) => Promise<string | null>;
@@ -22,7 +23,7 @@ export type HubDialogsProps = {
 };
 
 export function HubDialogs(o: HubDialogsProps) {
-  const { answerHub, apps, fail, hub, loadShelf, pickFolder, setHubs, show } = o;
+  const { answerHub, apps, fail, home, hub, loadShelf, pickFolder, setHubs, show } = o;
   const { hubAsk, making, removing, setMaking, setRemoving } = useDialogs();
   return (
     <>
@@ -31,6 +32,7 @@ export function HubDialogs(o: HubDialogsProps) {
           <MakePackage
             hub={hub.name}
             root={hub.root}
+            home={home}
             paths={making.paths}
             show={show}
             apps={{ malachite: "Malachite", ...Object.fromEntries(apps.map((a) => [a.name, a.label])) }}
@@ -54,9 +56,7 @@ export function HubDialogs(o: HubDialogsProps) {
               setRemoving(null);
               api.hubForget(r.id, packages).then((d) => {
                 d.removed.forEach((n) => show(toast("malachite.msg.package-removed", { name: n, hub: r.name })));
-                d.failed.forEach((f) =>
-                  show(toast("malachite.msg.package-not-removed", { name: f.name, error: f.why })),
-                );
+                d.failed.forEach((f) => show(failed("malachite.msg.package-not-removed", f.why, { name: f.name })));
                 api.hubs().then(setHubs);
               }, fail);
             }}

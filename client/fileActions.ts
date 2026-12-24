@@ -21,6 +21,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { api, type Entry, fileOps, type Item, type StaleLinks, type Workspace } from "./api.ts";
 import { guest } from "./guest.ts";
 import type { Mode } from "./commands.ts";
@@ -29,7 +30,7 @@ import { type FileActions, fileMenu } from "./fileMenu.ts";
 import type { RegistryApp } from "./files.tsx";
 import { backlinksOf, type Link } from "./graphLinks.ts";
 import { HELP, toast } from "./help.ts";
-import { useDialogs, useLayout, useTabs } from "./state/context.tsx";
+import { useDialogs, useGraph, useLayout, useTabs } from "./state/context.tsx";
 import { templateAskNote, type TemplateRow } from "./templateWords.ts";
 
 /** The window's file actions, for the ⋯ on a link or an embed in a note (malachite#327). The editor's menus are
@@ -76,6 +77,8 @@ export type FileActionsOf = {
   load: (p: string | null, disk?: boolean) => void;
   loadShelf: () => Promise<void>;
   locked: string | undefined;
+  /** What shows and what is typed go on under a file's new name, before its tabs and history do (App's `follow`). */
+  follow: (from: string, to: string) => void;
   open: (p: string, side?: boolean, view?: Mode, glance?: boolean) => void;
   openApp: (app: string, p: string, copy: boolean) => Promise<number | void>;
   reload: () => void;
@@ -118,6 +121,7 @@ export function useFileActions(o: FileActionsOf) {
     unsavedFiles,
     entries,
     fail,
+    follow,
     glance,
     items,
     keep,
@@ -140,20 +144,25 @@ export function useFileActions(o: FileActionsOf) {
   } = o;
   const { setTabs, current, setCurrent, preview, pinned, setPinned } = useTabs();
   const { page, setPage, setHideR } = useLayout();
+  const { moved: graphMoved } = useGraph();
   const { setTrashOpen, setAsk, setPicking, setMaking } = useDialogs();
 
   // undo in Files: a rename or move, Move to trash and a new file, note or folder are steps of the
   // window's; Ctrl Z in the tree, the toast's key and Edit › Undo (while Files has the focus) take them back
   const under = (x: string, from: string) => x === from || x.startsWith(`${from}/`);
   const moveIn = (x: string, from: string, to: string) => (under(x, from) ? to + x.slice(from.length) : x);
-  /** What follows a move: tabs, pinned tabs, the shown file and the kept editor states. */
-  const movedTo = (from: string, to: string) => {
-    treeView.current?.moved(from, to);
-    docStates.rename(from, to);
-    setTabs((t) => t.map((x) => moveIn(x, from, to)));
-    setPinned((s) => new Set([...s].map((x) => moveIn(x, from, to))));
-    if (currentRef.current && under(currentRef.current, from)) setCurrent(moveIn(currentRef.current, from, to));
-  };
+  /** What follows a move: tabs, pinned tabs, the shown file, the kept editor states and the root of the Graph's tree. */
+  const movedTo = (from: string, to: string) =>
+    // drawn at once: a key pressed before the page has the new name would be typing in the old file, and make it again
+    flushSync(() => {
+      follow(from, to);
+      treeView.current?.moved(from, to);
+      docStates.rename(from, to);
+      setTabs((t) => [...new Set(t.map((x) => moveIn(x, from, to)))]); // a tab of a file that was there before is the same
+      setPinned((s) => new Set([...s].map((x) => moveIn(x, from, to))));
+      if (currentRef.current && under(currentRef.current, from)) setCurrent(moveIn(currentRef.current, from, to));
+      graphMoved(from, to);
+    });
   /** What follows the trash: its tabs close (remembered, to open again if it comes back) and its kept states go. */
   const wasOpen = useRef(new Set<string>());
   const trashedHere = (p: string) => {
@@ -366,16 +375,17 @@ export function useFileActions(o: FileActionsOf) {
     sealedShown.current.set(path, id);
   };
   /** A rename or a move (Rename…, a drag): one step, with what it carried (a note's diagrams) and the links it
-   *  rewrote (those that named the file now name it where it is; undo takes both back). True once moved. */
+   *  rewrote (those that named the file now name it where it is; undo takes both back). The path it has once moved
+   *  (a folder typed in another case has its own name on a Mac's disk), undefined when it isn't. */
   const moveFile = (from: string, to: string) =>
     savedFirst(from).then((ok) =>
       !ok
-        ? false
+        ? undefined
         : api.move(from, to).then(
             (r) => {
-              movedTo(from, to);
+              movedTo(from, r.path);
               reload();
-              step({ kind: "move", items: [{ from, to, expect: r.expect }], carried: r.carried });
+              step({ kind: "move", items: [{ from, to: r.path, expect: r.expect }], carried: r.carried });
               if (r.links.links)
                 show(
                   toast("malachite.msg.links-rewritten", {
@@ -384,11 +394,11 @@ export function useFileActions(o: FileActionsOf) {
                   }),
                 );
               sealedLinks(r.links, from);
-              return true;
+              return r.path;
             },
             (e) => {
               fail(e);
-              return false;
+              return undefined;
             },
           ),
     );
@@ -435,7 +445,7 @@ export function useFileActions(o: FileActionsOf) {
         ok: "Rename",
         note: createElement(LinkImpact, { path: p, files: items }), // what the rename would rewrite, under the field
         run: (to) => {
-          if (to !== p) void moveFile(p, to).then((ok) => ok && renamed?.(p, to));
+          if (to !== p) void moveFile(p, to).then((at) => at && renamed?.(p, at));
         },
       });
     },
@@ -533,6 +543,7 @@ export function useFileActions(o: FileActionsOf) {
     fromTemplate,
     inFiles,
     made,
+    movedTo,
     nameFromTemplate,
     newNote,
     own,

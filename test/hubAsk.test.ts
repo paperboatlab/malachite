@@ -2,15 +2,7 @@
 //: the question for a hub that isn't yours, and the toasts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  askLines,
-  clashToast,
-  failedToast,
-  fromWords,
-  installedToast,
-  removeLines,
-  unreadToast,
-} from "../client/hubAsk.ts";
+import { askLines, clashToast, fromWords, installedToast, removeLines } from "../client/hubAsk.ts";
 
 const ask = [
   {
@@ -43,7 +35,10 @@ test("the question: who made the hub, a row each, the native-code line, and the 
     w.native,
     "A toolkit is native code: it is built and runs on this computer with your rights. Install it only if you trust Mara Lind.",
   );
-  assert.equal(w.trust, "Trust this hub: install and update its packages without asking");
+  assert.equal(
+    w.trust,
+    "Trust this hub: install and update its packages without asking, and run its web pages' scripts",
+  );
   assert.equal(w.go, "Install 1 and open");
   assert.equal(w.skip, "Open without them");
   assert.equal(askLines("Pump study", "", ask.slice(0, 1), []).go, "Open", "nothing ticked: it only opens");
@@ -56,7 +51,7 @@ test("the question: who made the hub, a row each, the native-code line, and the 
   assert.equal(askLines("Pump study", "Mara Lind", ask.slice(0, 1), []).native, undefined, "no toolkit, no line");
 });
 
-test("the toasts: installed or updated from the hub, a clash that changed nothing, a refusal", () => {
+test("the toasts: installed or updated from the hub, a clash that changed nothing", () => {
   assert.deepEqual(installedToast("Pump study", { name: "mytools", version: "0.2.0", update: false, addons: 2 }), {
     id: "malachite.msg.hub-package-installed",
     title: "mytools 0.2.0 installed from hub Pump study",
@@ -79,18 +74,6 @@ test("the toasts: installed or updated from the hub, a clash that changed nothin
       detail: "you have mytools 0.4.0 from git (github.com/ana/mytools) · nothing was changed",
     },
   );
-  assert.deepEqual(
-    failedToast("Pump study", {
-      name: "broken",
-      version: "1.0.0",
-      why: "paperboat package install: broken can't be installed: it needs Polynomials 4",
-    }),
-    {
-      id: "malachite.msg.hub-package-failed",
-      title: "broken 1.0.0 from hub Pump study isn't installed",
-      detail: "broken can't be installed: it needs Polynomials 4 · nothing was changed",
-    },
-  );
 });
 
 test("removing a hub: the question, a row per package only it brought, and what stays", () => {
@@ -109,25 +92,4 @@ test("removing a hub: the question, a row per package only it brought, and what 
   ]);
   assert.deepEqual(w.stays, ["optimization stays: you installed it yourself."]);
   assert.equal(w.go, "Remove");
-});
-
-test("a CLI with no package command says to update Paperboat, not to fix hub.toml (#386)", () => {
-  assert.deepEqual(unreadToast("work", new Error("no command 'package' · paperboat help lists them")), {
-    id: "malachite.msg.hub-packages-old-cli",
-    title: "work's packages can't be checked",
-    detail:
-      "this Paperboat has no package command (no command 'package') · update Paperboat; the hub opens without them",
-  });
-});
-
-test("a hub.toml [packages] Paperboat can't read says so as the hub opens, in the CLI's words", () => {
-  assert.deepEqual(
-    unreadToast("Pump study", new Error("paperboat package check: qa-humanize: '^1.0' isn't a range Paperboat reads")),
-    {
-      id: "malachite.msg.hub-packages-unreadable",
-      title: "Pump study's packages can't be read",
-      detail:
-        "qa-humanize: '^1.0' isn't a range Paperboat reads · fix [packages] in .paperboat/hub.toml; the hub opens without them",
-    },
-  );
 });

@@ -190,25 +190,6 @@ export type BlockApi = {
 /** What a note leaves in the window's DocStates: its ProseMirror state, history and all. */
 type KeptBlocks = { state: EditorState };
 
-/** The step that makes `state` read `text`: only the part that differs is replaced, so the caret stays outside it;
- *  a step of its own in the history (closeHistory), marked `reload` so it isn't saved back as typing. */
-export function reloadStep(state: EditorState, text: string): Transaction | null {
-  const next = parse(text),
-    tr = state.tr;
-  const start = state.doc.content.findDiffStart(next.content);
-  if (start !== null) {
-    let { a, b } = state.doc.content.findDiffEnd(next.content)!;
-    const overlap = start - Math.min(a, b);
-    if (overlap > 0) {
-      a += overlap;
-      b += overlap;
-    }
-    tr.replace(start, a, next.slice(start, b));
-  }
-  if (next.attrs.front !== state.doc.attrs.front) tr.setDocAttribute("front", next.attrs.front);
-  if (!tr.docChanged) return null;
-  return closeHistory(tr).setMeta("reload", true);
-}
 type CursorUiState = {
   caret: CursorRect | null;
   bounds: CursorRect | null;
@@ -1019,7 +1000,13 @@ export function BlockEditor({
     );
     return true;
   };
+  // live editing ended while the note shows: the editor goes on as any other's, with its caret and its history
+  const alone = useRef(() => {});
   useEffect(() => {
+    if (!session) alone.current();
+  }, [session]);
+  useEffect(() => {
+    let live = session;
     const kept = !session && path && states ? states.take<KeptBlocks>(`${path}#blocks`, text) : undefined;
     const runAllKeys = {
       "Mod-Shift-Enter": () => {
@@ -1068,7 +1055,7 @@ export function BlockEditor({
         };
       },
     });
-    const mounted = [
+    const own = [
       overlayEscape,
       keymap(runAllKeys),
       findMarks,
@@ -1093,8 +1080,8 @@ export function BlockEditor({
       inlineFormatPlugin,
       cursorSyncPlugin,
       blockEscape,
-      ...plugins(!!session),
     ];
+    const mounted = [...own, ...plugins(!!session)];
     // the history kept for this note: this mount's plugins over the kept state (prosemirror-history's field carries
     // over by its key); a note changed on disk meanwhile comes in as one more step
     let linkId = 0;
@@ -1110,7 +1097,7 @@ export function BlockEditor({
         ? kept.data.state.reconfigure({ plugins: mounted })
         : EditorState.create({ doc: parse(text), plugins: mounted });
     if (kept && !kept.same) {
-      const tr = reloadStep(state, text);
+      const tr = mergeStep(state, serialize(state.doc), text, true);
       if (tr) state = state.apply(tr);
     }
     const view = new EditorView(host.current!, {
@@ -1297,7 +1284,7 @@ export function BlockEditor({
       dispatchTransaction(tr) {
         if (tr.selectionSet) ticks.current = 0; // the caret moved: a run of backticks ends
         const was = view.state.doc;
-        if (session) session.apply(tr);
+        if (live) live.apply(tr);
         else view.updateState(view.state.apply(tr));
         const next = view.state;
         if (next.doc !== was && !tr.getMeta("reload")) change.current(serialize(next.doc)); // a plugin's appended change counts too; the disk's own text isn't typing
@@ -1362,7 +1349,7 @@ export function BlockEditor({
       },
       reload: (t) => {
         if (view.isDestroyed) return false;
-        const tr = reloadStep(view.state, t);
+        const tr = mergeStep(view.state, serialize(view.state.doc), t, true);
         if (tr) view.dispatch(tr);
         return !!tr;
       },
@@ -1379,16 +1366,27 @@ export function BlockEditor({
     });
     if (kept) view.dispatch(view.state.tr.scrollIntoView()); // the caret where it was, in sight
     // live in the window's store while it shows: a rename moves it, a trash means it keeps nothing as its tab closes
-    const detach =
-      !session && path && states
+    const attach = () =>
+      path && states
         ? states.attach(`${path}#blocks`, () => ({
             text: serialize(view.state.doc),
             data: { state: view.state } satisfies KeptBlocks,
           }))
         : undefined;
-    return () => {
+    let detach = session ? undefined : attach();
+    const leave = () => {
       hidePeers?.();
-      session?.detach();
+      live?.detach();
+      live = undefined;
+    };
+    alone.current = () => {
+      if (!live) return;
+      leave();
+      view.updateState(view.state.reconfigure({ plugins: [...own, ...plugins()] }));
+      detach = attach();
+    };
+    return () => {
+      if (live) leave();
       detach?.();
       viewRef.current = null;
       view.destroy();
@@ -1400,7 +1398,7 @@ export function BlockEditor({
     label: `${l[0].toUpperCase()}${l.slice(1)} snippet`,
     group: "Math & code",
     shortcut: "```" + l,
-    keys: "code cell run",
+    alias: ["code cell", "run code", "script", "program"],
     icon: (`lang-${l}` in ICONS ? `lang-${l}` : "file-code") as IconName,
     insert: (v: EditorView) => insertSnippet(v, l),
   }));
@@ -1412,7 +1410,7 @@ export function BlockEditor({
           label: "Diagram",
           group: "Insert",
           icon: "edit",
-          keys: "draw flowchart svg",
+          alias: ["draw", "flowchart", "sketch", "boxes and arrows", "svg"],
           insert: (v) => insertEmbed(v, { wiki: false, target: embeds.newDiagram!(), alt: "Diagram", draft: true }),
         },
       ]
@@ -1424,7 +1422,7 @@ export function BlockEditor({
           label: "Note or file",
           group: "Insert",
           icon: "file",
-          keys: "embed transclude psf pst flow section link",
+          alias: ["embed", "show a file", "section", "flow", "station", "include"],
           insert: (v) => insertEmbed(v, { wiki: true, target: "", draft: true }),
         },
       ]
@@ -1432,16 +1430,16 @@ export function BlockEditor({
   const media: BlockKind[] = embeds?.targets
     ? (
         [
-          ["image", "Image", "file-media", "picture photo png jpg"],
-          ["video", "Video", "file-media", "movie clip mp4 webm"],
-          ["audio", "Audio", "volume", "sound wav mp3 ogg"],
+          ["image", "Image", "file-media", ["picture", "photo", "png", "jpg", "figure"]],
+          ["video", "Video", "file-media", ["movie", "clip", "mp4", "webm", "film"]],
+          ["audio", "Audio", "volume", ["sound", "music", "wav", "mp3", "recording"]],
         ] as const
-      ).map(([accept, label, icon, keys]) => ({
+      ).map(([accept, label, icon, alias]) => ({
         id: accept,
         label,
         group: "Insert",
         icon,
-        keys,
+        alias,
         insert: (v: EditorView) => insertEmbed(v, { wiki: false, target: "", draft: true, accept }),
       }))
     : [];
@@ -1452,7 +1450,7 @@ export function BlockEditor({
       group: "Inline",
       glyph: "$",
       shortcut: "$",
-      keys: "latex formula",
+      alias: ["latex", "formula", "symbol", "inline equation"],
       insert: (b) => {
         const pos = b.state.selection.from;
         setTimeout(() => {
@@ -1469,7 +1467,7 @@ export function BlockEditor({
             group: "Inline",
             glyph: "[[",
             shortcut: "[[",
-            keys: "wikilink note",
+            alias: ["wikilink", "link a note", "reference", "connect"],
             insert: (b: EditorView) => {
               const pos = b.state.selection.from;
               setTimeout(() => {
@@ -1484,7 +1482,7 @@ export function BlockEditor({
             group: "Inline",
             icon: "file" as IconName,
             shortcut: "![[",
-            keys: "transclude",
+            alias: ["embed a note", "transclude", "include", "show a file"],
             insert: (b: EditorView) => {
               const pos = b.state.selection.from;
               setTimeout(() => {
@@ -1501,6 +1499,7 @@ export function BlockEditor({
   const items: SearchItem[] = kinds.map((k: BlockKind) => ({
     id: k.id,
     label: k.label,
+    alias: k.alias,
     group: k.group,
     icon: k.icon,
     shortcut: k.shortcut,

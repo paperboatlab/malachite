@@ -173,12 +173,13 @@ test("Ctrl K › Export note as HTML… is in commands.json, with no menu and no
   const all = JSON.parse(
     fs.readFileSync(path.join(import.meta.dirname, "..", "docs", "export", "commands.json"), "utf8"),
   );
-  const c = (all.commands as { id: string }[]).find((x) => x.id === "reader.noteHtml");
-  assert.deepEqual(c, {
-    id: "reader.noteHtml",
-    label: "Export note as HTML…",
-    menu: [],
-    keys: [],
-    when: "a note is open",
-  });
+  const c = (all.commands as { id: string; label: string; menu: string[]; keys: string[]; when?: string }[]).find(
+    (x) => x.id === "reader.noteHtml",
+  );
+  assert.ok(c);
+  const { id, label, menu, keys, when } = c;
+  assert.deepEqual(
+    { id, label, menu, keys, when },
+    { id: "reader.noteHtml", label: "Export note as HTML…", menu: [], keys: [], when: "a note is open" },
+  );
 });

@@ -1,7 +1,7 @@
 // The app server's API (server/main.ts), typed for the page.
 import { appBase } from "./guest.ts";
 import type { MakeDry } from "@paperboatlab/ui/packages";
-import { sha256Hex } from "@paperboatlab/ui/pbr";
+import { sha256Hex } from "@paperboatlab/ui/pbr/node";
 import type { Ask, Brought, Installed } from "./hubAsk.ts";
 import type { HubNeedRow } from "./hubNotice.ts";
 import type { TemplateShelf } from "./templateWords.ts";
@@ -9,7 +9,7 @@ import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml } from "@paperboatlab/ui/editor";
 import { shownIn } from "./filesShown.ts";
 import { withoutBom } from "../shared/text.ts";
-import type { HubPlace as Place } from "@paperboatlab/ui/hub";
+import type { HubPlace } from "@paperboatlab/ui/hub";
 import type { FileOpReason, FileOps, Stamp } from "@paperboatlab/ui/files";
 import { httpSettingsIO, type SettingsIO, type AppSession, type RecentStore } from "@paperboatlab/ui/workspace";
 import type { RegistryApp } from "./files.tsx";
@@ -91,7 +91,7 @@ export type HubConf = {
   conflicts: string[];
 };
 /** A hub this machine knows ($PAPERBOAT_HOME/hubs.toml). */
-export type { Place };
+export type Place = Exclude<HubPlace, "remote">;
 export type KnownHub = {
   id: string;
   path: string;
@@ -155,6 +155,11 @@ const q = (p: string) => encodeURIComponent(p);
 // the kit's own SHA-256: `crypto.subtle` is there on localhost and https only, and a save works on plain http too
 const textHash = (text: string) => sha256Hex(new TextEncoder().encode(withoutBom(text)));
 
+/** The new name of a file a request was refused for, because a rename or a move took it there (server's Moved). */
+export const wentTo = (e: unknown): string | undefined => {
+  const to = (e as { body?: { moved?: unknown } }).body?.moved;
+  return (e as { status?: number }).status === 409 && typeof to === "string" ? to : undefined;
+};
 /** A save refused because the file moved on (server's MovedOn): the text it holds now. */
 export const movedOn = (e: unknown): string | undefined => {
   const t = (e as { status?: number; body?: { text?: unknown } }).body?.text;
@@ -180,7 +185,8 @@ export const api = {
     ),
   /** The NeedsNotice's rows checked again, and its Install: the hub's own from its folder (`path`), else from an index. */
   hubPackagesCheck: () => call<{ notice: HubNeedRow[]; trusted: boolean }>("POST", "/api/hub/packages/check", {}),
-  /** Trust this hub: its own packages install and update without asking (kept in your settings). */
+  /** Trust this hub: its own packages install and update without asking, its web pages' scripts run (kept in your
+   *  settings). */
   hubTrust: (trusted: boolean) => call<{ trusted: boolean }>("POST", "/api/hub/trust", { trusted }),
   /** Make a package: `paths` as listed (taken or not), else the hub's files something takes. */
   makeFiles: (paths?: string[]) =>
@@ -190,8 +196,10 @@ export const api = {
       paths ? { paths } : {},
     ),
   /** The dry run (`package make --dry-run`) as the kit's MakePackage takes it, with `installed`: the package of that
-   *  name you have already, else null. */
-  makeDry: (name: string, files: string[]) => call<MakeDry>("POST", "/api/make/dry", { name, files }),
+   *  name you have already, else null. `to`: the folder it would go in, none the hub's packages/; `there` says whether
+   *  the package's folder is in it already. */
+  makeDry: (name: string, files: string[], to?: string) =>
+    call<MakeDry>("POST", "/api/make/dry", { name, files, folder: to }),
   makePackage: (o: { name: string; files: string[]; licence: string; where: "hub" | "folder"; folder?: string }) =>
     call<Made>("POST", "/api/make", o),
   /** Install it for me now: a folder this server's make wrote; how many add-ons it installed. */
@@ -294,6 +302,7 @@ export const api = {
     call<{ icons: Record<string, string> }>("POST", "/api/icon", { path, icon }),
   move: (from: string, to: string, expect?: Stamp, undone = false) =>
     call<{
+      path: string;
       expect: Stamp;
       changed: boolean;
       carried: { moved: { from: string; to: string }[]; copied: { path: string }[] };

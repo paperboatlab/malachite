@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { END, filesMore, tempDir, skip, startApp } from "./browser.ts";
+import { END, filesMore, tempDir, skip, startApp, twoCases } from "./browser.ts";
 
 const write = (root: string, files: Record<string, string>) => {
   for (const [f, text] of Object.entries(files)) {
@@ -196,6 +196,51 @@ test("what is typed goes with a move or Move to trash, never back to the old pat
     await folder("big").dragTo(folder("dest"));
     await page.getByRole("dialog").getByRole("button", { name: "Move", exact: true }).click();
     await waitFor(() => there("dest/big/f100.md") && !there("big"));
+  } finally {
+    await close();
+  }
+});
+
+test("a rename into a folder typed in another case: the tab and the links have the folder's own name, and Undo takes it back", {
+  skip: skip || twoCases,
+  timeout: 120_000,
+}, async () => {
+  const dir = tempDir("mlc-fundo-case-"),
+    hub = path.join(dir, "hub"),
+    LINK = "# Beta\n\n[t](tank.md)\n";
+  write(hub, {
+    ".paperboat/hub.toml": 'id = "h_fundocase"\nname = "fundo"\nschema = 3\n',
+    "b.md": LINK,
+    "tank.md": "# Tank\n",
+    "runs/keep.md": "# Keep\n",
+  });
+  const { browser, url, close } = await startApp(hub, { tmp: dir });
+  const read = (p: string) => fs.readFileSync(path.join(hub, p), "utf8");
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    await page.goto(`${url}?open=tank.md`);
+    // the note that is open is the row Files has as the current one
+    const current = page.locator('[role="treeitem"][aria-selected="true"]', { hasText: "tank" });
+    await current.click();
+    await page.keyboard.press("F2");
+    await page.getByLabel("Path in the hub").fill("Runs/tank.md");
+    await page.keyboard.press("Enter");
+    await page.getByText("Moved tank.md to runs/").first().waitFor({ timeout: 6000 });
+    assert.equal(read("b.md"), LINK.replace("tank.md", "runs/tank.md"));
+    await current.waitFor({ timeout: 4000 });
+    assert.equal(await current.getAttribute("aria-level"), "2", "in the folder");
+    // what is typed in it is saved in it
+    await page.locator(".pm-doc").getByText("Tank").click();
+    await page.keyboard.press(END);
+    await page.keyboard.type(" 2");
+    await waitFor(() => read("runs/tank.md").includes("# Tank 2"));
+    assert.deepEqual(fs.readdirSync(path.join(hub, "runs")).sort(), ["keep.md", "tank.md"]);
+    await page
+      .locator(".toast", { hasText: "Moved tank.md to runs/" })
+      .getByRole("button", { name: "Undo", exact: true })
+      .click();
+    await waitFor(() => read("b.md") === LINK);
+    assert.ok(read("tank.md").includes("# Tank 2"));
   } finally {
     await close();
   }

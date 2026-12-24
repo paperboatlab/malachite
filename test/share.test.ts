@@ -8,6 +8,7 @@ import { once } from "node:events";
 import WebSocket from "ws";
 import http from "node:http";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { Control } from "../server/control.ts";
@@ -18,7 +19,9 @@ import { codeFile, ensureCode, newCode, readCode, spoken, Tries } from "../serve
 import { EACH, ownerOf, WAIT_MS } from "../server/shareDoors.ts";
 import { People, personName, SESSION_MS } from "../server/sharePeople.ts";
 import { CELLS, CLOSED, OPEN } from "../server/shareRoutes.ts";
+import { trust } from "../server/trust.ts";
 import { makeHub, tempDir } from "./browser.ts";
+import { zip } from "./fakes.ts";
 import { standInCli } from "./standIn.ts";
 
 const THERE = "127.0.0.2";
@@ -432,6 +435,7 @@ test("signed in: the notes, files, search, pictures, trash, versions and undo of
 
 test("signed in: every closed route is refused, and so are cells without --share-cells", { skip }, async () => {
   const t = await shared();
+  trust(t.app.hub!.id, t.root); // for whoever sits at it: its pages stay closed to the others
   try {
     const ask = await t.inside();
     const each = async (routes: readonly string[], want: string) => {
@@ -556,10 +560,29 @@ test("a path out of the hub, a hidden one, or one in the hub's own packages is r
       403,
     );
     assert.equal(fs.existsSync(path.join(tmp, "x.html")), false);
-    // a note that embeds a hidden file, or one outside, shows nothing of it; one the hub shows, it does
-    for (const f of ["seen.jl", "seen.csv"]) fs.writeFileSync(at(f), "x,y\nhidden-secret,1\n");
+    // a note that names a hidden file, or one outside, shows nothing of it, whatever draws it; one the hub shows, it does
+    const secret = "hidden-secret";
+    const subsystem = JSON.stringify({
+      paperboat: 1,
+      kind: "subsystem",
+      name: secret,
+      version: "0.1.0",
+      flow: { nodes: [], edges: [] },
+    });
+    const station = zip({ "PACKAGE.json": JSON.stringify({ name: secret, version: "0.1.0" }), "descriptor.toml": "" });
+    const keys = JSON.stringify({ schema: "paperboat-keys/1", app: "x", keys: [{ keys: "F9", label: secret }] });
+    const picture = `<svg xmlns="http://www.w3.org/2000/svg"><!-- ${secret} --></svg>`;
+    for (const dir of ["", ".secret/", ".git/"]) {
+      fs.writeFileSync(at(`${dir}seen.pss`), subsystem);
+      fs.writeFileSync(at(`${dir}seen.pst`), station);
+      fs.writeFileSync(at(`${dir}seen.json`), keys);
+      fs.writeFileSync(at(`${dir}seen.txt`), secret);
+      fs.writeFileSync(at(`${dir}seen.svg`), picture);
+      for (const f of ["seen.jl", "seen.csv"]) fs.writeFileSync(at(dir + f), `x,y\n${secret},1\n`);
+    }
+    const inlined = Buffer.from(picture).toString("base64"); // a picture, as a note's own page holds it
     const embeds = async (p: string) => {
-      const text = `# E\n\n![[${p}]]\n\n![x](${p})\n`;
+      const text = `# E\n\n![[${p}]]\n\n![x](${p})\n\n\`\`\`reference keys ${p}\n\`\`\`\n`;
       assert.equal((await ask("/api/note?path=e.md", { method: "PUT", body: { text } })).status, 200);
       const ways = [
         await ask("/api/reader/page?page=e"),
@@ -569,18 +592,25 @@ test("a path out of the hub, a hidden one, or one in the hub's own packages is r
         await ask("/api/index"),
       ];
       for (const r of ways) assert.equal(r.status, 200);
-      return ways.map((r) => /hidden-secret|Outside secret/.test(r.text));
+      return ways.map((r) => /hidden-secret|Outside secret/.test(r.text) || r.text.includes(inlined));
     };
     // once the hub's index has them: it waits until the files are still, so nothing is written meanwhile
+    const drawn = ["seen.jl", "seen.csv", "seen.pss", "seen.pst", "seen.json"];
     let index = "";
-    for (const end = Date.now() + 10_000; !(index.includes("seen.jl") && index.includes("seen.csv")); ) {
+    for (const end = Date.now() + 10_000; ![...drawn, "seen.svg"].every((f) => index.includes(f)); ) {
       assert.ok(Date.now() < end, "the index never had the files");
       await new Promise((r) => setTimeout(r, 100));
       index = (await ask("/api/index")).text;
     }
-    for (const p of ["seen.jl", "seen.csv"]) assert.deepEqual((await embeds(p)).slice(0, 2), [true, true], p);
+    for (const p of drawn) assert.deepEqual((await embeds(p)).slice(0, 2), [true, true], p);
+    assert.equal((await embeds("seen.svg"))[1], true, "a picture is inside the note's own page");
+    const none = [false, false, false, false, false];
     for (const p of [".secret/a.csv", ".secret/a.jl", ".secret/a.md", ".env", "out/outside.md", "git/config"])
-      assert.deepEqual(await embeds(p), [false, false, false, false, false], p);
+      assert.deepEqual(await embeds(p), none, p);
+    // `git` is a link to a hidden folder
+    for (const dir of [".secret", "git"])
+      for (const f of [...drawn, "seen.txt", "seen.svg"])
+        assert.deepEqual(await embeds(`${dir}/${f}`), none, `${dir}/${f}`);
   } finally {
     await t.close();
   }
@@ -606,6 +636,7 @@ test("no answer, event or refusal names a place on the computer, or the code", {
         texts.push(r.text, JSON.stringify(r.headers).replace(/malachite_\d+=[\w-]+/g, ""));
         return r;
       };
+      assert.equal((await ask("/api/workspace")).json.home, "", "the host's home folder is the host's");
       t.app.hub!.log("copied", "a.md", { to: path.join(tmp, "elsewhere"), from: "~/there", kind: "note" });
       for (const r of Object.keys(OPEN).filter((x) => x.startsWith("GET /api")))
         for (const q of ["", "?path=a.md", "?path=missing.md", "?id=x", `?path=${"n".repeat(300)}.md`])
@@ -628,7 +659,7 @@ test("no answer, event or refusal names a place on the computer, or the code", {
       for (const b of back) b();
     }
     for (const x of texts) {
-      assert.ok(!x.includes(tmp) && !x.includes(home), x.slice(0, 400));
+      assert.ok(!x.includes(tmp) && !x.includes(home) && !x.includes(os.homedir()), x.slice(0, 400));
       assert.ok(!/elsewhere|~\/there/.test(x), x.slice(0, 400));
     }
     const hubText = fs

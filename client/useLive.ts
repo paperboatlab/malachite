@@ -1,8 +1,9 @@
 // One event stream for the shared hub. Keep a note's history across tab changes and keep sending
 // what was typed in it even when the window has gone to another note.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Presence } from "../shared/types.ts";
 import type { NoteData } from "./api.ts";
+import { extOf } from "./files.tsx";
 import { ask, listen, look, onBack, onWay, refusedAs, wayNow, windowId } from "./connection.ts";
 import { goneBy, guest, sharedHub } from "./guest.ts";
 import { liveSocket } from "./liveSocket.ts";
@@ -28,8 +29,13 @@ export function useLive(o: {
   saved: (path: string) => void;
   failed: (path: string, text: string, why: string, shown: boolean) => void;
   reload: (path: string) => void;
+  /** The note isn't edited together any more: its text here, and the one the server had last. `tooLarge`: a change made
+   *  it too large for that. */
+  ended: (path: string, text: string, confirmed: string, tooLarge: boolean) => void;
   /** Words typed in the note are only in this version of it now. */
   lost: (path: string, version?: string) => void;
+  /** The server says a note asked for as `from` is `to` now: the whole window follows (and calls `moved` here). */
+  onMoved: (from: string, to: string) => void;
 }) {
   const current = useRef(o);
   current.current = o;
@@ -43,17 +49,57 @@ export function useLive(o: {
       }),
     [sessions],
   );
+  // Asked by a name the note no longer has: the window follows, and the same is asked by the new one.
+  const ask = useMemo<Ask>(
+    () => async (route, body, keepalive) => {
+      const r = await socket.ask(route, body, keepalive),
+        from = (body as { path?: unknown }).path,
+        to = r.body?.moved;
+      if (r.status !== 409 || typeof from !== "string" || typeof to !== "string") return r;
+      current.current.onMoved(from, to);
+      return socket.ask(route, { ...body, path: to }, keepalive);
+    },
+    [socket],
+  );
+
+  /** A file or a folder is called `to` now: the notes open here go on under it, with what was typed in them. */
+  const moved = useCallback(
+    (from: string, to: string) => {
+      for (const [p, s] of [...sessions]) {
+        if (p !== from && !p.startsWith(`${from}/`)) continue;
+        const name = to + p.slice(from.length);
+        // one that is no note any more keeps the old name, which the server ends. What is typed from here on is saved as
+        // in any file; what the server has is in it already
+        if (extOf(name) !== "md") {
+          if (!s.pending) current.current.saved(name);
+          continue;
+        }
+        sessions.delete(p);
+        sessions.set(name, s);
+        s.moved(name);
+      }
+    },
+    [sessions],
+  );
+
   const path = sharedHub && o.hub ? o.note?.path : undefined;
   const sealed = o.note?.sealed;
   const session = useMemo(() => {
     if (!path || !o.note) return;
     const known = sessions.get(path);
     if (known && !known.status().gone && !known.status().off && known.status().sealed === !!sealed) return known;
-    const lost = (version?: string) => current.current.lost(path, version);
-    return new LiveSession(
-      { path, window: windowId, text: o.note.text, ask: socket.ask, connected, lost },
+    const made: LiveSession = new LiveSession(
+      {
+        path,
+        window: windowId,
+        text: o.note.text,
+        ask,
+        connected,
+        lost: (version?: string) => current.current.lost(made.path, version),
+      },
       guest ? socket : undefined,
     );
+    return made;
   }, [path, sealed, sessions, socket]);
 
   useEffect(() => {
@@ -101,17 +147,22 @@ export function useLive(o: {
 
   useEffect(() => {
     if (!session) return;
-    const p = session.path;
-    if (sessions.get(p) !== session) {
-      sessions.set(p, session);
+    if (sessions.get(session.path) !== session) {
+      sessions.set(session.path, session);
       session.watch((text) => {
+        const p = session.path; // as it is called now (`moved`)
         if (sessions.get(p) === session) current.current.changed(p, text);
       });
       session.subscribe((status) => {
+        const p = session.path;
         if (sessions.get(p) !== session) return;
         if (status.gone || status.off) {
           sessions.delete(p);
-          if (current.current.note?.path === p) current.current.reload(p);
+          if (status.off) {
+            // the others see its caret no more
+            if (status.joined) void request("leave", { window: windowId, path: p }).catch(() => {});
+            current.current.ended(p, session.text, session.confirmed, status.joined && session.tooLarge);
+          } else if (current.current.note?.path === p) current.current.reload(p);
         } else if (status.head === "saved" && status.joined) current.current.saved(p);
         else if (status.joined && status.why)
           current.current.failed(p, session.text, status.why, current.current.note?.path === p);
@@ -121,5 +172,14 @@ export function useLive(o: {
     session.show();
     return () => void session.part();
   }, [sessions, session]);
-  return { session: session?.status().off || session?.status().gone ? undefined : session, sessions, people };
+  const status = session?.status(),
+    ended = !!status && (status.off || status.gone);
+  return {
+    session: ended ? undefined : session,
+    /** The note's editor began with a session, and keeps what it has when that ends. */
+    began: !!status && (!ended || status.joined),
+    sessions,
+    people,
+    moved,
+  };
 }

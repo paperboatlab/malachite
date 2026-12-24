@@ -15,7 +15,7 @@ import path from "node:path";
 import { WebSocketServer } from "ws";
 import { WebSocketEndpoint, type WebSocketChannel } from "@paperboatlab/collab/websocket";
 import { say } from "../shared/messages.ts";
-import { type Hub, HubError, paperboatHome } from "./hub.ts";
+import { type Hub, HubError, Moved, paperboatHome } from "./hub.ts";
 import { refusal, send } from "./responses.ts";
 import { type Handler, type HubCtx, Reply } from "./routes/context.ts";
 import { codeFile, ensureCode, isCode, readCode, real, spoken, Tries } from "./shareCode.ts";
@@ -185,7 +185,8 @@ export class Share {
     // another hub here now: their pages hear nothing more, and say so
     if (!this.here()) return this.leave(on, { type: "hub-closed" });
     const m = plainMessage(e, this.to.cells);
-    if (!m) return;
+    // a move into a hidden folder, or out of one, isn't another computer's to hear of
+    if (!m || (m.type === "moved" && ![m.from, m.to].every((p) => canRead(this.here()!, String(p))))) return;
     this.tidy();
     this.people.tell(this.people.connected(), m);
   }
@@ -292,8 +293,10 @@ export class Share {
               ? { status: result.status, body: result.body as Record<string, unknown> }
               : { status: 200, body: result };
           } catch (e) {
-            if (e instanceof HubError)
-              return { status: e.status, body: { id: e.id, error: this.withoutPlaces(e.message) } };
+            if (e instanceof HubError) {
+              const error = this.withoutPlaces(e.message);
+              return { status: e.status, body: { id: e.id, error, ...(e instanceof Moved && { moved: e.to }) } };
+            }
             return { status: 500, body: null };
           }
         });

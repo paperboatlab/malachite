@@ -67,6 +67,7 @@ export function readerHub(
         }
       },
       file: (p) => {
+        if (!hub.showable(p)) return undefined; // a path as the note writes it (a reference block's)
         try {
           const abs = hub.resolve(p),
             st = fs.statSync(abs);
@@ -77,6 +78,7 @@ export function readerHub(
         }
       },
       station: (p) => {
+        if (!hub.showable(p)) return undefined;
         try {
           return stationInfo(hub.resolve(p));
         } catch {

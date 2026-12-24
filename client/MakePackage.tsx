@@ -16,7 +16,7 @@ type Show = ReturnType<typeof useToasts>["show"];
 export function malachiteMake(addFiles: boolean): MakeCalls {
   return {
     make: async ({ name, files, dry, to, license }) => {
-      if (dry) return api.makeDry(name, files);
+      if (dry) return api.makeDry(name, files, to);
       const made = await api.makePackage({
         name,
         files,
@@ -36,6 +36,7 @@ export function malachiteMake(addFiles: boolean): MakeCalls {
 export function MakePackage({
   hub,
   root,
+  home,
   paths,
   apps,
   show,
@@ -48,6 +49,8 @@ export function MakePackage({
   hub: string;
   /** The hub's folder on this computer: the dry run's paths are under it. */
   root: string;
+  /** The home folder, said as ~. */
+  home?: string;
   /** The note or folder chosen in Files; none: Settings', the hub's files something takes, to pick. */
   paths?: string[];
   /** An app's label by its manifest name, for It becomes ("Malachite templates · Malachite"). */
@@ -78,6 +81,7 @@ export function MakePackage({
       paths={files}
       root={root}
       hub={hub}
+      home={home}
       pick={!fromFiles}
       apps={apps}
       lead={makeLead(fromFiles)}

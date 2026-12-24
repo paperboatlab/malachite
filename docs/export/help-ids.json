@@ -970,7 +970,7 @@
     {
       "id": "malachite.msg.not-a-reader-setting",
       "kind": "message",
-      "title": "{key} is not a reader setting (title, icon, start, other_pages, margin, on_this_page, hidden)"
+      "title": "{key} is not a reader setting (title, icon, accent, start, other_pages, margin, on_this_page, hidden)"
     },
     {
       "id": "malachite.msg.reader-one-line",
@@ -996,6 +996,31 @@
       "id": "malachite.msg.reader-icon-not-square",
       "kind": "message",
       "title": "The icon {icon} isn't square"
+    },
+    {
+      "id": "malachite.msg.reader-accent",
+      "kind": "message",
+      "title": "accent is vermilion, blue, purple, green or slate, not \"{value}\""
+    },
+    {
+      "id": "malachite.msg.reader-link-title",
+      "kind": "message",
+      "title": "Link {number} in reader.toml has no title"
+    },
+    {
+      "id": "malachite.msg.reader-link-icon",
+      "kind": "message",
+      "title": "The link {title} asks for an icon there isn't: {icon}"
+    },
+    {
+      "id": "malachite.msg.reader-link-url",
+      "kind": "message",
+      "title": "The link {title} has an address the reader doesn't open: {url}"
+    },
+    {
+      "id": "malachite.msg.reader-links-many",
+      "kind": "message",
+      "title": "The link {title} is one too many"
     },
     {
       "id": "malachite.msg.reader-start-missing",
@@ -1191,6 +1216,11 @@
       "id": "malachite.msg.live-off",
       "kind": "message",
       "title": "live editing isn't on for this hub"
+    },
+    {
+      "id": "malachite.msg.live-too-large",
+      "kind": "message",
+      "title": "{name} is too large to be edited together"
     },
     {
       "id": "malachite.msg.words-kept",

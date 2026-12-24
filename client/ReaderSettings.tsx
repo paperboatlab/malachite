@@ -1,12 +1,14 @@
-// Settings › Hub › Reader: how Malachite reader shows the hub, `.paperboat/reader.toml` (server/readerConf.ts). Seven
-// rows: Title, Icon (a picture of the hub's), Start (a note), Other pages (Listed or Hidden), Margin (Zen, Normal or
+// Settings › Hub › Reader: how Malachite reader shows the hub, `.paperboat/reader.toml` (server/readerConf.ts). Nine
+// rows: Title, Icon (a picture of the hub's), Accent (one of the kit's five), Links (how many the bar has: they are
+// written in the file), Start (a note), Other pages (Listed or Hidden), Margin (Zen, Normal or
 // Fill, the same presets as Settings › Malachite › Margin), On this page and Hidden (the folders, files and globs the
 // reader leaves out: a chip each, a picker for the hub's own and a well for a glob); a key that reads as its default says why under its row.
 // An example shows them read-only.
 import { Icon, Segmented, Select, SettingRow, SettingsSection, type SelectOption } from "@paperboatlab/ui";
-import { READER_MARGINS } from "@paperboatlab/ui/reader";
+import { READER_ACCENTS, READER_MARGINS } from "@paperboatlab/ui/reader";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "./api.ts";
+import type { Said } from "../shared/messages.ts";
 import type { Entry, ReaderConf, ReaderKey } from "../shared/types.ts";
 
 const PICTURE = /\.(png|jpe?g|gif|webp|svg)$/i;
@@ -76,20 +78,21 @@ export function ReaderSettings({ readOnly, onFail }: { readOnly?: boolean; onFai
     );
     return sending.current;
   };
-  const hint = (text: string, key: ReaderKey): ReactNode => {
-    const w = conf.wrong[key];
-    return w ? (
+  const withWrong = (text: string, wrong: Said[]): ReactNode =>
+    wrong.length ? (
       <>
         {text}
-        <span className="reader-wrong" role="status">
-          <Icon name="warning" size={12} />
-          {w.detail ? `${w.title} · ${w.detail}` : w.title}
-        </span>
+        {wrong.map((w) => (
+          <span key={w.title} className="reader-wrong" role="status">
+            <Icon name="warning" />
+            {w.detail ? `${w.title} · ${w.detail}` : w.title}
+          </span>
+        ))}
       </>
     ) : (
       text
     );
-  };
+  const hint = (text: string, key: ReaderKey) => withWrong(text, conf.wrong[key] ? [conf.wrong[key]] : []);
   const w = conf.written;
   const hidden: string[] = w.hidden ? JSON.parse(w.hidden) : []; // as written: a row shows what the file says
   return (
@@ -119,6 +122,26 @@ export function ReaderSettings({ readOnly, onFail }: { readOnly?: boolean; onFai
           options={options(choices.pictures, w.icon, { value: "", label: "Malachite's mark" })}
           onChange={(v) => set("icon", v)}
         />
+      </SettingRow>
+      <SettingRow label="Accent" hint={hint("The colour of the reader and of an exported site", "accent")}>
+        <Segmented
+          label="Accent"
+          readOnly={readOnly}
+          value={conf.accent}
+          onChange={(v) => set("accent", v)}
+          options={READER_ACCENTS.map((a) => ({ value: a.value, label: a.label }))}
+        />
+      </SettingRow>
+      <SettingRow
+        label="Links"
+        hint={withWrong(
+          "Keys at the end of the bar, up to three: [[links]] in .paperboat/reader.toml",
+          conf.wrongLinks,
+        )}
+      >
+        <span className="set-fact">
+          {conf.links.length ? `${conf.links.length} ${conf.links.length === 1 ? "link" : "links"}` : "None"}
+        </span>
       </SettingRow>
       <SettingRow label="Start" hint={hint("The note the contents start from: its toctree is the root", "start")}>
         <Select
@@ -185,7 +208,7 @@ export function ReaderSettings({ readOnly, onFail }: { readOnly?: boolean; onFai
               onClick={() => set("hidden", JSON.stringify(hidden.filter((x) => x !== p)))}
             >
               {p}
-              <Icon name="remove" size={12} />
+              <Icon name="remove" />
             </button>
           ))}
           {!readOnly && (
