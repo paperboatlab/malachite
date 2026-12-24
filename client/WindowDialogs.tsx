@@ -89,6 +89,7 @@ export function WindowDialogs(o: WindowDialogsProps) {
         <HelpScope id={HELP.search}>
           <Search
             items={found}
+            app="malachite"
             footer={exampleFooter}
             start={firstSteps(!!ws, found)}
             onClose={() => setSearch(false)}
