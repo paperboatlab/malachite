@@ -159,6 +159,8 @@ test("Make a package: the files something takes, what they become, made in the h
       folder: "~/Packages",
     });
     assert.equal(typed.json.folder, path.join(process.env.HOME!, "Packages", "typed"), JSON.stringify(typed.json));
+    const kept = await post("/api/make/pack", { folder: typed.json.folder, to: "~/Packages" });
+    assert.equal(kept.status, 200, JSON.stringify(kept.json));
 
     // made in the hub; installed as its own step (Install it for me now), from the hub
     const made = await post("/api/make", {

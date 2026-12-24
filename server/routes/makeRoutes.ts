@@ -64,9 +64,9 @@ export const makeRoutes: Routes<HubCtx> = {
   "POST /api/make/pack": async ({ body, madeFolder }) => {
     // Save as .pbpkg… (`package pack`): the made package's folder, into a folder
     const folder = madeFolder(String(body.folder ?? "")),
-      to = String(body.to ?? "");
+      to = folderArg(body.to); // as typed: ~ is the home folder
     for (const f of [folder, to])
-      if (!path.isAbsolute(f) || !fs.statSync(f, { throwIfNoEntry: false })?.isDirectory())
+      if (!fs.statSync(f, { throwIfNoEntry: false })?.isDirectory())
         throw new HubError(say("malachite.msg.not-a-folder", { path: f }), 400);
     return await paperboat(["package", "pack", folder, "--to", to], undefined, 5 * 60_000);
   },
