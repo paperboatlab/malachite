@@ -37,7 +37,7 @@ test("the question: who made the hub, a row each, the native-code line, and the 
   );
   assert.equal(
     w.trust,
-    "Trust this hub: install and update its packages without asking, and run its web pages' scripts",
+    "Trust this hub: install and update its packages without asking, and let its web pages read the hub's files",
   );
   assert.equal(w.go, "Install 1 and open");
   assert.equal(w.skip, "Open without them");
