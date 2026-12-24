@@ -582,9 +582,9 @@ export function rememberSite(hub: Hub, folder: string) {
 export const SITE_ROUTE = "/site/";
 
 /** `/site/…`: the hub's last export, read-only, as a static server shows it (a folder's `index.html` for the folder).
- *  Served as the kit serves a page in the hub (`servePage`): sandboxed, in an origin of its own, the files beside it
- *  loading, its scripts only in a hub the user trusts (the hub's own files are in the folder too); no dot file (the
- *  mark), nothing outside the folder. */
+ *  Served as the kit serves a page in the hub (`servePage`): sandboxed, in an origin of its own, its scripts
+ *  reading the files beside it only in a hub the user trusts (the hub's own files are in the folder too): elsewhere the
+ *  page is read as written, without reader.js; no dot file (the mark), nothing outside the folder. */
 export function serveSite(req: http.IncomingMessage, res: http.ServerResponse, hub: Hub | undefined, pathname: string) {
   const folder = hub && siteFolder(hub);
   if (req.method !== "GET" && req.method !== "HEAD") {

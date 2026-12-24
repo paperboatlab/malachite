@@ -1,56 +1,122 @@
 # Command line
 
-## malachite
+What you do with a hub in the window, a terminal can do too. That helps in a script and on a computer without a screen. A few things only go in a terminal, such as [[guides/share/share-a-hub|sharing a hub]] on your network.
 
-```sh
-malachite [<hub folder>] [--port N]
+| To | Type |
+| --- | --- |
+| Open a hub in its window | `paperboat app open malachite ~/drain-study` |
+| Open an example | `paperboat example open malachite/tank-lab` |
+| See your hubs | `paperboat hub list` |
+| See the versions of a note | `paperboat hub history "Drain study" drain-test.md` |
+| Export a hub as a website | `paperboat hub site "Rig guide" ~/rig-guide-site` |
+| Stop Malachite | `paperboat app stop malachite` |
+
+The command `paperboat` comes with Paperboat, and [Use the command line](pb:paperboat/guides/terminal/command-line) introduces it. This page has what belongs to hubs and to Malachite.
+
+## Hubs
+
+`<hub>` is the name of a hub, its folder or its `id`. What stands in `[ ]` can be left out.
+
+| Command | What it does |
+| --- | --- |
+| `paperboat hub list` | Lists the hubs on this computer: name, place and state |
+| `paperboat hub show <hub>` | Says what a hub holds, who made it and whether you trust it |
+| `paperboat hub new <name> [--in <folder>]` | Makes a hub, in `Documents/paperboat` or in the folder you name |
+| `paperboat hub add <folder>` | Puts a hub that you got from somebody on your list |
+| `paperboat hub rename <hub> <name>` | Changes the name. The folder keeps its own. |
+| `paperboat hub config <hub> [<key> [<value>]]` | Prints the [[reference/hub-settings#set-them-in-a-terminal\|settings of the hub]], or changes one |
+| `paperboat hub move <hub> <folder>` | Moves the folder. If you moved it yourself, this tells Paperboat where it is now. |
+| `paperboat hub history <hub> [<path>]` | Lists the versions of the hub or of one file |
+| `paperboat hub restore <hub> <version> [<path>]` | Brings back a version of the hub or of one file |
+| `paperboat hub remove <hub> [--dry-run] [--yes]` | Takes the hub off your list. Its files stay. `--dry-run` only says which packages would go with it, and `--yes` doesn't ask. |
+| `paperboat hub site <hub> <folder>` | Exports the hub [[reference/site-export\|as a website]] |
+| `paperboat hub trust <hub>`, `untrust <hub>` | Lets the hub [[guides/organise/manage-hub-packages\|install its packages without asking]] and its web pages read its files, or stops that |
+
+A note can go back to an earlier version without a window. The version from before the step is kept as well:
+
+```text
+$ paperboat hub history "Drain study" drain-test.md
+VERSION        WHEN               WHO   WHAT
+d3a213c0427a   2026-12-24 23:01   Mei   Edited
+ea71fec54f69   2026-12-24 22:11   Mei   Edited
+e60d00955442   2026-12-24 22:09   Mei   Added
+
+$ paperboat hub restore "Drain study" ea71fec54f69 drain-test.md
+restored drain-test.md from ea71fec54f69; the version before is kept
 ```
 
-Serves Malachite on `127.0.0.1`, in the hub the folder is in, or on the Start page. `paperboat app open malachite [<folder>]` does the same and opens a window.
+## The program malachite
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `--port N` | `30474`, or `MALACHITE_PORT` | The port |
-| `--share <address>[:port]` | off | Others open this hub in their browsers |
-| `--share-cells` | off | Others may run cells on your computer |
-| `--new-share-code` | off | A new developer code; everybody signed in is signed out |
+Malachite is a program that shows its window in a browser. `paperboat app open` starts it for you. Started by yourself, it takes the options below and runs until you press {kbd}`Ctrl C`. It lies in Paperboat's folder and not among the commands of your system, so give it a short name first:
 
-See [[guides/share/share-a-hub|Share a hub on your network]].
+```sh
+alias malachite=~/.local/share/paperboat/apps/malachite/bin/malachite
+malachite ~/drain-study --port 8000
+```
 
-## paperboat hub
+```text
+Malachite: Drain study (/home/mei/drain-study) on http://127.0.0.1:8000/
+```
 
-| Command | Does |
+Open that address in a browser. Only programs on your own computer reach it, unless you share the hub.
+
+| Option | What it does |
 | --- | --- |
-| `paperboat hub list` | The hubs this computer knows |
-| `paperboat hub show <hub> [--recent-limit n]` | What a hub holds, its history and trust |
-| `paperboat hub new <name> [--in <folder>]` | Make a hub |
-| `paperboat hub add <folder>` | Add a hub folder to the list |
-| `paperboat hub rename <hub> <name>` | Rename it; the folder keeps its name |
-| `paperboat hub config <hub> [key] [value]` | Read or set `author`, `keep`, `ignore` or `reader.*` |
-| `paperboat hub move <hub> <folder>` | Move it |
-| `paperboat hub history <hub> [path]` | The versions |
-| `paperboat hub restore <hub> <version> [path]` | Restore a version |
-| `paperboat hub trust <hub>`, `untrust <hub>` | Let its own packages install without asking |
-| `paperboat hub remove <hub>` | Take it off the list; files stay |
-| `paperboat hub site <hub> <folder>` | Export as a site; see [[reference/site-export\|Site export]] |
+| `<folder>` | The hub to open. A folder inside a hub opens that hub, and any other folder asks whether to make it one. Without a folder you get the Start page. |
+| `--port <n>` | The port, which is 30474 otherwise |
+| `--share <address>[:<port>]` | Lets others open this hub in their browsers, at this address of your computer |
+| `--share every-network` | The same, on every network the computer is in |
+| `--share-cells` | With `--share`: the others may also run cells, which is running programs on your computer |
+| `--new-share-code` | Makes a new code, and signs out everybody who used the old one |
+| `--help` | Prints the options |
 
-`--json` gives the result as JSON. `malachite hub …` runs the same commands.
+[[guides/share/share-a-hub|Share a hub]] goes through the options for sharing.
 
-## malachite template
+### Commands of malachite
 
-| Command | Does |
+`malachite hub` has all the commands for hubs from above, and two things more:
+
+| Command | What it does |
 | --- | --- |
-| `malachite template install <name> --path <folder>` | Keep the folder's `.md` files as templates for every hub |
-| `malachite template uninstall <name>` | Remove them |
-| `malachite template list [--json]` | The installed templates |
+| `malachite hub show <hub>` | Counts the versions too. With `--json`, `--recent-limit <n>` says how many of the newest files it lists. |
+| `malachite hub config <hub> [reader.<key> [<value>]]` | Prints or changes the [[reference/reader-settings\|settings of the reader]] too |
 
-Installing a name again replaces its templates, so nothing of the old version stays. Packages run these. Templates are kept in `$PAPERBOAT_HOME/templates/<name>/`.
+`malachite template` keeps the [[guides/organise/make-a-package|templates]] for new notes. Paperboat calls it when a package brings some, and you can add your own folder of notes:
 
-## paperboat example
+| Command | What it does |
+| --- | --- |
+| `malachite template install <name> --path <folder>` | Keeps the notes in this folder as templates for all your hubs. Those that had the name before go. |
+| `malachite template uninstall <name>` | Removes them |
+| `malachite template list` | Lists them |
 
-`paperboat example list` lists the examples and `paperboat example open <id>` opens one. See the [Paperboat guide](pb:paperboat/reference/commands).
+### Variables
+
+| Variable | What it sets |
+| --- | --- |
+| `MALACHITE_PORT` | The port, when there is no `--port` |
+| `MALACHITE_MACHINE` | The name of this computer in the activity log and the versions. Without it, that is its name on the network. |
+| `PAPERBOAT_HOME` | The folder with your settings, your list of hubs and the apps: see [[reference/formats#paperboat-s-home\|Paperboat's home]] |
+
+## In a script
+
+Every command for hubs takes `--json` and then prints its answer as JSON. The exit code says how it went:
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | It is done |
+| 1 | Something went wrong, or `hub site --check` found an error |
+| 2 | The command was refused, for example because there is no such hub. The line says why. |
+
+This script exports a guide and stops when a link in it is broken:
+
+```sh
+#!/bin/sh
+set -e
+paperboat hub site "Rig guide" ~/rig-guide-site --check
+rsync -a --delete ~/rig-guide-site/ web.example.org:/srv/rig-guide/
+```
 
 ## See also
 
-- [[reference/commands|Commands]]
-- [[reference/hub-settings|Hub settings]]
+- **Topics:** [[guides/organise/manage-hubs|Make, open and move hubs]], [[guides/organise/restore-a-version|Restore a version]], [[guides/share/export-a-site|Export a hub as a website]], [[guides/share/share-a-hub|Share a hub]]
+- **Reference:** [[reference/hub-settings|Hub settings]], [[reference/site-export|Site export]], [Commands](pb:paperboat/reference/commands) in the Paperboat guide

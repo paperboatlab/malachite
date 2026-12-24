@@ -80,7 +80,7 @@ session and streams the output back as events.
 | `changes.ts` | Turns `paperboatd`'s package changes into the page's toast |
 | `note.ts` | A note's parts: title, tags, links (a `toctree` block's lines and a `reference` block's file among them), Markdown link and image paths (`mdDests`, and `destText` to write one back in its form), cells and run cards, and its front matter (`shared/frontmatter.ts`) |
 | `station.ts` | Reads a Simplicial station package (`.pst`, a zip) for its embed |
-| `trust.ts`, `hubPackages.ts`, `hubToml.ts` | Trusted hubs (their own packages install without asking, the scripts of their web pages and site export run); a hub's packages as it opens; `hub.toml [packages]` edited as text |
+| `trust.ts`, `hubPackages.ts`, `hubToml.ts` | Trusted hubs (their own packages install without asking, their web pages and site export read their files); a hub's packages as it opens; `hub.toml [packages]` edited as text |
 | `readerConf.ts` | How Malachite reader shows the hub, `.paperboat/reader.toml`: its four keys read with their defaults and why one is wrong (a picture's size for the icon), a key changed in its place |
 | `make.ts`, `templates.ts` | Make a package from hub files; note templates (the `template` add-on kind) |
 | `cli.ts` | `malachite hub …` (`site`, `trust` and `untrust` are what `paperboat hub …` runs for those three words; the other verbs are the ones it ships natively) and `malachite template …` (`addons.toml`) |

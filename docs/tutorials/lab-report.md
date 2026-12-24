@@ -113,18 +113,38 @@ the valve acts like a hole of 6.0 mm
 
 The cell finds `drain.csv` by its name alone, because a cell works in the folder of its note.
 
+## Compare with the drawing
+
+The valve's drawing gives its hole as 7.5 mm, and the readings say 6.0 mm. A plot shows how much that is. Press {kbd}`Ctrl End` and {kbd}`Enter`, make another Python cell, and paste this code:
+
+```python
+k_drawn = pi * 0.75**2 / 4 / 88 * sqrt(981 / 2)
+
+with open("drain-compared.csv", "w") as f:
+    print("time,readings,7.5 mm hole", file=f)
+    for time, level in rows:
+        drawn = max(roots[0] - k_drawn * time, 0) ** 2
+        print(f"{time:g},{level},{drawn:.1f}", file=f)
+```
+
+The cell knows `rows` and `roots` from the first one, because all Python code of a hub runs in one [[concepts/cells-and-sessions|session]]. Press {kbd}`Ctrl Enter`. Nothing is printed, but there is a second file beside `drain.csv` now. Press {kbd}`Ctrl End` and {kbd}`Enter`, type `![[drain-c` and press {kbd}`Enter`. The new file has two columns of levels, so its plot has two lines:
+
+![[drain-compared.csv]]
+
+Through a hole of 7.5 mm the tank would run empty in 57 s, and it took 89 s. The jet behind a hole is narrower than the hole itself, and so the valve acts like a smaller one.
+
 ## Say what came out
 
 A reader looks for the result first, so give it a box. Press {kbd}`Ctrl End` and type `> [!success] Result`, then {kbd}`Enter` and the sentence:
 
 ```text
-The tank drains as the law says. The valve acts like a hole of 6.0 mm.
+The tank drains as the law says. The valve acts like a hole of 6.0 mm, not 7.5 mm.
 ```
 
 In the note it looks like this:
 
 > [!success] Result
-> The tank drains as the law says. The valve acts like a hole of 6.0 mm.
+> The tank drains as the law says. The valve acts like a hole of 6.0 mm, not 7.5 mm.
 
 Then set `status` above the title to **done**.
 
@@ -133,7 +153,7 @@ Then set `status` above the title to **done**.
 1. Press {kbd}`Ctrl K`, type `export` and choose **Export note as HTML…**.
 2. Choose where to save the file. In a browser tab, the browser downloads it.
 
-`drain-test.html` holds the text, the plot, the formula, the code and its result. It opens in any browser, without Malachite and without a connection. If somebody asks how you got the 6.0 mm, the answer is in the report.
+`drain-test.html` holds the text, the plots, the formula, the code and its results. It opens in any browser, without Malachite and without a connection. If somebody asks how you got the 6.0 mm, the answer is in the report.
 
 > [!example]- The whole note
 > Malachite puts a few lines with the date and the author above this text.
@@ -175,8 +195,20 @@ Then set `status` above the title to **done**.
 > print(f"the valve acts like a hole of {10 * sqrt(4 * hole / pi):.1f} mm")
 > ```
 >
+> ```python
+> k_drawn = pi * 0.75**2 / 4 / 88 * sqrt(981 / 2)
+>
+> with open("drain-compared.csv", "w") as f:
+>     print("time,readings,7.5 mm hole", file=f)
+>     for time, level in rows:
+>         drawn = max(roots[0] - k_drawn * time, 0) ** 2
+>         print(f"{time:g},{level},{drawn:.1f}", file=f)
+> ```
+>
+> ![[drain-compared.csv]]
+>
 > > [!success] Result
-> > The tank drains as the law says. The valve acts like a hole of 6.0 mm.
+> > The tank drains as the law says. The valve acts like a hole of 6.0 mm, not 7.5 mm.
 > ````
 
 ## Where to go from here
