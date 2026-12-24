@@ -32,7 +32,7 @@ else if (a === "package" && b === "make") {
   const rows = files.map((f) => ({ file: f, kind: of(f)?.kind ?? null, label: of(f)?.label ?? null, by: of(f)?.by ?? null }));
   if (args.includes("--dry-run")) {
     const kinds = [...new Set(rows.filter((r) => r.kind).map((r) => r.kind))];
-    console.log(JSON.stringify({ name, folder, files: rows, there: false,
+    console.log(JSON.stringify({ name, folder, files: rows, there: fs.existsSync(folder),
       installed: name.startsWith("given-") ? { name, version: "2.0.0", source: "index:paperboat-index", hub: null } : null,
       addons: kinds.map((k) => ({ kind: k, name: k === "julia-package" ? "MyTools" : name, files: rows.filter((r) => r.kind === k).map((r) => path.basename(r.file)) })) }));
   } else {   // 0.2.0, not the 0.1.0 make starts at today: the version is make's, never a literal
@@ -134,6 +134,31 @@ test("Make a package: the files something takes, what they become, made in the h
       404,
       "the words are the kit's now",
     );
+
+    // another place chosen: asked about that one, and whether the package's folder is there already
+    const elsewhere = tmp("make-there-");
+    fs.mkdirSync(path.join(elsewhere, "mytools"));
+    const ask = async (name: string, folder: string) =>
+      (await post("/api/make/dry", { name, files: ["notes/run.md"], folder })).json;
+    const taken = await ask("mytools", elsewhere);
+    assert.deepEqual([taken.folder, taken.there], [path.join(elsewhere, "mytools"), true]);
+    const free = await ask("newtools", elsewhere);
+    assert.deepEqual([free.folder, free.there], [path.join(elsewhere, "newtools"), false]);
+    assert.equal(
+      (await post("/api/make/dry", { name: "mytools", files: ["notes/run.md"], folder: "there" })).status,
+      400,
+      "a whole path",
+    );
+    // a place typed from ~, as the dialog says it
+    fs.mkdirSync(path.join(process.env.HOME!, "Packages"));
+    const typed = await post("/api/make", {
+      name: "typed",
+      files: ["notes/run.md"],
+      licence: "CC-BY-4.0",
+      where: "folder",
+      folder: "~/Packages",
+    });
+    assert.equal(typed.json.folder, path.join(process.env.HOME!, "Packages", "typed"), JSON.stringify(typed.json));
 
     // made in the hub; installed as its own step (Install it for me now), from the hub
     const made = await post("/api/make", {

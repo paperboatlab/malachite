@@ -8,6 +8,7 @@ import { once } from "node:events";
 import WebSocket from "ws";
 import http from "node:http";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { Control } from "../server/control.ts";
@@ -635,6 +636,7 @@ test("no answer, event or refusal names a place on the computer, or the code", {
         texts.push(r.text, JSON.stringify(r.headers).replace(/malachite_\d+=[\w-]+/g, ""));
         return r;
       };
+      assert.equal((await ask("/api/workspace")).json.home, "", "the host's home folder is the host's");
       t.app.hub!.log("copied", "a.md", { to: path.join(tmp, "elsewhere"), from: "~/there", kind: "note" });
       for (const r of Object.keys(OPEN).filter((x) => x.startsWith("GET /api")))
         for (const q of ["", "?path=a.md", "?path=missing.md", "?id=x", `?path=${"n".repeat(300)}.md`])
@@ -657,7 +659,7 @@ test("no answer, event or refusal names a place on the computer, or the code", {
       for (const b of back) b();
     }
     for (const x of texts) {
-      assert.ok(!x.includes(tmp) && !x.includes(home), x.slice(0, 400));
+      assert.ok(!x.includes(tmp) && !x.includes(home) && !x.includes(os.homedir()), x.slice(0, 400));
       assert.ok(!/elsewhere|~\/there/.test(x), x.slice(0, 400));
     }
     const hubText = fs

@@ -196,8 +196,10 @@ export const api = {
       paths ? { paths } : {},
     ),
   /** The dry run (`package make --dry-run`) as the kit's MakePackage takes it, with `installed`: the package of that
-   *  name you have already, else null. */
-  makeDry: (name: string, files: string[]) => call<MakeDry>("POST", "/api/make/dry", { name, files }),
+   *  name you have already, else null. `to`: the folder it would go in, none the hub's packages/; `there` says whether
+   *  the package's folder is in it already. */
+  makeDry: (name: string, files: string[], to?: string) =>
+    call<MakeDry>("POST", "/api/make/dry", { name, files, folder: to }),
   makePackage: (o: { name: string; files: string[]; licence: string; where: "hub" | "folder"; folder?: string }) =>
     call<Made>("POST", "/api/make", o),
   /** Install it for me now: a folder this server's make wrote; how many add-ons it installed. */
