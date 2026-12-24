@@ -1,0 +1,24 @@
+version = 1
+app = "malachite"
+name = "malachite-use-views-timeline"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?page=views&view=views/tank-level.toml"
+[shots.crop]
+on = [{ text = "Tank level", pad = 14 }, { text = "Timeline", pad = [24, 8] }, { text = "Pump check", pad = [0, 24] }]
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { help = "malachite.page.views" }
+
+[[step]]
+sleep = 2
+
+[[step]]
+click = { text = "Timeline" }
+
+[[step]]
+sleep = 2

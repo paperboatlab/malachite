@@ -1,0 +1,18 @@
+version = 1
+app = "malachite"
+name = "malachite-use-views-board"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?page=views&view=views/tank-level.toml"
+[shots.crop]
+on = [{ text = "Tank level", pad = 14 }, { text = "Timeline", pad = [24, 8] }, { text = "Tank characterisation v2", pad = [0, 62] }]
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { help = "malachite.page.views" }
+
+[[step]]
+sleep = 3

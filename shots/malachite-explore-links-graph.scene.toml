@@ -1,0 +1,27 @@
+version = 1
+app = "malachite"
+name = "malachite-explore-links-graph"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?page=graph"
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { help = "malachite.page.graph" }
+
+[[step]]
+sleep = 2
+
+[[step]]
+click = { text = "Whole hub" }
+
+[[step]]
+sleep = 5
+
+[[step]]
+eval = "const c = document.querySelector('[data-help=\"malachite.page.graph\"] canvas'); for (const t of ['pointermove', 'mousemove']) c.dispatchEvent(new (t[0] === 'p' ? PointerEvent : MouseEvent)(t, {bubbles: true, clientX: 560, clientY: 492}))"
+
+[[step]]
+sleep = 1

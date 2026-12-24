@@ -1,0 +1,27 @@
+version = 1
+app = "malachite"
+name = "malachite-interface-settings"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=projects/tank-level/notes/pump-check.md"
+[shots.crop]
+on = { help = "malachite.dialog.settings" }
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+press = "Control+,"
+
+[[step]]
+sleep = 1
+
+[[step]]
+click = { text = "Malachite", nth = 2, in = { help = "malachite.dialog.settings" } }
+
+[[step]]
+sleep = 1

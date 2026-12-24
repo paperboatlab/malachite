@@ -1,0 +1,18 @@
+version = 1
+app = "malachite"
+name = "malachite-explore-links-panel"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=projects/tank-level/notes/pump-check.md"
+[shots.crop]
+on = [{ label = "Hide Links" }, { css = "[aria-label^='Local graph']" }, { text = "step-response-5cm", nth = 2, in = { help = "malachite.panel.links" } }]
+pad = 20
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 3

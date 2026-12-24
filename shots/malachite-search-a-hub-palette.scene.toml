@@ -1,0 +1,27 @@
+version = 1
+app = "malachite"
+name = "malachite-search-a-hub-palette"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=projects/tank-level/notes/pump-check.md"
+[shots.crop]
+on = { help = "malachite.dialog.search" }
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+press = "Control+K"
+
+[[step]]
+sleep = 1
+
+[[step]]
+type = "level"
+
+[[step]]
+sleep = 2
