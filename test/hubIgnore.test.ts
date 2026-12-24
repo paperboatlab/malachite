@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { after, test } from "node:test";
+import { after, test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { History } from "../server/history.ts";
 import { type Entry, Hub, ignoreTest } from "../server/hub.ts";
@@ -64,10 +64,10 @@ test("a version has what Files shows, and nothing that it leaves out", () => {
     h.put(c.path);
     h.history.save();
     const why = `${c.why}: ${c.patterns} · ${c.path}`;
-    assert.deepEqual(h.shown(), c.leftOut ? [] : [c.path], `Files, ${why}`);
-    // a Mac's disk, and so Git there, takes A.txt and a.txt for one name
-    if (c.path !== "a.txt" || process.platform !== "darwin")
-      assert.deepEqual(h.versioned(), h.shown(), `the version, ${why}`);
+    // a Mac's disk takes A.txt and a.txt for one name
+    const out = c.leftOut || (c.path === "a.txt" && h.hub.folds);
+    assert.deepEqual(h.shown(), out ? [] : [c.path], `Files, ${why}`);
+    assert.deepEqual(h.versioned(), h.shown(), `the version, ${why}`);
     assert.deepEqual(h.history.changed(), [], `nothing is unsaved, ${why}`);
     fs.rmSync(path.join(h.hub.root, c.path.split("/")[0]), { recursive: true });
   }
@@ -93,6 +93,50 @@ test("a file with versions that Leave out takes away later is in no new one, and
   assert.equal(h.history.save(), null, "a change of it makes no version");
   assert.deepEqual(h.versioned(first), ["a.md", "café.md", "données/b.md"]);
   assert.equal(await h.history.show(first, "café.md"), "x\n");
+});
+
+test("a folder that is left out takes the name of a file with versions: the file is in no new one", () => {
+  const h = made("caf?/", "café", "a.md");
+  h.history.save();
+  assert.deepEqual(h.versioned(), ["a.md", "café"]);
+  fs.rmSync(path.join(h.hub.root, "café"));
+  h.put("café/b.md");
+  h.history.save();
+  assert.deepEqual(h.versioned(), ["a.md"]);
+  assert.deepEqual(h.history.changed(), []);
+});
+
+/** The hubs opened from here on are on a disk that takes `A` and `a` for one name, as a Mac's does, or on one that doesn't. */
+function disk(t: TestContext, folds: boolean) {
+  const there = fs.existsSync;
+  t.mock.method(fs, "existsSync", (p: fs.PathLike) => (String(p).endsWith("HUB.TOML") ? folds : there(p)));
+}
+
+test("where A and a are one name, Leave out takes a file in either case out of Files and of the versions", (t) => {
+  disk(t, true);
+  for (const [patterns, out, shown] of [
+    ["Out/ Draft.md *.LOG !Keep.log", ["a.log", "draft.md", "out/a.md", "sub/draft.md"], ["b.md", "keep.log"]],
+    ["* !Keep.md", ["a.md"], ["keep.md"]],
+    ["* !Été.md", ["a.md"], ["été.md"]],
+    ["É*", ["école.md"], ["e.md"]],
+  ] as const) {
+    const h = made(patterns, ...out, ...shown);
+    h.history.save();
+    assert.deepEqual(h.shown(), shown, `Files: ${patterns}`);
+    assert.deepEqual(h.versioned(), shown, `the version: ${patterns}`);
+    assert.deepEqual(h.history.changed(), [], patterns);
+  }
+});
+
+test("where A and a are two names in the hub but one on the disk the versions are on, the hub's disk counts", (t) => {
+  disk(t, false);
+  const h = made("Out/", "out/a.md"),
+    config = path.join(h.history.gitDir, "config");
+  // as Git sets it on a Mac's disk
+  fs.writeFileSync(config, fs.readFileSync(config, "utf8").replace("[core]", "[core]\n\tignorecase = true"));
+  new History(h.hub).save();
+  assert.deepEqual(h.shown(), ["out/a.md"]);
+  assert.deepEqual(h.versioned(), ["out/a.md"]);
 });
 
 test("an accent that is a character of its own, as a Mac writes it: Files and the versions agree", () => {
