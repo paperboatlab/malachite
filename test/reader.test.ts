@@ -314,7 +314,7 @@ test("every embed's static form: the fixture hub's pages are their kept copies",
     assert.match(card("Embed e1.md"), /<img src="\/api\/raw\?path=pictures%2Fdot\.png" alt="">/);
     assert.match(card("Embed e1.md#Nope"), /has no heading “Nope”\. It has:[\s\S]*Result/);
     // a CSV's plot as SVG, names as rows, over 1 MB named
-    assert.match(card("Embed runs/run.csv"), /4 rows · 3 columns[\s\S]*<svg class="rd-plot"[\s\S]*theta/);
+    assert.match(card("Embed runs/run.csv"), /4 rows · 3 columns[\s\S]*theta[\s\S]*<svg class="rd-plot"/);
     assert.match(card("Embed runs/names.csv"), /<td>ada<\/td><td>bench<\/td>/);
     assert.match(card("Embed runs/big.csv"), /is 1\.\d MB; an embed reads files up to 1 MB/);
     // a Modelica card; flows as the kit's FlowPreview in SVG, a part with its crumb; a subsystem; a station's starter

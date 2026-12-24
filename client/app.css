@@ -214,6 +214,10 @@ a.wl.miss:hover, .wl.miss:hover, .pm-doc .miss:hover, .pm-doc .miss a:hover, .pm
 .embedcard .nudge > span { flex: 1; min-width: 0; }
 /* a CSV's static plot (shared/reader/plotSvg.ts, drawn 640 wide) takes its card's width, its height following (malachite#372) */
 .rd-plot { display: block; max-width: 100%; height: auto; }
+/* its lines' names over it, as wide as its frame (52 in from the left of the 640, 12 from the right), in as many rows as they need */
+.rd-plot-legend { display: flex; flex-wrap: wrap; gap: 2px 16px; box-sizing: border-box; max-width: 640px; padding: 4px min(12px, 1.9%) 2px min(52px, 8.1%); font-size: var(--size-2xs); line-height: 1.4; }
+.rd-plot-legend span { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.rd-plot-legend svg { flex: none; }
 .notebody { margin: 0 8px 8px; padding: 2px 14px; border-left: 2px solid var(--line-strong); max-height: 480px; overflow: auto; }
 .notebody > :first-child { margin-top: 6px; }
 .notebody img { max-width: 100%; }

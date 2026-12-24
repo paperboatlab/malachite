@@ -1,5 +1,6 @@
 // A CSV's plot in the reader takes its card's width (malachite#372): at 480 px the page doesn't scroll sideways and the
-// plot ends inside its card, in Read mode. In an exported site each of its lines has the colour it has in the note.
+// plot ends inside its card, in Read mode. Every line is named over the plot, however many and however long the names.
+// In an exported site each of its lines has the colour it has in the note.
 // Needs the build and a Chrome.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -32,6 +33,58 @@ test("Read mode: a CSV's plot fits its card, 480 px and wide", { skip, timeout: 
       await shoot(page, `plot-${width}`);
       assert.ok(m.svg[1] <= m.card[1] + 1, `${width}: the plot ends inside its card ${m.svg} ${m.card}`);
       assert.ok(m.body[0] <= m.body[1], `${width}: the page doesn't scroll sideways ${m.body}`);
+    }
+  } finally {
+    await close();
+  }
+});
+
+test("Read mode: every line of a CSV's plot is named over it, no name cut off or on another, 480 px and wide", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const tmp = tempDir("malachite-plot-names-");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_plotnames", name: "Furuta Lab" });
+  const files = {
+    "run.csv": ["arm angle", "pendulum angle", "arm speed", "torque", "current", "voltage", "battery"],
+    "long.csv": [
+      "motor current measured at the driver board (A)",
+      "motor current as the station estimates it (A)",
+      "x",
+    ],
+  };
+  for (const [f, names] of Object.entries(files)) {
+    const row = (t: number) => [t, ...names.map((_, i) => i + t)].join(",");
+    fs.writeFileSync(path.join(hub, f), `t,${names.join(",")}\n${[0, 1, 2, 3].map(row).join("\n")}\n`);
+  }
+  fs.writeFileSync(path.join(hub, "index.md"), "# Plots\n\n![[run.csv]]\n\n![[long.csv]]\n");
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    for (const width of [480, 1280]) {
+      const page = await (await browser.newContext({ viewport: { width, height: 900 } })).newPage();
+      await page.goto(`${url}reader/`);
+      await page.locator("svg.rd-plot").nth(1).waitFor({ timeout: 15_000 });
+      const plots = await page.locator(".csvplot").evaluateAll((all) =>
+        all.map((plot) => {
+          const box = plot.getBoundingClientRect(),
+            frame = plot.querySelector(".rd-plot-frame")!.getBoundingClientRect(),
+            names = [...plot.querySelectorAll(".rd-plot-legend > *")].map((el) => el.getBoundingClientRect());
+          return {
+            names: [...plot.querySelectorAll(".rd-plot-legend > *")].map((el) => el.textContent),
+            out: names.filter((r) => r.left < box.left || r.right > box.right || r.bottom > frame.top).length,
+            over: names.filter((a, i) =>
+              names.some(
+                (b, j) => j > i && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom,
+              ),
+            ).length,
+          };
+        }),
+      );
+      assert.deepEqual(
+        plots,
+        Object.values(files).map((names) => ({ names, out: 0, over: 0 })),
+        `${width}`,
+      );
     }
   } finally {
     await close();

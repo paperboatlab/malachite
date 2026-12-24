@@ -1,6 +1,6 @@
 // Every embed's static form: what `![[file]]` shows in a page made without the browser's cards (Malachite reader, the
 // site export), from what the hub gives (`ReaderHub`). A cell is its code and its saved output, with no Run; a picture,
-// a video or a sound is the file; a flow is the kit's FlowPreview as SVG; a CSV its plot as SVG (else its first rows);
+// a video or a sound is the file; a flow is the kit's FlowPreview as SVG; a CSV its plot as SVG under its lines' names (else its first rows);
 // a Modelica file what it declares; a note or its section its text; a quick diagram its .diagram.svg. Nothing here
 // trusts the file: every name and text is escaped, and a runtime's HTML output shows as its text (ARCHITECTURE.md
 // rule 10). The page's own cards (EmbedCards.tsx, FlowCard.tsx, Note.tsx) draw the same with their keys.
@@ -19,7 +19,7 @@ import { findPart, trail, type SubsystemFile } from "./flow.ts";
 import { pairOf } from "./pairs.ts";
 import type { Guides } from "./guides.ts";
 import { highlight, highlightLang } from "./highlight.ts";
-import { csvPlotSvg, plotOf } from "./plotSvg.ts";
+import { csvPlotHtml, plotOf } from "./plotSvg.ts";
 import { ranTime } from "./ranTime.ts";
 
 /** `[[x]]` to a hub path, from the note `from`; null when there is none. */
@@ -330,7 +330,7 @@ function csvHtml(hub: ReaderHub, p: string): string {
     return frame(
       hub,
       { path: p, kind: "csvcard", tag },
-      `<div class="csvplot">${csvPlotSvg(r.text, { label: p })}</div>`,
+      `<div class="csvplot">${csvPlotHtml(r.text, { label: p })}</div>`,
     );
   return frame(
     hub,
