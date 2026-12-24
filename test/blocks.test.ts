@@ -2667,7 +2667,8 @@ test("Blocks: read-only (a sealed note, an example): a click under the last bloc
       body: JSON.stringify({ path: ex }),
     });
     assert.equal(w.status, 200, await w.text());
-    await page.goto(base);
+    // the page hears that another hub is open and goes there itself: a second way there would cancel the first
+    await page.getByRole("note", { name: "Lab: an example" }).waitFor();
     await page.getByRole("treeitem", { name: /^table/ }).click();
     await doc.locator("h1").waitFor();
     assert.equal(await doc.getAttribute("contenteditable"), "false");
