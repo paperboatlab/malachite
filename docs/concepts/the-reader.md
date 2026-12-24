@@ -1,20 +1,39 @@
 # The reader
 
-## What it is
+Malachite's window is made for work: files, tabs, panels, and a note that takes your typing. The reader is made for reading. It shows a hub as a book, with the contents at the side, one page in the middle, and a search over all of it.
 
-Malachite reader shows a hub as a book: the notes in the order of its contents, with a sidebar, previous and next, and search. It edits nothing and runs no cell. It is installed with Malachite.
+## One reader in three places
 
-## Why it works this way
+The same program shows a hub in Malachite, on a website and inside another web page. A hub therefore looks the same wherever somebody reads it:
 
-The same reader draws the window in Malachite, an exported site and an embed, so a hub reads the same everywhere. A cell shows its code and its saved output, so a reader needs no runtime.
+![[diagrams/the-reader-1.diagram.svg]]
 
-## What it means in practice
+*The window reads the hub itself. A website is a copy, and a web page can show a part of it.*
 
-- The contents come from the hub's `toctree` blocks. See [[concepts/links-and-contents|Links and contents]].
-- A hub says how it reads in `.paperboat/reader.toml`: title, icon, start note, margin and what to leave out.
-- {kbd}`F1` in an app opens its documentation at the page about the panel you are in.
+| Place | What it shows | Good for |
+| --- | --- | --- |
+| [[guides/share/read-a-hub\|The reader's window]] | The hub as it is now. It follows when you save a note | Reading, and checking a book while you write it |
+| [[guides/share/export-a-site\|An exported website]] | The hub as it was when you exported it | Readers who have no Malachite |
+| [[guides/share/publish-on-a-website\|An element in a web page]] | A page or a chapter of an exported website | A guide inside the website of your project |
+
+The documentation of the Paperboat apps is made in this way. Each guide is a hub, and this page is one of its notes.
+
+## Reading runs nothing
+
+The reader never changes a hub and never runs code. A cell shows its code and the result of its last run, which is saved in the hub. Plots of data, flows and formulas are drawn from their files. Whoever reads your book needs neither Python nor Julia, and sees the numbers that you saw.
+
+So the reader is as current as your last run. If you change a cell and don't run it, it stands there without a result. [[guides/run/run-cells#run-the-whole-note|Run the whole note]] before you give it to others.
+
+## Who decides what
+
+The hub decides on its title, its icon and its colour, on the order of the pages and the one it opens on, on the width of the text, and on the notes that aren't shown. It can also put up to three links into the bar, for example to a website or an address for questions.
+
+The person who reads decides between light and dark, and which panels are open.
+
+The settings of the hub are in {menu}`Settings > Hub > Reader`. There is no style sheet to write. The type, the tables and the callouts are the same in every hub, and somebody who has read one finds their way in the next.
 
 ## See also
 
-- [[guides/share/read-a-hub|Read a hub as a book]]
-- [[reference/reader-settings|Reader settings]]
+- **Topics:** [[guides/share/read-a-hub|Read a hub as a book]], [[guides/organise/set-contents-order|Set the contents order]]
+- **Concepts:** [[concepts/links-and-contents|Links and contents]]
+- **Reference:** [[reference/reader-settings|Reader settings]], [[reference/site-export|Site export]]
