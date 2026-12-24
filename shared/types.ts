@@ -151,10 +151,13 @@ export type ReaderConf = {
   /** The hub is the platform guide (`platform = true`, written by hand; off unless it says so): its `reference
    *  messages` blocks draw the kit's messages, and a `pb:paperboat/…` link in it is a link inside it. */
   platform: boolean;
+  /** How many pixels a picture in `shots/` has for each one it is drawn on: 2 for screenshots taken at double density.
+   *  1 (the default) draws them at their size in pixels. Written by hand. */
+  shots_scale: number;
   /** Each key as reader.toml writes it, "" when it isn't there: Settings › Hub › Reader's rows. */
   written: Record<ReaderKey, string>;
   /** A key that reads as its default, and why (the pane says so). */
-  wrong: Partial<Record<ReaderKey, Said>>;
+  wrong: Partial<Record<ReaderKey | "shots_scale", Said>>;
 };
 
 /** A file that differs between a version and the hub's files now, with its lines added and removed (0 and 0 when

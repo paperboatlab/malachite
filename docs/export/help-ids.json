@@ -1048,6 +1048,11 @@
       "title": "\"{path}\" is not a path in the hub"
     },
     {
+      "id": "malachite.msg.reader-shots-scale",
+      "kind": "message",
+      "title": "shots_scale is a number from 1 to 4, not {value}"
+    },
+    {
       "id": "malachite.msg.reader-no-page",
       "kind": "message",
       "title": "{page} is not a page of the reader"

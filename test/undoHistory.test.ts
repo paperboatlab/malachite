@@ -170,6 +170,8 @@ test("another hub in the window keeps nothing of the last one's: Ctrl Z in a not
       body: JSON.stringify({ path: two }),
     });
     assert.equal(r.status, 200, await r.text());
+    // the page goes to the other hub by itself: a click before that would be on the one it leaves
+    await page.getByRole("button", { name: /^Hub: two/ }).waitFor();
     await page.getByRole("treeitem", { name: /^a\.md/ }).click();
     await doc.getByText("from hub two").waitFor({ timeout: 8000 });
     await doc.getByText("from hub two").click();

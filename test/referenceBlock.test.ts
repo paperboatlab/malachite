@@ -187,17 +187,19 @@ test("the line on the shared entries links the platform guide's page, from --gui
   await siteOf(root, path.join(tmp, "given"), "/no-dist", {
     guides: { urls: { paperboat: "https://example.org/pb/0.4" } },
   });
-  const page = fs.readFileSync(path.join(tmp, "given", "reference.html"), "utf8");
-  for (const [kind, at] of [
-    ["Shortcuts", "user/shortcuts"],
-    ["Commands", "user/commands"],
-    ["Settings", "user/settings"],
+  for (const [page, words, at] of [
+    ["reference.html", "Shortcuts", "reference/shortcuts"],
+    ["reference.html", "Commands", "reference/commands"],
+    ["reference.html", "Settings", "reference/settings"],
+    ["messages.html", "Messages", "reference/messages/launcher"],
   ])
     assert.ok(
-      page.includes(
-        `<a href="https://example.org/pb/0.4/${at}.html" target="_blank" rel="noreferrer">the Paperboat ${kind} reference</a>`,
-      ),
-      `${kind}: its page, not the guide's start`,
+      fs
+        .readFileSync(path.join(tmp, "given", page), "utf8")
+        .includes(
+          `<a href="https://example.org/pb/0.4/${at}.html" target="_blank" rel="noreferrer">the Paperboat ${words} reference</a>`,
+        ),
+      `${words}: its page, not the guide's start`,
     );
   await siteOf(root, path.join(tmp, "none"), "/no-dist");
   const none = fs.readFileSync(path.join(tmp, "none", "reference.html"), "utf8");
@@ -206,12 +208,12 @@ test("the line on the shared entries links the platform guide's page, from --gui
   // the platform guide itself: a link to its own page
   write(root, {
     ".paperboat/reader.toml": "platform = true\n",
-    "user/shortcuts.md": "# Shortcuts\n",
-    "index.md": "# Julix\n\n```toctree\n[[reference]]\n[[messages]]\n[[user/shortcuts]]\n```\n",
+    "reference/shortcuts.md": "# Keyboard shortcuts\n",
+    "index.md": "# Julix\n\n```toctree\n[[reference]]\n[[messages]]\n[[reference/shortcuts]]\n```\n",
   });
   await siteOf(root, path.join(tmp, "own"), "/no-dist");
   assert.match(
     fs.readFileSync(path.join(tmp, "own", "reference.html"), "utf8"),
-    /<a href="user\/shortcuts\.html" target="_blank" rel="noreferrer">the Paperboat Shortcuts reference<\/a>/,
+    /<a href="reference\/shortcuts\.html" target="_blank" rel="noreferrer">the Paperboat Shortcuts reference<\/a>/,
   );
 });
