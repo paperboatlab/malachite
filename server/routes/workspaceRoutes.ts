@@ -22,7 +22,7 @@ import { paperboat, registryApps } from "../paperboatCli.ts";
 import { paperboatVersion } from "../control.ts";
 import { say } from "../../shared/messages.ts";
 import { HUB_HEADER, hubTag } from "../../shared/hubTag.ts";
-import { untrust } from "../trust.ts";
+import { trust, untrust } from "../trust.ts";
 import { type Ctx, type Routes, Reply, refusal } from "./context.ts";
 
 export const workspaceRoutes: Routes<Ctx> = {
@@ -101,13 +101,15 @@ export const workspaceRoutes: Routes<Ctx> = {
     if (k) untrust(k.path, id);
     return done;
   },
-  "POST /api/hubs/new": async ({ body, workspace, switchTo }) => {
-    // New hub…: in ~/Documents/paperboat/<name>, and Malachite works in it
+  "POST /api/hubs/new": async ({ body, workspace, switchTo, need }) => {
+    // New hub…: in ~/Documents/paperboat/<name>, and Malachite works in it; trusted, as `hub new` makes it
     const name = String(body.name ?? "").trim();
     const dir = defaultFolder(name);
     if (fs.existsSync(dir)) throw new HubError(say("malachite.msg.hub-folder-exists", { path: dir }), 409);
     fs.mkdirSync(dir, { recursive: true });
     switchTo(dir);
+    const { hub } = need();
+    trust(hub.id, hub.root);
     return { workspace: workspace() };
   },
   "GET /api/recent": async () => ({ version: 1, recent: recent() }),

@@ -114,7 +114,7 @@ export function HubPackagesSettings({
       )}
       <SettingRow
         label="Trust this hub"
-        hint="Install and update its packages without asking. Hubs you made here are trusted already."
+        hint="Install and update its packages without asking, and run its web pages' scripts. Hubs you made here are trusted already."
       >
         <Switch
           label="Trust this hub"

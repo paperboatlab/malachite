@@ -7,7 +7,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
+import { isTrustedHub, PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
 import { checkWritable, removeWithin, WriteError, writeWhole } from "@paperboatlab/ui/write-server";
 import { SITE_ROUTE, serveSite } from "./site.ts";
 import { Control, ControlError } from "./control.ts";
@@ -338,8 +338,12 @@ export function serve(
         if (req.method !== "GET" && req.headers.origin && !host().some((h) => req.headers.origin === `http://${h}`))
           return send(res, 403, refusal(say("malachite.msg.wrong-origin")));
       }
-      // a web page in the hub, for the user's browser (the kit's Open in browser): sandboxed, its files beside it
-      if (url.pathname.startsWith(PAGE_ROUTE)) return servePage(req, res, cur?.hub.root, url.pathname);
+      // a web page in the hub, for the user's browser (the kit's Open in browser): sandboxed, its files beside it, its
+      // scripts only in a hub the user trusts
+      if (url.pathname.startsWith(PAGE_ROUTE))
+        return servePage(req, res, cur?.hub.root, url.pathname, {
+          scripts: isTrustedHub(cur?.hub.id, cur?.hub.root),
+        });
       // the open hub's last site export, read-only, as a static server shows it (the export's Open in browser)
       if (url.pathname.startsWith(SITE_ROUTE)) return serveSite(req, res, cur?.hub, url.pathname);
       if (!url.pathname.startsWith("/api/") && url.pathname !== "/events")
