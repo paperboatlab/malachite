@@ -762,6 +762,23 @@ test("the file changes on disk: what was typed is a version of its own, and the 
   world.stop();
 });
 
+test("a program puts another emoji where somebody is just deleting one: the note has the new one, whole", async (t) => {
+  const world = new World({ partMs: 20 }),
+    a = world.open("Ada", "win-ada-0001"),
+    b = world.open("Bo", "win-bo-0002");
+  t.after(() => world.stop());
+  world.outside("state 😀 ok\n");
+  await world.tick();
+  const at = place(a.session.state.doc, "😀", 0);
+  a.session.apply(a.session.state.tr.delete(at, at + 2)); // not sent yet
+  world.outside("state 😁 ok\n"); // the two emoji share their first half
+  await world.tick();
+  a.type(" later", "ok");
+  await eventually(world, () => world.file === "state 😁 ok later\n", "the whole emoji and the typing in the file");
+  assert.equal(a.text, world.file);
+  assert.equal(b.text, world.file);
+});
+
 test("the offline ending of a word stays with its sent beginning when a peer typed there", async (t) => {
   const world = new World({ writeMs: 60_000 }),
     a = world.open("Ada", "win-ada-0001"),
