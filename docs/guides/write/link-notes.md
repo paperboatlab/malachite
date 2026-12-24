@@ -68,5 +68,6 @@ If you renamed a file in another program, open its menu in **Files** and choose 
 
 ## See also
 
-- **Topics:** [[guides/see-results/explore-links|Explore links]], [[concepts/links-and-contents|Links and contents]]
+- **Topics:** [[guides/see-results/explore-links|Explore links]]
+- **Concepts:** [[concepts/links-and-contents|Links and contents]]
 - **Reference:** [[reference/note-syntax#links|Links in the note syntax]]

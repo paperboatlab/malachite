@@ -21,7 +21,7 @@ The command `paperboat` comes with Paperboat, and [Use the command line](pb:pape
 | --- | --- |
 | `paperboat hub list` | Lists the hubs on this computer: name, place and state |
 | `paperboat hub show <hub>` | Says what a hub holds, who made it and whether you trust it |
-| `paperboat hub new <name> [--in <folder>]` | Makes a hub, in `Documents/paperboat` or in the folder you name |
+| `paperboat hub new <name> [--in <folder>]` | Makes a folder for the hub in `Documents/paperboat`. With `--in`, the folder that you name becomes the hub, and the files in it stay |
 | `paperboat hub add <folder>` | Puts a hub that you got from somebody on your list |
 | `paperboat hub rename <hub> <name>` | Changes the name. The folder keeps its own. |
 | `paperboat hub config <hub> [<key> [<value>]]` | Prints the [[reference/hub-settings#set-them-in-a-terminal\|settings of the hub]], or changes one |
@@ -118,5 +118,5 @@ rsync -a --delete ~/rig-guide-site/ web.example.org:/srv/rig-guide/
 
 ## See also
 
-- **Topics:** [[guides/organise/manage-hubs|Make, open and move hubs]], [[guides/organise/restore-a-version|Restore a version]], [[guides/share/export-a-site|Export a hub as a website]], [[guides/share/share-a-hub|Share a hub]]
+- **Topics:** [[guides/organise/manage-hubs|Make and open hubs]], [[guides/organise/restore-a-version|Restore a version]], [[guides/share/export-a-site|Export a hub as a website]], [[guides/share/share-a-hub|Share a hub]]
 - **Reference:** [[reference/hub-settings|Hub settings]], [[reference/site-export|Site export]], [Commands](pb:paperboat/reference/commands) in the Paperboat guide

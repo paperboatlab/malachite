@@ -53,6 +53,24 @@ Rig guide
 
 In a long list, put a heading above each group of pages and give every group a block of its own. The headings then show in the contents too, as *Topics* and *Reference* do in this guide.
 
+## Describe the pages in a table
+
+In the reader, the block draws the titles of the notes as a list. When you would rather say something about each page, write a table yourself and put `hidden` after `toctree`:
+
+````markdown
+| Page | What it says |
+| --- | --- |
+| [[tank-and-pump\|Tank and pump]] | The parts and their sizes |
+| [[wiring\|Wiring]] | Which plug goes where |
+
+```toctree hidden
+[[tank-and-pump]]
+[[wiring]]
+```
+````
+
+The page then shows the table alone, and the order still comes from the block. In the note, the block is the same card as before.
+
 ## Change the order
 
 Drag a note in **Files** to its new place between two others. Its line in the list moves with it. A note from another folder moves into this one at the same time. Drop a note on a folder, and its line goes to the end of that folder's list.

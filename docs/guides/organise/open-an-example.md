@@ -45,5 +45,6 @@ Malachite makes a folder `tank-lab` in it and opens the copy in a new window. Th
 
 ## See also
 
-- **Topics:** [[tutorials/index|Tutorials and examples]], [Open an example in any app](pb:paperboat/guides/packages/examples)
+- **Topics:** [Open an example in any app](pb:paperboat/guides/packages/examples)
+- **Examples:** [[tutorials/index|Tutorials and examples]], [[tutorials/lab-notebook|Keep a lab notebook]]
 - **Reference:** [[reference/interface#example-banner|Example banner]]

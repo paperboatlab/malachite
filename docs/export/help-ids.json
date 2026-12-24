@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-help-ids/1",
   "app": "malachite",
-  "version": "0.15.2",
+  "version": "0.16.0",
   "ids": [
     {
       "id": "malachite.page.start",
@@ -1046,6 +1046,11 @@
       "id": "malachite.msg.reader-hidden-path",
       "kind": "message",
       "title": "\"{path}\" is not a path in the hub"
+    },
+    {
+      "id": "malachite.msg.reader-shots-scale",
+      "kind": "message",
+      "title": "shots_scale is a number from 1 to 4, not {value}"
     },
     {
       "id": "malachite.msg.reader-no-page",

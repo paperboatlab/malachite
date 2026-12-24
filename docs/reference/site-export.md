@@ -106,7 +106,7 @@ The next export replaces the files on its list. What you put beside them stays, 
 | *a screenshot no page shows* | A picture in the folder `shots` that nothing uses |
 | *the export writes a file at this path* | A note or a file has the name of a file of the export. Rename it |
 | A `pb:` link or a help id | See [Several guides on one website](#several-guides-on-one-website) |
-| A `reference` block | It names a list that the hub doesn't have. See [[technical/docs-and-ci\|Docs and CI]] |
+| A `reference` block | It names a list that the hub doesn't have. See [[technical/docs-and-ci#draw-lists-from-the-code\|Build an app's guide]] |
 
 | Warning | What it means |
 | --- | --- |
@@ -219,7 +219,7 @@ help: ["malachite.panel.files#files-panel", "malachite.dialog.about#about-malach
 
 The export makes a page for each id, here `help/malachite.panel.files.html`, that leads on to the section, and lists all of them in `reader/help.json`. When the hub has the list of the app's ids, `export/help-ids.json`, the check compares: an id that no page explains is an error, and so is one that the app doesn't have.
 
-[[technical/docs-and-ci|Docs and CI]] shows how an app keeps that list, and how a build server checks and publishes its guide.
+[[technical/docs-and-ci|Build an app's guide]] shows how an app keeps that list, and how GitHub checks its guide.
 
 ## See also
 

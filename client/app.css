@@ -103,11 +103,13 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 /* a Markdown table in a note: a grid of hairlines; a data table in a card is the kit's .table */
 .doc table:not(.table) { border-collapse: collapse; margin: 0 0 12px; } .doc table:not(.table) :is(th, td) { border: 1px solid var(--line); padding: 4px 10px; text-align: left; }
 /* the reader's wide things stay in their column (malachite#447, #453): a table or a code block takes at most the column's
-   width and scrolls inside itself when its content can't fit (never the page sideways), a long word breaks; inline code breaks anywhere when nothing else lets it
-   (a long name in a cell no longer takes the width its words would need, so the prose beside it keeps its share) */
+   width and scrolls inside itself when its content can't fit (never the page sideways), a long word breaks; inline code breaks anywhere when nothing else lets it.
+   In a cell a word of code stays whole, and its column as wide as it; one too long for that has its places to break in the page (cellCode.ts),
+   so the prose beside it keeps its share */
 .reader-doc { overflow-wrap: break-word; }
 .reader-doc :is(table:not(.table), pre) { display: block; max-width: 100%; overflow-x: auto; }
-.reader-doc :is(p, li, th, td, dd, dt, blockquote, summary) code { overflow-wrap: anywhere; }
+.reader-doc :is(p, li, dd, dt, blockquote, summary) code { overflow-wrap: anywhere; }
+.reader-doc :is(th, td) code { overflow-wrap: break-word; }
 .doc img { max-width: 100%; border-radius: var(--radius-md); }
 /* a link in a note, whatever it points at ([[note]], [text](note.md), a file, a heading, a web address): the app's accent
    for the text (≥ 4.5:1 on the note, light and dark) and a softer accent underline, full on hover; a keyboard focus is
@@ -214,6 +216,10 @@ a.wl.miss:hover, .wl.miss:hover, .pm-doc .miss:hover, .pm-doc .miss a:hover, .pm
 .embedcard .nudge > span { flex: 1; min-width: 0; }
 /* a CSV's static plot (shared/reader/plotSvg.ts, drawn 640 wide) takes its card's width, its height following (malachite#372) */
 .rd-plot { display: block; max-width: 100%; height: auto; }
+/* its lines' names over it, as wide as its frame (52 in from the left of the 640, 12 from the right), in as many rows as they need */
+.rd-plot-legend { display: flex; flex-wrap: wrap; gap: 2px 16px; box-sizing: border-box; max-width: 640px; padding: 4px min(12px, 1.9%) 2px min(52px, 8.1%); font-size: var(--size-2xs); line-height: 1.4; }
+.rd-plot-legend span { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.rd-plot-legend svg { flex: none; }
 .notebody { margin: 0 8px 8px; padding: 2px 14px; border-left: 2px solid var(--line-strong); max-height: 480px; overflow: auto; }
 .notebody > :first-child { margin-top: 6px; }
 .notebody img { max-width: 100%; }

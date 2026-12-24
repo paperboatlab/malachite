@@ -282,7 +282,7 @@ The line below the list says what the selected row does, or why it can't run now
 
 ## About Malachite
 
-{menu}`Help > About Malachite` shows the version, the version of Paperboat below it, the format of the hub, and the software that Malachite is built on. **Copy version info** is for a report of a fault. **Check for updates** looks for a newer version.
+{menu}`Help > About Malachite` shows the version, the version of Paperboat below it, the format of the hub, and the software that Malachite is built on. **Copy version info** is for a report of a fault. **Check for updates** opens the list of versions on GitHub, with what is new in each.
 
 ## Malachite stopped
 
@@ -301,7 +301,7 @@ Below the text stands what you typed and Malachite couldn't save, each file with
 
 ### New hub
 
-Asks for a name. The hub is a folder of that name in your folder for hubs, usually `Documents/paperboat`, and opens at once. See [[guides/organise/manage-hubs|Make, open and move hubs]].
+Asks for a name. The hub is a folder of that name in your folder for hubs, usually `Documents/paperboat`, and opens at once. See [[guides/organise/manage-hubs|Make and open hubs]].
 
 ### Not a hub
 

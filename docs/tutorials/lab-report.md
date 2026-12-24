@@ -135,18 +135,21 @@ Through a hole of 7.5 mm the tank would run empty in 57 s, and it took 89 s. The
 
 ## Say what came out
 
-A reader looks for the result first, so give it a box. Press {kbd}`Ctrl End` and type `> [!success] Result`, then {kbd}`Enter` and the sentence:
+A reader looks for the result first, so give it a box that stands out. Press {kbd}`Ctrl End` and {kbd}`Enter`, and paste this:
 
-```text
-The tank drains as the law says. The valve acts like a hole of 6.0 mm, not 7.5 mm.
+```markdown
+## What came out
+
+> [!success] Result
+> The tank drains as the law says. The valve acts like a hole of 6.0 mm, not 7.5 mm.
 ```
 
-In the note it looks like this:
+Such a box is called a [[reference/note-syntax#callouts|callout]]. In the note it looks like this:
 
 > [!success] Result
 > The tank drains as the law says. The valve acts like a hole of 6.0 mm, not 7.5 mm.
 
-Then set `status` above the title to **done**.
+The report is finished, so say it: open the menu of **status** above the title, choose **Other…**, type `done` and press {kbd}`Enter`.
 
 ## Send it
 
@@ -206,6 +209,8 @@ Then set `status` above the title to **done**.
 > ```
 >
 > ![[drain-compared.csv]]
+>
+> ## What came out
 >
 > > [!success] Result
 > > The tank drains as the law says. The valve acts like a hole of 6.0 mm, not 7.5 mm.

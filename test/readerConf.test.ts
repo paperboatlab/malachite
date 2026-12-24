@@ -65,6 +65,7 @@ test("no reader.toml: the defaults, and nothing wrong", () => {
     margin: "normal",
     on_this_page: "shown",
     hidden: [],
+    shots_scale: 1,
     written: { title: "", icon: "", accent: "", start: "", other_pages: "", margin: "", on_this_page: "", hidden: "" },
     wrong: {},
   });
@@ -120,6 +121,34 @@ test("wrong values read as their defaults, and say why", () => {
   // no index.md and no file: the default start says so too
   fs.rmSync(readerFile(hub.root));
   assert.equal(readerConf(hub, notesOf(hub)).wrong.start?.detail, "the reader opens on a.md, the first note by path");
+});
+
+test("shots_scale: a number from 1 to 4, written by hand; anything else is said, and the pictures stay as they are", () => {
+  const hub = hubWith({ "index.md": "# Guide\n", ".paperboat/reader.toml": "" });
+  const conf = (value: string) => {
+    fs.writeFileSync(readerFile(hub.root), `title = "Guide"\nshots_scale = ${value}\n`);
+    return readerConf(hub, notesOf(hub));
+  };
+  for (const [value, scale] of [
+    ["2", 2],
+    ["2.0  # taken at 2x", 2],
+    ["1.5", 1.5],
+    ["1", 1],
+    ["4", 4],
+  ] as const) {
+    assert.equal(conf(value).shots_scale, scale, value);
+    assert.deepEqual(conf(value).wrong, {}, value);
+  }
+  for (const value of ['"2"', "0.5", "0", "-2", "5", "true", "nan", "[2]"]) {
+    const c = conf(value);
+    assert.equal(c.shots_scale, 1, value);
+    assert.equal(c.wrong.shots_scale?.title, `shots_scale is a number from 1 to 4, not ${value}`);
+  }
+  // a key set in Settings leaves the line as it is written, and it is no setting of the pane or of hub config
+  conf("2  # taken at 2x");
+  setReader(hub, "title", "Our guide");
+  assert.equal(read(hub), 'title = "Our guide"\nshots_scale = 2  # taken at 2x\n');
+  assert.throws(() => setReader(hub, "shots_scale", "3"), /shots_scale is not a reader setting/);
 });
 
 test("margin: Zen, Normal or Fill; anything else reads and is written as Normal", () => {

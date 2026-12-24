@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-messages/1",
   "app": "malachite",
-  "version": "0.15.2",
+  "version": "0.16.0",
   "messages": [
     {
       "id": "malachite.msg.hub-not-opened",
@@ -1887,6 +1887,18 @@
       },
       "meaning": "A hidden entry names a folder, a file or a glob from the hub's root; it can't be empty, start with /, or climb out of the hub with ..",
       "fix": "Write it from the hub's root (assets, notes/draft.md, diagrams/*.svg) in Settings › Hub › Reader › Hidden."
+    },
+    {
+      "id": "malachite.msg.reader-shots-scale",
+      "level": "warning",
+      "from": "server",
+      "title": "shots_scale is a number from 1 to 4, not {value}",
+      "detail": "the reader shows screenshots at their size in pixels",
+      "params": {
+        "value": "what reader.toml says"
+      },
+      "meaning": "A screenshot taken at double density has two pixels for each one of the screen, so it shows twice as large as what it is a picture of. shots_scale says how many pixels the pictures in shots/ have for each one, and the reader draws them that much smaller.",
+      "fix": "Write the number without quotes in .paperboat/reader.toml: shots_scale = 2."
     },
     {
       "id": "malachite.msg.reader-no-page",

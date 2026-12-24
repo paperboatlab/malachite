@@ -84,7 +84,7 @@ These commands do the same in every app.
 
 ## In a shared hub
 
-A guest in a [[guides/share/work-in-a-shared-hub|shared hub]] works on the computer of somebody else. The commands that open other files and folders there aren't shown, and neither are those for templates, packages, runtimes, examples and the website. The File menu has **Sign out of shared hub**. When only the owner may run cells, **Run all cells** is grey.
+A guest in a [[guides/share/work-in-a-shared-hub|shared hub]] works on the computer of somebody else. The commands that open other files and folders there aren't shown, and neither are those for templates, packages, runtimes, examples and the website. When only the owner may run cells, **Run all cells** is grey. A hub that is shared from Paperboat, and not from Malachite alone, has **Sign out of shared hub** in the File menu.
 
 ## In a terminal
 

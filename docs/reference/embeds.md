@@ -170,5 +170,5 @@ An address on the web that isn't a picture, such as `![[https://example.org]]`, 
 
 ## See also
 
-- **Topics:** [[guides/see-results/show-results-in-a-note|Show results in a note]], [[guides/write/add-pictures-and-files|Add pictures and files]], [[guides/run/run-a-script|Run a script]], [[with-other-apps|Work with other apps]]
+- **Topics:** [[guides/see-results/show-results-in-a-note|Show results in a note]], [[guides/write/add-pictures-and-files|Add pictures and files]], [[guides/run/run-a-script|Run a script from a note]], [[with-other-apps|Work with other apps]]
 - **Reference:** [[reference/note-syntax|Note syntax]], [[reference/formats|File formats]]

@@ -20,6 +20,7 @@ import { Index } from "../server/noteIndex.ts";
 import { Sessions } from "../server/sessions.ts";
 import { exportSite } from "../server/site.ts";
 import { chrome, makeHub, skip, tempDir } from "./browser.ts";
+import { png } from "./png.ts";
 import { shoot } from "./shots.ts";
 
 const SITE = new URL("../dist/site/", import.meta.url);
@@ -139,6 +140,7 @@ const TYPES: Record<string, string> = {
   ".css": "text/css",
   ".json": "application/json",
   ".png": "image/png",
+  ".svg": "image/svg+xml",
   ".webp": "image/webp",
   ".woff2": "font/woff2",
   ".woff": "font/woff",
@@ -541,8 +543,92 @@ test("a hub exported with a Margin: the column's width and gutter, under reader.
   assert.deepEqual(failures(on), []);
 });
 
+test("shots_scale = 2: the hub's screenshots at half their size in pixels, never wider than the column", {
+  skip: skipped,
+  timeout: 90_000,
+}, async () => {
+  const files = {
+    "index.md":
+      "# Rig guide\n\n![[shots/dialog-light.png]]\n\n![](shots/window.png)\n\n![[rig.png]]\n\n![[shots/plan.svg]]\n\n![[wiring]]\n",
+    "wiring.md": "# Wiring\n\n![[shots/dialog-dark.png]]\n",
+    // a pair, its dark one a little narrower; a window wider than the column; a photo and a drawing, which stay
+    "shots/dialog-light.png": png(600, 300, [230, 240, 235]),
+    "shots/dialog-dark.png": png(500, 300, [30, 40, 36]),
+    "shots/window.png": png(3000, 600, [200, 210, 240]),
+    "rig.png": png(600, 300, [200, 160, 90]),
+    "shots/plan.svg":
+      '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100"><rect width="400" height="100"/></svg>',
+  };
+  const plain = hubOf("shots-1x", "h_siteshots1", files),
+    scaled = hubOf("shots-2x", "h_siteshots2", { ...files, ".paperboat/reader.toml": "shots_scale = 2\n" });
+  await exportSite(plain, path.join(dir, "shots-1x-export"), fileURLToPath(SITE));
+  await exportSite(scaled, path.join(dir, "shots-2x-export"), fileURLToPath(SITE));
+  /** Each picture in view, its name and the width it is drawn at (the last one is in the embedded note). */
+  const drawn = async (page: Page) => {
+    await page.locator(".reader-doc img").nth(6).waitFor({ state: "attached", timeout: 15_000 });
+    return page.locator(".reader-doc").evaluate(async (doc) => {
+      const all = [...doc.querySelectorAll("img")];
+      await Promise.all(all.map((el) => el.decode()));
+      // measured with the pictures, after the wait: the column's width changes as the contents close
+      const s = getComputedStyle(doc),
+        column = doc.clientWidth - Number.parseFloat(s.paddingLeft) - Number.parseFloat(s.paddingRight);
+      return all
+        .filter((el) => el.getClientRects().length)
+        .map((el) => [el, el.getBoundingClientRect().width] as const)
+        .map(([el, w]) => `${el.src.split("/").at(-1)} ${Math.abs(w - column) < 1 ? "the column" : Math.round(w)}`);
+    });
+  };
+  const same = ["window.png the column", "rig.png 600", "plan.svg 400"],
+    before = ["dialog-light.png 600", ...same, "dialog-light.png 600"],
+    after = ["dialog-light.png 300", ...same, "dialog-light.png 300"];
+
+  // the page as written, read without script
+  const off = await (
+    await browser.newContext({ viewport: { width: 1400, height: 900 }, javaScriptEnabled: false })
+  ).newPage();
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, "shots-1x-export", "index.html"), "utf8"), /<img[^>]* width=/);
+  await off.goto(`${url}shots-2x-export/index.html`);
+  assert.equal(await off.locator('.reader-doc img[src="shots/dialog-light.png"]').first().getAttribute("width"), "300");
+
+  // under reader.js, the dark one in the dark theme
+  const page = await opened(1400, 900);
+  await page.goto(`${url}shots-1x-export/index.html`);
+  await page.getByRole("navigation", { name: "Contents" }).waitFor({ timeout: 15_000 });
+  assert.deepEqual(await drawn(page), before, "without the key: at their size in pixels");
+  await page.goto(`${url}shots-2x-export/index.html`);
+  await page.getByRole("navigation", { name: "Contents" }).waitFor({ timeout: 15_000 });
+  assert.deepEqual(await drawn(page), after);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.locator(".reader-doc img.pair-dark").first().waitFor();
+  assert.equal((await drawn(page))[0], "dialog-dark.png 250");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.locator(".reader-doc img.pair-light").first().waitFor();
+  // a window narrower than the picture: the column's width, once the contents are out of the way
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.waitForFunction(() => {
+    const doc = document.querySelector(".reader-doc")!;
+    return doc.querySelector("img")!.getBoundingClientRect().width < 300 && doc.scrollWidth <= doc.clientWidth;
+  });
+  assert.deepEqual(
+    (await drawn(page)).slice(0, 4),
+    ["dialog-light.png", "window.png", "rig.png", "plan.svg"].map((p) => `${p} the column`),
+  );
+
+  // <malachite-reader> on a page of its own
+  fs.writeFileSync(
+    path.join(dir, "shots.html"),
+    `<!doctype html><html><head><meta charset="utf-8"><title>Host</title>
+<script type="module" src="/shots-2x-export/reader.js"></script></head><body style="margin:0">
+<malachite-reader src="/shots-2x-export/" style="height:100vh"></malachite-reader></body></html>`,
+  );
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto(`${url}shots.html`);
+  assert.deepEqual(await drawn(page), after, "in the element");
+  assert.deepEqual(failures(page), []);
+});
+
 /** A hub of `notes` at `dir/<name>`, opened as the site export opens it. */
-function hubOf(name: string, id: string, notes: Record<string, string>) {
+function hubOf(name: string, id: string, notes: Record<string, string | Buffer>) {
   const root = makeHub(path.join(dir, name), { id, name });
   for (const [p, t] of Object.entries(notes)) {
     fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true });

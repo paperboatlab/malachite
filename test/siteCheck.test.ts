@@ -294,6 +294,13 @@ const FIXTURES: {
     says: /^warning: \.paperboat\/reader\.toml: accent is vermilion, blue, purple, green or slate, not "teal": the reader stays green$/,
   },
   {
+    name: "a scale of the screenshots that is no number",
+    change: { ".paperboat/reader.toml": 'shots_scale = "2"\n' },
+    level: "warning",
+    kind: "reader-setting",
+    says: /^warning: \.paperboat\/reader\.toml: shots_scale is a number from 1 to 4, not "2": the reader shows screenshots at their size in pixels$/,
+  },
+  {
     name: "a link in the bar to an address the reader doesn't open",
     change: { ".paperboat/reader.toml": '[[links]]\ntitle = "Lab"\nicon = "github"\nurl = "javascript:alert(1)"\n' },
     level: "warning",

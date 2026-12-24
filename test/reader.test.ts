@@ -314,7 +314,7 @@ test("every embed's static form: the fixture hub's pages are their kept copies",
     assert.match(card("Embed e1.md"), /<img src="\/api\/raw\?path=pictures%2Fdot\.png" alt="">/);
     assert.match(card("Embed e1.md#Nope"), /has no heading “Nope”\. It has:[\s\S]*Result/);
     // a CSV's plot as SVG, names as rows, over 1 MB named
-    assert.match(card("Embed runs/run.csv"), /4 rows · 3 columns[\s\S]*<svg class="rd-plot"[\s\S]*theta/);
+    assert.match(card("Embed runs/run.csv"), /4 rows · 3 columns[\s\S]*theta[\s\S]*<svg class="rd-plot"/);
     assert.match(card("Embed runs/names.csv"), /<td>ada<\/td><td>bench<\/td>/);
     assert.match(card("Embed runs/big.csv"), /is 1\.\d MB; an embed reads files up to 1 MB/);
     // a Modelica card; flows as the kit's FlowPreview in SVG, a part with its crumb; a subsystem; a station's starter
@@ -474,4 +474,22 @@ test("a toctree block is the list of its notes' titles, a link each, never code"
     html,
     /<h2>Write<\/h2>\s*<ul class="toctree">\s*<li><a class="wl" data-wl="guides\/new-script\.md">New script<\/a><\/li>\s*<li><a class="wl" data-wl="guides\/split-into-cells\.md">Cells<\/a><\/li>\s*<\/ul>\s*<h2>Run<\/h2>\s*<ul class="toctree">\s*<li><a class="wl" data-wl="guides\/run-code\.md">Run code<\/a><\/li>/,
   );
+});
+
+test("a `toctree hidden` block draws nothing, on its page and where the note is embedded", {
+  skip: built,
+}, async () => {
+  const dir = tempDir("malachite-toctree-hidden-");
+  const { hub, index, sessions } = fixture(dir);
+  hub.write(
+    "topics.md",
+    "# Topics\n\nBefore.\n\n```toctree hidden\n[[guides/new-script]]\n[[guides/missing]]\n```\n\nAfter.\n",
+  );
+  hub.write("around.md", "# Around\n\n![[topics]]\n");
+  index.build();
+  const html = async (p: string) => (await readerPage({ hub, index, sessions }, p)).html;
+  assert.match(await html("topics.md"), /<p>Before\.<\/p>\s*<p>After\.<\/p>/);
+  const around = await html("around.md");
+  assert.match(around, /<p>Before\.<\/p>\s*<p>After\.<\/p>/, "embedded");
+  assert.doesNotMatch((await html("topics.md")) + around, /toctree|new-script|guides\/missing/i);
 });

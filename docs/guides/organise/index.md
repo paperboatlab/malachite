@@ -49,7 +49,7 @@ Malachite keeps a version of a note each time you pause for a while, so an older
 | Example | What it shows |
 | --- | --- |
 | [[tutorials/publish-a-book\|Publish a book]] | Chapters in reading order |
-| [[tutorials/lab-notebook\|Keep a lab notebook]] | A copy of an example hub, changed and restored |
+| [[tutorials/lab-notebook\|Keep a lab notebook]] | A copy of an example hub, with a project to carry on |
 
 ## Related information
 

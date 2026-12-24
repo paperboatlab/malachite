@@ -2667,7 +2667,8 @@ test("Blocks: read-only (a sealed note, an example): a click under the last bloc
       body: JSON.stringify({ path: ex }),
     });
     assert.equal(w.status, 200, await w.text());
-    await page.goto(base);
+    // the page hears that another hub is open and goes there itself: a second way there would cancel the first
+    await page.getByRole("note", { name: "Lab: an example" }).waitFor();
     await page.getByRole("treeitem", { name: /^table/ }).click();
     await doc.locator("h1").waitFor();
     assert.equal(await doc.getAttribute("contenteditable"), "false");
@@ -2737,7 +2738,9 @@ test("Blocks: a toctree block is the Contents card: titles, a missing note dashe
   fs.mkdirSync(path.join(hub, "stations"));
   const NOTE_TOC =
     "# Stations\n\nA station is one rig.\n\n```toctree\n[[what-a-station-is]]\n[[placing-blocks]]\n[[scopes-in-depth]]\n```\n";
-  fs.writeFileSync(path.join(hub, "index.md"), "# Guide\n\n```toctree\n[[stations/index]]\n```\n");
+  // the start's contents feed only the sidebar (`hidden`): the hub's contents all the same
+  const START = "# Guide\n\n```toctree hidden\n[[stations/index]]\n```\n";
+  fs.writeFileSync(path.join(hub, "index.md"), START);
   fs.writeFileSync(file, NOTE_TOC);
   fs.writeFileSync(path.join(hub, "stations", "what-a-station-is.md"), "# What a station is\n");
   fs.writeFileSync(path.join(hub, "stations", "placing-blocks.md"), "# Placing blocks\n");
@@ -2822,6 +2825,19 @@ test("Blocks: a toctree block is the Contents card: titles, a missing note dashe
     // a link on the card follows it
     await card.getByText("What a station is").click();
     await doc.locator("h1", { hasText: "What a station is" }).waitFor();
+    // a `toctree hidden` block is the same card, and the word stays when a line is typed
+    await page.goto(`${url}?open=index.md&mode=blocks`);
+    await doc.locator("h1", { hasText: "Guide" }).waitFor();
+    await card.waitFor();
+    assert.match(await card.locator(".chd").innerText(), /^Contents\s*toctree$/);
+    assert.deepEqual(await rows(), ["Stations"]);
+    await card.locator(".chd").click();
+    await doc.locator(".pm-toc.pm-editing").waitFor();
+    await page.keyboard.type("\n[[stations/placing-blocks]]");
+    await waitForFile(
+      path.join(hub, "index.md"),
+      START.replace("[[stations/index]]\n", "[[stations/index]]\n[[stations/placing-blocks]]\n"),
+    );
     assert.deepEqual(errors, []);
   } finally {
     await close();

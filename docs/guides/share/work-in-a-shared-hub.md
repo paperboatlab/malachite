@@ -27,7 +27,7 @@ In the note itself you see the cursor, the selection and the mouse pointer of th
 
 Type as you do in a hub of your own. Two people can write in the same paragraph, and both texts stay. {kbd}`Ctrl Z` takes back your own words only.
 
-The hub notes who did what. **History** and **Versions** in the Links panel name the person beside each entry, and [[guides/organise/restore-a-version|Restore]] brings an older text back.
+The hub notes who did what. **History** and **Versions** in the panel **Links** name the person beside each entry, and [[guides/organise/restore-a-version|Restore]] brings an older text back.
 
 Other things you do reach everybody as well: a note that you rename, a box that you tick, a file that you drop into the hub. Your settings, such as the theme and the text size, stay in your browser.
 
@@ -54,6 +54,5 @@ Don't close the tab while the note says *not sent*. The browser asks before it c
 
 ## See also
 
-- **Topics:** [[guides/share/share-a-hub|Share a hub]], [[guides/organise/restore-a-version|Restore a version]]
+- **Topics:** [[guides/share/share-a-hub|Share a hub]], [[guides/organise/restore-a-version|Restore a version]], [Share a hub with all its apps](pb:paperboat/guides/hubs/share)
 - **Concepts:** [[concepts/live-editing|Live editing]]
-- **Paperboat guide:** [Share a hub with all its apps](pb:paperboat/guides/hubs/share)

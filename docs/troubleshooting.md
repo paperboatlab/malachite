@@ -1,56 +1,62 @@
 # Troubleshooting
 
-Find the symptom. Each message Malachite shows is in [[reference/messages|Messages]].
+What goes wrong most often in Malachite, and what to do. When Malachite shows a message, press **Learn more** on it, or look for its words in [[reference/messages|Messages]]. The pages on single tasks end with a table of their own for what concerns only them.
 
-## Malachite isn't answering
+## Windows and hubs
 
-**Cause:** Malachite stopped, is starting again, or the network to the sharing computer is gone. **Fix:** wait, or press **Try now**. The window goes on by itself and saves what you typed. Copy unsaved text with **Copy** if you must close. Start it again with `paperboat app open malachite`.
+| Problem | Cause and fix |
+| --- | --- |
+| *Malachite isn't answering* | The program behind the window is being restarted, or the computer was asleep. Wait: the window goes on by itself and saves what you typed. **Try now** asks at once. |
+| *Malachite stopped* | Nothing has answered for a minute. Open the hub again from the Launcher, or with `paperboat app open malachite`. If the old window doesn't go on, press **Copy** at each file that it lists, and close it. |
+| *… isn't a hub* | The folder has no settings of a hub. Press **Make it a hub**, and your files stay as they are. If your notes are a hub already, open the hub's own folder, and not the one around it. |
+| A hub from an early Malachite opens as a plain folder | Its settings are in a folder `.malachite`. Press **Cancel**, rename that folder to `.paperboat`, and open the hub again. |
+| *Can't find the folder* of a hub | It was moved, or its disk isn't there. `paperboat hub move` tells Paperboat the new place: [[guides/organise/manage-hubs#move-a-hub\|Move a hub]]. |
+| *Your settings file was damaged* | One file holds the settings of all Paperboat apps, and it was cut short or has a mistake. The apps go on with their usual settings. The damaged file is kept under the name in the message, so you can repair it and put it back, or choose your settings again. |
+| *Couldn't save the setting* | The disk is full, or you may not write in Paperboat's folder. The message names the file. |
+| {kbd}`Ctrl N` or {kbd}`Ctrl W` does something else | Malachite is open in a browser, which keeps these keys for itself. A Paperboat window has them all. |
 
-## The note takes no typing
+## Notes and files
 
-**Cause:** the note is sealed, or the hub is an example. **Fix:** write a new note, or copy the example.
+| Problem | Cause and fix |
+| --- | --- |
+| The note takes no typing | It is [[guides/organise/seal-a-note\|sealed]], or the hub is an example. Write a note beside the sealed one, or [[guides/organise/open-an-example#make-a-copy-to-change\|copy the example]]. |
+| *Couldn't save drain-test.md* | The disk is full, or the file is read-only. Your text stays in the window. When there is room again, press {kbd}`Ctrl S`. |
+| A link says *not written yet* | No file has this name or path. Check the spelling. If you renamed the file in another program, choose **Rewrite links to this note** in the menu of the file. |
+| A file isn't in **Files** or in the search | It is a setting, or a program made it. Choose **All files** in the **⋯** menu of **Files**. Names under **Leave out** in the [[reference/hub-settings#leave-out\|hub's settings]] never show. |
+| *A conflict copy in …* | Two computers changed the same file before the synced folder caught up. Keep what you want in one of the two and move the other to the trash: [[guides/share/sync-with-a-cloud-folder#when-a-note-was-changed-on-both\|When a note was changed on both]]. |
+| Something you wrote is gone | Go to **Versions** at the foot of the panel **Links**, and [[guides/organise/restore-a-version\|restore the version]] that still has it. |
+| A file is gone | Look into the [[guides/organise/manage-files#get-back-a-deleted-file\|trash]]. |
 
-## A link says *not written yet*
+## Cells and packages
 
-**Cause:** no file has that name or path, or a file was renamed outside Malachite. **Fix:** check the path, create the file, or use **Rewrite links to this note**. See [[concepts/links-and-contents|Links and contents]].
+| Problem | Cause and fix |
+| --- | --- |
+| The first run takes minutes | Julia or Python is being downloaded, or the packages in the hub's `Manifest.toml` are. This happens once, and a message says what is going on. |
+| No cell runs at all | Paperboat finds no Podman, no Docker, and no Julia or Python of your own. Its [requirements](pb:paperboat/reference/requirements) say what to install. |
+| *Read-only file system* | The code wrote outside the hub, into `.paperboat/`, or into an example. Write beside the note, or into a folder `out`. |
+| *No module named …* or *Package … not found* | The package isn't installed. [[guides/run/add-packages\|Add it]]; the session needs no restart for that. |
+| A package is still the old one after an update | The session loaded it before. Choose {menu}`Note > Restart the Python session`, or the same for Julia. |
+| A variable has an old value | A cell that you changed hasn't run again. Restart the session and press {kbd}`Ctrl Shift Enter` to run the whole note. |
+| A cell gets nothing from the internet | Cells have no network. Download the file yourself and put it into the hub. |
+| A cell doesn't end | Press **Stop**. If it doesn't react within three seconds, Malachite restarts the session, and its variables are gone. |
 
-## A file is not in Files or search
+## Sharing and websites
 
-**Cause:** Files shows your own files only, or `ignore` leaves it out. **Fix:** choose **All files**, or change **Leave out** in {menu}`Settings > Hub`.
+| Problem | Cause and fix |
+| --- | --- |
+| Guests don't reach a shared hub | [[guides/share/share-a-hub#troubleshooting\|Share a hub]] goes through the causes: the address, the port, a firewall, the code. |
+| *No connection · You can keep typing* | The network to the computer that shares the hub is gone. Go on, but keep the tab open: your words are sent when the connection is back. |
+| *cells don't run from another computer here* | The hub is shared without that permission. The person who shares it can run the cell, or share the hub with `--share-cells`. |
+| An exported guide has no search | You opened its pages as files. Put the folder on a web server, or [[guides/share/export-a-site#show-it-on-your-computer\|start a small one]]. |
+| A note isn't in the exported guide | It is on the list **Hidden** in the [[reference/reader-settings#hidden\|reader's settings]], or no contents list names it and **Other pages** is **Hidden**. |
 
-## A cell says *Read-only file system*
+## If nothing helps
 
-**Cause:** it wrote in `.paperboat/`, or in an example. **Fix:** write beside the note or in `out/`.
-
-## The first run takes minutes
-
-**Cause:** the runtime image, or a hub's Manifest packages, are being installed. **Fix:** wait; the message says what is happening.
-
-## A package is not found, or an old version runs
-
-**Cause:** it isn't installed, or the session imported the old one. **Fix:** add it; a new package needs no restart. After an update, restart the session. See [[guides/run/add-packages|Add packages]].
-
-## A conflict copy appears
-
-**Cause:** two computers changed the same file in a synced folder. **Fix:** keep what you want in one and trash the other.
-
-## Two people's text is doubled after a conflict
-
-**Cause:** a known limit when a plain-text conflict falls next to a blank line. **Fix:** delete the extra line, or restore a version.
-
-## The exported site has no search
-
-**Cause:** it was opened as a file. **Fix:** serve the folder with a web server.
-
-## A setting can't be saved
-
-**Cause:** the disk with Paperboat's home is full, or a settings file is damaged. **Fix:** free space, or repair the file the message names. The hub still opens. A half-written settings file is set aside, not overwritten.
-
-## Something else
-
-Choose {menu}`Help > Report an issue…`.
+1. Restart the part that hangs. For cells, choose **Restart the Python session** or **Restart the Julia session** in the **Note** menu. For the window, press **Restart** on Malachite's row under **Active sessions** in the Launcher. Your notes are files, and stay as they are.
+2. Look at what Malachite wrote while it ran. In a terminal, `paperboat session list` names what is running, for example `malachite-32044`, and `paperboat session logs malachite-32044` shows its log until you press {kbd}`Ctrl C`.
+3. Tell us with {menu}`Help > Report an issue…`. Put into the report what **Copy version info** in {menu}`Help > About Malachite` gives you, and what you did just before.
 
 ## See also
 
-- [[reference/messages|Messages]]
-- [Troubleshooting in the Paperboat guide](pb:paperboat/troubleshooting)
+- **Topics:** [[guides/run/run-cells|Run cells]], [[guides/organise/restore-a-version|Restore a version]], [[guides/organise/manage-files|Manage files]]
+- **Reference:** [[reference/messages|Messages]], [System requirements](pb:paperboat/reference/requirements), [Troubleshooting for all of Paperboat](pb:paperboat/troubleshooting)

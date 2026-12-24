@@ -2,7 +2,7 @@
 
 The settings in `.paperboat/reader.toml` decide how a hub looks when it is read as a book: in [[guides/share/read-a-hub|Malachite reader]], on an [[guides/share/export-a-site|exported website]], and [[guides/share/publish-on-a-website|inside another web page]]. They belong to the hub and travel with it.
 
-Change them in {menu}`Settings > Hub`, under **Reader**. Only the links in the bar are written in the file itself. This is the file of a guide about a test rig:
+Change them in {menu}`Settings > Hub`, under **Reader**. Only the links in the bar and the size of screenshots are written in the file itself. This is the file of a guide about a test rig:
 
 ```toml
 title = "Rig guide"
@@ -38,6 +38,7 @@ url = "https://booking.example.org/rig"
 | [**On this page**](#on-this-page) | `on_this_page` | `shown`, `hidden` | `shown` |
 | [**Margin**](#margin) | `margin` | `zen`, `normal`, `fill` | `normal` |
 | [**Hidden**](#hidden) | `hidden` | A list of folders, files and patterns | Nothing is hidden |
+| [The size of screenshots](#the-size-of-screenshots) | `shots_scale` | A number from `1` to `4` | `1` |
 
 A hub without the file has all of these defaults. When you set a value back to its default, Malachite takes its line out of the file.
 
@@ -92,6 +93,18 @@ What the reader and the website leave out. A hidden note has no page, the search
 | `test-?.md` | `test-1.md` to `test-9.md`: `?` stands for one character |
 
 Every path begins at the hub's folder, and capital letters count.
+
+## The size of screenshots
+
+A picture of a window is often taken with two pixels for each one of the window, so that its text is sharp. The reader would show it twice as large as the window is. This line gives such pictures their real size:
+
+```toml
+shots_scale = 2
+```
+
+A dialog 440 pixels wide, taken as a picture of 880, then shows 440 pixels wide. A click still enlarges it.
+
+The line counts for the pictures in the folder `shots` of the hub, but not for drawings in `.svg`. The [[guides/share/take-a-screenshot|screenshot tool]] saves into `screenshots`, so move its pictures to `shots`. The settings window has no row for this value; write it into the file, above the first `[[links]]`.
 
 ## When a value is wrong
 

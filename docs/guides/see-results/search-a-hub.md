@@ -37,14 +37,14 @@ For the text of all notes, use the search of the [[guides/share/read-a-hub|reade
 
 In Tank Lab, `recalibrating` finds the note *Step response at 5 cm* and shows the sentence around the word.
 
-A hub is a folder of text files, so the tools of your system work on it as well:
+A hub is a folder of text files, so the tools of your system work on it as well. This command, run in the folder of Tank Lab, lists the notes that have the word:
 
 ```sh
-grep -rn "recalibrating" --include="*.md" .
+grep -rl "recalibrating" --include="*.md" .
 ```
 
 ```text
-projects/tank-level/notes/step-response-5cm.md:14:Second step test on the tank after recalibrating the level sensor (see [[protocol-level-sensor]]).
+./projects/tank-level/notes/step-response-5cm.md
 ```
 
 ## Find a command

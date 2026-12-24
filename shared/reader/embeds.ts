@@ -1,6 +1,6 @@
 // Every embed's static form: what `![[file]]` shows in a page made without the browser's cards (Malachite reader, the
 // site export), from what the hub gives (`ReaderHub`). A cell is its code and its saved output, with no Run; a picture,
-// a video or a sound is the file; a flow is the kit's FlowPreview as SVG; a CSV its plot as SVG (else its first rows);
+// a video or a sound is the file; a flow is the kit's FlowPreview as SVG; a CSV its plot as SVG under its lines' names (else its first rows);
 // a Modelica file what it declares; a note or its section its text; a quick diagram its .diagram.svg. Nothing here
 // trusts the file: every name and text is escaped, and a runtime's HTML output shows as its text (ARCHITECTURE.md
 // rule 10). The page's own cards (EmbedCards.tsx, FlowCard.tsx, Note.tsx) draw the same with their keys.
@@ -19,7 +19,7 @@ import { findPart, trail, type SubsystemFile } from "./flow.ts";
 import { pairOf } from "./pairs.ts";
 import type { Guides } from "./guides.ts";
 import { highlight, highlightLang } from "./highlight.ts";
-import { csvPlotSvg, plotOf } from "./plotSvg.ts";
+import { csvPlotHtml, plotOf } from "./plotSvg.ts";
 import { ranTime } from "./ranTime.ts";
 
 /** `[[x]]` to a hub path, from the note `from`; null when there is none. */
@@ -38,6 +38,9 @@ export type ReaderHub = {
   outputs?: Readonly<Record<string, Run>>;
   /** Where a file's bytes are, for a picture, a video or a sound: the server's /api/raw unless given. */
   src?: (path: string) => string;
+  /** How wide a picture is drawn (never wider than the column), where that isn't its size in pixels: a screenshot taken at
+   *  a higher density (reader.toml's `shots_scale`). */
+  width?: (path: string) => number | undefined;
   /** Where a link to a hub file goes (the export's page); none unless given: the page opens `data-wl` itself. */
   href?: (path: string) => string | undefined;
   /** A note's title (its front matter title, else its first heading): the words of a `toctree` block's list; none given
@@ -235,8 +238,9 @@ export function mediaHtml(hub: ReaderHub, p: string, alt: string): string {
 /** A picture: the file, or the light and dark pair it is one of (pairs.ts), each shown in its theme by app.css. */
 export function pictureHtml(hub: ReaderHub, p: string, alt: string, cls = ""): string {
   const img = (f: string, side?: "light" | "dark") => {
-    const c = [cls, side && `pair-${side}`].filter(Boolean).join(" ");
-    return `<img${c ? ` class="${c}"` : ""} src="${esc((hub.src ?? rawSrc)(f))}" alt="${esc(alt)}">`;
+    const c = [cls, side && `pair-${side}`].filter(Boolean).join(" "),
+      w = hub.width?.(f);
+    return `<img${c ? ` class="${c}"` : ""} src="${esc((hub.src ?? rawSrc)(f))}" alt="${esc(alt)}"${w ? ` width="${w}"` : ""}>`;
   };
   const pair = pairOf(p, (t) => hub.resolve(t) === t);
   return pair ? img(pair.light, "light") + img(pair.dark, "dark") : img(p);
@@ -330,7 +334,7 @@ function csvHtml(hub: ReaderHub, p: string): string {
     return frame(
       hub,
       { path: p, kind: "csvcard", tag },
-      `<div class="csvplot">${csvPlotSvg(r.text, { label: p })}</div>`,
+      `<div class="csvplot">${csvPlotHtml(r.text, { label: p })}</div>`,
     );
   return frame(
     hub,

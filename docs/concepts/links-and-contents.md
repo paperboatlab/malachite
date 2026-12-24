@@ -25,10 +25,12 @@ Malachite then takes the note that is nearest, the one that shares the most fold
 | `small-tank/tests/step.md` | `[[pump]]` | `small-tank/pump.md` |
 | `large-tank/tests/step.md` | `[[pump]]` | `large-tank/pump.md` |
 | `index.md` | `[[small-tank/pump]]` | `small-tank/pump.md` |
-| `index.md` | `[[pump]]` | `large-tank/pump.md`: both are as near, so the first in the alphabet |
-| `small-tank/pump.md` | `[[index]]` | `index.md` at the top |
+| `index.md` | `[[pump]]` | `large-tank/pump.md` |
+| `small-tank/pump.md` | `[[index]]` | `index.md` |
 
-The last line shows the one exception. If the words in the brackets are a complete path from the top of the hub, that file comes first. To link the index of the small tank, write `[[small-tank/index]]`.
+In the fourth line both notes are equally near, and the first in the alphabet counts.
+
+The last line shows the one exception. If the words in the brackets are a complete path from the top of the hub, that file comes first, here the `index.md` at the top. To link the index of the small tank, write `[[small-tank/index]]`.
 
 A Markdown link, `[the pump](pump.md)`, is no name but a path from the folder of the note. It finds that one file and looks nowhere else.
 

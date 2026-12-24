@@ -13,6 +13,7 @@ import { roleHtml, type Role } from "./roles.ts";
 import { startable, startKind } from "../starters.ts";
 import { isWebAddress, webWords, wikiLink } from "../wikilink.ts";
 import { calloutKind } from "./callouts.ts";
+import { cellCode } from "./cellCode.ts";
 import {
   cellHtml,
   embedHtml,
@@ -30,6 +31,7 @@ import {
 import { guideBase, guideLink, guideUrl, isGuideHref, PLATFORM } from "./guides.ts";
 import { createPath, decoded, dirOf, normal } from "./paths.ts";
 import { slug } from "./slug.ts";
+import { toctreeInfo } from "./contents.ts";
 import { REFERENCE_KINDS, type ReferenceKind, readReference, referenceHtml, referenceOf } from "./reference.ts";
 
 export { EMBED_MAX, icon, type ReaderHub, type Resolve } from "./embeds.ts";
@@ -69,6 +71,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       : `<span class="embed-card miss"><b>${esc(label)}</b><small>not written yet</small></span>`;
   const missLink = (to: string, text: string) =>
     `<a class="wl miss" data-wl="${esc(to)}" title="${can(to) ? `Not written yet: click to create ${esc(to)}` : "Not written yet"}">${text}</a>`;
+  let inCell = false; // inside a table's cell: its code may break only as cellCode says
   let linked = 0; // inside a link's words: a web picture there is no link of its own
   // an embedded note's text: its own embeds are links (no note in a note in a note)
   const nested = (md: string, at: string) => renderer(hub, at, { flat: true })(md);
@@ -215,7 +218,9 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       // the app's keys, commands, settings or messages from its export file (reference.ts), where the hub gives files (not
       // the editor's embedded notes: there it stays code, as in Blocks)
       code(t: Tokens.Code) {
-        if (/^toctree$/i.test((t.lang ?? "").trim())) {
+        const toc = toctreeInfo(t.lang ?? "");
+        if (toc) {
+          if (toc.hidden) return ""; // it feeds the contents, and the page lists its notes itself
           if (!flat && hub.title) return toctree(t.text);
           // in an embedded note it stays code, without the lines that name a hidden note
           if (hub.hidden) {
@@ -236,6 +241,14 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         if (!known) return false;
         return `<pre class="code example"><code class="language-${esc(known)}">${highlight(known, t.text)}</code></pre>\n`;
       },
+      tablecell(t: Tokens.TableCell) {
+        inCell = true;
+        const text = this.parser.parseInline(t.tokens);
+        inCell = false;
+        const tag = t.header ? "th" : "td";
+        return `<${tag}${t.align ? ` align="${t.align}"` : ""}>${text}</${tag}>\n`;
+      },
+      codespan: (t: Tokens.Codespan) => (inCell ? `<code>${cellCode(t.text)}</code>` : false),
       // an Obsidian callout (`> [!tip]+ Title`): its kind's icon and colour (callouts.ts); `+` or `-` makes it
       // fold (a <details>, open or closed), its title the key
       blockquote(t: Tokens.Blockquote) {

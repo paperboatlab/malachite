@@ -87,6 +87,6 @@ The name has a command of its own, `paperboat hub rename "Drain study" "Tank stu
 
 ## See also
 
-- **Topics:** [[guides/organise/manage-hubs|Make, open and move hubs]], [[guides/organise/manage-hub-packages|Manage a hub's packages]]
+- **Topics:** [[guides/organise/manage-hubs|Make and open hubs]], [[guides/organise/manage-hub-packages|Manage a hub's packages]]
 - **Concepts:** [[concepts/hubs-and-files|Hubs and files]], [[concepts/history-and-sealing|History and sealing]]
 - **Reference:** [[reference/reader-settings|Reader settings]], [[reference/settings|Settings]], [[reference/formats|File formats]]

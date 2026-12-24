@@ -1,7 +1,8 @@
 // A click on a picture in the reader fills the window with it (malachite#442; the kit's lightbox, paperboat-ui), in Read
 // mode (/reader/) and in a site export alike: a click or Esc closes it and focus goes back to the picture, the light and
 // dark pair opens the one in view, a video has an expand key that opens it, and the export loads nothing from the
-// network and raises no script error. PB_SHOTS=<dir> saves screenshots, light and dark. Needs the build and a Chrome.
+// network and raises no script error; so it does for screenshots drawn at half their size in pixels (reader.toml's
+// shots_scale). PB_SHOTS=<dir> saves screenshots, light and dark. Needs the build and a Chrome.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -109,6 +110,16 @@ test("Read mode: a picture opens in the lightbox and closes, the pair follows th
     const page = await (await browser.newContext({ viewport: { width: 1100, height: 800 } })).newPage();
     await page.goto(`${url}reader/`);
     await check(page, "Read mode", process.env.PB_SHOTS);
+
+    // taken at double density, and the hub says so: half as wide in the page, and as large as before in the lightbox
+    const run = page.locator('.reader-doc img[src*="run-light.png"]').first();
+    const width = async () => (await run.boundingBox())!.width;
+    const before = await width();
+    assert.ok(before > 600, `as wide as the column without the key: ${before}`);
+    fs.writeFileSync(path.join(hub, ".paperboat", "reader.toml"), "shots_scale = 2\n");
+    await page.reload();
+    await check(page, "Read mode at 2x");
+    assert.equal(await width(), 450);
   } finally {
     await close();
   }

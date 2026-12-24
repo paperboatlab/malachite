@@ -142,7 +142,7 @@ test("Settings › Hub › Reader: how many links the bar has, and why one is le
     `[[links]]\ntitle = "${title}"\nicon = "${icon}"\nurl = "https://example.org"\n`;
   fs.writeFileSync(
     path.join(hub, ".paperboat", "reader.toml"),
-    `accent = "teal"\n\n${link("Lab site", "mark-paperboat")}\n${link("Code", "github")}\n${link("Shop", "nothing")}`,
+    `accent = "teal"\nshots_scale = "2"\n\n${link("Lab site", "mark-paperboat")}\n${link("Code", "github")}\n${link("Shop", "nothing")}`,
   );
   const { browser, url, close } = await startApp(hub, { tmp });
   try {
@@ -161,6 +161,9 @@ test("Settings › Hub › Reader: how many links the bar has, and why one is le
     assert.match(await row("Links").innerText(), /The link Shop asks for an icon there isn't: nothing/);
     assert.match(await row("Accent").innerText(), /not "teal" · the reader stays green/);
     assert.equal(await row("Accent").getByRole("radio", { name: "Green" }).getAttribute("aria-checked"), "true");
+    // shots_scale is written in the file alone: no row, and what is wrong with it is said
+    assert.match(await pane.innerText(), /shots_scale is a number from 1 to 4, not "2" · the reader shows screenshots/);
+    assert.equal(await pane.locator(".set-row").filter({ hasText: "shots_scale" }).count(), 0);
     // the row fits the pane: no colour's name cut or out of it
     const over = await row("Accent").evaluate((r) => {
       const right = r.getBoundingClientRect().right;
