@@ -178,6 +178,44 @@ test("Keep mine's version: refused, and why, while the file as it is can't be in
   }
 });
 
+test("Restore while the settings' disk is full: refused, with the name of the file it would have cost", {
+  skip,
+}, async () => {
+  const r = await rig();
+  try {
+    const at = (p: string) => path.join(r.hub, p);
+    const picture = (last: number) => Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, last]);
+    fs.mkdirSync(at("rigs"));
+    fs.writeFileSync(at("rigs/pump.md"), "# Pump\n");
+    fs.writeFileSync(at("rigs/pump.png"), picture(1));
+    const { call, ask } = await r.open();
+    const { versions } = (await call("GET", "/api/versions")) as { versions: { id: string }[] };
+    const id = versions[0].id;
+    const restore = (p: string) => ask("POST", "/api/versions/restore", { id, path: p });
+    const refused = async (p: string, lost: string) => {
+      const no = await restore(p);
+      assert.equal(no.status, 507, `${p || "the hub"}: ${no.error}`);
+      const said = `nothing was written over ${lost}: no version has it as it is now, as the disk of your settings is full`;
+      assert.equal(no.error, said, p || "the hub");
+    };
+    r.fill();
+    // a file added since stays when the version comes back: it is not the one to name
+    fs.writeFileSync(at("Added since.md"), "new\n");
+    await refused("", "the hub");
+    fs.writeFileSync(at("rigs/pump.png"), picture(2));
+    await refused("", "rigs/pump.png");
+    await refused("rigs", "rigs/pump.png");
+    await refused("rigs/pump.png", "rigs/pump.png");
+    fs.writeFileSync(at("a.md"), "# B\n");
+    await refused("a.md", "a.md");
+    await refused("rigs", "rigs/pump.png");
+    assert.equal(fs.readFileSync(at("a.md"), "utf8"), "# B\n");
+    assert.deepEqual(fs.readFileSync(at("rigs/pump.png")), picture(2));
+  } finally {
+    r.close();
+  }
+});
+
 test("Restore over a file the versions leave out now, or a folder that holds one: refused, and it stays", {
   skip,
 }, async () => {
