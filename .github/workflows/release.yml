@@ -103,7 +103,7 @@ jobs:
             "linux-x86_64=archives/malachite-$v-app.tar.gz" "darwin-arm64=archives/malachite-$v-darwin-arm64-app.tar.gz" \
             --repo "https://github.com/$GITHUB_REPOSITORY" --license GPL-3.0-only --requires ">=0.13.1" \
             --paperboat "$RUNNER_TEMP/pb/root/usr/bin/paperboat"
-          tar -czf "index-entry-malachite-$v.tar.gz" -C index-entry packages
+          tar -czf "index-entry-malachite-$v.tar.gz" -C index-entry "$(ls index-entry)"  # packages, or packages-2 from Paperboat 0.15.0's script
       - uses: actions/upload-artifact@v4
         with: { name: release-index-entry, path: "index-entry-malachite-*.tar.gz", if-no-files-found: ignore }
 
