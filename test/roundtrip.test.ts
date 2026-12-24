@@ -590,6 +590,33 @@ test("typed text: a tag is text, a line break at a paragraph's edge writes nothi
   );
 });
 
+test("bold over code lines deleted into a line: every line is written, after an empty one too", () => {
+  const file = (head: string) => `${head}alpha beta\n\n\`\`\`\nx = 1\n\ny = 2\nz = 3\n\`\`\`\n`;
+  const marked = (head: string, names: string[]) => {
+    let { tr } = EditorState.create({ schema, doc: parse(file(head)) });
+    const find = (words: string) => {
+      let at = -1;
+      tr.doc.descendants((n, pos) => {
+        if (at < 0 && n.isText && n.text!.includes(words)) at = pos + n.text!.indexOf(words);
+      });
+      return at;
+    };
+    tr = tr.delete(find("beta"), find("x = 1")); // from the line into the code
+    const from = find("x = 1");
+    for (const name of names) tr.addMark(from, find("z = 3") + 5, schema.marks[name].create());
+    return serialize(tr.doc);
+  };
+  assert.equal(marked("", []), "alpha x = 1\n\ny = 2\nz = 3\n");
+  assert.equal(marked("", ["strong"]), "alpha **x = 1**\n\n**y = 2\nz = 3**\n");
+  assert.equal(marked("> ", ["em"]), "> alpha *x = 1*\n> \n> *y = 2\n> z = 3*\n");
+  assert.equal(marked("", ["code"]), "alpha `x = 1\n\ny = 2\nz = 3`\n");
+  assert.equal(marked("", ["strike", "code"]).replace(/[^a-z\d]/g, ""), "alphax1y2z3");
+  // a line separator (U+2028) from another app's text, in a bold line that is edited
+  const doc = parse("a **b \u2028c** d\n");
+  const typed = EditorState.create({ schema, doc }).tr.insertText("!", doc.firstChild!.nodeSize - 1);
+  assert.equal(serialize(typed.doc), "a **b \u2028c** d!\n");
+});
+
 test("only a < that starts a tag is escaped; a link's target with whitespace in it stays one link in one paragraph", () => {
   const typed = (words: string) => {
     const p = parse("Plain.\n");
