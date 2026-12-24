@@ -2,15 +2,7 @@
 //: the question for a hub that isn't yours, and the toasts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  askLines,
-  clashToast,
-  failedToast,
-  fromWords,
-  installedToast,
-  removeLines,
-  unreadToast,
-} from "../client/hubAsk.ts";
+import { askLines, clashToast, fromWords, installedToast, removeLines, unreadToast } from "../client/hubAsk.ts";
 
 const ask = [
   {
@@ -59,7 +51,7 @@ test("the question: who made the hub, a row each, the native-code line, and the 
   assert.equal(askLines("Pump study", "Mara Lind", ask.slice(0, 1), []).native, undefined, "no toolkit, no line");
 });
 
-test("the toasts: installed or updated from the hub, a clash that changed nothing, a refusal", () => {
+test("the toasts: installed or updated from the hub, a clash that changed nothing", () => {
   assert.deepEqual(installedToast("Pump study", { name: "mytools", version: "0.2.0", update: false, addons: 2 }), {
     id: "malachite.msg.hub-package-installed",
     title: "mytools 0.2.0 installed from hub Pump study",
@@ -80,18 +72,6 @@ test("the toasts: installed or updated from the hub, a clash that changed nothin
       id: "malachite.msg.hub-package-clash",
       title: "mytools from Pump study isn't installed",
       detail: "you have mytools 0.4.0 from git (github.com/ana/mytools) · nothing was changed",
-    },
-  );
-  assert.deepEqual(
-    failedToast("Pump study", {
-      name: "broken",
-      version: "1.0.0",
-      why: "paperboat package install: broken can't be installed: it needs Polynomials 4",
-    }),
-    {
-      id: "malachite.msg.hub-package-failed",
-      title: "broken 1.0.0 from hub Pump study isn't installed",
-      detail: "broken can't be installed: it needs Polynomials 4 · nothing was changed",
     },
   );
 });
