@@ -1218,6 +1218,11 @@
       "title": "live editing isn't on for this hub"
     },
     {
+      "id": "malachite.msg.live-too-large",
+      "kind": "message",
+      "title": "{name} is too large to be edited together"
+    },
+    {
       "id": "malachite.msg.words-kept",
       "kind": "message",
       "title": "Some of your words are not in the note"

@@ -1000,7 +1000,13 @@ export function BlockEditor({
     );
     return true;
   };
+  // live editing ended while the note shows: the editor goes on as any other's, with its caret and its history
+  const alone = useRef(() => {});
   useEffect(() => {
+    if (!session) alone.current();
+  }, [session]);
+  useEffect(() => {
+    let live = session;
     const kept = !session && path && states ? states.take<KeptBlocks>(`${path}#blocks`, text) : undefined;
     const runAllKeys = {
       "Mod-Shift-Enter": () => {
@@ -1049,7 +1055,7 @@ export function BlockEditor({
         };
       },
     });
-    const mounted = [
+    const own = [
       overlayEscape,
       keymap(runAllKeys),
       findMarks,
@@ -1074,8 +1080,8 @@ export function BlockEditor({
       inlineFormatPlugin,
       cursorSyncPlugin,
       blockEscape,
-      ...plugins(!!session),
     ];
+    const mounted = [...own, ...plugins(!!session)];
     // the history kept for this note: this mount's plugins over the kept state (prosemirror-history's field carries
     // over by its key); a note changed on disk meanwhile comes in as one more step
     let linkId = 0;
@@ -1278,7 +1284,7 @@ export function BlockEditor({
       dispatchTransaction(tr) {
         if (tr.selectionSet) ticks.current = 0; // the caret moved: a run of backticks ends
         const was = view.state.doc;
-        if (session) session.apply(tr);
+        if (live) live.apply(tr);
         else view.updateState(view.state.apply(tr));
         const next = view.state;
         if (next.doc !== was && !tr.getMeta("reload")) change.current(serialize(next.doc)); // a plugin's appended change counts too; the disk's own text isn't typing
@@ -1360,16 +1366,27 @@ export function BlockEditor({
     });
     if (kept) view.dispatch(view.state.tr.scrollIntoView()); // the caret where it was, in sight
     // live in the window's store while it shows: a rename moves it, a trash means it keeps nothing as its tab closes
-    const detach =
-      !session && path && states
+    const attach = () =>
+      path && states
         ? states.attach(`${path}#blocks`, () => ({
             text: serialize(view.state.doc),
             data: { state: view.state } satisfies KeptBlocks,
           }))
         : undefined;
-    return () => {
+    let detach = session ? undefined : attach();
+    const leave = () => {
       hidePeers?.();
-      session?.detach();
+      live?.detach();
+      live = undefined;
+    };
+    alone.current = () => {
+      if (!live) return;
+      leave();
+      view.updateState(view.state.reconfigure({ plugins: [...own, ...plugins()] }));
+      detach = attach();
+    };
+    return () => {
+      if (live) leave();
       detach?.();
       viewRef.current = null;
       view.destroy();

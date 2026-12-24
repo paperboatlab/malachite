@@ -29,6 +29,9 @@ export function useLive(o: {
   saved: (path: string) => void;
   failed: (path: string, text: string, why: string, shown: boolean) => void;
   reload: (path: string) => void;
+  /** The note isn't edited together any more: its text here, and the one the server had last. `tooLarge`: a change made
+   *  it too large for that. */
+  ended: (path: string, text: string, confirmed: string, tooLarge: boolean) => void;
   /** Words typed in the note are only in this version of it now. */
   lost: (path: string, version?: string) => void;
   /** The server says a note asked for as `from` is `to` now: the whole window follows (and calls `moved` here). */
@@ -155,7 +158,11 @@ export function useLive(o: {
         if (sessions.get(p) !== session) return;
         if (status.gone || status.off) {
           sessions.delete(p);
-          if (current.current.note?.path === p) current.current.reload(p);
+          if (status.off) {
+            // the others see its caret no more
+            if (status.joined) void request("leave", { window: windowId, path: p }).catch(() => {});
+            current.current.ended(p, session.text, session.confirmed, status.joined && session.tooLarge);
+          } else if (current.current.note?.path === p) current.current.reload(p);
         } else if (status.head === "saved" && status.joined) current.current.saved(p);
         else if (status.joined && status.why)
           current.current.failed(p, session.text, status.why, current.current.note?.path === p);
@@ -165,5 +172,14 @@ export function useLive(o: {
     session.show();
     return () => void session.part();
   }, [sessions, session]);
-  return { session: session?.status().off || session?.status().gone ? undefined : session, sessions, people, moved };
+  const status = session?.status(),
+    ended = !!status && (status.off || status.gone);
+  return {
+    session: ended ? undefined : session,
+    /** The note's editor began with a session, and keeps what it has when that ends. */
+    began: !!status && (!ended || status.joined),
+    sessions,
+    people,
+    moved,
+  };
 }

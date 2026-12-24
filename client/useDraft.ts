@@ -154,16 +154,18 @@ export function useDraft(o: {
   );
   // A window joining after the failure has no local keystrokes. Protect the shared text
   // from Close, Delete and Restore here too, and let Ctrl S retry it.
-  const liveFailed = (p: string, text: string, why: string, shown: boolean) => {
-    if (textOf(p) === undefined) {
-      if (shown && !draft.current) {
-        draft.current = { path: p, text };
-        setDirty(true);
-      } else {
-        kept.current.set(p, text);
-        mark();
-      }
+  const hold = (p: string, text: string, shown: boolean) => {
+    if (textOf(p) !== undefined) return;
+    if (shown && !draft.current) {
+      draft.current = { path: p, text };
+      setDirty(true);
+    } else {
+      kept.current.set(p, text);
+      mark();
     }
+  };
+  const liveFailed = (p: string, text: string, why: string, shown: boolean) => {
+    hold(p, text, shown);
     failed(p, why);
   };
   /** `mine` merged with what the file holds (`theirs`): the editor and the text held take it, on `theirs` from now. */
@@ -426,9 +428,19 @@ export function useDraft(o: {
     if (draft.current?.path === path) draft.current.text = text;
     if (kept.current.has(path)) kept.current.set(path, text);
   };
+  /** `p` isn't edited together any more. What the server hasn't saved of it is saved now as in any other file, made on
+   *  the text the server had last (`confirmed`). False: there is nothing to save. */
+  const liveEnded = (p: string, text: string, confirmed: string, shown: boolean) => {
+    if (textOf(p) === undefined && text === confirmed) return false;
+    hold(p, text, shown);
+    disk.current.set(p, confirmed);
+    void send(p);
+    return true;
+  };
   return {
     liveText,
     liveFailed,
+    liveEnded,
     moved,
     savedAgain,
     restoreBlocked,

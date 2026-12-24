@@ -2127,6 +2127,86 @@ for (const fault of ["file", "folder", "full disk"]) {
   });
 }
 
+const tooLarge = (page: Page) => page.locator(".toast").filter({ hasText: "a.md is too large to be edited together" });
+/** Plain text on the clipboard of `page`, pasted where its caret is. */
+const paste = (page: Page, text: string) =>
+  page.evaluate((text) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", text);
+    document
+      .querySelector(".pm-doc")!
+      .dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  }, text);
+
+for (const way of ["pasted", "typed"])
+  test(`text that makes a shared note too large to be edited together is saved at once, and the note says so: ${way}`, {
+    skip: here,
+    timeout: 60_000,
+  }, async () => {
+    const t = await setup(false, { noteMax: Buffer.byteLength(NOTE) + 40 });
+    try {
+      const a = await t.person("Ada"),
+        b = await t.person("Grace"),
+        more = way === "pasted" ? ` ${"more ".repeat(200)}end` : " and a line of more words than the note can take";
+      await at(b, "middle line");
+      await at(a, "alpha line");
+      await type(a, " by Ada");
+      await shows(b, "alpha line by Ada");
+      await b.locator(".peer-caret").waitFor();
+      if (way === "pasted") await paste(a, more);
+      else await type(a, more);
+      const text = NOTE.replace("alpha line", `alpha line by Ada${more}`);
+      await waitForFile(t.file, text); // without another key
+      await tooLarge(a).waitFor();
+      await a.locator(".crumb .row-end > span").getByText("saved", { exact: true }).waitFor();
+      await b.locator(".peer-caret").waitFor({ state: "detached" });
+      // the caret is where it was, and what the other person types comes in as before
+      await type(a, " after");
+      await waitForFile(t.file, text.replace(more, `${more} after`));
+      await shows(b, "after");
+      await at(b, "beta line");
+      await type(b, " by Grace");
+      await tooLarge(b).waitFor();
+      await shows(a, "beta line by Grace");
+      // Ctrl Z still takes back what was typed before that, and nothing of the other person's
+      const reads = () => a.locator(".pm-doc").getByText("alpha line", { exact: true }).count();
+      for (let i = 0; i < 20 && !(await reads()); i++) await a.keyboard.press(`${MOD}+z`);
+      await waitForFile(t.file, NOTE.replace("beta line", "beta line by Grace"));
+      for (const p of [a, b]) {
+        assert.equal(await question(p).count(), 0);
+        assert.equal(await tooLarge(p).count(), 1);
+      }
+      assert.deepEqual(t.errors, []);
+    } finally {
+      await t.close();
+    }
+  });
+
+test("text that makes a shared note too large is saved when another note shows before the server refused it", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await setup(false, { noteMax: Buffer.byteLength(NOTE) + 40 });
+  try {
+    const a = await t.person("Ada"),
+      more = ` ${"more ".repeat(200)}end`;
+    await at(a, "alpha line");
+    await type(a, " by Ada");
+    await paste(a, more);
+    await a.locator('.file-row[data-path="Lab notes.md"]').click();
+    await shows(a, "first sample");
+    await waitForFile(t.file, NOTE.replace("alpha line", `alpha line by Ada${more}`));
+    await tooLarge(a).waitFor();
+    await a.locator('.file-row[data-path="a.md"]').click();
+    await shows(a, "alpha line by Ada");
+    await a.locator(".crumb .row-end > span").getByText("saved", { exact: true }).waitFor();
+    assert.equal(await question(a).count(), 0);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 test("a restore that can't be done says why, and what is typed stays: a full disk, a read-only file", {
   skip: here,
   timeout: 90_000,
