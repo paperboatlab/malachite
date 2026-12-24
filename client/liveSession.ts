@@ -22,10 +22,12 @@ export function lacks(note: string, kept: string): boolean {
 
 export class LiveSession extends RichTextSession {
   readonly socket?: PresenceChannel;
+  /** The server refused the note, or a change of it, for its size: that ended live editing. */
+  tooLarge = false;
   /** `lost`: a version was kept and has typing of this window's that the note no longer has. */
   constructor(o: LiveOptions & { lost?: (version?: string) => void }, socket?: PresenceChannel) {
     const later = o.later ?? ((fn: () => void, ms: number) => void setTimeout(fn, ms));
-    let kept: ((text: string, version?: string) => void) | undefined;
+    let kept: ((text: string, version?: string) => void) | undefined, large: (() => void) | undefined;
     super(
       {
         ...o,
@@ -37,6 +39,7 @@ export class LiveSession extends RichTextSession {
         },
         refusal(r) {
           const id = r.body?.id;
+          if (r.status === 413) large?.();
           if (id === "malachite.msg.live-off" || r.status === 413) return "off";
           if (id === "malachite.msg.file-not-found") return "gone";
         },
@@ -44,8 +47,13 @@ export class LiveSession extends RichTextSession {
       noteCodec,
     );
     this.socket = socket;
+    large = () => (this.tooLarge = true);
     // Compared a moment later: a version of a draft is made before the session puts the server's note in its place.
     kept = (text, version) => later(() => void (lacks(this.text, text) && o.lost?.(version)), 0);
+  }
+  /** The note as the server has it, as far as this window knows: what is typed here and not sent is made on it. */
+  get confirmed() {
+    return this.prefix(0);
   }
   /** The note's text was edited as source: the difference comes in as a change made here, one step of its own. */
   source(text: string) {

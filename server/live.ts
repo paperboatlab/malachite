@@ -136,6 +136,7 @@ export type LiveOf = {
   lostMs?: number;
   goneMs?: number;
   logMax?: number;
+  noteMax?: number;
   perWindow?: number;
   perPerson?: number;
 };
@@ -246,6 +247,7 @@ export class Live {
   private lostMs: number;
   private goneMs: number;
   private logMax: number;
+  private noteMax: number;
   private perWindow: number;
   private perPerson: number;
 
@@ -259,6 +261,7 @@ export class Live {
     this.lostMs = o.lostMs ?? LOST_MS;
     this.goneMs = o.goneMs ?? GONE_MS;
     this.logMax = o.logMax ?? LOG_MAX;
+    this.noteMax = o.noteMax ?? NOTE_MAX;
     this.perWindow = o.perWindow ?? PER_WINDOW;
     this.perPerson = o.perPerson ?? PER_PERSON;
     this.sweep = setInterval(() => this.tidy(), o.sweepMs ?? SWEEP_MS).unref();
@@ -517,7 +520,7 @@ export class Live {
       rel = this.note(hub, body.path),
       bytes = read(hub.resolve(rel));
     if (!bytes) throw new HubError(say("malachite.msg.file-not-found", { path: rel }), 404);
-    if (bytes.length > NOTE_MAX) throw new HubError(say("malachite.msg.too-large"), 413);
+    if (bytes.length > this.noteMax) throw new HubError(say("malachite.msg.too-large"), 413);
     // a window is in the note it shows, and stays in another note it still has words to send in
     if (body.shown !== false) {
       if (w.note !== rel) this.peers.clear(w.id);
@@ -624,7 +627,7 @@ export class Live {
         const doc = applySteps(s.doc, steps);
         if (!doc) return false;
         text = serialize(doc);
-        if (Buffer.byteLength(text) > NOTE_MAX) throw new HubError(say("malachite.msg.too-large"), 413);
+        if (Buffer.byteLength(text) > this.noteMax) throw new HubError(say("malachite.msg.too-large"), 413);
         if (split(text).props.sealed) return false; // a seal is made by Seal, never by typing it in
         s.doc = doc;
         return true;
@@ -752,7 +755,7 @@ export class Live {
       version = Number.isInteger(body.version) ? (body.version as number) : undefined;
     if ((s.scoped.has(w.id) || body.session !== undefined) && body.session !== s.order.id)
       return new Reply(409, { join: true });
-    if (text.length > NOTE_MAX) throw new HubError(say("malachite.msg.too-large"), 413);
+    if (text.length > this.noteMax) throw new HubError(say("malachite.msg.too-large"), 413);
     const edits = this.o.edits();
     if (!edits) return { kept: false, why: say("malachite.msg.share-hub-closed") };
     try {

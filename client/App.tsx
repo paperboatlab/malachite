@@ -26,6 +26,7 @@ import { DocStates, editorOf, editorPatch, type EditorSettings, orderTabs } from
 import { normalizeReaderMargin, READER_MARGINS } from "@paperboatlab/ui/reader";
 import type { FileEntry, FileTreeHandle } from "@paperboatlab/ui/files";
 import {
+  baseName,
   fileClick,
   type LoadedSettings,
   Morph,
@@ -257,6 +258,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const {
     liveText,
     liveFailed,
+    liveEnded,
     moved: draftMoved,
     savedAgain,
     restoreBlocked,
@@ -363,6 +365,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   lockedRef.current = locked;
   const {
     session,
+    began,
     sessions,
     people,
     moved: liveMoved,
@@ -386,6 +389,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       }
     },
     reload: (p) => load(p, true),
+    ended: (p, text, confirmed, tooLarge) => {
+      const shown = currentRef.current === p;
+      if (tooLarge) show(toast("malachite.msg.live-too-large", { name: baseName(p) }));
+      if (!liveEnded(p, text, confirmed, shown) && shown) load(p, true);
+    },
     lost: wordsKept,
   });
   // A file renamed or moved, by this window or another (malachite#561): what shows and what is typed go on under its
@@ -1179,6 +1187,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     links,
                     toc,
                     session,
+                    began,
                     editing: people
                       .filter((p) => p.note === current && p.state !== "lost")
                       .map((p) => p.name)

@@ -89,6 +89,8 @@ export type NoteBayProps = {
   links: Links | null;
   toc: TocLook;
   session?: LiveSession;
+  /** The note's editor began with a session (useLive.ts): it stays as it is when live editing ends. */
+  began: boolean;
   editing: string;
   liveProps: Props;
   liveView: RefObject<EditorView | null>;
@@ -188,6 +190,7 @@ export function NoteBay(o: NoteBayProps) {
     links,
     toc,
     session,
+    began,
     editing,
     liveProps,
     liveView,
@@ -421,7 +424,7 @@ export function NoteBay(o: NoteBayProps) {
                   }
                 />
                 <BlockEditor
-                  key={`${editorKey(note.path)}:${note.sealed}:${restored}:${!!session}`}
+                  key={`${editorKey(note.path)}:${note.sealed}:${restored}:${began}`}
                   session={session}
                   path={note.path}
                   states={docStates}

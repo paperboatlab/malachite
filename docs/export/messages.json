@@ -2238,6 +2238,18 @@
       "fix": "Nothing to do; its notes are saved as they always were."
     },
     {
+      "id": "malachite.msg.live-too-large",
+      "level": "warning",
+      "from": "page",
+      "title": "{name} is too large to be edited together",
+      "detail": "What you type is saved as in any other file, and others see it once it is saved.",
+      "params": {
+        "name": "the file's name"
+      },
+      "meaning": "In a shared hub, a note of more than 8 MB isn't edited together: nobody sees the others' words as they type them, nor their carets. A change in this window made the note larger than that.",
+      "fix": "Nothing to do; what you typed is saved. To edit it together again, make it smaller or split it, and open it again."
+    },
+    {
       "id": "malachite.msg.words-kept",
       "level": "warning",
       "from": "page",
