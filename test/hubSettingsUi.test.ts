@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { isTrustedHub } from "@paperboatlab/ui/app-server";
 import { shoot } from "./shots.ts";
-import { isTrusted } from "../server/trust.ts";
 import { skip, startApp, tempDir } from "./browser.ts";
 
 /** An icon's drawing, as the kit's registry (iconSet.ts) has it. */
@@ -129,14 +129,14 @@ test("Settings › Hub › Packages: the table, Install, Trust this hub; removin
       () =>
         document.querySelector('[role="switch"][aria-label="Trust this hub"]')?.getAttribute("aria-checked") === "true",
     );
-    assert.equal(isTrusted("h_hubset", hub), true, "kept in your settings");
+    assert.equal(isTrustedHub("h_hubset", hub), true, "kept in your settings");
     await trust.click();
     await page.waitForFunction(
       () =>
         document.querySelector('[role="switch"][aria-label="Trust this hub"]')?.getAttribute("aria-checked") ===
         "false",
     );
-    assert.equal(isTrusted("h_hubset", hub), false);
+    assert.equal(isTrustedHub("h_hubset", hub), false);
 
     // Add to this hub…: what you have that the hub doesn't ask for; it goes in at ^ the version you have
     await page.getByRole("button", { name: "Add to this hub…" }).click();

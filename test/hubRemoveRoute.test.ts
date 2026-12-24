@@ -1,5 +1,6 @@
 // Removing a hub from your list: the page asks what only that hub
 // brought, and the removal forgets the hub, takes back its trust, and removes the packages ticked.
+// And New hub…: a hub made here is one you trust.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -8,7 +9,7 @@ import { test } from "node:test";
 import { Control } from "../server/control.ts";
 import { known } from "../server/knownHubs.ts";
 import { serve } from "../server/main.ts";
-import { isTrusted, trust } from "../server/trust.ts";
+import { trust, trustedHubs } from "../server/trust.ts";
 
 const tmp = (p: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));
 const bin = path.join(tmp("hubrm-bin-"), "paperboat"),
@@ -66,9 +67,34 @@ test("remove a hub: what only it brought is offered; the removal forgets it, unt
     assert.equal(r.status, 200, JSON.stringify(r.json));
     assert.deepEqual(r.json.removed, ["mytools"]);
     assert.ok(!known().some((k) => k.id === "h_rm"), "forgotten");
-    assert.equal(isTrusted("h_rm", dir), false, "its trust goes with it, as `malachite hub remove`");
+    assert.deepEqual(trustedHubs(), [], "its trust goes with it, as `malachite hub remove`");
     assert.ok(fs.readFileSync(said, "utf8").includes("package remove mytools"));
     assert.ok(!fs.readFileSync(said, "utf8").includes("package remove copied"), "the copy's package stays");
+  } finally {
+    server.close();
+  }
+});
+
+test("New hub… makes a hub you trust, as `paperboat hub new`; opening a folder trusts nothing", async () => {
+  const theirs = tmp("hubrm-theirs-");
+  fs.mkdirSync(path.join(theirs, ".paperboat"));
+  fs.writeFileSync(path.join(theirs, ".paperboat", "hub.toml"), 'id = "h_theirs"\nname = "Theirs"\nschema = 3\n');
+  const { server } = serve(theirs, 0, new Control(path.join(theirs, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const at = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
+  try {
+    assert.deepEqual(trustedHubs(), []);
+    const r = await fetch(`${at}/api/hubs/new`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: at },
+      body: JSON.stringify({ name: "Furuta Lab" }),
+    });
+    assert.equal(r.status, 200);
+    const made = path.join(process.env.HOME!, "Documents", "paperboat", "Furuta Lab");
+    assert.deepEqual(
+      trustedHubs().map((h) => [h.id, h.path]),
+      [[known().find((k) => k.path === made)?.id, made]],
+    );
   } finally {
     server.close();
   }

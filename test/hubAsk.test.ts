@@ -43,7 +43,10 @@ test("the question: who made the hub, a row each, the native-code line, and the 
     w.native,
     "A toolkit is native code: it is built and runs on this computer with your rights. Install it only if you trust Mara Lind.",
   );
-  assert.equal(w.trust, "Trust this hub: install and update its packages without asking");
+  assert.equal(
+    w.trust,
+    "Trust this hub: install and update its packages without asking, and run its web pages' scripts",
+  );
   assert.equal(w.go, "Install 1 and open");
   assert.equal(w.skip, "Open without them");
   assert.equal(askLines("Pump study", "", ask.slice(0, 1), []).go, "Open", "nothing ticked: it only opens");

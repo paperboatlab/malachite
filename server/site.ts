@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type http from "node:http";
 import { fileURLToPath } from "node:url";
-import { PAGE_ROUTE, servePage } from "@paperboatlab/ui/app-server";
+import { isTrustedHub, PAGE_ROUTE, servePage } from "@paperboatlab/ui/app-server";
 import { say } from "../shared/messages.ts";
 import type { ReaderConf } from "../shared/types.ts";
 import { type BookBuild, bookContents, pageId, pagePath, slug, withHeadingIds } from "../shared/reader/book.ts";
@@ -546,8 +546,9 @@ export function rememberSite(hub: Hub, folder: string) {
 export const SITE_ROUTE = "/site/";
 
 /** `/site/…`: the hub's last export, read-only, as a static server shows it (a folder's `index.html` for the folder).
- *  Served as the kit serves a page in the hub (`servePage`): sandboxed, its scripts in an origin of their own, the
- *  files beside it loading; no dot file (the mark), nothing outside the folder. */
+ *  Served as the kit serves a page in the hub (`servePage`): sandboxed, in an origin of its own, the files beside it
+ *  loading, its scripts only in a hub the user trusts (the hub's own files are in the folder too); no dot file (the
+ *  mark), nothing outside the folder. */
 export function serveSite(req: http.IncomingMessage, res: http.ServerResponse, hub: Hub | undefined, pathname: string) {
   const folder = hub && siteFolder(hub);
   if (req.method !== "GET" && req.method !== "HEAD") {
@@ -555,5 +556,7 @@ export function serveSite(req: http.IncomingMessage, res: http.ServerResponse, h
     return res.end("Read-only");
   }
   const rel = pathname.slice(SITE_ROUTE.length);
-  servePage(req, res, folder || undefined, PAGE_ROUTE + (rel === "" || rel.endsWith("/") ? `${rel}index.html` : rel));
+  servePage(req, res, folder || undefined, PAGE_ROUTE + (rel === "" || rel.endsWith("/") ? `${rel}index.html` : rel), {
+    scripts: isTrustedHub(hub?.id, hub?.root),
+  });
 }

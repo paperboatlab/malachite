@@ -4,8 +4,9 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { isTrustedHub } from "@paperboatlab/ui/app-server";
 import { HubError, exampleAbove, exampleAt, paperboatHome, peek } from "./hub.ts";
-import { isTrusted, withHubLists } from "./trust.ts";
+import { withHubLists } from "./trust.ts";
 import { diskFull } from "./disk.ts";
 import { say } from "../shared/messages.ts";
 
@@ -150,7 +151,7 @@ export function infos(): HubInfo[] {
       name: c.name || path.basename(k.path),
       shown: tilde(k.path),
       notes: all.filter((f) => f.endsWith(".md")).length,
-      trusted: isTrusted(c.id || k.id, k.path),
+      trusted: isTrustedHub(c.id || k.id, k.path),
       ...(conflicts.length ? { conflicts } : {}),
     };
   });

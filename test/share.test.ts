@@ -18,6 +18,7 @@ import { codeFile, ensureCode, newCode, readCode, spoken, Tries } from "../serve
 import { EACH, ownerOf, WAIT_MS } from "../server/shareDoors.ts";
 import { People, personName, SESSION_MS } from "../server/sharePeople.ts";
 import { CELLS, CLOSED, OPEN } from "../server/shareRoutes.ts";
+import { trust } from "../server/trust.ts";
 import { makeHub, tempDir } from "./browser.ts";
 import { zip } from "./fakes.ts";
 import { standInCli } from "./standIn.ts";
@@ -433,6 +434,7 @@ test("signed in: the notes, files, search, pictures, trash, versions and undo of
 
 test("signed in: every closed route is refused, and so are cells without --share-cells", { skip }, async () => {
   const t = await shared();
+  trust(t.app.hub!.id, t.root); // for whoever sits at it: its pages stay closed to the others
   try {
     const ask = await t.inside();
     const each = async (routes: readonly string[], want: string) => {
