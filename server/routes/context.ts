@@ -22,8 +22,9 @@ export type Open = {
   live?: Live;
   /** The idle version timer, committed now: a version id, or null when nothing changed. */
   flushHistory: FlushHistory;
-  /** A version now, that has the file `rel` as it is (none: whatever changed); a refusal that says why there is none. */
-  keepNow: (rel?: string) => void;
+  /** A version now, that has the file `rel` as it is (none: whatever changed); a refusal that says why there is none.
+   *  `over`: the file to name then, when `rel` is none. */
+  keepNow: (rel?: string, over?: () => string | undefined) => void;
   index: Index;
   sessions: Sessions;
   saveSoon: () => void;
