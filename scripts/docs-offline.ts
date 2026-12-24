@@ -188,8 +188,9 @@ try {
   else
     for (const scheme of ["light", "dark"] as const)
       await step(`a light and dark pair shows its ${scheme} picture in the ${scheme} theme`, async () => {
-        await page.goto(base + pairPage);
+        // the theme first: the page reads it as it starts, and may miss a change made while it does
         await page.emulateMedia({ colorScheme: scheme });
+        await page.goto(base + pairPage);
         const shown = doc.locator(`img.pair-${scheme}`).first(),
           other = doc.locator(`img.pair-${scheme === "light" ? "dark" : "light"}`).first();
         await shown.scrollIntoViewIfNeeded();
