@@ -67,15 +67,15 @@ const WHERE: Record<string, string> = {
 };
 const LEVEL: Record<string, string> = { error: "Error", warning: "Warning", info: "Information", done: "Done" };
 /** Each kind's shared entries, in words, the platform guide's reference page they are on, and that page's id in the
- *  guide (its docs/user/: shortcuts, commands, settings and messages-launcher, the page of the kit's messages). */
+ *  guide (its docs/reference/: shortcuts, commands, settings and messages/launcher, the page of the kit's messages). */
 const SHARED: Record<ReferenceKind, [string, string, string]> = {
-  keys: ["The keys every Paperboat app shares, such as {e}, are", "Shortcuts", "user/shortcuts"],
-  commands: ["The commands every Paperboat app shares, such as {e}, are", "Commands", "user/commands"],
-  settings: ["The settings every Paperboat app shares, such as {e}, are", "Settings", "user/settings"],
+  keys: ["The keys every Paperboat app shares, such as {e}, are", "Shortcuts", "reference/shortcuts"],
+  commands: ["The commands every Paperboat app shares, such as {e}, are", "Commands", "reference/commands"],
+  settings: ["The settings every Paperboat app shares, such as {e}, are", "Settings", "reference/settings"],
   messages: [
     "The messages every Paperboat app shows the same way, such as {e}, are",
     "Messages",
-    "user/messages-launcher",
+    "reference/messages/launcher",
   ],
 };
 
