@@ -54,7 +54,9 @@ jobs:
   # for one machine, so this checks the archive runs there)
   macos-arm:
     if: github.event_name != 'workflow_dispatch'
-    runs-on: macos-15
+    # the Mac of a tag's push is the one MAC_RELEASE_RUNNER names (arm64, macOS 15), where it is set; any other run's is
+    # GitHub's. It needs no more than Xcode and node
+    runs-on: ${{ github.event_name == 'push' && github.ref_type == 'tag' && vars.MAC_RELEASE_RUNNER || 'macos-15' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
