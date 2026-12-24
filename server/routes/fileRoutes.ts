@@ -421,10 +421,10 @@ export const fileRoutes: Routes<HubCtx> = {
   // A move rewrites the links that named the file or folder (malachite#327): found before anything moves, written
   // after it. An undo or redo puts back the notes the move it takes back wrote, as they were (QA M2); a note changed
   // since has its links rewritten the other way round instead. A link that can't be written (a sealed note) leaves
-  // the move as it is, and is named in the answer.
+  // the move as it is, and is named in the answer. `path` in it: the one the file has now.
   "POST /api/move": async ({ body, hub, index, live, emit }) => {
     const from = String(body.from),
-      to = String(body.to),
+      to = hub.inFolders(String(body.to)), // a folder typed in another case: the links and the tabs take its own name
       undone = body.undone === true,
       back = undone ? kept.get(hub)?.get(`${to}\n${from}`) : undefined; // what the move this takes back wrote
     let ahead = planLinks(hub, index, from, to, true);
@@ -486,7 +486,7 @@ export const fileRoutes: Routes<HubCtx> = {
     // what is open under the old name goes on under the new one: the live notes, and every window's tabs and typing
     live?.moved(from, to);
     emit({ type: "moved", from, to });
-    return { ...r, links: rewritten([restored, ahead, behind]) };
+    return { ...r, path: to, links: rewritten([restored, ahead, behind]) };
   },
   /** What renaming `path` would rewrite now (its links, in how many notes, the sealed ones left), and the links
    *  that still name it by an old name (renamed outside Malachite). Without a path: the latter, for the whole hub. */

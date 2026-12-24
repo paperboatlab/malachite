@@ -13,8 +13,8 @@ export type FileActions = {
   newNote: (dir: string) => void;
   newFolder: (dir: string) => void;
   rename: (p: string) => void;
-  /** A drag in the tree: a move, one step of undo in Files; true once moved. */
-  move: (from: string, to: string) => Promise<boolean>;
+  /** A drag in the tree: a move, one step of undo in Files; the path it has once moved. */
+  move: (from: string, to: string) => Promise<string | undefined>;
   trash: (p: string) => void;
   seal: (p: string) => void;
   copy: (text: string, what: string) => void;
