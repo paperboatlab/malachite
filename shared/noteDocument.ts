@@ -653,6 +653,31 @@ class Writer extends MarkdownSerializerState {
     const lineStart = startOfLine || this.out === this.delim || this.out.endsWith("\n" + this.delim);
     return lineStart ? escLine(s, startOfLine) : s;
   }
+  renderInline(parent: Node, fromBlockStart?: boolean) {
+    super.renderInline(inLines(parent), fromBlockStart);
+  }
+}
+/** What the renderer takes for the end of a line. */
+const LINE_END = /(\n(?:[ \t]*\n)*|[\r\u2028\u2029])/;
+/** A line with line ends in its marked text (code lines deleted into it, a U+2028 from another app), those apart as
+ *  line breaks. The renderer moves the spaces at a marked text's ends out of the marks, and looks for them in the
+ *  text's first line only: what follows would not be written. An empty line ends the marks for every reader, so they
+ *  start again after it. */
+function inLines(line: Node): Node {
+  // text in code and nothing else is written as it is
+  const spans = (n: Node) => n.marks.some((m) => m.type !== schema.marks.code);
+  const has = (n: Node) => spans(n) && LINE_END.test(n.text ?? "");
+  if (!line.content.content.some(has)) return line;
+  const parts = line.content.content.flatMap((n) => {
+    if (!has(n)) return [n];
+    return n.text!.split(LINE_END).flatMap((t) => {
+      if (!LINE_END.test(t)) return t ? [schema.text(t, n.marks)] : [];
+      const ends = t.replace(/[ \t]/g, "");
+      const marks = ends.length > 1 ? [] : n.marks;
+      return [...ends].map((src) => schema.nodes.lit.create({ src, kind: "break" }, null, marks));
+    });
+  });
+  return line.copy(Fragment.fromArray(parts));
 }
 const BLOCK_TAGS =
   "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul";
