@@ -21,8 +21,8 @@ import type { Mode } from "./commands.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
 import { extOf, TEXT } from "./files.tsx";
 import { news, toast } from "./help.ts";
-import { clashToast, installedToast, unreadToast } from "./hubAsk.ts";
-import { NEEDS, refusedToast } from "./hubNeeds.ts";
+import { clashToast, installedToast } from "./hubAsk.ts";
+import { NEEDS, refusedToast, unreadToast } from "./hubNeeds.ts";
 import type { HubNeedRow } from "./hubNotice.ts";
 import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
@@ -171,7 +171,7 @@ export function useHubLoad(o: HubLoadOf) {
           },
           (e: { status?: number }) => {
             // no CLI (501), no packages; the CLI's refusal (502: a range it can't read) is said
-            if (e.status === 502) show(news(unreadToast(v.name, e)));
+            if (e.status === 502) show(unreadToast(v.name, e));
           },
         );
       },
