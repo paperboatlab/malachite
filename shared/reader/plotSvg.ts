@@ -1,6 +1,7 @@
-// A CSV's plot as one SVG, for a page made without a browser (Malachite reader): its numeric columns against its
-// first, as the page's CsvPlot draws them with the kit's Plot2D. Pure, no DOM. Drawn in currentColor, each line in
-// the colour it has there.
+// A CSV's plot for a page made without a browser (Malachite reader): its numeric columns against its first as one SVG,
+// as the page's CsvPlot draws them with the kit's Plot2D, and over it the lines' names, as the page's text: the browser
+// knows how wide they are, and sets them in as many rows as they need (app.css, `.rd-plot-legend`). Pure, no DOM. Drawn
+// in currentColor, each line in the colour it has there.
 // shortcut: lines only, no legend past the names; the kit's `resultsSvg` (the Results format, stage 8) replaces it
 // once it lands, and with it the .pbr embed's static form.
 
@@ -37,15 +38,15 @@ const label = (v: number) => String(Number(v.toPrecision(6)));
 /** Line `i`'s colour: the kit's seriesColor, by its token, so it follows the page's theme. */
 const colour = (i: number) => `var(--series-${(i % 6) + 1}, currentColor)`;
 
-/** The plot of `text`'s numeric columns as an `<svg>`'s markup, or "" when it has none. */
-export function csvPlotSvg(text: string, o: { width?: number; height?: number; label?: string } = {}): string {
+/** The plot of `text`'s numeric columns, its lines' names (of two or more) and its `<svg>`, or "" when it has none. */
+export function csvPlotHtml(text: string, o: { width?: number; height?: number; label?: string } = {}): string {
   const p = plotOf(text);
   if (!p) return "";
   const W = o.width ?? 640,
     H = o.height ?? 280,
     L = 52,
     R = 12,
-    T = p.series.length > 1 ? 26 : 12,
+    T = 12,
     B = 34;
   const ys = p.series.flatMap((s) => s.y);
   let [x0, x1] = [Math.min(...p.x), Math.max(...p.x)],
@@ -73,14 +74,14 @@ export function csvPlotSvg(text: string, o: { width?: number; height?: number; l
     const d = s.y.map((y, j) => `${j ? "L" : "M"}${n(xAt(p.x[j]))} ${n(yAt(y))}`).join("");
     out.push(`<path class="rd-plot-line" d="${d}" fill="none" stroke="${colour(i)}" stroke-width="1.5"/>`);
   });
-  if (p.series.length > 1)
-    out.push(
-      `<g class="rd-plot-legend">${p.series
-        .map(
-          (s, i) =>
-            `<g><path d="M${L + i * 110} 12h14" stroke="${colour(i)}" stroke-width="2"/><text x="${L + i * 110 + 18}" y="12" dominant-baseline="middle" font-size="11" fill="currentColor">${esc(s.label)}</text></g>`,
-        )
-        .join("")}</g>`,
-    );
-  return `<svg class="rd-plot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.label ?? `${p.series.map((s) => s.label).join(", ")} against ${p.xlabel}`)}">${out.join("")}</svg>`;
+  const names =
+    p.series.length > 1
+      ? `<div class="rd-plot-legend">${p.series
+          .map(
+            (s, i) =>
+              `<span><svg width="14" height="2" aria-hidden="true"><path d="M0 1h14" stroke="${colour(i)}" stroke-width="2"/></svg>${esc(s.label)}</span>`,
+          )
+          .join("")}</div>`
+      : "";
+  return `${names}<svg class="rd-plot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.label ?? `${p.series.map((s) => s.label).join(", ")} against ${p.xlabel}`)}">${out.join("")}</svg>`;
 }
