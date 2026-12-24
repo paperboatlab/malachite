@@ -3,13 +3,17 @@ import type { useToasts } from "@paperboatlab/ui";
 import { useNeeds } from "@paperboatlab/ui/packages";
 import { useRef } from "react";
 import { api, type HubPackages } from "./api.ts";
-import { news } from "./help.ts";
-import { failedToast, installedToast } from "./hubAsk.ts";
+import { failed, news } from "./help.ts";
+import { cliSaid, installedToast } from "./hubAsk.ts";
 import type { HubNeedRow } from "./hubNotice.ts";
 import { useDialogs } from "./state/context.tsx";
 
 /** The NeedsNotice's one key: the open hub (its name the key's context). */
 export const NEEDS = "hub";
+/** One of the hub's packages that didn't install: the first line of what the CLI said, and Details for all of it. */
+export const refusedToast = (hub: string, x: { name: string; version: string; why: string }) =>
+  failed("malachite.msg.hub-package-failed", cliSaid(x.why), { name: x.name, version: x.version, hub });
+
 export type HubNeedsOf = {
   fail: (e: unknown, title?: string) => number;
   show: ReturnType<typeof useToasts>["show"];
@@ -48,7 +52,7 @@ export function useHubNeeds(o: HubNeedsOf) {
       .hubPackagesAnswer({ install, trust, asked: o.ask.map((a) => ({ name: a.name, version: a.version })) })
       .then((r) => {
         r.installed.forEach((x) => show(news(installedToast(o.hub, x))));
-        r.failed.forEach((x) => show(news(failedToast(o.hub, x))));
+        r.failed.forEach((x) => show(refusedToast(o.hub, x)));
         setRows(r.notice);
       }, fail);
   };

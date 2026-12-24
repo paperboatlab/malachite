@@ -21,8 +21,8 @@ import type { Mode } from "./commands.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
 import { extOf, TEXT } from "./files.tsx";
 import { news, toast } from "./help.ts";
-import { clashToast, failedToast, installedToast, unreadToast } from "./hubAsk.ts";
-import { NEEDS } from "./hubNeeds.ts";
+import { clashToast, installedToast, unreadToast } from "./hubAsk.ts";
+import { NEEDS, refusedToast } from "./hubNeeds.ts";
 import type { HubNeedRow } from "./hubNotice.ts";
 import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
@@ -165,7 +165,7 @@ export function useHubLoad(o: HubLoadOf) {
             needsHub.current = o.hub;
             needs.put(NEEDS, o.hub, o.notice);
             o.installed.forEach((x) => show(news(installedToast(o.hub, x))));
-            o.failed.forEach((x) => show(news(failedToast(o.hub, x))));
+            o.failed.forEach((x) => show(refusedToast(o.hub, x)));
             o.clash.forEach((x) => show(news(clashToast(o.hub, x))));
             if (o.ask.length) setHubAsk(o);
           },
