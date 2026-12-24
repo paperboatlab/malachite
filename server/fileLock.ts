@@ -92,6 +92,20 @@ function stale(dir: string, pid: number): boolean {
   }
 }
 
+/** Removes the lock `dir` if it is nobody's. Several programs can find it so at one moment, and one that removed it a
+ *  little later would take away the lock another had just made in its place. So one at a time removes it, under a lock
+ *  for that alone, and looks at it again first. False: another program is at it. */
+function clear(dir: string): boolean {
+  const free = take(`${dir}.free`);
+  if (isBusy(free)) return false;
+  try {
+    if (stale(dir, owner(dir))) fs.rmSync(dir, { recursive: true, force: true });
+  } finally {
+    free();
+  }
+  return true;
+}
+
 /** Takes the lock `dir` (a path that does not exist yet; its parent is made) if it is free: what lets it go again, or
  *  who has it. One this process has already is free to it, and goes with its last call. On a disk with no room for the
  *  lock the work goes on without it: a note is saved though the settings disk is full (malachite#535). */
@@ -113,7 +127,7 @@ function take(dir: string): (() => void) | Busy {
         if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
         const pid = owner(dir);
         if (!stale(dir, pid)) return busy(dir, pid);
-        fs.rmSync(dir, { recursive: true, force: true });
+        if (!clear(dir)) return busy(dir, 0);
       }
     }
     try {
