@@ -1,7 +1,9 @@
 // The page's state given to the window's pieces: `PageProvider` around the window, `usePage()` and the parts' hooks
 // inside (client/state/page.ts has the reducer).
 import { createContext, type Dispatch, type ReactNode, useContext, useEffect, useMemo, useReducer } from "react";
+import type { GraphLayout } from "@paperboatlab/ui/graph";
 import { dialogSetters } from "./dialogs.ts";
+import { graphParams } from "./graph.ts";
 import { layoutSetters } from "./layout.ts";
 import { tabsSetters } from "./tabs.ts";
 import { isFiltered, type View } from "../viewFiles.ts";
@@ -18,27 +20,27 @@ export function PageProvider({
   children: ReactNode;
   kept?: () => Parameters<typeof firstPage>[0];
 }) {
-  const [state, dispatch] = useReducer(pageReducer, undefined, () =>
-    firstPage({
-      ...kept?.(),
-      view:
-        typeof location === "undefined" ? undefined : (new URLSearchParams(location.search).get("view") ?? undefined),
-    }),
-  );
+  const [state, dispatch] = useReducer(pageReducer, undefined, () => {
+    const at = new URLSearchParams(typeof location === "undefined" ? "" : location.search),
+      said = (param: string) => at.get(param) ?? undefined;
+    return firstPage({ ...kept?.(), view: said("view"), graph: { layout: said("layout"), root: said("root") } });
+  });
   const value = useMemo(() => ({ state, dispatch }), [state]);
-  // the current view kept in the address (?view=), so a reload opens on it; the Views page and the Graph both read it
-  const param = viewParam(state.views);
+  // the current view kept in the address (?view=), so a reload opens on it; the Views page and the Graph both read it.
+  // So are the Graph's layout and its tree's root (?layout=tree&root=)
+  const view = viewParam(state.views),
+    { layout, root } = graphParams(state.graph);
   useEffect(() => {
     try {
       const u = new URL(location.href);
-      if ((u.searchParams.get("view") ?? null) === param) return;
-      if (param === null) u.searchParams.delete("view");
-      else u.searchParams.set("view", param);
-      history.replaceState(history.state, "", u);
+      for (const [name, value] of Object.entries({ view, layout, root }))
+        if (value === null) u.searchParams.delete(name);
+        else if (value !== u.searchParams.get(name)) u.searchParams.set(name, value);
+      if (u.href !== location.href) history.replaceState(history.state, "", u);
     } catch {
       // no address to keep it in (a test, a sandboxed frame)
     }
-  }, [param]);
+  }, [view, layout, root]);
   return <Page value={value}>{children}</Page>;
 }
 
@@ -54,6 +56,22 @@ export function useDialogs() {
   const { state, dispatch } = usePage();
   const setters = useMemo(() => dialogSetters(dispatch), [dispatch]);
   return { ...state.dialogs, ...setters };
+}
+
+/** The Graph page's layout and the tree's root, and what changes them: `setRoot` (Set as root), `goBack` (the root
+ *  before) and `moved` (a file or folder renamed or moved). */
+export function useGraph() {
+  const { state, dispatch } = usePage();
+  const set = useMemo(
+    () => ({
+      setLayout: (layout: GraphLayout) => dispatch({ type: "graph/layout", layout }),
+      setRoot: (root: string) => dispatch({ type: "graph/root", root }),
+      goBack: () => dispatch({ type: "graph/back" }),
+      moved: (from: string, to: string) => dispatch({ type: "graph/moved", from, to }),
+    }),
+    [dispatch],
+  );
+  return { ...state.graph, ...set };
 }
 
 /** The window's layout: the page shown, the rail wide, Files and Links hidden, and their setters (`setPage`, …). */

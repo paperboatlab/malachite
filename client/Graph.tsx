@@ -1,6 +1,6 @@
-// The Graph page and the Links card's local graph: the kit's note graph (Obsidian's) over the hub's links.
+// What the Graph page (GraphPage.tsx) and the Links card's local graph draw: the kit's note graph over the hub's links.
 // Every node shows its file type (icon and colour, as the file tree); the open note has the ring.
-import { NoteGraph, type GraphNode } from "@paperboatlab/ui/graph";
+import { type GraphLayout, NoteGraph, type GraphNode } from "@paperboatlab/ui/graph";
 import { fileIconFor } from "@paperboatlab/ui/files";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { useMemo } from "react";
@@ -20,8 +20,12 @@ export function around(from: string, links: Link[]) {
   return { nodes: [...seen], links: links.filter((l) => seen.has(l.from) && seen.has(l.to)) };
 }
 
+/** What the graph calls a file: a note by its title, any other by its name. */
+export const graphName = (path: string, item: Item | undefined) => (item?.type === "md" ? item.title : baseName(path));
+
 /** The whole hub (every note, and every file a note links to), or with `local` the open note's neighbours. With a
- *  `view` whose filter is set, only the notes it matches and the links among them (`local` ignores it). */
+ *  `view` whose filter is set, only the notes it matches and the links among them (`local` ignores it).
+ *  `layout` and `root`: the graph, or the tree from that note. */
 export function HubGraph({
   focus,
   links,
@@ -29,7 +33,10 @@ export function HubGraph({
   local = false,
   view,
   hub,
+  layout,
+  root,
   onOpen,
+  onMenu,
 }: {
   focus: string | null;
   links: Link[];
@@ -37,18 +44,20 @@ export function HubGraph({
   local?: boolean;
   view?: View;
   hub?: string;
+  layout?: GraphLayout;
+  root?: string;
   onOpen: (p: string) => void;
+  onMenu?: (p: string, at: { x: number; y: number }) => void;
 }) {
   const { nodes, edges } = useMemo(() => {
     const byPath = new Map(items.map((i) => [i.path, i]));
     const g = local && focus ? around(focus, links) : viewGraph(items, links, local ? undefined : view);
     const nodes: GraphNode[] = g.nodes.map((p) => {
-      const it = byPath.get(p),
-        name = baseName(p);
-      const { icon, tone } = fileIconFor(name, "file"); // as the file tree draws it
-      return { id: p, label: it?.type === "md" ? it.title : name, icon, tone, missing: !it };
+      const it = byPath.get(p);
+      const { icon, tone } = fileIconFor(baseName(p), "file"); // as the file tree draws it
+      return { id: p, label: graphName(p, it), icon, tone, missing: !it };
     });
-    return { nodes, edges: g.links.map((l) => ({ source: l.from, target: l.to, count: l.count })) };
+    return { nodes, edges: g.links.map((l) => ({ source: l.from, target: l.to, count: l.count, back: l.back })) };
   }, [focus, links, items, local, view]);
   return (
     <NoteGraph
@@ -57,7 +66,10 @@ export function HubGraph({
       focus={focus ?? undefined}
       compact={local}
       keep={hub}
+      layout={layout}
+      root={root}
       onOpen={onOpen}
+      onMenu={onMenu}
       ariaLabel={local ? "Local graph" : "Hub graph"}
     />
   );
