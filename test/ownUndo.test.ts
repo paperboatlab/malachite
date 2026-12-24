@@ -8,6 +8,7 @@ import { EditorState as Source } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { splitBlock } from "prosemirror-commands";
 import { closeHistory, redoDepth, undoDepth } from "prosemirror-history";
+import { Fragment } from "prosemirror-model";
 import { EditorState, TextSelection, type Transaction } from "prosemirror-state";
 import { splitListItem } from "prosemirror-schema-list";
 import { mergeStep } from "../client/editor/mergeDoc.ts";
@@ -60,6 +61,13 @@ class Blocks {
     if (!splitListItem(schema.nodes.list_item)(this.state, this.apply)) splitBlock(this.state, this.apply);
   }
   pause = () => this.apply(closeHistory(this.state.tr));
+  /** The block `from` dragged to stand before the block `to`. */
+  drag(from: number, to: number) {
+    const { doc, tr } = this.state,
+      at = (i: number) => doc.content.content.slice(0, i).reduce((n, block) => n + block.nodeSize, 0);
+    tr.delete(at(from), at(from + 1));
+    this.apply(tr.insert(tr.mapping.map(at(to)), Fragment.from(doc.child(from))));
+  }
   /** The other saved `their`; false: in the lines changed here too, which asks. */
   comes(their: string) {
     const mine = this.text,
@@ -158,6 +166,25 @@ test("the undo of an Enter another person wrote behind: the words typed go, the 
   assert.equal(w.text, "alpha Ada\n\nbeta\n\ngamma\n");
   w.redo();
   assert.equal(w.text, "alpha Ada\n\nnew beta\n\ngamma\n");
+});
+
+test("a list dragged about goes back with Ctrl Z after another person wrote into the list beside it", () => {
+  const w = new Blocks("1. one\n2. two\n\n- red\n- blue\n\nlast\n");
+  for (const [from, to] of [
+    [0, 3],
+    [0, 2],
+    [1, 0],
+  ]) {
+    w.pause();
+    w.drag(from, to);
+  }
+  assert.equal(w.text, "- red\n- blue\n\nlast\n\n1. one\n2. two\n");
+  w.base = w.text; // saved
+  assert.ok(w.comes(w.text.replace("one\n", "one\n1. Ada\n")));
+  w.undo();
+  assert.equal(w.text, "last\n\n- red\n- blue\n\n1. one\n1. Ada\n2. two\n");
+  w.redo();
+  assert.equal(w.text, "- red\n- blue\n\nlast\n\n1. one\n1. Ada\n2. two\n");
 });
 
 const FILES = [
