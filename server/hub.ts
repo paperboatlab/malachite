@@ -11,6 +11,7 @@ import { hiddenName, starter } from "../shared/starters.ts";
 import { packagesIn, withPackage, withoutPackage } from "./hubToml.ts";
 import { withLock } from "./fileLock.ts";
 import { viewsPlace, type ViewsPlace } from "./gitIgnore.ts";
+import { HubUnreadable, hubToml } from "@paperboatlab/ui/app-server";
 import { FolderTrash, TrashError, stampOf, type Stamp } from "@paperboatlab/ui/trash-server";
 import { checkWithin, checkWritable, removeWithin, writeNew, writeWhole } from "@paperboatlab/ui/write-server";
 import { checkWho, mayRead, mayWrite, whoActs } from "./who.ts";
@@ -204,20 +205,41 @@ export const newId = (prefix = "n") => `${prefix}_${Date.now().toString(36)}${ra
 
 /** The settings file of a hub folder: where schema 2 keeps it, else where schema 1 did. */
 export const configFile = (root: string) => path.join(root, ".paperboat", "hub.toml");
-/** A hub.toml's text. One that is there and can't be read (a folder, no permission) is refused by its name, not thrown
- *  as the system's error; the code is kept for who words it without the path (knownHubs.ts). */
-function readConf(file: string): string {
+/** A hub whose hub.toml is there and can't be read, or is empty (paperboat#751): never "no hub". `dir`: its folder; `why`:
+ *  the words after the file's name, which name no path (knownHubs.ts); `code`: the system's, none for an empty file. */
+export class UnreadHub extends HubError {
+  readonly dir: string;
+  readonly why: string;
+  readonly code?: string;
+  constructor(dir: string, file: string, said: string, code?: string) {
+    const why =
+      code === "EISDIR"
+        ? "is a folder"
+        : `can't be read: ${code === "EACCES" || code === "EPERM" ? "no permission" : said}`;
+    super(say("malachite.msg.server-failed", { error: `${file} ${why}` }), 500);
+    this.dir = dir;
+    this.why = why;
+    this.code = code;
+  }
+}
+/** The text of a hub's own hub.toml, as every app reads it (the kit's hubToml): undefined when it isn't there, refused
+ *  (UnreadHub) when it can't be read or is empty. */
+function ownToml(root: string): string | undefined {
+  try {
+    return hubToml(root);
+  } catch (e) {
+    throw e instanceof HubUnreadable ? new UnreadHub(root, configFile(root), e.why, e.code) : e;
+  }
+}
+/** The text of the hub.toml that schema 1 had at the root, where the hub has no other; undefined when it isn't there. */
+function oldToml(root: string): string | undefined {
+  const file = oldConfigFile(root);
+  if (!fs.existsSync(file)) return undefined;
   try {
     return fs.readFileSync(file, "utf8");
   } catch (e) {
     const { code, message } = e as NodeJS.ErrnoException;
-    const why =
-      code === "EISDIR"
-        ? `${file} is a folder`
-        : code === "EACCES" || code === "EPERM"
-          ? `${file} can't be read: no permission`
-          : `${file} can't be read: ${message}`;
-    throw Object.assign(new HubError(say("malachite.msg.server-failed", { error: why }), 500), { code });
+    throw new UnreadHub(root, file, message, code);
   }
 }
 const oldConfigFile = (root: string) => path.join(root, "hub.toml");
@@ -321,15 +343,13 @@ export function exampleAbove(p: string): (Example & { root: string }) | null {
   return null;
 }
 
-/** A folder's hub settings without opening it (no file is written), or null when it isn't a hub. */
+/** A folder's hub settings without opening it (no file is written), or null when it isn't a hub. One whose hub.toml can't
+ *  be read is refused (UnreadHub). */
 export function peek(root: string): (Partial<HubConfig> & { schema: number }) | null {
-  for (const f of [configFile(root), oldConfigFile(root)]) {
-    if (fs.existsSync(f)) {
-      const c = readToml(readConf(f));
-      return { ...c, schema: Number(c.schema ?? 1) } as Partial<HubConfig> & { schema: number };
-    }
-  }
-  return null;
+  const text = ownToml(root) ?? oldToml(root);
+  if (text === undefined) return null;
+  const c = readToml(text);
+  return { ...c, schema: Number(c.schema ?? 1) } as Partial<HubConfig> & { schema: number };
 }
 
 /** The files of `.paperboat/` that belong to the hub, not to a machine: they travel with it, are versioned, and
@@ -487,16 +507,17 @@ export class Hub {
     if (fs.lstatSync(this.state, { throwIfNoEntry: false })?.isSymbolicLink())
       throw new HubError(say("malachite.msg.hub-folder-link", { path: this.state }));
     const file = configFile(this.root),
-      old = oldConfigFile(this.root);
-    const fresh = !fs.existsSync(file) && !fs.existsSync(old);
+      own = ownToml(this.root), // refused here when it can't be read: a new id would be written over the hub's
+      old = own === undefined ? oldToml(this.root) : undefined;
+    const fresh = own === undefined && old === undefined;
     let upgraded = false;
-    if (!fs.existsSync(file) && fs.existsSync(old)) {
+    if (old !== undefined) {
       // schema 1 → 2: the settings move out of sight
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.renameSync(old, file);
+      fs.renameSync(oldConfigFile(this.root), file);
       upgraded = true;
     }
-    const c = fs.existsSync(file) ? readToml(readConf(file)) : {};
+    const c = readToml(own ?? old ?? "");
     if (!fresh && Number(c.schema ?? 1) < 3 && this.moveOldLog()) upgraded = true;
     if (c.schema && Number(c.schema) > SCHEMA)
       throw new HubError(say("malachite.msg.hub-schema-newer", { schema: String(c.schema), reads: SCHEMA }));
@@ -821,13 +842,9 @@ export class Hub {
         (k) => `${k} = ${typeof c[k] === "number" ? c[k] : JSON.stringify(c[k])}`,
       ),
     );
-    // the settings are the top-level keys; the file's tables after them ([packages]) are kept as written
-    let was = "";
-    try {
-      was = fs.readFileSync(file, "utf8");
-    } catch {
-      /* a new hub */
-    }
+    // the settings are the top-level keys; the file's tables after them ([packages]) are kept as written. While the file
+    // can't be read they aren't known, and nothing is written over it
+    const was = ownToml(this.root) ?? "";
     const at = was.split("\n").findIndex((l) => /^\s*\[/.test(l));
     const tables = at < 0 ? "" : was.split("\n").slice(at).join("\n");
     const text = lines.join("\n") + "\n" + (tables ? `\n${tables.endsWith("\n") ? tables : tables + "\n"}` : "");
@@ -848,7 +865,7 @@ export class Hub {
   setPackage(name: string, value: string | null): boolean {
     this.writable();
     const file = configFile(this.root),
-      was = fs.readFileSync(file, "utf8");
+      was = ownToml(this.root) ?? fs.readFileSync(file, "utf8"); // not over one that can't be read, nor one that is gone
     let now: string | null;
     try {
       now = value === null ? withoutPackage(was, name) : withPackage(was, name, value);
