@@ -863,6 +863,22 @@ export class Hub {
     }
   }
 
+  /** Whether a page may show the file `rel` because a note names it: in the hub, and in no dot folder nor a dot file,
+   *  as it is written and where a link leads. */
+  showable(rel: string): boolean {
+    try {
+      const abs = this.resolve(rel);
+      return [abs, this.real(abs)].every(
+        (p) =>
+          !this.rel(p)
+            .split("/")
+            .some((s) => s.startsWith(".")),
+      );
+    } catch {
+      return false;
+    }
+  }
+
   private ignoring?: { patterns: string; test: (rel: string, dir?: boolean) => boolean };
   /** What the hub's `ignore` keeps out of the tree, the index and the history (a build folder, what apps export). */
   ignored(rel: string, dir = false): boolean {

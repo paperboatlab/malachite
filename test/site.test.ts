@@ -260,6 +260,36 @@ test("Other pages hidden by the hub are left out", { skip }, async () => {
   assert.match(fs.readFileSync(path.join(out, "index.html"), "utf8"), /<title>Rig guide · Rig hub<\/title>/);
 });
 
+test("a hidden file a page names is not in the export, by its own path or through a link to its folder", {
+  skip,
+}, async () => {
+  const tmp = tempDir("malachite-site-");
+  const secret = "THE-HIDDEN-WORDS";
+  const hidden: Record<string, string> = {
+    "a.pss": JSON.stringify({
+      paperboat: 1,
+      kind: "subsystem",
+      name: secret,
+      version: "0.1.0",
+      flow: { nodes: [], edges: [] },
+    }),
+    "a.csv": `${secret},x\n1,2\n`,
+    "a.txt": secret,
+    "a.svg": `<svg xmlns="http://www.w3.org/2000/svg"><!-- ${secret} --></svg>`,
+  };
+  const named = [".secret", "shown"].flatMap((d) => Object.keys(hidden).map((f) => `${d}/${f}`));
+  const root = guide(path.join(tmp, "hub"), {
+    ...GUIDE,
+    ...Object.fromEntries(Object.entries(hidden).map(([f, t]) => [`.secret/${f}`, t])),
+    "glossary.md": `# Glossary\n\n${named.map((p) => `![x](${p})\n\n\`\`\`reference keys ${p}\n\`\`\`\n`).join("\n")}`,
+  });
+  fs.symlinkSync(path.join(root, ".secret"), path.join(root, "shown"));
+  const out = path.join(tmp, "site");
+  await exportSite(open(root), out, dist(path.join(tmp, "dist")));
+  assert.deepEqual(filesIn(out), [...EXPECTED, MARK].sort(), "no file of the hidden folder");
+  for (const f of filesIn(out)) assert.ok(!fs.readFileSync(path.join(out, f), "utf8").includes(secret), f);
+});
+
 test("a link to another page's heading: an href with its #heading; the check fails on no page or no heading", {
   skip,
 }, async () => {

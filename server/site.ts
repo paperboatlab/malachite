@@ -307,7 +307,6 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
   const toHeadings: HeadingLink[] = [];
   const hiddenLinks: { from: string; target: string }[] = []; // links of the pages to a note the hub hides
   const headingText = new Map<string, string>(); // `page#heading id` to the heading's words, for a help page's title
-  const ok = (p: string) => !p.split("/").some((s) => s.startsWith(".")); // never a dot folder's file
 
   // the hub's icon, as the bar shows it
   let icon: string | undefined;
@@ -333,7 +332,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
         return file === rel && heading ? at : relUrl(out, htmlOf(file)) + at;
       },
       src: (p) => {
-        if (ok(p)) shown.add(p);
+        if (hub.showable(p)) shown.add(p); // never a dot folder's file
         return relUrl(out, p);
       },
       miss: (m) => misses.push(m),
