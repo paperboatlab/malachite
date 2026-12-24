@@ -79,7 +79,7 @@ Malachite notices the higher version and installs it: *labnotes updated to 0.1.1
 
 ## Send it to somebody
 
-The notification after you made the package has the key **Save as .pbpkg…**, which packs everything into one file. In a terminal you can do it at any time:
+The notification after you made the package has the button **Save as .pbpkg…**, which packs everything into one file. In a terminal you can do it at any time:
 
 ```text
 $ paperboat package pack packages/labnotes --to ~/Downloads

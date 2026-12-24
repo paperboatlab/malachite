@@ -38,10 +38,10 @@ A link that somebody typed by hand, or a script wrote, may also name a file that
 Point at a link. The pencil changes where it goes. The **⋯** menu acts on the note behind it: open it, rename it, copy the link, or move the note to the trash.
 
 > [!note] Picture: malachite-link-notes-menu
-> **Shows:** the keys and the menu of a link.
+> **Shows:** the buttons and the menu of a link.
 > **State:** a copy of the example Tank Lab; *Pump check* open; the pointer on the link *step-response-5cm*, its ⋯ menu open.
 > **Crop:** the paragraph and the menu.
-> **Alt:** A link with a pencil and a menu key beside it, the menu open.
+> **Alt:** A link with a pencil and a menu button beside it, the menu open.
 > **Caption:** Point at a link to change it.
 
 ## Rename a note that others link to

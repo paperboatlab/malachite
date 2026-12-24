@@ -20,7 +20,7 @@ An empty canvas offers **Three steps**, which puts three joined boxes on it to s
 > [!note] Picture: malachite-draw-a-diagram-canvas
 > **Shows:** a diagram on its canvas, one box selected.
 > **State:** a copy of the example Tank Lab; *Tank characterisation v2* open; its diagram clicked and **Edit** pressed; the box *Step and record* selected.
-> **Labels:** 1 the tools, 2 the keys that align, 3 **Done**.
+> **Labels:** 1 the tools, 2 the buttons that align, 3 **Done**.
 > **Crop:** the canvas with its two bars.
 > **Alt:** A canvas with a chain of boxes and a decision, one box selected, and bars with tools above it.
 > **Caption:** The canvas of a diagram.

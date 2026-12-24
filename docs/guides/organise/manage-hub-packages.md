@@ -1,6 +1,6 @@
 # Manage a hub's packages
 
-A hub can name the packages its notes rely on. Whoever opens the hub sees at once what is missing and installs it with one key. A **package** adds something to Paperboat and its apps: a plotting package for Julia, blocks for Simplicial, or [[guides/organise/make-a-package|templates for notes]].
+A hub can name the packages its notes rely on. Whoever opens the hub sees at once what is missing and installs it with one click. A **package** adds something to Paperboat and its apps: a plotting package for Julia, blocks for Simplicial, or [[guides/organise/make-a-package|templates for notes]].
 
 ## Install what a hub asks for
 
@@ -11,7 +11,7 @@ A line across the top of the window lists what the hub needs, with a tick beside
 > **State:** a hub *Furuta Lab* by *Mei*: a copy of the example Tank Lab with that name and author (`paperboat hub config`), the package `labnotes` of [[guides/organise/make-a-package|Make a package]] in it, and `julixplot = "^0.2.0"` and `optimization = "^0.2.0"` beside it under `[packages]` in `.paperboat/hub.toml`; `labnotes` and `julixplot` installed, `optimization` not.
 > **Labels:** 1 what the hub needs, 2 a package you have, 3 one that is missing, 4 **Install all**.
 > **Crop:** the notice and the top of the window.
-> **Alt:** A line that says the hub needs three packages. Two have a tick, the third has an Install key.
+> **Alt:** A line that says the hub needs three packages. Two have a tick, the third has an Install button.
 > **Caption:** The hub is open and can be read. The missing package can wait until you need it.
 
 You can do this later. Notes open without the packages, and only a cell that uses a missing one fails until it is installed. The line goes away when everything is there, and **×** hides it until you open the hub again.
@@ -25,9 +25,9 @@ A hub can carry packages in its `packages` folder. If you made the hub, they are
 > [!note] Picture: malachite-manage-hub-packages-question
 > **Shows:** the question a hub asks when it brings a package of its own.
 > **State:** the hub *Furuta Lab* of the picture above, copied to another folder and opened for the first time, `labnotes` not installed.
-> **Labels:** 1 who made the hub, 2 the package, 3 **Trust this hub**, 4 the key that installs and opens.
+> **Labels:** 1 who made the hub, 2 the package, 3 **Trust this hub**, 4 the button that installs and opens.
 > **Crop:** the dialog.
-> **Alt:** A dialog that names who made the hub and lists its package, with keys to install it or to open the hub without it.
+> **Alt:** A dialog that names who made the hub and lists its package, with buttons to install it or to open the hub without it.
 > **Caption:** Malachite asks before it installs what a hub brings with it.
 
 Take the tick off a package you don't want. **Install 1 and open** installs the others, and **Open without them** installs none. Malachite asks again only when the hub brings a newer version.
@@ -55,7 +55,7 @@ When your notes use a package, name it in the hub, so that others get it too.
 > [!note] Picture: malachite-manage-hub-packages-settings
 > **Shows:** the packages of a hub in its settings.
 > **State:** the hub of the first picture, with `julixplot` and `labnotes` installed and `optimization` not; {menu}`Settings > Hub > Packages` in view.
-> **Labels:** 1 what the hub wants, 2 what you have, 3 the key that takes a package off the hub.
+> **Labels:** 1 what the hub wants, 2 what you have, 3 the button that takes a package off the hub.
 > **Crop:** the settings page from **Packages** down to **Trust this hub**.
 > **Alt:** A table with three packages, the versions the hub wants, where they come from and what is installed.
 > **Caption:** What the hub asks for, and what you have.

@@ -65,13 +65,13 @@ A note that no list names stays readable. **Files** puts it after the others wit
 
 ## Repair a line
 
-When you rename or move a note in Malachite, its line follows. A line can still go wrong, for example when another program renames a file. The card then says what is the matter, with a key that repairs it. **Files** shows the line as a grey row, and a right-click on it has the same choices.
+When you rename or move a note in Malachite, its line follows. A line can still go wrong, for example when another program renames a file. The card then says what is the matter, with a button that repairs it. **Files** shows the line as a grey row, and a right-click on it has the same choices.
 
 | The card says | What to press |
 | --- | --- |
 | *no such note* | **Create** makes the note. **Pick…** chooses the one the line means |
 | *renamed to* another name | **Change the line** |
-| *a folder, not a note* | The key that names the folder's `index` |
+| *a folder, not a note* | The button that names the folder's `index` |
 | *already listed above*, or in another note | **Remove**. Only the first place counts |
 | *contains this note: left out* | Click the card and delete the line: a chapter can't hold itself |
 | *not a link* | Click the card and write one link on the line |

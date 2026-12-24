@@ -52,7 +52,7 @@ Press **Tree** at the right of the **Graph** page. The tree begins at the hub's 
 > **Alt:** A tree that begins at the note Tank Lab at the left and branches to the notes and files at the right.
 > **Caption:** From *Tank Lab* to every note and file, by the shortest way.
 
-To begin at another note, right-click it and choose **Set as root**. A key with the name of the earlier note appears beside **Filter** and takes you back to it.
+To begin at another note, right-click it and choose **Set as root**. A button with the name of the earlier note appears beside **Filter** and takes you back to it.
 
 Files that have no link at all stand at the end, under *Not linked*. Look at them now and then: nobody finds such a note by following links.
 

@@ -44,7 +44,7 @@ A folder moves with everything in it. For one with more than 100 files, Malachit
 > **Shows:** the trash of a hub with two files in it.
 > **State:** a copy of the example Tank Lab; `projects/tank-level/sweep.jl` and `projects/tank-level/media/step-5cm.webm` moved to the trash; **Trash** chosen in the **⋯** menu of **Files**.
 > **Crop:** the **Trash** panel.
-> **Alt:** The trash with two files, each with its folder, a key to restore it and one to delete it.
+> **Alt:** The trash with two files, each with its folder, a button to restore it and one to delete it.
 > **Caption:** The trash takes the place of the tree. **Files** brings the tree back.
 
 The file goes back to its folder. If another file has the name by now, the old one comes back as `sweep (restored).jl`.

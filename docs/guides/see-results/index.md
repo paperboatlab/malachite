@@ -2,7 +2,7 @@
 
 Draw data, flows and models in a note, and find what you need in the whole hub.
 
-A result rarely stands alone. You want the plot next to the sentence about it, the flow next to the test it was used in. Write `![[watering.psf]]` and the note draws the file: a table of numbers as a plot, a Simplicial flow as its blocks and wires, a script with a key to run it. The note shows the file and keeps no copy, so it follows every change.
+A result rarely stands alone. You want the plot next to the sentence about it, the flow next to the test it was used in. Write `![[watering.psf]]` and the note draws the file: a table of numbers as a plot, a Simplicial flow as its blocks and wires, a script with a button to run it. The note shows the file and keeps no copy, so it follows every change.
 
 Over the whole hub there are three ways to look. **Search** finds a note or a file by its name. A view sorts notes by what their properties say, for example on a board with a column for each status. **Links** and the graph show which notes mention each other.
 

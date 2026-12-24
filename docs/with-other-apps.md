@@ -1,45 +1,81 @@
 # Work with other apps
 
-Every Paperboat app opens the same hub. Malachite shows the other apps' files in notes and opens them where they belong. Without the app installed, a file opens in Malachite.
+A project has more than notes: a model from Articula, a script from Julix, a flow from Simplicial. All of them are files in the same [hub](pb:paperboat/concepts/hubs). A note brings them together. It shows each file as it is now, runs the scripts, and computes with what they leave behind.
+
+![[diagrams/with-other-apps-1.diagram.svg]]
+
+*What a note takes from the other apps.*
+
+## Put the parts of a project into one note
+
+The example [[guides/organise/open-an-example|My Hub]] has a guitar pedal in it. Its tone knob is a filter of one resistor and one capacitor. Three files belong to it: a model, a script, and a flow. This note shows the first two and then goes on computing:
+
+````markdown
+# Tone control
+
+The filter behind the tone knob, one resistor and one capacitor:
+
+![[ToneFilter.mo]]
+
+The parts as numbers:
+
+![[knobs.jl]]
+
+How much of a 1 kHz tone gets through?
+
+```julia
+f = 1000
+gain = 1 / sqrt(1 + (f / tone_hz)^2)
+println("A 1 kHz tone keeps ", round(100gain; digits = 1), " % of its swing.")
+```
+````
+
+The model appears as a card with its name, its description and the button **Open in Articula**. The script is a card with **Run**. {kbd}`Ctrl Shift Enter` runs the card and the cell:
+
+```text
+cut-off 723.4 Hz, drive 2.0
+A 1 kHz tone keeps 58.6 % of its swing.
+```
+
+The cell takes `tone_hz` from the script, because the scripts and the cells of a hub share one [[concepts/cells-and-sessions|session]]. If you simulate the model in Articula, the tone comes out at 0.59 of its swing: the note and the model agree.
 
 ## Julix
 
-**Takes:** `.jl` scripts. Embed one with `![[models/step.jl]]` for a run card that runs in the script's folder, as Julix runs it. The card's path opens it in Julix.
+Julix is the app for longer scripts. Write and debug `knobs.jl` there, and keep the note for what it means. The card in the note runs the saved file, in the folder of the file, as Julix does. When the script has changed since the last run, the card says *stale · file changed*. A click on the file's name opens it in Julix. [[guides/run/run-a-script|Run a script from a note]] has the details.
 
-**Gives:** notes and runs live in the same hub. Julia cells and run cards use the hub's Julia session.
-
-**Cell integration:** a cell reads what a script wrote in the hub by its path, such as a CSV or an FMU in an `out/` folder. See [[guides/run/run-cells|Run cells]].
-
-See [Malachite in the Julix guide](pb:julix/with-other-apps).
+The session of the notes and the one of Julix are separate. A variable that you see in Julix's **Workspace** isn't known in a cell; the script that made it is what they share. [Work with other apps](pb:julix/with-other-apps) in the Julix guide shows the other side.
 
 ## Articula
 
-**Takes:** `.mo` models. An embed shows the class, its package, description and inner classes. **Open in Articula** draws the diagram and runs it.
-
-**Gives:** what Articula exports into the hub, such as an FMU or a linear model, is read by cells by its path.
-
-See [Malachite in the Articula guide](pb:articula/with-other-apps).
+A model, `.mo`, shows its package, its description and what it is made of. **Open in Articula** draws its diagram and simulates it. Articula can save the results of a simulation as a `.csv` file, and then the note draws them with `![[results.csv]]`, or a cell reads them like any other data. [Export results](pb:articula/guides/share/export-results) shows how to get the file.
 
 ## Simplicial
 
-**Takes:** flows (`.psf`, `.pss`) and stations (`.pst`). An embed draws them read-only; `#part` shows one part. **Open in Simplicial** edits or runs them.
+A flow, `.psf`, is drawn with its blocks and wires. `![[watering.psf#Each pot]]` draws one group of blocks alone. A station, `.pst`, shows its name and what it holds. **Open in Simplicial** opens the file where you can change and run it.
 
-**Gives:** notes beside the flows, and the gains and results that cells compute, as files in the hub.
+A run can save its signals in a results file, `.pbr`. A Julia cell reads it with the package JulixBase, which comes with Julix:
 
-See [Malachite in the Simplicial guide](pb:simplicial/with-other-apps).
+```julia
+using JulixBase
+r = load_results("tank.pbr")
+r["level"]
+```
 
-## Paperboat
+```text
+Series(level: 101 samples, cm, linear, 0–10 s)
+```
 
-**Takes:** hubs, packages, runtimes, settings and the app list. See [[guides/run/add-packages|Add packages]] and [[guides/organise/manage-hub-packages|Manage a hub's packages]].
+## Look at a file, and go to its app
 
-**Gives:** packages with note templates; see [[guides/organise/make-a-package|Make a package]].
+Click a file of another app in **Files**, and Malachite shows it first, with a button above it that opens the app. If you would rather go to the app at once, set *When you click another app's file* to **Straight to the app** in {menu}`Settings > General`.
 
-A click on another app's file shows it in Malachite first, with **Open in** above it; typing in a text file saves the file. {menu}`Settings > General > Other apps` can open the app straight away instead.
+{kbd}`Alt A` goes to another app on the same hub without choosing a file. [Switch to another app](pb:paperboat/guides/organise/switch-app) explains both ways.
 
-**Switch app** ({kbd}`Alt A`) goes to another app on the same hub.
-
-See [the Paperboat guide](pb:paperboat/index).
+A note doesn't need the other apps. Malachite draws the cards and the flows itself, and runs scripts on its own. Without the app, the button on the card opens the file in Malachite, as text.
 
 ## See also
 
-- [[reference/embeds|Embeds]]
+- **Topics:** [[guides/see-results/show-results-in-a-note|Show results in a note]], [[guides/run/run-a-script|Run a script from a note]]
+- **Examples:** [Keep the trail in a note](pb:paperboat/workflows/keep-the-trail) joins a model, a controller, a measurement and a flow
+- **Reference:** [[reference/embeds|Embeds]], [What goes from app to app](pb:paperboat/with-other-apps)
+- **The other guides:** [Julix](pb:julix/index), [Articula](pb:articula/index), [Simplicial](pb:simplicial/index)

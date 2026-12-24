@@ -17,7 +17,7 @@ Malachite plots every column of numbers against the first one. In the app you ca
 > [!note] Picture: malachite-show-results-in-a-note-card
 > **Shows:** a CSV file drawn as a plot in a note, with two cursors that measure.
 > **State:** a hub `tank-study` with `drain.csv` (the file `docs/examples/drain.csv`) and a note *Drain readings* with the line `![[drain.csv]]`; **A/B** pressed below the plot and the two cursors at 20 s and 60 s; the pointer on the card, so that its menu key shows.
-> **Labels:** 1 the file, 2 its menu, 3 the cursors, 4 the keys of the plot.
+> **Labels:** 1 the file, 2 its menu, 3 the cursors, 4 the buttons of the plot.
 > **Crop:** the card.
 > **Alt:** A plot of the level over the time, on a card with the name of its file, with two cursors and the values between them.
 > **Caption:** **A/B** puts two cursors on the plot and shows the difference between them.
@@ -96,17 +96,17 @@ The files of the other Paperboat apps show in a note as well. This is the flow t
 | `![[watering.psf]]` | A flow of Simplicial with its blocks and wires |
 | `![[watering.psf#Each pot]]` | One group of blocks from it |
 | `![[ToneFilter.mo]]` | What a Modelica file declares, with its diagram if you have Articula |
-| `![[cooling.jl]]` | A script with a key to [[guides/run/run-a-script\|run it]] |
+| `![[cooling.jl]]` | A script with a button to [[guides/run/run-a-script\|run it]] |
 | `![[pump-check]]` | The text of another note |
 | `![[pump-check#Result]]` | One section of it |
 
-An embed only shows the file. Point at it and press the key at its right to open the file in the app it belongs to. The **⋯** menu beside it can also rename the file, copy the link, put another file in its place with **Edit embed**, or move it to the trash.
+An embed only shows the file. Point at it and press the button at its right to open the file in the app it belongs to. The **⋯** menu beside it can also rename the file, copy the link, put another file in its place with **Edit embed**, or move it to the trash.
 
 ## Troubleshooting
 
 | Problem | Cause and fix |
 | --- | --- |
-| The card names an app and draws nothing | Malachite doesn't draw this kind of file. Press the key on the card to open it. |
+| The card names an app and draws nothing | Malachite doesn't draw this kind of file. Press the button on the card to open it. |
 | The card says that a heading isn't there | The section was renamed. The card lists the headings the note has. |
 | *an embed reads files up to 1 MB* | Write a shorter file, for example with every tenth row, and embed that one. |
 

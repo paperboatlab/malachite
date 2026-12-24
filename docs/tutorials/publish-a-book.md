@@ -5,6 +5,7 @@ Build a small guide for the users of a test rig: six pages, in chapters, with co
 > [!note] Picture: malachite-publish-a-book-result
 > **Shows:** the finished book in the reader.
 > **State:** the hub *Rig guide* as this page makes it; opened with **Open in reader**, on the page *Wiring*, with the chapter *The rig* open in the contents.
+> **Place:** here, at the top. Also in tutorials/index.md, table *Tutorials*, column 3; in index.md, table *Featured examples*, column 3.
 > **Crop:** the whole window, which is 16:10.
 > **Alt:** The reader with the chapters of a small book at the left and the page Wiring beside them.
 > **Caption:** The book at the end of this page, in the reader.

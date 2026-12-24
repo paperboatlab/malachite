@@ -38,7 +38,7 @@ The command goes on running. {kbd}`Ctrl C` in the terminal ends the sharing.
 > **Shows:** the page a guest sees first.
 > **State:** a copy of the example Tank Lab opened with `--share 127.0.0.2`; its address opened in a second browser; *Tomas* typed as the name, the code left empty.
 > **Crop:** the sign-in box.
-> **Alt:** A page that asks for a code and a name, with the key Open the hub.
+> **Alt:** A page that asks for a code and a name, with the button Open the hub.
 > **Caption:** Your guests see this page when they open the address.
 
 A guest types the code and a name, and presses **Open the hub**. The browser remembers the sign-in for seven days, or until you end the sharing. [[guides/share/work-in-a-shared-hub|Work in a shared hub]] shows what happens next.

@@ -26,7 +26,7 @@ Euler is never more than 0.66 °C off in the first hour.
 > **State:** a copy of the example My Hub; *How fast does my coffee cool?* open; the card of `cooling.jl` run once.
 > **Labels:** 1 the file, 2 the state, 3 **Run**, 4 the source, 5 the output.
 > **Crop:** the card with the sentence above it.
-> **Alt:** A card with the name of a script, a Run key, the folded source and the printed result.
+> **Alt:** A card with the name of a script, a Run button, the folded source and the printed result.
 > **Caption:** The card shows the script itself, so the note and the file never differ.
 
 The code is folded; press **Source** to read it. The script runs in its own folder, so it finds the files beside it by their plain names.

@@ -92,13 +92,13 @@ Before you hand a note to somebody, restart the session with {menu}`Note > Resta
 
 Press **Stop** on the running cell. The session and its variables stay. If the code doesn't react within three seconds, Malachite restarts the session, and its variables are gone.
 
-The **Runtimes** key in the bar lists the sessions of the hub. You can interrupt or restart each of them there.
+The **Runtimes** button in the bar lists the sessions of the hub. You can interrupt or restart each of them there.
 
 > [!note] Picture: malachite-run-cells-runtimes
 > **Shows:** the runtimes of the hub, one of them running a cell.
-> **State:** the note of the picture above with a third cell `import time; time.sleep(60)`, running; one Julia cell run before; the **Runtimes** key in the bar open.
+> **State:** the note of the picture above with a third cell `import time; time.sleep(60)`, running; one Julia cell run before; the **Runtimes** list in the bar open.
 > **Crop:** the right end of the bar with the list.
-> **Alt:** A list with Python, busy with a cell, and Julia, idle, each with its memory and keys to interrupt and restart.
+> **Alt:** A list with Python, busy with a cell, and Julia, idle, each with its memory and buttons to interrupt and restart.
 > **Caption:** The list says what runs and how much memory it holds.
 
 ## Write a file from a cell

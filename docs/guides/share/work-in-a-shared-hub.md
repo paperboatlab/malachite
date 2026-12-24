@@ -33,7 +33,7 @@ Other things you do reach everybody as well: a note that you rename, a box that 
 
 ## Run cells
 
-You see the output of every cell that ran. If you came in through the address, the **Run** keys work only when the hub is shared with that permission. If they are grey, ask the person who shares the hub to run the cell.
+You see the output of every cell that ran. If you came in through the address, the **Run** buttons work only when the hub is shared with that permission. If they are grey, ask the person who shares the hub to run the cell.
 
 ## When the connection breaks
 

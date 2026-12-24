@@ -2,7 +2,7 @@
 
 Run Julia and Python in a note, and keep each result below the code that made it.
 
-A code block in Julia or Python is a cell: you run it, and its output appears below it. A script that lives in a file of its own can stay there. Put it in the note with `![[cooling.jl]]` and it shows as a card with a **Run** key, so the note and the script never drift apart.
+A code block in Julia or Python is a cell: you run it, and its output appears below it. A script that lives in a file of its own can stay there. Put it in the note with `![[cooling.jl]]` and it shows as a card with a **Run** button, so the note and the script never drift apart.
 
 Cells and scripts run in a session, a running Julia or Python that remembers its variables from one run to the next. Paperboat starts it in a container, so you install neither language yourself. The output is kept in the hub: whoever opens the note later sees the result without running anything.
 
