@@ -35,6 +35,13 @@ jobs:
       - run: npm run build
       - run: TEST_FILES="$(scripts/test-files.sh other)" npm test
         env: { PAPERBOAT_EXAMPLES_DIR: "${{ github.workspace }}/.examples" }
+      # Malachite's own examples (examples/<name>/example.toml), as a released paperboat checks them
+      - name: paperboat example check
+        env: { GH_TOKEN: "${{ github.token }}", MALACHITE_DIR: "${{ github.workspace }}" }
+        run: |
+          gh release download v0.12.1 -R paperboatlab/paperboat -p 'paperboat-cli_*_amd64.deb' -D "$RUNNER_TEMP/pb"
+          dpkg-deb -x "$RUNNER_TEMP"/pb/paperboat-cli_*_amd64.deb "$RUNNER_TEMP/pb/root"
+          "$RUNNER_TEMP/pb/root/usr/bin/paperboat" example check --strict examples/*
 
   # the tests that start a browser, in two halves side by side (Node splits the files): slow, not on a pull request or
   # in the merge queue
