@@ -21,7 +21,6 @@ import {
   useInternalNode,
   useReactFlow,
   useStoreApi,
-  useUpdateNodeInternals,
   type Edge,
   type EdgeProps,
   type Node,
@@ -30,7 +29,7 @@ import {
   type OnConnect,
 } from "@xyflow/react";
 import { commandKey, describe, Key } from "@paperboatlab/ui";
-import { useUndo } from "@paperboatlab/ui/canvas";
+import { usePortsMeasured, useUndo } from "@paperboatlab/ui/canvas";
 import type { DocStates } from "@paperboatlab/ui/editor";
 import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
@@ -171,11 +170,8 @@ function TextInput({
 function ShapeNode({ id, data, width = 120, height = 44, selected }: NodeProps<SN>) {
   const { editing, set, live, ro, arrow } = useContext(Edit),
     w = width,
-    h = height,
-    measure = useUpdateNodeInternals();
-  useEffect(() => {
-    measure(id);
-  }, [arrow, h, id, measure, w]); // the Arrow tool's handle came or went, or the shape grew: React Flow measures it
+    h = height;
+  usePortsMeasured(id, `${arrow} ${w} ${h}`); // the Arrow tool's handle came or went, or the shape grew
   const lines = wrap(data.text, textWidth(data.kind, w));
   return (
     <div className={`dg-n ${data.kind}${selected ? " sel" : ""}`} style={{ width: w, height: h }}>

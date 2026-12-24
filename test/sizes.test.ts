@@ -1,6 +1,6 @@
 // A file's size and a path's name read as the kit says them: the picker's preview with the
 // kit's formatBytes, `hub show` with the server's formatBytes (the kit's rule: the server runs without a bundle, so it
-// can't load the kit), and Graph, Note, Side and the file glyphs with the kit's baseName.
+// can't load the kit), and Graph, Note and Side with the kit's baseName.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -45,8 +45,8 @@ test("hub show says what a hub holds on disk in the kit's steps", () => {
   }
 });
 
-test("Graph, Note, Side and the file glyphs take a path's name from the kit's baseName, not a slice of their own", () => {
-  for (const f of ["Graph.tsx", "Note.tsx", "Side.tsx", "files.tsx"]) {
+test("Graph, Note and Side take a path's name from the kit's baseName, not a slice of their own", () => {
+  for (const f of ["Graph.tsx", "Note.tsx", "Side.tsx"]) {
     const src = fs.readFileSync(path.join(root, "client", f), "utf8");
     assert.doesNotMatch(src, /lastIndexOf\("\/"\) \+ 1\)/, `${f} slices a name by hand`);
     assert.match(

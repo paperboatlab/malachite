@@ -9,7 +9,6 @@ import {
   describe,
   Icon,
   Key,
-  Menu,
   Notch,
   type MenuEntry,
   type useToasts,
@@ -51,6 +50,7 @@ import { HELP, toast } from "./help.ts";
 import type { PlainText } from "./hubLoad.ts";
 import { type CodeLook, NoteCell, PropsEditor } from "./Note.tsx";
 import { NOTE_SIZES } from "./noteSize.ts";
+import { PointerMenu } from "./PointerMenu.tsx";
 import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
 import { valuesIn } from "./viewFiles.ts";
@@ -394,11 +394,7 @@ export function NoteBay(o: NoteBayProps) {
                 setCtx({ x: e.clientX, y: e.clientY, at: null });
               }}
             >
-              {ctx && (
-                <div className="ctxmenu" style={{ left: ctx.x, top: ctx.y }}>
-                  <Menu label="Note" items={noteMenu(null)} onClose={() => setCtx(null)} />
-                </div>
-              )}
+              {ctx && <PointerMenu at={ctx} label="Note" entries={noteMenu(null)} onClose={() => setCtx(null)} />}
               <div className="livecol">
                 <PropsEditor
                   props={liveProps}
@@ -529,11 +525,7 @@ export function NoteBay(o: NoteBayProps) {
                 >
                   {editor}
                   {sourceModal && <CursorIndicator {...cursorIndicatorPropsOf(sourceCursorSnapshot)} />}
-                  {ctx && (
-                    <div className="ctxmenu" style={{ left: ctx.x, top: ctx.y }}>
-                      <Menu label="Note" items={noteMenu(ctx.at)} onClose={() => setCtx(null)} />
-                    </div>
-                  )}
+                  {ctx && <PointerMenu at={ctx} label="Note" entries={noteMenu(ctx.at)} onClose={() => setCtx(null)} />}
                 </div>
               );
             })()}

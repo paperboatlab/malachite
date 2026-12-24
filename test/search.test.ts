@@ -62,6 +62,11 @@ test("Ctrl K finds a command by another word and says why one can't run; / finds
     assert.equal((await names())[0], "Run all cells");
     await page.getByText("the note has no cells").waitFor();
     await shoot("run-notebook");
+    // the File menu's commands have the kit's words
+    await field.fill("duplicate");
+    assert.equal((await names())[0], "Save as…");
+    await field.fill("close tab");
+    assert.equal((await names())[0], "Close file");
     await page.keyboard.press("Escape");
 
     await page.getByRole("menuitem", { name: "Help", exact: true }).click();

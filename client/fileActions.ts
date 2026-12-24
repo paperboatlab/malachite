@@ -29,7 +29,7 @@ import { type FileActions, fileMenu } from "./fileMenu.ts";
 import type { RegistryApp } from "./files.tsx";
 import { backlinksOf, type Link } from "./graphLinks.ts";
 import { HELP, toast } from "./help.ts";
-import { useDialogs, useLayout, useTabs } from "./state/context.tsx";
+import { useDialogs, useGraph, useLayout, useTabs } from "./state/context.tsx";
 import { templateAskNote, type TemplateRow } from "./templateWords.ts";
 
 /** The window's file actions, for the ⋯ on a link or an embed in a note (malachite#327). The editor's menus are
@@ -140,19 +140,21 @@ export function useFileActions(o: FileActionsOf) {
   } = o;
   const { setTabs, current, setCurrent, preview, pinned, setPinned } = useTabs();
   const { page, setPage, setHideR } = useLayout();
+  const { moved: graphMoved } = useGraph();
   const { setTrashOpen, setAsk, setPicking, setMaking } = useDialogs();
 
   // undo in Files: a rename or move, Move to trash and a new file, note or folder are steps of the
   // window's; Ctrl Z in the tree, the toast's key and Edit › Undo (while Files has the focus) take them back
   const under = (x: string, from: string) => x === from || x.startsWith(`${from}/`);
   const moveIn = (x: string, from: string, to: string) => (under(x, from) ? to + x.slice(from.length) : x);
-  /** What follows a move: tabs, pinned tabs, the shown file and the kept editor states. */
+  /** What follows a move: tabs, pinned tabs, the shown file, the kept editor states and the root of the Graph's tree. */
   const movedTo = (from: string, to: string) => {
     treeView.current?.moved(from, to);
     docStates.rename(from, to);
     setTabs((t) => t.map((x) => moveIn(x, from, to)));
     setPinned((s) => new Set([...s].map((x) => moveIn(x, from, to))));
     if (currentRef.current && under(currentRef.current, from)) setCurrent(moveIn(currentRef.current, from, to));
+    graphMoved(from, to);
   };
   /** What follows the trash: its tabs close (remembered, to open again if it comes back) and its kept states go. */
   const wasOpen = useRef(new Set<string>());

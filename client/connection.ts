@@ -39,7 +39,7 @@ export function showsHub(h: Hub): boolean {
 /** The page's address without what belonged to its hub, for it to be loaded again. */
 export function freshUrl(): URL {
   const url = new URL(location.href);
-  for (const k of ["open", "mode", "view", "example", "name", "to"]) url.searchParams.delete(k);
+  for (const k of ["open", "mode", "view", "root", "example", "name", "to"]) url.searchParams.delete(k);
   url.hash = "";
   return url;
 }
