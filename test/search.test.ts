@@ -1,4 +1,4 @@
-// Ctrl K and the "/" menu in the built page: what Ctrl K starts with, a command found by another word than its name, why
+// Ctrl K and the "/" menu in the built page: what Ctrl K starts with, also what was used lately, a command found by another word than its name, why
 // one can't run, Search… first in Help; and "/" finds a kind of block by another word and inserts it. The words
 // themselves: searchWords.test.ts. Needs the built page and a Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps pictures.
 import assert from "node:assert/strict";
@@ -43,7 +43,17 @@ test("Ctrl K finds a command by another word and says why one can't run; / finds
             for (const s of name.querySelectorAll("small")) s.remove();
             return name.textContent!.trim();
           }),
-        );
+        ),
+      // the names of the rows under a heading
+      under = (heading: string) =>
+        page.locator("#pb-search-list").evaluate((list, heading) => {
+          const out: string[] = [];
+          let on = false;
+          for (const e of list.querySelectorAll(".search-group, [role=option]"))
+            if (e.matches(".search-group")) on = e.textContent === heading;
+            else if (on) out.push(e.children[1].firstChild!.textContent!.trim());
+          return out;
+        }, heading);
 
     await page.goto(url);
     await page.getByRole("treeitem", { name: /^Tank fill/ }).click();
@@ -67,6 +77,18 @@ test("Ctrl K finds a command by another word and says why one can't run; / finds
     assert.equal((await names())[0], "Save as…");
     await field.fill("close tab");
     assert.equal((await names())[0], "Close file");
+    // what was chosen comes back, also in a window opened anew
+    await field.fill("graph");
+    const [used] = await names();
+    await page.keyboard.press("Enter");
+    await field.waitFor({ state: "detached" });
+    await page.goto(url);
+    await page.getByRole("treeitem", { name: /^Tank fill/ }).click();
+    await page.locator(".pm-doc", { hasText: "The level against the time." }).waitFor();
+    await page.keyboard.press("ControlOrMeta+k");
+    await field.waitFor();
+    assert.deepEqual(await under("Lately"), [used]);
+    await shoot("lately");
     await page.keyboard.press("Escape");
 
     await page.getByRole("menuitem", { name: "Help", exact: true }).click();
