@@ -1,6 +1,7 @@
 // A wide table or code block in the reader stays in its column, in Read mode (/reader/) and in a site export alike
 // (malachite#447, #453): at 390 px the page never scrolls sideways, a block scrolls inside itself, and long inline code
-// in a table's first column leaves its share of the width to the prose beside it. Needs the build and a Chrome.
+// in a table's first column leaves its share of the width to the prose beside it, while a name in a cell's code is never
+// cut in two. Needs the build and a Chrome.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -25,6 +26,16 @@ Press {kbd}\`Ctrl Shift Enter\`, a key with a long name {kbd}\`Ctrl ${"Compose".
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | a very long cell of words one | a very long cell of words two | a very long cell of words three | a very long cell of words four | a very long cell of words five | a very long cell of words six | seven seven seven | eight |
 
+| Parameter | Type | Default | What it does |
+| --- | --- | --- | --- |
+| \`proportional_gain\` | number | \`1.0\` | How strongly the output answers the error of now, and what it does to the time the loop takes to settle after a step of the reference. |
+| \`anti_windup\` | choice | \`clamping\` | What the integral does while the output is at a limit: \`clamping\` stops it, \`back_calculation\` takes back what is over the limit. |
+| \`derivative_filter\` | number | \`100\` | The derivative's filter, in radians a second, so that the noise of a sensor is not made larger than the signal that it measures. |
+
+| Package | Its digest |
+| --- | --- |
+| \`rig\` | \`${"9f86d081884c7d65".repeat(4)}\` |
+
 \`\`\`sh
 paperboat run --station motor --flow flows/motor.flow --rate 1000 --duration 60 --out out/motor-run-2026 --log-level debug --no-color
 \`\`\`
@@ -43,6 +54,10 @@ async function measure(page: Page) {
       fits: t.getBoundingClientRect().right <= (t.closest(".reader-doc")?.getBoundingClientRect().right ?? 0) + 1,
       cols: [...t.querySelectorAll("tr:nth-child(2) td")].map((c) => Math.round(c.getBoundingClientRect().width)),
     }));
+    // names in a cell's code on more than one line: one of a word, short enough to stay whole
+    const cut = [...document.querySelectorAll(".reader-doc td code")]
+      .filter((c) => /^\S{1,24}$/.test(c.textContent ?? "") && c.getClientRects().length > 1)
+      .map((c) => c.textContent);
     const pre = document.querySelector(".reader-doc pre") as HTMLElement;
     const pills = [...document.querySelectorAll(".reader-doc :is(kbd, .role-item)")] as HTMLElement[];
     return {
@@ -51,6 +66,7 @@ async function measure(page: Page) {
       page: [document.documentElement.scrollWidth, innerWidth],
       body: [body.scrollWidth, body.clientWidth],
       tables,
+      cut,
       pre: { scrolls: pre.scrollWidth > pre.clientWidth, fits: pre.getBoundingClientRect().right <= innerWidth },
     };
   });
@@ -65,6 +81,7 @@ function check(m: Awaited<ReturnType<typeof measure>>, narrow: boolean, where: s
     m.tables.every((t) => t.fits),
     `${where}: tables end inside the column`,
   );
+  assert.deepEqual(m.cut, [], `${where}: a name in a cell's code is on one line`);
   const [code, prose] = m.tables[0].cols;
   assert.ok(prose >= 120, `${where}: the prose beside long code keeps its width (${code} | ${prose})`);
   assert.ok(m.pre.scrolls && m.pre.fits, `${where}: the code block scrolls inside itself`);

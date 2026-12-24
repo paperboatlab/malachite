@@ -7,6 +7,7 @@
 // what to do. What the kit gives every app (`"from": "kit"`, a setting's `"app": "all"`) is the platform guide's: one
 // line links it. Nothing is generated into the note: the block reads the file each time, so the page can't drift.
 // Pure, and the same in Node and the page; every text from the file is escaped.
+import { cellCode } from "./cellCode.ts";
 import { guideBase, PLATFORM } from "./guides.ts";
 
 export const REFERENCE_KINDS = ["keys", "commands", "settings", "messages"] as const;
@@ -94,7 +95,7 @@ const value = (v: unknown) =>
     ? `<code>${v}</code>`
     : v === null || v === undefined || v === ""
       ? ""
-      : `<code>${esc(typeof v === "object" ? JSON.stringify(v) : v)}</code>`;
+      : `<code>${cellCode(typeof v === "object" ? JSON.stringify(v) : String(v))}</code>`;
 const table = (kind: string, head: string[], rows: string[][]) =>
   `<table class="pb-ref pb-ref-${kind}">\n<thead>\n<tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>\n</thead>\n<tbody>\n${rows
     .map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`)
@@ -160,7 +161,7 @@ export function referenceHtml(
           kind,
           ["Setting", "In Settings", "Default", "Takes", "Applies"],
           own.map((e) => [
-            `<strong>${esc(e.label || e.key)}</strong><br><code>${esc(e.key)}</code>${e.hint ? `<br>${esc(e.hint)}` : ""}`,
+            `<strong>${esc(e.label || e.key)}</strong><br><code>${cellCode(str(e.key))}</code>${e.hint ? `<br>${esc(e.hint)}` : ""}`,
             esc([e.page, e.section].filter((x) => x).join(" › ")),
             value(e.default),
             takes(e),
