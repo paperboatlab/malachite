@@ -14,7 +14,7 @@ import { tempDir } from "./browser.ts";
 const data = path.join(path.dirname(fileURLToPath(import.meta.url)), "data");
 const table = fs.readFileSync(path.join(data, "hub-ignore.json"));
 const { cases } = JSON.parse(table.toString("utf8")) as {
-  cases: { why: string; patterns: string; path: string; leftOut: boolean }[];
+  cases: { why: string; patterns: string; path: string; folds?: boolean; leftOut: boolean }[];
 };
 
 test("the table is the one its sha256 names", () => {
@@ -23,7 +23,9 @@ test("the table is the one its sha256 names", () => {
 });
 
 test("what a hub's ignore leaves out, as paperboat says it", () => {
-  for (const c of cases) assert.equal(ignoreTest(c.patterns)(c.path), c.leftOut, `${c.why}: ${c.patterns} · ${c.path}`);
+  for (const c of cases)
+    for (const folds of c.folds === undefined ? [true, false] : [c.folds])
+      assert.equal(ignoreTest(c.patterns, folds)(c.path), c.leftOut, `${c.why}: ${c.patterns} · ${c.path}`);
 });
 
 const home = process.env.PAPERBOAT_HOME;
@@ -56,22 +58,23 @@ function made(patterns: string, ...files: string[]) {
   };
 }
 
-test("a version has what Files shows, and nothing that it leaves out", () => {
+const versions = (folds: boolean) => (t: TestContext) => {
+  disk(t, folds);
   const h = made("");
-  for (const c of cases) {
+  for (const c of cases.filter((c) => (c.folds ?? folds) === folds)) {
     h.hub.set("ignore", c.patterns);
     h.history.excludes();
     h.put(c.path);
     h.history.save();
     const why = `${c.why}: ${c.patterns} · ${c.path}`;
-    // a Mac's disk takes A.txt and a.txt for one name
-    const out = c.leftOut || (c.path === "a.txt" && h.hub.folds);
-    assert.deepEqual(h.shown(), out ? [] : [c.path], `Files, ${why}`);
+    assert.deepEqual(h.shown(), c.leftOut ? [] : [c.path], `Files, ${why}`);
     assert.deepEqual(h.versioned(), h.shown(), `the version, ${why}`);
     assert.deepEqual(h.history.changed(), [], `nothing is unsaved, ${why}`);
     fs.rmSync(path.join(h.hub.root, c.path.split("/")[0]), { recursive: true });
   }
-});
+};
+test("a version has what Files shows, and nothing that it leaves out", versions(false));
+test("and so where the disk takes A and a for one name", versions(true));
 
 test("a file with versions that Leave out takes away later is in no new one, and its old ones stay", async () => {
   const h = made("", "a.md", "café.md", "données/b.md"),
