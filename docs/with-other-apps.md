@@ -47,7 +47,15 @@ The session of the notes and the one of Julix are separate. A variable that you 
 
 ## Articula
 
-A model, `.mo`, shows its package, its description and what it is made of. **Open in Articula** draws its diagram and simulates it. Articula can save the results of a simulation as a `.csv` file, and then the note draws them with `![[results.csv]]`, or a cell reads them like any other data. [Export results](pb:articula/guides/share/export-results) shows how to get the file.
+A model, `.mo`, shows its package, its description and what it is made of. **Open in Articula** draws its diagram and simulates it. After a run, **CSV** above a plot in Articula saves the curves you see. Put the file into the hub, and the note draws them again:
+
+```markdown
+![[ToneFilter-plot1.csv]]
+```
+
+![[ToneFilter-plot1.csv]]
+
+This is the filter behind the tone knob, `vin` before it and `vout` after it. From the second swing on, 0.59 of the tone is left, as the cell above has computed. A cell can read the same file and go on with its numbers. [Export results](pb:articula/guides/share/export-results) shows how to get all variables of a run.
 
 ## Simplicial
 

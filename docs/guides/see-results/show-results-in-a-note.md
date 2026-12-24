@@ -12,17 +12,17 @@ Type `![[` on an empty line, a part of the file's name, and {kbd}`Enter`:
 
 ![[drain.csv]]
 
-Malachite plots every column of numbers against the first one. In the app you can drag the plot, zoom into it, and measure between two cursors.
+The first column goes along the bottom, and the names come from the first row of the file. In the app you can drag the plot, zoom into it, and measure between two cursors.
 
 > [!note] Picture: malachite-show-results-in-a-note-card
 > **Shows:** a CSV file drawn as a plot in a note, with two cursors that measure.
-> **State:** a hub `tank-study` with `drain.csv` (the file `docs/examples/drain.csv`) and a note *Drain readings* with the line `![[drain.csv]]`; **A/B** pressed below the plot and the two cursors at 20 s and 60 s; the pointer on the card, so that its menu key shows.
+> **State:** a hub `tank-study` with `drain.csv` (the file `docs/examples/drain.csv`) and a note *Drain readings* with the line `![[drain.csv]]`; **A/B** pressed below the plot and the two cursors at 20 s and 60 s; the pointer on the card, so that its menu button shows.
 > **Labels:** 1 the file, 2 its menu, 3 the cursors, 4 the buttons of the plot.
 > **Crop:** the card.
 > **Alt:** A plot of the level over the time, on a card with the name of its file, with two cursors and the values between them.
 > **Caption:** **A/B** puts two cursors on the plot and shows the difference between them.
 
-| Key below the plot | What it does |
+| Button below the plot | What it does |
 | --- | --- |
 | **Pan** | Drag to move the plot |
 | **Box zoom** | Drag a rectangle to enlarge it |
@@ -32,9 +32,35 @@ Malachite plots every column of numbers against the first one. In the app you ca
 
 A file without columns of numbers shows its first rows as a table.
 
+## Compare signals in one plot
+
+When the file has several columns, each one is a line with a colour of its own, and their names become the legend. So a cell can compare two signals without a plotting package: it writes the numbers to a CSV file, and the note draws the file. This cell computes how a tank drains through two valves:
+
+```python
+from math import pi, sqrt
+
+def level(time, hole):
+    """The level in cm after `time` seconds, for a hole of `hole` cm."""
+    k = pi * hole**2 / 4 / 88 * sqrt(981 / 2)
+    return max(sqrt(40) - k * time, 0) ** 2
+
+with open("valves.csv", "w") as f:
+    print("time [s],6 mm valve,8 mm valve", file=f)
+    for time in range(0, 95, 5):
+        print(f"{time},{level(time, 0.6):.1f},{level(time, 0.8):.1f}", file=f)
+```
+
+```markdown
+![[valves.csv]]
+```
+
+![[valves.csv]]
+
+Change a number in the cell and run it again, and the plot follows.
+
 ## Draw a plot in a cell
 
-A plot from a [[guides/run/run-cells|cell]] can hold several lines, a legend and the names of the axes. JulixPlot, the plotting package that comes with Julix, draws it. This cell sets the measured level beside the one the theory gives:
+A [[guides/run/run-cells|cell]] in Julia can draw the plot itself, with points, lines and the names of both axes. It uses JulixPlot, the plotting package that comes with Julix. This cell sets the measured level beside the one the theory gives:
 
 ```julia
 using JulixPlot

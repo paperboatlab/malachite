@@ -51,7 +51,9 @@ If the heading isn't there, the card lists the headings the note has.
 
 ![[examples/drain.csv]]
 
-A CSV file is drawn as a plot when its first column and at least one other hold only numbers. The first column is the horizontal axis; every other column of numbers is a line. The names come from the first row.
+A CSV file is drawn as a plot when its first column and at least one other hold only numbers. The first column is the horizontal axis, and the names come from the first row. Every other column of numbers is a line of its own, so one file can compare two valves:
+
+![[examples/valves.csv]]
 
 A file with words in the first column shows as a table with its first 8 rows:
 
