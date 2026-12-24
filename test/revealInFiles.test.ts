@@ -1,7 +1,8 @@
 // Reveal in Files from a tab's menu (the owner's report of 2026-12-09): in a narrow window, with the Files panel folded
 // and the file's folder shut, the panel opens, the folders open down to the file, its row is chosen and in view. And an
 // .html file: the bar above its source and Open in browser in its menu, the page served at /page/ with the files
-// beside it, its script run only once the hub is trusted. Needs the built page and a Chrome, as previewTabs.test.ts.
+// beside it: its script draws, and reads the hub's files only once the hub is trusted. Needs the built page and a
+// Chrome, as previewTabs.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -20,12 +21,11 @@ function hub(tmp: string) {
   fs.writeFileSync(path.join(dir, "top.md"), "# Top\n\nThe words of top.\n");
   fs.writeFileSync(
     path.join(dir, "site/index.html"),
-    '<link rel="stylesheet" href="style.css"><h1>Hi</h1><p id="out">as written</p><script type="module" src="run.js"></script>\n',
-  );
-  fs.writeFileSync(
-    path.join(dir, "site/run.js"),
-    `const read = (url) => fetch(url).then((r) => r.text(), () => "refused");
-document.querySelector("#out").textContent = [await read("data.txt"), await read("../.paperboat/hub.toml"), await read("/api/hub")].join(", ");
+    `<link rel="stylesheet" href="style.css"><h1>Hi</h1><p id="out">as written</p>
+<script type="module">
+  const read = (url) => fetch(url).then((r) => r.text(), () => "refused");
+  document.querySelector("#out").textContent = ["drawn", await read("data.txt"), await read("../.paperboat/hub.toml"), await read("/api/hub")].join(", ");
+</script>
 `,
   );
   fs.writeFileSync(path.join(dir, "site/data.txt"), "7 bar");
@@ -92,19 +92,20 @@ test("an .html file offers the browser: the bar above its source, the menu, and 
     await bar.getByRole("button", { name: "Open in browser" }).click();
     const opened = await popup;
     await opened.waitForLoadState();
-    // at an address with the hub's key of this run, which the page's own links keep
-    assert.match(opened.url(), /\/page\/~[\w-]{32}\/site\/index\.html$/);
+    const said = (words: string) => opened.getByText(words, { exact: true }).waitFor({ timeout: 5000 });
     const red = () => opened.locator("h1").evaluate((h) => getComputedStyle(h).color);
     assert.equal(await red(), "rgb(255, 0, 0)");
-    assert.equal(await opened.locator("#out").textContent(), "as written", "a hub not trusted: its script doesn't run");
-    // trusted (Settings › Hub): it runs, reads the hub's files, and neither a hidden one nor Malachite's API
+    await said("drawn, refused, refused, refused"); // a hub not trusted: its script draws, and reads no file
+    // trusted (Settings › Hub): it reads the hub's files, and neither a hidden one nor Malachite's API
     trust("h_reveal", dir);
     await opened.reload();
-    await opened.locator("#out", { hasText: "7 bar, refused, refused" }).waitFor({ timeout: 5000 });
+    await said("drawn, 7 bar, refused, refused");
+    // at an address with the hub's key of this run, which the page's own links keep
+    assert.match(opened.url(), /\/page\/~[\w-]{32}\/site\/index\.html$/);
     assert.equal(await red(), "rgb(255, 0, 0)");
     untrust(dir);
     await opened.reload();
-    assert.equal(await opened.locator("#out").textContent(), "as written", "not trusted any more");
+    await said("drawn, refused, refused, refused"); // not trusted any more
     await opened.close();
     await row("index.html").click({ button: "right" });
     assert.ok(await page.getByRole("menuitem", { name: "Open in browser" }).isVisible());

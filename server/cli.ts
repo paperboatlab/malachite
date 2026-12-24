@@ -365,8 +365,8 @@ export function run(argv: string[]): number | Promise<number> {
       out({ ...h, trusted: verb === "trust" }, () =>
         console.log(
           verb === "trust"
-            ? `trusted ${h.name}: its own packages install when it opens, without asking, and its web pages' scripts run`
-            : `${h.name} isn't trusted now: its own packages ask before they install, and its web pages' scripts don't run`,
+            ? `trusted ${h.name}: its own packages install when it opens, without asking, and its web pages can read the hub's files`
+            : `${h.name} isn't trusted now: its own packages ask before they install, and its web pages can't read the hub's files`,
         ),
       );
       return 0;
