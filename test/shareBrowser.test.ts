@@ -68,6 +68,9 @@ async function at(page: Page, line: string) {
 const type = (page: Page, text: string) => page.keyboard.type(text, { delay: 10 });
 const shows = (page: Page, text: string, ms = 10_000) =>
   page.locator(".pm-doc").getByText(text).waitFor({ timeout: ms });
+/** The whole line is `text`: `shows` finds it in a longer one, too, before what was taken out behind it has gone. */
+const reads = (page: Page, text: string) =>
+  page.locator(".pm-doc").getByText(text, { exact: true }).waitFor({ timeout: 10_000 });
 const question = (page: Page) => page.getByRole("dialog", { name: "a.md changed on disk" });
 
 test("an authenticated editor's repeated links update the shared backlinks, with hidden paths still refused", {
@@ -917,7 +920,7 @@ test("a word typed over another one stays whole beside another person's caret or
       if (selects) break;
       for (let i = 0; i < 3; i++) await a.keyboard.press("Backspace");
       line = `alpha ${word}`;
-      await shows(b, line);
+      await reads(b, line);
     }
     assert.deepEqual([t.errors, t.refused], [[], []]);
   } finally {
@@ -1009,7 +1012,7 @@ test("two people on one line see both insertions, then undo their own", { skip: 
       assert.equal(await question(p).count(), 0);
     }
     await b.keyboard.press(MOD + "+z");
-    for (const p of [a, b]) await shows(p, "middle line from A");
+    for (const p of [a, b]) await reads(p, "middle line from A");
     await waitForFile(t.file, (s) => s.includes("middle line from A\n"));
     assert.deepEqual(t.errors, []);
   } finally {
