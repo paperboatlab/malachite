@@ -216,7 +216,7 @@ export function serve(
         if (l && shared?.root === real(hub.root) && changed.some((p) => l.has(p))) l.settle();
         const old = changed.some((p) => p === "views" || (isViewPath(p) && p.startsWith("views/")));
         const moved = old ? hub.moveViews() : [];
-        emit({ type: "files", changed, ...index.apply(changed) });
+        emit({ type: "files", changed, ...index.news(changed) });
         if (moved.length || changed.some(isViewPath)) emit({ type: "views" }); // a view still in views/
         saveSoon();
       }, 120);

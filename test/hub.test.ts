@@ -538,6 +538,68 @@ test("the watcher tells the page what changed, with its items, and never what it
   }
 });
 
+test("the other pages hear of what one page made, moved or trashed, though the server read it first", {
+  timeout: 20_000,
+}, async () => {
+  const { serve } = await import("../server/main.ts");
+  const { Control } = await import("../server/control.ts");
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "a.md"), "# A\n");
+  const { server } = serve(dir, 0, new Control(path.join(dir, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const base = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
+  const ac = new AbortController();
+  const es = await fetch(`${base}/events`, { signal: ac.signal });
+  // what another page holds, patched by the events as the page does it
+  const has = new Set(["a.md"]);
+  let trees = 0;
+  (async () => {
+    let buf = "";
+    for await (const c of es.body!) {
+      buf += new TextDecoder().decode(c);
+      let i: number;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const l = buf.slice(0, i);
+        buf = buf.slice(i + 2);
+        const e = l.startsWith("data: ") ? JSON.parse(l.slice(6)) : null;
+        if (e?.type !== "files") continue;
+        for (const p of e.gone) has.delete(p);
+        for (const it of e.items) has.add(it.path);
+        if (e.tree) trees++;
+      }
+    }
+  })().catch(() => {});
+  const send = async (method: string, url: string, body: unknown) => {
+    const r = await fetch(base + url, {
+      method,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    assert.equal(r.status, 200, url);
+    return r.json() as Promise<any>;
+  };
+  const holds = async (paths: string[]) => {
+    const before = trees;
+    for (let i = 0; i < 200 && (trees === before || [...has].sort().join() !== paths.join()); i++)
+      await new Promise((r) => setTimeout(r, 25));
+    assert.deepEqual([...has].sort(), paths);
+    assert.ok(trees > before, "and the tree is asked for again");
+    await new Promise((r) => setTimeout(r, 200));
+  };
+  try {
+    // a diagram drawn in a note: its folder is made with it (malachite#578)
+    await send("PUT", "/api/note?path=diagrams/loop.diagram.svg", { text: "<svg/>" });
+    await holds(["a.md", "diagrams/loop.diagram.svg"]);
+    await send("POST", "/api/move", { from: "a.md", to: "notes/b.md" });
+    await holds(["diagrams/loop.diagram.svg", "notes/b.md"]);
+    await send("POST", "/api/trash", { path: "notes/b.md" });
+    await holds(["diagrams/loop.diagram.svg"]);
+  } finally {
+    ac.abort();
+    server.close();
+  }
+});
+
 test("the server answers a missing file with 404 and stays up", async () => {
   const { serve } = await import("../server/main.ts");
   const { Control } = await import("../server/control.ts");

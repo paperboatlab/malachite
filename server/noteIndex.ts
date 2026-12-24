@@ -48,6 +48,8 @@ export class Index {
   private named = new Map<string, Set<string>>();
   private md = mdResolver((p) => this.all.has(p));
   private came = false; // a file came or went since the last `apply`: the page's tree is out of date
+  private untold = new Set<string>(); // the paths read anew or dropped since the last `news`
+  private retree = false; // and whether one of those came or went
   private hub: Hub;
   constructor(hub: Hub) {
     this.hub = hub;
@@ -64,7 +66,8 @@ export class Index {
     const files = this.hub.files("", dependency);
     found?.(files.length);
     for (const f of files) this.update(f.path, path.join(this.hub.root, f.path)); // the walk stays in the hub
-    this.came = false;
+    this.came = this.retree = false;
+    this.untold.clear();
   }
 
   /** What the watcher saw change (hub-relative files and folders), and only that: a named file is read again,
@@ -112,6 +115,24 @@ export class Index {
     }
     const tree = this.came;
     this.came = false;
+    return { items: [...items.values()], gone: [...gone], tree };
+  }
+
+  /** `apply`, as the watcher tells the pages: with all that was read or dropped since it last did. An API reads what it
+   *  changed before the watcher's event, so `apply` alone finds it as it is (a file in a folder made for it, a move:
+   *  malachite#578). */
+  news(changed: string[]): { items: Item[]; gone: string[]; tree: boolean } {
+    const now = this.apply(changed),
+      items = new Map(now.items.map((i) => [i.path, i])),
+      gone = new Set(now.gone);
+    for (const p of this.untold) {
+      const it = this.all.get(p);
+      if (it) items.set(p, it);
+      else gone.add(p);
+    }
+    const tree = this.retree;
+    this.untold.clear();
+    this.retree = false;
     return { items: [...items.values()], gone: [...gone], tree };
   }
 
@@ -174,8 +195,10 @@ export class Index {
       const ds = diagramLinks(text).map((l) => path.posix.join(path.posix.dirname(rel), l));
       if (ds.length) it.diagrams = [...new Set(ds)];
     }
-    if (!this.all.has(rel)) {
-      this.came = true;
+    const was = this.all.get(rel);
+    if (!was || was.mtime !== it.mtime || was.size !== it.size) this.untold.add(rel);
+    if (!was) {
+      this.came = this.retree = true;
       for (const k of linkNames(rel)) {
         let s = this.named.get(k);
         if (!s) this.named.set(k, (s = new Set()));
@@ -191,7 +214,8 @@ export class Index {
     const it = this.all.get(rel);
     if (!it) return false;
     this.all.delete(rel);
-    this.came = true;
+    this.untold.add(rel);
+    this.came = this.retree = true;
     for (const k of linkNames(rel)) {
       const s = this.named.get(k);
       s?.delete(rel);
