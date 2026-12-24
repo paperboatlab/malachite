@@ -1,6 +1,6 @@
 // A CSV's plot as one SVG, for a page made without a browser (Malachite reader): its numeric columns against its
-// first, as the page's CsvPlot draws them with the kit's Plot2D. Pure, no DOM. Coloured by classes (`.rd-plot`,
-// the reader's stylesheet), drawn in currentColor without them.
+// first, as the page's CsvPlot draws them with the kit's Plot2D. Pure, no DOM. Drawn in currentColor, each line in
+// the colour it has there.
 // shortcut: lines only, no legend past the names; the kit's `resultsSvg` (the Results format, stage 8) replaces it
 // once it lands, and with it the .pbr embed's static form.
 
@@ -34,6 +34,8 @@ export function ticks(lo: number, hi: number, want = 5): number[] {
   return out;
 }
 const label = (v: number) => String(Number(v.toPrecision(6)));
+/** Line `i`'s colour: the kit's seriesColor, by its token, so it follows the page's theme. */
+const colour = (i: number) => `var(--series-${(i % 6) + 1}, currentColor)`;
 
 /** The plot of `text`'s numeric columns as an `<svg>`'s markup, or "" when it has none. */
 export function csvPlotSvg(text: string, o: { width?: number; height?: number; label?: string } = {}): string {
@@ -69,16 +71,14 @@ export function csvPlotSvg(text: string, o: { width?: number; height?: number; l
   );
   p.series.forEach((s, i) => {
     const d = s.y.map((y, j) => `${j ? "L" : "M"}${n(xAt(p.x[j]))} ${n(yAt(y))}`).join("");
-    out.push(
-      `<path class="rd-plot-line rd-plot-c${i % 8}" d="${d}" fill="none" stroke="currentColor" stroke-width="1.5"/>`,
-    );
+    out.push(`<path class="rd-plot-line" d="${d}" fill="none" stroke="${colour(i)}" stroke-width="1.5"/>`);
   });
   if (p.series.length > 1)
     out.push(
       `<g class="rd-plot-legend">${p.series
         .map(
           (s, i) =>
-            `<g class="rd-plot-c${i % 8}"><path d="M${L + i * 110} 12h14" stroke="currentColor" stroke-width="2"/><text x="${L + i * 110 + 18}" y="12" dominant-baseline="middle" font-size="11" fill="currentColor">${esc(s.label)}</text></g>`,
+            `<g><path d="M${L + i * 110} 12h14" stroke="${colour(i)}" stroke-width="2"/><text x="${L + i * 110 + 18}" y="12" dominant-baseline="middle" font-size="11" fill="currentColor">${esc(s.label)}</text></g>`,
         )
         .join("")}</g>`,
     );
