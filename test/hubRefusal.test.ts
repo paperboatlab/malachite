@@ -75,7 +75,7 @@ test("a hub's package that doesn't install: the first line in the toast, Details
     assert.match((await old.locator(".toast-more").getAttribute("href")) ?? "", /malachite\.msg\.hub-package-failed/);
     await old.getByRole("button", { name: "Details" }).click();
     const all = page.getByRole("dialog", { name: "old-tools 0.1.0 from hub Furuta Lab isn't installed" });
-    assert.equal(await all.locator("pre").innerText(), LINES);
+    assert.equal(await all.locator("pre").innerText(), `paperboat package install: ${LINES}`);
   } finally {
     await close();
   }

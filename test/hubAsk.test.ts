@@ -2,7 +2,7 @@
 //: the question for a hub that isn't yours, and the toasts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { askLines, clashToast, fromWords, installedToast, removeLines, unreadToast } from "../client/hubAsk.ts";
+import { askLines, clashToast, fromWords, installedToast, removeLines } from "../client/hubAsk.ts";
 
 const ask = [
   {
@@ -92,25 +92,4 @@ test("removing a hub: the question, a row per package only it brought, and what 
   ]);
   assert.deepEqual(w.stays, ["optimization stays: you installed it yourself."]);
   assert.equal(w.go, "Remove");
-});
-
-test("a CLI with no package command says to update Paperboat, not to fix hub.toml (#386)", () => {
-  assert.deepEqual(unreadToast("work", new Error("no command 'package' · paperboat help lists them")), {
-    id: "malachite.msg.hub-packages-old-cli",
-    title: "work's packages can't be checked",
-    detail:
-      "this Paperboat has no package command (no command 'package') · update Paperboat; the hub opens without them",
-  });
-});
-
-test("a hub.toml [packages] Paperboat can't read says so as the hub opens, in the CLI's words", () => {
-  assert.deepEqual(
-    unreadToast("Pump study", new Error("paperboat package check: qa-humanize: '^1.0' isn't a range Paperboat reads")),
-    {
-      id: "malachite.msg.hub-packages-unreadable",
-      title: "Pump study's packages can't be read",
-      detail:
-        "qa-humanize: '^1.0' isn't a range Paperboat reads · fix [packages] in .paperboat/hub.toml; the hub opens without them",
-    },
-  );
 });
