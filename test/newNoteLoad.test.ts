@@ -59,8 +59,11 @@ for (const slow of ["create", "note"] as const)
       await page.keyboard.press("Enter");
       await page.keyboard.type(" typed-at-once");
       const input = await ctx.newCDPSession(page);
-      for (const text of ["に", "にほ", "日本"])
+      for (const text of ["に", "にほ", "日本"]) {
+        // its key comes first and says only that an input method has it
+        await input.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Process", windowsVirtualKeyCode: 229 });
         await input.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
+      }
       await input.send("Input.insertText", { text: "日本語" });
       await page.keyboard.type(" after");
       const fast = path.join(hub, "fast.md");
