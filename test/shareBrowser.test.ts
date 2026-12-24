@@ -1668,6 +1668,7 @@ test("the desktop example offer retries open without reinstalling, while a gatew
     await page.locator(".pm-doc").getByText("beta line").waitFor();
     const choose = async () => {
       await page.keyboard.press("ControlOrMeta+k");
+      await page.keyboard.type("Tank Lab");
       const option = page.getByRole("option", { name: /Open example: Tank Lab/ });
       await option.waitFor();
       await option.click();
@@ -1911,24 +1912,31 @@ test("what isn't theirs to do is hidden or says why, at the cell too; copying wo
     assert.equal(await bar.getByRole("button", { name: /Runtimes/ }).count(), 0);
     // Ctrl K: nothing that is refused; a command that can't run says why
     await a.keyboard.press(`${MOD}+k`);
-    const list = a.locator("#pb-search-list");
+    const list = a.locator("#pb-search-list"),
+      field = a.getByRole("combobox");
     await list.waitFor();
-    const all = (await list.locator("[id^=pb-search-]").allTextContents()).join("\n");
+    // the rows for a name typed whole, once the list is the name's
+    const listed = async (name: string) => {
+      await field.fill(name);
+      await list.locator("mark").or(list.getByText(name)).first().waitFor();
+      return (await list.locator("[id^=pb-search-]").allTextContents()).join("\n");
+    };
     for (const no of [
-      /Open file…/,
-      /Open folder/,
-      /Open a hub/,
-      /Close hub/,
-      /Save as/,
-      /template/,
-      /Make a package/,
-      /Manage runtimes/,
-      /as a site/,
-      /Switch app/,
+      "Open file…",
+      "Open folder",
+      "Open a hub",
+      "Close hub",
+      "Save as",
+      "template",
+      "Make a package",
+      "Manage runtimes",
+      "as a site",
+      "Switch app",
     ])
-      assert.doesNotMatch(all, no);
-    for (const yes of [/New note/, /Export note as HTML/, /Show the trash/]) assert.match(all, yes);
-    await a.keyboard.type("Run all cells");
+      assert.ok(!(await listed(no)).includes(no), no);
+    for (const yes of ["New note", "Export note as HTML", "Show the trash"])
+      assert.ok((await listed(yes)).includes(yes), yes);
+    await field.fill("Run all cells");
     await list.getByText("Run all cells").waitFor();
     await list.locator('[title*="only on the computer that shares this hub"]').waitFor();
     await a.keyboard.press("Escape");

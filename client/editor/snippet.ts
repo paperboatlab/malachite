@@ -175,7 +175,7 @@ registerBlock({
   icon: "snippet",
   is: (n) => n.type === schema.nodes.code_block,
   shortcut: "```",
-  keys: "snippet fence pre",
+  alias: ["snippet", "listing", "fence", "preformatted", "program"],
   insert: (view) => insertSnippet(view, ""),
 });
 

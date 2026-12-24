@@ -1400,7 +1400,7 @@ export function BlockEditor({
     label: `${l[0].toUpperCase()}${l.slice(1)} snippet`,
     group: "Math & code",
     shortcut: "```" + l,
-    keys: "code cell run",
+    alias: ["code cell", "run code", "script", "program"],
     icon: (`lang-${l}` in ICONS ? `lang-${l}` : "file-code") as IconName,
     insert: (v: EditorView) => insertSnippet(v, l),
   }));
@@ -1412,7 +1412,7 @@ export function BlockEditor({
           label: "Diagram",
           group: "Insert",
           icon: "edit",
-          keys: "draw flowchart svg",
+          alias: ["draw", "flowchart", "sketch", "boxes and arrows", "svg"],
           insert: (v) => insertEmbed(v, { wiki: false, target: embeds.newDiagram!(), alt: "Diagram", draft: true }),
         },
       ]
@@ -1424,7 +1424,7 @@ export function BlockEditor({
           label: "Note or file",
           group: "Insert",
           icon: "file",
-          keys: "embed transclude psf pst flow section link",
+          alias: ["embed", "show a file", "section", "flow", "station", "include"],
           insert: (v) => insertEmbed(v, { wiki: true, target: "", draft: true }),
         },
       ]
@@ -1432,16 +1432,16 @@ export function BlockEditor({
   const media: BlockKind[] = embeds?.targets
     ? (
         [
-          ["image", "Image", "file-media", "picture photo png jpg"],
-          ["video", "Video", "file-media", "movie clip mp4 webm"],
-          ["audio", "Audio", "volume", "sound wav mp3 ogg"],
+          ["image", "Image", "file-media", ["picture", "photo", "png", "jpg", "figure"]],
+          ["video", "Video", "file-media", ["movie", "clip", "mp4", "webm", "film"]],
+          ["audio", "Audio", "volume", ["sound", "music", "wav", "mp3", "recording"]],
         ] as const
-      ).map(([accept, label, icon, keys]) => ({
+      ).map(([accept, label, icon, alias]) => ({
         id: accept,
         label,
         group: "Insert",
         icon,
-        keys,
+        alias,
         insert: (v: EditorView) => insertEmbed(v, { wiki: false, target: "", draft: true, accept }),
       }))
     : [];
@@ -1452,7 +1452,7 @@ export function BlockEditor({
       group: "Inline",
       glyph: "$",
       shortcut: "$",
-      keys: "latex formula",
+      alias: ["latex", "formula", "symbol", "inline equation"],
       insert: (b) => {
         const pos = b.state.selection.from;
         setTimeout(() => {
@@ -1469,7 +1469,7 @@ export function BlockEditor({
             group: "Inline",
             glyph: "[[",
             shortcut: "[[",
-            keys: "wikilink note",
+            alias: ["wikilink", "link a note", "reference", "connect"],
             insert: (b: EditorView) => {
               const pos = b.state.selection.from;
               setTimeout(() => {
@@ -1484,7 +1484,7 @@ export function BlockEditor({
             group: "Inline",
             icon: "file" as IconName,
             shortcut: "![[",
-            keys: "transclude",
+            alias: ["embed a note", "transclude", "include", "show a file"],
             insert: (b: EditorView) => {
               const pos = b.state.selection.from;
               setTimeout(() => {
@@ -1501,6 +1501,7 @@ export function BlockEditor({
   const items: SearchItem[] = kinds.map((k: BlockKind) => ({
     id: k.id,
     label: k.label,
+    alias: k.alias,
     group: k.group,
     icon: k.icon,
     shortcut: k.shortcut,

@@ -282,7 +282,7 @@ registerBlock({
   icon: "table",
   is: (n) => n.type === S.table,
   shortcut: "|",
-  keys: "grid gfm",
+  alias: ["grid", "rows and columns", "spreadsheet", "matrix"],
   insert(view) {
     const cells = (header: boolean) =>
       [1, 2, 3].map((c) => (header ? S.table_header.create(null, schema.text(`Column ${c}`)) : S.table_cell.create()));

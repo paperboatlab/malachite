@@ -26,6 +26,8 @@ test("Ctrl K: Restart the Julia and the Python session once each, and no two row
     await page.keyboard.press("ControlOrMeta+k");
     const list = page.locator("#pb-search-list");
     await list.waitFor();
+    await page.keyboard.type("e"); // before anything is typed it lists the first steps alone
+    await list.locator("mark").first().waitFor();
     const ids = await list.locator("[id^=pb-search-]").evaluateAll((els) => els.map((e) => e.id));
     assert.ok(ids.length > 10, `Ctrl K lists the commands (${ids.length})`);
     assert.deepEqual(
@@ -33,7 +35,7 @@ test("Ctrl K: Restart the Julia and the Python session once each, and no two row
       [],
       "no two rows with one id",
     );
-    await page.keyboard.type("Restart the");
+    await page.getByRole("combobox").fill("Restart the");
     await list.getByText("Restart the Python session").first().waitFor();
     const rows = (await list.locator("[id^=pb-search-]").allTextContents()).filter((t) =>
       /Restart the (Julia|Python) session/.test(t),

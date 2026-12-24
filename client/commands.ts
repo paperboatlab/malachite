@@ -4,6 +4,7 @@ import {
   THEMES,
   exampleCommands,
   focusCommand,
+  searchCommand,
   type Command,
   type CommandMenu,
   type Example,
@@ -12,6 +13,7 @@ import {
 } from "@paperboatlab/ui";
 import { editorKeyCommands, keepCommand, type EditorSettings } from "@paperboatlab/ui/editor";
 import { fileMenu, hubCommands, type Workspace } from "@paperboatlab/ui/workspace";
+import { withWords } from "./searchWords.ts";
 
 export type Page = "notes" | "views" | "graph" | "log";
 /** The note's mode: Blocks, or Source (its Markdown in the kit's editor). */
@@ -37,7 +39,6 @@ const HUB = "a hub is open",
 /** What the page has open, and what each command does. */
 export type CommandsOf = {
   ws: Workspace | null;
-  hubName?: string;
   current: string | null;
   preview: string | null;
   recent: MenuEntry[];
@@ -125,9 +126,9 @@ export type CommandsOf = {
 
 /** Every command of the window, as the menu bar, Ctrl K and the docs list them. */
 export function malachiteCommands(c: CommandsOf): Command[] {
-  const noHub: Partial<Command> = c.ws ? {} : { enabled: false, why: "no hub open" };
-  const needNote = (more = true): Partial<Command> =>
-    c.note && more ? {} : { enabled: false, why: c.note ? "not here" : "open a note first" };
+  const noHub: Partial<Command> = c.ws ? {} : { enabled: false, why: "no hub open", first: "file.connect" };
+  const needNote = (why?: string): Partial<Command> =>
+    c.note && !why ? {} : { enabled: false, why: c.note ? why : "open a note first" };
   const noChange: Partial<Command> = c.locked ? { enabled: false, why: c.locked } : {}; // an example: what would change it, greyed with why
   const onFile: Partial<Command> = c.current
     ? c.own
@@ -135,8 +136,8 @@ export function malachiteCommands(c: CommandsOf): Command[] {
       : noChange
     : { enabled: false, why: "no file open" };
   const anyFile: Partial<Command> = c.current ? {} : { enabled: false, why: "no file open" };
-  const sealed = !!c.note?.sealed;
-  return [
+  const sealed = c.note?.sealed ? "it is sealed" : undefined;
+  return withWords([
     ...fileMenu({
       noun: "note",
       workspace: c.ws,
@@ -214,16 +215,6 @@ export function malachiteCommands(c: CommandsOf): Command[] {
       when: NOTE,
       ...needNote(),
       run: c.on.find,
-    },
-    {
-      id: "edit.search",
-      label: c.ws ? `Search ${c.hubName ?? "the hub"}…` : "Run a command…",
-      menu: "edit",
-      group: "find",
-      shortcut: "Ctrl K",
-      chord: { key: "k", ctrl: true },
-      quiet: true,
-      run: c.on.search,
     },
     ...(["notes", "views", "graph", "log"] as Page[]).map(
       (p, i): Command => ({
@@ -356,7 +347,7 @@ export function malachiteCommands(c: CommandsOf): Command[] {
               menu: "note",
               group: "cells",
               when: NOTE,
-              ...needNote(!m.disabled),
+              ...needNote(m.disabled ? (m.why ?? "not here") : undefined),
               run: m.run,
             },
           ]
@@ -373,7 +364,7 @@ export function malachiteCommands(c: CommandsOf): Command[] {
             menu: "note",
             group: "note",
             when: "the note links files not written yet",
-            ...needNote(!!c.missing),
+            ...needNote(c.missing ? undefined : "every note it links is there"),
             meta: c.missing ? String(c.missing) : undefined,
             run: c.on.createMissing,
           } as Command,
@@ -387,7 +378,7 @@ export function malachiteCommands(c: CommandsOf): Command[] {
       shortcut: "Ctrl Shift Enter",
       where: "editor",
       when: "a note with cells is open",
-      ...needNote(!!c.note?.cells && !sealed),
+      ...needNote(sealed ?? (c.note?.cells ? undefined : "the note has no cells")),
       run: c.on.runAll,
     },
     {
@@ -397,7 +388,7 @@ export function malachiteCommands(c: CommandsOf): Command[] {
       menu: "note",
       group: "note",
       when: "a note that isn't sealed is open",
-      ...needNote(!sealed),
+      ...needNote(sealed),
       ...noChange,
       run: c.on.seal,
     },
@@ -464,6 +455,7 @@ export function malachiteCommands(c: CommandsOf): Command[] {
       ...noChange,
       run: c.on.emptyTrash,
     },
+    searchCommand(c.on.search), // Search…, the first entry of Help
     // F1 is the kit's helpAtFocus (App.tsx): the page of the panel or dialog with the focus; its entry says so
     {
       id: "help.docs",
@@ -531,11 +523,10 @@ export function malachiteCommands(c: CommandsOf): Command[] {
     ...exampleCommands(c.examples, c.on.openExample, c.on.offerExample), // Ctrl K only: "examples" is no menu of the bar
     ...hubCommands({ onFiles: c.on.files, onSwitch: c.on.switchApp }).map((x) => ({
       ...x,
-      enabled: !!c.ws,
-      why: "no hub open",
+      ...(c.ws ? {} : noHub),
       when: HUB,
     })),
-  ];
+  ]);
 }
 
 /** The keys the note answers that no menu holds: the Shortcuts page lists them with the menus'. */

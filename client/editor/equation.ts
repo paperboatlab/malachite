@@ -154,7 +154,7 @@ registerBlock({
   icon: "equation",
   is: (n) => n.type === schema.nodes.math_block,
   shortcut: "$$",
-  keys: "latex math formula tex",
+  alias: ["latex", "math", "formula", "tex", "sum"],
   insert(view) {
     const { $from } = view.state.selection,
       para = $from.parent,

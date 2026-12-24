@@ -91,14 +91,6 @@
       "where": "window"
     },
     {
-      "keys": "Ctrl K",
-      "mac": "⌘ K",
-      "command": "edit.search",
-      "label": "Run a command…",
-      "menu": "Edit",
-      "where": "window"
-    },
-    {
       "keys": "Alt 1",
       "mac": "Option 1",
       "command": "view.notes",
@@ -186,6 +178,15 @@
       "label": "Run all cells",
       "menu": "Note",
       "where": "editor"
+    },
+    {
+      "keys": "Ctrl K",
+      "mac": "⌘ K",
+      "command": "view.search",
+      "label": "Search…",
+      "menu": "Help",
+      "where": "window",
+      "from": "kit"
     },
     {
       "keys": "F1",
