@@ -206,7 +206,14 @@ export function useDraft(o: {
             break;
           } catch (e) {
             const to = wentTo(e);
-            if (to !== undefined) return on.current.onMoved(asked, to); // saved there instead (`moved`)
+            if (to !== undefined) {
+              on.current.onMoved(asked, to); // it goes on under its new name (`moved`), and is saved there now
+              p = saving.current ?? p;
+              const mine = textOf(p);
+              if (mine === undefined || tries === 5) return;
+              text = mine;
+              continue;
+            }
             if (e instanceof NoAnswer) unsure.current.set(p, [text, ...(unsure.current.get(p) ?? [])]);
             const theirs = movedOn(e);
             if (theirs === undefined || base === undefined || tries === 5) throw e;
@@ -283,11 +290,20 @@ export function useDraft(o: {
     const all = [...(draft.current ? [draft.current.path] : []), ...kept.current.keys()];
     return under === undefined ? all : all.filter((p) => p === under || p.startsWith(`${under}/`));
   }, []);
+  /** The files each `saveAll` still at work was asked for, by the names they have now (`moved`). */
+  const askedFor = useRef(new Set<string[]>());
   /** Saves what is typed in `paths` (every file by default); false while one of them still isn't saved. */
   const saveAll = useCallback(
     async (paths = unsavedFiles()) => {
-      for (const p of paths) await (draft.current?.path === p ? flush.current() : send(p));
-      return !unsavedFiles().some((p) => paths.includes(p));
+      const names = [...paths];
+      askedFor.current.add(names);
+      try {
+        for (let i = 0; i < names.length; i++)
+          await (draft.current?.path === names[i] ? flush.current() : send(names[i]));
+        return !unsavedFiles().some((p) => names.includes(p));
+      } finally {
+        askedFor.current.delete(names);
+      }
     },
     [send, unsavedFiles],
   );
@@ -335,6 +351,7 @@ export function useDraft(o: {
           }
       if (draft.current) draft.current = { ...draft.current, path: at(draft.current.path) };
       if (saving.current) saving.current = at(saving.current);
+      for (const names of askedFor.current) names.forEach((p, i) => (names[i] = at(p)));
       setClash((c) => c && at(c));
       setUnsent((was) => ([...was].some((p) => at(p) !== p) ? new Set([...was].map(at)) : was));
       mark();

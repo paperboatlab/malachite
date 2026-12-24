@@ -461,7 +461,8 @@ export class Live {
       throw new HubError(say("malachite.msg.bad-request", { why: "not a note" }), 400);
     const rel = hub.rel(hub.resolve(p)),
       to = hub.movedTo(rel);
-    if (to) throw new Moved(rel, to); // the window asks by the old name: it hears the new one
+    // the window asks by the old name: it hears the new one, unless that is no note, which nobody types in live
+    if (to?.toLowerCase().endsWith(".md")) throw new Moved(rel, to);
     hub.writable(rel);
     return rel;
   }
@@ -800,11 +801,16 @@ export class Live {
   moved(from: string, to: string) {
     const hub = this.o.hub();
     if (!hub) return;
-    const at = (p: string) => (p === from || p.startsWith(`${from}/`) ? to + p.slice(from.length) : p);
+    // one that is no note under its new name, or that others may not read there, keeps the old one: it ends as a file
+    // that went does, and nobody is told the new name
+    const at = (p: string) => {
+      if (p !== from && !p.startsWith(`${from}/`)) return p;
+      const rel = to + p.slice(from.length);
+      return rel.toLowerCase().endsWith(".md") && canRead(hub, rel) ? rel : p;
+    };
     for (const [was, s] of [...this.sessions]) {
       const rel = at(was);
-      // one that is no note under its new name, or that others may not read there, ends as a file that went does
-      if (rel === was || !rel.toLowerCase().endsWith(".md") || !canRead(hub, rel)) continue;
+      if (rel === was) continue;
       for (const id of s.windows) this.peers.clear(id, was);
       this.sessions.delete(was);
       this.sessions.set(rel, s);

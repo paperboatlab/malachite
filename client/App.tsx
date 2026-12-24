@@ -400,7 +400,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     draftMoved(from, to);
     liveMoved(from, to);
     steady.moved(from, to);
-    setNote(named);
+    setNote((n) => (extOf(at(n?.path ?? "")) === "md" ? named(n) : null)); // no note under its new name: read as a file
     setPlain(named);
     if (frontRef.current) setFront(named(frontRef.current));
     for (const p of [...typedIn.current])

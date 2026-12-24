@@ -157,7 +157,7 @@ export function useFileActions(o: FileActionsOf) {
       follow(from, to);
       treeView.current?.moved(from, to);
       docStates.rename(from, to);
-      setTabs((t) => t.map((x) => moveIn(x, from, to)));
+      setTabs((t) => [...new Set(t.map((x) => moveIn(x, from, to)))]); // a tab of a file that was there before is the same
       setPinned((s) => new Set([...s].map((x) => moveIn(x, from, to))));
       if (currentRef.current && under(currentRef.current, from)) setCurrent(moveIn(currentRef.current, from, to));
     });

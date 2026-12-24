@@ -1486,6 +1486,9 @@ test("a note renamed or moved while two people are in it: their session goes on 
     const gone = await bo.join("lab/c.md");
     assert.notEqual(gone.status, 200);
     assert.ok(!JSON.stringify([gone.json, ada.of("moved"), ada.of("live-gone")]).includes(".c.md"));
+    await bo.join("b.md");
+    await until(() => ada.who().some((p) => p.name === "Bo" && p.note === "b.md"));
+    assert.ok(!JSON.stringify(ada.of("who")).includes(".c.md"), "nor who is in it");
   } finally {
     await t.close();
   }

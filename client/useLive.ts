@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Presence } from "../shared/types.ts";
 import type { NoteData } from "./api.ts";
+import { extOf } from "./files.tsx";
 import { ask, listen, look, onBack, onWay, refusedAs, wayNow, windowId } from "./connection.ts";
 import { goneBy, guest, sharedHub } from "./guest.ts";
 import { liveSocket } from "./liveSocket.ts";
@@ -63,9 +64,16 @@ export function useLive(o: {
     (from: string, to: string) => {
       for (const [p, s] of [...sessions]) {
         if (p !== from && !p.startsWith(`${from}/`)) continue;
+        const name = to + p.slice(from.length);
+        // one that is no note any more keeps the old name, which the server ends. What is typed from here on is saved as
+        // in any file; what the server has is in it already
+        if (extOf(name) !== "md") {
+          if (!s.pending) current.current.saved(name);
+          continue;
+        }
         sessions.delete(p);
-        sessions.set(to + p.slice(from.length), s);
-        s.moved(to + p.slice(from.length));
+        sessions.set(name, s);
+        s.moved(name);
       }
     },
     [sessions],

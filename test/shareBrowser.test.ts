@@ -2482,6 +2482,31 @@ test("a key pressed just as a note gets its new name is typed in that note, and 
   }
 });
 
+test("a note that becomes a text file while another has it open: what they type then is in that file", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const ada = await t.person("Ada"),
+      file = path.join(t.hub, "a.txt");
+    await at(ada, "alpha line");
+    await type(ada, " one two");
+    await waitForFile(t.file, (s) => s.includes("alpha line one two"), 10_000);
+    await t.move("a.md", "a.txt");
+    await ada.locator(".fedit .cm-line", { hasText: "beta line" }).click();
+    await ada.keyboard.press(END);
+    await type(ada, " by Ada");
+    await waitForFile(file, (s) => s.includes("alpha line one two\n") && s.includes("beta line by Ada\n"), 10_000);
+    await ada.waitForTimeout(1500);
+    assert.match(await ada.locator(".fedit .cm-content").innerText(), /beta line by Ada/);
+    assert.ok(!fs.existsSync(t.file), "the old name isn't made again");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 for (const [way, sharing] of [
   ["over a WebSocket", () => setup()],
   ["over plain HTTP", httpShare],

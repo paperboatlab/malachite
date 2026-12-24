@@ -608,6 +608,36 @@ test("a note renamed, moved or its folder renamed in another window goes on unde
   }
 });
 
+test("a note trashed and another renamed to its name: a window with both open has one tab of it", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    fs.writeFileSync(path.join(t.hub, "new.md"), "# New\n\nnew line\n");
+    const a = await t.open(),
+      b = await t.open(),
+      tabs = a.getByRole("tablist", { name: "Open notes" }).getByRole("tab");
+    await file(a, "a.md").dblclick(); // a kept tab
+    await file(a, "new.md").dblclick();
+    await shows(a, "new line");
+    assert.equal(await tabs.count(), 2);
+    await b.evaluate(async () => {
+      const headers = { "content-type": "application/json" };
+      await fetch("/api/trash", { method: "POST", headers, body: '{"path":"a.md"}' });
+    });
+    assert.equal(await move(b, "new.md", "a.md"), 200);
+    await a.getByRole("tab", { name: "new" }).waitFor({ state: "detached" });
+    assert.equal(await tabs.count(), 1);
+    await at(a, "new line");
+    await type(a, " typed");
+    await waitForFile(t.file, "# New\n\nnew line typed\n", 10_000);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 // this window hears nothing of the other server's move: its save does
 test("a note renamed by a second server on the hub: the save goes to the new name", {
   skip,
@@ -629,6 +659,18 @@ test("a note renamed by a second server on the hub: the save goes to the new nam
     await waitForFile(moved, (s) => s.includes("alpha line from A and on\n"), 10_000);
     assert.ok(!fs.existsSync(t.file), "the old name isn't made again");
     await a.getByRole("tab", { name: "b" }).waitFor();
+    // renamed again, and the hub closed with words not saved yet: Save has them in the file before the hub goes
+    assert.equal(await move(b, "b.md", "c.md"), 200);
+    await a.keyboard.type(", the last");
+    await a.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();
+    await a.getByRole("menuitem", { name: /^Close hub/ }).click();
+    await a
+      .getByRole("dialog", { name: /^Save changes to/ })
+      .getByRole("button", { name: /^Save/ })
+      .click();
+    await a.getByRole("button", { name: /^Open folder/ }).waitFor();
+    assert.match(read(path.join(t.hub, "c.md")), /alpha line from A and on, the last\n/);
+    assert.ok(!fs.existsSync(moved));
     assert.deepEqual(t.errors, []);
   } finally {
     other?.kill();
