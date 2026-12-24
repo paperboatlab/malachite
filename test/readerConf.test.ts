@@ -11,7 +11,17 @@ import { Control } from "../server/control.ts";
 import { History } from "../server/history.ts";
 import { detach, Hub } from "../server/hub.ts";
 import { serve } from "../server/main.ts";
-import { pictureSize, readerConf, readerFile, readerValues, setReader, withReaderKey } from "../server/readerConf.ts";
+import {
+  ACCENTS,
+  pictureSize,
+  readerConf,
+  readerFile,
+  readerLinks,
+  readerValues,
+  setReader,
+  withReaderKey,
+} from "../server/readerConf.ts";
+import { kitIcons } from "../server/icons.ts";
 
 const tmp = (p: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));
 process.env.PAPERBOAT_HOME = tmp("reader-pb-");
@@ -47,12 +57,15 @@ test("no reader.toml: the defaults, and nothing wrong", () => {
     own: false,
     platform: false,
     icon: null,
+    accent: "green",
+    links: [],
+    wrongLinks: [],
     start: "index.md",
     other_pages: "listed",
     margin: "normal",
     on_this_page: "shown",
     hidden: [],
-    written: { title: "", icon: "", start: "", other_pages: "", margin: "", on_this_page: "", hidden: "" },
+    written: { title: "", icon: "", accent: "", start: "", other_pages: "", margin: "", on_this_page: "", hidden: "" },
     wrong: {},
   });
 });
@@ -202,6 +215,7 @@ test("setReader: checked, written, logged; the file goes when all are defaults",
   assert.deepEqual(readerValues(read(hub)), {
     title: "My guide",
     icon: "img/m.png",
+    accent: "",
     start: "",
     other_pages: "",
     margin: "",
@@ -248,6 +262,79 @@ test("on_this_page: shown or hidden; anything else reads as shown and says why; 
   assert.equal(readerConf(hub, notesOf(hub)).on_this_page, "hidden");
   setReader(hub, "on_this_page", "shown");
   assert.ok(!fs.existsSync(readerFile(hub.root)), "shown is the default: it leaves the file");
+});
+
+test("accent: one of the kit's five; anything else reads as green and says why; written in its place, gone when green", () => {
+  const kit = fs.readFileSync("node_modules/@paperboatlab/ui/src/reader/readerModel.ts", "utf8");
+  const list = /READER_ACCENTS = \[([^\]]*)\]/.exec(kit)?.[1] ?? "";
+  assert.deepEqual(
+    [...list.matchAll(/value: "(\w+)"/g)].map((m) => m[1]),
+    [...ACCENTS],
+    "the kit's READER_ACCENTS",
+  );
+  const hub = hubWith({ "index.md": "# Guide\n", ".paperboat/reader.toml": 'accent = "teal"\n' });
+  const bad = readerConf(hub, notesOf(hub));
+  assert.equal(bad.accent, "green");
+  assert.equal(bad.written.accent, "teal");
+  assert.equal(bad.wrong.accent?.id, "malachite.msg.reader-accent");
+  setReader(hub, "accent", " purple ");
+  assert.equal(readerConf(hub, notesOf(hub)).accent, "purple");
+  assert.deepEqual(readerConf(hub, notesOf(hub)).wrong, {});
+  assert.throws(() => setReader(hub, "accent", "#aabbcc"), /not "#aabbcc"/);
+  assert.match(read(hub), /^accent = "purple"$/m, "a refused one changes nothing");
+  setReader(hub, "accent", "green");
+  assert.ok(!fs.existsSync(readerFile(hub.root)), "green is the default: it leaves the file");
+});
+
+const LINK = (title: string, icon = "github", url = "https://example.org") =>
+  `[[links]]\ntitle = "${title}"\nicon = "${icon}"\nurl = "${url}"\n`;
+
+test("[[links]]: those that can be drawn, three at most; each of the others says why", {
+  skip: !kitIcons().github && "no dist/icons.json (npm run build)",
+}, () => {
+  const { links, wrongLinks } = readerLinks(
+    `title = "Lab"\n\n[[links]] # one\ntitle = 'Our lab' # its name\nicon="github"\nurl = "https://example.org/a#b"\n\n` +
+      `[other]\ntitle = "Not a link"\n\n${LINK("Mail", "comment", "mailto:lab@example.org")}`,
+  );
+  assert.deepEqual(links, [
+    { title: "Our lab", icon: "github", url: "https://example.org/a#b" },
+    { title: "Mail", icon: "comment", url: "mailto:lab@example.org" },
+  ]);
+  assert.deepEqual(wrongLinks, []);
+  const ids = (text: string) => readerLinks(text).wrongLinks.map((w) => w.id.replace("malachite.msg.reader-", ""));
+  for (const [text, id] of [
+    [LINK(""), "link-title"],
+    ['[[links]]\nicon = "github"\nurl = "https://example.org"\n', "link-title"],
+    [LINK("A", "nothing"), "link-icon"],
+    [LINK("A", "toString"), "link-icon"],
+    [LINK("A", "github", "javascript:alert(1)"), "link-url"],
+    [LINK("A", "github", "file:///etc/hosts"), "link-url"],
+    [LINK("A", "github", "notes/a.md"), "link-url"],
+    [LINK("A", "github", "https://"), "link-url"],
+    ['[[links]]\ntitle = "A"\nicon = "github"\nurl = 3\n', "link-url"],
+  ]) {
+    assert.deepEqual(readerLinks(text).links, [], text);
+    assert.deepEqual(ids(text), [id], text);
+  }
+  const many = readerLinks(["A", "B", "C", "D", "E"].map((t) => LINK(t)).join("\n") + LINK("F", "nothing"));
+  assert.deepEqual(
+    many.links.map((l) => l.title),
+    ["A", "B", "C"],
+  );
+  assert.deepEqual(
+    many.wrongLinks.map((w) => w.title),
+    ["The link F asks for an icon there isn't: nothing", "The link D is one too many", "The link E is one too many"],
+  );
+});
+
+test("a setting changed keeps the links as written, and the last one gone keeps the file", () => {
+  const links = `# our links\n${LINK("Lab")}`;
+  const hub = hubWith({ "index.md": "# Guide\n", ".paperboat/reader.toml": `title = "Lab"\n\n${links}` });
+  setReader(hub, "accent", "blue");
+  assert.equal(read(hub), `title = "Lab"\naccent = "blue"\n\n${links}`);
+  setReader(hub, "title", "");
+  setReader(hub, "accent", "green");
+  assert.equal(read(hub).trim(), links.trim());
 });
 
 test("reader.toml belongs to the hub: versioned, kept by an example's copy, shown in All files", () => {

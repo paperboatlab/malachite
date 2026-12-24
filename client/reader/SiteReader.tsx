@@ -339,6 +339,8 @@ export function SiteReader({
           title={own}
           intro={opts.chapter ? undefined : contents.root.title}
           icon={opts.icon ?? (file.icon ? new URL(file.icon, root).href : undefined)}
+          accent={file.accent}
+          links={file.links}
           headings={page && page.id === shown ? page.headings : []}
           onSearch={() => setSearching(true)}
           windowKeys={false}

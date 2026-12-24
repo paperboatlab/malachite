@@ -17,6 +17,8 @@
 //   hub name's first word or the platform's, is a link to the page, checked as any link);
 // - what reader.toml's `hidden` leaves out: an entry that matches no file of the hub, and a link or toctree line of a
 //   shown page to a note it hides, only warn;
+// - a setting of reader.toml that reads as its default, and a link of its `[[links]]` that is left out, only warn, in the
+//   words the settings pane has (the start note is the contents' to say);
 // - pictures, as pbcheck.py checked screenshots: a `-light` picture without its `-dark` twin, or the reverse
 //   (shared/reader/pairs.ts), and a picture in the hub's `shots/` folder that no page shows.
 import fs from "node:fs";
@@ -30,6 +32,7 @@ import { readExport, type GuideExport, type SiteGuides } from "./guides.ts";
 import type { Hub } from "./hub.ts";
 import { parse } from "./note.ts";
 import { TYPES } from "./responses.ts";
+import type { Said } from "../shared/messages.ts";
 
 export type SiteProblem = {
   level: "error" | "warning";
@@ -168,6 +171,8 @@ export function checkSite(o: {
   /** reader.toml's `hidden`, and the links of the shown pages to the notes it leaves out (malachite#519). */
   hidden?: string[];
   hiddenLinks?: { from: string; target: string }[];
+  /** What of reader.toml is wrong (readerConf's `wrong` and `wrongLinks`). */
+  settings?: Said[];
 }): SiteProblem[] {
   const out: SiteProblem[] = [];
   const err = (p: Omit<SiteProblem, "level">) => out.push({ level: "error", ...p });
@@ -258,6 +263,9 @@ export function checkSite(o: {
       message: `${l.target}: a link to a note the reader hides: it has no page`,
     });
   }
+
+  for (const w of o.settings ?? [])
+    warn({ kind: "reader-setting", note: READER_FILE, message: w.detail ? `${w.title}: ${w.detail}` : w.title });
 
   // links to a heading: one the page has
   for (const l of o.toHeadings ?? []) {

@@ -1,5 +1,5 @@
-// How Malachite reader shows a hub: `.paperboat/reader.toml`, seven keys (title, icon, start, other_pages, margin, on_this_page, hidden),
-// set from Settings › Hub › Reader or `paperboat hub config`, never by hand. A hub without the file reads with the
+// How Malachite reader shows a hub: `.paperboat/reader.toml`, eight keys (title, icon, accent, start, other_pages, margin,
+// on_this_page, hidden), set from Settings › Hub › Reader or `paperboat hub config`, and the bar's `[[links]]`, by hand. A hub without the file reads with the
 // defaults; a key that is wrong reads as its default, and `wrong` says why (the pane shows it). Read and changed with
 // the TOML subset hubToml.ts uses: top-level `key = "value"` lines, each changed in its place, so the rest of the file
 // (comments, keys Malachite doesn't know, tables) stays as written; a key set back to its default goes.
@@ -8,13 +8,15 @@ import path from "node:path";
 import { checkWritable, removeWithin, writeWhole } from "@paperboatlab/ui/write-server";
 import { type Hub, HubError } from "./hub.ts";
 import { valueEnd } from "./hubToml.ts";
-import { say } from "../shared/messages.ts";
+import { kitIcons } from "./icons.ts";
+import { type Said, say } from "../shared/messages.ts";
 import { hiddenEntry } from "../shared/reader/hidden.ts";
 import type { ReaderConf, ReaderKey } from "../shared/types.ts";
 
 export const READER_KEYS: readonly ReaderKey[] = [
   "title",
   "icon",
+  "accent",
   "start",
   "other_pages",
   "margin",
@@ -25,6 +27,7 @@ export const READER_KEYS: readonly ReaderKey[] = [
 export const READER_DEFAULTS: Record<ReaderKey, string> = {
   title: "",
   icon: "",
+  accent: "green",
   start: "index.md",
   other_pages: "listed",
   margin: "normal",
@@ -32,6 +35,10 @@ export const READER_DEFAULTS: Record<ReaderKey, string> = {
   hidden: "[]", // a list of paths: its value is the list as JSON text, `["assets","diagrams/*.svg"]`
 };
 export const READER_TITLE = "Malachite reader";
+/** The kit's `READER_ACCENTS` by name, named here as the margins below are. */
+export const ACCENTS: readonly ReaderConf["accent"][] = ["vermilion", "blue", "purple", "green", "slate"];
+/** The bar has room for three links, in a narrow window too. */
+const MAX_LINKS = 3;
 const OTHER_PAGES = ["listed", "hidden"];
 const ON_THIS_PAGE = ["shown", "hidden"];
 const MARGINS: readonly ReaderConf["margin"][] = ["zen", "normal", "fill"];
@@ -174,6 +181,8 @@ export function withReaderKey(text: string, key: ReaderKey, value: string): stri
   } else if (l) lines.splice(l.line, l.last - l.line + 1, l.prefix + toml + l.rest);
   else {
     let after = end - 1;
+    // the comment over the first table stays with it
+    if (end < lines.length) while (after >= 0 && /^\s*#/.test(lines[after]) && lines[after] !== HEAD) after--;
     while (after >= 0 && !lines[after].trim()) after--;
     lines.splice(after + 1, 0, `${key} = ${toml}`);
   }
@@ -215,6 +224,43 @@ export function pictureSize(b: Buffer): { width: number; height: number } | null
   if (w && h) return { width: Number(w), height: Number(h) };
   const box = /\sviewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*["']/i.exec(svg[0]);
   return box ? { width: Number(box[1]), height: Number(box[2]) } : null;
+}
+
+/** The `[[links]]` of reader.toml, each its keys as written (null: not text). */
+function linkTables(text: string): Map<string, string | null>[] {
+  const out: Map<string, string | null>[] = [];
+  let table: Map<string, string | null> | null = null;
+  for (const l of text.split("\n")) {
+    if (/^\s*\[/.test(l)) {
+      table = /^\s*\[\[\s*links\s*\]\]\s*(#.*)?$/.test(l) ? new Map() : null;
+      if (table) out.push(table);
+      continue;
+    }
+    const m = table && KEY.exec(l);
+    if (!table || !m) continue;
+    const key = m[2] ?? m[3],
+      at = valueEnd(m[4]);
+    if (!table.has(key)) table.set(key, at > 0 ? stringOf(m[4].slice(0, at)) : null);
+  }
+  return out;
+}
+
+/** The bar's links: those with a title, an icon of the kit's and an address a browser opens elsewhere, the first three;
+ *  and why each of the others is left out. */
+export function readerLinks(text: string): Pick<ReaderConf, "links" | "wrongLinks"> {
+  const links: ReaderConf["links"] = [],
+    wrongLinks: Said[] = [];
+  for (const [i, t] of linkTables(text).entries()) {
+    const [title = "", icon = "", url = ""] = ["title", "icon", "url"].map((k) => t.get(k)?.trim());
+    if (!title) wrongLinks.push(say("malachite.msg.reader-link-title", { number: i + 1 }));
+    else if (!Object.hasOwn(kitIcons(), icon))
+      wrongLinks.push(say("malachite.msg.reader-link-icon", { title, icon: icon || "none" }));
+    else if (!/^(https?:\/\/|mailto:)/i.test(url) || !URL.canParse(url))
+      wrongLinks.push(say("malachite.msg.reader-link-url", { title, url: url || "none" }));
+    else links.push({ title, icon: icon as ReaderConf["links"][number]["icon"], url });
+  }
+  for (const l of links.splice(MAX_LINKS)) wrongLinks.push(say("malachite.msg.reader-links-many", { title: l.title }));
+  return { links, wrongLinks };
 }
 
 /** Whether reader.toml says `platform = true`: the hub is the platform guide (not a pane's key: written by hand, and
@@ -264,6 +310,12 @@ export function readerConf(hub: Hub, notes: string[]): ReaderConf {
     if (!wrong.icon) icon = written.icon;
   }
 
+  let accent = written.accent || READER_DEFAULTS.accent;
+  if (!(ACCENTS as readonly string[]).includes(accent)) {
+    wrong.accent = say("malachite.msg.reader-accent", { value: accent });
+    accent = READER_DEFAULTS.accent;
+  }
+
   const want = written.start || READER_DEFAULTS.start,
     sorted = notes.filter((n) => n.endsWith(".md")).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   let start = want;
@@ -297,6 +349,8 @@ export function readerConf(hub: Hub, notes: string[]): ReaderConf {
     title: title || READER_TITLE,
     own: !!title,
     icon,
+    accent: accent as ReaderConf["accent"],
+    ...readerLinks(text),
     start,
     other_pages: other as ReaderConf["other_pages"],
     margin: readerMargin(written.margin),
@@ -365,6 +419,9 @@ export function setReader(hub: Hub, key: string, value: string) {
   const k = key as ReaderKey;
   let v = value.trim();
   if (/[\n\r]/.test(v)) throw new HubError(say("malachite.msg.reader-one-line", { key }));
+  if (k === "accent" && !v) v = READER_DEFAULTS.accent;
+  if (k === "accent" && !(ACCENTS as readonly string[]).includes(v))
+    throw new HubError(say("malachite.msg.reader-accent", { value: v }));
   if (k === "other_pages" && !OTHER_PAGES.includes(v || "listed"))
     throw new HubError(say("malachite.msg.reader-other-pages", { value: v }));
   if (k === "other_pages" && !v) v = READER_DEFAULTS.other_pages;

@@ -15,7 +15,7 @@ import { withLock } from "./fileLock.ts";
 import { gitProgram, ownEnv, ownSettings, programEnv, userSettings } from "./git.ts";
 import { HubError, machine, type Hub } from "./hub.ts";
 import { paperboatHome } from "./knownHubs.ts";
-import { checkWho, type Who, whoActs } from "./who.ts";
+import { checkWho, mayWrite, type Who, whoActs } from "./who.ts";
 import { say } from "../shared/messages.ts";
 import type { VersionDiffFile } from "../shared/types.ts";
 
@@ -261,6 +261,17 @@ export class History {
   /** The files that differ from the last version, removed ones too; `fresh`: not in it. */
   changed(): { rel: string; fresh: boolean }[] {
     return this.status().map((l) => ({ rel: l.slice(3), fresh: l[0] === "A" || l[0] === "?" }));
+  }
+
+  /** A file changed since the last version that `rel` as version `id` has it would take the place of; undefined: none.
+   *  It only reads: no version can be made of that file when this is asked (`diffSummary` needs room for one). */
+  changedOver(id: string, rel = ""): string | undefined {
+    const under = this.check(id, rel || undefined);
+    const diff = ["--name-only", "-z", "--no-renames", "--diff-filter=a", "--ignore-submodules=all"];
+    const others = new Set(this.git("--no-optional-locks", "diff", ...diff, id, "--", under).split("\0"));
+    return this.status(under)
+      .map((l) => l.slice(3))
+      .find((p) => others.has(p) && !unread(p) && mayWrite(p) && fs.existsSync(path.join(this.hub.root, p)));
   }
 
   /** `git status` of the hub or of `under`, one entry a file. A folder that is a repository of its own shows as one

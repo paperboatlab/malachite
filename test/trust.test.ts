@@ -42,7 +42,10 @@ test("a hub made here is trusted; one added isn't until you trust it; untrust ta
 
   const t = hub("trust", "theirs");
   assert.equal(t.code, 0, t.err);
-  assert.equal(t.out.trim(), "trusted theirs: its own packages install when it opens, without asking");
+  assert.equal(
+    t.out.trim(),
+    "trusted theirs: its own packages install when it opens, without asking, and its web pages' scripts run",
+  );
   assert.deepEqual(trusted(), [
     ["lab", true],
     ["theirs", true],
@@ -59,7 +62,7 @@ test("a hub made here is trusted; one added isn't until you trust it; untrust ta
 
   assert.equal(
     hub("untrust", "theirs").out.trim(),
-    "theirs isn't trusted now: its own packages ask before they install",
+    "theirs isn't trusted now: its own packages ask before they install, and its web pages' scripts don't run",
   );
   assert.deepEqual(trusted(), [
     ["lab", true],

@@ -137,7 +137,8 @@ export function ignoreTest(patterns: string): (rel: string, dir?: boolean) => bo
                     : t.replace(/[.+^${}()|[\]\\]/g, "\\$&"),
         )
         .join("");
-      return { not, dir, re: new RegExp(anchored ? `^${re}$` : `^(?:.*/)?${re}$`) };
+      // by character (`u`): `?` is one, whatever it takes to write it
+      return { not, dir, re: new RegExp(anchored ? `^${re}$` : `^(?:.*/)?${re}$`, "u") };
     });
   const one = (rel: string, dir: boolean) => {
     let out = false;
@@ -870,6 +871,22 @@ export class Hub {
       } catch {
         if (head === path.dirname(head)) return abs;
       }
+    }
+  }
+
+  /** Whether a page may show the file `rel` because a note names it: in the hub, and in no dot folder nor a dot file,
+   *  as it is written and where a link leads. */
+  showable(rel: string): boolean {
+    try {
+      const abs = this.resolve(rel);
+      return [abs, this.real(abs)].every(
+        (p) =>
+          !this.rel(p)
+            .split("/")
+            .some((s) => s.startsWith(".")),
+      );
+    } catch {
+      return false;
     }
   }
 

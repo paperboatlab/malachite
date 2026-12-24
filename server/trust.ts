@@ -1,8 +1,10 @@
-// Hubs you trust: a hub's own packages (`hub.toml [packages]`, `{ path =
-// "packages/<name>" }`) install silently when it opens only in a hub you trust: one made on this computer (`hub new`),
-// or one you marked trusted (`hub trust`, Settings › Hub). Kept in your settings, `$PAPERBOAT_HOME/trusted-hubs.json`,
-// never in the hub, so a hub can't trust itself. Keyed on the hub's canonical folder together with its id: a hub.toml
-// can claim any id, and a copy of a trusted hub in another folder is not trusted.
+// Hubs you trust: a hub's own packages (`hub.toml [packages]`, `{ path = "packages/<name>" }`) install silently when it
+// opens only in a hub you trust: one made on this computer (`hub new`, New hub…), or one you marked trusted (`hub trust`,
+// Settings › Hub). The scripts of a hub's web pages and of its site export (`/page/`, `/site/`) run only there too:
+// elsewhere a page shows and runs nothing. Kept in your settings, `$PAPERBOAT_HOME/trusted-hubs.json`, never in the hub,
+// so a hub can't trust itself. Keyed on the hub's canonical folder together with its id: a hub.toml can claim any id, and
+// a copy of a trusted hub in another folder is not trusted. Whether a hub is one of them is the kit's `isTrustedHub`; what
+// is here writes the list.
 import fs from "node:fs";
 import path from "node:path";
 import { writeWhole } from "@paperboatlab/ui/write-server";
@@ -63,12 +65,6 @@ export function markAsked(id: string, root: string, list: { name: string; versio
     const kept = asked.filter((a) => !(a.id === id && a.path === at && list.some((x) => x.name === a.name)));
     write(hubs, [...kept, ...list.map((x) => ({ id, path: at, name: x.name, version: x.version }))]);
   });
-}
-
-/** The hub in `root` claiming `id` is one you trust: both match, the folder as it really is. */
-export function isTrusted(id: string, root: string): boolean {
-  const at = canonical(root);
-  return trustedHubs().some((h) => h.id === id && h.path === at);
 }
 
 /** Trust the hub in `root` claiming `id` (once). */

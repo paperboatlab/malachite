@@ -1,7 +1,7 @@
 // The app server's API (server/main.ts), typed for the page.
 import { appBase } from "./guest.ts";
 import type { MakeDry } from "@paperboatlab/ui/packages";
-import { sha256Hex } from "@paperboatlab/ui/pbr";
+import { sha256Hex } from "@paperboatlab/ui/pbr/node";
 import type { Ask, Brought, Installed } from "./hubAsk.ts";
 import type { HubNeedRow } from "./hubNotice.ts";
 import type { TemplateShelf } from "./templateWords.ts";
@@ -185,7 +185,8 @@ export const api = {
     ),
   /** The NeedsNotice's rows checked again, and its Install: the hub's own from its folder (`path`), else from an index. */
   hubPackagesCheck: () => call<{ notice: HubNeedRow[]; trusted: boolean }>("POST", "/api/hub/packages/check", {}),
-  /** Trust this hub: its own packages install and update without asking (kept in your settings). */
+  /** Trust this hub: its own packages install and update without asking, its web pages' scripts run (kept in your
+   *  settings). */
   hubTrust: (trusted: boolean) => call<{ trusted: boolean }>("POST", "/api/hub/trust", { trusted }),
   /** Make a package: `paths` as listed (taken or not), else the hub's files something takes. */
   makeFiles: (paths?: string[]) =>

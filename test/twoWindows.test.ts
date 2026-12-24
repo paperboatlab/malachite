@@ -95,6 +95,48 @@ test("undo after a merge takes back what was typed here, never the other window'
   }
 });
 
+test("a table put in above another one, undone and done again: the other window shows it too, and no empty one", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const old = "| a | b |\n| - | - |\n| 1 | 2 |\n",
+      note = NOTE.replace("beta line", `${old}\nbeta line`),
+      table = `| Column 1 | Column 2 | Column 3 |\n${"| -------- ".repeat(3)}|\n${`${"|          ".repeat(3)}|\n`.repeat(2)}`,
+      both = note.replace(old, `${table}\n${old}`);
+    fs.writeFileSync(t.file, note);
+    const a = await t.open(),
+      b = await t.open();
+    /** The file holds `text`, and each window has as many tables as it. */
+    const all = async (text: string, tables: number) => {
+      await waitForFile(t.file, text, 10_000);
+      const n = (p: Page) => p.locator(".pm-doc table").count();
+      for (let i = 0; i < 50 && ((await n(a)) !== tables || (await n(b)) !== tables); i++) await b.waitForTimeout(100);
+      assert.deepEqual([await n(a), await n(b)], [tables, tables]);
+    };
+    await at(a, "middle line");
+    await a.keyboard.press("Enter");
+    await a.keyboard.type("/");
+    await a.locator(".search.line .search-box").waitFor();
+    await a.keyboard.type("table");
+    await a.keyboard.press("Enter");
+    await all(both, 2);
+    await a.keyboard.press(`${MOD}+z`);
+    await waitForFile(t.file, (s) => !s.includes("Column"), 10_000);
+    await all(read(t.file), 1);
+    await a.keyboard.press(`${MOD}+Shift+z`);
+    await all(both, 2);
+    // nor in what the other window writes next
+    await at(b, "beta line");
+    await type(b, " too");
+    await all(both.replace("beta line", "beta line too"), 2);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 for (const pick of ["Keep mine", "Load from disk"] as const) {
   test(`the same line typed in two windows: both kept until picked; ${pick}`, {
     skip,

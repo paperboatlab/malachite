@@ -12,7 +12,7 @@ import {
 } from "@paperboatlab/ui/reader";
 import { guest, guestSettings } from "../guest.ts";
 import { eventStream, ServerGone } from "@paperboatlab/ui/workspace";
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { bookContents, type BookContents, type SearchPage } from "../../shared/reader/book.ts";
 import type { Contents } from "../../shared/reader/contents.ts";
 import type { ReaderConf } from "../../shared/types.ts";
@@ -98,6 +98,8 @@ function ReaderPage({ first }: { first: Look }) {
             hub: hub.name,
             title: conf.own ? conf.title : undefined,
             icon: conf.icon ? `/api/raw?path=${encodeURIComponent(conf.icon)}` : undefined,
+            accent: conf.accent,
+            links: conf.links,
             other: conf.other_pages,
           }),
           hub: hub.name,
@@ -127,6 +129,13 @@ function ReaderPage({ first }: { first: Look }) {
   useEffect(() => {
     document.title = page ? `${page.title} · ${name}` : name;
   }, [page, name]);
+
+  // the hub's accent on the whole page: Search and the menus are drawn beside the reader's frame
+  const accent = book?.accent;
+  useLayoutEffect(() => {
+    if (accent) document.documentElement.dataset.accent = accent;
+    else delete document.documentElement.dataset.accent;
+  }, [accent]);
 
   const [jump, setJump] = useState(0); // a move to a heading of the page already shown scrolls again
   const go = useCallback((id: string, hash = "") => {
@@ -202,6 +211,8 @@ function ReaderPage({ first }: { first: Look }) {
         title={book.title}
         intro={book.contents.root.title}
         icon={book.icon}
+        accent={accent}
+        links={book.links}
         headings={page?.id === shown ? page.headings : []}
         onSearch={() => setSearching(true)}
         help={HELP.reader}
