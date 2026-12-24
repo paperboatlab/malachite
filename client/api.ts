@@ -155,6 +155,11 @@ const q = (p: string) => encodeURIComponent(p);
 // the kit's own SHA-256: `crypto.subtle` is there on localhost and https only, and a save works on plain http too
 const textHash = (text: string) => sha256Hex(new TextEncoder().encode(withoutBom(text)));
 
+/** The new name of a file a request was refused for, because a rename or a move took it there (server's Moved). */
+export const wentTo = (e: unknown): string | undefined => {
+  const to = (e as { body?: { moved?: unknown } }).body?.moved;
+  return (e as { status?: number }).status === 409 && typeof to === "string" ? to : undefined;
+};
 /** A save refused because the file moved on (server's MovedOn): the text it holds now. */
 export const movedOn = (e: unknown): string | undefined => {
   const t = (e as { status?: number; body?: { text?: unknown } }).body?.text;

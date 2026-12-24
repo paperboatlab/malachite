@@ -422,7 +422,7 @@ export const fileRoutes: Routes<HubCtx> = {
   // after it. An undo or redo puts back the notes the move it takes back wrote, as they were (QA M2); a note changed
   // since has its links rewritten the other way round instead. A link that can't be written (a sealed note) leaves
   // the move as it is, and is named in the answer.
-  "POST /api/move": async ({ body, hub, index }) => {
+  "POST /api/move": async ({ body, hub, index, live, emit }) => {
     const from = String(body.from),
       to = String(body.to),
       undone = body.undone === true,
@@ -483,6 +483,9 @@ export const fileRoutes: Routes<HubCtx> = {
     index.apply(wrote.map((f) => f.path));
     keep(hub, `${from}\n${to}`, wrote);
     moveIcons(hub.root, from, to); // a folder's icon, and those under it, follow it
+    // what is open under the old name goes on under the new one: the live notes, and every window's tabs and typing
+    live?.moved(from, to);
+    emit({ type: "moved", from, to });
     return { ...r, links: rewritten([restored, ahead, behind]) };
   },
   /** What renaming `path` would rewrite now (its links, in how many notes, the sealed ones left), and the links

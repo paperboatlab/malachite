@@ -152,6 +152,7 @@ in Node and in the page (`test/reader.test.ts`).
 | `hubPageActs.ts` | `useHubPageActs`: what each key of Settings › Hub does (copy, connect, make a package, rename, move, remove, install a need) |
 | `hubFlow.ts` | `useHubFlow`: the one file workflow: entering a hub or none, opening a path, the unsaved note settled first, Switch, Close, New hub, an example's copy and its offer, the recent list, Open, Save as |
 | `useDraft.ts` | Autosave: what is typed and not yet saved, saved 700 ms after the last key, on Ctrl S and before what needs the file as typed |
+| `steadyKeys.ts` | A key for each file's editor that stays while the file is renamed or moved, so the editor, its caret and its focus stay too |
 | `WindowDialogs.tsx`, `OpenDialogs.tsx`, `HubDialogs.tsx` | The window's dialogs (Switch app, Ctrl K, an example's offer, Settings), the workflow's (Connect, Open and Save as over a hub, a typed path, Copy to, not a hub, Unsaved, a question, New note from a template) and a hub's (Make a package, Remove a hub, its packages' question); each reads its state from `useDialogs()` |
 | `SettingsDialog.tsx` | The Settings dialog's pages (General, Malachite, Editor, Hub, Shortcuts); what they change stays with `App` |
 | `api.ts` | The server's API, typed |

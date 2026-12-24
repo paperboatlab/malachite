@@ -17,7 +17,7 @@ import { Edits, FILES, LINES } from "./edits.ts";
 import { Live, type LiveTimes } from "./live.ts";
 import { kept, notKept as notWritten } from "./kept.ts";
 import { CLOSED_CHANGES, finishPacks, History, plainGit } from "./history.ts";
-import { Hub, HubError, isViewPath, launched } from "./hub.ts";
+import { Hub, HubError, isViewPath, launched, Moved } from "./hub.ts";
 import { addRecent, hubAbove, remember, settings, watchSettings } from "./knownHubs.ts";
 import { say } from "../shared/messages.ts";
 import { HUB_HEADER, hubTag } from "../shared/hubTag.ts";
@@ -327,7 +327,7 @@ export function serve(
   const answer = async (req: http.IncomingMessage, res: http.ServerResponse, guest?: Guest) => {
     // a refusal as whoever asked may read it; one that comes before the whole request was read ends the connection
     // with it, since the rest of the body would be read as the next request
-    const no = (status: number, r: { error: string; id?: string }) => {
+    const no = (status: number, r: { error: string; id?: string; moved?: string }) => {
       if (!req.complete) res.setHeader("connection", "close");
       send(res, status, guest ? guest.plain(r) : r);
     };
@@ -440,7 +440,8 @@ export function serve(
     } catch (e) {
       if (res.destroyed || res.socket?.destroyed) return; // the window went away before the answer: nothing to say, and no error
       // a refusal names its catalogue message (shared/messages.ts): the page's toast offers Learn more on its page
-      if (e instanceof HubError) return no(e.status, { error: e.message, id: e.id });
+      if (e instanceof HubError)
+        return no(e.status, { error: e.message, id: e.id, ...(e instanceof Moved && { moved: e.to }) });
       if (e instanceof ControlError) return no(503, { error: e.message, id: e.id });
       if (e instanceof NoSession) return no(409, { error: e.message, id: e.id });
       // a file not saved (read-only, a full disk): the kit's words name it, and it is as it was

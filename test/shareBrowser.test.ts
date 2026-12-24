@@ -57,7 +57,13 @@ async function setup(cells = false, live: LiveTimes = {}, httpOnly = false) {
     await page.locator(".pm-doc").getByText("beta line").waitFor();
     return page;
   };
-  return { ...app, hub, file, errors, refused, person, shared: url };
+  /** The hub's owner renames or moves a file. */
+  const move = async (from: string, to: string) => {
+    const headers = { "content-type": "application/json", origin: new URL(app.url).origin };
+    const r = await fetch(`${app.url}api/move`, { method: "POST", headers, body: JSON.stringify({ from, to }) });
+    assert.equal(r.status, 200);
+  };
+  return { ...app, hub, file, errors, refused, person, move, shared: url };
 }
 const httpShare = () => setup(false, undefined, true);
 
@@ -2453,3 +2459,116 @@ for (const ms of [100, 300])
       }
     });
   }
+
+test("a key pressed just as a note gets its new name is typed in that note, and the old name isn't made again", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const ada = await t.person("Ada");
+    // the key comes right after the page heard the name, before anything else runs
+    await ada.addInitScript(() => {
+      const Events = window.EventSource;
+      window.EventSource = class extends Events {
+        constructor(url: string | URL) {
+          super(url);
+          const key = (e: MessageEvent) =>
+            JSON.parse(e.data).type === "moved" && document.execCommand("insertText", false, "!");
+          setTimeout(() => this.addEventListener("message", key)); // after the page's own listener
+        }
+      };
+    });
+    await ada.reload();
+    await at(ada, "alpha line");
+    await type(ada, " typed");
+    await waitForFile(t.file, (s) => s.includes("alpha line typed\n"), 10_000);
+    await t.move("a.md", "b.md");
+    await waitForFile(path.join(t.hub, "b.md"), (s) => s.includes("alpha line typed!\n"), 10_000);
+    await ada.waitForTimeout(1500); // a save of the old name would have come
+    assert.ok(!fs.existsSync(t.file), "the old name isn't made again");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a note that becomes a text file while another has it open: what they type then is in that file", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const ada = await t.person("Ada"),
+      file = path.join(t.hub, "a.txt");
+    await at(ada, "alpha line");
+    await type(ada, " one two");
+    await waitForFile(t.file, (s) => s.includes("alpha line one two"), 10_000);
+    await t.move("a.md", "a.txt");
+    await ada.locator(".fedit .cm-line", { hasText: "beta line" }).click();
+    await ada.keyboard.press(END);
+    await type(ada, " by Ada");
+    await waitForFile(file, (s) => s.includes("alpha line one two\n") && s.includes("beta line by Ada\n"), 10_000);
+    await ada.waitForTimeout(1500);
+    assert.match(await ada.locator(".fedit .cm-content").innerText(), /beta line by Ada/);
+    assert.ok(!fs.existsSync(t.file), "the old name isn't made again");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+for (const [way, sharing] of [
+  ["over a WebSocket", () => setup()],
+  ["over plain HTTP", httpShare],
+] as const)
+  test(`a note renamed while another types in it, ${way}: the typing goes on under the new name, none of it lost`, {
+    skip: here,
+    timeout: 90_000,
+  }, async () => {
+    const t = await sharing();
+    try {
+      const ada = await t.person("Ada"),
+        bo = await t.person("Bo");
+      await at(ada, "alpha line");
+      // one word is written already, and the notice of that write still on its way
+      await type(ada, " one");
+      await waitForFile(t.file, (s) => s.includes("alpha line one"), 10_000);
+      const typing = ada.keyboard.type(" two three four five six", { delay: 80 });
+      await ada.waitForTimeout(100);
+      const status = await bo.evaluate(async () => {
+        const headers = { "content-type": "application/json" },
+          body = JSON.stringify({ from: "a.md", to: "b.md" });
+        return (await fetch("/api/move", { method: "POST", headers, body })).status;
+      });
+      assert.equal(status, 200);
+      await typing;
+      // no click: the editor is the one that was typed in, in both windows
+      await type(ada, " and on");
+      await at(bo, "beta line");
+      await type(bo, " by Bo");
+      const moved = path.join(t.hub, "b.md");
+      await waitForFile(
+        moved,
+        (s) => s.includes("alpha line one two three four five six and on\n") && s.includes("beta line by Bo\n"),
+        15_000,
+      );
+      await shows(bo, "alpha line one two three four five six and on");
+      await shows(ada, "beta line by Bo");
+      for (const page of [ada, bo]) {
+        await page.getByRole("tab", { name: "b" }).waitFor();
+        await page.getByRole("treeitem", { name: /^b\.md/ }).waitFor();
+        assert.equal(await page.getByRole("treeitem", { name: /^a\.md/ }).count(), 0, "Files has the new name only");
+        assert.equal(await page.locator(".toast").count(), 0, "nothing is said to have failed");
+      }
+      assert.ok(!fs.existsSync(t.file), "the old name isn't made again");
+      assert.deepEqual(t.errors, []);
+      // but for a read of it that was on its way
+      assert.deepEqual(
+        t.refused.filter((r) => r !== "404 /api/note"),
+        [],
+      );
+    } finally {
+      await t.close();
+    }
+  });

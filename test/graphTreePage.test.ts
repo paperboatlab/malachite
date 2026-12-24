@@ -113,6 +113,19 @@ test("the Graph page shows the hub as a tree, from its start note or the one set
     await from("Pendulums");
     assert.equal(await earlier.count(), 0);
 
+    // the root renamed in another window: the tree goes on from it, under its new name
+    const other = await page.context().newPage();
+    await other.goto(url);
+    const renamed = await other.evaluate(async () => {
+      const headers = { "content-type": "application/json" };
+      const body = JSON.stringify({ from: "pendulums.md", to: "furuta.md" });
+      return (await fetch("/api/move", { method: "POST", headers, body })).status;
+    });
+    assert.equal(renamed, 200);
+    await other.close();
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("root") === "furuta.md");
+    await from("Pendulums");
+
     // to the graph: the address drops both; Set as root there shows the tree, and the key goes back
     await layout("Graph").click();
     await from(null);

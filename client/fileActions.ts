@@ -21,6 +21,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { api, type Entry, fileOps, type Item, type StaleLinks, type Workspace } from "./api.ts";
 import { guest } from "./guest.ts";
 import type { Mode } from "./commands.ts";
@@ -76,6 +77,8 @@ export type FileActionsOf = {
   load: (p: string | null, disk?: boolean) => void;
   loadShelf: () => Promise<void>;
   locked: string | undefined;
+  /** What shows and what is typed go on under a file's new name, before its tabs and history do (App's `follow`). */
+  follow: (from: string, to: string) => void;
   open: (p: string, side?: boolean, view?: Mode, glance?: boolean) => void;
   openApp: (app: string, p: string, copy: boolean) => Promise<number | void>;
   reload: () => void;
@@ -118,6 +121,7 @@ export function useFileActions(o: FileActionsOf) {
     unsavedFiles,
     entries,
     fail,
+    follow,
     glance,
     items,
     keep,
@@ -148,14 +152,17 @@ export function useFileActions(o: FileActionsOf) {
   const under = (x: string, from: string) => x === from || x.startsWith(`${from}/`);
   const moveIn = (x: string, from: string, to: string) => (under(x, from) ? to + x.slice(from.length) : x);
   /** What follows a move: tabs, pinned tabs, the shown file, the kept editor states and the root of the Graph's tree. */
-  const movedTo = (from: string, to: string) => {
-    treeView.current?.moved(from, to);
-    docStates.rename(from, to);
-    setTabs((t) => t.map((x) => moveIn(x, from, to)));
-    setPinned((s) => new Set([...s].map((x) => moveIn(x, from, to))));
-    if (currentRef.current && under(currentRef.current, from)) setCurrent(moveIn(currentRef.current, from, to));
-    graphMoved(from, to);
-  };
+  const movedTo = (from: string, to: string) =>
+    // drawn at once: a key pressed before the page has the new name would be typing in the old file, and make it again
+    flushSync(() => {
+      follow(from, to);
+      treeView.current?.moved(from, to);
+      docStates.rename(from, to);
+      setTabs((t) => [...new Set(t.map((x) => moveIn(x, from, to)))]); // a tab of a file that was there before is the same
+      setPinned((s) => new Set([...s].map((x) => moveIn(x, from, to))));
+      if (currentRef.current && under(currentRef.current, from)) setCurrent(moveIn(currentRef.current, from, to));
+      graphMoved(from, to);
+    });
   /** What follows the trash: its tabs close (remembered, to open again if it comes back) and its kept states go. */
   const wasOpen = useRef(new Set<string>());
   const trashedHere = (p: string) => {
@@ -535,6 +542,7 @@ export function useFileActions(o: FileActionsOf) {
     fromTemplate,
     inFiles,
     made,
+    movedTo,
     nameFromTemplate,
     newNote,
     own,

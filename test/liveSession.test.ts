@@ -97,6 +97,7 @@ class World {
         resolve: (rel: string) => path.join(root, rel),
         rel: (abs: string) => path.relative(root, abs),
         writable: () => {},
+        movedTo: () => undefined,
         write: (rel: string, text: string) => fs.writeFileSync(path.join(root, rel), text),
       } as unknown as Hub,
       edits = {
@@ -1764,9 +1765,10 @@ test("a restart mid-word follows the new paragraph even when an earlier edit nee
   const expected = saved.replace("owner32;", "owner32; ada31;\n\nada33; ada34;").replace("ada19;", "ada19; ada32;");
   assert.deepEqual([caret.parent.textContent, caret.parentOffset], [" ada33; a", 9]);
   assert.deepEqual(waiting, [saved, "not saved", false, false]);
+  // typed on while the version was being made: that is in one of its own
   assert.deepEqual(
     world.rescued.map((r) => r.text),
-    [intact],
+    [intact, intact.replace("ada33; a", "ada33; ada34;")],
   );
   assert.deepEqual([world.file, a.text, b.text, a.head], [expected, expected, expected, "saved"]);
 });

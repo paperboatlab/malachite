@@ -422,21 +422,27 @@ const freePort = () =>
     });
   });
 
+/** A second server on the same hub, at `port`. */
+async function serveToo(hub: string, port: number) {
+  const other = spawn(process.execPath, ["server/main.ts", hub, "--port", String(port)], {
+    cwd: path.join(import.meta.dirname, ".."),
+    // the first server's home and settings (startApp sets them), so both share the hub's lock
+    env: process.env,
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  await new Promise<void>((resolve, reject) => {
+    other.stdout!.on("data", (d) => String(d).includes("Malachite:") && resolve());
+    other.on("exit", (code) => reject(new Error(`the second server exited: ${code}`)));
+  });
+  return other;
+}
+
 test("two servers on one hub: different places merge, the same place asks", { skip, timeout: 120_000 }, async () => {
   const t = await setup();
   let other: ChildProcess | undefined;
   try {
     const port = await freePort();
-    other = spawn(process.execPath, ["server/main.ts", t.hub, "--port", String(port)], {
-      cwd: path.join(import.meta.dirname, ".."),
-      // the first server's home and settings (startApp sets them), so both share the hub's lock
-      env: process.env,
-      stdio: ["ignore", "pipe", "inherit"],
-    });
-    await new Promise<void>((resolve, reject) => {
-      other!.stdout!.on("data", (d) => String(d).includes("Malachite:") && resolve());
-      other!.on("exit", (code) => reject(new Error(`the second server exited: ${code}`)));
-    });
+    other = await serveToo(t.hub, port);
     const a = await t.open(),
       b = await t.open(`http://127.0.0.1:${port}/`);
     await at(a, "alpha line");
@@ -597,3 +603,119 @@ for (const gone of [false, true]) {
     }
   });
 }
+
+/** Renames or moves in the hub from `page`'s window, as its Files panel does. */
+const move = (page: Page, from: string, to: string) =>
+  page.evaluate(
+    async (body) => {
+      const headers = { "content-type": "application/json" };
+      return (await fetch("/api/move", { method: "POST", headers, body: JSON.stringify(body) })).status;
+    },
+    { from, to },
+  );
+
+test("a note renamed, moved or its folder renamed in another window goes on under the new name, as it is typed", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const a = await t.open(),
+      b = await t.open();
+    await at(a, "alpha line");
+    // renamed while the words go in
+    const typing = a.keyboard.type(" one two three four five six", { delay: 80 });
+    await a.waitForTimeout(400);
+    assert.equal(await move(b, "a.md", "notes/b.md"), 200);
+    await typing;
+    const moved = path.join(t.hub, "notes/b.md");
+    await waitForFile(moved, (s) => s.includes("alpha line one two three four five six\n"), 10_000);
+    assert.ok(!fs.existsSync(t.file), "the old name isn't made again");
+    // and its folder: the caret is where it was, with no click
+    assert.equal(await move(b, "notes", "lab"), 200);
+    await type(a, " and on");
+    const there = path.join(t.hub, "lab/b.md");
+    await waitForFile(there, (s) => s.includes("five six and on\n"), 10_000);
+    assert.ok(!fs.existsSync(path.join(t.hub, "notes")));
+    assert.equal(read(there), NOTE.replace("alpha line", "alpha line one two three four five six and on"));
+    await a.getByRole("tab", { name: "b" }).waitFor();
+    // its history came along
+    await a.keyboard.press(`${MOD}+z`);
+    await waitForFile(there, (s) => !s.includes("and on"), 10_000);
+    assert.ok(!fs.existsSync(t.file));
+    assert.equal(await a.getByRole("dialog").count(), 0);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a note trashed and another renamed to its name: a window with both open has one tab of it", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    fs.writeFileSync(path.join(t.hub, "new.md"), "# New\n\nnew line\n");
+    const a = await t.open(),
+      b = await t.open(),
+      tabs = a.getByRole("tablist", { name: "Open notes" }).getByRole("tab");
+    await file(a, "a.md").dblclick(); // a kept tab
+    await file(a, "new.md").dblclick();
+    await shows(a, "new line");
+    assert.equal(await tabs.count(), 2);
+    await b.evaluate(async () => {
+      const headers = { "content-type": "application/json" };
+      await fetch("/api/trash", { method: "POST", headers, body: '{"path":"a.md"}' });
+    });
+    assert.equal(await move(b, "new.md", "a.md"), 200);
+    await a.getByRole("tab", { name: "new" }).waitFor({ state: "detached" });
+    assert.equal(await tabs.count(), 1);
+    await at(a, "new line");
+    await type(a, " typed");
+    await waitForFile(t.file, "# New\n\nnew line typed\n", 10_000);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+// this window hears nothing of the other server's move: its save does
+test("a note renamed by a second server on the hub: the save goes to the new name", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const t = await setup();
+  let other: ChildProcess | undefined;
+  try {
+    const port = await freePort();
+    other = await serveToo(t.hub, port);
+    const a = await t.open(),
+      b = await t.open(`http://127.0.0.1:${port}/`);
+    await at(a, "alpha line");
+    assert.equal(await move(b, "a.md", "b.md"), 200);
+    await type(a, " from A");
+    const moved = path.join(t.hub, "b.md");
+    await waitForFile(moved, (s) => s.includes("alpha line from A\n"), 10_000);
+    await type(a, " and on");
+    await waitForFile(moved, (s) => s.includes("alpha line from A and on\n"), 10_000);
+    assert.ok(!fs.existsSync(t.file), "the old name isn't made again");
+    await a.getByRole("tab", { name: "b" }).waitFor();
+    // renamed again, and the hub closed with words not saved yet: Save has them in the file before the hub goes
+    assert.equal(await move(b, "b.md", "c.md"), 200);
+    await a.keyboard.type(", the last");
+    await a.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();
+    await a.getByRole("menuitem", { name: /^Close hub/ }).click();
+    await a
+      .getByRole("dialog", { name: /^Save changes to/ })
+      .getByRole("button", { name: /^Save/ })
+      .click();
+    await a.getByRole("button", { name: /^Open folder/ }).waitFor();
+    assert.match(read(path.join(t.hub, "c.md")), /alpha line from A and on, the last\n/);
+    assert.ok(!fs.existsSync(moved));
+    assert.deepEqual(t.errors, []);
+  } finally {
+    other?.kill();
+    await t.close();
+  }
+});

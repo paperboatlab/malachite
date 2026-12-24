@@ -22,7 +22,7 @@ import { parse, serialize } from "../shared/noteDocument.ts";
 import { become, mergeText, readBefore, rewritten, take } from "../shared/noteMerge.ts";
 import type { Presence } from "../shared/types.ts";
 import type { Edits, Part } from "./edits.ts";
-import { type Hub, HubError } from "./hub.ts";
+import { type Hub, HubError, Moved } from "./hub.ts";
 import { split } from "./note.ts";
 import { Reply } from "./routes/context.ts";
 import { withoutPlaces } from "./share.ts";
@@ -459,7 +459,10 @@ export class Live {
   private note(hub: Hub, p: unknown): string {
     if (typeof p !== "string" || !p.toLowerCase().endsWith(".md"))
       throw new HubError(say("malachite.msg.bad-request", { why: "not a note" }), 400);
-    const rel = hub.rel(hub.resolve(p));
+    const rel = hub.rel(hub.resolve(p)),
+      to = hub.movedTo(rel);
+    // the window asks by the old name: it hears the new one, unless that is no note, which nobody types in live
+    if (to?.toLowerCase().endsWith(".md")) throw new Moved(rel, to);
     hub.writable(rel);
     return rel;
   }
@@ -543,7 +546,8 @@ export class Live {
             return (
               !!windowState?.res &&
               (windowState.who?.guest ?? "") === actor &&
-              this.sessions.get(rel)?.windows.has(window) === true
+              !!s &&
+              this.sessions.get(s.rel)?.windows.has(window) === true
             );
           },
         }),
@@ -791,6 +795,34 @@ export class Live {
       this.settle(true);
     };
   }
+  /** A file or a folder has another name (a rename or a move in this hub): each note open in it goes on under it, for
+   *  the windows in it, with what they have typed and not sent. Said before `hold` ends, which would find its file
+   *  gone. */
+  moved(from: string, to: string) {
+    const hub = this.o.hub();
+    if (!hub) return;
+    // one that is no note under its new name, or that others may not read there, keeps the old one: it ends as a file
+    // that went does, and nobody is told the new name
+    const at = (p: string) => {
+      if (p !== from && !p.startsWith(`${from}/`)) return p;
+      const rel = to + p.slice(from.length);
+      return rel.toLowerCase().endsWith(".md") && canRead(hub, rel) ? rel : p;
+    };
+    for (const [was, s] of [...this.sessions]) {
+      const rel = at(was);
+      if (rel === was) continue;
+      for (const id of s.windows) this.peers.clear(id, was);
+      this.sessions.delete(was);
+      this.sessions.set(rel, s);
+      s.rel = rel;
+      s.order.moved(rel);
+    }
+    for (const w of this.windows.values()) {
+      if (w.note) w.note = at(w.note);
+      w.notes = new Set([...w.notes].map(at));
+    }
+    this.tellWho();
+  }
   /** What the watcher saw, or a route that wrote: every live note's file against what it was made on. `seen`: a
    *  route's change, made on what the file held. */
   settle(seen = false) {
@@ -840,7 +872,7 @@ export class Live {
     if (!atOnce && this.resting(s)) {
       this.keepMeanwhile(s);
       clearTimeout(s.timer);
-      s.timer = setTimeout(() => this.write(rel), s.changed + this.partMs - Date.now()).unref();
+      s.timer = setTimeout(() => this.write(s.rel), s.changed + this.partMs - Date.now()).unref();
       return;
     }
     const before = s.written;

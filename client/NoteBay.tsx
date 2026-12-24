@@ -69,6 +69,8 @@ export type NoteBayProps = {
   dirty: boolean;
   others: ReadonlySet<string>;
   docStates: DocStates;
+  /** The key of a file's editor: the same while it is renamed or moved (steadyKeys.ts). */
+  editorKey: (path: string) => number;
   draft: RefObject<Draft | null>;
   dropBlocks: (files: File[]) => Promise<Dropped[]>;
   embedCreatable: (name: string) => boolean;
@@ -167,6 +169,7 @@ export function NoteBay(o: NoteBayProps) {
     dirty,
     others,
     docStates,
+    editorKey,
     draft,
     dropBlocks,
     embedCreatable,
@@ -418,7 +421,7 @@ export function NoteBay(o: NoteBayProps) {
                   }
                 />
                 <BlockEditor
-                  key={`${note.path}:${note.sealed}:${restored}:${!!session}`}
+                  key={`${editorKey(note.path)}:${note.sealed}:${restored}:${!!session}`}
                   session={session}
                   path={note.path}
                   states={docStates}
@@ -485,7 +488,7 @@ export function NoteBay(o: NoteBayProps) {
             (() => {
               const editor = (
                 <Editor
-                  key={`${note.path}:${note.sealed}:${mode}:${restored}`}
+                  key={`${editorKey(note.path)}:${note.sealed}:${mode}:${restored}`}
                   path={`${note.path}#source`}
                   states={docStates}
                   value={session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text)}
@@ -560,6 +563,7 @@ export function NoteBay(o: NoteBayProps) {
           {current && t !== "md" && t !== "svg" && (
             <FileView
               states={docStates}
+              editorKey={editorKey(current)}
               onLines={setLines}
               onView={(v) => {
                 plainView.current = v;
