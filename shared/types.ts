@@ -3,6 +3,7 @@
 import type { Props } from "./frontmatter.ts";
 import type { Lang } from "./langs.ts";
 import type { Said } from "./messages.ts";
+import type { ReaderAccent, ReaderLink } from "@paperboatlab/ui/reader";
 
 export type { Lang, Props };
 
@@ -116,7 +117,7 @@ export type StationInfo = {
 export type Made = { name: string; version: string; folder: string; shown: string };
 
 /** A key of `.paperboat/reader.toml`, how Malachite reader shows the hub. */
-export type ReaderKey = "title" | "icon" | "start" | "other_pages" | "margin" | "on_this_page" | "hidden";
+export type ReaderKey = "title" | "icon" | "accent" | "start" | "other_pages" | "margin" | "on_this_page" | "hidden";
 /** The hub's reader settings (`GET /api/reader/conf`, server/readerConf.ts). */
 export type ReaderConf = {
   /** The bar's name: the hub's own, else "Malachite reader". */
@@ -125,6 +126,14 @@ export type ReaderConf = {
   own: boolean;
   /** The bar's icon, a square picture in the hub by its path; null: Malachite's mark. */
   icon: string | null;
+  /** The colour the hub's docs are drawn in (malachite#657): one of the kit's accents by name; "green", Malachite's, by
+   *  default. */
+  accent: ReaderAccent;
+  /** The keys at the right end of the bar that go somewhere else (`[[links]]`, written by hand; three at most): those
+   *  that can be drawn. */
+  links: ReaderLink[];
+  /** Why a link is left out, one for each (the pane and the export's check say so). */
+  wrongLinks: Said[];
   /** The index tree's root note; the first note by path when `start` isn't one ("" in a hub with no note). */
   start: string;
   /** The notes in no toctree: listed apart under Other pages, or hidden. */
