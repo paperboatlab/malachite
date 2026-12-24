@@ -255,7 +255,8 @@ test("a hub's own .paperboat is never in Important files, the default; All files
     assert.equal(await one.locator(".files-chip").count(), 0, "the default has no chip");
     assert.equal(await one.locator(".files-more-key[data-marked]").count(), 0, "and ⋯ carries no mark");
     assert.equal(await count(one), "2", "the count has its two files");
-    assert.equal(await searched(one, "hub.toml"), "", "Ctrl K finds nothing of .paperboat");
+    // commands may answer ("Close hub"): the search takes hub and toml as two words
+    assert.doesNotMatch(await searched(one, "hub.toml"), /hub\.toml|\.paperboat/, "Ctrl K finds nothing of .paperboat");
     assert.equal(saved(), undefined, "the default is not written");
 
     // ⋯ offers All files, off: one check in the menu, and the other two places have the same name
