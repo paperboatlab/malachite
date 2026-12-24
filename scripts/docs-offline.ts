@@ -168,15 +168,16 @@ try {
 
   await step("the start page draws the reader and its contents", async () => {
     await page.goto(base);
+    await at("getting-started.html", "pathname");
     await page.locator(".pb-reader-toc").waitFor({ timeout: 10_000 });
     assert.ok((await page.locator(".pb-reader-toc .nm").count()) > 5, "a row for each chapter");
   });
   await step("a contents row moves to its page", async () => {
-    await page.locator(".pb-reader-toc .nm", { hasText: "Getting started" }).click();
-    await at("getting_started.html");
-    await doc.getByRole("heading", { name: "Getting started", level: 1 }).waitFor();
+    await page.locator(".pb-reader-toc .nm", { hasText: "Tutorials and examples" }).click();
+    await at("tutorials/index.html");
+    await doc.getByRole("heading", { name: "Tutorials and examples", level: 1 }).waitFor();
   });
-  // the page that shows a light and dark pair, if any: Malachite's docs have none yet
+  // the page that shows a light and dark pair, if any
   const pairPage = files.find(
     (f) =>
       f.endsWith(".html") &&
@@ -200,22 +201,22 @@ try {
   await page.emulateMedia({ colorScheme: "light" });
   await step("search finds a page and goes to it", async () => {
     await page.keyboard.press("Control+k");
-    await page.getByRole("combobox").fill("cloud hubs");
+    await page.getByRole("combobox").fill("cloud folder");
     await page.getByRole("option").first().waitFor();
     await page.keyboard.press("Enter");
-    await at("hubs.html", "pathname");
+    await at("guides/share/sync-with-a-cloud-folder.html", "pathname");
   });
   await step("a help id's page goes on to its page and lands on the heading", async () => {
     await page.goto(`${base}help/malachite.panel.files.html`);
-    await at("getting_started.html#the-files-panel");
-    await landed("#the-files-panel");
+    await at("reference/interface.html#files-panel");
+    await landed("#files-panel");
   });
   await step("a message's help id lands on its section of Messages", async () => {
     const help: Record<string, string> = JSON.parse(fs.readFileSync(path.join(root, "reader/help.json"), "utf8")).help;
     const id = Object.keys(help).find((i) => i.startsWith("malachite.msg."));
     assert.ok(id, "a malachite.msg.* id in reader/help.json");
     await page.goto(`${base}help/${id}.html`);
-    await at(`messages.html#${id}`);
+    await at(`reference/messages.html#${id}`);
     await page.locator(`[id="${id}"]`).waitFor();
   });
   await context.close();

@@ -257,7 +257,7 @@ the same file (`test/roundtrip.test.ts`).
 | How cells run | `server/sessions.ts`; the daemon side in `control.ts` and `runtime.ts` |
 | Versions and Restore | `server/history.ts` |
 | A `paperboat` add-on command | `server/cli.ts`, and `addons.toml`; a hub command Malachite keeps (`hub site`, `hub trust`, `hub untrust`): `commands.toml` |
-| The user docs | `docs/*.md`, a Malachite hub (how one is checked and exported: `docs/malachite-reader.md`); `docs/export/` is generated, never edited by hand |
+| The user docs | `docs/`, a Malachite hub (how one is checked and exported: `docs/technical/docs-and-ci.md`); `docs/export/` is generated, never edited by hand |
 
 ## Making a change
 
@@ -277,7 +277,7 @@ Build, run and test commands are in the [README](README.md). A few more things t
 - CI (`.github/workflows/ci.yml`) runs the typecheck, `npm run docs:export -- --check`, the build, the tests, and
   packs and starts the release tarball; its `docs` job exports `docs/` with the pinned Malachite release, as every
   app's does, `--check` on, and checks the export reads offline (`scripts/docs-offline.ts`); its `hub-site` job runs
-  the docs action the apps use (`.github/actions/hub-site`, `docs/malachite-reader.md`) at the pull request's build on the fixture hubs `test/hubs/docs`
+  the docs action the apps use (`.github/actions/hub-site`, `docs/technical/docs-and-ci.md`) at the pull request's build on the fixture hubs `test/hubs/docs`
   (clean, its `pb:` link checked against `test/hubs/paperboat`'s export) and `test/hubs/docs-broken` (must fail). A change to commands, messages or help ids fails CI until
   `npm run docs:export` is run and its output committed.
 - The page opens a file from a link: `/?open=<path in the hub>`, with `&mode=source` for its Markdown.
