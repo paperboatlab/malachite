@@ -12,4 +12,7 @@ folder = "tank/tank-lab"
 wait = { help = "malachite.page.notes" }
 
 [[step]]
-sleep = 1
+sleep = 2
+
+[[step]]
+click = { css = ".cm-line:has(a, .cm-link, [data-href]), .cm-line", nth = 1 }

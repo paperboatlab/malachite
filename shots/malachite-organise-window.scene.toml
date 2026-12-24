@@ -1,0 +1,27 @@
+version = 1
+app = "malachite"
+name = "malachite-organise-window"
+
+[shots]
+date = "2026-11-27T10:00:00"
+query = "?open=pedal/pedal.md"
+
+[open]
+launch = "malachite"
+folder = "pedal/my-hub"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 3
+
+[[step]]
+click = { text = "balcony", in = { help = "malachite.panel.files" } }
+
+[[step]]
+click = { text = "uni", in = { help = "malachite.panel.files" } }
+
+[[step]]
+eval = "[...document.querySelectorAll('[data-help=\"malachite.panel.links\"] *')].find(e => e.textContent.trim() === 'Versions').scrollIntoView({block: 'center'})"
+
+[[step]]
+sleep = 1

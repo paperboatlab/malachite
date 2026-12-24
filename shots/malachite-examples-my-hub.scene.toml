@@ -1,0 +1,15 @@
+version = 1
+app = "malachite"
+name = "malachite-examples-my-hub"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=pedal/pedal.md"
+
+[open]
+launch = "malachite"
+folder = "tank/my-hub"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 5
