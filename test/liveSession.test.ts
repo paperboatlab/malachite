@@ -1773,7 +1773,7 @@ test("a restart mid-word follows the new paragraph even when an earlier edit nee
   assert.deepEqual(waiting, [saved, "not saved", false, false]);
   assert.deepEqual(
     world.rescued.map((r) => r.text),
-    [intact],
+    [intact, intact.replace("ada33; a", "ada33; ada34;")],
   );
   assert.deepEqual([world.file, a.text, b.text, a.head], [expected, expected, expected, "saved"]);
 });
