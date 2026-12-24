@@ -151,7 +151,8 @@ export class History {
       was = fs.readFileSync(config, "utf8");
     this.emptyTree = EMPTY_TREE[/objectformat\s*=\s*sha256/i.test(was) ? "sha256" : "sha1"];
     for (const [name, text] of [
-      ["malachite.config", ownSettings(kept, this.gitDir)],
+      // names in either case are one as the hub's disk has it, which may not be the disk this folder is on
+      ["malachite.config", ownSettings(new Map([...kept, ["core.ignorecase", `${this.hub.folds}`]]), this.gitDir)],
       [path.join("info", "attributes"), ATTRIBUTES],
     ]) {
       const file = path.join(this.gitDir, name);
@@ -204,7 +205,7 @@ export class History {
       "/.paperboat/views/*",
       "!/.paperboat/views/*.toml",
       "*.tmp",
-      ...gitIgnore(this.hub.conf.ignore),
+      ...gitIgnore(this.hub.conf.ignore, this.hub.folds),
     ];
     // whole or not at all: Git reads this file in another process meanwhile, and an empty one would version what is hidden
     const file = path.join(this.gitDir, "info", "exclude");
@@ -421,7 +422,8 @@ export class History {
         const dir = l.endsWith("/"),
           rel = l.slice(2, dir ? -1 : undefined),
           out = this.hub.leftOut(rel, dir);
-        if (out) left.add(out);
+        // a folder with its slash: a file of its name that the history has is gone, and leaves
+        if (out) left.add(out === rel && !dir ? out : `${out}/`);
         else if (dir) others.push(rel);
       } else if (l.startsWith("160000 ", 2)) {
         const rel = l.slice(l.indexOf("\t") + 1);
