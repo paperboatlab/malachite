@@ -45,14 +45,23 @@ export async function makeFiles(run: Run, list: string[], asked: Set<string> = n
 export type Dry = {
   name: string;
   folder: string;
+  /** That folder is there already. */
+  there?: boolean;
   files: { file: string; kind: string | null; label: string | null; by: string | null }[];
   addons: { kind: string; name: string; files: string[] }[];
   installed: { name: string; source?: string; hub?: string | null } | null;
 };
 
-/** What the chosen files become (`package make --dry-run`, in the hub); the kit words it. */
-export async function makeDry(run: Run, root: string, name: string, abs: string[]): Promise<Dry> {
-  return run(["package", "make", name, ...abs, "--hub", root, "--dry-run"]);
+/** What the chosen files become, and whether the package's folder is there already (`package make --dry-run`, in the
+ *  hub or a folder); the kit words it. */
+export async function makeDry(
+  run: Run,
+  where: { hub: string } | { folder: string },
+  name: string,
+  abs: string[],
+): Promise<Dry> {
+  const at = "hub" in where ? ["--hub", where.hub] : ["--to", where.folder];
+  return run(["package", "make", name, ...abs, ...at, "--dry-run"]);
 }
 
 /** The make: in the hub (`hub`: its root and name) or a folder. A make refused throws the CLI's words (nothing was

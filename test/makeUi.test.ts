@@ -2,7 +2,8 @@
 // on a note opens the kit's Make dialog with it chosen, what it becomes, Where this hub; Make package makes it there and
 // installs it for you, and the toast says so with Show in Packages. Settings › Hub › Packages' Make a package… opens it
 // with the hub's files to pick. The dialog is the kit's MakePackage: a name you have a package of
-// already is warned of, and from Files, Add files… offers the hub's other files something takes, unticked. Needs the
+// already is warned of, and so is a folder of that name in the place you chose, said from ~; from Files, Add files…
+// offers the hub's other files something takes, unticked. Needs the
 // built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -20,10 +21,11 @@ function cli(tmp: string): { bin: string; said: string } {
 const fs = require("node:fs"), path = require("node:path"), args = process.argv.slice(2).filter((x) => x !== "--json");
 fs.appendFileSync(${JSON.stringify(said)}, args.join(" ") + "\\n");
 const [a, b] = args, opt = (k) => args[args.indexOf(k) + 1];
+const at = () => path.join(args.includes("--to") ? opt("--to") : path.join(opt("--hub"), "packages"), args[2]);
 if (a === "addon" && b === "kinds") console.log(JSON.stringify([{ kind: "template", by: "app malachite", label: "Malachite templates", make: [".md"] }]));
 else if (a === "package" && b === "make" && args.includes("--dry-run")) {
   const files = args.slice(3).filter((x, i, all) => !x.startsWith("--") && !(all[i - 1] ?? "").startsWith("--"));
-  console.log(JSON.stringify({ name: args[2], folder: "x", there: false, files: files.map((f) => ({ file: f, kind: "template", label: "Malachite templates", by: "app malachite" })),
+  console.log(JSON.stringify({ name: args[2], folder: at(), there: fs.existsSync(at()), files: files.map((f) => ({ file: f, kind: "template", label: "Malachite templates", by: "app malachite" })),
     installed: args[2] === "control" ? { name: "control", version: "0.3.1", source: "index:paperboat-index" } : null,
     addons: [{ kind: "template", name: args[2], files }] }));
 }
@@ -53,6 +55,9 @@ test("Make a package from these… on a note, and Make a package… in Settings 
   fs.writeFileSync(path.join(hub, "run.md"), "# Run log\n\nSetpoint:\n");
   fs.writeFileSync(path.join(hub, "steps.md"), "# Steps\n");
   const { bin, said } = cli(tmp);
+  const me = path.join(tmp, "me");
+  fs.mkdirSync(path.join(me, "Packages", "labnotes"), { recursive: true });
+  process.env.HOME = me; // this file has one test
   const { browser, url, close } = await startApp(hub, { tmp, bin });
   try {
     const page = await (await browser.newContext()).newPage();
@@ -71,6 +76,17 @@ test("Make a package from these… on a note, and Make a package… in Settings 
     assert.match((await dlg.locator(".make-taken").textContent()) ?? "", /from paperboat-index/);
     await dlg.getByRole("textbox", { name: "Name" }).fill("labnotes");
     await dlg.locator(".make-taken").waitFor({ state: "detached" });
+    // a folder outside the hub that has a labnotes: said from ~, warned of, and Make is off until the place changes
+    const make = dlg.getByRole("button", { name: "Make package" });
+    await dlg.getByRole("button", { name: "Choose…" }).click();
+    await page.getByRole("textbox", { name: "Folder" }).fill("~/Packages");
+    await page.getByRole("button", { name: "Choose", exact: true }).click();
+    await dlg.getByText("~/Packages/labnotes").waitFor({ timeout: 5000 });
+    await dlg.getByText("labnotes is already in this folder.").waitFor({ timeout: 5000 });
+    assert.equal(await make.isDisabled(), true);
+    await dlg.getByRole("radio", { name: /In this hub/ }).check();
+    await dlg.locator(".make-taken").waitFor({ state: "detached" });
+    assert.equal(await make.isDisabled(), false);
     // Add files…: the hub's other files something takes (steps.md), unticked
     await dlg.getByRole("button", { name: "Add files…" }).click();
     const steps = dlg.locator(".make-files .choice-row", { hasText: "steps.md" });

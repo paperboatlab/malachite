@@ -1293,6 +1293,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             answer={(pick) => void answer(clash, pick, api.keepVersion).catch(fail)}
           />
         )}
+        {/* before the others: Make a package asks for its folder over itself */}
+        <HubDialogs {...{ answerHub, apps, fail, home, hub, loadShelf, pickFolder, setHubs, show }} />
         <OpenDialogs
           {...{
             dropAll,
@@ -1313,7 +1315,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             ws,
           }}
         />
-        <HubDialogs {...{ answerHub, apps, fail, hub, loadShelf, pickFolder, setHubs, show }} />
         <AboutDialog />
         {shot.element}
         <Toasts toasts={toasts} onDismiss={dismiss} />

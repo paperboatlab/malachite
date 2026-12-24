@@ -14,6 +14,7 @@ export type HubDialogsProps = {
   answerHub: (o: HubPackages, install: string[], trust: boolean) => void;
   apps: RegistryApp[];
   fail: (e: unknown, title?: string) => number;
+  home: string | undefined;
   hub: HubConf | null;
   loadShelf: () => Promise<void>;
   pickFolder: (title: string) => Promise<string | null>;
@@ -22,7 +23,7 @@ export type HubDialogsProps = {
 };
 
 export function HubDialogs(o: HubDialogsProps) {
-  const { answerHub, apps, fail, hub, loadShelf, pickFolder, setHubs, show } = o;
+  const { answerHub, apps, fail, home, hub, loadShelf, pickFolder, setHubs, show } = o;
   const { hubAsk, making, removing, setMaking, setRemoving } = useDialogs();
   return (
     <>
@@ -31,6 +32,7 @@ export function HubDialogs(o: HubDialogsProps) {
           <MakePackage
             hub={hub.name}
             root={hub.root}
+            home={home}
             paths={making.paths}
             show={show}
             apps={{ malachite: "Malachite", ...Object.fromEntries(apps.map((a) => [a.name, a.label])) }}
