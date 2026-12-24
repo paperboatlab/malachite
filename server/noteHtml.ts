@@ -44,7 +44,7 @@ export async function noteHtml(
     if (inline.has(p)) return inline.get(p)!;
     let url = "";
     try {
-      if (p.split("/").some((s) => s.startsWith("."))) throw new Error("a dot folder's file");
+      if (!o.hub.showable(p)) throw new Error("a hidden file");
       const abs = o.hub.resolve(p),
         st = fs.statSync(abs);
       if (st.isFile() && st.size <= INLINE_MAX) {
@@ -52,7 +52,7 @@ export async function noteHtml(
         url = `data:${type};base64,${fs.readFileSync(abs).toString("base64")}`;
       }
     } catch {
-      /* not in the hub: shown as missing */
+      /* not in the hub, or hidden in it: shown as missing */
     }
     inline.set(p, url);
     return url;
