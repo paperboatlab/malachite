@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { withLock } from "../server/fileLock.ts";
+import { HubError } from "../server/hub.ts";
 import { tempDir } from "./browser.ts";
 
 /** A lock made five minutes ago by the process `pid`. */
@@ -69,4 +70,20 @@ test("an old lock whose owner still works is waited for", {
   fs.rmSync(dir, { recursive: true });
   await closed;
   assert.equal(said.trim(), "here\nin");
+});
+
+test("a lock whose owner still works after two minutes is refused in words, and stays its owner's", {
+  timeout: 20_000,
+  skip: !up() && "no process here is older than the lock",
+}, (t) => {
+  const dir = oldLock(1);
+  // the two minutes go by at once
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  t.mock.method(Atomics, "wait", () => t.mock.timers.tick(10_000));
+  assert.throws(
+    () => withLock(dir, () => assert.fail("it went in")),
+    (e: Error) =>
+      e instanceof HubError && e.message === "the hub's history is in use by process 1: try again when it is done",
+  );
+  assert.equal(fs.readFileSync(path.join(dir, "pid"), "utf8"), "1");
 });

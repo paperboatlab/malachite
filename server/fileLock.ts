@@ -6,10 +6,14 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { say } from "../shared/messages.ts";
 import { diskFull } from "./disk.ts";
+import { HubError } from "./hub.ts";
 
 /** How long a lock is waited for, and after how long one that says no owner is nobody's. */
 const WAIT_MS = 120_000;
+/** What a lock is of, in the words a person reads when it can't be had. */
+const NAMES: Record<string, string> = { "git.lock": "the hub's history", "hubs.lock": "the list of hubs" };
 const held = new Map<string, number>();
 
 function alive(pid: number): boolean {
@@ -103,8 +107,11 @@ export function withLock<T>(dir: string, fn: () => T): T {
       const pid = owner(dir);
       if (stale(dir, pid)) fs.rmSync(dir, { recursive: true, force: true });
       else if (Date.now() > until)
-        throw new Error(
-          `${path.basename(dir)} is in use by ${pid ? `process ${pid}` : "another process"}: try again when it is done`,
+        throw new HubError(
+          say("malachite.msg.server-failed", {
+            error: `${NAMES[path.basename(dir)] ?? "the hub"} is in use by ${pid ? `process ${pid}` : "another program"}: try again when it is done`,
+          }),
+          409,
         );
       else sleep(wait);
     }
