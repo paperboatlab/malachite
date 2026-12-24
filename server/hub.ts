@@ -107,6 +107,9 @@ export type HubConfig = {
 };
 export type HubKey = "name" | "author" | "keep" | "ignore";
 
+/** A name as a disk that takes `A` and `a` for one compares it. */
+const smallName = (s: string) => s.normalize("NFC").toLowerCase();
+
 /** A name as Git has it: an accent that a Mac writes as a character of its own is one with its letter there. */
 const composed = (s: string) => (process.platform === "darwin" ? s.normalize("NFC") : s);
 
@@ -937,6 +940,25 @@ export class Hub {
     return !has(path.posix.join(".", rel)) && fs.existsSync(path.join(this.root, rel)); // one that is gone has no name
   }
 
+  /** `rel` with the folders it is in named as the disk lists them, where the disk takes a name typed in another case for
+   *  the same one (`Runs/tank.md`, in the folder `runs`). What isn't there yet, and the last name, stay as typed. */
+  inFolders(rel: string): string {
+    if (!this.folds) return rel;
+    const names = rel.split("/");
+    for (let i = 0; i < names.length - 1; i++) {
+      const dir = path.join(this.root, ...names.slice(0, i)),
+        name = names[i];
+      if (!fs.existsSync(path.join(dir, name))) break; // a new folder
+      try {
+        const there = fs.readdirSync(dir);
+        if (!there.includes(name)) names[i] = there.find((n) => smallName(n) === smallName(name)) ?? name;
+      } catch {
+        /* it can't be read: the name stays as typed */
+      }
+    }
+    return names.join("/");
+  }
+
   private ignoring?: { patterns: string; test: (rel: string, dir?: boolean) => boolean };
   /** What the hub's `ignore` keeps out of the tree, the index and the history (a build folder, what apps export). */
   ignored(rel: string, dir = false): boolean {
@@ -1292,7 +1314,7 @@ export class Hub {
     const was = stampOf(a);
     if (!was) throw new HubError(say("malachite.msg.file-gone", { error: `${from} isn't there now` }), 404);
     // only the case of its name changes: on a disk that takes both for one, what is at `to` is the file itself
-    const small = (p: string) => path.basename(p).normalize("NFC").toLowerCase(),
+    const small = (p: string) => smallName(path.basename(p)),
       itself = path.dirname(a) === path.dirname(b) && small(a) === small(b) && this.otherCase(this.rel(b));
     if (fs.existsSync(b) && !itself)
       throw new HubError(say("malachite.msg.file-in-the-way", { error: `${to} is there now` }), 409);

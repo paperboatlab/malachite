@@ -129,6 +129,33 @@ test("a rename only in case: a save by the old name is refused with the new one,
   assert.deepEqual(fs.readdirSync(path.join(v.root, "Notes")).sort(), ["Pump.md", "same.md", "tank.md"]);
 });
 
+test("a path typed in another case is in the folders as the disk lists them; a new folder and the last name stay as typed", (t) => {
+  const v = new Hub(tmp());
+  v.write("runs/été/a.md", "# A\n");
+  const paths = [
+    ["RUNS/a.md", "runs/a.md"],
+    ["Runs/E\u0301té/B.md", "runs/été/B.md"], // its accent a character of its own, as a Mac may type it
+    ["runs/été/a.md", "runs/été/a.md"],
+    ["Runs/New/été/a.md", "runs/New/été/a.md"],
+    ["New/runs/a.md", "New/runs/a.md"],
+    ["Runs", "Runs"],
+  ];
+  if (twoCases) {
+    for (const [typed] of paths) assert.equal(v.inFolders(typed), typed, "another folder, where A and a are two names");
+    // the rest as on a disk that takes both for one name
+    const there = fs.existsSync,
+      known = /(?<=\/)(hub\.toml|runs|été)(?=\/|$)/giu;
+    t.mock.method(fs, "existsSync", (p: fs.PathLike) =>
+      there(
+        String(p)
+          .normalize("NFC")
+          .replace(known, (n) => n.toLowerCase()),
+      ),
+    );
+  }
+  for (const [typed, listed] of paths) assert.equal(v.inFolders(typed), listed, typed);
+});
+
 test("a damaged log line is shown, not dropped", () => {
   const v = new Hub(tmp());
   fs.appendFileSync(

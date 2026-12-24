@@ -375,16 +375,17 @@ export function useFileActions(o: FileActionsOf) {
     sealedShown.current.set(path, id);
   };
   /** A rename or a move (Rename…, a drag): one step, with what it carried (a note's diagrams) and the links it
-   *  rewrote (those that named the file now name it where it is; undo takes both back). True once moved. */
+   *  rewrote (those that named the file now name it where it is; undo takes both back). The path it has once moved
+   *  (a folder typed in another case has its own name on a Mac's disk), undefined when it isn't. */
   const moveFile = (from: string, to: string) =>
     savedFirst(from).then((ok) =>
       !ok
-        ? false
+        ? undefined
         : api.move(from, to).then(
             (r) => {
-              movedTo(from, to);
+              movedTo(from, r.path);
               reload();
-              step({ kind: "move", items: [{ from, to, expect: r.expect }], carried: r.carried });
+              step({ kind: "move", items: [{ from, to: r.path, expect: r.expect }], carried: r.carried });
               if (r.links.links)
                 show(
                   toast("malachite.msg.links-rewritten", {
@@ -393,11 +394,11 @@ export function useFileActions(o: FileActionsOf) {
                   }),
                 );
               sealedLinks(r.links, from);
-              return true;
+              return r.path;
             },
             (e) => {
               fail(e);
-              return false;
+              return undefined;
             },
           ),
     );
@@ -444,7 +445,7 @@ export function useFileActions(o: FileActionsOf) {
         ok: "Rename",
         note: createElement(LinkImpact, { path: p, files: items }), // what the rename would rewrite, under the field
         run: (to) => {
-          if (to !== p) void moveFile(p, to).then((ok) => ok && renamed?.(p, to));
+          if (to !== p) void moveFile(p, to).then((at) => at && renamed?.(p, at));
         },
       });
     },

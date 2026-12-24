@@ -302,6 +302,7 @@ export const api = {
     call<{ icons: Record<string, string> }>("POST", "/api/icon", { path, icon }),
   move: (from: string, to: string, expect?: Stamp, undone = false) =>
     call<{
+      path: string;
       expect: Stamp;
       changed: boolean;
       carried: { moved: { from: string; to: string }[]; copied: { path: string }[] };

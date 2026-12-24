@@ -227,6 +227,43 @@ test("a note and a folder renamed only in case: the links follow, and one undo t
   }
 });
 
+test("moved to a folder typed in another case: the links have the folder's own name, and one undo takes them back", {
+  skip: twoCases,
+}, async () => {
+  const dir = makeHub(tmp("links-case-folder-"), { id: "h_links_case_folder", name: "links" });
+  hubFiles(dir);
+  const PATHS = "# Paths\n\n[a](alpha.md) and [d](notes/deep.md)\n";
+  fs.writeFileSync(path.join(dir, "paths.md"), PATHS);
+  const { ask, close } = await open(dir);
+  const read = (p: string) => fs.readFileSync(path.join(dir, p), "utf8");
+  const move = async (from: string, to: string, undone = false) => {
+    const { status, json } = await ask("POST", "/api/move", { from, to, undone });
+    assert.equal(status, 200, JSON.stringify(json));
+    return json.path;
+  };
+  try {
+    assert.equal(await move("alpha.md", "Notes/alpha.md"), "notes/alpha.md", "the answer has the path the file has");
+    assert.equal(read("paths.md"), PATHS.replace("(alpha.md)", "(notes/alpha.md)"));
+    await indexed(ask, "notes/alpha.md");
+    await move("notes/alpha.md", "alpha.md", true);
+    assert.equal(read("paths.md"), PATHS);
+
+    // a new folder in it keeps the name typed, and so does a name whose case changes on the way
+    assert.equal(await move("alpha.md", "NOTES/New/alpha.md"), "notes/New/alpha.md");
+    assert.equal(await move("notes/New/alpha.md", "Notes/new/Alpha.md"), "notes/New/Alpha.md");
+    assert.equal(read("paths.md"), PATHS.replace("(alpha.md)", "(notes/New/Alpha.md)"));
+    assert.deepEqual(fs.readdirSync(path.join(dir, "notes/New")), ["Alpha.md"]);
+
+    // the file's own place, typed in another case, is no move
+    const same = await ask("POST", "/api/move", { from: "notes/deep.md", to: "Notes/deep.md" });
+    assert.deepEqual([same.status, same.json.id], [409, "malachite.msg.file-in-the-way"]);
+    assert.equal(read("notes/deep.md"), DEEP.replace("[[alpha]]", "[[Alpha]]"), "and it is still there");
+  } finally {
+    close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("renamed only in case outside Malachite: the index has the new name alone, and its links can be rewritten", {
   skip: twoCases,
 }, async () => {
