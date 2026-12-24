@@ -2,11 +2,11 @@
 // `![[note#Heading]]` that section), `![[run.csv]]` its plot (else its first rows), `![[Rig.mo]]` what it declares
 // with Open in Articula. A link to any of them stays a link; these are what an embed adds.
 import { formatBytes, Icon, Key } from "@paperboatlab/ui";
+import { FileIcon } from "@paperboatlab/ui/files";
 import { Plot2D, type PlotSeries } from "@paperboatlab/ui/plot";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "./api.ts";
 import { csvRows, headings, modelica, section } from "../shared/reader/content.ts";
-import { FileGlyph } from "./files.tsx";
 import { renderer, type Resolve } from "../shared/reader/render.ts";
 
 /** An embed's way out: the owning app when it is installed (Open in it, in an example as the example, or Copy to it),
@@ -72,7 +72,7 @@ function Frame({
       aria-label={`Embed ${crumb ? `${path}#${crumb}` : path}`}
     >
       <div className="chd">
-        <FileGlyph path={path} size={14} />
+        <FileIcon name={path} size={14} />
         <button type="button" className="rpath" title={`Open ${path}`} onClick={() => acts.open(path)}>
           {title ?? path}
         </button>

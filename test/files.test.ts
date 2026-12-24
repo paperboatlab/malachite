@@ -81,19 +81,20 @@ test("Important files by default, All files by the toggle, kept for every window
     const searched = async (page: Page, q: string) => {
       // what Ctrl K offers for q, in its Files and Notes
       await page.keyboard.press("ControlOrMeta+k");
+      const list = page.locator("#pb-search-list");
+      const before = await list.textContent();
       await page.keyboard.type(q);
-      // read the list once it is q's (the whole query typed, and its hits' letters marked, or Nothing matches “q”), never
-      // the one drawn before it (a slow machine reads that one: the flake)
-      await page.waitForFunction((q) => {
-        const field = document.querySelector<HTMLInputElement>(".search-field input"),
-          list = document.querySelector("#pb-search-list");
-        return (
-          field?.value === q &&
-          !!list &&
-          (!!list.querySelector(".search-row mark") ||
-            (list.querySelector(".search-empty")?.textContent ?? "").includes(q))
-        );
-      }, q);
+      // read the list once it is q's (the whole query typed, and other rows than before it, or Nothing matches “q”), never
+      // the one drawn before it (a slow machine reads that one: the flake). Its letters may be marked in no row: a command
+      // found by another word ("close project" is Close hub) has none
+      await page.waitForFunction(
+        ([q, before]) => {
+          const field = document.querySelector<HTMLInputElement>(".search-field input"),
+            now = document.querySelector("#pb-search-list")?.textContent;
+          return field?.value === q && !!now && now !== before;
+        },
+        [q, before] as const,
+      );
       const got = await page.getByRole("option").allInnerTexts();
       await page.keyboard.press("Escape");
       return got.join("\n");
