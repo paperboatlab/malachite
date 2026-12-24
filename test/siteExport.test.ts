@@ -159,8 +159,17 @@ test("Ctrl K › Export hub as a site…: the folder asked, the toast, Open in b
       page.getByRole("button", { name: "Open in browser" }).click(),
     ]);
     await site.waitForLoadState();
-    assert.match(site.url(), /\/site\/$/);
-    await site.getByRole("heading", { name: "Rig guide", level: 1 }).waitFor();
+    // at an address with the hub's key of this run, which the site's own links keep
+    assert.match(site.url(), /\/site\/~[\w-]{32}\/$/);
+    const title = site.getByRole("heading", { name: "Rig guide", level: 1 }),
+      bar = site.locator(".pb-reader-bar");
+    await title.waitFor();
+    // a hub not trusted: the page as it reads without script; trusted (Settings › Hub), the reader over it
+    assert.equal(await bar.count(), 0, "a hub not trusted: the reader's script doesn't run");
+    trust("h_siteui", hub);
+    await site.reload();
+    await bar.getByText("Search").waitFor({ timeout: 10_000 });
+    await title.waitFor();
 
     // the export from any static server, from a path of its own (/docs/), script off: the contents and previous and
     // next are links, relative
