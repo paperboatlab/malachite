@@ -60,7 +60,7 @@ test("the Graph page shows the hub as a tree, from its start note or the one set
     const canvas = page.getByRole("img", { name: /^Hub graph:/ }),
       layout = (name: string) => page.getByRole("radiogroup", { name: "Layout" }).getByRole("radio", { name }),
       earlier = page.locator(".vbar button.earlier"),
-      menu = page.locator(".ctxmenu").getByRole("menuitem"),
+      menu = page.locator(".pop-float").getByRole("menuitem"),
       param = (name: string) => new URL(page.url()).searchParams.get(name);
     const from = (title: string | null) =>
       page.waitForFunction((t) => {

@@ -1,6 +1,6 @@
 // The Graph page: the hub's notes and files with their links, as a graph or as a tree read from one note, following the
 // current view as the Views page does.
-import { Key, Menu, Panel, Segmented } from "@paperboatlab/ui";
+import { Key, Panel, Segmented } from "@paperboatlab/ui";
 import { firstRoot } from "@paperboatlab/ui/graph";
 import { useMemo, useState } from "react";
 import type { Item } from "./api.ts";
@@ -8,6 +8,7 @@ import { graphName, HubGraph } from "./Graph.tsx";
 import { type Link, treeRoot, viewGraph } from "./graphLinks.ts";
 import { HELP } from "./help.ts";
 import { linkText } from "./linkText.ts";
+import { PointerMenu } from "./PointerMenu.tsx";
 import { useGraph, useLayout, useViews } from "./state/context.tsx";
 import { useViewEdit } from "./useViewEdit.ts";
 import { count } from "./viewFiles.ts";
@@ -126,26 +127,25 @@ export function GraphPage({
         )}
       </div>
       {menu && (
-        <div className="ctxmenu" style={{ left: menu.x, top: menu.y }}>
-          <Menu
-            label="File"
-            onClose={() => setMenu(null)}
-            items={[
-              { id: "open", label: "Open", run: () => open(menu.path) },
-              ...(tree && menu.path === root
-                ? []
-                : [
-                    {
-                      id: "root",
-                      label: "Set as root",
-                      // the graph's own root: only the layout changes, with nothing to go back to
-                      run: () => (menu.path === root ? graph.setLayout("tree") : graph.setRoot(menu.path)),
-                    },
-                  ]),
-              { id: "copy", label: "Copy link", icon: "copy", run: () => copy(linkText(items, menu.path), "Link") },
-            ]}
-          />
-        </div>
+        <PointerMenu
+          at={menu}
+          label="File"
+          onClose={() => setMenu(null)}
+          entries={[
+            { id: "open", label: "Open", run: () => open(menu.path) },
+            ...(tree && menu.path === root
+              ? []
+              : [
+                  {
+                    id: "root",
+                    label: "Set as root",
+                    // the graph's own root: only the layout changes, with nothing to go back to
+                    run: () => (menu.path === root ? graph.setLayout("tree") : graph.setRoot(menu.path)),
+                  },
+                ]),
+            { id: "copy", label: "Copy link", icon: "copy", run: () => copy(linkText(items, menu.path), "Link") },
+          ]}
+        />
       )}
     </Panel>
   );
