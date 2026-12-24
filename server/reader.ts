@@ -9,10 +9,11 @@ import { SEARCH_SCHEMA, searchPage, type SearchPage } from "../shared/reader/boo
 import { contents, type Contents } from "../shared/reader/contents.ts";
 import type { ReaderHub } from "../shared/reader/render.ts";
 import type { Hub } from "./hub.ts";
-import { ownGuide, platformIn, readerFile } from "./readerConf.ts";
+import { ownGuide, pictureSizeOf, platformIn, readerFile, shotsScale } from "./readerConf.ts";
 import type { Index } from "./noteIndex.ts";
 import { parse } from "./note.ts";
 import type { Sessions } from "./sessions.ts";
+import { SHOTS } from "./siteCheck.ts";
 import { stationInfo } from "./station.ts";
 
 type Render = typeof import("../shared/reader/render.ts");
@@ -51,13 +52,15 @@ export function readerHub(
 ): { hub: ReaderHub; title: string; body: string } {
   const { hub, index, sessions } = o;
   const n = parse(hub.read(rel), path.basename(rel, ".md"));
-  const id = typeof n.props.id === "string" ? n.props.id : rel;
+  const id = typeof n.props.id === "string" ? n.props.id : rel,
+    conf = readerText(hub),
+    { scale } = shotsScale(conf);
   return {
     title: n.title,
     body: n.body,
     hub: {
       own: ownGuide(hub),
-      platform: platformIn(readerText(hub)),
+      platform: platformIn(conf),
       resolve: (link, from) => index.resolve(link, from ?? rel),
       title: (p) => {
         try {
@@ -73,6 +76,16 @@ export function readerHub(
             st = fs.statSync(abs);
           if (!st.isFile()) return undefined;
           return st.size <= 1 << 20 && TEXT.test(p) ? { size: st.size, text: hub.read(p) } : { size: st.size };
+        } catch {
+          return undefined;
+        }
+      },
+      // a drawing (.svg) has no pixels: its own size is the one it was drawn for
+      width: (p) => {
+        if (scale === 1 || !p.startsWith(SHOTS) || /\.svg$/i.test(p)) return undefined;
+        try {
+          const size = pictureSizeOf(hub.resolve(p));
+          return size ? Math.max(1, Math.round(size.width / scale)) : undefined;
         } catch {
           return undefined;
         }

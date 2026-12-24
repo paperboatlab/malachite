@@ -247,6 +247,8 @@ export function ReaderSettings({ readOnly, onFail }: { readOnly?: boolean; onFai
           )}
         </div>
       </SettingRow>
+      {/* shots_scale is written in the file and has no row: only what is wrong with it shows */}
+      {conf.wrong.shots_scale && <div className="settings-note">{withWrong("", [conf.wrong.shots_scale])}</div>}
     </SettingsSection>
   );
 }

@@ -1,5 +1,6 @@
 // How Malachite reader shows a hub: `.paperboat/reader.toml`, eight keys (title, icon, accent, start, other_pages, margin,
-// on_this_page, hidden), set from Settings › Hub › Reader or `paperboat hub config`, and the bar's `[[links]]`, by hand. A hub without the file reads with the
+// on_this_page, hidden), set from Settings › Hub › Reader or `paperboat hub config`, and by hand the bar's `[[links]]` and
+// `shots_scale` (how many pixels a screenshot has for each one it is drawn on). A hub without the file reads with the
 // defaults; a key that is wrong reads as its default, and `wrong` says why (the pane shows it). Read and changed with
 // the TOML subset hubToml.ts uses: top-level `key = "value"` lines, each changed in its place, so the rest of the file
 // (comments, keys Malachite doesn't know, tables) stays as written; a key set back to its default goes.
@@ -226,6 +227,17 @@ export function pictureSize(b: Buffer): { width: number; height: number } | null
   return box ? { width: Number(box[1]), height: Number(box[2]) } : null;
 }
 
+/** A picture file's size, read from its first 64 kB. */
+export function pictureSizeOf(file: string): { width: number; height: number } | null {
+  const fd = fs.openSync(file, "r");
+  try {
+    const b = Buffer.alloc(64 * 1024);
+    return pictureSize(b.subarray(0, fs.readSync(fd, b, 0, b.length, 0)));
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 /** The `[[links]]` of reader.toml, each its keys as written (null: not text). */
 function linkTables(text: string): Map<string, string | null>[] {
   const out: Map<string, string | null>[] = [];
@@ -270,6 +282,16 @@ export function platformIn(text: string): boolean {
   return !!l && l.value.trim() === "true";
 }
 
+/** How many pixels the pictures in `shots/` have for each one they are drawn on (`shots_scale`, written by hand, and kept
+ *  as written by every change of the others): 1 without the key, and for a value that is no number from 1 to 4. */
+export function shotsScale(text: string): { scale: number; wrong?: Said } {
+  const l = linesOf(text.split("\n")).keys.get("shots_scale");
+  if (!l) return { scale: 1 };
+  const scale = Number(l.value);
+  if (scale >= 1 && scale <= 4) return { scale };
+  return { scale: 1, wrong: say("malachite.msg.reader-shots-scale", { value: l.value.replace(/\s+/g, " ") }) };
+}
+
 /** The hub's reader settings: each key as written, what the reader shows, and why a key reads as its default.
  *  `notes`: the hub's notes, for the first by path when `start` isn't one. */
 export function readerConf(hub: Hub, notes: string[]): ReaderConf {
@@ -292,10 +314,7 @@ export function readerConf(hub: Hub, notes: string[]): ReaderConf {
     const at = inHub(hub, written.icon);
     let size: { width: number; height: number } | null = null;
     try {
-      const fd = fs.openSync(at ?? "", "r"),
-        b = Buffer.alloc(64 * 1024);
-      size = pictureSize(b.subarray(0, fs.readSync(fd, b, 0, b.length, 0)));
-      fs.closeSync(fd);
+      size = pictureSizeOf(at ?? "");
     } catch {
       wrong.icon = say("malachite.msg.reader-icon-missing", { icon: written.icon });
     }
@@ -344,6 +363,8 @@ export function readerConf(hub: Hub, notes: string[]): ReaderConf {
     const bad = entries.find((_e, i) => kept[i] === null);
     if (bad !== undefined) wrong.hidden = say("malachite.msg.reader-hidden-path", { path: bad });
   } else wrong.hidden = say("malachite.msg.reader-hidden", { value: "not a list of text" });
+  const shots = shotsScale(text);
+  if (shots.wrong) wrong.shots_scale = shots.wrong;
   return {
     platform: platformIn(text),
     title: title || READER_TITLE,
@@ -356,6 +377,7 @@ export function readerConf(hub: Hub, notes: string[]): ReaderConf {
     margin: readerMargin(written.margin),
     on_this_page: onPage as ReaderConf["on_this_page"],
     hidden,
+    shots_scale: shots.scale,
     written,
     wrong,
   };
