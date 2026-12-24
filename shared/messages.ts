@@ -1557,7 +1557,7 @@ export const MESSAGES = msg([
     detail: "the reader leaves the link out",
     params: { title: "the link's title", url: "the address in reader.toml" },
     meaning: "A link in the reader's bar goes to a website (http or https) or writes an email (mailto).",
-    fix: 'Write the whole address: url = "https://example.org".',
+    fix: "Write the whole address, starting with https:// or mailto:.",
   },
   {
     id: "malachite.msg.reader-links-many",
