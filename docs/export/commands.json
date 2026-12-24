@@ -12,12 +12,15 @@
       "keys": [
         "Ctrl N"
       ],
-      "description": "Starts a new, empty note.",
+      "description": "An empty note in this hub.",
       "alias": [
         "create",
+        "blank page",
+        "new page",
+        "new file",
+        "write",
         "blank",
-        "start over",
-        "new file"
+        "start over"
       ],
       "from": "kit"
     },
@@ -172,6 +175,13 @@
       ],
       "keys": [
         "Ctrl Z"
+      ],
+      "description": "Takes back the last change.",
+      "alias": [
+        "back",
+        "revert",
+        "take back",
+        "oops"
       ]
     },
     {
@@ -182,6 +192,13 @@
       ],
       "keys": [
         "Ctrl Shift Z"
+      ],
+      "description": "Makes the change again that Undo took back.",
+      "alias": [
+        "again",
+        "forward",
+        "repeat",
+        "do over"
       ]
     },
     {
@@ -191,7 +208,14 @@
         "Edit"
       ],
       "keys": [],
-      "when": "a file is open"
+      "when": "a file is open",
+      "description": "Gives the file another name. Links to it follow.",
+      "alias": [
+        "change name",
+        "title",
+        "new name",
+        "call it"
+      ]
     },
     {
       "id": "edit.link",
@@ -200,7 +224,14 @@
         "Edit"
       ],
       "keys": [],
-      "when": "a file is open"
+      "when": "a file is open",
+      "description": "Copies a link to this note, to paste in another.",
+      "alias": [
+        "wikilink",
+        "reference",
+        "share link",
+        "address"
+      ]
     },
     {
       "id": "edit.path",
@@ -209,7 +240,14 @@
         "Edit"
       ],
       "keys": [],
-      "when": "a file is open"
+      "when": "a file is open",
+      "description": "Copies where the file is in the hub.",
+      "alias": [
+        "location",
+        "file name",
+        "where is it",
+        "address"
+      ]
     },
     {
       "id": "edit.trash",
@@ -218,7 +256,16 @@
         "Edit"
       ],
       "keys": [],
-      "when": "a file is open"
+      "when": "a file is open",
+      "description": "Takes the note away. It can be put back from the trash.",
+      "alias": [
+        "delete",
+        "remove",
+        "discard",
+        "erase",
+        "throw away",
+        "recycle bin"
+      ]
     },
     {
       "id": "editor.keys.standard",
@@ -277,7 +324,15 @@
       "keys": [
         "Ctrl F"
       ],
-      "when": "a note is open"
+      "when": "a note is open",
+      "description": "Finds words in the open note and changes them.",
+      "alias": [
+        "search",
+        "substitute",
+        "rename word",
+        "change word",
+        "look for"
+      ]
     },
     {
       "id": "view.notes",
@@ -288,7 +343,15 @@
       "keys": [
         "Alt 1"
       ],
-      "when": "a hub is open"
+      "when": "a hub is open",
+      "description": "The hub's files, and the open note.",
+      "alias": [
+        "main page",
+        "home",
+        "editor",
+        "documents"
+      ],
+      "first": "file.connect"
     },
     {
       "id": "view.views",
@@ -299,7 +362,16 @@
       "keys": [
         "Alt 2"
       ],
-      "when": "a hub is open"
+      "when": "a hub is open",
+      "description": "The hub's notes as a board, a list or a timeline.",
+      "alias": [
+        "kanban",
+        "filter notes",
+        "status",
+        "calendar",
+        "tags"
+      ],
+      "first": "file.connect"
     },
     {
       "id": "view.graph",
@@ -310,7 +382,15 @@
       "keys": [
         "Alt 3"
       ],
-      "when": "a hub is open"
+      "when": "a hub is open",
+      "description": "The notes and their links, as a map.",
+      "alias": [
+        "map",
+        "network",
+        "connections",
+        "mind map"
+      ],
+      "first": "file.connect"
     },
     {
       "id": "view.log",
@@ -321,7 +401,18 @@
       "keys": [
         "Alt 4"
       ],
-      "when": "a hub is open"
+      "when": "a hub is open",
+      "description": "What changed in the hub, and when.",
+      "alias": [
+        "history",
+        "changes",
+        "versions",
+        "git",
+        "recent",
+        "timeline",
+        "last week"
+      ],
+      "first": "file.connect"
     },
     {
       "id": "view.files",
@@ -332,7 +423,15 @@
       "keys": [
         "Ctrl B"
       ],
-      "when": "a hub is open"
+      "when": "a hub is open",
+      "description": "Shows or hides the files at the left.",
+      "alias": [
+        "file tree",
+        "explorer",
+        "sidebar",
+        "browser"
+      ],
+      "first": "file.connect"
     },
     {
       "id": "view.links",
@@ -343,7 +442,17 @@
       "keys": [
         "Ctrl Alt B"
       ],
-      "when": "a hub is open"
+      "when": "a hub is open",
+      "description": "Which notes point here, and where this one points.",
+      "alias": [
+        "backlinks",
+        "linked notes",
+        "references",
+        "mentions",
+        "who links here",
+        "incoming links"
+      ],
+      "first": "file.connect"
     },
     {
       "id": "view.focus",
@@ -363,6 +472,7 @@
         "zen",
         "distraction free"
       ],
+      "first": "file.connect",
       "from": "kit"
     },
     {
@@ -372,7 +482,15 @@
         "View"
       ],
       "keys": [],
-      "when": "a hub is open"
+      "when": "a hub is open",
+      "description": "Shows the settings and what a build writes too.",
+      "alias": [
+        "hidden files",
+        "show everything",
+        "minor files",
+        "build files"
+      ],
+      "first": "file.connect"
     },
     {
       "id": "view.source",
@@ -381,7 +499,14 @@
         "View"
       ],
       "keys": [],
-      "when": "a note is open"
+      "when": "a note is open",
+      "description": "The note as plain Markdown.",
+      "alias": [
+        "markdown",
+        "raw text",
+        "source code",
+        "plain text"
+      ]
     },
     {
       "id": "view.bigger",
@@ -391,6 +516,14 @@
       ],
       "keys": [
         "Ctrl ="
+      ],
+      "description": "One step larger, in every note.",
+      "alias": [
+        "font size",
+        "increase font",
+        "zoom in",
+        "text size",
+        "larger"
       ]
     },
     {
@@ -401,6 +534,14 @@
       ],
       "keys": [
         "Ctrl -"
+      ],
+      "description": "One step smaller, in every note.",
+      "alias": [
+        "font size",
+        "decrease font",
+        "zoom out",
+        "text size",
+        "tiny"
       ]
     },
     {
@@ -411,6 +552,13 @@
       ],
       "keys": [
         "Ctrl 0"
+      ],
+      "description": "Takes the note's text back to 100 %.",
+      "alias": [
+        "reset zoom",
+        "normal size",
+        "font size",
+        "default size"
       ]
     },
     {
@@ -420,7 +568,15 @@
         "Note"
       ],
       "keys": [],
-      "when": "a hub is open and a template is installed"
+      "when": "a hub is open and a template is installed",
+      "description": "A new note that starts filled in.",
+      "alias": [
+        "template",
+        "form",
+        "report",
+        "boilerplate"
+      ],
+      "first": "file.connect"
     },
     {
       "id": "note.jl",
@@ -429,7 +585,15 @@
         "Note"
       ],
       "keys": [],
-      "when": "a note is open"
+      "when": "a note is open",
+      "description": "Julia code at the caret, with its result under it.",
+      "alias": [
+        "code cell",
+        "add code",
+        "code block",
+        "script",
+        "jl"
+      ]
     },
     {
       "id": "note.py",
@@ -438,7 +602,15 @@
         "Note"
       ],
       "keys": [],
-      "when": "a note is open"
+      "when": "a note is open",
+      "description": "Python code at the caret, with its result under it.",
+      "alias": [
+        "code cell",
+        "code snippet",
+        "code block",
+        "script",
+        "jupyter"
+      ]
     },
     {
       "id": "note.table",
@@ -447,7 +619,14 @@
         "Note"
       ],
       "keys": [],
-      "when": "a note is open"
+      "when": "a note is open",
+      "description": "Rows and columns at the caret.",
+      "alias": [
+        "grid",
+        "spreadsheet",
+        "matrix",
+        "excel"
+      ]
     },
     {
       "id": "note.diagram",
@@ -456,7 +635,16 @@
         "Note"
       ],
       "keys": [],
-      "when": "a note is open"
+      "when": "a note is open",
+      "description": "Boxes and arrows at the caret.",
+      "alias": [
+        "drawing",
+        "flowchart",
+        "sketch",
+        "draw",
+        "mermaid",
+        "figure"
+      ]
     },
     {
       "id": "note.weblink",
@@ -465,7 +653,14 @@
         "Note"
       ],
       "keys": [],
-      "when": "a note is open"
+      "when": "a note is open",
+      "description": "A link to a page on the web.",
+      "alias": [
+        "url",
+        "hyperlink",
+        "website",
+        "address"
+      ]
     },
     {
       "id": "note.webembed",
@@ -474,7 +669,14 @@
         "Note"
       ],
       "keys": [],
-      "when": "a note is open"
+      "when": "a note is open",
+      "description": "A web page or a video, shown in the note.",
+      "alias": [
+        "youtube",
+        "video",
+        "iframe",
+        "website"
+      ]
     },
     {
       "id": "note.createmissing",
@@ -483,7 +685,14 @@
         "Note"
       ],
       "keys": [],
-      "when": "the note links files not written yet"
+      "when": "the note links files not written yet",
+      "description": "Makes a note for every link that has none yet.",
+      "alias": [
+        "missing notes",
+        "red links",
+        "broken links",
+        "stubs"
+      ]
     },
     {
       "id": "note.runall",
@@ -494,7 +703,15 @@
       "keys": [
         "Ctrl Shift Enter"
       ],
-      "when": "a note with cells is open"
+      "when": "a note with cells is open",
+      "description": "Runs every cell of this note, from top to bottom.",
+      "alias": [
+        "execute all",
+        "run notebook",
+        "calculate everything",
+        "compute",
+        "evaluate"
+      ]
     },
     {
       "id": "note.seal",
@@ -503,7 +720,15 @@
         "Note"
       ],
       "keys": [],
-      "when": "a note that isn't sealed is open"
+      "when": "a note that isn't sealed is open",
+      "description": "Locks the note as it is, with its results.",
+      "alias": [
+        "lock",
+        "freeze",
+        "sign",
+        "read only",
+        "protect"
+      ]
     },
     {
       "id": "note.graph",
@@ -512,7 +737,14 @@
         "Note"
       ],
       "keys": [],
-      "when": "a note is open"
+      "when": "a note is open",
+      "description": "The notes round this one, on the map.",
+      "alias": [
+        "map",
+        "neighbors",
+        "connections",
+        "network"
+      ]
     },
     {
       "id": "note.restart.jl",
@@ -521,7 +753,15 @@
         "Note"
       ],
       "keys": [],
-      "when": "a hub is open"
+      "when": "a hub is open",
+      "description": "Starts Julia afresh. What it had in memory is gone.",
+      "alias": [
+        "kernel",
+        "reset",
+        "clear memory",
+        "reboot"
+      ],
+      "first": "file.connect"
     },
     {
       "id": "note.restart.py",
@@ -530,7 +770,15 @@
         "Note"
       ],
       "keys": [],
-      "when": "a hub is open"
+      "when": "a hub is open",
+      "description": "Starts Python afresh. What it had in memory is gone.",
+      "alias": [
+        "kernel",
+        "reset",
+        "clear memory",
+        "reboot"
+      ],
+      "first": "file.connect"
     },
     {
       "id": "note.makePackage",
@@ -539,7 +787,14 @@
         "Note"
       ],
       "keys": [],
-      "when": "a hub of yours is open"
+      "when": "a hub of yours is open",
+      "description": "One file with all of this, for someone else to install.",
+      "alias": [
+        "share",
+        "bundle",
+        "zip",
+        "distribute"
+      ]
     },
     {
       "id": "note.runtimes",
@@ -547,7 +802,15 @@
       "menu": [
         "Note"
       ],
-      "keys": []
+      "keys": [],
+      "description": "The Python and Julia versions code runs in.",
+      "alias": [
+        "containers",
+        "podman",
+        "engines",
+        "python version",
+        "julia version"
+      ]
     },
     {
       "id": "note.trash",
@@ -556,7 +819,16 @@
         "Note"
       ],
       "keys": [],
-      "when": "a hub is open"
+      "when": "a hub is open",
+      "description": "What was deleted, to put it back.",
+      "alias": [
+        "deleted",
+        "recycle bin",
+        "restore",
+        "recover",
+        "undelete"
+      ],
+      "first": "file.connect"
     },
     {
       "id": "note.empty",
@@ -565,7 +837,15 @@
         "Note"
       ],
       "keys": [],
-      "when": "a hub is open"
+      "when": "a hub is open",
+      "description": "Deletes what is in the trash, for good.",
+      "alias": [
+        "delete forever",
+        "purge",
+        "clean up",
+        "free space"
+      ],
+      "first": "file.connect"
     },
     {
       "id": "help.docs",
@@ -575,6 +855,13 @@
       ],
       "keys": [
         "F1"
+      ],
+      "description": "The guide of this app.",
+      "alias": [
+        "help",
+        "manual",
+        "documentation",
+        "tutorial"
       ]
     },
     {
@@ -583,7 +870,14 @@
       "menu": [
         "Help"
       ],
-      "keys": []
+      "keys": [],
+      "description": "Tells us what went wrong, on GitHub.",
+      "alias": [
+        "bug",
+        "problem",
+        "feedback",
+        "contact"
+      ]
     },
     {
       "id": "help.keys",
@@ -593,6 +887,13 @@
       ],
       "keys": [
         "Ctrl /"
+      ],
+      "description": "Every key of this app, in a list.",
+      "alias": [
+        "hotkeys",
+        "keys",
+        "key bindings",
+        "shortcut list"
       ]
     },
     {
@@ -601,7 +902,14 @@
       "menu": [
         "Help"
       ],
-      "keys": []
+      "keys": [],
+      "description": "The version, the license and the people.",
+      "alias": [
+        "version",
+        "license",
+        "credits",
+        "info"
+      ]
     },
     {
       "id": "tab.keep",
@@ -623,21 +931,51 @@
       "label": "Open in reader",
       "menu": [],
       "keys": [],
-      "when": "a hub is open"
+      "when": "a hub is open",
+      "description": "The note as a finished page, with nothing to edit.",
+      "alias": [
+        "reading view",
+        "read mode",
+        "preview",
+        "present",
+        "presentation mode",
+        "slides",
+        "hide markdown"
+      ],
+      "first": "file.connect"
     },
     {
       "id": "reader.export",
       "label": "Export hub as a site…",
       "menu": [],
       "keys": [],
-      "when": "a hub is open"
+      "when": "a hub is open",
+      "description": "The whole hub as a website.",
+      "alias": [
+        "website",
+        "publish",
+        "web pages",
+        "html",
+        "download"
+      ],
+      "first": "file.connect"
     },
     {
       "id": "reader.noteHtml",
       "label": "Export note as HTML…",
       "menu": [],
       "keys": [],
-      "when": "a note is open"
+      "when": "a note is open",
+      "description": "A page that any browser opens.",
+      "alias": [
+        "web page",
+        "publish",
+        "share",
+        "send",
+        "save as html",
+        "pdf",
+        "print"
+      ]
     },
     {
       "id": "hub.files",
@@ -656,6 +994,7 @@
         "sidebar",
         "browser"
       ],
+      "first": "file.connect",
       "from": "kit"
     },
     {
@@ -675,6 +1014,7 @@
         "go to app",
         "open in"
       ],
+      "first": "file.connect",
       "from": "kit"
     },
     {

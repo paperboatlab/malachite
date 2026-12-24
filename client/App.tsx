@@ -996,7 +996,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     [registered, saveWithVersion],
   );
   const searchItems = useCallback(
-    () => listed().map((i) => (i.id === "c:file.save" ? { ...i, run: () => saveWithVersion(i.run) } : i)),
+    () => listed().map((i) => (i.id === "file.save" ? { ...i, run: () => saveWithVersion(i.run) } : i)),
     [listed, saveWithVersion],
   );
   const { collapseAll, describe, fileTree } = useFileTree({

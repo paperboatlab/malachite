@@ -553,6 +553,7 @@ registerBlock(
     label: "Text",
     group: "Basic",
     glyph: "¶",
+    alias: ["paragraph", "plain", "body", "words"],
     is: (n) => n.type === s.paragraph,
     insert: toKind(setBlockType(s.paragraph)),
   },
@@ -563,7 +564,7 @@ registerBlock(
     icon: "heading-1",
     is: (n) => n.type === s.heading && n.attrs.level === 1,
     shortcut: "#",
-    keys: "title",
+    alias: ["title", "h1", "big heading", "header"],
     insert: toKind(setBlockType(s.heading, { level: 1 })),
   },
   {
@@ -573,7 +574,7 @@ registerBlock(
     icon: "heading-2",
     is: (n) => n.type === s.heading && n.attrs.level === 2,
     shortcut: "##",
-    keys: "subtitle",
+    alias: ["subtitle", "h2", "section", "header"],
     insert: toKind(setBlockType(s.heading, { level: 2 })),
   },
   {
@@ -583,6 +584,7 @@ registerBlock(
     icon: "heading-3",
     is: (n) => n.type === s.heading && (n.attrs.level as number) >= 3,
     shortcut: "###",
+    alias: ["h3", "subsection", "small heading", "header"],
     insert: toKind(setBlockType(s.heading, { level: 3 })),
   },
   {
@@ -592,7 +594,7 @@ registerBlock(
     icon: "list-unordered",
     is: (n) => n.type === s.bullet_list && !firstIsBox(n),
     shortcut: "-",
-    keys: "bullet",
+    alias: ["bullets", "unordered list", "dots", "points"],
     insert: toKind(wrapIn(s.bullet_list, { tight: true, bullet: "-" })),
   },
   {
@@ -602,18 +604,17 @@ registerBlock(
     glyph: "1.",
     is: (n) => n.type === s.ordered_list,
     shortcut: "1.",
-    keys: "ordered",
+    alias: ["ordered list", "steps", "enumerate", "1 2 3"],
     insert: toKind(wrapIn(s.ordered_list, { tight: true, order: 1, delim: "." })),
   },
   {
     id: "todo",
-    // the menu's filter matches the label alone, so the words it is found by are in it: "to-do", "task", "checkbox"
-    label: "To-do (checkbox, task)",
+    label: "To-do",
     group: "Basic",
     icon: "tasklist",
     is: (n) => n.type === s.bullet_list && firstIsBox(n),
     shortcut: "[]",
-    keys: "task check",
+    alias: ["checkbox", "task", "checklist", "check", "tick"],
     insert: (view) => {
       toKind(wrapIn(s.bullet_list, { tight: true, bullet: "-" }))(view);
       const st = view.state;
@@ -629,17 +630,17 @@ registerBlock(
     icon: "quote",
     is: (n) => n.type === s.blockquote,
     shortcut: ">",
+    alias: ["blockquote", "citation", "cite", "said"],
     insert: toKind(wrapIn(s.blockquote)),
   },
   {
     id: "separator",
-    // the menu's filter matches the label alone, so the words it is found by are in it: "divider", "line", "hr"
-    label: "Separator (divider, line, hr)",
+    label: "Separator",
     group: "Insert",
     glyph: "—",
     is: (n) => n.type === s.horizontal_rule,
     shortcut: "---",
-    keys: "divider line hr rule horizontal",
+    alias: ["divider", "line", "hr", "horizontal rule", "break"],
     insert: insertSeparator,
   },
 );
