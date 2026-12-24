@@ -44,11 +44,11 @@ export const workspaceRoutes: Routes<Ctx> = {
       const h = infos().find((x) => x.id === body.id);
       if (!h) throw new HubError(say("malachite.msg.no-such-hub"), 404);
       if (h.missing) throw new HubError(say("malachite.msg.hub-folder-missing", { name: h.name, path: h.shown }), 410);
-      switchTo(h.path);
+      await switchTo(h.path);
       return { workspace: workspace() };
     }
     if (typeof body.path !== "string") {
-      switchTo(null);
+      await switchTo(null);
       return { workspace: null };
     }
     const typed = body.path.trim();
@@ -74,7 +74,7 @@ export const workspaceRoutes: Routes<Ctx> = {
         ...refusal(say("malachite.msg.folder-not-a-hub", { name: path.basename(folder) })),
         notHub: { name: path.basename(folder), path: folder },
       });
-    switchTo(root);
+    await switchTo(root);
     const open = isFile
       ? path.relative(current()!.hub.root, fs.realpathSync(abs)).split(path.sep).join("/")
       : undefined;
@@ -107,7 +107,7 @@ export const workspaceRoutes: Routes<Ctx> = {
     const dir = defaultFolder(name);
     if (fs.existsSync(dir)) throw new HubError(say("malachite.msg.hub-folder-exists", { path: dir }), 409);
     fs.mkdirSync(dir, { recursive: true });
-    switchTo(dir);
+    await switchTo(dir);
     const { hub } = need();
     trust(hub.id, hub.root);
     return { workspace: workspace() };

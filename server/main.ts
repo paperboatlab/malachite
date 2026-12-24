@@ -16,8 +16,9 @@ import { NoSession, Sessions } from "./sessions.ts";
 import { Edits, FILES, LINES } from "./edits.ts";
 import { Live, type LiveTimes } from "./live.ts";
 import { kept, notKept as notWritten } from "./kept.ts";
-import { CLOSED_CHANGES, finishPacks, History, plainGit } from "./history.ts";
-import { Hub, HubError, isViewPath, launched, Moved } from "./hub.ts";
+import { hold, isBusy, LONG_MS, whenFree, withLock } from "./fileLock.ts";
+import { CLOSED_CHANGES, finishPacks, History, historyLock, plainGit } from "./history.ts";
+import { exampleAt, Hub, HubError, isViewPath, launched, Moved, peek } from "./hub.ts";
 import { addRecent, hubAbove, remember, settings, watchSettings } from "./knownHubs.ts";
 import { say } from "../shared/messages.ts";
 import { HUB_HEADER, hubTag } from "../shared/hubTag.ts";
@@ -57,13 +58,18 @@ const UPLOAD_MAX = 2 ** 31; // 2 GiB: a video from a lab camera, not a disk imag
 const LIVE_MAX = 8 << 20;
 /** How long the files stay still before an idle version: a burst of edits is one version, not one per keystroke. */
 const HISTORY_IDLE_MS = 120_000;
+/** How long until a version is tried again that couldn't be made while another program worked on the hub's history. */
+const AGAIN_MS = 2_000;
+/** What a person asks for and isn't done before a version is made: it waits for the hub's history, a few seconds. */
+const NEED_HISTORY: ReadonlySet<string> = new Set(["POST /api/versions/keep", "POST /api/versions/restore"]);
 
 export type { Workspace };
 
 /** `share`: the hub also on another address, for others (`--share`, share.ts). `ask`: a plain folder the page offers to make a hub (NotAHub) instead of making it one unasked. `historyIdleMs`:
  *  how long the hub's files must be still before the idle version (two minutes; the tests take less, so they need
  *  not wait). `writeMs`: how long after the last change a live note's file is written (the tests take less, so they
- *  need not wait). `live`: the tests' own times and limits for it. */
+ *  need not wait). `soonMs`: how long a person waits for a hub's history that another program works on (the tests take
+ *  less). `live`: the tests' own times and limits for it. */
 /** Which server an answer is from, and a request is for (the kit's SERVER_HEADER). */
 const SERVER_HEADER = "x-paperboat-server";
 
@@ -76,8 +82,9 @@ export function serve(
     historyIdleMs = HISTORY_IDLE_MS,
     share: to,
     writeMs,
+    soonMs,
     live: times,
-  }: { historyIdleMs?: number; share?: ShareTo; writeMs?: number; live?: LiveTimes } = {},
+  }: { historyIdleMs?: number; share?: ShareTo; writeMs?: number; soonMs?: number; live?: LiveTimes } = {},
 ) {
   const gateway = process.env.PAPERBOAT_GATEWAY_TOKEN;
   if (gateway !== undefined && (gateway.length < 32 || to)) throw Error("Invalid gateway configuration");
@@ -138,7 +145,7 @@ export function serve(
     if (!hub.example) writeWhole(serving, String(process.pid), { within: hub.root });
     // the history: other machines' pasts first, then what changed while no Malachite was watching
     doing("Reading the history");
-    const history = new History(hub);
+    const history = new History(hub, 0);
     if (history.full) hub.notice(notKept(VERSIONS));
     keep(hub, VERSIONS, () => {
       history.merge();
@@ -150,7 +157,10 @@ export function serve(
     const save = (rest?: Who) => (edits ? edits.version(rest) : history.save());
     let saidFull = false; // no version for want of room: said once, until one is made again
     let failure: unknown; // why the last version couldn't be made
+    let again: NodeJS.Timeout | undefined; // it is tried again: another program works on the history
     const commit = (rest?: Who) => {
+      clearTimeout(again);
+      const waited = isBusy(failure);
       try {
         failure = undefined;
         const id = save(rest);
@@ -163,7 +173,8 @@ export function serve(
         return id;
       } catch (e) {
         failure = e ?? new Error("no version");
-        console.error(`malachite: history: ${(e as Error).message}`);
+        if (isBusy(e)) again = setTimeout(() => commit(), Math.min(historyIdleMs, AGAIN_MS)).unref();
+        if (!isBusy(e) || !waited) console.error(`malachite: history: ${(e as Error).message}`);
         if (diskFull(e) && !saidFull) {
           saidFull = true;
           emit({ type: "notices", notices: [notKept(VERSIONS)] });
@@ -231,14 +242,14 @@ export function serve(
         saveSoon();
       }, 120);
     });
-    // `stopping`: the server goes, and nothing runs after it; else the window waits for this close, not for the bundle
-    const close = (stopping = false) => {
+    const end = (stopping: boolean) => {
       if (live && shared?.root === real(hub.root)) live.close(); // what was typed in the live notes is written
       watcher.close();
       viewsWatcher.close();
       clearTimeout(viewsTimer);
       clearTimeout(timer);
       clearTimeout(saveTimer);
+      clearTimeout(again);
       clearTimeout(packTimer);
       sessions.stop(); // this hub's sessions end; the daemon connection stays for the next hub
       try {
@@ -252,6 +263,22 @@ export function serve(
         if (!hub.example && fs.readFileSync(serving, "utf8") === String(process.pid)) removeWithin(hub.root, serving);
       } catch {
         /* gone */
+      }
+    };
+    // `stopping`: the server goes, and nothing runs after it: its last version waits for another program's work on the
+    // history, as nobody waits for an answer; else the window waits for this close, not for the bundle
+    const close = (stopping = false) => {
+      let free = () => {};
+      if (stopping && history.ok)
+        try {
+          free = hold(history.lock, LONG_MS);
+        } catch {
+          /* the next open saves it */
+        }
+      try {
+        end(stopping);
+      } finally {
+        free();
       }
     };
     const holdSave = () => clearTimeout(saveTimer);
@@ -289,10 +316,8 @@ export function serve(
           ...(cur.hub.example ? { example: cur.hub.example } : {}),
         }
       : null;
-  /** Switches the hub at runtime (null: none, the Start page): the new one opens before the old one closes,
-   *  so a hub that can't open leaves the page where it was. */
-  const switchTo = (dir: string | null) => {
-    if (dir && cur && fs.realpathSync(dir) === cur.hub.root) return;
+  /** The new hub opens before the old one closes, so one that can't open leaves the page where it was. */
+  const swap = (dir: string | null) => {
     const next = dir ? work(dir) : null;
     cur?.close();
     cur = next;
@@ -302,6 +327,32 @@ export function serve(
       keep(hub, "this hub in your recent files", () => addRecent({ kind: "hub", path: hub.root, hub: hub.id }));
     }
     emit({ type: "workspace" });
+  };
+  /** The lock of the history of the hub in `dir`: none for a folder that is no hub yet, and for an example. */
+  const lockOf = (dir: string) => {
+    const id = exampleAt(dir) ? undefined : peek(dir)?.id;
+    return id ? [historyLock(id)] : [];
+  };
+  let switching: Promise<unknown> = Promise.resolve();
+  /** Switches the hub at runtime (null: none, the Start page), once no other program works on the histories of the two;
+   *  the open one answers meanwhile. One switch after the other, in the order they were asked for. */
+  const switchTo = (dir: string | null): Promise<void> => {
+    const turn = switching.then(async () => {
+      if (dir && cur && fs.realpathSync(dir) === cur.hub.root) return;
+      const old = cur,
+        opens = dir ? lockOf(dir) : [],
+        closes = old?.history.ok ? [old.history.lock] : [];
+      try {
+        await whenFree([...opens, ...closes], () => swap(dir), soonMs);
+      } catch (e) {
+        // the old hub closes without its last version: the next open makes it. A shared one stays open: what was typed
+        // in it live, and by whom, is known here alone
+        if (!isBusy(e) || !closes.includes(e.lock) || old?.edits) throw e;
+        await whenFree(opens, () => swap(dir), soonMs);
+      }
+    });
+    switching = turn.catch(() => {}); // who asked for this one goes on before the next one starts
+    return turn;
   };
   const need = (): Open => {
     if (!cur) throw new HubError(say("malachite.msg.no-hub-open"), 409);
@@ -315,7 +366,12 @@ export function serve(
       throw new HubError(say("malachite.msg.other-hub"), 409);
     return open;
   };
-  if (hubDir) switchTo(hubDir);
+  if (hubDir) {
+    // nobody is answered yet, so this waits with the whole process
+    const [lock] = lockOf(hubDir);
+    if (lock) withLock(lock, () => swap(hubDir));
+    else swap(hubDir);
+  }
 
   const host = () => [
     `127.0.0.1:${server.address() && (server.address() as any).port}`,
@@ -420,21 +476,29 @@ export function serve(
       const open = mine(req),
         inHub = IN_HUB.get(route);
       if (inHub) {
-        const { edits, flushHistory, live: l } = open;
+        const { edits, flushHistory, live: l, history } = open;
         const saved = LINES.get(route)?.(url, body);
         // a route that writes the hub's files waits for the live notes (live.ts): what was typed in them is written
         // first, and one whose file the route changed is read again when it has run
         // It starts before the change is recorded (edits.change), which reads the file it is made on.
-        const held =
-          l && (saved || FILES.has(route))
-            ? l.hold(saved ? [open.hub.rel(open.hub.resolve(String(saved.file ?? "")))] : undefined)
-            : undefined;
-        try {
-          const run = () => inHub({ ...c, ...open });
-          return respond(res, await (edits ? edits.change(route, saved, flushHistory, run) : run()));
-        } finally {
-          held?.();
-        }
+        const answered = async () => {
+          const held =
+            l && (saved || FILES.has(route))
+              ? l.hold(saved ? [open.hub.rel(open.hub.resolve(String(saved.file ?? "")))] : undefined)
+              : undefined;
+          try {
+            const run = () => inHub({ ...c, ...open });
+            return await (edits ? edits.change(route, saved, flushHistory, run) : run());
+          } finally {
+            held?.();
+          }
+        };
+        if (!NEED_HISTORY.has(route) || !history.ok) return respond(res, await answered());
+        const kept = () => {
+          if (cur !== open) throw new HubError(say("malachite.msg.other-hub"), 409); // another one opened meanwhile
+          return answered();
+        };
+        return respond(res, await whenFree([history.lock], kept, soonMs));
       }
       return send(res, 404, refusal(say("malachite.msg.bad-request", { why: `no ${route}` })));
     } catch (e) {

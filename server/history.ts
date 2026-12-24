@@ -11,7 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { checkWithin, checkWritable, writeWhole } from "@paperboatlab/ui/write-server";
 import { diskFull } from "./disk.ts";
-import { withLock } from "./fileLock.ts";
+import { LONG_MS, withLock } from "./fileLock.ts";
 import { gitProgram, ownEnv, ownSettings, programEnv, userSettings } from "./git.ts";
 import { HubError, machine, type Hub } from "./hub.ts";
 import { paperboatHome } from "./knownHubs.ts";
@@ -75,6 +75,9 @@ export function finishPacks(failed: (e: Error) => void) {
 
 export { machine };
 
+/** The lock of the history of the hub `id`: whoever writes it has it, `paperboat hub` too. */
+export const historyLock = (id: string) => path.join(paperboatHome(), "hubs", id, "git.lock");
+
 export class History {
   readonly gitDir: string;
   readonly ok: boolean;
@@ -82,10 +85,17 @@ export class History {
   readonly full: boolean = false;
   private hub: Hub;
   private emptyTree?: string;
+  readonly lock: string;
+  private readonly wait: number;
 
-  constructor(hub: Hub) {
+  /** `wait`: how long it waits for another program that works on this history, with the whole process: a command's time.
+   *  A server gives 0, since everybody else would wait too: what it asks then is refused (fileLock.ts's `isBusy`), and
+   *  it takes the lock itself where it can wait and go on (`whenFree`). */
+  constructor(hub: Hub, wait = LONG_MS) {
     this.hub = hub;
+    this.wait = wait;
     this.gitDir = path.join(paperboatHome(), "hubs", hub.id, "git");
+    this.lock = historyLock(hub.id);
     // no Git: no history, the hub still works; an example has none (it changes in its repository, never here)
     let ok = !hub.example,
       program = "";
@@ -127,10 +137,11 @@ export class History {
     this.full = !room;
   }
 
-  /** `fn` while no other process runs Git in this hub's history (malachite#488: two servers on one hub raced on Git's
-   *  `init` and its index.lock). Held again by this process, it is not waited for twice. */
+  /** `fn` while no other process writes this hub's history (malachite#488: two servers on one hub raced on Git's `init`
+   *  and its index.lock). Held again by this process, it is not waited for twice. What only reads takes no lock: Git
+   *  writes a version whole before it names it, so a reader has the versions before or after, never half of one. */
   private locked<T>(fn: () => T): T {
-    return withLock(path.join(paperboatHome(), "hubs", this.hub.id, "git.lock"), fn);
+    return withLock(this.lock, fn, this.wait);
   }
 
   /** What Git is given in place of the user's settings and the hub's (git.ts). Written only where it changed: a full
@@ -156,9 +167,6 @@ export class History {
   /** One Git command in the hub's history, as bytes; `env` adds to its environment (a second index, say), `input` is
    *  what it reads. */
   private run(args: string[], env?: NodeJS.ProcessEnv, input?: string | Buffer): Buffer {
-    return this.locked(() => this.runNow(args, env, input));
-  }
-  private runNow(args: string[], env?: NodeJS.ProcessEnv, input?: string | Buffer): Buffer {
     const program = gitProgram(this.hub.root); // looked up at each call, as a name on PATH would be
     if (!program) throw Object.assign(new Error("spawn git ENOENT"), { code: "ENOENT" });
     return execFileSync(program, args, {
@@ -652,27 +660,29 @@ export class History {
     this.hub.writable(...(rel ? [rel] : []));
     if (!this.ok) throw new Error("this hub keeps no versions");
     if (!/^[0-9a-f]{7,40}$/.test(id)) throw new Error(`no version ${id}`);
-    try {
-      this.checkPaths(id); // before anything is written
-      this.save("Before a restore");
+    return this.locked(() => {
       try {
-        this.checkout(id, rel || ".");
+        this.checkPaths(id); // before anything is written
+        this.save("Before a restore");
+        try {
+          this.checkout(id, rel || ".");
+        } catch (e) {
+          throw this.stopped(plainGit(e), rel || ".");
+        }
       } catch (e) {
-        throw this.stopped(plainGit(e), rel || ".");
+        throw plainGit(e);
       }
-    } catch (e) {
-      throw plainGit(e);
-    }
-    // views/ of a version from before they moved to .paperboat/views/: moved again, and in place of the view of that
-    // name (Restore is the hub as it was; the state before it was saved first), so there are never two
-    this.hub.moveViews(this.restoredViews(id, rel));
-    const when = this.git("log", "-1", "--format=%aI", id).trim().slice(0, 16).replace("T", " ");
-    try {
-      return this.save(`Restored ${rel || "the hub"} from ${when}`, whoActs());
-    } catch (e) {
-      console.error(`malachite: history: ${(e as Error).message}`); // the files are back: the next version has them
-      return null;
-    }
+      // views/ of a version from before they moved to .paperboat/views/: moved again, and in place of the view of that
+      // name (Restore is the hub as it was; the state before it was saved first), so there are never two
+      this.hub.moveViews(this.restoredViews(id, rel));
+      const when = this.git("log", "-1", "--format=%aI", id).trim().slice(0, 16).replace("T", " ");
+      try {
+        return this.save(`Restored ${rel || "the hub"} from ${when}`, whoActs());
+      } catch (e) {
+        console.error(`malachite: history: ${(e as Error).message}`); // the files are back: the next version has them
+        return null;
+      }
+    });
   }
 
   /** A restore's failure, said as one that stopped part way when files are already as the version has them: each is
@@ -951,9 +961,11 @@ export class History {
 
   /** Every other machine's bundle, merged in: their past joins ours; the files on disk stay as they are. */
   merge(): string[] {
-    const dir = path.join(this.hub.root, ".paperboat", "history"),
-      joined: string[] = [];
-    if (!this.ok || !fs.existsSync(dir)) return joined;
+    const dir = path.join(this.hub.root, ".paperboat", "history");
+    return this.ok && fs.existsSync(dir) ? this.locked(() => this.mergeFrom(dir)) : [];
+  }
+  private mergeFrom(dir: string): string[] {
+    const joined: string[] = [];
     for (const f of fs.readdirSync(dir).filter((f) => f.endsWith(".bundle") && f !== `${machine()}.bundle`)) {
       const m = f.slice(0, -".bundle".length),
         ref = `refs/machines/${m}/main`;

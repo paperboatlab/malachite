@@ -47,7 +47,7 @@ export type Ctx = {
   emit: (e: Record<string, unknown>) => void;
   workspace: () => Workspace;
   /** Switches the hub (null: none, the Start page); the new one opens before the old one closes. */
-  switchTo: (dir: string | null) => void;
+  switchTo: (dir: string | null) => Promise<void>;
   /** The open hub, or a 409 when none is. */
   need: () => Open;
   /** The open hub, or null. */

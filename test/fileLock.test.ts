@@ -72,12 +72,12 @@ test("an old lock whose owner still works is waited for", {
   assert.equal(said.trim(), "here\nin");
 });
 
-test("a lock whose owner still works after two minutes is refused in words, and stays its owner's", {
+test("a lock whose owner still works when the wait is over is refused in words, and stays its owner's", {
   timeout: 20_000,
   skip: !up() && "no process here is older than the lock",
 }, (t) => {
   const dir = oldLock(1);
-  // the two minutes go by at once
+  // the wait goes by at once
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   t.mock.method(Atomics, "wait", () => t.mock.timers.tick(10_000));
   assert.throws(
