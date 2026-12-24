@@ -190,25 +190,6 @@ export type BlockApi = {
 /** What a note leaves in the window's DocStates: its ProseMirror state, history and all. */
 type KeptBlocks = { state: EditorState };
 
-/** The step that makes `state` read `text`: only the part that differs is replaced, so the caret stays outside it;
- *  a step of its own in the history (closeHistory), marked `reload` so it isn't saved back as typing. */
-export function reloadStep(state: EditorState, text: string): Transaction | null {
-  const next = parse(text),
-    tr = state.tr;
-  const start = state.doc.content.findDiffStart(next.content);
-  if (start !== null) {
-    let { a, b } = state.doc.content.findDiffEnd(next.content)!;
-    const overlap = start - Math.min(a, b);
-    if (overlap > 0) {
-      a += overlap;
-      b += overlap;
-    }
-    tr.replace(start, a, next.slice(start, b));
-  }
-  if (next.attrs.front !== state.doc.attrs.front) tr.setDocAttribute("front", next.attrs.front);
-  if (!tr.docChanged) return null;
-  return closeHistory(tr).setMeta("reload", true);
-}
 type CursorUiState = {
   caret: CursorRect | null;
   bounds: CursorRect | null;
@@ -1110,7 +1091,7 @@ export function BlockEditor({
         ? kept.data.state.reconfigure({ plugins: mounted })
         : EditorState.create({ doc: parse(text), plugins: mounted });
     if (kept && !kept.same) {
-      const tr = reloadStep(state, text);
+      const tr = mergeStep(state, serialize(state.doc), text, true);
       if (tr) state = state.apply(tr);
     }
     const view = new EditorView(host.current!, {
@@ -1362,7 +1343,7 @@ export function BlockEditor({
       },
       reload: (t) => {
         if (view.isDestroyed) return false;
-        const tr = reloadStep(view.state, t);
+        const tr = mergeStep(view.state, serialize(view.state.doc), t, true);
         if (tr) view.dispatch(tr);
         return !!tr;
       },
