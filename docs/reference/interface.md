@@ -122,8 +122,8 @@ A right-click on a row has its menu:
 | Entry | Keys | What it does |
 | --- | --- | --- |
 | **Open** | {kbd}`Enter` | Shows the file in the preview tab |
-| **Open to the side** | {kbd}`Ctrl Enter` | Opens it in a tab beside the current one, which stays in view |
-| **New file here…**, **New folder here** | {kbd}`Ctrl N` | On a folder |
+| **Open to the side** | | Opens it in a tab beside the current one, which stays in view |
+| **New file here…**, **New folder here** | | On a folder: makes one in it |
 | **Open in** an app | | For a file of another Paperboat app |
 | **Open in browser** | | For a web page of the hub |
 | **Seal…** | | [[guides/organise/seal-a-note\|Seals]] a note |
