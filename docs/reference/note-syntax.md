@@ -329,6 +329,8 @@ A `toctree` block lists the notes that belong under this one. It makes the [[gui
 
 Each line is one link. Without words of its own, it shows the title of the note. Empty lines don't matter. A heading of level 2 or deeper above the block becomes the name of the group.
 
+With `toctree hidden` in the first line, the block sets the order in the same way, and the reader doesn't draw it. That suits a page that lists its notes in [[guides/organise/set-contents-order#describe-the-pages-in-a-table|a table of its own]].
+
 ## Separators
 
 ```markdown
@@ -390,7 +392,7 @@ The guides of the Paperboat apps draw some tables from files that the app writes
 ```
 ~~~
 
-After `reference` stands what the table shows: `keys`, `commands`, `settings` or `messages`. It is read from `export/commands.json` at the top of the hub, or from a file that you name after it. The block itself stays empty. The table shows in the [[concepts/the-reader|reader]] and in an exported site; in the note the block is code. [[reference/commands|Commands]] is a page made this way.
+After `reference` stands what the table shows: `keys`, `commands`, `settings` or `messages`. It is read from `export/commands.json` at the top of the hub, or from a file that you name after it. The block itself stays empty. The table shows in the [[concepts/the-reader|reader]] and in an exported site; in the note the block is code. [[reference/commands|Commands]] is a page made this way, and [[technical/docs-and-ci#draw-lists-from-the-code|Build an app's guide]] shows what such a file holds.
 
 ## What stays as you wrote it
 

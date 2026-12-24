@@ -146,7 +146,7 @@ In the note it looks like this:
 > [!success] Result
 > The tank drains as the law says. The valve acts like a hole of 6.0 mm, not 7.5 mm.
 
-Then set `status` above the title to **done**.
+The report is finished, so say it: open the menu of **status** above the title, choose **Other…**, type `done` and press {kbd}`Enter`.
 
 ## Send it
 
