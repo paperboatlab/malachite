@@ -298,6 +298,8 @@ a.wl.miss:hover, .wl.miss:hover, .pm-doc .miss:hover, .pm-doc .miss a:hover, .pm
 .gnum { flex: none; white-space: pre; }
 .graphpage .panel-head > .tools { margin-left: auto; }
 .vbar { display: flex; align-items: center; gap: var(--space-2); padding: 10px var(--panel-pad); border-bottom: 1px solid var(--line); flex: none; flex-wrap: wrap; }
+.graphpage .vbar > .seg { margin-left: auto; }
+.earlier > span { max-width: 26ch; overflow: hidden; text-overflow: ellipsis; }
 .chip { all: unset; box-sizing: border-box; height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px 0 10px; border-radius: var(--radius-md); border: 1px solid var(--line-strong); background: var(--surface-raised); font: var(--size-2xs) var(--font-sans); color: var(--text); cursor: pointer; white-space: nowrap; }
 .chip:hover { border-color: var(--line-ink); }
 .chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }

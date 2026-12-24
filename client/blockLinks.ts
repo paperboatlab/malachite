@@ -12,6 +12,7 @@ import { api, type Item, type NoteData } from "./api.ts";
 import { createIn, createPath, startable } from "./create.ts";
 import type { Dropped, EmbedTarget } from "./editor/BlockEditor.tsx";
 import { linkActions } from "./fileActions.ts";
+import { linkText } from "./linkText.ts";
 import { mediaOf } from "./files.tsx";
 import { toast } from "./help.ts";
 
@@ -292,12 +293,7 @@ export function blockLinks(env: BlockLinksEnv) {
     }
     const p = to.path,
       note = /\.md$/i.test(p),
-      // as the embed picker writes it: the file's name, or its path where another file has that name
-      short = baseName(p).replace(/\.md$/i, ""),
-      clash = items.some(
-        (x) => x.path !== p && baseName(x.path).replace(/\.md$/i, "").toLowerCase() === short.toLowerCase(),
-      ),
-      link = `${bang}[[${clash ? p.replace(/\.md$/i, "") : short}]]`,
+      link = bang + linkText(items, p),
       stale = a.staleLinks?.(p) ?? [];
     return [
       { id: "open", label: note ? "Open note" : "Open file", icon: note ? "note" : "file", run: () => glance(p) },
