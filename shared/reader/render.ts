@@ -293,8 +293,9 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         const p = normal(decoded(dir + t.href));
         const found = resolve(p);
         if (!found) miss(t.href, "embed");
-        // not in the hub's list (a hidden file either): never read by its path, whether Create is offered or not
-        if (startKind(p) && !found) return missCard(p, t.text || p); // a diagram not drawn yet
+        // a card's file or a diagram that is not in the hub's list (not written yet, or hidden): never read by its path,
+        // whether Create is offered or not
+        if (!found && (CARD.test(p) || startKind(p))) return missCard(p, t.text || p);
         if (flat || !(CARD.test(p) || mediaOf(p)))
           return found === p && mediaOf(p) === "image"
             ? pictureHtml(hub, p, t.text)
