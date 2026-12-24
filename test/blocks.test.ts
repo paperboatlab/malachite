@@ -1066,7 +1066,7 @@ test("Blocks: '/' Image picks a picture (the hub's, or from this computer) with 
     assert.deepEqual(
       await picker
         .getByRole("option")
-        .evaluateAll((rows) => rows.map((r) => r.querySelector("span")?.firstChild?.textContent)),
+        .evaluateAll((rows) => rows.map((r) => r.querySelector(".search-icon + span")?.firstChild?.textContent)),
       ["From this computer…", "tank.png"],
       "images only: no note, no other file",
     );
@@ -2148,7 +2148,7 @@ test("Blocks: a right click in the note opens the Note menu there; its Insert ma
       first = doc.locator("p", { hasText: "First." });
     await first.waitFor();
     await first.click({ button: "right" });
-    const menu = page.locator(".ctxmenu").getByRole("menu", { name: "Note" });
+    const menu = page.locator(".pop-float").getByRole("menu", { name: "Note" });
     await menu.waitFor();
     for (const item of ["Insert Julia cell", "Insert Python cell", "Insert table", "Insert diagram"])
       await menu.getByRole("menuitem", { name: item }).waitFor();
@@ -2166,7 +2166,7 @@ test("Blocks: a right click in the note opens the Note menu there; its Insert ma
     await page.keyboard.press("Escape");
     await doc.locator(".pm-code-head").first().click({ button: "right" });
     await page.waitForTimeout(300);
-    assert.equal(await page.locator(".ctxmenu").count(), 0);
+    assert.equal(await page.locator(".pop-float").count(), 0);
     // a sealed note: the menu all the same, its inserts greyed with why (0.1.7's), nothing written
     await page.goto(`${url}?open=notes/s.md`);
     const kept = page.locator(".pm-doc p", { hasText: "Kept as it is." });

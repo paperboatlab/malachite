@@ -675,8 +675,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   // Rename…'s prompt for a note a toctree lists (tocFixes, set once the fixes are made below)
   const renamedRef = useRef<(from: string, to: string) => void>(() => {});
   const shownItems = useMemo(() => (allFiles ? items : items.filter((i) => !i.minor)), [items, allFiles]);
-  // the hub's contents, while Files follows them or the open note has a toctree (its Contents card checks them)
-  const contents = useHubContents(items, filesOrder === "contents" || hasTocBlock(note?.text));
+  // the hub's contents, while Files follows them, the Graph shows (its tree starts at their start note) or the open
+  // note has a toctree (its Contents card checks them)
+  const contents = useHubContents(items, filesOrder === "contents" || page === "graph" || hasTocBlock(note?.text));
   // the tree's rows in Files' order, with a ghost row for each toctree line to no note (treeOrder.ts)
   const treeRows = useMemo(() => ordered(entries, contents, filesOrder), [entries, contents, filesOrder]);
   const {
@@ -1218,7 +1219,10 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
               </div>
             )}
             {page !== "notes" && (
-              <OtherPages {...{ allLinks, current, fail, glance, items, log, mdCount, ro, show, step, wsId }} />
+              <OtherPages
+                {...{ allLinks, copy, current, fail, glance, items, log, mdCount, ro, show, step, wsId }}
+                start={contents?.start?.path}
+              />
             )}
           </main>
         )}
