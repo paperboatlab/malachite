@@ -4,27 +4,27 @@ One field finds a note by its title, a file by its name, and every command of Ma
 
 ## Find a note or a file
 
-Press {kbd}`Ctrl K`, or press **Search** at the left edge of the window, and type a part of the name. {kbd}`Up` and {kbd}`Down` go through the results, and {kbd}`Enter` opens one.
+Press {kbd}`Ctrl K`, or press **Search** at the left edge of the window, and type a word of the name. {kbd}`Up` and {kbd}`Down` go through the results, and {kbd}`Enter` opens one.
 
 > [!note] Picture: malachite-search-a-hub-palette
-> **Shows:** the search window with notes, files and tags that match a word.
-> **State:** a copy of the example Tank Lab; {kbd}`Ctrl K` pressed and `level` typed; **All** chosen.
-> **Labels:** 1 the field, 2 what to search in, 3 a note, 4 a file, 5 a tag.
+> **Shows:** the search window with files, notes and other things that match a word.
+> **State:** a copy of the example Tank Lab; {kbd}`Ctrl K` pressed and `level` typed.
+> **Labels:** 1 the field, 2 a heading, 3 a note with its folder, 4 the keys.
 > **Crop:** the search window.
-> **Alt:** A search field with the word level, and a list of notes, files and tags that match it.
+> **Alt:** A search field with the word level, and under it the files, notes and tags that match, each kind under its own heading.
 > **Caption:** The result for `level` in the example Tank Lab.
 
-The letters only have to come in the right order. `step respnse` still finds *Step response at 5 cm*.
+The beginning of a word is enough, the words can come in any order, and one wrong letter is forgiven: `step respnse` still finds *Step response at 5 cm*.
 
-| The list has | What it matches | What {kbd}`Enter` does |
+| Heading | What it matches | What {kbd}`Enter` does |
 | --- | --- | --- |
 | Notes | The title | Opens the note |
 | Files | The name of the file | Opens the file |
-| Words in a diagram | The text of its shapes, such as *Fill to the setpoint* | Opens the note that holds the diagram |
+| Diagrams | The text in a shape, such as *Fill to the setpoint* | Opens the note that holds the diagram |
 | Tags | `#pump`, with the number of notes that have it | Opens **Views**, where you can [[guides/see-results/use-views\|filter by the tag]] |
-| Commands | Their names, such as *Restart the Python session* | Runs the command |
+| Commands | The name, or another word for it | Runs the command |
 
-**All**, **Notes**, **Files** and **Commands** above the list narrow it. {kbd}`Tab` goes from one to the next.
+The heading with the best match comes first. {kbd}`Tab` shows only the kind you have selected, for example the notes, and a second {kbd}`Tab` shows everything again.
 
 ## Find words inside a note
 
@@ -49,7 +49,9 @@ projects/tank-level/notes/step-response-5cm.md:14:Second step test on the tank a
 
 ## Find a command
 
-When you don't remember a key or a menu, type what you want to do. `seal`, `export` or `screenshot` finds the command, with its key beside it. A grey command can't run at the moment. Point at it to read why.
+When you don't remember a key or a menu, type what you want to do. Malachite knows other words for its commands as well: `kanban` finds **Views**, and `delete` finds **Move to trash**. The line below the list says what the command does and in which menu it is. A grey command can't run at the moment, and the same line says why, for example *Open a note first.*
+
+With nothing typed, the list starts with the commands you used lately.
 
 The field also works while no hub is open. It then finds commands and the [[guides/organise/open-an-example|examples]].
 

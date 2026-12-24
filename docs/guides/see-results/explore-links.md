@@ -1,6 +1,6 @@
 # Explore links
 
-Every link in a hub can be followed in both directions. Look at a single note's neighbours in the **Links** panel, or at the whole hub in the graph.
+Every link in a hub can be followed in both directions. Look at a single note's neighbours in the **Links** panel, or at the whole hub as a graph or a tree.
 
 ## See what mentions a note
 
@@ -40,7 +40,21 @@ The graph starts with the [[guides/see-results/use-views|view]] you chose last, 
 
 To find the open note in it, choose {menu}`Note > Show in graph`.
 
-A circle without lines is a note with no link to or from it. Look for these now and then: nobody finds such a note by following links.
+## Read the hub from one note
+
+Press **Tree** at the right of the **Graph** page. The tree begins at the hub's first note, at the left, and follows the links from there. Every file stands in it once, as near to the first note as its links allow.
+
+> [!note] Picture: malachite-explore-links-tree
+> **Shows:** the hub as a tree that begins at one note.
+> **State:** a copy of the example Tank Lab; **Graph** open with **Whole hub** and **Tree** on.
+> **Labels:** 1 **Graph** and **Tree**, 2 the note the tree begins at.
+> **Crop:** the graph page.
+> **Alt:** A tree that begins at the note Tank Lab at the left and branches to the notes and files at the right.
+> **Caption:** From *Tank Lab* to every note and file, by the shortest way.
+
+To begin at another note, right-click it and choose **Set as root**. A key with the name of the earlier note appears beside **Filter** and takes you back to it.
+
+Files that have no link at all stand at the end, under *Not linked*. Look at them now and then: nobody finds such a note by following links.
 
 ## See what happened
 

@@ -1,58 +1,89 @@
 # Manage a hub's packages
 
-Use this when a hub relies on packages, or you want it to.
+A hub can name the packages its notes rely on. Whoever opens the hub sees at once what is missing and installs it with one key. A **package** adds something to Paperboat and its apps: a plotting package for Julia, blocks for Simplicial, or [[guides/organise/make-a-package|templates for notes]].
+
+## Install what a hub asks for
+
+A line across the top of the window lists what the hub needs, with a tick beside what you have. Press **Install** on a row, or **Install all**.
 
 > [!note] Picture: malachite-manage-hub-packages-notice
 > **Shows:** the line that says which packages a hub needs.
-> **State:** a copy of the example My Hub with `julixplot = "^0.1"` and `control = "^0.3"` under `[packages]` in `.paperboat/hub.toml` (use the versions the index has); neither installed; the list of packages opened out.
+> **State:** a hub *Furuta Lab* by *Mei*: a copy of the example Tank Lab with that name and author (`paperboat hub config`), the package `labnotes` of [[guides/organise/make-a-package|Make a package]] in it, and `julixplot = "^0.2.0"` and `optimization = "^0.2.0"` beside it under `[packages]` in `.paperboat/hub.toml`; `labnotes` and `julixplot` installed, `optimization` not.
+> **Labels:** 1 what the hub needs, 2 a package you have, 3 one that is missing, 4 **Install all**.
 > **Crop:** the notice and the top of the window.
-> **Alt:** A line that says the hub needs two packages, with an Install key for each.
-> **Caption:** The hub opens at once; the packages can wait until you need them.
+> **Alt:** A line that says the hub needs three packages. Two have a tick, the third has an Install key.
+> **Caption:** The hub is open and can be read. The missing package can wait until you need it.
+
+You can do this later. Notes open without the packages, and only a cell that uses a missing one fails until it is installed. The line goes away when everything is there, and **×** hides it until you open the hub again.
+
+Each row says how things stand, for example *isn't installed: 0.2.3 fits* or *you have 0.1.0, older: 0.2.3 fits*. Where it says *isn't in any index you have*, Paperboat doesn't know a place to get the package from. [Add the index](pb:paperboat/guides/packages/index-add) that has it.
+
+## Open a hub that brings its own packages
+
+A hub can carry packages in its `packages` folder. If you made the hub, they are installed without a question. If somebody else made it, Malachite asks first.
 
 > [!note] Picture: malachite-manage-hub-packages-question
-> **Shows:** the question a hub asks when it brings packages of its own.
-> **State:** a hub *Furuta Lab* that somebody else made, with a package `labnotes` in its `packages/` folder, opened for the first time and not trusted.
-> **Labels:** 1 who made it, 2 the packages, 3 **Trust this hub**, 4 the key that installs and opens.
+> **Shows:** the question a hub asks when it brings a package of its own.
+> **State:** the hub *Furuta Lab* of the picture above, copied to another folder and opened for the first time, `labnotes` not installed.
+> **Labels:** 1 who made the hub, 2 the package, 3 **Trust this hub**, 4 the key that installs and opens.
 > **Crop:** the dialog.
 > **Alt:** A dialog that names who made the hub and lists its package, with keys to install it or to open the hub without it.
 > **Caption:** Malachite asks before it installs what a hub brings with it.
 
+Take the tick off a package you don't want. **Install 1 and open** installs the others, and **Open without them** installs none. Malachite asks again only when the hub brings a newer version.
+
+> [!warning] Nobody has checked these packages
+> They come from the person who made the hub. Blocks for Simplicial are programs that run on your computer with your rights, so they start without a tick. Install them only if you trust that person.
+
+**Trust this hub** stops the questions: its packages are then installed and updated by themselves, and web pages in the hub may run their scripts. You can change your mind in {menu}`Settings > Hub > Packages`, or in a terminal:
+
+```text
+$ paperboat hub untrust "Furuta Lab"
+Furuta Lab isn't trusted now: its own packages ask before they install
+```
+
+Trust is kept on your computer for this one folder. The hub can't give it to itself, and a copy in another folder asks again.
+
+## Name a package in your own hub
+
+When your notes use a package, name it in the hub, so that others get it too.
+
+1. Open {menu}`Settings > Hub > Packages` and press **Add to this hub…**.
+2. Choose the package. The row says what will be written, such as *0.2.3 installed · would add julixplot = ^0.2.3*.
+3. Press **Add to this hub**.
+
 > [!note] Picture: malachite-manage-hub-packages-settings
 > **Shows:** the packages of a hub in its settings.
-> **State:** the hub of the picture above after `julixplot` was installed; {menu}`Settings > Hub > Packages` in view.
-> **Crop:** the settings page from **Packages** to **Add to this hub…**.
-> **Alt:** A table with the packages the hub wants, where they come from and what is installed.
+> **State:** the hub of the first picture, with `julixplot` and `labnotes` installed and `optimization` not; {menu}`Settings > Hub > Packages` in view.
+> **Labels:** 1 what the hub wants, 2 what you have, 3 the key that takes a package off the hub.
+> **Crop:** the settings page from **Packages** down to **Trust this hub**.
+> **Alt:** A table with three packages, the versions the hub wants, where they come from and what is installed.
 > **Caption:** What the hub asks for, and what you have.
 
-## Install what a hub asks for
+The list is a part of the hub's settings file, `.paperboat/hub.toml`:
 
-1. Open the hub. A line at the top says which packages are not met.
-2. Press **Install** on one, or **Install all**.
+```toml
+[packages]
+labnotes = { path = "packages/labnotes" }
+julixplot = "^0.2.3"
+```
 
-Each row says why, such as *you have 0.1.0, older*. While installing it says *checking it fits…*, then *installed 0.2.0*, or why it can't be and that nothing was changed, with **Details**. The line goes away once every need is met. **×** hides it until the hub opens again.
+The first line is a package in the hub itself. [[guides/organise/make-a-package|Make a package]] writes such a line for you. The second is a package from an index, and `^0.2.3` stands for this version or a later one below 1.0.0.
 
-A hub you made, or trusted, installs its own packages without asking and says so. Any other hub asks first, once for each new version, naming who made it as unverified, listing what each package adds, and leaving toolkits unticked, since a toolkit is built and run on your computer. **Open without them** installs nothing. Index packages are only installed when you press for them.
+**×** at the end of a row takes the package off the hub. It stays installed on your computer until you [remove it](pb:paperboat/guides/packages/update-remove) in the Launcher.
 
-A hub's own packages sit in `packages/<name>`. A newer version there updates on the next open, and they stay installed when you close the hub. A package that leads outside the hub is not read. A package that clashes with one you have changes nothing and says so.
+Packages of a language, such as `numpy`, aren't listed here. [[guides/run/add-packages|Add packages]] describes how to get those.
 
-## Add or remove one
+## Troubleshooting
 
-1. Open {menu}`Settings > Hub > Packages`.
-2. Press **Add to this hub…** and choose a package you have.
-
-A row's **×** takes its entry off the hub. It never uninstalls the package, and a folder under `packages/` stays. The list shows what the hub wants and what you have. **Add to this hub…** says what it writes, such as *would add control = ^0.3.1*.
-
-## Variations
-
-- **Trust a hub:** **Trust this hub**, or `paperboat hub trust <hub>`. Trust is kept on your computer, not in the hub.
-
-## If it doesn't work
-
-- ***hub.toml's [packages] is written in a way Malachite doesn't change*:** edit it by hand. Only one plain line a package is changed.
-- ***A package's packages can't be read*:** the hub opens without it.
-- **A package is from somewhere else:** yours is kept. Nothing changes.
+| Problem | Cause and fix |
+| --- | --- |
+| *its range isn't one Paperboat reads* | A version in `hub.toml` needs all three numbers: `^0.2.0`, not `^0.2`. |
+| *labnotes from Furuta Lab isn't installed · you have labnotes from …* | You have another package of that name, and yours stays. To take the hub's, remove yours in the Launcher and open the hub again. |
+| *hub.toml's [packages] is written in a way Malachite doesn't change* | Somebody wrote the list by hand, with several lines for one package. Change it by hand too. |
 
 ## See also
 
-- [[reference/formats|Formats]]: `[packages]`.
-- [Packages in the Paperboat guide](pb:paperboat/guides/packages/index)
+- **Topics:** [[guides/run/add-packages|Add packages]], [[guides/organise/make-a-package|Make a package]], [[guides/share/share-a-hub|Share a hub]]
+- **Concepts:** [Packages](pb:paperboat/concepts/packages)
+- **Reference:** [[reference/hub-settings|Hub settings]]
