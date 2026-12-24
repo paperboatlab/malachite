@@ -61,7 +61,7 @@ If you don't have Julix, install the package by itself with `paperboat package i
 
 ## Show a figure from Python
 
-A cell doesn't draw the figures of matplotlib, but it can save them. Write the figure to a file and embed the file:
+A cell doesn't draw the figures of matplotlib, but it can save them. Write the figure to a file and embed the file. If the cell says *No module named 'matplotlib'*, [[guides/run/add-packages|add the package]] once.
 
 ```python
 import csv
@@ -95,7 +95,7 @@ The files of the other Paperboat apps show in a note as well. This is the flow t
 | --- | --- |
 | `![[watering.psf]]` | A flow of Simplicial with its blocks and wires |
 | `![[watering.psf#Each pot]]` | One group of blocks from it |
-| `![[ToneFilter.mo]]` | What a Modelica file declares, with its diagram if you have Articula |
+| `![[ToneFilter.mo]]` | The name of a Modelica model, its description and the models inside it |
 | `![[cooling.jl]]` | A script with a button to [[guides/run/run-a-script\|run it]] |
 | `![[pump-check]]` | The text of another note |
 | `![[pump-check#Result]]` | One section of it |

@@ -1,48 +1,172 @@
+---
+id: n_embeds
+---
+
 # Embeds
 
-`![[file]]` draws a file in a note, read-only, on a line of its own, with **Open in** its app. In an example the key may be **Copy to** instead.
+An embed shows a file inside a note: `![[drain.csv]]` on a line of its own draws the readings, where `[[drain.csv]]` is only a link to them. The note draws the file as it is on disk, so when the file changes, the note follows. This page shows what each kind of file looks like. [[guides/see-results/show-results-in-a-note|Show results in a note]] teaches how to use them.
 
-| Source | What it gives |
+| File | What the note shows |
 | --- | --- |
-| A note, `![[name]]` | Its text |
-| A section, `![[name#Heading]]` | From that heading to the next of the same or higher level. A missing heading lists the headings. Embeds inside become links |
-| `.csv` | A plot of its numeric columns, or its first 8 rows, with the row and column count |
-| `.jl`, `.py` | A run card: **Run**, source folded, output |
-| `.mo` | The class, its package, description and inner classes. Articula draws the diagram |
-| `.psf`, `.pss` | The flow's blocks and wires, drawn read-only; `#part` shows one group, subsystem or story |
-| `.pst` | The station's name, version, objects, toolkits and starter flow |
-| `.diagram.svg` | A diagram, edited in place |
-| Pictures | The picture. `-light` and `-dark` pairs show by theme. Click to enlarge |
-| Video, audio | A player |
-| `https://…` picture | The web picture, without sending a referrer |
-| Any other file | A card with its name and the app that opens it |
+| [Note](#notes), `.md` | Its text, or one section of it |
+| [Data](#data), `.csv` | A plot, or the first rows |
+| [Script](#scripts), `.jl` or `.py` | Its code, a button to run it, and its result |
+| [Model](#models), `.mo` | Its name and description, and the models inside it |
+| [Flow](#flows), `.psf` or `.pss` | Its blocks and wires, or one part of them |
+| [Station](#flows), `.pst` | Its name and version, and the flow that comes with it |
+| [Diagram](#diagrams), `.diagram.svg` | The drawing |
+| [Picture](#pictures), `.svg`, `.png`, `.jpg`, `.webp`, `.avif`, `.gif`, `.bmp` | The picture |
+| [Video](#video-and-sound), `.mp4`, `.m4v`, `.webm`, `.mov`, `.ogv` | A player |
+| [Sound](#video-and-sound), `.mp3`, `.m4a`, `.wav`, `.ogg`, `.oga`, `.flac` | A player |
+| [Any other file](#other-files) | A card with its name |
 
-A file over 1 MB is named and not read into the note. A `.jl` or `.py` over 1 MB is not run. A click on an embed, not on its key or a link in it, opens the picker, with *Embedded now* first.
+## The two forms
 
-## Flows and stations
+```markdown
+![[drain.csv]]
+![](../data/drain.csv)
+```
 
-Blocks show their type and name; step wires are thicker and have arrows. Frames group blocks, and a subsystem or a story is one block. A drawing fits its width; you can zoom and drag it. The foot names the station and the station values that the flow changes.
+The first form finds the file by its name, in any folder of the hub. The second is ordinary Markdown: the path starts at the folder of the note, and other programs understand it too. Both draw the same.
 
-`#part` matches a group, subsystem or story by its label, in any case, or by its id; wires to the rest show as dashed stubs. A missing part lists the parts. A plain link `[[flows/mix.psf#Shake]]` reads *flows/mix.psf › Shake*. A file that can't be read says why.
+In the app, a card has the name of its file at the top, and a click on it opens the file. If the file belongs to another Paperboat app, there is a button beside it, such as **Open in Simplicial**. In an example a second button, **Copy to Simplicial**, makes a copy that you can change.
 
-A station shows its name, version, objects, toolkits and starter flow, or the hub's flows that were made on it.
+## Notes
 
-In an example, the card's key copies the flow to Simplicial instead of opening it.
+```markdown
+![[arrange-the-window#See two notes at once]]
+```
 
-## Pictures and tables
+![[guides/organise/arrange-the-window#See two notes at once]]
 
-A pair `name-light` and `name-dark` draws as one picture for your theme, in Blocks, the reader and an exported site. GitHub shows the named one. **Edit** changes the one shown; a file opened on its own shows each. A CSV plot draws each numeric column against the first column.
+`![[pump-check]]` shows the whole note, and `![[pump-check#Result]]` the section below that heading, up to the next heading of the same level. An embed inside the shown note is a link, so notes that embed each other don't go round in circles.
 
-## Run card states
+If the heading isn't there, the card lists the headings the note has.
 
-| State | Meaning |
+## Data
+
+```markdown
+![[drain.csv]]
+```
+
+![[examples/drain.csv]]
+
+A CSV file is drawn as a plot when its first column and at least one other hold only numbers. The first column is the horizontal axis; every other column of numbers is a line. The names come from the first row.
+
+A file with words in the first column shows as a table with its first 8 rows:
+
+![[examples/parts.csv]]
+
+## Scripts
+
+```markdown
+![[valve.py]]
+```
+
+![[examples/valve.py]]
+
+The script runs in its own folder, so it finds the files beside it. **Source** unfolds the code. The word beside the name says how the result stands to the file: *cached* while it belongs to it, *stale · file changed* after you edit the script. [[guides/run/run-a-script|Run a script]] has all the states, and shows how a cell uses the variables of a script.
+
+## Models
+
+```markdown
+![[Tank.mo]]
+```
+
+![[examples/Tank.mo]]
+
+A Modelica file shows what it declares. Its diagram and its simulation are in [Articula](pb:articula/index).
+
+## Flows
+
+```markdown
+![[watering.psf]]
+```
+
+![[examples/watering.psf]]
+
+A flow of [Simplicial](pb:simplicial/index) is drawn with its blocks, wires and groups. You can drag and zoom the drawing in the note, and nothing in the flow changes. The last line names the station the flow is made for: the program that runs it.
+
+Add the name of a group, a subsystem or a story to show only that part:
+
+```markdown
+![[watering.psf#Each pot]]
+```
+
+![[examples/watering.psf#Each pot]]
+
+Dashed ends are wires to the rest of the flow. A `.pss` file is one subsystem or story by itself. A `.pst` file is a station package; its card shows the name, the version and the starter flow.
+
+## Diagrams
+
+```markdown
+![Diagram](diagrams/drain-test-1.diagram.svg)
+```
+
+![Diagram](../guides/write/diagrams/draw-a-diagram-1.diagram.svg)
+
+These are the drawings you [[guides/write/draw-a-diagram|make in a note]]. **Edit** opens the canvas in place.
+
+## Pictures
+
+```markdown
+![[drain-light.svg]]
+```
+
+![[examples/drain-light.svg]]
+
+A picture has its own size and is never wider than the text. To see it large, click it in the reader, or press **Full screen** at its corner in a note.
+
+Two files whose names differ only in `-light` and `-dark` are one picture: the note shows the one that suits the theme. Embed either of them. The two behind this plot came from a cell:
+
+```python
+import csv
+import matplotlib.pyplot as plt
+
+with open("drain.csv") as f:
+    rows = [(float(r["time"]), float(r["level"])) for r in csv.DictReader(f)]
+
+parts = ["text.color", "axes.labelcolor", "axes.edgecolor", "xtick.color", "ytick.color"]
+for theme, ink, line in [("light", "#1c1c1c", "#2a78d6"), ("dark", "#ececec", "#3987e5")]:
+    with plt.rc_context(dict.fromkeys(parts, ink)):
+        plt.figure(figsize=(6, 3))
+        plt.plot(*zip(*rows), marker="o", color=line)
+        plt.xlabel("time [s]")
+        plt.ylabel("level [cm]")
+        plt.savefig(f"drain-{theme}.svg", bbox_inches="tight", transparent=True)
+        plt.close()
+```
+
+A picture on the web shows as well, as `![The rig](https://example.org/rig.png)`. The site it comes from isn't told which page shows it.
+
+## Video and sound
+
+```markdown
+![[drain-test.mp4]]
+![[pump-noise.wav]]
+```
+
+Both get a player with the usual controls. Which of the formats play depends on the browser.
+
+## Other files
+
+A PDF, a spreadsheet, a file of results: the note shows a card with the name of the file and the app that opens it. Click the card to open the file.
+
+An address on the web that isn't a picture, such as `![[https://example.org]]`, shows as a link.
+
+## What a card can say
+
+| Message | Why |
 | --- | --- |
-| *not run* | No saved result |
-| *cached* | The result for the file as it is now |
-| *stale · file changed* | The file changed since |
-| *failed* | The last run failed |
+| *not written yet · click to create …* | No file has this name. For a note, a script, a table, a flow or a model, a click makes one. |
+| *… has no heading “…”. It has:* | The section was renamed. Below it are the headings there are. |
+| *… has no group, subsystem or story “…”* | The part was renamed in the flow |
+| *Several parts of … are called “…”* | Two parts of the flow have this name. Rename one of them in Simplicial. |
+| *… an embed reads files up to 1 MB* | The file is too big to draw. Embed a shorter one, such as every tenth row. |
+| *… declares no Modelica class Malachite can find* | The file has no `model`, `block` or `package` in it, or it has a mistake |
+| *The picture could not be loaded* | The computer is offline, or the picture isn't there any more |
 
 ## See also
 
-- [[guides/see-results/show-results-in-a-note|Show results in a note]]
-- [[with-other-apps|With other apps]]
+- **Topics:** [[guides/see-results/show-results-in-a-note|Show results in a note]], [[guides/write/add-pictures-and-files|Add pictures and files]], [[guides/run/run-a-script|Run a script]], [[with-other-apps|Work with other apps]]
+- **Reference:** [[reference/note-syntax|Note syntax]], [[reference/formats|File formats]]

@@ -59,7 +59,7 @@ python3 -m http.server --directory ~/rig-guide-site 8000
 | --- | --- |
 | *… is inside Rig guide: export the site to a folder outside the hub* | The pages would become files of the hub. Choose a folder somewhere else. |
 | *… holds files no export made* | Choose an empty folder or one from an earlier export. |
-| **Open in browser** shows pages without contents and search | Malachite runs the scripts of web pages only in a hub that you trust. Turn on **Trust this hub** in {menu}`Settings > Hub > Packages`. On your own web server the pages work without it. |
+| **Open in browser** shows pages without contents and search | The contents and the search are in files beside the pages, and Malachite lets a page read those only in a hub that you trust. Turn on **Trust this hub** in {menu}`Settings > Hub > Packages`. On your own web server the pages work without it. |
 | A note is missing | It is under **Hidden** in the reader's settings, or **Other pages** is set to **Hidden** there and no contents list names the note. |
 
 ## See also

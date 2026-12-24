@@ -35,11 +35,11 @@ Take the tick off a package you don't want. **Install 1 and open** installs the 
 > [!warning] Nobody has checked these packages
 > They come from the person who made the hub. Blocks for Simplicial are programs that run on your computer with your rights, so they start without a tick. Install them only if you trust that person.
 
-**Trust this hub** stops the questions: its packages are then installed and updated by themselves, and web pages in the hub may run their scripts. You can change your mind in {menu}`Settings > Hub > Packages`, or in a terminal:
+**Trust this hub** stops the questions: its packages are then installed and updated by themselves. A web page in the hub, such as a plot saved as HTML, may then also read the hub's files. You can change your mind in {menu}`Settings > Hub > Packages`, or in a terminal:
 
 ```text
 $ paperboat hub untrust "Furuta Lab"
-Furuta Lab isn't trusted now: its own packages ask before they install
+Furuta Lab isn't trusted now: its own packages ask before they install, and its web pages can't read the hub's files
 ```
 
 Trust is kept on your computer for this one folder. The hub can't give it to itself, and a copy in another folder asks again.
