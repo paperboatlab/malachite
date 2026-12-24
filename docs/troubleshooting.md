@@ -53,7 +53,7 @@ What goes wrong most often in Malachite, and what to do. When Malachite shows a 
 ## If nothing helps
 
 1. Restart the part that hangs. For cells, choose **Restart the Python session** or **Restart the Julia session** in the **Note** menu. For the window, press **Restart** on Malachite's row under **Active sessions** in the Launcher. Your notes are files, and stay as they are.
-2. Look at what Malachite wrote while it ran. In a terminal, `paperboat session list` names what is running, for example `malachite-32044`, and `paperboat session logs malachite-32044` shows its log.
+2. Look at what Malachite wrote while it ran. In a terminal, `paperboat session list` names what is running, for example `malachite-32044`, and `paperboat session logs malachite-32044` shows its log until you press {kbd}`Ctrl C`.
 3. Tell us with {menu}`Help > Report an issue…`. Put into the report what **Copy version info** in {menu}`Help > About Malachite` gives you, and what you did just before.
 
 ## See also
