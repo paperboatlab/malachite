@@ -2,7 +2,7 @@
 // path without `.md`, as the site export names its pages), the contents in the kit's shape (contents.json's), a page's
 // headings with ids for On this page and `#heading` links, and a page's words for search (search.json's). Pure: the
 // server's routes use it for Read mode, and the site export for its files.
-import type { ReaderEntry, ReaderHeading } from "@paperboatlab/ui/reader";
+import type { ReaderAccent, ReaderEntry, ReaderHeading, ReaderLink } from "@paperboatlab/ui/reader";
 import type { Contents, Entry } from "./contents.ts";
 import { wikiLink, wikiWords } from "../wikilink.ts";
 import { ROLE } from "./roles.ts";
@@ -27,12 +27,14 @@ export const VERSIONS_SCHEMA = "malachite-reader-versions/1";
  *  folder or whole. */
 export type BookBuild = { version?: string; unreleased?: boolean; site?: string; search?: string };
 
-/** contents.json: the contents as the kit draws them, with the hub's own title and icon (a URL) when it has them, and
- *  what the docs build says of itself. */
+/** contents.json: the contents as the kit draws them, with the hub's own title, icon (a URL), accent and links when it
+ *  has them, and what the docs build says of itself. */
 export type BookContents = {
   schema: typeof CONTENTS_SCHEMA;
   title?: string;
   icon?: string;
+  accent?: ReaderAccent;
+  links?: ReaderLink[];
   contents: ReaderContents;
 } & BookBuild;
 
@@ -55,7 +57,16 @@ export type SiteVersions = {
  *  an Other page. */
 export function bookContents(
   c: Contents,
-  o: { hub: string; title?: string; icon?: string; other: "listed" | "hidden"; build?: BookBuild },
+  o: {
+    hub: string;
+    title?: string;
+    icon?: string;
+    /** The default, Malachite's green, isn't said. */
+    accent?: ReaderAccent;
+    links?: ReaderLink[];
+    other: "listed" | "hidden";
+    build?: BookBuild;
+  },
 ): BookContents {
   const entry = (e: Entry): ReaderEntry => ({
     id: pageId(e.path),
@@ -72,6 +83,8 @@ export function bookContents(
     schema: CONTENTS_SCHEMA,
     ...(o.title ? { title: o.title } : {}),
     ...(o.icon ? { icon: o.icon } : {}),
+    ...(o.accent && o.accent !== "green" ? { accent: o.accent } : {}),
+    ...(o.links?.length ? { links: o.links } : {}),
     ...(o.build?.version ? { version: o.build.version } : {}),
     ...(o.build?.unreleased ? { unreleased: true } : {}),
     ...(o.build?.site ? { site: o.build.site } : {}),

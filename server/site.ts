@@ -26,6 +26,7 @@ import { Control } from "./control.ts";
 import { Hub, HubError, paperboatHome } from "./hub.ts";
 import { Index } from "./noteIndex.ts";
 import { readerContents, readerPage, readerSearch } from "./reader.ts";
+import { iconSvg } from "./icons.ts";
 import { READER_MARGINS, readerConf } from "./readerConf.ts";
 import { Sessions } from "./sessions.ts";
 import { fromPage, type SiteGuides } from "./guides.ts";
@@ -153,6 +154,24 @@ function contentsHtml(c: Contents, here: string, other: { path: string; title: s
   return `<nav class="site-contents" aria-label="Contents">${start}${rows(c.tree)}${others}</nav>`;
 }
 
+/** A page's `<html>`: Malachite's, in the hub's own accent when it has one (the kit's `data-accent`), so everything on
+ *  the page follows, with and without script. */
+const htmlTag = (accent: ReaderConf["accent"]) =>
+  `<html lang="en" data-app="malachite"${accent === "green" ? "" : ` data-accent="${accent}"`}>`;
+
+/** The hub's links in the bar of a page read without script, as the kit's reader draws them. */
+const linksHtml = (links: ReaderConf["links"]) =>
+  links.length
+    ? `<span class="site-links">${links
+        .map(
+          (l) =>
+            `<a class="key" href="${esc(l.url)}" title="${esc(l.title)}" aria-label="${esc(l.title)}"${/^mailto:/i.test(l.url) ? "" : ' target="_blank" rel="noreferrer"'}>${iconSvg(l.icon)}</a>`,
+        )
+        .join("")}</span>`
+    : "";
+const LINKS_CSS =
+  ".site-bar{display:flex;align-items:center}.site-links{margin-left:auto;display:flex;gap:.5rem}.site-links .key{padding:0 7px}";
+
 /** A page of the export: whole HTML, read without script; reader.js, when it runs, takes it from there. */
 function pageHtml(o: {
   rel: string;
@@ -168,13 +187,15 @@ function pageHtml(o: {
   version?: string;
   unreleased?: boolean;
   margin: ReaderConf["margin"];
+  accent: ReaderConf["accent"];
+  links: ReaderConf["links"];
 }): string {
   const root = "../".repeat(o.rel.split("/").length - 1),
     id = pageId(o.rel);
   const pn = (n: { path: string; title: string } | undefined, rel: "prev" | "next", word: string) =>
     n ? `<a rel="${rel}" href="${esc(relUrl(o.rel, htmlOf(n.path)))}"><small>${word}</small> ${esc(n.title)}</a>` : "";
   return `<!doctype html>
-<html lang="en" data-app="malachite">
+${htmlTag(o.accent)}
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -182,12 +203,12 @@ function pageHtml(o: {
 <meta name="referrer" content="same-origin">
 <title>${esc(o.title)} · ${esc(o.name)}</title>
 ${o.icon ? `<link rel="icon" href="${esc(root + o.icon)}">\n` : ""}<link rel="stylesheet" href="${root}reader.css">
-<style>${STATIC_CSS}${docCss(o.margin)}</style>
+<style>${STATIC_CSS}${o.links.length ? LINKS_CSS : ""}${docCss(o.margin)}</style>
 <script type="module" src="${root}reader.js"></script>
 </head>
 <body>
 <div class="site">
-<header class="site-bar"><a href="${root}index.html">${o.icon ? `<img src="${esc(root + o.icon)}" alt="" width="24" height="24">` : ""}${esc(o.name)}</a></header>
+<header class="site-bar"><a href="${root}index.html">${o.icon ? `<img src="${esc(root + o.icon)}" alt="" width="24" height="24">` : ""}${esc(o.name)}</a>${linksHtml(o.links)}</header>
 ${o.unreleased ? `${bannerHtml(o.name, root)}\n` : ""}${o.contents}
 <main class="site-page">
 <article class="doc reader-doc" data-page="${esc(id)}">
@@ -362,6 +383,8 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
         version: build.version,
         unreleased: build.unreleased,
         margin: conf.margin,
+        accent: conf.accent,
+        links: conf.links,
       }),
     );
   }
@@ -391,6 +414,8 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
       hub: hub.name,
       title: conf.own ? conf.title : undefined,
       icon,
+      accent: conf.accent,
+      links: conf.links,
       other: conf.other_pages,
       build,
     }),
@@ -407,7 +432,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
   const help = helpIds(hub, pages, sections);
   write("reader/help.json", `${JSON.stringify({ schema: HELP_SCHEMA, help }, null, 2)}\n`, true);
   for (const [rel, page] of Object.entries(
-    helpPages(hub, help, titles, guideBase(PLATFORM, pageGuides(so.guides, "help/x.html")), headingText),
+    helpPages(hub, help, titles, guideBase(PLATFORM, pageGuides(so.guides, "help/x.html")), headingText, conf.accent),
   ))
     write(rel, page, true);
 
@@ -438,6 +463,8 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
     guides: so.guides,
     hidden: conf.hidden,
     hiddenLinks,
+    // the start note is in the contents' own problems
+    settings: [...Object.entries(conf.wrong).flatMap(([k, w]) => (k === "start" ? [] : w)), ...conf.wrongLinks],
   });
   return { folder, pages: pages.length, files, problems };
 }
@@ -457,14 +484,14 @@ export function helpIds(hub: Hub, pages: string[], sections: Section[] = []): Re
 /** A help page of the export itself, for a kit message: the message as the app lists it (title, what it means, what to
  *  do), read without script and without the network, and a link to the platform guide's page for it when the build
  *  knows where that guide is. */
-function kitMessagePage(m: Record<string, unknown>, platformUrl?: string): string {
+function kitMessagePage(m: Record<string, unknown>, accent: ReaderConf["accent"], platformUrl?: string): string {
   const title = String(m.title ?? m.id)
     .split(/\s+/)
     .join(" ");
   const more = platformUrl
     ? `<p class="pb-shared">More in <a href="${esc(platformUrl)}" target="_blank" rel="noreferrer">the Paperboat guide</a>.</p>\n`
     : "";
-  return `<!doctype html>\n<html lang="en" data-app="malachite">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="robots" content="noindex">\n<title>${esc(title)}</title>\n<link rel="stylesheet" href="../reader.css">\n</head>\n<body>\n<main class="site-page">\n<article class="doc reader-doc">\n${referenceHtml({ app: "", kind: "messages", entries: [m] })}${more}</article>\n</main>\n</body>\n</html>\n`;
+  return `<!doctype html>\n${htmlTag(accent)}\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="robots" content="noindex">\n<title>${esc(title)}</title>\n<link rel="stylesheet" href="../reader.css">\n</head>\n<body>\n<main class="site-page">\n<article class="doc reader-doc">\n${referenceHtml({ app: "", kind: "messages", entries: [m] })}${more}</article>\n</main>\n</body>\n</html>\n`;
 }
 
 /** The help pages, `help/<id>.html` to its HTML: one for each id of `help` (help.json's), going on to its page and
@@ -481,6 +508,7 @@ export function helpPages(
   titles: Map<string, string>,
   platform: string | null = guideBase(PLATFORM),
   headingText: ReadonlyMap<string, string> = new Map(),
+  accent: ReaderConf["accent"] = "green",
 ): Record<string, string> {
   const file = helpIdsFile(hub),
     listed = file && "ids" in file ? file.ids : [];
@@ -499,7 +527,7 @@ export function helpPages(
       const there = platform === null ? undefined : `${platform}help/${encodeURIComponent(id)}.html`,
         m = kit.get(id);
       // no message in the hub's files and no address for the platform guide: no page (the check says the id has none)
-      if (m) out[`help/${id}.html`] = kitMessagePage(m, there);
+      if (m) out[`help/${id}.html`] = kitMessagePage(m, accent, there);
       else if (there) out[`help/${id}.html`] = redirectHtml(named.get(id) ?? id, there);
     }
   return out;

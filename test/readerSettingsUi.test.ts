@@ -1,4 +1,4 @@
-// Settings › Hub › Reader in the page: Title, Icon, Start, Other pages and Margin write .paperboat/reader.toml, a key
+// Settings › Hub › Reader in the page: Title, Icon, Accent, Start, Other pages and Margin write .paperboat/reader.toml, a key
 // back at its default leaves it, and an icon that isn't square says so under its row. Margin sets the reader's column.
 // Needs the built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";
@@ -75,6 +75,15 @@ test("Settings › Hub › Reader: the six rows write reader.toml; a picture tha
       ["Zen", "Normal", "Fill"],
       "the same three presets as Settings › Malachite › Margin",
     );
+    assert.deepEqual(await row("Accent").getByRole("radio").allInnerTexts(), [
+      "Vermilion",
+      "Blue",
+      "Purple",
+      "Green",
+      "Slate",
+    ]);
+    assert.equal(await row("Accent").getByRole("radio", { name: "Green" }).getAttribute("aria-checked"), "true");
+    assert.match(await row("Links").innerText(), /None$/);
     assert.ok(!fs.existsSync(file));
 
     await pane.getByLabel("Title").fill("Simplicial user guide");
@@ -88,6 +97,9 @@ test("Settings › Hub › Reader: the six rows write reader.toml; a picture tha
     await choose("Icon", "assets/mark.png");
     await waitForFile(file, (t) => /^icon = "assets\/mark\.png"$/m.test(t));
     await row("Icon").getByRole("status").waitFor({ state: "detached" });
+
+    await row("Accent").getByRole("radio", { name: "Purple" }).click();
+    await waitForFile(file, (t) => /^accent = "purple"$/m.test(t));
 
     await choose("Start", "guide/start.md");
     await row("Other pages").getByRole("radio", { name: "Hidden" }).click();
@@ -104,6 +116,8 @@ test("Settings › Hub › Reader: the six rows write reader.toml; a picture tha
     await waitForFile(file, (t) => !/other_pages/.test(t));
     await row("On this page").getByRole("radio", { name: "Shown" }).click();
     await waitForFile(file, (t) => !/on_this_page/.test(t));
+    await row("Accent").getByRole("radio", { name: "Green" }).click();
+    await waitForFile(file, (t) => !/accent/.test(t));
     await choose("Start", "index.md");
     await waitForFile(file, (t) => !/^start/m.test(t));
     await choose("Icon", "Malachite's mark");
@@ -112,6 +126,51 @@ test("Settings › Hub › Reader: the six rows write reader.toml; a picture tha
     await pane.getByLabel("Title").press("Enter");
     for (let i = 0; i < 80 && fs.existsSync(file); i++) await new Promise((r) => setTimeout(r, 100));
     assert.ok(!fs.existsSync(file), "only defaults: no reader.toml");
+  } finally {
+    await close();
+  }
+});
+
+test("Settings › Hub › Reader: how many links the bar has, and why one is left out", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const tmp = tempDir("malachite-readerlinks-");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_readerlinks", name: "Furuta Lab" });
+  fs.writeFileSync(path.join(hub, "index.md"), "# Furuta Lab\n");
+  const link = (title: string, icon: string) =>
+    `[[links]]\ntitle = "${title}"\nicon = "${icon}"\nurl = "https://example.org"\n`;
+  fs.writeFileSync(
+    path.join(hub, ".paperboat", "reader.toml"),
+    `accent = "teal"\n\n${link("Lab site", "mark-paperboat")}\n${link("Code", "github")}\n${link("Shop", "nothing")}`,
+  );
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    await page.goto(url);
+    await page.waitForFunction(() => document.title.startsWith("Furuta Lab"), null, { timeout: 10_000 });
+    await page.keyboard.press("ControlOrMeta+,");
+    await page
+      .getByRole("button", { name: "Hub", exact: true })
+      .or(page.getByRole("tab", { name: "Hub" }))
+      .first()
+      .click();
+    const pane = page.locator(".settings-section").filter({ has: page.getByRole("heading", { name: "Reader" }) });
+    const row = (label: string) => pane.locator(".set-row").filter({ has: page.getByText(label, { exact: true }) });
+    await row("Links").getByText("2 links").waitFor({ timeout: 10_000 });
+    assert.match(await row("Links").innerText(), /The link Shop asks for an icon there isn't: nothing/);
+    assert.match(await row("Accent").innerText(), /not "teal" · the reader stays green/);
+    assert.equal(await row("Accent").getByRole("radio", { name: "Green" }).getAttribute("aria-checked"), "true");
+    // the row fits the pane: no colour's name cut or out of it
+    const over = await row("Accent").evaluate((r) => {
+      const right = r.getBoundingClientRect().right;
+      return [...r.querySelectorAll("[role=radio]")].filter(
+        (o) => o.getBoundingClientRect().right > right + 0.5 || o.scrollWidth > o.clientWidth + 1,
+      ).length;
+    });
+    assert.equal(over, 0);
+    await row("Links").scrollIntoViewIfNeeded();
+    await shoot(page, "hub-reader-accent-links");
   } finally {
     await close();
   }
