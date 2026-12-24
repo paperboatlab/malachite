@@ -287,6 +287,20 @@ const FIXTURES: {
     says: /^error: stations\/wiring\.md: pb:rig\/nowhere: a link to no file of the hub/,
   },
   {
+    name: "an accent that is none of the five",
+    change: { ".paperboat/reader.toml": 'accent = "teal"\n' },
+    level: "warning",
+    kind: "reader-setting",
+    says: /^warning: \.paperboat\/reader\.toml: accent is vermilion, blue, purple, green or slate, not "teal": the reader stays green$/,
+  },
+  {
+    name: "a link in the bar to an address the reader doesn't open",
+    change: { ".paperboat/reader.toml": '[[links]]\ntitle = "Lab"\nicon = "github"\nurl = "javascript:alert(1)"\n' },
+    level: "warning",
+    kind: "reader-setting",
+    says: /^warning: \.paperboat\/reader\.toml: The link Lab has an address the reader doesn't open: javascript:alert\(1\): the reader leaves the link out$/,
+  },
+  {
     name: "a help id of the Launcher's export (export/launcher/help-ids.json) that no page documents",
     change: { "export/launcher/help-ids.json": helpIds("launcher.page.start") },
     kind: "help-id-undocumented",
