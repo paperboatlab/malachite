@@ -1,105 +1,228 @@
 # Site export
 
+`paperboat hub site` writes a [hub](pb:paperboat/concepts/hubs) as a folder of web pages that any web server can show, and finds broken links on the way. [[guides/share/export-a-site|Export a hub as a website]] does the same from the window, step by step. This page has the whole command, the files it writes, and the element that shows a book inside another page.
+
+## Syntax
+
 ```sh
-paperboat hub site <hub> <folder> [--check] [--json] [--guides <file>] [--unreleased] [--version <v>] [--site <url>] [--search <url>]
+paperboat hub site <hub> <folder>
+paperboat hub site <hub> <folder> --check
+paperboat hub site <hub> <folder> --check --json
 ```
 
-The hub is a folder, or the name or id of a hub; a folder wins over a name. The export only reads it, and writes nothing in the hub or in Paperboat's home. It needs no running Malachite. {kbd}`Ctrl K` then **Export hub as a site…** does the same from the window.
+`<hub>` is the folder of a hub, or its name or id. `<folder>` has to be outside the hub, and empty or from an earlier export.
 
-| Option | Meaning |
-| --- | --- |
-| `--check` | List problems and exit 1 if any is an error |
-| `--json` | The result, with `problems` when checking |
-| `--guides <file>` | Where each other guide is, for `pb:` links |
-| `--unreleased` | A build of the main branch: other guides are their `next/` |
-| `--version <v>` | The version the pages say |
-| `--site <url>`, `--search <url>` | The site's list of versions and merged search |
+The command only reads the hub. Malachite need not run, and no cell runs: a cell shows the result that is saved with the hub.
 
-## What it writes
+## Examples
+
+### Publish only what is right
+
+With `--check` the command ends with an exit code that says whether it found an error. So a script can stop there, and copy the pages to the web server only when all is well:
+
+```sh
+paperboat hub site "Rig guide" ~/rig-guide-site --check && cp -r ~/rig-guide-site/. /srv/www/rig/
+```
 
 ```text
-index.html                 the start note
-<note path>.html           one page per note
-<files>                    pictures, video, sound and diagrams the pages show
-reader.js, reader.css      search, folding, the narrow layout
-reader/contents.json       contents, title, icon
-reader/search.json         titles, headings and words
-reader/help.json           help ids to page and heading
-help/<id>.html             one per help id, goes on to its page
-README.txt, .malachite-site
+warning: .paperboat/reader.toml: hidden: *.csv matches no file of the hub
+exported Rig guide: 6 pages to ~/rig-guide-site
+the check: 0 errors, 1 warning
 ```
 
-Pages read without script; margins work without it too. Nothing else goes out: a link to a file that no page shows becomes text. The folder must be outside the hub and empty or an earlier export; files you added beside it, such as `CNAME`, are kept. A folder with other files is refused.
+A warning doesn't stop it. This one says that the hub hides CSV files and has none.
 
-The window asks for the folder the first time and reuses it. The notification counts the pages and offers **Open in browser**, which Malachite serves read-only at `/site/`, and **Show folder**.
+### Read the result in a program
 
-## Headings and ids
+`--json` prints the same as data:
 
-Every heading from `##` to `######` has an id: its words in lower case with `-` between, such as *Read-only projects: examples* → `read-only-projects-examples`. A second heading of the same words ends in `-2`. A link may also use GitHub's id. **On this page** lists levels 2 and 3.
-
-## In a frame or another page
-
-The element draws itself apart from the page's styles, 640 px tall unless you set its height, and follows the system's theme. It uses only fonts the page declares. A link inside the book moves within the element; other links open a new tab. {kbd}`Ctrl K` and {kbd}`Ctrl B` work while the focus is inside. A page can hold two readers. With **Guide** and **Version** in the bar, another version opens on the same page when it has one, else at the start; search has **All guides** and **This guide**.
-
-## What --check reports
-
-Errors: a link or embed to no file or heading; a toctree line naming no note, a note listed twice, a list that loops, no start note; a help id of `export/help-ids.json` that no page documents, or one in a page that the file lacks, or a heading that isn't there; a `reference` block it can't draw; a note or folder named `help` or `reader` at the root; an id that isn't `<app>.<kind>.<name>`; a `pb:` link to an unknown guide, or to a page or heading a given export lacks; a `-light` picture without its `-dark` twin; a picture in `shots/` that no page shows.
-
-Warnings: a note in no toctree; a `pb:` link into a guide whose export isn't given; a `kit.msg.*` id no page documents (the platform guide has it).
-
-## Help ids
-
-A note claims help ids in its front matter:
-
-```yaml
-help: [app.panel.flow, "app.dialog.run#running-a-flow"]
+```text
+$ paperboat hub site "Rig guide" ~/rig-guide-site --check --json
+{
+  "folder": "/home/mei/rig-guide-site",
+  "pages": 6,
+  "files": [
+    "README.txt",
+    "before-you-start.html",
+    …
+  ],
+  "problems": [
+    {
+      "level": "warning",
+      "kind": "hidden-unused",
+      "note": ".paperboat/reader.toml",
+      "message": "hidden: *.csv matches no file of the hub"
+    }
+  ]
+}
 ```
 
-## Links to other guides
+A problem in a contents list has a `line` as well, counted from 0.
 
-`[words](pb:paperboat/reference/interface#bar)` names a guide, a page and a heading. `pb:paperboat` alone is its start page. The link goes to the newest release at `https://paperboatlab.org/docs/<guide>/`, or with `--unreleased` to `next/`.
+## Options
 
-## The guides file
+| Option | What it does |
+| --- | --- |
+| `--check` | Looks for mistakes and prints them |
+| `--json` | Prints the folder, the number of pages and the files as JSON, and with `--check` the problems |
 
-`--guides` reads a JSON object that names each guide's address for this build. A value may also name that guide's exported folder, so `--check` can check the page and heading of a link.
+Five more are for [a website with several guides](#several-guides-on-one-website).
 
-```json
-{ "paperboat": { "url": "https://paperboatlab.org/docs/paperboat/1.0/", "export": "out/paperboat" },
-  "simplicial": "https://paperboatlab.org/docs/simplicial/1.0/" }
-```
+| Exit code | Meaning |
+| --- | --- |
+| 0 | The folder is written, and the check found no error |
+| 1 | The check found an error. The folder is written all the same |
+| 2 | Nothing is written, because the hub or the folder isn't right. A message says why |
 
-## Versions and search across guides
+## What the folder holds
 
-On a docs site, each export says its version with `--version`. `--unreleased` adds a banner with a link to the released docs. `--site` and `--search` give the addresses of the site's list of versions and of its merged search. The reader then offers guides and versions in its bar, and searches all guides or this one.
+| File | What it is |
+| --- | --- |
+| `index.html`, `rig/wiring.html`, … | A page for each note that the [[guides/share/read-a-hub\|reader]] shows, at the place of the note |
+| `media/rig.webp`, … | The pictures, videos, sounds and diagrams that the pages show |
+| `reader.js`, `reader.css`, `reader/` | The contents, the search and the look |
+| `help/` | Pages for [help ids](#help-ids), when notes have them |
+| `README.txt` | How to show the folder |
+| `.malachite-site` | The list of what the export wrote |
 
-The list of versions:
+Every page is whole without a script: it has the text, the contents as a list, and links to the previous and the next page. The script adds the search, the folding of the contents and the layout for narrow screens.
 
-```json
-{ "schema": "malachite-reader-versions/1",
-  "guides": [ { "id": "malachite", "name": "Malachite", "versions": [
-    { "id": "next", "unreleased": true, "url": "malachite/next/" },
-    { "id": "1.0.0", "note": "newest", "url": "malachite/1.0.0/" } ] } ] }
-```
+The address of the folder opens `index.html`, the page of the note `index.md`. When the hub has another [[reference/reader-settings#start|start page]], the address leads on to that one, and `index.html` stays the page of `index.md`.
 
-Each page of `reader/search.json` has `page`, `title`, `headings`, `text`, `url` and, in a docs build, `version`. A merged search file has the same schema, with each page's `guide` added.
+Only what the pages show goes out. A link to any other file becomes plain words, and nothing from `.paperboat` is copied.
+
+The next export replaces the files on its list. What you put beside them stays, such as the file `CNAME` that some hosts ask for.
+
+## What check reports
+
+| Error | What is wrong |
+| --- | --- |
+| *a link to no file of the hub*, *an embed of no file of the hub* | No file has the name between the brackets |
+| *step-test.md has no heading #care* | The page is there, but not the heading |
+| *no such note*, *names the folder …*, *is not a link* | A line of a [[guides/organise/set-contents-order\|contents list]] leads to no note |
+| *is already in the contents* | Two contents lists name the note. The first one counts |
+| *contains this note* | A note would stand below itself |
+| *no …-dark.webp beside it* | A picture whose name ends in `-light` or `-dark` lacks the other one, for the other theme |
+| *a screenshot no page shows* | A picture in the folder `shots` that nothing uses |
+| *the export writes a file at this path* | A note or a file has the name of a file of the export. Rename it |
+| A `pb:` link or a help id | See [Several guides on one website](#several-guides-on-one-website) |
+| A `reference` block | It names a list that the hub doesn't have. See [[technical/docs-and-ci\|Docs and CI]] |
+
+| Warning | What it means |
+| --- | --- |
+| *is in no toctree* | No contents list names the note, so it is under **Other pages** |
+| *is hidden by reader.toml*, *a link to a note the reader hides* | A list or a link names a note that is [[reference/reader-settings#hidden\|hidden]] |
+| *hidden: … matches no file of the hub* | A line of **Hidden** does nothing |
+| *.paperboat/reader.toml: …* | A setting has a value that the reader doesn't know, and the default is used |
+
+## Addresses of headings
+
+Every heading below the title has an address, made of its words in small letters with `-` between them. *Tank and pump: care* is at `#tank-and-pump-care`. When a page has the same heading twice, the second address ends in `-2`. The form that GitHub gives to a heading works too.
 
 ## The reader element
 
+Two lines show an exported book inside a page of another website:
+
 ```html
-<malachite-reader src="/guide/" page="stations/wiring"></malachite-reader>
+<script type="module" src="/guide/reader.js"></script>
+<malachite-reader src="/guide/" page="rig/wiring"></malachite-reader>
 ```
 
-| Attribute | Meaning |
-| --- | --- |
-| `src` | The export's folder |
-| `page` | A note's path without `.md`; the start note when absent |
-| `title`, `icon` | In place of the hub's |
-| `chapter` | Limit the contents to one folder |
-| `version`, `unreleased`, `site`, `search` | The build's, for a docs site |
+[[guides/share/publish-on-a-website|Publish on a website]] builds such a page. These are the attributes:
 
-The same keys are query keys of a page opened with `?embed` in a frame; `?embed&bare` shows the page alone. An embedded page posts `{ type: "malachite-reader:page", page }` to the window around it.
+| Attribute | What it says |
+| --- | --- |
+| `src` | The exported folder |
+| `page` | The page that opens first: the path of the note without `.md`. Without it the book opens at its start |
+| `chapter` | One folder of the hub, to show only that part of the contents |
+| `title`, `icon` | A title and an icon in place of those of the hub |
+| `version`, `unreleased`, `site`, `search` | What the options of these names say, for this page |
+
+The element is 640 pixels high unless its style says otherwise. It is light or dark as the computer is, and its look and that of the page around it don't mix. {kbd}`Ctrl K` and {kbd}`Ctrl B` work in it after a click. A page can hold two of them.
+
+The same words work behind the address of a page, for a frame: `rig/index.html?embed&chapter=rig`. With `?embed&bare` only the page itself shows, without contents and bar. A framed page also tells the page around it where the reader is:
+
+```js
+addEventListener("message", (e) => {
+  if (e.data?.type === "malachite-reader:page") console.log(e.data.page);
+});
+```
+
+With the book above, this writes `index`, and `step-test` after a click on *Run a step test*.
+
+## Several guides on one website
+
+The guides of the Paperboat apps are hubs on one website, and link to each other. The rest of this page is for hubs of that kind.
+
+### Links to other guides
+
+```markdown
+[make a hub](pb:paperboat/guides/hubs/create#start-an-empty-hub)
+```
+
+After `pb:` stand the name of a guide, the page and a heading. `pb:paperboat` alone is the start of the guide. The names are `paperboat`, `malachite`, `julix`, `articula`, `simplicial` and `develop`, and any other that the file of `--guides` has.
+
+The export has to know where the other guides are. If it doesn't, the link becomes plain words and the check warns.
+
+| Option | Where the links go |
+| --- | --- |
+| `--guides <file>` | To the addresses in this file |
+| `--unreleased` | To `https://paperboatlab.org/docs/<guide>/next/`, where the file has no address |
+
+The file names a guide in each line. With the exported folder of that guide as well, the check looks for the page and the heading of each link:
+
+```json
+{
+  "paperboat": { "url": "../../paperboat/1.4/", "export": "out/paperboat" },
+  "simplicial": "https://paperboatlab.org/docs/simplicial/0.9/"
+}
+```
+
+An address is `https`, one of your own computer, or a path that starts at the exported folder.
+
+### Versions and one search
+
+| Option | What it does |
+| --- | --- |
+| `--version <version>` | Writes the version into the foot of every page |
+| `--unreleased` | Puts a line above every page: these docs are ahead of the next release |
+| `--site <address>` | Where the list of all guides and versions is. The bar then has **Guide** and **Version** |
+| `--search <address>` | Where a search file for all guides is. The search then has **All guides** and **This guide** |
+
+Both addresses may start at the exported folder, such as `../../versions.json`. The list of guides and versions is a file like this:
+
+```json
+{
+  "schema": "malachite-reader-versions/1",
+  "guides": [
+    {
+      "id": "malachite",
+      "name": "Malachite",
+      "versions": [
+        { "id": "next", "unreleased": true, "url": "malachite/next/" },
+        { "id": "1.4", "note": "newest", "url": "malachite/1.4/" }
+      ]
+    }
+  ]
+}
+```
+
+Another version opens at the same page when it has one, and at its start otherwise. The search file for all guides is made of their files `reader/search.json`: the same form, with the `guide` of each page added.
+
+### Help ids
+
+A Paperboat app opens its guide at the right place when you press {kbd}`F1`. For this, a page names in its front matter the panels, dialogs and messages it explains, each with a heading:
+
+```yaml
+help: ["malachite.panel.files#files-panel", "malachite.dialog.about#about-malachite"]
+```
+
+The export makes a page for each id, here `help/malachite.panel.files.html`, that leads on to the section, and lists all of them in `reader/help.json`. When the hub has the list of the app's ids, `export/help-ids.json`, the check compares: an id that no page explains is an error, and so is one that the app doesn't have.
+
+[[technical/docs-and-ci|Docs and CI]] shows how an app keeps that list, and how a build server checks and publishes its guide.
 
 ## See also
 
-- [[guides/share/export-a-site|Export a hub as a site]]
-- [[technical/docs-and-ci|Docs and CI]]
+- **Topics:** [[guides/share/export-a-site|Export a hub as a website]], [[guides/share/publish-on-a-website|Publish on a website]]
+- **Examples:** [[tutorials/publish-a-book|Publish a book]]
+- **Reference:** [[reference/reader-settings|Reader settings]], [[reference/command-line|Command line]]

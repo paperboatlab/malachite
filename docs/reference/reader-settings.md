@@ -95,7 +95,7 @@ Every path begins at the hub's folder, and capital letters count.
 
 ## When a value is wrong
 
-The reader uses the default instead, and the row of the setting says why, for example: *accent is vermilion, blue, purple, green or slate, not "pink" · the reader stays green*. A start page that isn't there is replaced by the first note of the hub. A link without a title, with an unknown icon or with another kind of address is left out.
+The reader uses the default instead, and the row of the setting says why, for example: *accent is vermilion, blue, purple, green or slate, not "pink" · the reader stays green*. A start page that isn't there is replaced by the first note of the hub. A link without a title, with an unknown icon or with another kind of address is left out. A wrong margin counts as `normal`, without a word.
 
 ## Set them in a terminal
 
