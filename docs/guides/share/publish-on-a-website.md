@@ -64,7 +64,7 @@ Add `chapter` to show one folder of the hub as a small book of its own. This lin
 
 ## Publish with every change
 
-If your hub is in a Git repository, let the server do the export. [[technical/docs-and-ci|Docs and CI]] has a GitHub action that checks a hub and exports it each time you push.
+If your hub is in a Git repository, let the server do the export. [[technical/docs-and-ci#check-it-on-github|Build an app's guide]] has a GitHub action that checks a hub and exports it each time you push.
 
 ## Troubleshooting
 
