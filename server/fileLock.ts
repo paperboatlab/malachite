@@ -34,7 +34,7 @@ function busy(lock: string, pid: number): Busy {
 /** The locks this process has, each with how many of its calls are in it. */
 const held = new Map<string, number>();
 
-function alive(pid: number): boolean {
+export function alive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;

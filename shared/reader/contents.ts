@@ -87,6 +87,8 @@ export type Entry = { path: string; title: string; number: number[]; children: E
 export type Contents = {
   /** The root note; null when the hub has no note at `start`. */
   start: { path: string; title: string } | null;
+  /** The page the reader opens on, when it isn't the root (`contents`). */
+  opens?: string;
   /** The chapters, from the root's toctree, each with its sections. */
   tree: Entry[];
   /** Reading order: the start, then the rows depth first. Previous and next walk it. */
@@ -121,18 +123,32 @@ export function folderNamed(notes: readonly { path: string }[], target: string, 
   return null;
 }
 
-/** The contents of a hub. `notes`: every note, with its title; `body`: a note's body, read only for the start and the
- *  index notes the walk reaches; `resolve`: a link from a note to its hub path, as the index resolves it. `hidden`: the
- *  notes the reader leaves out (reader.toml's `hidden`): never a row, never listed under Other pages, their toctree
- *  never read; a line naming one is passed over, not a problem. The start note is never hidden. */
-export function contents(o: {
+const INDEX = "index.md";
+/** `notes`: every note, with its title; `body`: a note's body, read only for the start and the index notes the walk
+ *  reaches; `resolve`: a link from a note to its hub path, as the index resolves it. `hidden`: the notes the reader
+ *  leaves out (reader.toml's `hidden`): never a row, never listed under Other pages, their toctree never read; a line
+ *  naming one is passed over, not a problem. The start note is never hidden. */
+type HubNotes = {
   notes: readonly { path: string; title: string }[];
   body: (path: string) => string | null;
   resolve: (link: string, from: string) => string | null;
   start?: string;
   hidden?: (path: string) => boolean;
-}): Contents {
-  const start = o.start ?? "index.md";
+};
+
+/** The contents of a hub, from the toctree of `start`. When it has none and index.md's contents list it, they are
+ *  index.md's and `start` is the page the reader opens on: a guide that opens on Getting started keeps its contents. */
+export function contents(o: HubNotes): Contents {
+  const { start } = o;
+  if (start && start !== INDEX && !o.hidden?.(INDEX) && !toctreeLines(o.body(start) ?? "").length) {
+    const c = contentsFrom({ ...o, start: INDEX, hidden: (p) => p !== start && !!o.hidden?.(p) });
+    if (c.order.includes(start)) return { ...c, opens: start };
+  }
+  return contentsFrom(o);
+}
+
+function contentsFrom(o: HubNotes): Contents {
+  const start = o.start ?? INDEX;
   const hid = (p: string) => p !== start && !!o.hidden?.(p);
   const titles = new Map(o.notes.map((n) => [n.path, n.title]));
   const problems: Problem[] = [],

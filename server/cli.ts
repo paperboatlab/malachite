@@ -10,6 +10,7 @@ import { summaryOf } from "./overview.ts";
 import { READER_KEYS, readerFile, readerValues, setReader } from "./readerConf.ts";
 import { defaultFolder, find, forget, infos, remember, tilde, type HubInfo, type Place } from "./knownHubs.ts";
 import { moveTrust, trust, untrust } from "./trust.ts";
+import { sharerVersions } from "./sharing.ts";
 import { say } from "../shared/messages.ts";
 import * as templates from "./templates.ts";
 import { siteOf } from "./site.ts";
@@ -349,11 +350,14 @@ export function run(argv: string[]): number | Promise<number> {
       const h = find(need(0, "hub")),
         id = need(1, "version"),
         rel = rest[2] ?? "";
-      const made = new History(new Hub(h.path)).restore(id, rel);
-      out({ restored: rel || ".", from: id, version: made }, () =>
-        console.log(`restored ${rel || h.name} from ${id}; the version before is kept`),
-      );
-      return 0;
+      const hub = new Hub(h.path);
+      return sharerVersions(hub).then(() => {
+        const made = new History(hub).restore(id, rel);
+        out({ restored: rel || ".", from: id, version: made }, () =>
+          console.log(`restored ${rel || h.name} from ${id}; the version before is kept`),
+        );
+        return 0;
+      });
     }
     case "trust":
     case "untrust": {

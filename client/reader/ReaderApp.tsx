@@ -113,7 +113,7 @@ function ReaderPage({ first }: { first: Look }) {
   }, [fresh]);
 
   // the page shown: the one asked for, else the start note
-  const shown = current ?? book?.contents.root.id ?? null;
+  const shown = current ?? book?.start ?? book?.contents.root.id ?? null;
   useEffect(() => {
     if (shown === null || shown === "") return;
     get<Page>(`/api/reader/page?page=${encodeURIComponent(shown)}`).then(

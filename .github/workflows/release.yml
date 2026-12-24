@@ -88,7 +88,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
-        with: { repository: paperboatlab/paperboat, ref: 6c9bad52c0cc560ec21f986190fe027b49caaf55, path: .paperboat, persist-credentials: false }
+        with: { repository: paperboatlab/paperboat, ref: a8367e12e1fe7a18e9ea3a9d8040c21cc5d01538, path: .paperboat, persist-credentials: false }  # v0.15.1
       - uses: actions/download-artifact@v4
         with: { pattern: "release-app*", merge-multiple: true, path: archives }
       - name: paperboat-cli 0.13.1, the first that reads Malachite's app.toml
@@ -103,7 +103,7 @@ jobs:
             "linux-x86_64=archives/malachite-$v-app.tar.gz" "darwin-arm64=archives/malachite-$v-darwin-arm64-app.tar.gz" \
             --repo "https://github.com/$GITHUB_REPOSITORY" --license GPL-3.0-only --requires ">=0.13.1" \
             --paperboat "$RUNNER_TEMP/pb/root/usr/bin/paperboat"
-          tar -czf "index-entry-malachite-$v.tar.gz" -C index-entry packages
+          tar -czf "index-entry-malachite-$v.tar.gz" -C index-entry "$(ls index-entry)"  # the folder the script writes: packages-2
       - uses: actions/upload-artifact@v4
         with: { name: release-index-entry, path: "index-entry-malachite-*.tar.gz", if-no-files-found: ignore }
 

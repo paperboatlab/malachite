@@ -101,6 +101,10 @@ export function contentsPages(c: ReaderContents): string[] {
   return out;
 }
 
+/** The page shown when none is asked for: the one the hub opens on, in a chapter the chapter's first. */
+export const firstPage = (file: BookContents, c: ReaderContents): string =>
+  file.start && c.root === file.contents.root ? file.start : c.root.id;
+
 /** reader.css made for a shadow root: its `url()`s made whole (against the stylesheet's own address), `:root`, `html`
  *  and `body` made `:host` (a shadow root has neither, and the theme and the app's accent are attributes of the host),
  *  and its `@font-face` rules taken out, since a font declared in a shadow root isn't loaded: they go on the host
