@@ -48,8 +48,8 @@ export type TocFixesOf = {
   createFiles: (paths: string[], openIt: boolean) => Promise<(string | undefined | null)[]>;
   open: (p: string) => void;
   setAsk: (a: Ask | null) => void;
-  /** A move in Files (a rename or a drag): true once it is done. */
-  move: (from: string, to: string) => Promise<boolean>;
+  /** A move in Files (a rename or a drag): the path the file has once it is done. */
+  move: (from: string, to: string) => Promise<string | undefined>;
   locked?: string;
 };
 
