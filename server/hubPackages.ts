@@ -7,8 +7,9 @@
 // opening: the NeedsNotice offers them, with Install all.
 import fs from "node:fs";
 import path from "node:path";
+import { isTrustedHub } from "@paperboatlab/ui/app-server";
 import { peek } from "./hub.ts";
-import { askedBefore, canonical, isTrusted, markAsked, trust } from "./trust.ts";
+import { askedBefore, canonical, markAsked, trust } from "./trust.ts";
 
 /** The paperboat CLI with --json (main.ts's `paperboat`): its answer, or its words thrown. */
 export type Run = (args: string[]) => Promise<any>;
@@ -135,7 +136,7 @@ export async function openHub(root: string, run: Run): Promise<Opened> {
   const conf = peek(root) ?? { schema: 0 },
     id = conf.id ?? "";
   const rows: HubRow[] = await run(["package", "check", root]);
-  const trusted = !!id && isTrusted(id, root);
+  const trusted = isTrustedHub(id, root);
   const own = rows.filter((r) => ownOf(r) && unmet(r));
   const clash = own.filter((r) => r.clash);
   const wanted = own.filter((r) => !r.clash);
@@ -193,7 +194,7 @@ async function askOf(root: string, run: Run, r: HubRow): Promise<Ask> {
 export async function askAgain(root: string, run: Run, names: string[]): Promise<Opened> {
   const conf = peek(root) ?? { schema: 0 },
     id = conf.id ?? "";
-  const trusted = !!id && isTrusted(id, root);
+  const trusted = isTrustedHub(id, root);
   const out: Opened = {
     hub: conf.name ?? path.basename(root),
     author: conf.author ?? "",

@@ -31,7 +31,7 @@ export function askLines(hub: string, author: string, ask: Ask[], picked: string
     native: ask.some((a) => a.native)
       ? `A toolkit is native code: it is built and runs on this computer with your rights. Install it only if you trust ${author || "who made this hub"}.`
       : undefined,
-    trust: "Trust this hub: install and update its packages without asking",
+    trust: "Trust this hub: install and update its packages without asking, and run its web pages' scripts",
     foot: "The hub opens either way.",
     skip: "Open without them",
     go: n ? `Install ${n} and open` : "Open",

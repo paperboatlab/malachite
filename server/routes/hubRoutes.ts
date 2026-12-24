@@ -1,8 +1,9 @@
 // The open hub's settings and packages: hub.toml, the packages it needs, trust, and adding or taking off one.
+import { isTrustedHub } from "@paperboatlab/ui/app-server";
 import { type Hub, HubError, type HubKey } from "../hub.ts";
 import { answer, askAgain, needsOf, openHub, ownFolder } from "../hubPackages.ts";
 import { conflictsIn, placeOf, tilde } from "../knownHubs.ts";
-import { isTrusted, trust, untrust } from "../trust.ts";
+import { trust, untrust } from "../trust.ts";
 import { paperboat } from "../paperboatCli.ts";
 import { overviewOf } from "../overview.ts";
 import { readerConf, setReader } from "../readerConf.ts";
@@ -66,10 +67,9 @@ export const hubRoutes: Routes<HubCtx> = {
   "POST /api/hub/packages/check": async ({ hub }) => {
     // the NeedsNotice's rows again, after its installs; Settings › Hub › Packages
     if (hub.example) return { notice: [], trusted: false };
-    const id = hub.conf.id;
     return {
       notice: await needsOf(hub.root, (a) => paperboat(a, undefined, 60_000)),
-      trusted: !!id && isTrusted(id, hub.root),
+      trusted: isTrustedHub(hub.id, hub.root),
     };
   },
   "POST /api/hub/trust": async ({ body, hub }) => {
@@ -79,7 +79,7 @@ export const hubRoutes: Routes<HubCtx> = {
     if (!id) throw new HubError(say("malachite.msg.hub-no-id", { hub: hub.name }), 409);
     if (body.trusted === true) trust(id, hub.root);
     else untrust(hub.root, id);
-    return { trusted: isTrusted(id, hub.root) };
+    return { trusted: isTrustedHub(id, hub.root) };
   },
   "POST /api/hub/packages/answer": async ({ body, hub }) => {
     hub.writable();
