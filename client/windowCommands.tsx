@@ -431,6 +431,8 @@ export function useWindowCommands(o: WindowCommandsOf) {
         (c): SearchItem => ({
           id: `c:${c.id}`,
           label: c.label,
+          alias: c.alias,
+          description: c.description,
           shortcut: c.shortcut,
           group:
             c.group === EXAMPLES_TO_INSTALL
