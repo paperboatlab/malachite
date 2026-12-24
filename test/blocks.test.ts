@@ -1066,7 +1066,7 @@ test("Blocks: '/' Image picks a picture (the hub's, or from this computer) with 
     assert.deepEqual(
       await picker
         .getByRole("option")
-        .evaluateAll((rows) => rows.map((r) => r.querySelector("span")?.firstChild?.textContent)),
+        .evaluateAll((rows) => rows.map((r) => r.querySelector(".search-icon + span")?.firstChild?.textContent)),
       ["From this computer…", "tank.png"],
       "images only: no note, no other file",
     );
