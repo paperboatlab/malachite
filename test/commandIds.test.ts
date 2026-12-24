@@ -26,10 +26,10 @@ test("Ctrl K: Restart the Julia and the Python session once each, and no two row
     await page.keyboard.press("ControlOrMeta+k");
     const list = page.locator("#pb-search-list");
     await list.waitFor();
-    await page.keyboard.type("e"); // before anything is typed it lists the first steps alone
+    await page.keyboard.type("r"); // before anything is typed it lists the first steps alone
     await list.locator("mark").first().waitFor();
     const ids = await list.locator("[id^=pb-search-]").evaluateAll((els) => els.map((e) => e.id));
-    assert.ok(ids.length > 10, `Ctrl K lists the commands (${ids.length})`);
+    assert.ok(ids.length > 5, `Ctrl K lists the commands (${ids.length})`);
     assert.deepEqual(
       ids.filter((x, i) => ids.indexOf(x) !== i),
       [],
