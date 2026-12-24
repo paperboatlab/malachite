@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { HubError, SCHEMA, exampleAbove } from "../hub.ts";
+import { HubError, SCHEMA, UnreadHub, exampleAbove } from "../hub.ts";
 import {
   addRecent,
   defaultFolder,
@@ -25,6 +25,16 @@ import { HUB_HEADER, hubTag } from "../../shared/hubTag.ts";
 import { trust, untrust } from "../trust.ts";
 import { type Ctx, type Routes, Reply, refusal } from "./context.ts";
 
+/** The hub `folder` is in, or null. The one that is open (`open`) stays the one while its hub.toml can't be read. */
+function hubOrOpen(folder: string, open?: string): string | null {
+  try {
+    return hubAbove(folder);
+  } catch (e) {
+    if (open && e instanceof UnreadHub && fs.realpathSync(e.dir) === open) return open;
+    throw e;
+  }
+}
+
 export const workspaceRoutes: Routes<Ctx> = {
   "GET /api/workspace": async ({ workspace, ask, current, req }) => {
     const hub = current()?.hub,
@@ -43,7 +53,9 @@ export const workspaceRoutes: Routes<Ctx> = {
     if (typeof body.id === "string") {
       const h = infos().find((x) => x.id === body.id);
       if (!h) throw new HubError(say("malachite.msg.no-such-hub"), 404);
-      if (h.missing) throw new HubError(say("malachite.msg.hub-folder-missing", { name: h.name, path: h.shown }), 410);
+      // with a `problem` the folder is there: its hub.toml says why it can't be opened
+      if (h.missing && !h.problem)
+        throw new HubError(say("malachite.msg.hub-folder-missing", { name: h.name, path: h.shown }), 410);
       await switchTo(h.path);
       return { workspace: workspace() };
     }
@@ -61,13 +73,14 @@ export const workspaceRoutes: Routes<Ctx> = {
     }
     const isFile = fs.statSync(abs).isFile(),
       folder = isFile ? path.dirname(abs) : abs;
-    const inExample = exampleAbove(folder);
-    if (!hubAbove(folder) && body.make === true && inExample)
+    const inExample = exampleAbove(folder),
+      hub = hubOrOpen(folder, current()?.hub.root);
+    if (!hub && body.make === true && inExample)
       throw new HubError(
         say("malachite.msg.folder-in-example", { name: path.basename(folder), example: inExample.id }),
         403,
       );
-    const root = hubAbove(folder) ?? (body.make === true ? folder : null);
+    const root = hub ?? (body.make === true ? folder : null);
     // Malachite works in hubs only: a plain folder asks to become one (the page's NotAHub)
     if (!root)
       return new Reply(409, {
