@@ -13,6 +13,7 @@ import { splitListItem } from "prosemirror-schema-list";
 import { mergeStep } from "../client/editor/mergeDoc.ts";
 import { parse, schema, serialize } from "../shared/noteDocument.ts";
 import { ownHistory, redo, undo } from "../client/editor/ownUndo.ts";
+import { plugins } from "../client/editor/rules.ts";
 import { merge3 } from "../client/merge.ts";
 import { mergeView } from "../client/mergeView.ts";
 
@@ -225,3 +226,29 @@ for (const [name, open] of [
     for (let seed = 1; seed <= 600; seed++) merges += play(seed, open);
     assert.ok(merges > 1500, `${merges} merges`);
   });
+
+test("Ctrl Shift Z with nothing left to bring back changes nothing, with Caps Lock on or off", () => {
+  const mac = process.platform === "darwin"; // ProseMirror's Mod is Cmd there
+  let state = EditorState.create({ doc: parse("alpha\n"), plugins: plugins() });
+  const view = {
+    get state() {
+      return state;
+    },
+    dispatch: (tr: Transaction) => void (state = state.apply(tr)),
+  };
+  /** Ctrl and a key as the browser names it: Shift gives `Z`, with Caps Lock on `z`. */
+  const press = (key: string, shiftKey: boolean) => {
+    const event = { type: "keydown", key, keyCode: 90, ctrlKey: !mac, metaKey: mac, altKey: false, shiftKey };
+    return state.plugins.some((p) => p.props.handleKeyDown?.call(p, view as never, event as unknown as KeyboardEvent));
+  };
+  const text = () => serialize(state.doc);
+  view.dispatch(state.tr.insertText("beta ", 1));
+  for (const key of ["z", "Z"]) {
+    assert.ok(press("z", false));
+    assert.equal(text(), "alpha\n", `${key}: Ctrl Z took the word back`);
+    for (const time of ["it is there again", "once more, nothing changes", "and once more"]) {
+      assert.ok(press(key, true), `${key}: the key is the editor's`);
+      assert.equal(text(), "beta alpha\n", `${key}: ${time}`);
+    }
+  }
+});
