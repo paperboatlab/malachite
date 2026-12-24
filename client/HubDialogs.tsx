@@ -4,7 +4,7 @@ import { HelpScope, type useToasts } from "@paperboatlab/ui";
 import type { Dispatch, SetStateAction } from "react";
 import { api, type HubConf, type HubPackages, type KnownHub } from "./api.ts";
 import type { RegistryApp } from "./files.tsx";
-import { HELP, toast } from "./help.ts";
+import { failed, HELP, toast } from "./help.ts";
 import { HubQuestion } from "./HubQuestion.tsx";
 import { MakePackage } from "./MakePackage.tsx";
 import { RemoveHub } from "./RemoveHub.tsx";
@@ -56,9 +56,7 @@ export function HubDialogs(o: HubDialogsProps) {
               setRemoving(null);
               api.hubForget(r.id, packages).then((d) => {
                 d.removed.forEach((n) => show(toast("malachite.msg.package-removed", { name: n, hub: r.name })));
-                d.failed.forEach((f) =>
-                  show(toast("malachite.msg.package-not-removed", { name: f.name, error: f.why })),
-                );
+                d.failed.forEach((f) => show(failed("malachite.msg.package-not-removed", f.why, { name: f.name })));
                 api.hubs().then(setHubs);
               }, fail);
             }}

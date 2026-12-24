@@ -1,7 +1,7 @@
 // The words of a hub's packages as it opens (the server's side is hubPackages.ts):
 // the question for a hub that isn't yours, a row per
 // package with what it adds and "unverified" (it comes from the hub's folder, not an index), a toolkit's native-code
-// line, Trust this hub; and the toasts for what installed, a clash that changed nothing, and a refusal.
+// line, Trust this hub; and the toasts for what installed and a clash that changed nothing (a refusal's: hubNeeds.ts).
 import { say, type Said } from "../shared/messages.ts";
 
 export type Ask = {
@@ -74,22 +74,14 @@ export const clashToast = (hub: string, x: { name: string; have: string | null; 
     from: fromWords(x.from),
   });
 
-/** A refusal in the CLI's words, without its "paperboat package install:" lead-in. */
-export const failedToast = (hub: string, x: { name: string; version: string; why: string }): Said =>
-  say("malachite.msg.hub-package-failed", {
-    name: x.name,
-    version: x.version,
-    hub,
-    error: x.why.replace(/^paperboat [\w-]+ [\w-]+: /, "").trim(),
-  });
+/** What the CLI said, without its "paperboat package install:" lead-in. */
+export const cliSaid = (why: string) => why.replace(/^paperboat [\w-]+ [\w-]+: /, "").trim();
 
 /** The hub's [packages] that `paperboat package check` can't read (a range it doesn't take): said, in its
  *  words, rather than nothing at all, since none of the hub's needs can be checked then. A CLI with no package
  *  command (older than hub packages) says "no command 'package'": that is the CLI's age, not the list (#386). */
 export const unreadToast = (hub: string, e: unknown): Said => {
-  const error = String((e as Error)?.message ?? e)
-    .replace(/^paperboat [\w-]+ [\w-]+: /, "")
-    .trim();
+  const error = cliSaid(String((e as Error)?.message ?? e));
   const old = /no command '[^']*'/.exec(error);
   return old
     ? say("malachite.msg.hub-packages-old-cli", { hub, error: old[0] })
