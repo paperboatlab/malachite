@@ -5,6 +5,9 @@ name = "malachite-edit-a-note-format"
 [shots]
 date = "2026-11-24T10:00:00"
 query = "?open=projects/tank-level/notes/pump-check.md"
+[shots.crop]
+on = [{ text = "Add property" }, { text = "step-response-5cm", in = { help = "malachite.panel.note" }, pad = [120, 30] }]
+pad = 14
 
 [open]
 launch = "malachite"
@@ -15,4 +18,7 @@ wait = { help = "malachite.page.notes" }
 sleep = 2
 
 [[step]]
-click = { css = ".cm-line:has(a, .cm-link, [data-href]), .cm-line", nth = 1 }
+eval = "(() => { const l = [...document.querySelectorAll('[data-help=\"malachite.panel.note\"] p')].find(l => l.textContent.startsWith('The pump reaches')); l.closest('[contenteditable=true]').focus(); const w = document.createTreeWalker(l, NodeFilter.SHOW_TEXT); while (w.nextNode()) { const i = w.currentNode.data.indexOf('60'); if (i >= 0) { const r = document.createRange(); r.setStart(w.currentNode, i); r.setEnd(w.currentNode, i + '60 % in 0.8 s'.length); const s = getSelection(); s.removeAllRanges(); s.addRange(r); break; } } })()"
+
+[[step]]
+sleep = 2
