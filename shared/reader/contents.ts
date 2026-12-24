@@ -1,5 +1,6 @@
 // The reader's contents, from the hub's toctree blocks: a fenced block whose info string is `toctree`, one `[[link]]`
-// a line in reading order, by convention at the end of each folder's index.md. The reader walks them from `start`,
+// a line in reading order, by convention at the end of each folder's index.md. `toctree hidden` is one its page doesn't
+// draw, for a page that lists its notes itself (a table with a line on each). The reader walks them from `start`,
 // depth first: a line naming a folder's index note nests that folder (a chapter from the root's toctree, a section
 // deeper), ordered by its own toctree. From that walk come the contents, their numbers, previous and next; the notes
 // in no toctree are the Other pages. One module for the editor's Contents card, the reader and the site export, with
@@ -19,6 +20,17 @@ export type TocLine = {
   target?: string;
   web?: { address: string; words: string };
   group?: string;
+};
+
+/** What a fence's info string says of a toctree block, or null when it is none; `hidden`: its page doesn't draw it. */
+export const toctreeInfo = (info: string): { hidden: boolean } | null => {
+  const m = /^\s*toctree(\s+hidden)?\s*$/i.exec(info);
+  return m && { hidden: !!m[1] };
+};
+/** The same of a line that may open a fence. */
+export const toctreeFence = (line: string) => {
+  const mark = /^(?:`{3,}|~{3,})/.exec(line);
+  return mark && toctreeInfo(line.slice(mark[0].length));
 };
 
 /** A heading's words as the contents' group caption says them: its inline marks and links left out. */
@@ -46,7 +58,7 @@ export function toctreeLines(body: string): TocLine[] {
       if (h) heading = captionOf(h[1]);
       continue;
     }
-    if (/^(`{3,}|~{3,})\s*toctree\s*$/i.test(lines[i])) {
+    if (toctreeFence(lines[i])) {
       let first = true;
       for (let j = i + 1; j < fence.close; j++) {
         const text = lines[j].trim();

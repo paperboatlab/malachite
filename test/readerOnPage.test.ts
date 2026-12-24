@@ -14,7 +14,7 @@ import { chrome, makeHub, skip, startApp, tempDir } from "./browser.ts";
 
 const FILES: Record<string, string> = {
   "index.md":
-    "# Guide\n\n## First\n\nText.\n\n## Second\n\nMore.\n\n## Start here\n\n```toctree\n[[a]]\n[[b]]\n```\n\n## Reference\n\n```toctree\n[[c]]\n```\n",
+    "# Guide\n\n## First\n\nText.\n\n## Second\n\nMore.\n\n## Start here\n\n```toctree\n[[a]]\n[[b]]\n```\n\n## Reference\n\n| Page | What it says |\n| --- | --- |\n| [[c]] | The keys |\n\n```toctree hidden\n[[c]]\n```\n",
   "a.md": "# A page\n\n## One\n\nx\n\n## Two\n\ny\n",
   "b.md": "# B page\n\n## Three\n\nz\n\n## Four\n\nw\n",
   "c.md": "# C page\n\n## Five\n\nv\n\n## Six\n\nu\n",
@@ -31,6 +31,16 @@ const wait = async (page: Page, hidden: boolean, why: string) => {
   const end = Date.now() + 8000;
   while ((await isHidden(page)) !== hidden && Date.now() < end) await page.waitForTimeout(100);
   assert.equal(await isHidden(page), hidden, why);
+};
+
+/** What the start page draws: its lists of contents, its links to C, its code blocks. */
+const drawn = async (page: Page) => {
+  const doc = page.locator(".reader-doc");
+  return {
+    toctrees: await doc.locator("ul.toctree").count(),
+    toC: await doc.locator('a[data-wl="c.md"], a[href$="c.html"], a[href$="page=c"]').count(),
+    code: await doc.locator("pre").count(),
+  };
 };
 
 /** The checks both places share. `open(ctx)` gives a page of the reader in a context (its own storage). */
@@ -50,6 +60,9 @@ async function check(ctx: BrowserContext, open: (p: Page) => Promise<void>, wher
     ["Start here", "Reference"],
     `${where}: the headings above the toctree blocks are the groups' captions`,
   );
+  // the page lists C in a table, so its `toctree hidden` is not drawn: the contents alone have it too
+  assert.equal(await page.locator(".pb-reader-toc .nm", { hasText: "C page" }).count(), 1, `${where}: in the contents`);
+  assert.deepEqual(await drawn(page), { toctrees: 1, toC: 1, code: 0 }, `${where}: listed once on the page`);
   if (shots) await page.screenshot({ path: path.join(shots, `onpage-${where.replace(/\W+/g, "-")}-hidden-light.png`) });
   // the slim bar shows it; the choice is kept and wins on the next page and the next visit
   await page.locator(".pb-reader-onpage .panel-slim").click();
@@ -142,4 +155,15 @@ test("a site export: the same, and the page read without script has the group ca
   assert.match(html, /<li class="site-group">Reference<\/li>/);
   const ctx = await open.newContext({ viewport: { width: 1280, height: 800 } });
   await check(ctx, (p) => p.goto(`${site}index.html`).then(() => undefined), "export", process.env.PB_SHOTS);
+  // and on a website's page: C in the contents, and once on the page
+  fs.writeFileSync(
+    path.join(tmp, "site", "host.html"),
+    '<!doctype html><html><head><meta charset="utf-8"><title>Host</title><script type="module" src="reader.js"></script></head>' +
+      '<body style="margin:0"><malachite-reader src="./" style="height:100vh"></malachite-reader></body></html>',
+  );
+  const host = await ctx.newPage();
+  await host.goto(`${site}host.html`);
+  await host.locator("malachite-reader .reader-doc h1", { hasText: "Guide" }).waitFor();
+  await host.locator(".pb-reader-toc .nm", { hasText: "C page" }).waitFor();
+  assert.deepEqual(await drawn(host), { toctrees: 1, toC: 1, code: 0 }, "<malachite-reader>");
 });

@@ -146,7 +146,7 @@ test("search leaves a toctree block's lines out of a page's words, and keeps its
   const page = searchPage(
     "guides/index.md",
     "Guides",
-    "# Guides\n\n## Write\n\nPick one.\n\n```toctree\n[[guides/use-the-console]]\n[[guides/run-code]]\n```\n\n~~~toctree\n[[guides/x]]\n~~~\n\n```julia\nconsole = 1\n```\n",
+    "# Guides\n\n## Write\n\nPick one.\n\n```toctree\n[[guides/use-the-console]]\n[[guides/run-code]]\n```\n\n~~~toctree\n[[guides/x]]\n~~~\n\n```toctree hidden\n[[guides/y]]\n```\n\n```julia\nconsole = 1\n```\n",
   );
   assert.equal(page.text, "Write Pick one. console = 1");
   assert.deepEqual(page.headings, ["Write"]);

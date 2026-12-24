@@ -65,6 +65,42 @@ test("a toctree's lines: one [[link]] a line, blank lines skipped, anything else
   assert.deepEqual(toctreeLines("```toctreex\n[[a]]\n```\n"), []);
 });
 
+test("`toctree hidden` is read as any toctree: its lines, the hub's contents and their checks, links, Create all missing", () => {
+  const a = [{ line: 1, text: "[[a]]", target: "a" }];
+  for (const f of ["```toctree hidden", "~~~ toctree  hidden ", "```Toctree Hidden"])
+    assert.deepEqual(toctreeLines(`${f}\n[[a]]\n${f.slice(0, 3)}\n`), a, f);
+  for (const f of ["```toctree hiddenx", "```toctree hidden now", "```toctreehidden", "```hidden toctree"])
+    assert.deepEqual(toctreeLines(`${f}\n[[a]]\n\`\`\`\n`), [], f);
+
+  // the guide with a fault of each kind, then with every toctree hidden: the same contents, order, numbers and checks
+  const files: Record<string, string> = {
+      ...GUIDE,
+      "toolkits/index.md":
+        "# Toolkits\n\n## Of ours\n\n```toctree\n[[toolkits/base]]\n[[wiring]]\n[[toolkits/extra]]\n```\n",
+    },
+    hidden = Object.fromEntries(
+      Object.entries(files).map(([f, t]) => [f, t.replace("```toctree", "```toctree hidden")]),
+    );
+  const read = (g: Record<string, string>) => {
+    const { hub, index, done } = hubOf(g);
+    try {
+      return readerContents({ hub, index });
+    } finally {
+      done();
+    }
+  };
+  const c = read(hidden);
+  assert.deepEqual(c, read(files));
+  assert.ok(c.problems.length >= 3 && c.tree.length === 3, "with faults to find, and chapters");
+
+  assert.deepEqual(parse(hidden["index.md"]).links, parse(files["index.md"]).links);
+  assert.equal(parse(hidden["index.md"]).links.length, 3);
+  assert.deepEqual(
+    missingIn("# x\n\n```toctree hidden\n[[new-page]]\n```\n", "index.md", () => null),
+    ["new-page.md"],
+  );
+});
+
 test("the heading above a toctree block is the caption of the group it starts (malachite#435)", () => {
   // the title (#) is the note's own; a ## or deeper above a block names its group, once; fences and inline marks are not headings
   assert.deepEqual(

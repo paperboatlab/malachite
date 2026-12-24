@@ -12,15 +12,16 @@ import { keymap } from "prosemirror-keymap";
 import type { Node } from "prosemirror-model";
 import { Plugin, PluginKey, TextSelection, type Command, type EditorState } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "prosemirror-view";
-import { type Problem, toctreeLines } from "../../shared/reader/contents.ts";
+import { type Problem, toctreeInfo, toctreeLines } from "../../shared/reader/contents.ts";
 import { esc, icon } from "../../shared/reader/embeds.ts";
 import { schema } from "../../shared/noteDocument.ts";
 import { isClosed, liveKey } from "./livePlugin.ts";
 import { outsideText } from "./blocks.ts";
 
 const C = schema.nodes.code_block;
-/** Whether a node is a toctree block (its info string `toctree`, as the reader reads it). */
-export const isToc = (n: Node) => n.type === C && /^\s*toctree\s*$/i.test(n.attrs.params as string);
+/** Whether a node is a toctree block (its info string `toctree` or `toctree hidden`, as the reader reads it): one card for
+ *  both, and the info string is kept as written. */
+export const isToc = (n: Node) => n.type === C && !!toctreeInfo(n.attrs.params as string);
 
 /** What the card asks the app: a line's note, how a note's line is written, what the hub's contents flag here. */
 export type TocLook = {
