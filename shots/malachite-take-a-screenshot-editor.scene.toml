@@ -1,0 +1,168 @@
+version = 1
+app = "malachite"
+name = "malachite-take-a-screenshot-editor"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=projects/tank-level/notes/step-response-5cm.md"
+[shots.crop]
+on = { css = "[role=dialog]" }
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 3
+
+[[step]]
+eval = "document.querySelector('[aria-label=\"Run card projects/tank-level/identify.jl\"]').scrollIntoView({block:'center'})"
+
+[[step]]
+sleep = 2
+
+[[step]]
+click = { text = "Run", nth = 1, in = { css = "[aria-label='Run card projects/tank-level/identify.jl']" } }
+
+[[step]]
+sleep = 90
+
+[[step]]
+eval = "document.querySelector('[aria-label=\"Run card projects/tank-level/identify.jl\"] .out').scrollIntoView({block:'center'})"
+
+[[step]]
+sleep = 2
+
+[[step]]
+click = { text = "View" }
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "[...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent.trim().startsWith('Screenshot and annotate') && b.offsetParent).click()"
+
+[[step]]
+sleep = 5
+
+[[step]]
+eval = "(() => { const img = document.querySelector('[aria-label=\"Run card projects/tank-level/identify.jl\"] .out img'); const r = img.getBoundingClientRect(), k = devicePixelRatio; const c = document.createElement('canvas'); c.width = innerWidth * k; c.height = innerHeight * k; const g = c.getContext('2d'); const draw = () => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, r.x * k, r.y * k, r.width * k, r.height * k); }; draw(); setInterval(draw, 100); navigator.mediaDevices.setCaptureHandleConfig = undefined; navigator.mediaDevices.getDisplayMedia = async () => c.captureStream(10); window.__plot = r; })()"
+
+[[step]]
+click = { text = "A region" }
+
+[[step]]
+click = { text = "Light and dark" }
+
+[[step]]
+press = "Enter"
+
+[[step]]
+sleep = 10
+
+[[step]]
+eval = "document.elementFromPoint(398, 242).dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, clientX: 398, clientY: 242, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, isPrimary: true}))"
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "document.elementFromPoint(1056, 738).dispatchEvent(new PointerEvent('pointermove', {bubbles: true, clientX: 1056, clientY: 738, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, isPrimary: true}))"
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "document.elementFromPoint(1056, 738).dispatchEvent(new PointerEvent('pointerup', {bubbles: true, clientX: 1056, clientY: 738, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 0, isPrimary: true}))"
+
+[[step]]
+sleep = 1
+
+[[step]]
+sleep = 12
+
+[[step]]
+press = "n"
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "document.elementFromPoint(485, 256).dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, clientX: 485, clientY: 256, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, isPrimary: true}))"
+
+[[step]]
+eval = "document.elementFromPoint(485, 256).dispatchEvent(new PointerEvent('pointerup', {bubbles: true, clientX: 485, clientY: 256, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 0, isPrimary: true}))"
+
+[[step]]
+sleep = 2
+
+[[step]]
+click = { label = "Legend of mark 2" }
+
+[[step]]
+sleep = 1
+
+[[step]]
+type = "peak 5.43 cm"
+
+[[step]]
+press = "Tab"
+
+[[step]]
+sleep = 1
+
+[[step]]
+press = "n"
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "document.elementFromPoint(538, 268).dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, clientX: 538, clientY: 268, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, isPrimary: true}))"
+
+[[step]]
+eval = "document.elementFromPoint(538, 268).dispatchEvent(new PointerEvent('pointerup', {bubbles: true, clientX: 538, clientY: 268, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 0, isPrimary: true}))"
+
+[[step]]
+sleep = 2
+
+[[step]]
+click = { label = "Legend of mark 3" }
+
+[[step]]
+sleep = 1
+
+[[step]]
+type = "settled after 38 s"
+
+[[step]]
+press = "Tab"
+
+[[step]]
+sleep = 1
+
+[[step]]
+press = "v"
+
+[[step]]
+sleep = 2
+
+[[mark]]
+kind = "number"
+n = 1
+on = { label = "Select (V): Pick a mark; drag it to move it" }
+place = "left"
+
+[[mark]]
+kind = "number"
+n = 2
+on = { text = "Marks", in = { css = "[role=dialog]" } }
+place = "right"
+
+[[mark]]
+kind = "number"
+n = 3
+on = { label = "Save the images and the scene file into the open folder" }
+place = "top"
