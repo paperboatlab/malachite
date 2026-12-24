@@ -71,11 +71,18 @@ The pump breaks within a minute when it runs dry.
 ```markdown
 # Tank and pump
 
+## Sizes
+
 | Part | Value |
 | --- | --- |
 | Tank | 25 cm high, 20 cm² at the bottom |
 | Pump | 12 V, 2 l/min |
 | Valve | 6 mm, always fully open |
+
+## Care
+
+- Use distilled water. Tap water leaves a crust on the sensor.
+- Rinse the tank every Friday, because dust blocks the pump.
 ```
 
 `wiring.md` has a warning in a frame, which Malachite calls a [[reference/note-syntax|callout]]:

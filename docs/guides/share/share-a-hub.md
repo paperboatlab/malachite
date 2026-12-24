@@ -1,50 +1,92 @@
 # Share a hub
 
-Use this to let others open one hub in their browsers, from your computer. It is a developer option for a home or private network.
+Let the people around you write in one of your hubs. They open an address in their browser, sign in with a code, and work in the same notes as you, with nothing to install. The hub stays on your computer and is shared for as long as the command runs.
+
+There are two ways:
+
+| You want to share | Use |
+| --- | --- |
+| The notes, with people on your network | `malachite --share`, on this page |
+| The hub with all its apps, over a safe SSH connection | `paperboat share`: [Share a hub](pb:paperboat/guides/hubs/share) in the Paperboat guide |
+
+> [!warning] Only on a network you trust
+> The connection is plain `http`. The code and the notes travel unencrypted, and somebody who listens on the network can read them. Use a private network such as Tailscale, and never open the port to the internet.
+
+## Share it
+
+1. If Malachite is running, stop it with `paperboat app stop malachite`. The next command starts it again for this hub.
+2. In a terminal, start `malachite` with the folder of the hub and with the address that your computer has on the network, here `192.168.1.20`:
+
+   ```sh
+   ~/.local/share/paperboat/apps/malachite/bin/malachite ~/tank-lab --share 192.168.1.20
+   ```
+
+3. The terminal shows the address for the others and a code:
+
+   ```text
+   Malachite: tank-lab (/home/mei/tank-lab) on http://127.0.0.1:30474/
+   Shared with others (developer option): http://192.168.1.20:30474/
+     this hub only; its cells don't run from there
+     developer code: <five groups of five letters>
+   ```
+
+4. Give both to the people you invite. Open `http://127.0.0.1:30474/` yourself.
+
+The command goes on running. {kbd}`Ctrl C` in the terminal ends the sharing.
 
 > [!note] Picture: malachite-share-a-hub-sign-in
 > **Shows:** the page a guest sees first.
-> **State:** a copy of the example Tank Lab opened with `--share`; its address opened in a second browser; *Mei* typed as the name, the code left empty.
+> **State:** a copy of the example Tank Lab opened with `--share 127.0.0.2`; its address opened in a second browser; *Tomas* typed as the name, the code left empty.
 > **Crop:** the sign-in box.
 > **Alt:** A page that asks for a code and a name, with the key Open the hub.
-> **Caption:** What your guests see when they open the address.
+> **Caption:** Your guests see this page when they open the address.
 
-> [!warning]
-> The connection is plain `http`: the code and the notes travel unencrypted. Use a private network such as Tailscale, or an SSH tunnel. Do not expose it to the internet.
+A guest types the code and a name, and presses **Open the hub**. The browser remembers the sign-in for seven days, or until you end the sharing. [[guides/share/work-in-a-shared-hub|Work in a shared hub]] shows what happens next.
 
-1. In a terminal, run `malachite <hub> --share <address>`, with an address of your computer that others reach.
-2. Note the developer code that the terminal shows.
-3. Give others the address it prints and the code.
+## What guests can do
 
-They open the address, type the code and their name, and press **Open the hub**. A sign-in lasts 7 days.
+| Guests can | Guests can't |
+| --- | --- |
+| Read, write and seal notes | Open your other hubs or folders |
+| Make, upload, rename and move files, and use the trash | Change the settings of the hub |
+| Use the search, the graph and the views | Install packages, use templates or start other apps |
+| Restore an older version of one note | Restore the whole hub to an older version |
+| Export a note, and use the reader | Run cells, unless you allow it |
 
-## What others can do
+Guests can empty the trash, too. Texts that they delete stay in the [[guides/organise/restore-a-version|versions]] of the hub.
 
-They can read and write notes, create, rename and move files, set properties, seal, upload, use views and the trash, restore a note's version, export a note and use the reader.
+A cell is a program that runs on your computer, with your rights. If you trust every guest with that, add `--share-cells`:
 
-They can't open other hubs or folders, change hub settings, install packages, start apps, or restore the whole hub. Cells run only on your computer, unless you add `--share-cells`.
+```sh
+~/.local/share/paperboat/apps/malachite/bin/malachite ~/tank-lab --share 192.168.1.20 --share-cells
+```
 
-> [!warning]
-> `--share-cells` lets others run code on your computer.
+## Make a new code
 
-While the hub's settings file can't be read, its packages stay closed to them.
+The code stays the same the next time you share the hub. `--new-share-code` makes another one and signs everybody out. It works alone, while the hub is shared, and together with `--share`:
 
-## Variations
+```text
+$ ~/.local/share/paperboat/apps/malachite/bin/malachite ~/tank-lab --new-share-code
+new developer code: <five groups of five letters>
+```
 
-- **New code:** `--new-share-code` signs everybody out.
-- **Port:** `--share <address>:<port>`. Without it, Malachite's own port is used.
-- **Every network:** `--share every-network`.
+## Tips
 
-## Share through Paperboat
+- To type `malachite` alone, add `~/.local/share/paperboat/apps/malachite/bin` to your `PATH`.
+- `--share every-network` shares on all addresses of your computer, and `--share 192.168.1.20:8000` on another port.
+- You see the words of your guests in your own window. To see their cursors as well, open the shared address yourself and sign in.
 
-`paperboat share <hub folder>` serves the hub's apps together with one sign-in. See [Share a hub in the Paperboat guide](pb:paperboat/guides/hubs/share).
+## Troubleshooting
 
-## If it doesn't work
-
-- **The code is not accepted:** after a wrong try, wait. The wait grows with each try.
-- **Nobody can connect:** check the address and your firewall.
+| Problem | Cause and fix |
+| --- | --- |
+| *address already in use* | Malachite is running. Stop it with `paperboat app stop malachite`, or choose another port with `--port 8000`. |
+| *address not available* | Your computer doesn't have this address. `ip address` on Linux and `ipconfig getifaddr en0` on a Mac show the right one. |
+| Nobody gets the page | A firewall blocks the port, or the guest is on another network. |
+| The code isn't taken | Capitals, dashes and spaces don't matter, so check the letters. After a wrong try the page makes you wait, longer each time. |
 
 ## See also
 
-- [[guides/share/work-in-a-shared-hub|Work in a shared hub]]
-- [[reference/command-line|Command line]]
+- **Topics:** [[guides/share/work-in-a-shared-hub|Work in a shared hub]], [Share a hub with all its apps](pb:paperboat/guides/hubs/share)
+- **Concepts:** [[concepts/live-editing|Live editing]]
+- **Reference:** [[reference/command-line|Command line]]

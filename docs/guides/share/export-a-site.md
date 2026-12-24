@@ -1,25 +1,69 @@
 # Export a hub as a website
 
-Use this to make a folder of web pages from a hub.
+Turn a hub into a folder of web pages that anybody can read in a browser, on a phone too. The website looks like [[guides/share/read-a-hub|Malachite reader]], with the contents at the side, a search, and **Previous** and **Next** below each page. The people who read it need no Malachite, and any web server can show it.
 
-1. Press {kbd}`Ctrl K`, then choose **Export hub as a site…**.
-2. Choose an empty folder outside the hub. The next export of this hub uses the same folder.
-3. Press **Open in browser** on the notification.
+## Make the folder
 
-The pages work on any static web server, from any path. Only what the pages show is copied. Nothing from `.paperboat/` goes out.
+1. Press {kbd}`Ctrl K`, type `export` and choose **Export hub as a site…**.
+2. Choose an empty folder outside the hub, for example `rig-guide-site` in your home folder.
+3. Press **Open in browser** on the message *Exported the hub as a site*, and read a page or two.
 
-## Variations
+The website is a copy of the hub as it was at that moment. After a change, export again. Malachite remembers the folder and replaces its pages, and it leaves files alone that you put there yourself.
 
-- **Without a window:** `paperboat hub site <hub> <folder>`.
-- **Check for broken links:** add `--check`. See [[reference/site-export|Site export]].
-- **Leave things out:** set **Hidden** in {menu}`Settings > Hub > Reader`.
+## What goes into it
 
-## If it doesn't work
+The book from the tutorial [[tutorials/publish-a-book|Publish a book]] has six notes. Its website looks like this:
 
-- **The folder is refused:** it is inside the hub, or holds files that no export made.
-- **Search does not work from `file://`:** serve the folder, for example with `python3 -m http.server --directory <folder> 8000`.
+```text
+before-you-start.html    one page for every note
+index.html
+rig/
+step-test.html
+reader.css               the look, the contents and the search
+reader.js
+reader/
+README.txt               how to show the folder
+```
+
+Text, formulas, plots and the saved results of cells are on the pages themselves. Pictures, videos and other files come along when a page shows them. Everything else stays at home: files that no page shows, the version history, and all of `.paperboat/`. A link to a file that isn't part of the website becomes plain words.
+
+To keep a note or a folder out, add it to **Hidden** in {menu}`Settings > Hub > Reader`.
+
+## Export and check in a terminal
+
+The command `paperboat hub site` makes the same folder without a window. With `--check` it also looks for mistakes. This hub has one link to a note that nobody wrote, and one note that no contents list names:
+
+```text
+$ paperboat hub site "Rig guide" ~/rig-guide-site --check
+error: step-test.md: safety: a link to no file of the hub
+warning: index.md: spare-parts.md is in no toctree; the reader lists it under Other pages
+exported Rig guide: 7 pages to ~/rig-guide-site
+the check: 1 error, 1 warning
+```
+
+The folder is written all the same. The command ends with exit code 1 when there is an error, so a script that publishes your hub can stop there. A warning doesn't count. [[reference/site-export#what-check-reports|Site export]] lists everything it checks.
+
+## Show it on your computer
+
+You can open `index.html` with a double click. The pages and their links work, but a browser doesn't run the search from a file. For that, start a small web server and open `http://localhost:8000`:
+
+```sh
+python3 -m http.server --directory ~/rig-guide-site 8000
+```
+
+[[guides/share/publish-on-a-website|Publish on a website]] shows how to put the folder online.
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+| --- | --- |
+| *… is inside Rig guide: export the site to a folder outside the hub* | The pages would become files of the hub. Choose a folder somewhere else. |
+| *… holds files no export made* | Choose an empty folder or one from an earlier export. |
+| **Open in browser** shows pages without contents and search | Malachite runs the scripts of web pages only in a hub that you trust. Turn on **Trust this hub** in {menu}`Settings > Hub > Packages`. On your own web server the pages work without it. |
+| A note is missing | It is under **Hidden** in the reader's settings, or **Other pages** is set to **Hidden** there and no contents list names the note. |
 
 ## See also
 
-- [[guides/share/publish-on-a-website|Publish on a website]]
-- [[reference/site-export|Site export]]
+- **Topics:** [[guides/organise/set-contents-order|Set the contents order]], [[guides/share/publish-on-a-website|Publish on a website]], [[guides/share/export-a-note|Export a note]]
+- **Examples:** [[tutorials/publish-a-book|Publish a book]]
+- **Reference:** [[reference/site-export|Site export]], [[reference/reader-settings|Reader settings]]
