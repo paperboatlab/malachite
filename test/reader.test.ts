@@ -475,3 +475,21 @@ test("a toctree block is the list of its notes' titles, a link each, never code"
     /<h2>Write<\/h2>\s*<ul class="toctree">\s*<li><a class="wl" data-wl="guides\/new-script\.md">New script<\/a><\/li>\s*<li><a class="wl" data-wl="guides\/split-into-cells\.md">Cells<\/a><\/li>\s*<\/ul>\s*<h2>Run<\/h2>\s*<ul class="toctree">\s*<li><a class="wl" data-wl="guides\/run-code\.md">Run code<\/a><\/li>/,
   );
 });
+
+test("a `toctree hidden` block draws nothing, on its page and where the note is embedded", {
+  skip: built,
+}, async () => {
+  const dir = tempDir("malachite-toctree-hidden-");
+  const { hub, index, sessions } = fixture(dir);
+  hub.write(
+    "topics.md",
+    "# Topics\n\nBefore.\n\n```toctree hidden\n[[guides/new-script]]\n[[guides/missing]]\n```\n\nAfter.\n",
+  );
+  hub.write("around.md", "# Around\n\n![[topics]]\n");
+  index.build();
+  const html = async (p: string) => (await readerPage({ hub, index, sessions }, p)).html;
+  assert.match(await html("topics.md"), /<p>Before\.<\/p>\s*<p>After\.<\/p>/);
+  const around = await html("around.md");
+  assert.match(around, /<p>Before\.<\/p>\s*<p>After\.<\/p>/, "embedded");
+  assert.doesNotMatch((await html("topics.md")) + around, /toctree|new-script|guides\/missing/i);
+});

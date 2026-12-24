@@ -3,7 +3,7 @@
 // headings with ids for On this page and `#heading` links, and a page's words for search (search.json's). Pure: the
 // server's routes use it for Read mode, and the site export for its files.
 import type { ReaderAccent, ReaderEntry, ReaderHeading, ReaderLink } from "@paperboatlab/ui/reader";
-import type { Contents, Entry } from "./contents.ts";
+import { type Contents, type Entry, toctreeInfo } from "./contents.ts";
 import { wikiLink, wikiWords } from "../wikilink.ts";
 import { ROLE } from "./roles.ts";
 import { anchorIds, githubSlug, slug } from "./slug.ts";
@@ -200,7 +200,7 @@ export function searchPage(path: string, title: string, body: string): SearchPag
       }
       const open = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(l);
       if (open && !(open[1][0] === "`" && open[2].includes("`"))) {
-        fence = { mark: open[1][0], size: open[1].length, toctree: /^\s*toctree\s*$/i.test(open[2]) };
+        fence = { mark: open[1][0], size: open[1].length, toctree: !!toctreeInfo(open[2]) };
         return false;
       }
       const h = /^#{2,6}\s+(.*?)(?:\s+#+)?\s*$/.exec(l);

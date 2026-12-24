@@ -31,6 +31,7 @@ import {
 import { guideBase, guideLink, guideUrl, isGuideHref, PLATFORM } from "./guides.ts";
 import { createPath, decoded, dirOf, normal } from "./paths.ts";
 import { slug } from "./slug.ts";
+import { toctreeInfo } from "./contents.ts";
 import { REFERENCE_KINDS, type ReferenceKind, readReference, referenceHtml, referenceOf } from "./reference.ts";
 
 export { EMBED_MAX, icon, type ReaderHub, type Resolve } from "./embeds.ts";
@@ -217,7 +218,9 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       // the app's keys, commands, settings or messages from its export file (reference.ts), where the hub gives files (not
       // the editor's embedded notes: there it stays code, as in Blocks)
       code(t: Tokens.Code) {
-        if (/^toctree$/i.test((t.lang ?? "").trim())) {
+        const toc = toctreeInfo(t.lang ?? "");
+        if (toc) {
+          if (toc.hidden) return ""; // it feeds the contents, and the page lists its notes itself
           if (!flat && hub.title) return toctree(t.text);
           // in an embedded note it stays code, without the lines that name a hidden note
           if (hub.hidden) {

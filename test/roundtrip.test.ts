@@ -698,7 +698,7 @@ test("a toctree block: kept as written untouched; a line added or two swapped wr
   const toc = (doc: Node) => {
     let at = -1;
     doc.forEach((n, off) => {
-      if (n.type === S.code_block && n.attrs.params.trim() === "toctree") at = off;
+      if (n.type === S.code_block && /^toctree( hidden)?$/.test(n.attrs.params.trim())) at = off;
     });
     return { at, node: doc.nodeAt(at)! };
   };
@@ -719,5 +719,13 @@ test("a toctree block: kept as written untouched; a line added or two swapped wr
       tr.replaceWith(at + 1, at + 1 + two, schema.text(`${lines[1]}\n${lines[0]}`));
     }),
     "# Stations\n\nA station is one rig.\n\n``` toctree\n[[placing-blocks|Placing blocks]]\n[[what-a-station-is]]\n\n[[wiring]]\n```\n\nAfter it.\n",
+  );
+  // `toctree hidden`: the word is kept when a line is added
+  assert.equal(
+    edited("# x\n\n```toctree hidden\n[[a]]\n```\n", (doc, tr) => {
+      const { at, node } = toc(doc);
+      tr.insertText("\n[[b]]", at + 1 + node.content.size);
+    }),
+    "# x\n\n```toctree hidden\n[[a]]\n[[b]]\n```\n",
   );
 });
