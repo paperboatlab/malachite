@@ -75,7 +75,9 @@ export function readerHub(
           const abs = hub.resolve(p),
             st = fs.statSync(abs);
           if (!st.isFile()) return undefined;
-          return st.size <= 1 << 20 && TEXT.test(p) ? { size: st.size, text: hub.read(p) } : { size: st.size };
+          return st.size <= 1 << 20 && TEXT.test(p)
+            ? { size: st.size, text: hub.bytes(p, hub.asNamed(p)).toString("utf8") }
+            : { size: st.size };
         } catch {
           return undefined;
         }
@@ -93,7 +95,7 @@ export function readerHub(
       station: (p) => {
         if (!hub.showable(p)) return undefined;
         try {
-          return stationInfo(hub.resolve(p));
+          return hub.opened(p, stationInfo, hub.asNamed(p));
         } catch {
           return undefined;
         }

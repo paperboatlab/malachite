@@ -215,14 +215,14 @@ export function parseToml(text: string): Table {
   }
 }
 
-/** What a .pst holds, or an error that says why it can't be read. */
-export function stationInfo(abs: string): StationInfo {
-  const size = fs.statSync(abs).size;
+/** What a .pst holds, by its path or an open file, or an error that says why it can't be read. */
+export function stationInfo(file: string | number): StationInfo {
+  const { size } = typeof file === "number" ? fs.fstatSync(file) : fs.statSync(file);
   if (size > PACKAGE_MAX)
     throw new Error(
       `it is ${(size / 1e6).toFixed(0)} MB; Malachite reads station packages up to ${PACKAGE_MAX >> 20} MB`,
     );
-  const m = unzip(fs.readFileSync(abs), ["PACKAGE.json", "station.toml", "descriptor.toml"]);
+  const m = unzip(fs.readFileSync(file), ["PACKAGE.json", "station.toml", "descriptor.toml"]);
   if (!m["PACKAGE.json"]) throw new Error("it isn't a station package (no PACKAGE.json)");
   let pkg: { name?: unknown; version?: unknown; language?: unknown };
   try {

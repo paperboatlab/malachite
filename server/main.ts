@@ -664,7 +664,7 @@ function file(res: http.ServerResponse, p: string, { guest, shared }: { guest?: 
     const has = `${t === "light" || t === "dark" ? ` data-theme="${t}"` : ""}${shared ? " data-shared" : ""}`;
     return res.end(html.replace(/<html\b/, `<html${has}`));
   }
-  stream(res, abs, { "content-type": TYPES[path.extname(abs)] ?? "application/octet-stream" });
+  stream(res, fs.openSync(abs, "r"), { "content-type": TYPES[path.extname(abs)] ?? "application/octet-stream" });
 }
 
 /** A route's result as the response: its JSON (200 unless a `Reply` says otherwise), or nothing when the route has

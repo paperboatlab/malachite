@@ -1,6 +1,6 @@
 // The banners above the pages: an example's (Copy it to change it) and the open hub's needs, each package with its install.
 import { type Example, ExampleBanner, examplePackage, type useToasts } from "@paperboatlab/ui";
-import { type Needs, type NeedsEntry, NeedsNotice } from "@paperboatlab/ui/packages";
+import { type Needs, type NeedsEntry, NeedsNotice, needMet } from "@paperboatlab/ui/packages";
 import { tilde } from "@paperboatlab/ui/workspace";
 import { api } from "./api.ts";
 import { HELP, toast } from "./help.ts";
@@ -46,7 +46,7 @@ export function HubBanners(o: HubBannersProps) {
       {hubNeeds && !hubNeeds.hidden && !ro && (
         <div data-help={HELP["hub-needs"]} style={{ display: "contents" }}>
           <NeedsNotice
-            {...noticeWords(hubNeeds.ctx, hubNeeds.rows.length)}
+            {...noticeWords(hubNeeds.ctx, hubNeeds.rows.filter((r) => !needMet(r)).length)}
             needs={hubNeedRows(hubNeeds.rows)}
             allFrom={1}
             onInstall={(r) => void installNeeds([r])}

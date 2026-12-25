@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import type { Command, SearchItem } from "@paperboatlab/ui";
 import { build } from "esbuild";
+import { MESSAGES } from "../shared/messages.ts";
 
 const out = path.join(import.meta.dirname, "../node_modules/.cache/search-words-test.mjs");
 await build({
@@ -101,6 +102,25 @@ test("what people typed finds its row among the first three, 85 times of 100", (
 test("a name typed whole is the first row, and no two rows have one id", () => {
   for (const r of rows) assert.equal(found(r.label)[0], r.label);
   assert.equal(new Set(rows.map((r) => r.id)).size, rows.length);
+});
+
+test("a web embed is found as the picture it shows, not as a video", () => {
+  for (const q of ["picture on the web", "online picture"]) assert.ok(found(q).includes("Insert web embed…"), q);
+  for (const q of ["youtube", "video"]) assert.ok(!found(q).includes("Insert web embed…"), q);
+});
+
+test("a message that sends you to a menu names an item it has", () => {
+  const labels = new Set([...commands, ...commandsOf(false)].map((c) => c.label)),
+    named = MESSAGES.flatMap((x) =>
+      [...`${x.meaning} ${x.fix}`.matchAll(/(?:File|Edit|View|Note|Help) › ([^.,;:()]*?…|[^.,;:()]*)/g)].map(
+        (f) => f[1],
+      ),
+    );
+  assert.ok(named.length > 2);
+  assert.deepEqual(
+    named.filter((n) => !labels.has(n.trim())),
+    [],
+  );
 });
 
 test("every command says what it does in one sentence and has other words", () => {

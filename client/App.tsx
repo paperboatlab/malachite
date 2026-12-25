@@ -628,11 +628,14 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   // words typed here are only in a version now: one toast a note, for the last such version
   const keptToasts = useRef(new Map<string, number>());
   const [versionsOf, setVersionsOf] = useState<AskedVersion | null>(null);
+  const showVersions = (path: string, version?: string) => {
+    fit.set("r", false);
+    setVersionsOf({ path, version });
+  };
   function wordsKept(path: string, version?: string) {
     const run = () => {
       open(path);
-      fit.set("r", false);
-      setVersionsOf({ path, version });
+      showVersions(path, version);
     };
     const id = show({
       ...toast("malachite.msg.words-kept"),
@@ -1217,6 +1220,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     restored,
                     ro,
                     runAll,
+                    showVersions,
                     runs,
                     setCtx,
                     setMode,

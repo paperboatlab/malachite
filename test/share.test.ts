@@ -22,6 +22,7 @@ import { CELLS, CLOSED, OPEN } from "../server/shareRoutes.ts";
 import { trust } from "../server/trust.ts";
 import { makeHub, tempDir } from "./browser.ts";
 import { zip } from "./fakes.ts";
+import { meanwhile } from "./meanwhile.ts";
 import { standInCli } from "./standIn.ts";
 
 const THERE = "127.0.0.2";
@@ -98,13 +99,19 @@ async function shared({ cells = false, hub = "" } = {}) {
     const cookie = await signIn();
     return (url: string, o: Ask = {}) => ask(url, { ...o, headers: { cookie, ...o.headers } });
   };
-  /** An open event stream: what it heard, and whether the server ended it. */
-  const stream = async (cookie: string) => {
+  /** An open event stream, a window's when it is named: what it heard, and whether the server ended it. */
+  const stream = async (cookie: string, window?: string) => {
     const heard: Record<string, any>[] = [];
     const s = { heard, ended: false, close: () => {} };
     await new Promise<void>((ok, no) => {
       const req = http.get(
-        { host: THERE, port, path: "/events", headers: { host: `${THERE}:${port}`, cookie }, agent: false },
+        {
+          host: THERE,
+          port,
+          path: `/events${window ? `?window=${window}` : ""}`,
+          headers: { host: `${THERE}:${port}`, cookie },
+          agent: false,
+        },
         (res) => {
           assert.equal(res.statusCode, 200);
           res.setEncoding("utf8").on("data", (d: string) => {
@@ -428,6 +435,63 @@ test("signed in: the notes, files, search, pictures, trash, versions and undo of
     await ok("/api/versions?path=a.md");
     const page = await ok("/api/reader/note-html", { method: "POST", body: { path: "a.md" } });
     assert.match(page.json.html, /43/);
+  } finally {
+    await t.close();
+  }
+});
+
+test("signed in: what is read of the hub is opened beneath it, and is what the hub shows", { skip }, async () => {
+  const t = await shared();
+  const put = (dir: string, rel: string, text: string | Buffer) => {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), text);
+  };
+  const out = path.join(tmp, "beside"),
+    kept = path.join(t.root, ".paperboat", "kept"),
+    station = (name: string) => zip({ "PACKAGE.json": JSON.stringify({ name }), "descriptor.toml": "" });
+  for (const [dir, says] of [
+    [path.join(t.root, "d"), "mine"],
+    [out, "elsewhere"],
+    [kept, "elsewhere"],
+  ]) {
+    put(dir, "a.md", `# ${says}\n\n![](p.png) [[b]]\n`);
+    put(dir, "b.md", `# ${says}\n`);
+    put(dir, "p.png", says);
+    put(dir, "s.pst", station(says));
+  }
+  try {
+    const cookie = await t.signIn();
+    const window = crypto.randomUUID(),
+      events = await t.stream(cookie, window);
+    const ask = (url: string, body?: object) =>
+      t.ask(url, { headers: { cookie }, ...(body && { method: "POST", body }) });
+    const version = (await ask("/api/versions/checkpoint", {})).json.id;
+    const reads: Record<string, () => Promise<Answer>> = {
+      note: () => ask("/api/note?path=d/a.md"),
+      "a file": () => ask("/api/raw?path=d/a.md"),
+      station: () => ask("/api/station?path=d/s.pst"),
+      "a version beside it": () => ask(`/api/version-diff?id=${version}&path=d/a.md`),
+      "one page": () => ask("/api/reader/note-html", { path: "d/a.md" }),
+      links: () => ask("/api/links?path=d/b.md"),
+      live: () => ask("/api/live/join", { window, path: "d/a.md" }),
+    };
+    // the index hears of the new files a moment after they are written
+    for (const end = Date.now() + 6000; !(await reads.links()).text.includes("mine") && Date.now() < end; )
+      await new Promise((r) => setTimeout(r, 50));
+    for (const [name, read] of Object.entries(reads)) {
+      const own = await read();
+      assert.equal(own.status, 200, `${name}: ${own.text}`);
+      assert.match(own.text, /mine/, name);
+      for (const to of [out, kept]) {
+        const { text } = await meanwhile(path.join(t.root, "d"), to, read);
+        assert.doesNotMatch(text, /elsewhere|ZWxzZXdoZXJl/, `${name}: ${text}`); // or as base64
+      }
+    }
+    // a live note stays its own, whatever comes to its file while it is open
+    await meanwhile(path.join(t.root, "d"), kept, () => ask("/api/create", { path: "new.md" }));
+    assert.doesNotMatch(JSON.stringify(events.heard), /elsewhere/);
+    assert.match((await reads.note()).text, /mine/);
+    events.close();
   } finally {
     await t.close();
   }
