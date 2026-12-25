@@ -1,10 +1,10 @@
 // Export note as HTML (Ctrl K, owner 2026-12-09: a report is a note exported this way): one self-contained page of a
 // note, drawn by the one renderer as Malachite reader draws it. Nothing outside the file: the pictures, video and
 // sound it shows are inside it (data: URLs), its styles and fonts too (the build's dist/note.css, fonts inlined), a
-// cell is its code and its saved output, a flow, a CSV's plot or a quick diagram its static SVG (a `.pbr` results
-// file its static form, once the renderer has one). No script, but the build's own that draws a
-// 3D file (`![[arm.stl]]`, client/noteMesh.ts) in a page that has one: the note's own HTML shows as text
-// (ARCHITECTURE.md rule 10), and a link to another of the hub's files is its text only, as nothing else goes with it.
+// cell is its code and its saved output, a flow, a CSV's or a results file's plot or a quick diagram its static SVG. No
+// script, but the build's own that draws a 3D file (`![[arm.stl]]`, client/noteMesh.ts) in a page that has one: the
+// note's own HTML shows as text (ARCHITECTURE.md rule 10), and a link to another of the hub's files is its text only, as
+// nothing else goes with it.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

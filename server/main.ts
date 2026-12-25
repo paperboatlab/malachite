@@ -8,12 +8,12 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isTrustedHub, PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
+import { isTrustedHub, PAGE_ROUTE, PBR_ROUTE, pbrRelay, serverHello, servePage } from "@paperboatlab/ui/app-server";
 import { checkWritable, removeWithin, WriteError, writeWhole } from "@paperboatlab/ui/write-server";
 import { SITE_ROUTE, serveSite } from "./site.ts";
 import { Control, ControlError } from "./control.ts";
 import { Index } from "./noteIndex.ts";
-import { NoSession, Sessions } from "./sessions.ts";
+import { isResultsEvent, NoSession, Sessions } from "./sessions.ts";
 import { Edits, FILES, LINES } from "./edits.ts";
 import { Live, type LiveTimes } from "./live.ts";
 import { kept, notKept as notWritten } from "./kept.ts";
@@ -99,7 +99,10 @@ export function serve(
     broadcast(clients, `data: ${JSON.stringify(e)}\n\n`);
     share?.emit(e);
   };
-  control.onEvent = (e) => emit({ type: "runtime", event: e }); // until a hub's sessions take them
+  // until a hub's sessions take them
+  control.onEvent = (e) => {
+    if (!isResultsEvent(e)) emit({ type: "runtime", event: e });
+  };
   // who this server is, first on each /events connection (the kit's ServerHello; ServerGone in the page, QA U2)
   const own = serverHello();
   // then that this is a new connection: the page reads again what it may not have heard since the last one
@@ -196,10 +199,10 @@ export function serve(
       if (!elsewhere()) return void commit();
       void theirs().then((made) => made || closed || commit());
     };
-    const saveSoon = () => {
+    const saveSoon = (ms = historyIdleMs) => {
       // a version once the files have been still for a while; the bundle every few minutes after that
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(due, historyIdleMs).unref(); // never what keeps the process up: closing saves anyway
+      saveTimer = setTimeout(due, ms).unref(); // never what keeps the process up: closing saves anyway
     };
     /** A version now, not when the idle time is over: what the timer had pending is committed, not dropped. */
     const flushHistory = (rest?: Who) => {
@@ -420,6 +423,8 @@ export function serve(
   const ownPage = (req: http.IncomingMessage) =>
     host().includes(req.headers.host ?? "") && host().some((h) => req.headers.origin === `http://${h}`);
 
+  /** The requests of others for results files, let in by share.ts and allowed by shareRoutes.ts. */
+  const letIn = new WeakSet<http.IncomingMessage>();
   /** Answers a request: this computer's own page's, or a `guest`'s, which share.ts has let in (its Host and Origin,
    *  its session, its route). */
   const answer = async (req: http.IncomingMessage, res: http.ServerResponse, guest?: Guest) => {
@@ -444,7 +449,8 @@ export function serve(
         });
       // the open hub's last site export, read-only, as a static server shows it (the export's Open in browser)
       if (url.pathname.startsWith(SITE_ROUTE)) return serveSite(req, res, cur?.hub, url.pathname);
-      if (!url.pathname.startsWith("/api/") && url.pathname !== "/events")
+      const results = url.pathname.startsWith(PBR_ROUTE);
+      if (!results && !url.pathname.startsWith("/api/") && url.pathname !== "/events")
         return file(res, url.pathname, { guest, shared: !!share });
       if (url.pathname === "/events" && guest) return guest.listen();
       if (url.pathname === "/events") {
@@ -466,6 +472,13 @@ export function serve(
       res.setHeader(SERVER_HEADER, serverId);
       if (![undefined, serverId].includes(req.headers[SERVER_HEADER] as string | undefined))
         throw new HubError(say("malachite.msg.other-server"), 409);
+      // a results file (`.pbr`) a note shows, by Paperboat's pbr service: the relay's own answer
+      if (results) {
+        guest?.check(url, {});
+        mine(req);
+        if (guest) letIn.add(req);
+        return void pbr(req, res);
+      }
       const q = (k: string) => {
         const v = url.searchParams.get(k);
         if (v === null) throw new HubError(say("malachite.msg.bad-request", { why: `missing ${k}` }));
@@ -570,6 +583,13 @@ export function serve(
     if (asksVersions(req)) void versionsFirst(req, res);
     else if (gateway) void shared!.gateway(req, res, gateway);
     else void answer(req, res);
+  });
+  // the open hub's results files, to read: nothing of the page's or of others' writes one here
+  const pbr = pbrRelay(server, {
+    folder: () => cur?.hub.root,
+    write: false,
+    letIn: (req) => letIn.has(req),
+    ...control.pbr,
   });
   if (sharing) {
     live = new Live({
@@ -772,9 +792,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
     );
     process.exit(0);
   }
-  const unknown = args.find((a) => a.startsWith("-"));
-  if (unknown) {
-    console.error(`malachite: ${unknown} is not an option · malachite --help lists them`);
+  // one hub folder, and the options above: anything else is said, never served (`malachite export <hub> <folder>` made a
+  // folder named export and ran until it was ended, malachite#772)
+  if (args.length > 1 || dir?.startsWith("-")) {
+    const what = args.find((a) => a.startsWith("-")) ?? args.join(" ");
+    console.error(`malachite: ${what} is not a command or an option · malachite --help lists them`);
     process.exit(2);
   }
   if (dir) fs.mkdirSync(dir, { recursive: true });

@@ -20,7 +20,7 @@ import {
 } from "@paperboatlab/ui/reader";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { BookContents, SearchPage, SiteVersions } from "../../shared/reader/book.ts";
-import { HELP } from "../help.ts";
+import type { INTERFACE } from "../help.ts";
 import { linkTips } from "./linkTips.ts";
 import { useLocalTimes } from "./localTime.ts";
 import { useMeshes } from "./meshes.ts";
@@ -40,6 +40,10 @@ import {
 
 /** The message an embedded page posts to the window around it on every page it shows (the kit's READER_PAGE). */
 export const READER_PAGE = "malachite-reader:page";
+
+/** The reader's help id. Only its type is help.ts's: that module brings the window's Help and the docs' addresses, which
+ *  a page of an exported site has no use for (scripts/docs-offline.ts). */
+const READER: (typeof INTERFACE)[number]["id"] = "malachite.page.reader";
 
 /** mesh.js, in the export beside reader.js when a page shows a 3D file. */
 const MESH_JS = new URL("mesh.js", import.meta.url).href;
@@ -321,7 +325,7 @@ export function SiteReader({
         // F1's docs panel: the page alone, its crumbs and previous and next; the panel's own head and foot say the rest
         <div
           className={`win frame pb-reader pb-reader-bare mr-bare${docs && build.unreleased ? " has-banner" : ""}`}
-          data-help={HELP.reader}
+          data-help={READER}
         >
           {docs && <UnreleasedBanner docs={docs} name={own ?? contents.root.title} />}
           <div className="pb-reader-row">
@@ -356,7 +360,7 @@ export function SiteReader({
           windowKeys={false}
           keysOn={mode === "element" ? "frame" : "window"}
           width={width}
-          help={HELP.reader}
+          help={READER}
           docs={docs}
           margin={margin}
           outline={outline}
