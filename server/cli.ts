@@ -60,6 +60,12 @@ function template(verb: string, rest: string[], json: boolean, flag: (name: stri
   }
 }
 
+/** The hub commands that are Malachite's own: the ones commands.toml adds to `paperboat hub`. */
+const hubCommands = () =>
+  [...fs.readFileSync(new URL("../commands.toml", import.meta.url), "utf8").matchAll(/^name = "hub ([a-z]+)"/gm)].map(
+    (m) => m[1],
+  );
+
 export function run(argv: string[]): number | Promise<number> {
   const json = argv.includes("--json");
   const args = argv.filter((a) => a !== "--json");
@@ -149,7 +155,7 @@ export function run(argv: string[]): number | Promise<number> {
       });
     }
     default:
-      throw new HubError(say("malachite.msg.hub-not-a-command", { verb }));
+      throw new HubError(say("malachite.msg.hub-not-a-command", { verb, commands: hubCommands().join(", ") }));
   }
 }
 
