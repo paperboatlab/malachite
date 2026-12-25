@@ -4,7 +4,6 @@ export {
   redo,
   historyOf,
   over,
-  undoRanges,
   type Branch,
   type Item,
   type Items,
