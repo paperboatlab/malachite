@@ -3,10 +3,11 @@
 // click elsewhere closes it. With the caret moved into it by the arrows, the code block it is, its language and its
 // lines. A link in a step follows. The number is the block's place among the note's algorithms. Which face one sees is
 // one's own, and is not in the note. On disk: the fence and its lines, as written.
+import { isHistoryTransaction } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
-import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
+import { type EditorState, Plugin, PluginKey, TextSelection, type Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
-import { isAlgorithm, UNWRITTEN } from "../../shared/algorithm.ts";
+import { gathered, isAlgorithm, UNWRITTEN } from "../../shared/algorithm.ts";
 import { schema } from "../../shared/noteDocument.ts";
 import { type AlgorithmLink, algorithmHtml } from "../../shared/reader/algorithm.ts";
 import { esc } from "../../shared/reader/embeds.ts";
@@ -14,6 +15,8 @@ import { isWebAddress, wikiParts } from "../../shared/wikilink.ts";
 import { AlgorithmCard } from "./algorithmCard.tsx";
 import { registerBlock } from "./blocks.ts";
 import { GapCursor, gapValid, leaveBlock } from "./gap.ts";
+import { liveKey } from "./livePlugin.ts";
+import { historyOf, over } from "./ownUndo.ts";
 import { type CellSlots, SnippetView } from "./snippet.ts";
 
 /** Whether a node is an algorithm block. */
@@ -226,6 +229,57 @@ export class AlgorithmView extends SnippetView {
   }
 }
 
+/** The algorithms of a note, and where the text of each starts. */
+function algorithmsOf(doc: Node) {
+  const all: { text: string; start: number }[] = [];
+  doc.descendants((n, pos) => {
+    if (isAlgorithmBlock(n)) all.push({ text: n.textContent, start: pos + 1 });
+    return !n.isTextblock;
+  });
+  return all;
+}
+/** Whether `tr`, an undo or a redo, is of a change that somebody else has changed the note after. */
+function othersSince(old: EditorState, tr: Transaction): boolean {
+  const h = historyOf(old),
+    items = h && (tr.getMeta(h.key)?.redo ? h.hist.undone : h.hist.done).items;
+  for (let i = (items?.length ?? 0) - 1; items && i >= 0; i--) {
+    const { step, selection } = items.get(i);
+    if (!step) return true;
+    if (selection) return false; // its first change
+  }
+  return false;
+}
+/** What is typed in a step while somebody else moves it goes along with it, in the same change of the note as the undo or
+ *  the change of theirs that left it behind. It is no undo step: the lists of the history only move on over it. */
+function gather(trs: readonly Transaction[], old: EditorState, state: EditorState): Transaction | null {
+  const change = trs.find((tr) => tr.docChanged && isHistoryTransaction(tr)),
+    theirs = !!change?.getMeta(liveKey);
+  if (!change || !(theirs || othersSince(old, change))) return null;
+  const [was, now] = [algorithmsOf(old.doc), algorithmsOf(state.doc)],
+    { selection } = old,
+    tr = state.tr;
+  if (was.length !== now.length) return null;
+  for (const [i, { text, start }] of now.entries()) {
+    const at = selection.head - was[i].start,
+      here = selection.empty && at >= 0 && at <= was[i].text.length;
+    if (text === was[i].text || (theirs && !here)) continue;
+    // an undo puts the caret in its place itself
+    const found = theirs ? gathered(was[i].text, text, at, state.selection.head - start) : gathered(was[i].text, text);
+    if (!found) continue;
+    const from = tr.mapping.map(start);
+    for (const c of found.changes)
+      if (c.insert) tr.replaceWith(from + c.from, from + c.to, schema.text(c.insert));
+      else tr.delete(from + c.from, from + c.to);
+    if (found.caret >= 0) tr.setSelection(TextSelection.create(tr.doc, from + found.caret));
+  }
+  if (!tr.docChanged) return tr.selectionSet ? tr : null;
+  const h = historyOf(state);
+  if (!h) return tr;
+  const { done, undone, prevTime, prevComposition } = h.hist,
+    historyState = new h.hist.constructor(over(done, tr, []), over(undone, tr, []), null, prevTime, prevComposition);
+  return tr.setMeta(h.key, { historyState });
+}
+
 /** `open`: the block whose card is open, by its place in the note; `held`: a press outside it goes on, so it stays. */
 type AlgorithmState = { seen: number; open: number | null; held: boolean };
 /** Ask every algorithm to draw again (`true`: the hub's files changed, so a link may now be to a file there), or a card
@@ -249,6 +303,7 @@ export const algorithmPlugin = new Plugin<AlgorithmState>({
       return seen === was.seen && open === was.open && held === was.held ? was : { seen, open, held };
     },
   },
+  appendTransaction: gather,
   props: {
     decorations(state) {
       const $from = state.selection.$from,
