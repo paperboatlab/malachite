@@ -1,11 +1,14 @@
 // An embed of another kind of file, drawn read-only in the note: `![[note]]` its text (or
 // `![[note#Heading]]` that section), `![[run.csv]]` its plot (else its first rows), `![[Rig.mo]]` what it declares
-// with Open in Articula. A link to any of them stays a link; these are what an embed adds.
+// with Open in Articula, `![[arm.stl]]` the 3D file to turn. A link to any of them stays a link; these are what an
+// embed adds.
 import { formatBytes, Icon, Key } from "@paperboatlab/ui";
 import { FileIcon } from "@paperboatlab/ui/files";
 import { Plot2D, type PlotSeries } from "@paperboatlab/ui/plot";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "./api.ts";
+import { meshSlot } from "./meshSlot.ts";
+import { count } from "./viewFiles.ts";
 import { csvRows, headings, modelica, section } from "../shared/reader/content.ts";
 import { renderer, type Resolve } from "../shared/reader/render.ts";
 
@@ -271,7 +274,7 @@ export function CsvEmbed({
   const big = tooBig(path, size),
     text = useText(path, version, size);
   const t = typeof text === "string" ? csvRows(text) : null;
-  const tag = t ? `${t.count} ${t.count === 1 ? "row" : "rows"} · ${t.head.length} columns` : "table";
+  const tag = t ? `${count(t.count, "row")} · ${count(t.head.length, "column")}` : "table";
   return (
     <Frame path={path} tag={tag} example={example} acts={acts} bad={!!big || text instanceof Error}>
       {big ??
@@ -320,6 +323,47 @@ function Plotted({ text, rows }: { text: string; rows: ReturnType<typeof csvRows
         </div>
       )}
     </div>
+  );
+}
+
+/** mesh.js, beside the page's script. */
+const MESH_JS = new URL("mesh.js", import.meta.url).href;
+
+/** A 3D file (STL, OBJ, PLY, GLB, glTF) to turn, in the numbers of the file; read again when `version` changes. */
+export function Mesh({ path, version }: { path: string; version?: number }) {
+  const place = useRef<HTMLDivElement>(null);
+  const slot = useRef<ReturnType<typeof meshSlot>>(null);
+  const shown = useRef(version);
+  useEffect(() => {
+    const at = shown.current;
+    const s = meshSlot(place.current!, path, (p) => api.raw(p, at), MESH_JS);
+    slot.current = s;
+    return () => s.remove();
+  }, [path]);
+  useEffect(() => {
+    if (shown.current === version) return;
+    shown.current = version;
+    slot.current?.change((p) => api.raw(p, version));
+  }, [version]);
+  return <div className="mesh-slot" ref={place} />;
+}
+
+/** A 3D file in a note. */
+export function MeshEmbed({
+  path,
+  version,
+  example,
+  acts,
+}: {
+  path: string;
+  version?: number;
+  example: boolean;
+  acts: EmbedActs;
+}) {
+  return (
+    <Frame path={path} tag="mesh" example={example} acts={acts}>
+      <Mesh path={path} version={version} />
+    </Frame>
   );
 }
 

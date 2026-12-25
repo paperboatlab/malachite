@@ -556,6 +556,9 @@ test("shots_scale = 2: the hub's screenshots at half their size in pixels, never
     "shots/dialog-dark.png": png(500, 300, [30, 40, 36]),
     "shots/window.png": png(3000, 600, [200, 210, 240]),
     "rig.png": png(600, 300, [200, 160, 90]),
+    // where Screenshot and annotate keeps its pictures
+    "kept.md": "# Kept\n\n![[screenshots/ask.png]]\n",
+    "screenshots/ask.png": png(600, 300, [230, 240, 235]),
     "shots/plan.svg":
       '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100"><rect width="400" height="100"/></svg>',
   };
@@ -589,6 +592,9 @@ test("shots_scale = 2: the hub's screenshots at half their size in pixels, never
   assert.doesNotMatch(fs.readFileSync(path.join(dir, "shots-1x-export", "index.html"), "utf8"), /<img[^>]* width=/);
   await off.goto(`${url}shots-2x-export/index.html`);
   assert.equal(await off.locator('.reader-doc img[src="shots/dialog-light.png"]').first().getAttribute("width"), "300");
+
+  await off.goto(`${url}shots-2x-export/kept.html`);
+  assert.equal(await off.locator('.reader-doc img[src="screenshots/ask.png"]').getAttribute("width"), "300");
 
   // under reader.js, the dark one in the dark theme
   const page = await opened(1400, 900);

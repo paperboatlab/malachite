@@ -5,6 +5,7 @@ import type { EditorView } from "@codemirror/view";
 import { Key, Menu, type MenuEntry } from "@paperboatlab/ui";
 import { useState } from "react";
 import * as T from "../shared/pipeTable.ts";
+import { count } from "./viewFiles.ts";
 
 export type TableOptions = {
   /** A cell's Markdown as HTML (links, code, emphasis), for the cells not being typed in. */
@@ -112,7 +113,7 @@ export function TableBar({
       icon: "copy",
       run: () => {
         void navigator.clipboard?.writeText(T.toTsv(t)).then(
-          () => say("malachite.msg.table-copied", { rows: R + (t.header ? 1 : 0) }),
+          () => say("malachite.msg.table-copied", { rows: count(R + (t.header ? 1 : 0), "row") }),
           () => say("malachite.msg.table-not-copied"),
         );
       },

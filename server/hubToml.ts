@@ -1,4 +1,5 @@
-// A hub's `[packages]`, changed from Settings › Hub › Packages: Add to this hub…
+// A hub's settings, each changed in its own line (`withSetting`), and its `[packages]`, changed from Settings › Hub ›
+// Packages: Add to this hub…
 // writes `name = "^<version>"`, × takes an entry off. Changed as text, as paperboat's `package make --hub` adds its entry,
 // so the rest of hub.toml stays as it was (the hub's settings, its comments, other tables). Only the plain form is
 // edited: a `[packages]` table of one-line `name = value` entries. One written otherwise (inline, dotted keys, a
@@ -33,6 +34,27 @@ export function valueEnd(v: string): number {
     else if (c === "#" && depth === 0) return v.slice(0, i).trimEnd().length;
   }
   return quote || depth !== 0 ? -1 : v.trimEnd().length;
+}
+
+/** A setting's text as it stands in hub.toml: a ` #` in it would be read as a comment. */
+export const settingText = (value: string) => JSON.stringify(value).replace(/#/g, "\\u0023");
+
+/** hub.toml with the setting `key = value` in its line, else in a new one behind the last setting: what else is in the file
+ *  (a setting Malachite doesn't know, the comments, the tables) stays as written. Of a key that is there twice the last
+ *  counts, as it is read (hub.ts, `readToml`). */
+export function withSetting(text: string, key: string, value: string): string {
+  const lines = text.split("\n"),
+    table = lines.findIndex((l) => ANY_HEADER.test(l)),
+    settings = (table < 0 ? lines : lines.slice(0, table)).map((l) => /^(\s*([\w-]+)\s*=\s*)(.+)$/.exec(l)),
+    toml = settingText(value),
+    at = settings.findLastIndex((m) => m?.[2] === key);
+  if (at < 0) lines.splice(settings.findLastIndex((m) => m) + 1, 0, `${key} = ${toml}`);
+  else {
+    const [, before, , was] = settings[at]!,
+      end = valueEnd(was);
+    lines[at] = before + toml + (end < 0 ? "" : was.slice(end));
+  }
+  return lines.join("\n");
 }
 
 type Entry = { line: number; name: string; prefix: string; value: string; rest: string };

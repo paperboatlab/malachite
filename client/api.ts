@@ -210,6 +210,10 @@ export const api = {
   packPackage: (folder: string, to: string) => call<{ file?: string }>("POST", "/api/make/pack", { folder, to }),
   /** Show in Packages: the Launcher on its Packages page. */
   showPackages: () => call<{}>("POST", "/api/launcher", { page: "packages" }),
+  /** The Launcher on its Apps page, where an app is installed. */
+  showApps: () => call<{}>("POST", "/api/launcher", { page: "apps" }),
+  /** Paperboat's list (`paperboat list`): what the manifests offer, installed or not; null from an older Paperboat. */
+  list: () => call<unknown>("GET", "/api/list"),
   /** The packages you have (`paperboat package list`): Add to this hub…'s choices. */
   installedPackages: () => call<{ name: string; version: string }[]>("GET", "/api/packages/installed"),
   /** Add to this hub…: `name = "^<version you have>"` in hub.toml [packages]; the table's rows again. */
@@ -246,6 +250,8 @@ export const api = {
   apps: (fresh = false) => call<RegistryApp[]>("GET", fresh ? "/api/apps?fresh=1" : "/api/apps"),
   openIn: (app: string, p: string, copy: boolean) =>
     call<{ url: string; folder: string; file: string }>("POST", "/api/apps/open", { app, path: p, copy }),
+  /** Another app's page on the open hub, else on its Start page. */
+  appPage: (app: string) => call<{ url: string }>("POST", "/api/apps/page", { app }),
   /** What runs now (`paperboat session list`): Switch app… keeps this hub's. */
   sessions: () => call<AppSession[]>("GET", "/api/sessions"),
   versions: (p: string) =>
@@ -335,8 +341,8 @@ export const api = {
   readerContents: () => call<Contents>("GET", "/api/reader/contents"),
   /** Where this hub was last exported as a site on this machine (null: never). */
   siteFolder: () => call<{ folder: string | null; shown?: string }>("GET", "/api/reader/export"),
-  /** Exports the hub as a site to `folder`, else to where it went last; remembered for the next. */
-  exportSite: (folder?: string) =>
+  /** Exports the hub as a site to `folder` (a full path); remembered as the last. */
+  exportSite: (folder: string) =>
     call<{ folder: string; shown: string; pages: number; files: number }>("POST", "/api/reader/export", { folder }),
   /** Shows the last export's folder in the system's file manager. */
   revealSite: () => call("POST", "/api/reader/export/reveal", {}),
@@ -363,9 +369,9 @@ export const api = {
   /** Open example: where it is, in a new Paperboat window whose banner offers to copy it to `to` (left out: the
    *  open hub's parent folder; null: none, the banner asks where). */
   openExample: (id: string, to?: string | null) => call("POST", "/api/examples/open", { id, to }),
-  /** What installing an example's package would add (its install's dry run), for the kit's ExampleOffer. */
+  /** What installing a package would add (its install's dry run), for the kit's offers. */
   examplePlan: (pkg: string) => call<unknown>("POST", "/api/examples/plan", { package: pkg }),
-  /** Install an example's package for you; the examples again, its own now among them. */
+  /** Install a package for you; the examples again, its own now among them. */
   installExamplePackage: (pkg: string, version?: string) =>
     call<Example[]>("POST", "/api/examples/install", { package: pkg, version }),
   /** The banner's Copy: into <to>/<its folder>, a hub of its own, opened in a new window. */

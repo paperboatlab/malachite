@@ -1,0 +1,326 @@
+// A 3D file in a note (`![[arm.stl]]`, client/meshSlot.ts): in the note, in the reader, in an exported site (its own
+// page, a page in a folder, the reader element on a website, Malachite's own /site/) and in a note exported as one HTML
+// file, which draws it with nothing but itself. A note with a mesh further down loads neither the file nor what draws it
+// until it comes on the screen. Needs the built page and a Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps screenshots.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { after, before, test } from "node:test";
+import type { BrowserContext, Locator, Page } from "playwright-core";
+import { Control } from "../server/control.ts";
+import { Hub } from "../server/hub.ts";
+import { noteHtml } from "../server/noteHtml.ts";
+import { Index } from "../server/noteIndex.ts";
+import { Sessions } from "../server/sessions.ts";
+import { exportSite } from "../server/site.ts";
+import { trust } from "../server/trust.ts";
+import { type App, makeHub, skip, startApp, tempDir } from "./browser.ts";
+import { png } from "./png.ts";
+
+const GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]; // WebGL with no graphics card
+
+/** A box's eight corners and twelve triangles, facing out. */
+const corners = ([x, y, z]: number[]) => Array.from({ length: 8 }, (_, i) => [i & 1 && x, i & 2 && y, i & 4 && z]);
+const FACES = "021 132 465 576 014 154 236 376 042 246 153 357".split(" ").map((f) => [...f].map(Number));
+function stl(size: number[]): Buffer {
+  const at = corners(size);
+  const b = Buffer.alloc(84 + FACES.length * 50);
+  b.writeUInt32LE(FACES.length, 80);
+  FACES.forEach((f, i) => f.flatMap((c) => at[c]).forEach((v, k) => b.writeFloatLE(v, 84 + i * 50 + 12 + k * 4)));
+  return b;
+}
+const obj = [
+  "mtllib arm.mtl",
+  "usemtl wood",
+  ...corners([120, 24, 6]).map((c) => `v ${c.join(" ")}`),
+  "vt 0 0\nvt 1 0\nvt 1 1",
+  ...FACES.map((f) => `f ${f.map((c, i) => `${c + 1}/${i + 1}`).join(" ")}`),
+].join("\n");
+
+const filler = "A line of the note.\n\n".repeat(80);
+const FILES: Record<string, string | Buffer> = {
+  "index.md": `# The arm\n\n\`\`\`toctree\nparts/wood\nplain\n\`\`\`\n\nThe part is [[meshes/arm.stl]].\n\n${filler}![[arm.stl]]\n\nThe end.\n`,
+  "parts/wood.md": "# In wood\n\n![[meshes/arm.obj]]\n",
+  "plain.md": "# Plain\n\nNo mesh.\n",
+  "meshes/arm.stl": stl([120, 24, 6]),
+  "meshes/arm.obj": obj,
+  "meshes/arm.mtl": "newmtl wood\nKd 1 1 1\nmap_Kd looks/wood.png\nmap_Bump looks/bumps.png\n",
+  "meshes/looks/wood.png": png(4, 4, [180, 120, 60]),
+  "meshes/looks/bumps.png": png(4, 4, [180, 120, 60]),
+};
+const FACTS = "120 × 24 × 6 · 12 triangles";
+
+let tmp: string, app: App, site: http.Server, at: string;
+const hubDir = () => path.join(tmp, "hub");
+const put = (p: string, body: string | Buffer) => {
+  fs.mkdirSync(path.dirname(path.join(tmp, p)), { recursive: true });
+  fs.writeFileSync(path.join(tmp, p), body);
+};
+const open = (dir: string) => {
+  const hub = new Hub(dir, { readOnly: true }),
+    index = new Index(hub);
+  index.build();
+  const none = new Control(path.join(tmp, "none.sock"), false);
+  return {
+    hub,
+    index,
+    sessions: new Sessions(
+      hub,
+      none,
+      () => {},
+      (l, f) => index.resolve(l, f),
+    ),
+  };
+};
+
+if (!skip) {
+  before(async () => {
+    tmp = tempDir("mlc-mesh-");
+    makeHub(hubDir(), { id: "h_mesh", name: "Furuta Lab" });
+    for (const [f, body] of Object.entries(FILES)) put(`hub/${f}`, body);
+    await exportSite(open(hubDir()), path.join(tmp, "www/guide"));
+    put(
+      "www/host.html",
+      `<!doctype html><script type="module" src="/guide/reader.js"></script>
+       <malachite-reader src="/guide/" page="parts/wood" style="height:900px"></malachite-reader>`,
+    );
+    const types: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
+    site = http.createServer((req, res) => {
+      const f = path.join(tmp, "www", decodeURIComponent(new URL(req.url!, "http://x").pathname));
+      if (!fs.existsSync(f) || !fs.statSync(f).isFile()) return res.writeHead(404).end();
+      res.writeHead(200, { "content-type": types[path.extname(f)] ?? "application/octet-stream" });
+      res.end(fs.readFileSync(f));
+    });
+    await new Promise<void>((r) => site.listen(0, "127.0.0.1", r));
+    at = `http://127.0.0.1:${(site.address() as { port: number }).port}/`;
+    app = await startApp(hubDir(), { tmp, args: GL });
+  });
+  after(async () => {
+    await new Promise((r) => site?.close(r));
+    await app?.close();
+  });
+}
+
+/** A page in a context of its own, what it loaded, and nothing that went wrong in it. */
+async function pageOf(
+  use: (page: Page, loaded: string[]) => Promise<void>,
+  look: Parameters<App["browser"]["newContext"]>[0] = {},
+) {
+  const context: BrowserContext = await app.browser.newContext({ viewport: { width: 1200, height: 800 }, ...look });
+  try {
+    const page = await context.newPage();
+    const loaded: string[] = [],
+      wrong: string[] = [];
+    page.on("request", (r) => loaded.push(decodeURIComponent(r.url())));
+    page.on("pageerror", (e) => wrong.push(e.message));
+    await use(page, loaded);
+    assert.deepEqual(wrong, []);
+  } finally {
+    await context.close();
+  }
+}
+/** The view's canvas once a frame of it is drawn: whether something stands on its ground, and the ground's colour. */
+async function drawn(view: Locator, facts = FACTS): Promise<string> {
+  await view.getByText(facts, { exact: true }).waitFor();
+  const canvas = view.locator("canvas").first();
+  const look = () =>
+    canvas.evaluate((c: HTMLCanvasElement) => {
+      const g = Object.assign(document.createElement("canvas"), { width: c.width, height: c.height }).getContext("2d")!;
+      g.drawImage(c, 0, 0);
+      const px = (x: number, y: number) => g.getImageData(x, y, 1, 1).data.join();
+      return [px(2, 2), px(c.width >> 1, c.height >> 1)];
+    });
+  for (let i = 0; i < 100; i++) {
+    const [ground, middle] = await look();
+    if (ground !== middle && !ground.startsWith("0,0,0,0")) return ground;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  assert.fail(`nothing drawn: ${await look()}`);
+}
+const mesh = (page: Page, name = "meshes/arm.stl") => page.getByRole("group", { name: `Embed ${name}`, exact: true });
+/** The 3D files a page loaded, and what draws them. */
+const about = (loaded: string[]) =>
+  loaded.flatMap((u) => /(?:mesh(?:-worker)?\.js|[\w-]+\.(?:stl|obj))\b/.exec(u) ?? []);
+async function shoot(what: Locator, name: string) {
+  if (!process.env.PB_SHOTS) return;
+  await what.page().waitForTimeout(300);
+  await what.screenshot({ path: path.join(process.env.PB_SHOTS, `mesh-${name}.png`) });
+}
+
+test(
+  "in a note: loaded when it comes on the screen, turned by a drag, the note scrolled by the wheel",
+  {
+    skip,
+    timeout: 120_000,
+  },
+  () =>
+    pageOf(async (page, loaded) => {
+      await page.goto(app.url);
+      await page.getByRole("treeitem", { name: /^index\.md/ }).click();
+      await page.locator(".pm-doc > h1", { hasText: "The arm" }).waitFor();
+      await mesh(page).waitFor({ state: "attached" });
+      await page.waitForTimeout(500);
+      assert.deepEqual(about(loaded), [], "nothing for a mesh further down");
+      const before = (await mesh(page).boundingBox())!.height;
+
+      await mesh(page).scrollIntoViewIfNeeded();
+      await drawn(mesh(page));
+      assert.deepEqual(new Set(about(loaded)), new Set(["mesh.js", "mesh-worker.js", "arm.stl"]));
+      assert.equal((await mesh(page).boundingBox())!.height, before, "the note doesn't move when it is drawn");
+      assert.match(await mesh(page).locator(".chd").innerText(), /^meshes\/arm\.stl\s*mesh/);
+      await shoot(mesh(page), "note");
+
+      // a drag turns it, and is no click on the card, which would offer another file
+      const box = (await mesh(page).locator("canvas").first().boundingBox())!;
+      const look = () =>
+        mesh(page)
+          .locator("canvas")
+          .first()
+          .evaluate((c: HTMLCanvasElement) => c.toDataURL());
+      const from = await look();
+      await page.mouse.move(box.x + 200, box.y + 150);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 320, box.y + 180, { steps: 5 });
+      await page.mouse.up();
+      await page.waitForTimeout(300);
+      assert.notEqual(await look(), from, "turned");
+      assert.ok(Math.abs((await mesh(page).locator("canvas").first().boundingBox())!.y - box.y) < 1, "the note stays");
+      assert.equal(await page.locator(".pm-embed-pick, [role=listbox]").count(), 0, "no picker");
+      const y = (await mesh(page).boundingBox())!.y;
+      await page.mouse.wheel(0, -200);
+      await page.waitForTimeout(300);
+      assert.ok((await mesh(page).boundingBox())!.y > y + 100, "the wheel scrolled the note");
+
+      // the file changed on disk
+      fs.writeFileSync(path.join(hubDir(), "meshes/arm.stl"), stl([60, 24, 6]));
+      await drawn(mesh(page), "60 × 24 × 6 · 12 triangles");
+      fs.writeFileSync(path.join(hubDir(), "meshes/arm.stl"), FILES["meshes/arm.stl"]);
+      await drawn(mesh(page));
+
+      // the link opens the file
+      await page.locator(".pm-doc .cm-lp-wiki", { hasText: "arm.stl" }).first().click();
+      await drawn(page.locator(".fileview"));
+      assert.match(await page.locator(".fcard").innerText(), /a mesh in the hub/);
+      await shoot(page.locator(".fileview"), "file");
+    }),
+);
+
+test("in the reader", { skip, timeout: 60_000 }, () =>
+  pageOf(async (page, loaded) => {
+    await page.goto(`${app.url}reader/?page=index`);
+    await mesh(page).waitFor({ state: "attached" });
+    await page.waitForTimeout(300);
+    assert.deepEqual(about(loaded), []);
+    await mesh(page).scrollIntoViewIfNeeded();
+    await drawn(mesh(page));
+    await shoot(mesh(page), "reader");
+    // to the next page, whose mesh has a picture on it, and back
+    await page.goto(`${app.url}reader/?page=parts%2Fwood`);
+    await drawn(mesh(page, "meshes/arm.obj"));
+    assert.ok(loaded.some((u) => u.endsWith("wood.png")));
+  }),
+);
+
+test("a site: the mesh and what it is drawn with go along, and nothing for a hub with none", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const has = (f: string) => fs.existsSync(path.join(tmp, "www/guide", f));
+  for (const f of [
+    "meshes/arm.stl",
+    "meshes/arm.obj",
+    "meshes/arm.mtl",
+    "meshes/looks/wood.png",
+    "mesh.js",
+    "mesh-worker.js",
+  ])
+    assert.ok(has(f), f);
+  assert.ok(!has("meshes/looks/bumps.png"), "not what isn't drawn");
+  makeHub(path.join(tmp, "none"), { id: "h_none", name: "None" });
+  put("none/index.md", '# None\n\n`data-mesh="x"` in a text, and " data-mesh=".\n');
+  await exportSite(open(path.join(tmp, "none")), path.join(tmp, "none-site"));
+  assert.deepEqual(
+    fs.readdirSync(path.join(tmp, "none-site")).filter((f) => f.startsWith("mesh")),
+    [],
+  );
+
+  await pageOf(async (page, loaded) => {
+    await page.goto(`${at}guide/index.html`);
+    await mesh(page).waitFor({ state: "attached" });
+    await page.waitForTimeout(300);
+    assert.deepEqual(about(loaded), []);
+    await mesh(page).scrollIntoViewIfNeeded();
+    await drawn(mesh(page));
+    // to a page in a folder, without a reload
+    await page.locator(".pb-reader-toc .nm", { hasText: "In wood" }).click();
+    await drawn(mesh(page, "meshes/arm.obj"));
+  });
+  // read without a script: the file to download
+  await pageOf(
+    async (page) => {
+      await page.goto(`${at}guide/parts/wood.html`);
+      const link = mesh(page, "meshes/arm.obj").getByRole("link", { name: "Download arm.obj" });
+      await link.waitFor();
+      assert.equal(await link.evaluate((a: HTMLAnchorElement) => a.href), `${at}guide/meshes/arm.obj`);
+    },
+    { javaScriptEnabled: false },
+  );
+});
+
+test("the reader on a website, in its own theme", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  for (const colorScheme of ["light", "dark"] as const)
+    await pageOf(
+      async (page) => {
+        await page.goto(`${at}host.html`);
+        const card = mesh(page, "meshes/arm.obj");
+        const ground = await drawn(card);
+        const said = await card.locator(".mesh-view > div").evaluate((d) => getComputedStyle(d).backgroundColor);
+        assert.equal(`rgb(${ground.split(",").slice(0, 3).join(", ")})`, said, colorScheme);
+        await shoot(card, `website-${colorScheme}`);
+      },
+      { colorScheme },
+    );
+});
+
+test("the export as Malachite shows it, in an origin of its own", { skip, timeout: 60_000 }, async () => {
+  const r = await fetch(`${app.url}api/reader/export`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ folder: path.join(tmp, "Sites/arm") }),
+  });
+  assert.equal(r.status, 200);
+  trust("h_mesh", hubDir());
+  await pageOf(async (page) => {
+    await page.goto(`${app.url}site/parts/wood.html`);
+    assert.equal(await page.evaluate("origin"), "null");
+    await drawn(mesh(page, "meshes/arm.obj"));
+  });
+});
+
+test("a note as one HTML file: the mesh is in it, and it draws it from the disk alone", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const o = open(hubDir());
+  assert.doesNotMatch((await noteHtml(o, "plain.md")).html, /<script/);
+  for (const [note, name] of [
+    ["index.md", "meshes/arm.stl"],
+    ["parts/wood.md", "meshes/arm.obj"],
+  ]) {
+    put("one.html", (await noteHtml(o, note)).html);
+    await pageOf(async (page, loaded) => {
+      await page.goto(`file://${path.join(tmp, "one.html")}`);
+      await mesh(page, name).scrollIntoViewIfNeeded();
+      await drawn(mesh(page, name));
+      await shoot(mesh(page, name), `one-${name.slice(-3)}`);
+      assert.deepEqual(
+        loaded.filter((u) => !/^(data|blob):/.test(u)),
+        [`file://${path.join(tmp, "one.html")}`],
+      );
+    });
+  }
+});

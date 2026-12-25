@@ -7,6 +7,7 @@ import {
   Key,
   SettingRow,
   Settings,
+  settingItems,
   type SettingsPage,
   SettingsSection,
   ShortcutList,
@@ -36,6 +37,15 @@ export type HubPageActs = {
   install: (row: HubNeedRow) => Promise<boolean>;
   fail: (e: unknown) => void;
 };
+
+/** The pages with settings of their own, for Ctrl K (the kit's settingItems). */
+const SETTING_PAGES = [
+  { id: "general", label: "General" },
+  { id: "malachite", label: "Malachite" },
+  { id: "editor", label: "Editor" },
+];
+/** Ctrl K's rows for the single settings. */
+export const settingRows = (open: (page: string) => void) => settingItems(SETTING_PAGES, open);
 
 /** From another computer (guest.ts): without the hub's settings, the sharing computer's. */
 const forPage = (pages: SettingsPage[]) => (guest ? pages.filter((p) => p.id !== "hub") : pages);

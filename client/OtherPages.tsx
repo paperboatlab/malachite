@@ -7,6 +7,7 @@ import type { Link } from "./graphLinks.ts";
 import { HELP } from "./help.ts";
 import { Ev } from "./Side.tsx";
 import { useDialogs, useLayout } from "./state/context.tsx";
+import { count } from "./viewFiles.ts";
 import { ViewsPage } from "./ViewsPage.tsx";
 
 export type OtherPagesProps = {
@@ -36,7 +37,12 @@ export function OtherPages(o: OtherPagesProps) {
         <GraphPage {...{ allLinks, copy, current, fail, glance, items, mdCount, ro, start, wsId }} />
       )}
       {page === "log" && (
-        <Panel help={HELP.log} name="Activity log" showName={false} count={`${log.length} events · .paperboat/log`}>
+        <Panel
+          help={HELP.log}
+          name="Activity log"
+          showName={false}
+          count={`${count(log.length, "event")} · .paperboat/log`}
+        >
           <div className="lev big">
             {log.map((e, i) => (
               <Ev key={i} e={e} path />

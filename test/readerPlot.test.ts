@@ -39,6 +39,31 @@ test("Read mode: a CSV's plot fits its card, 480 px and wide", { skip, timeout: 
   }
 });
 
+test("a CSV's plot: every number of its axes is inside it", { skip, timeout: 60_000 }, async () => {
+  const tmp = tempDir("malachite-plot-axis-");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_plotaxis", name: "Furuta Lab" });
+  fs.writeFileSync(path.join(hub, "run.csv"), "step,angle\n0,0\n25000,1.5\n50000,2.8\n75000,3.1\n100000,3.2\n");
+  fs.writeFileSync(path.join(hub, "index.md"), "# Plots\n\n![[run.csv]]\n");
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await browser.newPage();
+    await page.goto(`${url}reader/`);
+    await page.locator("svg.rd-plot").waitFor({ timeout: 15_000 });
+    const cut = await page.locator("svg.rd-plot").evaluate((svg) => {
+      const box = svg.getBoundingClientRect();
+      return [...svg.querySelectorAll(".rd-plot-tick text")]
+        .filter((t) => {
+          const r = t.getBoundingClientRect();
+          return r.left < box.left || r.right > box.right;
+        })
+        .map((t) => t.textContent);
+    });
+    assert.deepEqual(cut, []);
+  } finally {
+    await close();
+  }
+});
+
 test("Read mode: every line of a CSV's plot is named over it, no name cut off or on another, 480 px and wide", {
   skip,
   timeout: 90_000,

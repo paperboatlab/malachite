@@ -128,6 +128,12 @@ function TextInput({
     ended.current = true;
     onDone(t);
   };
+  /** Ended by a key: the keyboard is the drawing's again. */
+  const back = (el: HTMLTextAreaElement) => {
+    const surface = el.closest<HTMLElement>(".dg-surf");
+    end(el.value);
+    surface?.focus({ preventScroll: true });
+  };
   return (
     <textarea
       ref={box}
@@ -150,15 +156,9 @@ function TextInput({
       onFocus={(e) => e.currentTarget.select()}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === "Enter" && commandKey(e)) {
+        if (e.key === "Escape" || (e.key === "Enter" && (commandKey(e) || !onLive))) {
           e.preventDefault();
-          end(e.currentTarget.value);
-        } else if (e.key === "Escape") {
-          e.preventDefault();
-          end(e.currentTarget.value);
-        } else if (e.key === "Enter" && !onLive) {
-          e.preventDefault();
-          end(e.currentTarget.value);
+          back(e.currentTarget);
         }
         // a plain Enter in a shape's text: a new line
       }}
@@ -238,8 +238,8 @@ function ArrowEdge({ id, source, target, data, selected }: EdgeProps<AE>) {
     x: n.internals.positionAbsolute.x,
     y: n.internals.positionAbsolute.y,
   });
-  const r = route(box(a), box(b)),
-    t = data?.text ?? "";
+  const t = data?.text ?? "",
+    r = route(box(a), box(b), t);
   return (
     <>
       <BaseEdge
@@ -272,13 +272,15 @@ type SurfaceProps = {
   diagram: Diagram;
   path: string;
   readOnly?: boolean;
+  /** Opened to be drawn on: it takes the keyboard. */
+  focus?: boolean;
   done: string;
   onDone: (d: Diagram) => void;
   onCancel?: () => void;
   states?: DocStates;
 };
 
-function Surface({ diagram, path, readOnly: ro = false, done, onDone, onCancel, states }: SurfaceProps) {
+function Surface({ diagram, path, readOnly: ro = false, focus, done, onDone, onCancel, states }: SurfaceProps) {
   const readOnly = ro || diagram.over !== undefined; // more shapes than it reads: a save would drop the rest
   const [init] = useState(() => toFlow(diagram));
   const [nodes, setNodes] = useState<SN[]>(init[0]);
@@ -294,6 +296,7 @@ function Surface({ diagram, path, readOnly: ro = false, done, onDone, onCancel, 
   const fresh = useRef(new Set<string>()); // the shapes made since the drawing opened, and still empty
   useEffect(() => {
     box.current?.scrollIntoView?.({ block: "nearest" });
+    if (focus) box.current?.focus({ preventScroll: true });
   }, []); // opened under a line or on a figure: in sight
 
   /** A shape with new text: its height follows the text, so the shape grows (and shrinks back) as it is written. */
@@ -754,6 +757,7 @@ export function DiagramEmbed({
       <DiagramSurface
         diagram={d}
         path={path}
+        focus
         done="Done"
         onDone={(n) => {
           void save(n).then(

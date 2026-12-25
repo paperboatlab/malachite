@@ -16,11 +16,10 @@ const shown = (folder: string | null) => (folder ? { folder, shown: tilde(folder
 
 export const siteRoutes: Routes<HubCtx> = {
   "GET /api/reader/export": async ({ hub }) => shown(siteFolder(hub)),
-  // to `folder` (absolute), else to the folder of the last export; remembered for the next
+  // to `folder` (absolute); remembered, for the next one's dialog to start at
   "POST /api/reader/export": async (ctx) => {
-    const asked = typeof ctx.body.folder === "string" && ctx.body.folder.trim() ? ctx.body.folder.trim() : null;
-    const folder = asked ?? siteFolder(ctx.hub);
-    if (!folder || !path.isAbsolute(folder))
+    const folder = typeof ctx.body.folder === "string" ? ctx.body.folder.trim() : "";
+    if (!path.isAbsolute(folder))
       throw new HubError(say("malachite.msg.bad-request", { why: "the folder to export to, as a full path" }));
     const r = await exportSite(ctx, folder);
     rememberSite(ctx.hub, r.folder);
