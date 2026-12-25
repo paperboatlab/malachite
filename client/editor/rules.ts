@@ -1,7 +1,7 @@
 // The one-mode editor's line shortcuts, Notion's: at a line's start, # ## ### then a space make a
 // heading, - * + a bulleted list, 1. or 1) a numbered one, [] [ ] [x] and - [ ] a to-do, > a quote, and the characters go. Backspace
 // right after one brings the characters back as text (written escaped, \#, so the file reads as the note looks).
-// On an empty line, --- or ___ make a separator.
+// On an empty line, --- or ___ make a separator; [!tip] at a quote's start makes it that callout.
 import {
   InputRule,
   inputRules,
@@ -23,6 +23,7 @@ import {
   deleteSelection,
   setBlockType,
 } from "prosemirror-commands";
+import { NodeRange } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
 import {
   Plugin,
@@ -33,10 +34,12 @@ import {
   type EditorState,
   type Transaction,
 } from "prosemirror-state";
+import { findWrapping } from "prosemirror-transform";
 import type { EditorView } from "prosemirror-view";
 import { wrapIn } from "prosemirror-commands";
 import { schema } from "../../shared/noteDocument.ts";
-import { registerBlock } from "./blocks.ts";
+import { blockKinds, registerBlock, type BlockKind } from "./blocks.ts";
+import { MARKER } from "./calloutBlock.ts";
 import { ownHistory, undo, redo } from "./ownUndo.ts";
 
 const s = schema.nodes;
@@ -77,6 +80,14 @@ const todoMd = new InputRule(/^-\s+\[([ xX])\]\s$/, (state, m, start, end) => {
   const $start = state.doc.resolve(start);
   if ($start.depth > 1) return null; // in a list, the "- " rule nests the line
   return todoLine(state, start, end, /[xX]/.test(m[1]));
+});
+
+/** `[!tip]` typed at a quote's start: its callout at once, as the file reads it, the title typed after it. */
+const calloutMarker = new InputRule(MARKER, (state, m, start, end) => {
+  const $start = state.doc.resolve(start);
+  if ($start.parent.type !== s.paragraph || $start.depth < 2 || $start.index(-1)) return null;
+  if ($start.node(-1).type !== s.blockquote) return null;
+  return state.tr.replaceWith(start, end, s.lit.create({ src: m[0], kind: "bracket" }));
 });
 
 /** Ctrl A: the block's text first (Notion's), then, pressed again, the whole note. */
@@ -389,6 +400,15 @@ const reboxed =
         }),
     );
 
+/** Shift Enter in a paragraph (a list's, a quote's too): the words go on in the next line of the same paragraph. The
+ *  backslash makes it a line for every reader, and no editor strips it as it does two spaces. */
+const lineBreak: Command = (state, dispatch) => {
+  const { $from, $to } = state.selection;
+  if ($from.parent.type !== s.paragraph || !$from.sameParent($to)) return false;
+  dispatch?.(state.tr.replaceSelectionWith(s.lit.create({ src: "\\\n", kind: "break" })).scrollIntoView());
+  return true;
+};
+
 /** Typing at a to-do's line before its box, or right after the box with no space: the words go after the box and its
  *  space, so the file never says `- X[ ] words` or `- [ ]x` (QA M5, M7). */
 const typing = new Plugin({
@@ -495,6 +515,7 @@ export const lineRules = inputRules({
       (m, node) => node.childCount + (node.attrs.order as number) === +m[1],
     ),
     wrappingInputRule(/^\s*>\s$/, s.blockquote),
+    calloutMarker,
   ],
 });
 
@@ -525,6 +546,7 @@ export function plugins(live = false): Plugin[] {
       // a to-do pulled out of its list by Delete at the end of the line before it keeps no box (QA M6)
       Delete: chainCommands(deleteSelection, boxForward, todoForward, leaving(joinForward), selectNodeForward),
       Enter: enter,
+      "Shift-Enter": lineBreak,
       Tab: chainCommands(sinkTight, stay),
       "Shift-Tab": chainCommands(leaving(liftListItem(s.list_item)), stay),
     }),
@@ -645,3 +667,96 @@ registerBlock(
     insert: insertSeparator,
   },
 );
+
+// ── Turn into ──
+
+type Block = { node: import("prosemirror-model").Node; pos: number };
+const isList = (n: Block["node"]) => n.type === s.bullet_list || n.type === s.ordered_list;
+
+/** The list at `pos` made a list of the kind `id`, whole: its items get a box or lose it, what they hold stays. */
+function relist(view: EditorView, { node, pos }: Block, id: string) {
+  const type = id === "ol" ? s.ordered_list : s.bullet_list,
+    tr = view.state.tr;
+  if (node.type !== type) tr.setNodeMarkup(pos, type, { tight: node.attrs.tight });
+  const lines: Block[] = [];
+  node.forEach((item, at) => {
+    if (item.firstChild?.type === s.paragraph) lines.push({ node: item.firstChild, pos: pos + at + 3 });
+  });
+  for (const l of lines.reverse()) {
+    const boxed = isBox(l.node.firstChild);
+    if (id === "todo" && !boxed) tr.insert(l.pos, [box(false), schema.text(" ")]);
+    else if (id !== "todo" && boxed) tr.delete(l.pos, l.pos + wordsAt(l.node));
+  }
+  view.dispatch(tr.setSelection(Selection.near(tr.doc.resolve(pos + 1))));
+}
+
+/** One quote around `blocks`, which stand one under the other, as they are. */
+function enquote(view: EditorView, blocks: Block[]) {
+  const { doc, tr } = view.state,
+    last = blocks[blocks.length - 1],
+    range = new NodeRange(doc.resolve(blocks[0].pos + 1), doc.resolve(last.pos + last.node.nodeSize - 1), 0),
+    around = findWrapping(range, s.blockquote);
+  if (!around) return;
+  tr.wrap(range, around);
+  view.dispatch(tr.setSelection(Selection.near(tr.doc.resolve(blocks[0].pos + 1))));
+}
+
+/** Turn into, on the top-level blocks from `from` to `to`: every line in them becomes `k`, as the caret's line does from
+ *  the '/' menu. A list that becomes another kind of list stays whole, and so do blocks that go into a quote; the lists
+ *  this makes one under the other are one. Code, an embed or a table among them stays as it is. Returns where they end
+ *  now. */
+export function turnBlocks(view: EditorView, from: number, to: number, k: BlockKind): number {
+  const after = view.state.doc.content.size - to,
+    lists = ["ul", "ol", "todo"].includes(k.id),
+    basic = blockKinds().filter((b) => b.group === "Basic"),
+    blocks: Block[] = [];
+  const top = (each: (b: Block) => void) =>
+    view.state.doc.nodesBetween(from, view.state.doc.content.size - after, (node, pos) => {
+      each({ node, pos });
+      return false;
+    });
+  top((b) => {
+    if (basic.some((x) => x.is?.(b.node))) blocks.push(b);
+  });
+  // from the last one up, so that the places of those above stay
+  if (k.id === "quote") {
+    const runs: Block[][] = [];
+    for (const b of blocks) {
+      if (b.node.type === s.blockquote) continue;
+      const run = runs[runs.length - 1],
+        last = run?.[run.length - 1];
+      if (last && last.pos + last.node.nodeSize === b.pos) run.push(b);
+      else runs.push([b]);
+    }
+    for (const run of runs.reverse()) enquote(view, run);
+  } else
+    for (const b of blocks.reverse()) {
+      if (lists && isList(b.node)) {
+        relist(view, b, k.id);
+        continue;
+      }
+      const lines = b.node.isTextblock ? [b.pos] : [];
+      b.node.descendants((n, at) => {
+        if (n.type === s.paragraph || n.type === s.heading) lines.push(b.pos + 1 + at);
+        return !n.isTextblock;
+      });
+      for (const pos of lines.reverse()) {
+        const tr = view.state.tr;
+        if (lists && tr.doc.nodeAt(pos)!.type === s.heading) tr.setNodeMarkup(pos, s.paragraph); // an item, not a heading in one
+        view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1)));
+        k.insert(view);
+      }
+    }
+  if (lists) {
+    const joins: number[] = [];
+    let above: Block["node"] | undefined;
+    top((b) => {
+      if (above && isList(b.node) && above.type === b.node.type) joins.push(b.pos);
+      above = b.node;
+    });
+    const tr = view.state.tr;
+    for (const pos of joins.reverse()) tr.join(pos);
+    if (joins.length) view.dispatch(tr);
+  }
+  return view.state.doc.content.size - after;
+}

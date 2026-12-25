@@ -122,6 +122,13 @@ export type ShareOf = {
 
 const answers = new Map(Object.entries(ANSWERS));
 
+/** Malachite's own window on this computer: the hub's author, who may do everything here. */
+type Own = { streams: ReadonlySet<http.ServerResponse> };
+const answered = (r: unknown) =>
+  r instanceof Reply
+    ? { status: r.status, body: r.body as Record<string, unknown> }
+    : { status: 200, body: r as Record<string, unknown> };
+
 export class Share {
   private servers: http.Server[] = [];
   private readonly sockets: WebSocketServer;
@@ -228,13 +235,19 @@ export class Share {
     });
   }
 
-  private attach(server: http.Server, authenticate: (req: http.IncomingMessage) => Person | null) {
+  /** The socket of Malachite's own window: what the others type and where they are, as they have it of each other. */
+  attachOwn(server: http.Server, mayAsk: (req: http.IncomingMessage) => boolean, streams: Own["streams"]) {
+    const own: Own = { streams };
+    this.attach(server, (req) => (mayAsk(req) ? own : null));
+  }
+
+  private attach(server: http.Server, authenticate: (req: http.IncomingMessage) => Person | Own | null) {
     server.on("upgrade", (req, socket, head) => {
       const live = this.o.live;
       const id = /^\/api\/live\/socket\?window=([\w-]{8,64})$/.exec(req.url ?? "")?.[1];
       const person = authenticate(req);
       if (!id || !person || !live || !this.here()) return socket.destroy();
-      const who = { name: person.name, guest: person.id, color: person.color };
+      const who = "id" in person ? { name: person.name, guest: person.id, color: person.color } : null;
       const stream = live.stream(id, who);
       if (!stream || !person.streams.has(stream) || live.sockets.has(stream)) return socket.destroy();
       this.doors.asked(req.socket, true);
@@ -277,6 +290,7 @@ export class Share {
           }
           if (body.window !== id || typeof body.session !== "string") return { status: 403, body: null };
           try {
+            if (!who) return answered(live.steps(body, who));
             const hub = this.here()!;
             checkFields(
               openRoute("POST /api/live/steps", this.to.cells),
@@ -284,17 +298,16 @@ export class Share {
               body,
               hub,
             );
-            const result = actAs(
-              who,
-              (rel, how) => checkPath(hub, rel, how),
-              () => live.steps(body, who),
+            return answered(
+              actAs(
+                who,
+                (rel, how) => checkPath(hub, rel, how),
+                () => live.steps(body, who),
+              ),
             );
-            return result instanceof Reply
-              ? { status: result.status, body: result.body as Record<string, unknown> }
-              : { status: 200, body: result };
           } catch (e) {
             if (e instanceof HubError) {
-              const error = this.withoutPlaces(e.message);
+              const error = who ? this.withoutPlaces(e.message) : e.message;
               return { status: e.status, body: { id: e.id, error, ...(e instanceof Moved && { moved: e.to }) } };
             }
             return { status: 500, body: null };
@@ -311,7 +324,7 @@ export class Share {
               stop();
               return true;
             }
-            if (!canRead(this.here()!, String(event.path))) return true;
+            if (who && !canRead(this.here()!, String(event.path))) return true;
             return endpoint.event(event);
           },
         });

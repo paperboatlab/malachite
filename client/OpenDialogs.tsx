@@ -4,7 +4,7 @@ import { AskDialog, HelpScope, hubsWindow } from "@paperboatlab/ui";
 import type { FileEntry } from "@paperboatlab/ui/files";
 import { OpenFile, SaveFile } from "@paperboatlab/ui/hub";
 import { baseName, NotAHub, TypedPath, Unsaved } from "@paperboatlab/ui/workspace";
-import type { JSX } from "react";
+import { useEffect, type JSX } from "react";
 import type { KnownHub, Workspace } from "./api.ts";
 import type { Mode } from "./commands.ts";
 import { extOf } from "./files.tsx";
@@ -53,6 +53,11 @@ export function OpenDialogs(o: OpenDialogsProps) {
     ws,
   } = o;
   const { dlg, notHub, unsaved, ask, picking, setDlg, setNotHub, setUnsaved, setAsk, setPicking } = useDialogs();
+  // after the dialog's own effect, which chooses the whole value
+  useEffect(() => {
+    const field = document.activeElement;
+    if (ask?.chosen && field instanceof HTMLInputElement) field.setSelectionRange(...ask.chosen);
+  }, [ask]);
   // what Save and Don't save are about: before the hub goes every file with unsaved text, else the shown one
   const asked = () => (unsaved?.closing ? unsavedFiles() : current ? [current] : []);
   const first = asked()[0],

@@ -142,6 +142,8 @@ test("Blocks: pasted Markdown that comes with HTML is rendered: a code editor's,
     await start.click();
     await page.keyboard.press(END);
     for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");
+    // the editor hears of the caret's last step a moment after it
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));
     await paste({ "text/plain": "> a quote" });
     await saved("# Paste\n\nStaa quotert.\n");
     await page.keyboard.press("ControlOrMeta+z");

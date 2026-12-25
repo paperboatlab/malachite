@@ -150,9 +150,24 @@ export const workspaceRoutes: Routes<Ctx> = {
   // About: the hub format and Paperboat's version (null: not installed); never starts paperboatd
   "GET /api/about": async () => ({ format: SCHEMA, paperboat: await paperboatVersion() }),
   "POST /api/launcher": async ({ body }) => {
-    // Manage runtimes…; Show in Packages (a package made)
-    await paperboat(["launcher", "--page", body.page === "packages" ? "packages" : "runtimes"]);
+    // Manage runtimes…; Show in Packages (a package made); an app that isn't installed
+    const page = ["packages", "apps"].includes(body.page) ? body.page : "runtimes";
+    await paperboat(["launcher", "--page", page]);
     return {};
+  },
+  // everything the manifests offer, installed or not, for Ctrl K, and from here on when it changes; null: a Paperboat
+  // before 0.16.1 has no list
+  "GET /api/list": async ({ control }) => {
+    await control.follow();
+    return await paperboat(["list"], undefined, 10_000).catch(() => null);
+  },
+  // another app's page on the open hub, else on its Start page
+  "POST /api/apps/page": async ({ body, current }) => {
+    const app = String(body.app);
+    if (!(await registryApps()).some((a) => a.name === app && a.installed))
+      throw new HubError(say("malachite.msg.app-not-installed", { app }), 409);
+    const s = await paperboat(["app", "open", app, current()?.hub.root ?? "--start", "--no-open"]);
+    return { url: s.url.replace(/\/?$/, "/") };
   },
   "GET /api/apps": async ({ url }) => await registryApps(url.searchParams.has("fresh")).catch(() => []),
   "GET /api/sessions": async () => {

@@ -2,6 +2,7 @@
 // `serve` (server/main.ts) checks Host and Origin, reads the body, finds the handler and turns what it returns or
 // throws into the response.
 import type http from "node:http";
+import type { Control } from "../control.ts";
 import type { Edits } from "../edits.ts";
 import type { FlushHistory, History } from "../history.ts";
 import type { Example, Hub } from "../hub.ts";
@@ -56,6 +57,8 @@ export type Ctx = {
   current: () => Open | null;
   /** A plain folder the page offers to make a hub (NotAHub), until a hub opens. */
   ask: string | undefined;
+  /** The connection to paperboatd. */
+  control: Control;
   /** The folders this server's make wrote, by their real path. */
   madeHere: Set<string>;
   /** `p`, by its real path, if this server's make wrote it; a 400 otherwise. */

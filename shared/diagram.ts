@@ -57,29 +57,42 @@ export const ports = (n: Shape): [number, number][] => [
   [n.x + n.w / 2, n.y + n.h],
   [n.x, n.y + n.h / 2],
 ];
-/** An arrow from a to b: out of the sides that face each other, with one or two right-angle bends; `mid` is where
- *  its label goes, `end` the port it arrives at (0 top, 1 right, 2 bottom, 3 left). */
-export function route(a: Shape, b: Shape): { d: string; mid: [number, number]; across: boolean; end: number } {
+/** An arrow from a to b: out of the sides that face each other, with one or two right-angle bends; `end` is the port it
+ *  arrives at (0 top, 1 right, 2 bottom, 3 left). Its label goes at `mid`, centred over it when `across`, else to its
+ *  right: by a bent arrow's middle leg, which an arrow to another shape from the same port doesn't share. */
+export function route(
+  a: Shape,
+  b: Shape,
+  text = "",
+): { d: string; mid: [number, number]; across: boolean; end: number } {
   const gx = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w)),
     gy = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h)),
     pa = ports(a),
     pb = ports(b);
   if (gx >= gy) {
     const [p, q, end] = b.x > a.x ? [pa[1], pb[3], 3] : [pa[3], pb[1], 1],
-      mx = r((p[0] + q[0]) / 2);
+      mx = r((p[0] + q[0]) / 2),
+      dy = Math.abs(p[1] - q[1]);
+    if (dy < 1) return { d: `M${p[0]} ${p[1]}H${q[0]}`, mid: [mx, p[1]], across: true, end };
+    // beside the upright middle leg; over the higher end when the two are too close for a line of words between them
+    const near = dy < 20;
     return {
-      d: Math.abs(p[1] - q[1]) < 1 ? `M${p[0]} ${p[1]}H${q[0]}` : `M${p[0]} ${p[1]}H${mx}V${q[1]}H${q[0]}`,
-      mid: [mx, p[1]],
-      across: true,
+      d: `M${p[0]} ${p[1]}H${mx}V${q[1]}H${q[0]}`,
+      mid: [mx, near ? Math.min(p[1], q[1]) : r((p[1] + q[1]) / 2)],
+      across: near,
       end,
     };
   }
   const [p, q, end] = b.y > a.y ? [pa[2], pb[0], 0] : [pa[0], pb[2], 2],
-    my = r((p[1] + q[1]) / 2);
+    my = r((p[1] + q[1]) / 2),
+    dx = Math.abs(p[0] - q[0]);
+  if (dx < 1) return { d: `M${p[0]} ${p[1]}V${q[1]}`, mid: [p[0], my], across: false, end };
+  // over the level middle leg where the words fit between the upright ones (about 7 px a character), else beside both
+  const fits = dx >= text.length * 7 + 8;
   return {
-    d: Math.abs(p[0] - q[0]) < 1 ? `M${p[0]} ${p[1]}V${q[1]}` : `M${p[0]} ${p[1]}V${my}H${q[0]}V${q[1]}`,
-    mid: [p[0], my],
-    across: false,
+    d: `M${p[0]} ${p[1]}V${my}H${q[0]}V${q[1]}`,
+    mid: [fits ? r((p[0] + q[0]) / 2) : Math.max(p[0], q[0]), my],
+    across: fits,
     end,
   };
 }
@@ -153,11 +166,11 @@ export function toSvg(d: Diagram): string {
       const p = by.get(a.from),
         q = by.get(a.to);
       if (!p || !q) return "";
-      const rt = route(p, q);
+      const rt = route(p, q, a.text);
       const label = a.text
         ? rt.across
           ? `<text class="wl" x="${rt.mid[0]}" y="${rt.mid[1] - 6}">${esc(a.text)}</text>`
-          : `<text class="wl" x="${rt.mid[0] + 6}" y="${rt.mid[1] + 4}" text-anchor="start">${esc(a.text)}</text>`
+          : `<text class="wl" x="${rt.mid[0] + 6}" y="${rt.mid[1] + 4}" style="text-anchor:start">${esc(a.text)}</text>`
         : "";
       return `<g><path class="w" d="${rt.d}" marker-end="url(#ah)"/>${label}</g>\n`;
     })

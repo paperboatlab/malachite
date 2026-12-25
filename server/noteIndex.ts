@@ -3,11 +3,13 @@
 // until those apps publish an index manifest: Malachite never parses a format it does not own.
 import fs from "node:fs";
 import path from "node:path";
+import { isAlgorithm } from "../shared/algorithm.ts";
 import { fenceAt } from "../shared/cells.ts";
 import { headings } from "../shared/reader/content.ts";
 import { split } from "../shared/frontmatter.ts";
 import { destText, diagramLinks, mdDests, parse, unread } from "./note.ts";
 import { linkNames, mdResolver, resolveIn } from "../shared/reader/paths.ts";
+import type { WriteError } from "@paperboatlab/ui/write-server";
 import type { Hub } from "./hub.ts";
 import type { Item } from "../shared/types.ts";
 import { wikiLink } from "../shared/wikilink.ts";
@@ -77,11 +79,12 @@ export class Index {
   apply(changed: string[]): { items: Item[]; gone: string[]; tree: boolean } {
     const items = new Map<string, Item>(),
       gone = new Set<string>(),
-      folders = new Map();
+      folders = new Map(),
+      known = new Set<string>();
     // `walked`: it came from the walk of a folder, which lists no hidden name and walks into no link
     const read = (rel: string, walked = false) => {
       const had = this.all.has(rel),
-        it = this.update(rel, walked ? path.join(this.hub.root, rel) : undefined, folders);
+        it = this.update(rel, walked ? path.join(this.hub.root, rel) : undefined, folders, known);
       if (it) {
         items.set(rel, it);
         gone.delete(rel);
@@ -89,7 +92,7 @@ export class Index {
     };
     for (const rel of changed) {
       if (dependency(path.posix.dirname(rel))) continue;
-      if (this.hub.hidden(rel) || this.hub.linked(rel)) {
+      if (this.hub.hidden(rel) || this.hub.linked(rel, known)) {
         // what the tree never lists, nor walks into (a dot folder, a link): not in the index, nor anything under it
         for (const p of this.under(rel)) read(p);
         read(rel);
@@ -152,13 +155,14 @@ export class Index {
   }
 
   /** Re-read one file; gone, it leaves the index. Returns its item, or null when it isn't (or is no longer) a file:
-   *  also one that can't be read (no permission), one now reached through a link (a folder become a link, malachite#544;
-   *  a link to a file), one the tree leaves out by its name (a dot folder's), and one that has its name in another case
-   *  now (`Hub.otherCase`, with its `folders`). The walk lists none of them, so the index holds none (the overview
-   *  counts what it holds). `abs`: given by a walk (`build`, a folder's), which lists only files that are none of
-   *  these. Never throws: the watcher's timer calls this. */
-  update(rel: string, abs?: string, folders?: Parameters<Hub["otherCase"]>[1]): Item | null {
-    if (!abs && (this.hub.hidden(rel) || this.hub.linked(rel) || this.hub.otherCase(rel, folders))) {
+   *  also one now reached through a link (a folder become a link, malachite#544; a link to a file), one the tree leaves
+   *  out by its name (a dot folder's), and one that has its name in another case now (`Hub.otherCase`, with its
+   *  `folders`; `known` is `Hub.linked`'s). The walk lists none of them, so the index holds none. A note that can't be
+   *  read (no permission) is in it as Files lists it, by its name: a link finds it, and opening it says why. `abs`:
+   *  given by a walk (`build`, a folder's), which lists only files that are none of these. Never throws:
+   *  the watcher's timer calls this. */
+  update(rel: string, abs?: string, folders?: Parameters<Hub["otherCase"]>[1], known?: Set<string>): Item | null {
+    if (!abs && (this.hub.hidden(rel) || this.hub.linked(rel, known) || this.hub.otherCase(rel, folders))) {
       this.delete(rel);
       return null;
     }
@@ -173,7 +177,12 @@ export class Index {
         this.delete(rel);
         return null;
       }
-      if (type === "md" || diagram) text = this.hub.bytes(rel, this.hub.asNamed(rel)).toString("utf8");
+      if (type === "md" || diagram)
+        try {
+          text = this.hub.bytes(rel, this.hub.asNamed(rel)).toString("utf8");
+        } catch (e) {
+          if ((e as WriteError).reason !== "no-permission") throw e; // else it is there, by its name
+        }
     } catch {
       this.delete(rel);
       return null;
@@ -315,7 +324,8 @@ export class Index {
  *  words (`|alias`) and the `#part` stay. With `md`, every Markdown link and image (`[t](p)`, `![](p)`, `[label]: p`)
  *  whose path (decoded) is a key of `md` is written with the mapped path, in the form it was written in (`<…>`, `%20`,
  *  escapes); its title and its `#part` stay. Links in the front matter, in code fences and in inline code are left as
- *  they are; a toctree block's lines are `[[ ]]` links. Returns the new text and how many links it rewrote. */
+ *  they are; the lines of a toctree block and of an algorithm have `[[ ]]` links. Returns the new text and how many
+ *  links it rewrote. */
 export function rewriteLinks(
   text: string,
   map: ReadonlyMap<string, string>,
@@ -328,10 +338,10 @@ export function rewriteLinks(
   let count = 0;
   const shown = unread(lines);
   /** One line: its links outside inline code (`…`) and HTML comments, each target a key of `map` replaced; none in a
-   *  line of an indented code block. */
-  const line = (i: number, toc = false) => {
+   *  line of an indented code block. `block`: a line of a block whose `[[ ]]` are links, and nothing else of Markdown. */
+  const line = (i: number, block = false) => {
     const src = lines[i],
-      hidden = toc ? [] : shown.line(i);
+      hidden = block ? [] : shown.line(i);
     if (hidden === true) return src;
     const code: [number, number][] = [...hidden],
       edits: [number, number, string][] = [];
@@ -349,7 +359,7 @@ export function rewriteLinks(
           s = m.index + (m[0].startsWith("!") ? 3 : 2) + lead; // past the `!` and the two brackets
         edits.push([s, s + raw.length - lead - trail, next]);
       }
-    if (md.size && !toc && src.includes("]"))
+    if (md.size && !block && src.includes("]"))
       for (const d of mdDests(src)) {
         const next = md.get(d.path);
         if (next === undefined || inCode(d.at, d.end)) continue;
@@ -381,8 +391,9 @@ export function rewriteLinks(
     }
     shown.fence();
     out.push(lines[i]);
-    const toc = fence.info.toLowerCase() === "toctree"; // the reader's contents: its lines are links
-    for (let j = i + 1; j < fence.close; j++) out.push(toc ? line(j, true) : lines[j]);
+    // the reader's contents, and an algorithm's steps: their lines hold links
+    const linking = fence.info.toLowerCase() === "toctree" || isAlgorithm(lines[i].replace(/^(`{3,}|~{3,})/, ""));
+    for (let j = i + 1; j < fence.close; j++) out.push(linking ? line(j, true) : lines[j]);
     if (fence.close < lines.length) out.push(lines[fence.close]);
     i = fence.close;
   }
