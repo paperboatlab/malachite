@@ -32,6 +32,8 @@ The `id` never changes, so the results of the note's cells still belong to it af
 
 The dialog that asks for the name also has a list with the type, which starts as **Note**. Choose another one to make a **Diagram**, a **Table (.csv)** or a **Python (.py)** script. With Julix or Articula installed, the list has Julia scripts and Modelica models too.
 
+The ending of the name does the same: type `sizes.csv` and press {kbd}`Enter`, and you have a table. With `run.py` you get a script.
+
 ## Start from a template
 
 A template is a note that a package brings along. Use one for notes that always have the same parts, such as an experiment with a setup, a result and a conclusion.

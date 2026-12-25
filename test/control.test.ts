@@ -80,3 +80,28 @@ test("follow hears a paperboatd that starts later or again, says that the list m
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("closed while it is still opening, the link is not kept: what was asked is refused, and nothing is written", {
+  skip: process.platform === "win32" && "a Unix socket",
+}, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "malachite-closed-")),
+    sock = path.join(dir, "control.sock");
+  let got = "";
+  const server = net.createServer((c) => {
+    c.on("error", () => {}).on("data", (d) => {
+      got += d;
+      c.write(`${JSON.stringify({ id: JSON.parse(String(d)).id, ok: true, result: {} })}\n`);
+    });
+  });
+  await new Promise<void>((up) => server.listen(sock, up));
+  try {
+    const control = new Control(sock, false),
+      asked = control.call("ps");
+    control.close();
+    await assert.rejects(asked, /paperboatd/);
+    assert.deepEqual([got, control.connected], ["", false]);
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

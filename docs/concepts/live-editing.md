@@ -32,6 +32,10 @@ Two people can also get in each other's way: one deletes a paragraph while the o
 
 When a connection breaks, you go on typing. The words wait in your browser, and they are sent when the connection is back. They then take their place in the text as it is by then.
 
+## When sharing begins or ends
+
+`paperboat share` can start and stop while you have a note open. With Paperboat 0.17.0 your window goes along: it saves what you have typed, and from then on the note belongs to everybody who writes in it. When the sharing ends, you go on alone. No word is lost either way. Only {kbd}`Ctrl Z` begins anew with the sharing, and leaves alone what you typed before.
+
 ## Alone in your hub
 
 Live editing belongs to shared hubs. In a hub that you don't share, Malachite compares lines instead. If another program changed a line that you changed too, [[guides/write/edit-a-note#when-the-file-changes-elsewhere|a dialog asks]] which one stays.

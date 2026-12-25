@@ -10,7 +10,7 @@ Read the notes of a hub in order, page after page, as you would read a manual. M
 
 Press {kbd}`Ctrl K`, type `reader` and choose **Open in reader**. The reader opens on the note that you had open.
 
-Click a page in the contents to go there, or press **Next** at the foot of a page to read on. The foot of the window counts the pages: *page 4 of 6*. A link to another note goes to its page, and the browser's **Back** returns. A link to a website opens in a new tab.
+Click a page in the contents to go there, or press **Next** at the foot of a page to read on. The foot of the window counts the pages: *page 4 of 6*. A link to another note goes to its page, and the browser's **Back** returns. A link to a website opens in a new tab, and so does one to a picture or a PDF. A file that the browser can't show is saved under its own name.
 
 The reader only reads. You can't edit a note there or run a cell, and a cell shows its code with the output of its last run. When you change a note in Malachite, the reader follows as soon as the note is saved, so the two windows go well side by side.
 
@@ -21,8 +21,8 @@ Press {kbd}`Ctrl K` in the reader and type a word. In the book *Rig guide*, `val
 ```text
 IN THE TEXT
 Before you start   …nk to 2 cm. 2. Check that the valve is open. 3. Switch on the amplifier, th…
-The rig            …k, a pump that fills it and a valve that drains it. A sensor above the wate…
-Tank and pump      …the bottom Pump 12 V, 2 l/min Valve 6 mm, always fully open Care - Use dist…
+The rig            …A pump fills the tank, a valve drains it, and a sensor measures the le…
+Tank and pump      …the bottom Pump 12 V, 2 l/min Valve 6 mm, always fully open Care Use distil…
 ```
 
 Titles and headings that match stand above the text. `care` finds the heading *Care* on the page *Tank and pump*, and {kbd}`Enter` opens the page at that heading.
