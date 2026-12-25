@@ -70,7 +70,7 @@ test("Settings › Hub › Packages: the table, Install, Trust this hub; removin
   try {
     const page = await (await browser.newContext()).newPage();
     await page.goto(url);
-    await page.getByRole("note", { name: /needs 2 packages/ }).waitFor({ timeout: 10_000 }); // the hub is open
+    await page.getByRole("note", { name: /needs 1 package/ }).waitFor({ timeout: 10_000 }); // the hub is open
     await page.keyboard.press("ControlOrMeta+,");
     // the Hub page has the hub glyph, as in the other apps; the Malachite page keeps the app's mark
     // (the page's drawing and the registry's, each through the same svg parser)
@@ -97,6 +97,8 @@ test("Settings › Hub › Packages: the table, Install, Trust this hub; removin
     await opensIn.waitFor({ timeout: 10_000 });
     assert.match(await opensIn.innerText(), /Blocks/);
     assert.doesNotMatch(await opensIn.innerText(), /\bLive\b|\bRead\b/);
+    // the File menu's own words
+    await page.locator(".set-row", { hasText: "New hub makes them here; Open a hub… opens one anywhere" }).waitFor();
     await page
       .getByRole("button", { name: "Hub", exact: true })
       .or(page.getByRole("tab", { name: "Hub" }))

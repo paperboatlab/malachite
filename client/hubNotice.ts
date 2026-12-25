@@ -34,7 +34,7 @@ export function hubNeedRows(rows: HubNeedRow[]): HubNeedRow[] {
   });
 }
 
-/** The notice's head: "Pump study needs 2 packages." and what happens meanwhile. */
+/** The notice's head: "Pump study needs 2 packages.", the `n` you don't have, and what happens meanwhile. */
 export function noticeWords(hub: string, n: number) {
   return {
     title: `${hub} needs ${count(n, "package")}.`,
