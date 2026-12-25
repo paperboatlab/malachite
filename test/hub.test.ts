@@ -813,6 +813,13 @@ test("media: byte ranges for seeking; uploads never overwrite (a replaced file g
   assert.equal(await r.text(), "789");
   r = await fetch(`${base}/api/raw?path=media/clip.mp4`, { headers: { range: "bytes=20-" } });
   assert.equal(r.status, 416);
+  // what the browser saves it as
+  await up("parts/Größe 2 (Ann's).stl", "solid");
+  r = await fetch(`${base}/api/raw?path=${encodeURIComponent("parts/Größe 2 (Ann's).stl")}`);
+  assert.equal(
+    r.headers.get("content-disposition"),
+    "inline; filename*=UTF-8''Gr%C3%B6%C3%9Fe%202%20%28Ann%27s%29.stl",
+  );
   await up("media/clip.mp4", "edited", true);
   assert.equal(fs.readFileSync(hub.resolve("media/clip.mp4"), "utf8"), "edited");
   assert.deepEqual(

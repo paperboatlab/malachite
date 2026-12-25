@@ -2,6 +2,7 @@
 // asked for).
 import fs from "node:fs";
 import type http from "node:http";
+import path from "node:path";
 
 /** A refusal's body: the catalogue's words and its id. */
 export const refusal = (s: { id: string; title: string }) => ({ error: s.title, id: s.id });
@@ -51,6 +52,11 @@ export const TYPES: Record<string, string> = {
   ".oga": "audio/ogg",
   ".flac": "audio/flac",
 };
+
+/** A file's own name for `content-disposition`: a browser that can't show the file saves it under this, not under the
+ *  last word of the address. */
+export const fileNameField = (p: string) =>
+  `filename*=UTF-8''${encodeURIComponent(path.posix.basename(p)).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
 
 /** The open file `fd`, whole or (a video seeking) the byte range asked for; it is closed once it is sent. */
 export function stream(res: http.ServerResponse, fd: number, headers: http.OutgoingHttpHeaders, range?: string) {

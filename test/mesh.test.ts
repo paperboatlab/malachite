@@ -215,6 +215,12 @@ test("in the reader", { skip, timeout: 60_000 }, () =>
     await mesh(page).scrollIntoViewIfNeeded();
     await drawn(mesh(page));
     await shoot(mesh(page), "reader");
+    // a link to the file downloads it, under its own name; the tab opened for it closes by itself
+    const [saved] = await Promise.all([
+      page.waitForEvent("download", { timeout: 20_000 }),
+      page.locator(".reader-doc a.wl", { hasText: "arm.stl" }).click(),
+    ]);
+    assert.equal(saved.suggestedFilename(), "arm.stl");
     // to the next page, whose mesh has a picture on it, and back
     await page.goto(`${app.url}reader/?page=parts%2Fwood`);
     await drawn(mesh(page, "meshes/arm.obj"));
