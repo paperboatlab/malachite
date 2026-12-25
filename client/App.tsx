@@ -786,6 +786,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     showFiles,
     stopCell,
     switchTo,
+    openOther,
   } = useWindowActions({
     sharedView,
     apps,
@@ -1281,6 +1282,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             hub,
             hubPageActs,
             exampleOfferAdapter,
+            fromPaperboat: { openOther, openExample, offerExample, installed: setExamples, show, fail },
             locked,
             open,
             openApp,

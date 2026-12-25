@@ -562,6 +562,14 @@
       ]
     },
     {
+      "id": "view.theme",
+      "label": "Theme",
+      "menu": [
+        "View"
+      ],
+      "keys": []
+    },
+    {
       "id": "note.fromTemplate",
       "label": "New note from a template…",
       "menu": [

@@ -122,16 +122,22 @@ export function useWindowActions(o: WindowActionsOf) {
   };
   /** What is typed saved first (Switch app…, Back through a morph); a save that didn't go through stays here. */
   const settle = () => saveAll();
-  const switchTo = (it: Extract<SwitchItem, { kind: "app" }>) =>
+  const toApp = (app: string, page: () => Promise<{ url: string }>, file?: string) =>
     o.sharedView
-      ? settle().then((ok) => {
-          if (ok) location.assign(it.url);
+      ? settle().then(async (ok) => {
+          if (ok) location.assign((await page()).url);
         })
-      : openInApp(
-          { app: it.app, label: apps.find((a) => a.name === it.app)?.label ?? it.app, file: it.file },
-          async () => ({ url: it.url }),
-          { mode: shared.open, before: settle, path: "" },
-        ).catch(fail);
+      : openInApp({ app, label: apps.find((a) => a.name === app)?.label ?? app, file }, page, {
+          mode: shared.open,
+          before: settle,
+          path: "",
+        }).catch(fail);
+  const switchTo = (it: Extract<SwitchItem, { kind: "app" }>) => toApp(it.app, async () => it, it.file);
+  /** Ctrl K's row for another app: on this hub, else its Start page; on a shared hub, the app shared in it. */
+  const openOther = (app: string) => {
+    const shared = o.sharedView?.targets.find((t) => t.app === app);
+    return shared ? switchTo(shared) : toApp(app, () => api.appPage(app));
+  };
   /** The installed app that opens a file, if another does. */
   const appFor = (p: string) => {
     const o = ownerOf(p);
@@ -201,5 +207,6 @@ export function useWindowActions(o: WindowActionsOf) {
     showFiles,
     stopCell,
     switchTo,
+    openOther,
   };
 }
