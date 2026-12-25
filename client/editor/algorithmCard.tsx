@@ -19,6 +19,7 @@ import {
   type HeadPart,
   isStep,
   isWords,
+  joined,
   type Kind,
   parse,
   placeFor,
@@ -28,6 +29,7 @@ import {
   setField,
   spansOf,
   type Step,
+  strayed,
   turnStep,
   typed,
   UNWRITTEN,
@@ -72,12 +74,20 @@ function button(cls: string, text: string, press: (e: MouseEvent) => void, title
   return b;
 }
 
+/** Measures words as an input shows them. */
+const pen = document.createElement("canvas").getContext("2d")!;
+type Spot = { row: number; field: number; caret: number };
+
 /** An input for a part of a line. `row`: the line's place among the text's (-1: a line of the head that is not there
  *  yet), `i`: the field's in it, after the last one the remark. */
 class Field {
   el: HTMLInputElement;
   /** What the note says in it, as last drawn. */
   was = "";
+  /** What the note said when it was last put in the input: what is typed is on top of that. */
+  seen = "";
+  /** A character is being put together in it (an accent, Japanese): the browser's, until it is there. */
+  composing = false;
   row = -1;
   i = 0;
   part?: HeadPart;
@@ -92,6 +102,34 @@ class Field {
   ask(words: string, label: string) {
     this.el.placeholder = words;
     this.el.setAttribute("aria-label", label);
+  }
+  /** What the note says now, with what is being typed here and is not in the note yet. */
+  take() {
+    const { el, seen, was } = this;
+    if (was === seen || this.composing) return;
+    const { text, at } = joined(seen, el.value, was, [el.selectionStart ?? 0, el.selectionEnd ?? 0]);
+    this.seen = was;
+    if (text === el.value) return;
+    el.value = text;
+    el.setSelectionRange(at[0], at[1]);
+  }
+  /** What the note says, and nothing else. */
+  set() {
+    this.seen = this.was;
+    if (this.text !== this.was) this.el.value = this.was;
+  }
+  /** Where a part of what it says is on the screen. */
+  box(from: number, to: number) {
+    const { el } = this,
+      { left, top, width, height } = el.getBoundingClientRect(),
+      style = getComputedStyle(el),
+      scale = width / el.offsetWidth;
+    pen.font = style.font;
+    const [x, end] = [from, to].map((n) => {
+      const at = parseFloat(style.paddingLeft) + pen.measureText(el.value.slice(0, n)).width - el.scrollLeft;
+      return left + scale * Math.max(0, Math.min(at, el.offsetWidth));
+    });
+    return new DOMRect(x, top, end - x, height);
   }
   /** As wide as what is in it. */
   fit(least = "") {
@@ -206,15 +244,20 @@ export class AlgorithmCard {
   private last: StepRow | null = null;
   /** The card is drawing: a field that loses the focus by it is not left. */
   private drawing = false;
+  /** The field one is in, while the card is drawn. */
+  private mine?: Field;
   /** Where an edit of the card puts the caret, while the note takes it. */
   private going: Edit | null = null;
   /** The last change was a click's: what is typed after it is another undo step. */
   private clicked = false;
+  /** What the editor was last told of the caret in the field. */
+  private told: readonly (number | null)[] = [];
   private listening = new AbortController();
 
   constructor(block: CardBlock) {
     this.block = block;
     this.dom.contentEditable = "false";
+    this.dom.tabIndex = -1;
     this.dom.setAttribute("role", "group");
     const head = make("div", "pm-ac-head"),
       kinds = make("div", "pm-ac-kinds"),
@@ -245,8 +288,15 @@ export class AlgorithmCard {
     this.dom.addEventListener("beforeinput", (e) => this.before(e as InputEvent), on);
     this.dom.addEventListener("paste", (e) => this.paste(e), on);
     this.dom.addEventListener("keydown", (e) => this.key(e), on);
-    this.dom.addEventListener("compositionend", (e) => this.input(e), on);
+    this.dom.addEventListener("compositionstart", (e) => this.composes(e, true), on);
+    this.dom.addEventListener("compositionend", (e) => this.composes(e, false), on);
     this.dom.addEventListener("focusin", (e) => this.came(e.target), on);
+    // a press between the fields leaves the caret where it is
+    this.dom.addEventListener(
+      "mousedown",
+      (e) => (e.target as Element).closest("input, button, .pop-float") || e.preventDefault(),
+      on,
+    );
     this.dom.addEventListener("focusout", (e) => this.left(e.target), on);
     document.addEventListener("selectionchange", () => this.mirror(), on);
   }
@@ -279,7 +329,17 @@ export class AlgorithmCard {
     this.drawing = true;
     const had = this.focused,
       hadStep = had && this.stepOf(had),
-      hadAt = had && ([had.el.value, had.el.selectionStart, had.el.selectionEnd] as const);
+      before = had && {
+        kind: hadStep?.kind,
+        was: had.was,
+        // the editor has the caret where the field has it, and has taken it along with the others' changes
+        told: had.el.value === had.seen && this.selected(had).every((n, i) => n === this.told[i]),
+      },
+      // somebody else took the step away as one typed in it: the last letters are left on another line
+      stray = hadStep && !this.going ? strayed(this.text, hadStep.k, text) : null,
+      old = stray ? this.steps.filter((s) => s !== hadStep) : this.steps;
+    if (stray) queueMicrotask(() => this.text === text && this.clear(stray));
+    this.mine = had;
     this.text = text;
     this.closed = closed;
     this.label.textContent = `Algorithm ${number}`;
@@ -289,13 +349,13 @@ export class AlgorithmCard {
       steps = this.rows.flatMap((r, k) => (isStep(r.line) ? [{ row: r, line: r.line, k }] : [])),
       says = steps.map(({ row }) => text.slice(row.from + row.line.indent.length, row.to).trimEnd()),
       kept = pairs(
-        this.steps.map((s) => s.says),
+        old.map((s) => s.says),
         says,
-        [hadStep ? this.steps.indexOf(hadStep) : -1, steps.findIndex((s) => s.k === at?.row)],
+        [hadStep ? old.indexOf(hadStep) : -1, steps.findIndex((s) => s.k === at?.row)],
       ),
       rows = steps.map((_, n) => {
         const i = kept[n];
-        return i === undefined ? new StepRow(this) : this.steps[i];
+        return i === undefined ? new StepRow(this) : old[i];
       });
     for (const s of this.steps) if (!rows.includes(s)) s.el.remove();
     this.steps = rows;
@@ -316,13 +376,22 @@ export class AlgorithmCard {
     for (const b of this.dom.querySelectorAll<HTMLButtonElement>("button:not(.primary)")) b.disabled = closed;
     if (this.last && !rows.includes(this.last)) this.last = null;
     this.drawing = false;
-    if (!had || this.going || this.focused === had) return;
-    // its line stands somewhere else on the page now, or has gone
-    if (had.el.isConnected && had.el.value === hadAt![0]) {
-      had.el.focus({ preventScroll: true });
-      had.el.setSelectionRange(hadAt![1], hadAt![2]);
-    } else this.focusHere();
+    this.mine = undefined;
+    if (!had || !before || this.going) return;
+    // somebody else took its line away: what is still being typed for it goes into no other
+    if (hadStep ? !rows.includes(hadStep) : !this.heads.includes(had)) this.dom.focus({ preventScroll: true });
+    else if (!had.el.isConnected || (hadStep?.kind !== before.kind && had.was !== before.was)) this.focusHere();
+    else if (this.focused !== had || (before.told && had.was !== before.was)) {
+      const { anchor, head } = this.block.view.state.selection,
+        ends = [this.caret(anchor), this.caret(head)],
+        [from, to] = ends.map((p) => (p?.row === had.row && p.field === had.i ? p.caret : null));
+      had.el.focus({ preventScroll: true }); // its line may stand somewhere else on the page now
+      if (before.told && from !== null && to !== null)
+        had.el.setSelectionRange(Math.min(from, to), Math.max(from, to), to < from ? "backward" : "forward");
+      else had.el.setSelectionRange(had.el.selectionStart, had.el.selectionEnd);
+    }
   }
+  private selected = ({ el }: Field) => [el.selectionStart, el.selectionEnd];
 
   /** The lines of the head, the first of each part in the field it always has; another one gets its own under them. */
   private drawHead() {
@@ -378,27 +447,19 @@ export class AlgorithmCard {
   }
 
   /** What the note says in a field. In the one that is being typed in, what is not in the note yet (a space at the end, a
-   *  word on the way) stays as long as the note says the same. */
+   *  word on the way) stays. */
   private show(f: Field, says: string) {
-    const said = says === UNWRITTEN ? "" : says,
-      mine = document.activeElement === f.el;
-    if (mine && (said === f.was || said === f.text)) {
-      f.was = said;
-      return;
-    }
-    f.was = said;
-    if (f.el.value === said) return;
-    f.el.value = said;
-    const at = mine && !this.going && this.caret();
-    if (at && at.row === f.row && at.field === f.i) f.el.setSelectionRange(at.caret, at.caret);
+    f.was = says === UNWRITTEN ? "" : says;
+    if (f === this.mine && !this.going) f.take();
+    else f.set();
   }
 
   // ---- the caret: in a field, and in the note's text at the same place ----
 
   /** The editor's caret, as a place in the text's rows. */
-  private caret() {
+  private caret(at = this.block.view.state.selection.head) {
     const start = this.block.start();
-    return start === undefined ? null : fieldAt(this.rows, this.block.view.state.selection.head - start);
+    return start === undefined ? null : fieldAt(this.rows, at - start);
   }
 
   /** The focus into the field where the editor's caret is; a title still to be written is before all of the text. */
@@ -408,11 +469,8 @@ export class AlgorithmCard {
     if (head === start && this.heads[0].row < 0) this.focus(this.heads[0], 0);
     else this.go(this.caret());
   }
-  private go(at: { row: number; field: number; caret: number } | null) {
-    const step = this.steps.find((s) => s.k === at?.row),
-      f = step
-        ? (step.fields[at!.field] ?? (at!.field > 0 || !step.fields.length ? step.remark : undefined))
-        : this.heads.find((h) => h.row === at?.row);
+  private go(at: Spot | null) {
+    const { step, f } = this.at(at);
     if (step && f === step.remark && !step.asked && !f.was) {
       if (!step.fields.length) return step.name.focus({ preventScroll: true }); // an `else`, with nothing to write in
       step.asked = true;
@@ -420,6 +478,12 @@ export class AlgorithmCard {
     }
     if (f) this.focus(f, at!.caret);
     else this.add.focus({ preventScroll: true });
+  }
+  /** The step and the field that a place is in. */
+  private at(at: Spot | null): { step?: StepRow; f?: Field } {
+    const step = at ? this.steps.find((s) => s.k === at.row) : undefined;
+    if (!at || !step) return { f: at ? this.heads.find((h) => h.row === at.row) : undefined };
+    return { step, f: step.fields[at.field] ?? (at.field > 0 || !step.fields.length ? step.remark : undefined) };
   }
   private focus(f: Field, caret: number) {
     f.el.focus({ preventScroll: true });
@@ -444,6 +508,22 @@ export class AlgorithmCard {
         at(back ? el.selectionStart : el.selectionEnd),
       );
     if (!selection.eq(state.selection)) this.block.view.dispatch(state.tr.setSelection(selection));
+    this.told = this.selected(f);
+  }
+
+  /** Where the text from `from` to `to` is on the screen: in its field, or the lines that it goes over. */
+  boxes(from: number, to: number): DOMRect[] {
+    const [a, b] = [from, to].map((n) => fieldAt(this.rows, n));
+    if (!a || !b) return [];
+    const { step, f } = this.at(a);
+    if (a.row === b.row && a.field === b.field) {
+      if (f && f.row === a.row && f.el.offsetWidth) return [f.box(a.caret, b.caret)];
+      const { right, top, height } = (step?.name ?? this.dom).getBoundingClientRect(); // an `else` has no field
+      return [new DOMRect(right, top, 0, height)];
+    }
+    return Array.from({ length: b.row - a.row + 1 }, (_, i) => this.at({ row: a.row + i, field: 0, caret: 0 })).flatMap(
+      (at) => (at.step?.line ?? at.f?.el)?.getBoundingClientRect() ?? [],
+    );
   }
 
   // ---- changes of the note ----
@@ -474,7 +554,16 @@ export class AlgorithmCard {
     const f = this.focused;
     // typing goes on where it is: the browser has the caret there already
     if (f && f.row === to.row && f.i === to.field && f.text === f.was && !own) return this.mirror();
+    f?.set(); // the word that ends it (`<-`) is not one of its own
     this.go(to);
+  }
+
+  /** Takes letters out that nobody meant to stand there: no undo brings them back. */
+  private clear({ from, to }: Change) {
+    const start = this.block.start(),
+      { view } = this.block;
+    if (start === undefined || this.closed) return;
+    view.dispatch(view.state.tr.delete(start + from, start + to).setMeta("addToHistory", false));
   }
 
   /** What is in the field when it is left, written as it stands. */
@@ -483,6 +572,15 @@ export class AlgorithmCard {
     const row = this.rows[f.row];
     if (row) this.change(setField(row, f.i, f.text), null);
     else if (f.part && f.text) this.change(addHead(this.text, f.part, f.text).changes, null);
+  }
+
+  private composes(e: Event, on: boolean) {
+    const f = this.fieldOf(e.target);
+    if (!f) return;
+    f.composing = on;
+    if (on) return;
+    f.take();
+    this.input(e);
   }
 
   /** Typed in a field. */
@@ -514,7 +612,7 @@ export class AlgorithmCard {
     const f = this.focused,
       { view } = this.block;
     if (f && f.text !== f.was)
-      f.el.value = f.was; // what was on the way is not in the note yet
+      f.set(); // what was on the way is not in the note yet
     else if (!this.closed) command(view.state, view.dispatch);
     if (this.dom.isConnected) this.focusHere();
   }

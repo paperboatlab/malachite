@@ -31,6 +31,17 @@ export type AlgorithmLinks = {
  *  what stands above it; `seen` the redraw's count. */
 type Drawn = { editing: boolean; card: boolean; number: number; level: number; seen: number };
 
+/** The view a block is drawn by. */
+const views = new WeakMap<globalThis.Node, AlgorithmView>();
+/** Where a stretch of the note is on the screen, in an algorithm that is drawn as on paper or as its card; undefined: it
+ *  is text there. */
+export function algorithmBoxes(view: EditorView, from: number, to: number): DOMRect[] | undefined {
+  const $from = view.state.doc.resolve(from),
+    dom = isAlgorithmBlock($from.parent) && view.nodeDOM($from.before()),
+    start = $from.start();
+  return dom ? views.get(dom)?.boxes(from - start, Math.min(to, $from.end()) - start) : undefined;
+}
+
 export class AlgorithmView extends SnippetView {
   paper: HTMLElement;
   card: AlgorithmCard | null = null;
@@ -48,6 +59,7 @@ export class AlgorithmView extends SnippetView {
   ) {
     super(node, view, getPos, cells, decorations);
     this.links = links;
+    views.set(this.dom, this);
     this.dom.classList.add("pm-algo");
     this.paper = document.createElement("div");
     this.paper.className = "pm-algo-paper";
@@ -107,6 +119,28 @@ export class AlgorithmView extends SnippetView {
     const line = target.closest<HTMLElement>("[data-line]")?.dataset.line,
       lines = this.node.textContent.split("\n");
     this.open(line === undefined ? 0 : lines.slice(0, Number(line) + 1).join("\n").length);
+  }
+
+  boxes(from: number, to: number): DOMRect[] | undefined {
+    if (this.card) return this.card.boxes(from, to);
+    if (!this.paper.offsetHeight) return;
+    const text = this.node.textContent,
+      line = (at: number) => text.slice(0, at).split("\n").length - 1,
+      [first, last] = [line(from), line(to)],
+      range = document.createRange(),
+      boxes = Array.from({ length: last - first + 1 }, (_, i) => {
+        const drawn = this.paper.querySelector(`[data-line="${first + i}"]`);
+        if (!drawn) return [];
+        range.selectNodeContents(drawn.querySelector(".algo-text") ?? drawn);
+        const all = [...range.getClientRects()].filter((r) => r.width),
+          within = (r: DOMRect, o: DOMRect) =>
+            r.left >= o.left - 1 && r.right <= o.right + 1 && r.top < o.bottom && o.top < r.bottom;
+        return all.filter((r, i) => !all.slice(0, i).some((o) => within(r, o))); // a formula's words are in its box
+      }).flat();
+    if (from !== to) return boxes;
+    // a formula is not drawn letter by letter: a caret in a line stands at the line's end
+    const end = boxes.at(-1);
+    return end && [new DOMRect(end.right, end.top, 0, end.height)];
   }
 
   /** The card, the caret in the field at this place of the text. */

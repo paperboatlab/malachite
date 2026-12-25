@@ -475,6 +475,24 @@ export function removeStep(src: string, k: number): Edit {
   return { changes, row, field, caret: unwritten(last) ? 0 : last.length };
 }
 
+/** What was being typed at an end of row `k` as somebody else took the step away, or the one it is in: those letters were
+ *  not part of what went, and stand on the line beside it (`now`), where they say nothing. The change that takes them
+ *  out too, or null for any other change from `was`. */
+export function strayed(was: string, k: number, now: string): Change | null {
+  const rows = read(was),
+    line = rows[k] && isStep(rows[k].line) ? said(rows[k]).text : "";
+  for (let i = line ? k : -1; i >= 0; i = rows[i].parent) {
+    const [{ from, to }] = removeStep(was, i).changes,
+      after = was.slice(to),
+      end = now.length - after.length;
+    if (end <= from || !now.endsWith(after) || !now.startsWith(was.slice(0, from))) continue;
+    const letters = now.slice(from, end);
+    if (letters !== line && !/[\r\n]/.test(letters) && line.includes(letters.trim()))
+      return { from, to: end, insert: "" };
+  }
+  return null;
+}
+
 /** A step made of another kind. What is written in it stays, in as many fields as the kind has (for an `else`, which has
  *  none, as its remark), and nobody's typing in them is touched. Steps inside one that holds none come out after it. */
 export function turnStep(src: string, k: number, kind: Kind): Edit {
@@ -565,6 +583,29 @@ export function addHead(src: string, part: HeadPart, value: string): Edit {
     text = `${NAMES[part]}: ${value}`,
     insert = at && !/[\r\n]/.test(src[at - 1]) ? `\n${text}` : src ? `${text}\n${under}` : text;
   return { changes: [{ from: at, to: at, insert }], row, field: 0, caret: value.length };
+}
+
+/** A field that holds `mine`, typed on what the text said (`was`), when somebody else makes that `now`: what it holds then,
+ *  with what both did, and where the places `at` of `mine` are in it. */
+export function joined(was: string, mine: string, now: string, at: readonly number[]): { text: string; at: number[] } {
+  const [ours = { from: was.length, to: was.length, insert: "" }] = smallest(was, mine, 0),
+    [theirs] = smallest(was, now, 0),
+    longer = ours.insert.length - (ours.to - ours.from),
+    changes: Change[] = [];
+  if (theirs) {
+    const { from, to, insert } = theirs;
+    if (to <= ours.from) changes.push(theirs);
+    else if (from >= ours.to) changes.push({ from: from + longer, to: to + longer, insert });
+    else {
+      // the same words changed: theirs, then what was typed here
+      const end = ours.from + ours.insert.length;
+      changes.push({ from: end, to: Math.max(end, to + longer), insert: "" });
+      changes.push({ from: Math.min(from, ours.from), to: ours.from, insert });
+    }
+  }
+  const after = (n: number, c: Change) =>
+    n >= c.to ? n + c.insert.length - (c.to - c.from) : n <= c.from ? n : c.from + c.insert.length;
+  return { text: applied(mine, changes), at: at.map((n) => changes.reduce(after, n)) };
 }
 
 /** The field that a place in the text is in, or the one after it in its line, or the last before it. */

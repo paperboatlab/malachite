@@ -12,6 +12,7 @@ import {
   entered,
   fieldAt,
   type HeadPart,
+  joined,
   type Kind,
   parse,
   placeFor,
@@ -19,6 +20,7 @@ import {
   rowsOf,
   setField,
   spansOf,
+  strayed,
   turnStep,
   typed,
   UNWRITTEN,
@@ -381,4 +383,48 @@ test("a place in the text is in a field, or by the one next to it", () => {
   assert.deepEqual(at("x <- …|"), [0, 1, 0]);
   assert.deepEqual(at("el|se"), [0, 0, 0]);
   assert.equal(at("|"), null);
+});
+
+test("a field that two people type in holds what both typed, and the caret stays by its words", () => {
+  /** `mine` with `|` where the caret is, typed on `was`, when the note says `now`. */
+  const both = (was: string, mine: string, now: string) => {
+    const { text, at } = joined(was, mine.replace("|", ""), now, [mine.indexOf("|")]);
+    return `${text.slice(0, at[0])}|${text.slice(at[0])}`;
+  };
+  // nothing on the way here: what the note says, the caret after the same words
+  assert.equal(both("a + b", "a +| b", "2 * a + b"), "2 * a +| b");
+  assert.equal(both("a + b", "a +| b", "a + b + c"), "a +| b + c");
+  assert.equal(both("a + b", "a + b|", "a"), "a|");
+  assert.equal(both("a + b", "a |+ b", ""), "|");
+  // a space or a word on its way to the note stays, wherever the other typed
+  assert.equal(both("edge", "edge in|", "an edge"), "an edge in|");
+  assert.equal(both("edge", "edge in|", "edge e"), "edge e in|");
+  assert.equal(both("a b", "a か| b", "a b c"), "a か| b c");
+  assert.equal(both("a b", "| a b", "a b c"), "| a b c");
+  // the same words changed: the other's, then one's own
+  assert.equal(both("one two three", "one 2| three", "one four three"), "one four2| three");
+  assert.equal(both("one two three", "one 2| three", "zero"), "zero2|");
+  assert.equal(both("x", "y|", "z"), "zy|");
+  assert.equal(both("x", "x |", ""), " |");
+});
+
+test("letters typed in a step as somebody else takes it away are told from any other change", () => {
+  const src = "x <- 1\nif x > 2\n  y <- 3\nreturn y",
+    left = (was: string, words: string, now: string) => {
+      const change = strayed(was, row(was, words), now);
+      return change && applied(now, [change]);
+    };
+  // the last step: its line went with the line end before it, and what was typed at its end stays on that line
+  assert.equal(left(`${src}12`, "return", "x <- 1\nif x > 2\n  y <- 312"), "x <- 1\nif x > 2\n  y <- 3");
+  // a step that begins at the line's start: what was typed there stands before the next step
+  assert.equal(left(src, "x", "xif x > 2\n  y <- 3\nreturn y"), "if x > 2\n  y <- 3\nreturn y");
+  // the choice that the step is in
+  const last = "x <- 1\nif x > 2\n  y <- 34";
+  assert.equal(left(last, "y", "x <- 14"), "x <- 1");
+  // the only step
+  assert.equal(left("x <- 12", "x", "2"), "");
+  // the step went with all that was typed; its line was joined to the one before; it is there, and another one changed
+  for (const now of ["x <- 1\nif x > 2\n  y <- 3", "x <- 1\nif x > 2\n  y <- 3return y", src.replace("1", "12"), src])
+    assert.equal(left(src, "return", now), null);
+  assert.equal(left(src, "return", `${src} + 1`), null);
 });
