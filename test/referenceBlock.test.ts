@@ -73,7 +73,10 @@ test("Julix's messages: a section each, its help id in help.json and help/<id>.h
   assert.deepEqual(r.problems, []);
   for (const id of KIT) assert.ok(fs.existsSync(path.join(out, "help", `${id}.html`)), `${id}: a help page`);
   const help = JSON.parse(fs.readFileSync(path.join(out, "reader/help.json"), "utf8")).help;
-  assert.deepEqual(help, Object.fromEntries(OWN.map((id) => [id, `messages#${id}`])));
+  assert.deepEqual(
+    help,
+    Object.fromEntries([...OWN.map((id) => [id, `messages#${id}`]), ...KIT.map((id) => [id, `help/${id}`])]),
+  );
   const page = fs.readFileSync(path.join(out, "messages.html"), "utf8");
   for (const id of OWN) {
     assert.ok(page.includes(`<h2 id="${id}">`), `${id}: its section`);

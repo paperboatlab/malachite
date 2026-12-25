@@ -145,6 +145,8 @@ test("a kit message's help page goes to the platform guide's address for this bu
     await refresh("next", { guides: { unreleased: true } }),
     `https://paperboatlab.org/docs/paperboat/next/help/${kit}.html`,
   );
+  // a page that only goes on to the web isn't in help.json: the docs window reads with no connection
+  assert.equal(JSON.parse(fs.readFileSync(path.join(tmp, "next", "reader/help.json"), "utf8")).help[kit], undefined);
   assert.equal(
     await refresh("given", { guides: { urls: { paperboat: "https://example.org/pb/0.4" } } }),
     `https://example.org/pb/0.4/help/${kit}.html`,
@@ -175,7 +177,13 @@ test("a kit message the app lists in its messages file is a page of the export i
     assert.ok(!/https?:\/\//.test(html), `${e.id}: nothing from the network`);
     assert.ok(html.includes(`<h2 id="${e.id}">${esc(title(e.id))}</h2>`), `${e.id}: its title`);
     assert.match(html, /<strong>What to do:<\/strong>/);
+    assert.match(html, /<meta name="malachite-reader" content="\.\.\/">/, `${e.id}: the reader draws it`);
   }
+  // help.json lists each: an app's docs window looks nowhere else
+  const help = JSON.parse(fs.readFileSync(path.join(out, "reader/help.json"), "utf8")).help;
+  for (const e of kit) assert.equal(help[e.id], `help/${e.id}`);
+  // the kit message a note documents stays at the note's section
+  assert.match(help[firstKit], /^guides\/message#/);
   // with the platform guide's address, a link to its page for the message too
   await siteOf(root, path.join(tmp, "given"), "/no-dist", {
     guides: { urls: { paperboat: "https://example.org/pb/0.4" } },
