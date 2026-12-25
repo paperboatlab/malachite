@@ -31,7 +31,7 @@ Take the tick off a package you don't want. **Install 1 and open** installs the 
 
 ```text
 $ paperboat hub untrust "Furuta Lab"
-Furuta Lab (/home/mei/Documents/paperboat/Furuta Lab) isn't trusted now: its own packages ask before they install, and its web pages can't read the hub's files
+Furuta Lab (~/Documents/paperboat/Furuta Lab) isn't trusted now: its own packages ask before they install, and its web pages can't read the hub's files
 ```
 
 Trust is kept on your computer for this one folder. The hub can't give it to itself, and a copy in another folder asks again.
