@@ -1,6 +1,6 @@
 # Messages
 
-Every message that Malachite shows, what it means, and what to do. The fastest way here is from the message itself: press **Learn more** on it, and its entry opens [[reference/interface#help|over your work]]. The Paperboat guide explains the messages that all apps share, such as the one after you rename a file; for those, **Learn more** opens the first page of this guide.
+Every message that Malachite shows, what it means, and what to do. The fastest way here is from the message itself: press **Learn more** on it, and its entry opens [[reference/interface#help|over your work]]. The messages that all apps share, such as the one after you rename a file, are in the Paperboat guide. **Learn more** opens their entries in the same window.
 
 Most messages are notifications at the lower right of the window. A notification leaves after five seconds, or after ten when something failed or when it has a button. It stays as long as the pointer is on it, and **Notifications** in the bar keeps them all, with their buttons. The commands in a terminal print the same messages.
 

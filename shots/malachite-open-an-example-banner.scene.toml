@@ -1,7 +1,7 @@
 version = 1
 app = "malachite"
 name = "malachite-open-an-example-banner"
-size = [1440, 520]
+size = [1440, 500]
 
 [shots]
 date = "2026-11-24T10:00:00"
