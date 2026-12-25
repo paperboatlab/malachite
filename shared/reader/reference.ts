@@ -117,6 +117,8 @@ export function referenceHtml(
     help?: (id: string) => void;
     /** The platform guide's own block: the kit's messages are its own, each a section. */
     kit?: boolean;
+    /** The level of the heading whose section the block sits in: a message's section is one under it. */
+    under?: number;
   } = {},
 ): string {
   const { kind, entries } = d;
@@ -137,24 +139,26 @@ export function referenceHtml(
         esc(WHERE[str(e.where)] ?? e.where),
       ]),
     );
-  } else if (kind === "commands" && own.length)
+  } else if (kind === "commands" && own.length) {
+    // no column of empty cells: an app's commands may say nothing of when they run
+    const when = own.some((e) => str(e.when));
     out += table(
       kind,
-      ["Command", "Keys", "Runs when"],
+      ["Command", "Keys", ...(when ? ["Runs when"] : [])],
       own.map((e) => [
-        menuPath(e.menu, e.label),
+        menuPath(e.menu, e.label) + (str(e.description) ? `<br>${esc(e.description)}` : ""),
         (Array.isArray(e.keys) ? e.keys : []).map(kbd).join("<br>"),
-        esc(e.when),
+        ...(when ? [esc(e.when)] : []),
       ]),
     );
-  else if (kind === "settings") {
+  } else if (kind === "settings") {
     const takes = (e: Entry) => {
       if (Array.isArray(e.values) && e.values.length) {
         const labels = Array.isArray(e.labels) ? e.labels : [];
         return e.values.map((v, i) => (i < labels.length ? `${esc(labels[i])} (${value(v)})` : value(v))).join(", ");
       }
       if (Array.isArray(e.range)) return `${value(e.range[0])} to ${value(e.range[1])}`;
-      return `any ${esc(e.type ?? "value")}`;
+      return e.type === "boolean" ? "On or off" : `any ${esc(e.type ?? "value")}`;
     };
     out += own.length
       ? table(
@@ -163,17 +167,19 @@ export function referenceHtml(
           own.map((e) => [
             `<strong>${esc(e.label || e.key)}</strong><br><code>${cellCode(str(e.key))}</code>${e.hint ? `<br>${esc(e.hint)}` : ""}`,
             esc([e.page, e.section].filter((x) => x).join(" › ")),
-            value(e.default),
+            // a switch, in the words Settings shows
+            e.type === "boolean" && typeof e.default === "boolean" ? (e.default ? "On" : "Off") : value(e.default),
             takes(e),
             esc(e.applies),
           ]),
         )
       : `<p>${esc(appName(d.app))} has no settings of its own.</p>\n`;
-  } else if (kind === "messages")
+  } else if (kind === "messages") {
+    const level = Math.min(6, (o.under ?? 1) + 1);
     for (const e of own) {
       const id = str(e.id);
       if (id) o.help?.(id);
-      const level = esc(LEVEL[str(e.level)] ?? e.level) + (e.detail ? ` · <em>${esc(e.detail)}</em>` : "");
+      const said = esc(LEVEL[str(e.level)] ?? e.level) + (e.detail ? ` · <em>${esc(e.detail)}</em>` : "");
       const params =
         e.params && typeof e.params === "object"
           ? Object.entries(e.params)
@@ -182,11 +188,12 @@ export function referenceHtml(
           : "";
       out +=
         // a title on two lines in the app is one heading
-        `<h2${id ? ` id="${esc(id)}"` : ""}>${esc(str(e.title).split(/\s+/).join(" "))}</h2>\n` +
-        `<p class="pb-msg-line">${level}</p>\n` +
+        `<h${level}${id ? ` id="${esc(id)}"` : ""}>${esc(str(e.title).split(/\s+/).join(" "))}</h${level}>\n` +
+        `<p class="pb-msg-line">${said}</p>\n` +
         (params ? `<dl class="pb-msg-params">${params}</dl>\n` : "") +
         `<p>${esc(e.meaning)}</p>\n<p><strong>What to do:</strong> ${esc(e.fix)}</p>\n`;
     }
+  }
   if (common.length) {
     const [sentence, page, at] = SHARED[kind];
     const sample = common
