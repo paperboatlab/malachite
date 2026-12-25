@@ -396,6 +396,36 @@ table.t tbody tr:hover { background: var(--row-hover); }
   :root[data-theme="dark"] .cm-editor .cm-content { color: var(--text); }
   :root[data-theme="dark"] :is(.pm-code code, .cm-editor .cm-content) * { color: inherit; }
 }
+/* and it is the note alone, over as many sheets as it takes (malachite#736): the boxes that hold it (.edit in the app,
+   .reader-doc in the reader) give up their height, their scrolling and their frame, and all that stands beside them goes.
+   A page with no note open prints as it is, and <malachite-reader> as tall as its page makes it (no html in there) */
+@media print {
+  html:has(:is(.note .edit, .pb-reader .reader-doc)), html :has(:is(.note .edit, .pb-reader .reader-doc)), html .note .edit:is(.edit) {
+    display: block; position: static; height: auto; min-height: 0; max-width: none; margin: 0; padding: 0; overflow: visible;
+    border: 0; box-shadow: none; background: none; contain: none; container-type: normal;
+  }
+  html:has(:is(.note .edit, .pb-reader .reader-doc)) body :not(:has(:is(.note .edit, .pb-reader .reader-doc)), .note .edit, .note .edit *, .reader-doc, .reader-doc *) { display: none; }
+  .note .edit .livecol, .pb-reader .doc.reader-doc { padding: 0; }
+  .note .edit.blocks .livecol, .note .edit.blocks .livecol > .pm-editor { display: block; }
+  .note .edit .pm-editor > .pm-doc.doc { padding: 0; min-height: 0; }
+  .pm-doc.pm-long > * { content-visibility: visible; }
+}
+@media screen { .on-paper { display: none; } }
+/* on paper nothing scrolls and no key can be pressed: what scrolls inside a note is shown whole (a line of code goes on
+   in the next one; for a table wider than the sheet the browser prints smaller, as far as it does), a note's keys, fields to add to and marks of the
+   cursor go, and a heading stays with the text under it */
+@media print {
+  .doc :is(pre, code) { white-space: pre-wrap !important; overflow-wrap: anywhere !important; }
+  .doc :is(pre, table, .math-block, .pm-math-block, .pm-code, .code, .notebody, .csvrows) { overflow: visible !important; }
+  .note .edit:has(> .on-paper) > :not(.on-paper) { display: none; }   /* the Markdown source (usePrinting.ts) */
+  .note .edit > .on-paper { margin: 0; font: var(--size-xs)/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .doc .notebody { max-height: none; }
+  .note .edit :is(.key, .prm, .padd, .remove, .tg.add, .st.pick .pb-icon, .tbar, .pm-convert, .pm-find, .pm-handle, .pm-dropline, .peer-layer, .ProseMirror-gapcursor, .pm-gap-hover),
+  .note .edit .props:not(:has(dt)) { display: none; }
+  .doc .ProseMirror-selectednode, .doc .pm-match-on { outline: 0; }
+  .doc :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
+  .doc :is(tr, figure, .callout-title, .katex-display) { break-inside: avoid; }
+}
 
 /* media (Media.tsx): a picture with its keys on hover, a video or a sound in the kit's player */
 .media { display: block; margin: 12px 0; }
