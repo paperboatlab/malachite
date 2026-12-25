@@ -252,9 +252,7 @@ export function CsvPlot({ text }: { text: string }) {
   if (!plot) return null;
   return (
     <div className="fplot">
-      {/* made anew when the file's text changes: the kit's Plot2D doesn't draw new numbers under the same names */}
       <Plot2D
-        key={text}
         series={plot.series}
         // a column name is plain text: sleep_h is not a subscript (malachite#111)
         axes={{ interpreter: "none", xlabel: { text: plot.xlabel }, legend: { show: plot.series.length > 1 } }}

@@ -4,12 +4,13 @@
 // the server imports: it keeps no runtime dependency, the kit, marked and KaTeX are in the bundle; and a note's
 // styles with their fonts inside, dist/note.css, for Export note as HTML; and the kit's icons, dist/icons.json, for the
 // server (server/icons.ts); and what draws a 3D file (mesh.js, its reader mesh-worker.js; both again in dist/site/, and
-// note-mesh.js for Export note as HTML). `--watch` rebuilds on change.
+// note-mesh.js for Export note as HTML); last, the docs F1 opens (dist/docs/: docs/ exported by this build). `--watch`
+// rebuilds on change, without the docs.
 import * as esbuild from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { docsVersion } from "@paperboatlab/ui/export/files";
 import { guidePages } from "@paperboatlab/ui/guide-pages";
 import { meshWorker } from "@paperboatlab/ui/stage/build";
@@ -76,7 +77,8 @@ try {
 } catch {
   /* not a checkout */
 }
-// the docs F1 and Learn more open (client/help.ts): this release's, when the commit is its tag, else next (the kit's docsVersion)
+// the version of the docs built here (dist/docs) and named in a message's link (client/help.ts): this release's, when the
+// commit is its tag, else next (the kit's docsVersion)
 const docs = docsVersion(root, version);
 // Paper is light (malachite#734): the kit's rules for the dark theme hold on a screen only, so a page printed from it has
 // the light theme's colours. A browser prints the system's dark as light by itself, but not a theme the page sets.
@@ -183,4 +185,13 @@ if (process.argv.includes("--watch")) {
   await esbuild.build(note);
   await esbuild.build(site);
   await esbuild.build(mesh);
+  // the docs F1 opens with no connection: docs/ as a site, by the build just made. Its check stops the build and names
+  // what is wrong; its warnings (a pb: link into a guide this export has no address for) are said only then
+  const hubSite = ["hub", "site", path.join(root, "docs"), path.join(dist, "docs"), "--check", "--version", docs];
+  const made = spawnSync(process.execPath, [path.join(root, "server/cli.ts"), ...hubSite], { encoding: "utf8" });
+  if (made.status !== 0) {
+    process.stderr.write(made.stderr);
+    process.stdout.write(made.stdout);
+    process.exit(1);
+  }
 }

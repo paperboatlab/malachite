@@ -59,11 +59,9 @@ jobs:
       - run: TEST_FILES="$(scripts/test-files.sh browser)" npm test
         env: { PAPERBOAT_EXAMPLES_DIR: "${{ github.workspace }}/.examples", TEST_SHARD: "${{ matrix.shard }}/2" }
 
-  # Malachite's own docs hub (docs/), exported as the site at this pull request's own build (a release from before the
-  # hub's settings moved to .paperboat/ would not read the hub's reader.toml: its title and icon would go and the check
-  # would still pass; the apps' docs jobs pin a release again once one reads .paperboat/): --check is the docs'
-  # warnings-as-errors (a link to nothing, a help id of docs/export/ no page documents), and the export must read
-  # offline, as F1 opens it (scripts/docs-offline.ts)
+  # Malachite's own docs hub (docs/): the build exports it into dist/docs, which the release ships and F1 opens, failing
+  # on what --check finds (a link to nothing, a help id of docs/export/ no page documents); then that export must read
+  # with no connection (scripts/docs-offline.ts)
   docs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -72,13 +70,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run build
-      - id: hub
-        uses: ./.github/actions/hub-site
-        with:
-          malachite: .
-          hub: docs
-          artifact: docs
-      - run: node scripts/docs-offline.ts "${{ steps.hub.outputs.folder }}"
+      - run: node scripts/docs-offline.ts dist/docs
+      - uses: actions/upload-artifact@v4
+        with: { name: docs, path: dist/docs, if-no-files-found: error, include-hidden-files: true }
 
   # the release tarball, packed as a tag packs it and started from it alone (no checkout or node_modules above it): a
   # server import the tarball doesn't ship fails a pull request, not a tag (v0.2.0 didn't start: malachite#257)

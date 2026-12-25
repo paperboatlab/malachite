@@ -23,7 +23,7 @@ import {
   writeStored,
 } from "@paperboatlab/ui";
 import { DocStates, editorOf, editorPatch, type EditorSettings, orderTabs } from "@paperboatlab/ui/editor";
-import { normalizeReaderMargin, READER_MARGINS } from "@paperboatlab/ui/reader";
+import { DocsWindow, normalizeReaderMargin, READER_MARGINS } from "@paperboatlab/ui/reader";
 import type { FileEntry, FileTreeHandle } from "@paperboatlab/ui/files";
 import {
   baseName,
@@ -67,7 +67,7 @@ import { hasTocBlock, useHubContents } from "./tocLook.ts";
 import { tocFixes } from "./tocFixes.ts";
 import { type FilesOrder, hasToctree, NO_GHOSTS, ordered } from "./treeOrder.ts";
 import { hubLinks } from "./Graph.tsx";
-import { docsAt, HELP, news, toast } from "./help.ts";
+import { docsAt, docsWindow, HELP, news, toast } from "./help.ts";
 import type { MessageId } from "../shared/messages.ts";
 import { Disconnected } from "./Disconnected.tsx";
 import type { AskedVersion } from "./Side.tsx";
@@ -160,7 +160,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     [editor, noteSize.size],
   );
   // the window's dialogs (client/state/dialogs.ts)
-  const { setAbout, setAsk, setNotHub, unsaved, setUnsaved } = useDialogs();
+  const { setAbout, setAsk, setNotHub, setSettings, unsaved, setUnsaved } = useDialogs();
   const [ws, setWs] = useState<Workspace | null | undefined>(undefined); // undefined: not asked yet; null: the Start page
   const [home, setHome] = useState<string>();
   const [recent, setRecent] = useState<RecentEntry[]>([]); // $PAPERBOAT_HOME/recent.json, every app's
@@ -1345,6 +1345,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         />
         <AboutDialog />
         {shot.element}
+        <DocsWindow docs={docsWindow} shortcuts={() => setSettings("shortcuts")} />
         <Toasts toasts={toasts} onDismiss={dismiss} />
         <Disconnected
           live={!!session}

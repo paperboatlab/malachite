@@ -226,7 +226,13 @@ test("without a session: the sign-in page or a refusal, and nothing of the hub, 
     }
     // the page's own files, the event stream and every route, open or not: refused alike
     const gets = [...Object.keys(OPEN), ...Object.keys(CELLS), ...CLOSED].filter((r) => r.startsWith("GET /"));
-    for (const url of ["/main.js", "/main.css", "/api/raw?path=a.md", ...gets.map((r) => r.slice(4))])
+    for (const url of [
+      "/main.js",
+      "/main.css",
+      "/docs/reader/help.json",
+      "/api/raw?path=a.md",
+      ...gets.map((r) => r.slice(4)),
+    ])
       assert.deepEqual(id(await t.ask(url)), [401, "malachite.msg.share-sign-in"], url);
     for (const r of [...Object.keys(OPEN), ...CLOSED].filter((x) => !x.startsWith("GET"))) {
       const [method, url] = r.split(" ");
@@ -309,6 +315,10 @@ test("signing in: the code and a name; the cookie; never the code in an answer",
     const page = await t.ask("/", { headers: { ...BROWSER, cookie } });
     assert.equal(page.status, 200);
     assert.match(page.text, /<html data-guest="no-cells"/);
+    // the docs this computer's build made, which a guest's F1 opens
+    const docs = await t.ask("/docs/reader/help.json", { headers: { cookie } });
+    assert.equal(docs.status, 200);
+    assert.ok(JSON.parse(docs.text).help["malachite.page.notes"]);
     // the name: one line, short, without marks that turn text around or that Git takes out
     const s = await t.stream(cookie);
     const [person] = t.share.people.connected();

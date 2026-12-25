@@ -161,7 +161,7 @@ in Node and in the page (`test/reader.test.ts`).
 | `focusBack.ts` | The focus back in the note once the dialogs that came by themselves are gone |
 | `sharedStates.ts` | On a shared hub, a file changed while another one showed comes back with that change left out of its undo |
 | `commands.ts` | The command registry (`malachiteCommands`): menu bar, Ctrl K and keyboard shortcuts all read it; the rail's `Page` and the note's `Mode` |
-| `help.ts` | Help ids for every panel and dialog (`INTERFACE`), F1, and toasts from the message catalogue |
+| `help.ts` | Help ids for every panel and dialog (`INTERFACE`), F1 and the docs window, and toasts from the message catalogue |
 | `Note.tsx` | The properties table, a cell (`CellView`, and `NoteCell` for one in the note), a run card |
 | `FileView.tsx` | A file that isn't a note, in its tab: another app's file (open it there or copy it out), media, a CSV's plot, a 3D model, its text in the kit's editor |
 | `Side.tsx` | The Links card and the runtimes key |
@@ -280,8 +280,9 @@ Build, run and test commands are in the [README](README.md). A few more things t
   the network), and its `close()` waits for the CLI calls still running (`cliIdle` in `paperboatCli.ts`) before it
   deletes the folder.
 - CI (`.github/workflows/ci.yml`) runs the typecheck, `npm run docs:export -- --check`, the build, the tests, and
-  packs and starts the release tarball; its `docs` job exports `docs/` with the pinned Malachite release, as every
-  app's does, `--check` on, and checks the export reads offline (`scripts/docs-offline.ts`); its `hub-site` job runs
+  packs and starts the release tarball. The build itself exports `docs/` into `dist/docs` (`--check` on, so a page
+  that can't be exported stops it): the release ships that, the server serves it at `/docs/`, and F1 opens it in the
+  kit's docs window; the `docs` job reads it with no connection (`scripts/docs-offline.ts`). The `hub-site` job runs
   the docs action the apps use (`.github/actions/hub-site`, `docs/technical/docs-and-ci.md`) at the pull request's build on the fixture hubs `test/hubs/docs`
   (clean, its `pb:` link checked against `test/hubs/paperboat`'s export) and `test/hubs/docs-broken` (must fail). A change to commands, messages or help ids fails CI until
   `npm run docs:export` is run and its output committed.

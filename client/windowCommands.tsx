@@ -361,9 +361,9 @@ export function useWindowCommands(o: WindowCommandsOf) {
   });
   const commands = guestCommands([...all, ...captureCommands(shot.commands)]); // from another computer: what it may do
   useShortcuts(commands);
-  // F1: the docs' page of the panel, page or dialog with the focus (its help id); elsewhere, Malachite's docs
+  // F1: the docs window at the page of the panel, page or dialog with the focus (its help id); elsewhere, shown or hidden
   useEffect(() => {
-    const on = f1Key(openDocs);
+    const on = f1Key();
     addEventListener("keydown", on);
     return () => removeEventListener("keydown", on);
   }, []);
