@@ -63,7 +63,7 @@ import {
   textSlice,
 } from "../../shared/noteDocument.ts";
 import { plugins } from "./rules.ts";
-import { GapCursor, gapKeys, gapPlugins } from "./gap.ts";
+import { GapCursor, gapKeys, gapPlugins, PLACE } from "./gap.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 import { GridView, gridKeys, gridPaste, gridPlugins, setGridSay } from "./tableBlock.tsx";
 import type { TableOptions } from "../SourceTableBar.tsx";
@@ -1287,7 +1287,8 @@ export function BlockEditor({
         if (live) live.apply(tr);
         else view.updateState(view.state.apply(tr));
         const next = view.state;
-        if (next.doc !== was && !tr.getMeta("reload")) change.current(serialize(next.doc)); // a plugin's appended change counts too; the disk's own text isn't typing
+        // a plugin's appended change counts too; the disk's own text isn't typing, nor is an empty line to type on
+        if (next.doc !== was && !tr.getMeta("reload") && !tr.getMeta(PLACE)) change.current(serialize(next.doc));
       },
     });
     session?.attach(view);

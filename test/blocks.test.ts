@@ -2296,6 +2296,8 @@ const GAP_NOTES: Record<string, string> = {
   "gap.md": "# T\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n$$\nx\n$$\n\n```toml\nx = 1\n```\n\nEnd.\n",
   "sealed.md": "---\nid: n_s\nsealed: 2026-11-29T10:00:00Z\n---\n# T\n\n| a | b |\n| - | - |\n| 1 | 2 |\n",
   "embeds.md": "# T\n\n![[Pump notes]]\n\n![The loop](diagrams/loop.diagram.svg)\n",
+  "title.md": "# T",
+  "heading.md": "# T\n\nWords.\n\n## Results\n",
 };
 async function gapHub(
   name: string,
@@ -2411,6 +2413,49 @@ test("Blocks: a click under a final table, equation, embed, diagram or snippet p
       await saved(f, `${GAP_NOTES[f]}\nAfter it\n`);
     }
   });
+});
+
+test("Blocks: a click or a tap under a title or a last heading puts the caret in a line below it; nothing is written until a key", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  await gapHub(
+    "headingend",
+    async ({ page, open, saved, dir, writes }) => {
+      const doc = page.locator(".pm-doc");
+      for (const [f, how] of [
+        ["title.md", "click"],
+        ["heading.md", "click"],
+        ["title.md", "tap"],
+      ] as const) {
+        const file = path.join(dir, f),
+          end = GAP_NOTES[f].endsWith("\n") ? "\n" : "", // a file with no last line end gets none
+          under = async (far: number) => {
+            const box = (await doc.locator(":scope > *").last().boundingBox())!;
+            if (how === "tap") await page.touchscreen.tap(box.x + 40, box.y + box.height + far);
+            else await page.mouse.click(box.x + 40, box.y + box.height + far);
+          };
+        fs.writeFileSync(file, GAP_NOTES[f]);
+        await open(f);
+        writes.length = 0;
+        await under(60);
+        await under(90); // again: still one line
+        assert.equal(await doc.locator(":scope > *").last().innerText(), "\n", `${f}, ${how}: an empty line below`);
+        await page.waitForTimeout(1000);
+        assert.equal(fs.readFileSync(file, "utf8"), GAP_NOTES[f], `${f}, ${how}: nothing typed: byte for byte`);
+        assert.deepEqual(writes, [], "and no save was sent");
+        await page.keyboard.type("After it");
+        await saved(f, `${GAP_NOTES[f].trimEnd()}\n\nAfter it${end}`);
+        // Ctrl Z takes back the words, and Backspace on the empty line goes back into the heading
+        await page.keyboard.press("ControlOrMeta+z");
+        await saved(f, GAP_NOTES[f]);
+        await page.keyboard.press("Backspace");
+        await page.keyboard.type("ank");
+        await saved(f, `${GAP_NOTES[f].trimEnd()}ank${end}`);
+      }
+    },
+    true,
+  );
 });
 
 test("Blocks: typing while an arrow has selected an embed keeps the embed: the text goes on a line after it (QA 0.4.0 N2)", {
