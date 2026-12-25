@@ -78,7 +78,7 @@ test("--version says it, and an option it hasn't is refused: neither makes a fol
   }
 });
 
-test("with no file watcher to be had (inotify instances used up), the server starts all the same", async () => {
+test("with no file watcher to be had (inotify instances used up), the server starts all the same, and says so once", async () => {
   const dir = tmp();
   await withHome(dir, async () => {
     fs.mkdirSync(path.join(dir, "hub"));
@@ -91,7 +91,13 @@ test("with no file watcher to be had (inotify instances used up), the server sta
       server = serve(path.join(dir, "hub"), 0, new Control(path.join(dir, "none.sock"), false)).server;
       await new Promise((r) => server!.once("listening", r));
       const port = (server.address() as { port: number }).port;
-      assert.equal((await fetch(`http://127.0.0.1:${port}/api/workspace`)).status, 200);
+      const asked = await fetch(`http://127.0.0.1:${port}/api/workspace`);
+      assert.equal(asked.status, 200);
+      const { notices } = (await asked.json()) as { notices: { id: string; title: string }[] };
+      assert.deepEqual(
+        notices.filter((n) => n.id === "malachite.msg.not-watched").map((n) => n.title),
+        process.platform === "linux" ? ["hub doesn't show what other programs change"] : [],
+      );
     } finally {
       watch.mock.restore();
       said.mock.restore();

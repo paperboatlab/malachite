@@ -77,6 +77,18 @@
       "fix": "Free some room on that disk, then open the hub again."
     },
     {
+      "id": "malachite.msg.not-watched",
+      "level": "warning",
+      "from": "server",
+      "title": "{hub} doesn't show what other programs change",
+      "detail": "this computer watches too many files already · close some programs, then open the hub again",
+      "params": {
+        "hub": "the hub"
+      },
+      "meaning": "The system lets a user watch only so many files at a time, and other programs use them all. What is changed here is saved and shown as always; what another program writes in the hub shows once the hub is opened again.",
+      "fix": "Close some of the programs that watch files (an editor, a sync client, another hub's window), then open the hub again. On Linux the limits are fs.inotify.max_user_instances and fs.inotify.max_user_watches."
+    },
+    {
       "id": "malachite.msg.hub-package-installed",
       "level": "done",
       "from": "page",
