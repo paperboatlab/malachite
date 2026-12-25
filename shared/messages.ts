@@ -46,7 +46,7 @@ export const MESSAGES = msg([
     level: "error",
     from: "server",
     title: "this hub has schema {schema}; this Malachite reads {reads}. Update Malachite.",
-    params: { schema: "the hub's format", reads: "the newest format this Malachite reads" },
+    params: { schema: "the hub's format", reads: "an older one" },
     meaning: "A newer Malachite wrote this hub's settings; this one would misread them, so it doesn't open the hub.",
     fix: "Update Malachite (Paperboat Launcher › Apps), then open the hub again.",
   },
@@ -1348,7 +1348,7 @@ export const MESSAGES = msg([
     level: "error",
     from: "server",
     title: "Trusting a hub needs Paperboat {needs} or newer",
-    params: { needs: "the first Paperboat that has the command" },
+    params: { needs: "0.17.0" },
     meaning:
       "Paperboat keeps the list of the hubs you trust, and yours has no command for it yet. Nothing was changed.",
     fix: "Update Paperboat, then try again.",
