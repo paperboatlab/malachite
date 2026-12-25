@@ -16,7 +16,7 @@ import { api, movedOn, NoAnswer, wentTo } from "./api.ts";
 import { sameNote } from "./editor/mergeDoc.ts";
 import { extOf } from "./files.tsx";
 import { toast } from "./help.ts";
-import { merge3 } from "./merge.ts";
+import { merge3 } from "@paperboatlab/collab/merge";
 
 export type Draft = { path: string; text: string };
 /** What the window picks for lines changed on both sides: its own, or the file's; changes elsewhere are both kept

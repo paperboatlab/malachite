@@ -81,7 +81,7 @@ import { LinksPanel } from "./LinksPanel.tsx";
 import type { CodeLook } from "./Note.tsx";
 import { NoteBay } from "./NoteBay.tsx";
 import { useNoteEditing } from "./noteEditing.tsx";
-import { mergeView } from "./mergeView.ts";
+import { mergeView } from "@paperboatlab/collab/merge/view";
 import { noteSizeKeys } from "./noteSize.ts";
 import { OpenDialogs } from "./OpenDialogs.tsx";
 import { OtherPages } from "./OtherPages.tsx";
