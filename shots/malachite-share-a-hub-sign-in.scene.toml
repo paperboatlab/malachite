@@ -1,0 +1,21 @@
+version = 1
+app = "malachite"
+name = "malachite-share-a-hub-sign-in"
+size = [900, 700]
+
+[shots.crop]
+on = { css = "main" }
+pad = 32
+
+[open]
+url = "http://127.0.0.2:32041/"
+wait = { css = "#name" }
+
+[[step]]
+click = { css = "#name" }
+
+[[step]]
+type = "Tomas"
+
+[[step]]
+eval = "document.activeElement.blur()"

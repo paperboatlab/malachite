@@ -1,0 +1,117 @@
+version = 1
+app = "malachite"
+name = "malachite-interface-bar"
+size = [1100, 600]
+
+[shots.crop]
+on = { css = "header.bar" }
+pad = 44
+
+[open]
+url = "http://127.0.0.2:32041/"
+wait = { css = "#name" }
+
+# SHARE-CODE: the code the terminal of the shared hub shows. Put it here to take the picture, never commit it.
+[[step]]
+click = { css = "#code" }
+
+[[step]]
+type = "SHARE-CODE"
+
+[[step]]
+click = { css = "#name" }
+
+[[step]]
+type = "Tomas"
+
+[[step]]
+click = { css = "button[type=submit]" }
+
+[[step]]
+wait = { text = "New note", nth = 1 }
+
+[[step]]
+press = "Control+k"
+
+[[step]]
+sleep = 1
+
+[[step]]
+type = "settling time"
+
+[[step]]
+sleep = 2
+
+[[step]]
+press = "Enter"
+
+[[step]]
+wait = { css = ".pm-code" }
+
+[[step]]
+eval = "document.querySelectorAll('.pm-code button').forEach(b => b.textContent.trim() === 'Run' && b.click())"
+
+[[step]]
+wait = { css = ".runtimes-key .badge" }
+
+[[step]]
+eval = "document.head.appendChild(Object.assign(document.createElement('style'), { textContent: 'header.bar{margin-bottom:40px} header.bar ~ *{visibility:hidden}' }))"
+
+[[step]]
+sleep = 6
+
+[[mark]]
+kind = "number"
+n = 1
+on = { label = "Menus" }
+place = "bottom"
+dy = 14
+
+[[mark]]
+kind = "number"
+n = 2
+on = { label = "Hub: tank-lab" }
+place = "bottom"
+dy = 14
+
+[[mark]]
+kind = "number"
+n = 3
+on = { css = ".ws-well" }
+place = "bottom"
+dy = 14
+
+[[mark]]
+kind = "number"
+n = 4
+on = { css = ".split-key" }
+place = "bottom"
+dy = 14
+
+[[mark]]
+kind = "number"
+n = 5
+on = { label = "People" }
+place = "bottom"
+dy = 14
+
+[[mark]]
+kind = "number"
+n = 6
+on = { css = ".runtimes-key" }
+place = "bottom"
+dy = 14
+
+[[mark]]
+kind = "number"
+n = 7
+on = { css = ".notes-anchor" }
+place = "bottom"
+dy = 14
+
+[[mark]]
+kind = "number"
+n = 8
+on = { css = ".panels-key" }
+place = "bottom"
+dy = 14
