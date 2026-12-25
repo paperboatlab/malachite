@@ -19,6 +19,7 @@ import type { Contents } from "../../shared/reader/contents.ts";
 import type { ReaderConf } from "../../shared/types.ts";
 import { docsWindow, f1Key, HELP } from "../help.ts";
 import { rawSrc } from "../../shared/reader/embeds.ts";
+import { atHeading } from "./atHeading.ts";
 import { linkTips } from "./linkTips.ts";
 import { useLocalTimes } from "./localTime.ts";
 import { useMeshes } from "./meshes.ts";
@@ -197,12 +198,14 @@ function ReaderPage({ first }: { first: Look }) {
   // the pages whose words hold what is typed, after the titles and headings that match it
   const inText = useCallback((q: string) => inTextItems(words, q, go), [words, go]);
 
-  // a page's #heading (a link to it, or the address) scrolled to once the page is drawn
+  // a page's #heading (a link to it, or the address) jumped to once the page is drawn, which takes the book too: they
+  // are read side by side, and either may come first. Not again when a change in the hub brings the same page anew:
+  // the reader may have gone on
+  const drawn = book && page?.id === shown ? shown : null;
   useEffect(() => {
-    if (!page || !location.hash) return;
-    const id = decodeURIComponent(location.hash.slice(1));
-    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
-  }, [page, jump]);
+    if (!drawn || !location.hash) return;
+    return atHeading(docBox, decodeURIComponent(location.hash.slice(1)));
+  }, [drawn, jump]);
 
   const gone = (
     <HelpScope id={HELP["server-gone"]}>

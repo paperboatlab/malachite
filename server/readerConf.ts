@@ -192,8 +192,19 @@ export function withReaderKey(text: string, key: ReaderKey, value: string): stri
   return lines.join("\n") + "\n";
 }
 
-/** A picture's size from its first bytes: PNG, JPEG, GIF, WebP, SVG (its width and height, else its viewBox). */
-export function pictureSize(b: Buffer): { width: number; height: number } | null {
+/** A JPEG's EXIF segment (after `Exif\0\0`) turns it a quarter (orientation 5 to 8): a browser shows it that way. */
+function turned(t: Buffer): boolean {
+  const le = t.toString("latin1", 0, 2) === "II",
+    u16 = (at: number) => (at + 2 > t.length ? 0 : le ? t.readUInt16LE(at) : t.readUInt16BE(at));
+  if (t.length < 8) return false;
+  const ifd = le ? t.readUInt32LE(4) : t.readUInt32BE(4);
+  for (let i = 0, n = u16(ifd); i < n; i++) if (u16(ifd + 2 + 12 * i) === 0x0112) return u16(ifd + 10 + 12 * i) >= 5;
+  return false;
+}
+
+/** A picture's size as it is shown, from its first bytes: PNG, JPEG, GIF, WebP, SVG (its width and height, else its
+ *  viewBox; with `own` only the first: a drawing that says no size takes the room it gets). */
+export function pictureSize(b: Buffer, own = false): { width: number; height: number } | null {
   if (b.length >= 24 && b.readUInt32BE(0) === 0x89504e47)
     return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
   if (b.length >= 10 && b.toString("latin1", 0, 3) === "GIF")
@@ -209,12 +220,18 @@ export function pictureSize(b: Buffer): { width: number; height: number } | null
     return null;
   }
   if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8) {
+    let side = false;
     for (let i = 2; i + 9 < b.length; ) {
       if (b[i] !== 0xff) return null;
-      const m = b[i + 1];
-      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc)
-        return { width: b.readUInt16BE(i + 7), height: b.readUInt16BE(i + 5) };
-      i += 2 + b.readUInt16BE(i + 2);
+      const m = b[i + 1],
+        next = i + 2 + b.readUInt16BE(i + 2);
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+        const w = b.readUInt16BE(i + 7),
+          h = b.readUInt16BE(i + 5);
+        return side ? { width: h, height: w } : { width: w, height: h };
+      }
+      if (m === 0xe1 && b.toString("latin1", i + 4, i + 10) === "Exif\0\0") side = turned(b.subarray(i + 10, next));
+      i = next;
     }
     return null;
   }
@@ -225,17 +242,17 @@ export function pictureSize(b: Buffer): { width: number; height: number } | null
     h = attr("height");
   if (w && h) return { width: Number(w), height: Number(h) };
   const box = /\sviewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*["']/i.exec(svg[0]);
-  return box ? { width: Number(box[1]), height: Number(box[2]) } : null;
+  return box && !own ? { width: Number(box[1]), height: Number(box[2]) } : null;
 }
 
-/** A picture file's size, read from its first 64 kB. */
-export function pictureSizeOf(file: string): { width: number; height: number } | null {
-  const fd = fs.openSync(file, "r");
+/** A picture's size (`pictureSize`), read from the first 64 kB of the file: its path, or the file already open. */
+export function pictureSizeOf(file: string | number, own = false): { width: number; height: number } | null {
+  const fd = typeof file === "number" ? file : fs.openSync(file, "r");
   try {
     const b = Buffer.alloc(64 * 1024);
-    return pictureSize(b.subarray(0, fs.readSync(fd, b, 0, b.length, 0)));
+    return pictureSize(b.subarray(0, fs.readSync(fd, b, 0, b.length, 0)), own);
   } finally {
-    fs.closeSync(fd);
+    if (typeof file !== "number") fs.closeSync(fd);
   }
 }
 
