@@ -128,6 +128,15 @@ export function valuesIn(items: Item[], key: string): string[] {
   return [...new Set(items.flatMap((i) => valuesOf(i, key)))].sort((a, b) => a.localeCompare(b));
 }
 
+/** What a note's status can be set to: three every hub has and the ones its notes use (`used`), in the order a status
+ *  runs in, then the hub's own words. The hub's spelling stands for one of the three it writes with a hyphen. */
+export function statuses(used: string[]): string[] {
+  const plain = (s: string) => s.replaceAll("-", " "),
+    all = [...["open", "in progress", "done"].filter((s) => !used.some((u) => plain(u) === s)), ...used],
+    at = (s: string) => (FLOW.includes(plain(s)) ? FLOW.indexOf(plain(s)) : FLOW.length);
+  return all.sort((a, b) => at(a) - at(b) || a.localeCompare(b));
+}
+
 /** The properties these notes have, for Filter and group by. */
 export function keysIn(items: Item[]): string[] {
   const ks = new Set(["tags"]);

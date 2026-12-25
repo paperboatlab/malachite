@@ -53,7 +53,7 @@ import { NOTE_SIZES } from "./noteSize.ts";
 import { PointerMenu } from "./PointerMenu.tsx";
 import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
-import { valuesIn } from "./viewFiles.ts";
+import { statuses, valuesIn } from "./viewFiles.ts";
 
 /** The fence languages a cell runs in, as the server reads them (its short names too). */
 const CELL_LANGS = Object.keys(LANGS);
@@ -426,12 +426,13 @@ export function NoteBay(o: NoteBayProps) {
                   props={liveProps}
                   sealed={note.sealed || ro}
                   onChange={setProps}
-                  choices={(k) =>
-                    valuesIn(
+                  choices={(k) => {
+                    const used = valuesIn(
                       items.filter((i) => i.type === "md"),
                       k,
-                    )
-                  }
+                    );
+                    return k === "status" ? statuses(used) : used;
+                  }}
                   ask={(title, value, ok, run) =>
                     setAsk({
                       help: HELP["property-value"],

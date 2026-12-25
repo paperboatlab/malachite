@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Item } from "../client/api.ts";
-import { DEFAULT, columnsOf, dayOf, itemsOf, readView, viewPath, viewToml } from "../client/viewFiles.ts";
+import { DEFAULT, columnsOf, dayOf, itemsOf, readView, statuses, viewPath, viewToml } from "../client/viewFiles.ts";
 
 const item = (name: string, props: Record<string, string | string[]>, tags: string[] = []): Item => ({
   path: `notes/${name}.md`,
@@ -42,6 +42,21 @@ test("a view file is written flat and read back", () => {
   };
   assert.deepEqual(readView("views/tank.toml", parsed), { ...v, filter: { project: "tank-level" } });
   assert.equal(readView("views/x.toml", {}).name, "x");
+});
+
+test("the status menu: three in every hub, the notes' own in the board's order, a hyphen the hub's way", () => {
+  assert.deepEqual(statuses([]), ["open", "in progress", "done"]);
+  assert.deepEqual(statuses(["waiting", "blocked", "done", "asked", "planned"]), [
+    "open",
+    "planned",
+    "in progress",
+    "blocked",
+    "done",
+    "asked",
+    "waiting",
+  ]);
+  assert.deepEqual(statuses(["in-progress", "open"]), ["open", "in-progress", "done"]);
+  assert.deepEqual(statuses(["in-progress", "in progress"]), ["open", "in progress", "in-progress", "done"]);
 });
 
 test("filters match a property's value, a list's member, or a tag", () => {
