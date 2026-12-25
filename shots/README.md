@@ -33,6 +33,7 @@ its rounded corners clear.
 | `malachite-getting-started-window` | `gs/tank-study` | getting-started.md |
 | `malachite-interface-bar` | a server | reference/interface.md |
 | `malachite-interface-files` | `mei/my-hub` | reference/interface.md |
+| `malachite-interface-help` | `tank/tank-lab` | reference/interface.md |
 | `malachite-interface-log` | a server | reference/interface.md |
 | `malachite-interface-note` | `tank-mei/tank-lab` | reference/interface.md |
 | `malachite-interface-settings` | `tank/tank-lab` | reference/interface.md |

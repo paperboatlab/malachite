@@ -92,6 +92,16 @@ test("embeds: a note's section, a note, a heading it hasn't, a CSV's plot and ro
     await card("runs/run.csv").locator(".csvplot canvas, .csvplot svg").first().waitFor();
     assert.match(await card("runs/run.csv").locator(".chd").innerText(), /4 rows · 3 columns/);
     await shoot("runs/run.csv", "csv");
+
+    // the wheel over a note's plot scrolls the note; the plot takes Ctrl to zoom, and its hint says so (malachite#824)
+    const run = card("runs/run.csv");
+    assert.match((await run.locator(".pb-plot2d-help").textContent())!, /ctrl\+wheel zoom/);
+    await run.locator(".csvplot .u-over").hover();
+    const before = (await run.boundingBox())!.y;
+    await page.mouse.wheel(0, 100);
+    for (let i = 0; i < 30 && (await run.boundingBox())!.y > before - 50; i++) await page.waitForTimeout(100);
+    assert.ok((await run.boundingBox())!.y < before - 50, "the wheel over the plot scrolls the note");
+
     assert.deepEqual(await card("runs/names.csv").locator("td").allInnerTexts(), ["ada", "bench", "bo", "model"]);
     // the kit's .table, as wide as its columns: a small file's two columns stay together
     const [tw, cw] = await card("runs/names.csv").evaluate((c) => [
@@ -129,6 +139,10 @@ test("embeds: a note's section, a note, a heading it hasn't, a CSV's plot and ro
 
     // the links stay links, the part in their text
     assert.deepEqual(await page.locator(".pm-doc p .cm-lp-wiki").allInnerTexts(), ["e1 › Result", "runs/run.csv"]);
+
+    // the file's own view keeps the plain wheel
+    await page.locator(".pm-doc p .cm-lp-wiki", { hasText: "runs/run.csv" }).click();
+    assert.match((await page.locator(".fileview .pb-plot2d-help").textContent())!, /drag pan · wheel zoom/);
   } catch (e) {
     if (shots)
       for (const [i, c] of browser.contexts().entries())
