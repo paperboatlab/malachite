@@ -30,7 +30,7 @@ Malachite looks for such copies when a hub opens. The bar says how many there ar
 
 ![The bar says that there is one conflict copy, and in the tree of files one note is marked as a conflict.](../../shots/malachite-sync-with-a-cloud-folder-conflict-light.webp)
 
-*Malachite marks the copy that the sync app left.*
+*The bar says how many conflict copies there are (1), and **Files** marks each of them (2).*
 
 1. Open `pump-check.md` and the copy, each in its own tab, and compare them.
 2. Write what is right into `pump-check.md`.

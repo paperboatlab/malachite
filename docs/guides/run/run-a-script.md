@@ -23,7 +23,7 @@ Euler is never more than 0.66 °C off in the first hour.
 
 ![A card with the name of a script, a Run button, the folded source and the printed result.](../../shots/malachite-run-a-script-card-light.webp)
 
-*The card shows the script itself, so the note and the file never differ.*
+*The path of the script (1), the state of the result (2), **Run** (3), the folded code (4), and the output (5).*
 
 The code is folded; press **Source** to read it. The script runs in its own folder, so it finds the files beside it by their plain names.
 

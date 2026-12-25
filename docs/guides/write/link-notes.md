@@ -10,7 +10,7 @@ Type `[[` and a part of the name, choose the note in the list, and press {kbd}`E
 
 *Type `[[` and a part of the name. {kbd}`Enter` puts the link in.*
 
-The list also has the headings of your notes, shown as `note › Heading`, and the other files of the hub: scripts, data, flows. A click on the link opens the note. A file of another Paperboat app opens in that app.
+The list also has the headings of your notes, shown as `note › Heading`, and the other files of the hub: scripts, data, flows. A click on the link opens the note or the file. Above a file of another Paperboat app stands **Open in** with the name of the app.
 
 To link words you have already written, select them first and then type `[[`. The words stay, and the link lies behind them.
 
@@ -26,13 +26,13 @@ An ordinary Markdown link, `[the pump test](pump-check.md)`, works too. Its path
 
 ## Create a note from a link
 
-Link to a note before you write it. Type `[[Valve check`. When nothing in the hub has that name, the list offers **Create “Valve check”**: press {kbd}`Enter`, and the note exists and is linked. **Undo** in the message that follows takes it back.
+Link to a note before you write it. Type `[[Valve check`. When no note has that name, the last line of the list is **Create “Valve check”**. Choose it, and the note exists and is linked. **Undo** in the message that follows takes it back.
 
 A link that somebody typed by hand, or a script wrote, may also name a file that isn't there. It shows as *not written yet*, and a click on it creates the file with a first line or two inside. That works for notes, diagrams, tables, and the files of Julia, Python, Simplicial and Articula. {menu}`Note > Create all missing` creates every file the open note still lacks.
 
 ## Change a link
 
-Point at a link. The pencil changes where it goes. The **⋯** menu acts on the note behind it: open it, rename it, copy the link, or move the note to the trash.
+Point at a link. The pencil changes where it goes, or removes the link. The **⋯** menu acts on the note behind it: open it, rename it, copy the link, or move the note to the trash.
 
 ![A link with a pencil and a menu button beside it, the menu open.](../../shots/malachite-link-notes-menu-light.webp)
 

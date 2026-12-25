@@ -8,7 +8,7 @@ Press {kbd}`Ctrl K`, or press **Search** at the left edge of the window, and typ
 
 ![A search field with the word level, and under it the files, notes and tags that match, each kind under its own heading.](../../shots/malachite-search-a-hub-palette-light.webp)
 
-*The result for `level` in the example Tank Lab.*
+*What `level` finds in the example Tank Lab: the field (1), a heading for each kind (2), a note with its folder (3), and the keys (4).*
 
 The beginning of a word is enough, the words can come in any order, and one wrong letter is forgiven: `step respnse` still finds *Step response at 5 cm*.
 

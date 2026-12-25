@@ -38,7 +38,7 @@ A second note, `weekly-check.md`, has the jobs for every Monday.
 
 ![A dialog with the name labnotes, two notes with a tick, what they become, a licence and a place.](../../shots/malachite-make-a-package-dialog-light.webp)
 
-*Two notes become the templates of a package.*
+*The name of the package (1), the notes that go in (2), what they become (3), and where the package goes (4).*
 
 Malachite copies the notes to `packages/labnotes/` in the hub and installs the package for you. A notification says *labnotes 0.1.0 is ready*. Your own notes stay where they are. You can put them in the trash now, because the package has its own copies.
 

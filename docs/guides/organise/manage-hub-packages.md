@@ -6,9 +6,9 @@ A hub can name the packages its notes rely on. Whoever opens the hub sees at onc
 
 A line across the top of the window lists what the hub needs, with a tick beside what you have. Press **Install** on a row, or **Install all**.
 
-![A line that says the hub needs three packages. Two have a tick, the third has an Install button.](../../shots/malachite-manage-hub-packages-notice-light.webp)
+![The line above a hub, with a row for each of its three packages. Two have a tick, the third has an Install button.](../../shots/malachite-manage-hub-packages-notice-light.webp)
 
-*The hub is open and can be read. The missing package can wait until you need it.*
+*The line above the hub (1), a package you have (2), one that is missing (3), and the button for all that are missing (4).*
 
 You can do this later. Notes open without the packages, and only a cell that uses a missing one fails until it is installed. The line goes away when everything is there, and **×** hides it until you open the hub again.
 
@@ -20,7 +20,7 @@ A hub can carry packages in its `packages` folder. If you made the hub, they are
 
 ![A dialog that names who made the hub and lists its package, with buttons to install it or to open the hub without it.](../../shots/malachite-manage-hub-packages-question-light.webp)
 
-*Malachite asks before it installs what a hub brings with it.*
+*Who made the hub (1), the package it brings (2), and the box that trusts the hub from now on (3). One button installs the package and opens the hub (4).*
 
 Take the tick off a package you don't want. **Install 1 and open** installs the others, and **Open without them** installs none. Malachite asks again only when the hub brings a newer version.
 
@@ -46,7 +46,7 @@ When your notes use a package, name it in the hub, so that others get it too.
 
 ![A table with three packages, the versions the hub wants, where they come from and what is installed.](../../shots/malachite-manage-hub-packages-settings-light.webp)
 
-*What the hub asks for, and what you have.*
+*What the hub asks for (1), and what you have (2). The button at the end of a row takes the package off the hub (3).*
 
 The list is a part of the hub's settings file, `.paperboat/hub.toml`:
 

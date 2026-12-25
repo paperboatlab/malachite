@@ -29,7 +29,7 @@ The first run of a language downloads it, which takes a few minutes. After that 
 
 ![Two cells of Python with their code, the printed results below, and a foot that names the Python version.](../../shots/malachite-run-cells-output-light.webp)
 
-*The output stays below the cell and is saved with the hub.*
+*The language (1), **Run** (2), how long the run took and when it was (3), the output (4), and the Python that ran it (5).*
 
 ## Go on from an earlier cell
 

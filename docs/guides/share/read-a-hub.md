@@ -4,13 +4,13 @@ Read the notes of a hub in order, page after page, as you would read a manual. M
 
 ![The reader with the chapters at the left, a page in the middle and its headings at the right.](../../shots/malachite-read-a-hub-window-light.webp)
 
-*The reader shows the hub as a book.*
+*The contents (1), the search (2), the page (3), its headings (4), and the pages before and after it (5).*
 
 ## Open the reader
 
 Press {kbd}`Ctrl K`, type `reader` and choose **Open in reader**. The reader opens on the note that you had open.
 
-Click a page in the contents to go there, or press **Next** at the foot of a page to read on. The foot of the window counts the pages: *page 5 of 6*. A link to another note goes to its page, and the browser's **Back** returns. A link to a website opens in a new tab.
+Click a page in the contents to go there, or press **Next** at the foot of a page to read on. The foot of the window counts the pages: *page 4 of 6*. A link to another note goes to its page, and the browser's **Back** returns. A link to a website opens in a new tab.
 
 The reader only reads. You can't edit a note there or run a cell, and a cell shows its code with the output of its last run. When you change a note in Malachite, the reader follows as soon as the note is saved, so the two windows go well side by side.
 

@@ -42,7 +42,7 @@ Point at the picture and press **Edit (crop, rotate)**. In the editor you can cr
 
 **Save** writes over the picture. The one from before goes to the trash, where you can get it back.
 
-**Full screen** beside it shows the picture as large as the screen.
+**Full screen**, beside **Edit (crop, rotate)**, shows the picture as large as the screen.
 
 ## Show a picture from the web
 

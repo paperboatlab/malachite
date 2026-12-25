@@ -40,7 +40,7 @@ Press **Tree** at the right of the **Graph** page. The tree begins at the hub's 
 
 ![A tree that begins at the note Tank Lab at the left and branches to the notes and files at the right.](../../shots/malachite-explore-links-tree-light.webp)
 
-*From *Tank Lab* to every note and file, by the shortest way.*
+***Tree** (1) goes from the note Tank Lab (2) to every other note and file, by the shortest way.*
 
 To begin at another note, right-click it and choose **Set as root**. A button with the name of the earlier note appears beside **Filter** and takes you back to it.
 

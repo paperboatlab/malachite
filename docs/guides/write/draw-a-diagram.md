@@ -19,7 +19,7 @@ An empty canvas offers **Three steps**, which puts three joined boxes on it to s
 
 ![A canvas with a chain of boxes and a decision, one box selected, and bars with tools above it.](../../shots/malachite-draw-a-diagram-canvas-light.webp)
 
-*The canvas of a diagram.*
+*The tools (1), the buttons that line shapes up (2), and **Done** (3) above the canvas.*
 
 ## The tools
 
@@ -35,7 +35,7 @@ The letters work after a click on the canvas. A shape grows with its words, and 
 
 ## Line the shapes up
 
-Shapes snap to a grid and to each other's edges and centres while you move them. To put several in order, select them and use the second bar:
+Shapes snap to a grid and to each other's edges and centres while you move them. To put several in order, select them and use the buttons beside the tools:
 
 - **Left**, **Centres**, **Right**, **Tops**, **Middles** and **Bottoms** align two or more shapes.
 - **Across** and **Down** space three or more evenly.

@@ -16,7 +16,7 @@ The first column goes along the bottom, and the names come from the first row of
 
 ![A plot of the level over the time, on a card with the name of its file, with two cursors and the values between them.](../../shots/malachite-show-results-in-a-note-card-light.webp)
 
-***A/B** puts two cursors on the plot and shows the difference between them.*
+*The file (1), its menu (2), and the buttons of the plot (4). **A/B** has put two cursors on it, and their values and the difference stand below (3).*
 
 | Button below the plot | What it does |
 | --- | --- |

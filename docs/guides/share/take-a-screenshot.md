@@ -4,7 +4,7 @@ Take a picture of a plot or of the whole window, put numbers and arrows on it, a
 
 ![The screenshot editor with a plot of the tank's level, two numbered marks on it and their legends at the right.](../../shots/malachite-take-a-screenshot-editor-light.webp)
 
-*Mark the parts of a picture before you save it.*
+*The tools stand above the picture, the marks with their legends beside it, and **Save…** below it.*
 
 ## Take and mark the picture
 
