@@ -319,7 +319,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     show,
     asking: !!unsaved,
   });
-  const { answerHub, hubNeeds, installNeeds, needs, needsHub } = useHubNeeds({ fail, show });
+  const { answerHub, answering, hubNeeds, installNeeds, needs, needsHub } = useHubNeeds({ fail, show });
   const currentRef = useRef(current);
   currentRef.current = current;
   // Every Links response shares one order, so initial loads, live events and Restore cannot replace a newer view.
@@ -1327,7 +1327,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
           />
         )}
         {/* before the others: Make a package asks for its folder over itself */}
-        <HubDialogs {...{ answerHub, apps, fail, home, hub, loadShelf, pickFolder, setHubs, show }} />
+        <HubDialogs {...{ answerHub, answering, apps, fail, home, hub, loadShelf, pickFolder, setHubs, show }} />
         <OpenDialogs
           {...{
             dropAll,

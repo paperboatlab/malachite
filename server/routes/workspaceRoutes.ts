@@ -141,7 +141,9 @@ export const workspaceRoutes: Routes<Ctx> = {
     const name = String(body.name ?? "").trim();
     const dir = defaultFolder(name);
     if (fs.existsSync(dir)) throw new HubError(say("malachite.msg.hub-folder-exists", { path: dir }), 409);
-    if (name.startsWith("-")) throw new HubError(say("malachite.msg.bad-request", { why: "a name, not an option" }));
+    // `paperboat` takes a word that begins with -- for an option, and has nothing that ends its options
+    if (name.startsWith("--"))
+      throw new HubError(say("malachite.msg.bad-request", { why: "A hub's name can't begin with --" }));
     await paperboat(["hub", "new", name, "--in", dir], undefined, 60_000);
     await switchTo(dir);
     return { workspace: workspace() };

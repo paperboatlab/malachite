@@ -1,7 +1,7 @@
 // The open hub's needs (its NeedsNotice): the packages it asks for, each with its install, and the answer to a hub's question about them.
 import type { useToasts } from "@paperboatlab/ui";
 import { useNeeds } from "@paperboatlab/ui/packages";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { api, type HubPackages } from "./api.ts";
 import { failed, news, toast } from "./help.ts";
 import { installedToast } from "./hubAsk.ts";
@@ -58,17 +58,30 @@ export function useHubNeeds(o: HubNeedsOf) {
   const setRows = (rows: HubNeedRow[]) => {
     if (needs.has(NEEDS)) needs.put(NEEDS, needsHub.current, rows);
   };
+  // the question stays until its answer is there, its keys busy: Paperboat may refuse the trust, and then nothing
+  // installs and the person answers again
+  const [answering, setAnswering] = useState(false);
   const answerHub = (o: HubPackages, install: string[], trust: boolean) => {
-    setHubAsk(null);
+    if (answering) return;
+    setAnswering(true);
     api
       .hubPackagesAnswer({ install, trust, asked: o.ask.map((a) => ({ name: a.name, version: a.version })) })
-      .then((r) => {
-        r.installed.forEach((x) => show(news(installedToast(o.hub, x))));
-        r.failed.forEach((x) => show(refusedToast(o.hub, x)));
-        setRows(r.notice);
-      }, fail);
+      .then(
+        (r) => {
+          setHubAsk(null);
+          r.installed.forEach((x) => show(news(installedToast(o.hub, x))));
+          r.failed.forEach((x) => show(refusedToast(o.hub, x)));
+          setRows(r.notice);
+        },
+        (e) => {
+          // with nothing to trust or install there is nothing to answer again: Open without them always gets out
+          if (!trust && !install.length) setHubAsk(null);
+          fail(e);
+        },
+      )
+      .finally(() => setAnswering(false));
   };
   /** Installs, one after another, each its row's work; the hub checked again after one went in. */
   const installNeeds = (rows: HubNeedRow[]) => needs.install(NEEDS, rows);
-  return { answerHub, hubNeeds, installNeeds, needs, needsHub };
+  return { answerHub, answering, hubNeeds, installNeeds, needs, needsHub };
 }

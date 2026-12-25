@@ -96,6 +96,19 @@ test("New hub… makes a hub you trust, as `paperboat hub new`; opening a folder
       trustedHubs().map((h) => [h.id, h.path]),
       [[known().find((k) => k.path === made)?.id, made]],
     );
+    // one dash is a name like any other; two would be read as an option, and are refused before anything is made
+    const named = (name: string) =>
+      fetch(`${at}/api/hubs/new`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: at },
+        body: JSON.stringify({ name }),
+      });
+    assert.equal((await named("-draft")).status, 200);
+    assert.ok(fs.existsSync(path.join(path.dirname(made), "-draft", ".paperboat", "hub.toml")));
+    const no = await named("--draft");
+    assert.equal(no.status, 400);
+    assert.match(((await no.json()) as { error: string }).error, /A hub's name can't begin with --/);
+    assert.equal(fs.existsSync(path.join(path.dirname(made), "--draft")), false);
   } finally {
     server.close();
   }
