@@ -612,7 +612,7 @@ export const fileRoutes: Routes<HubCtx> = {
         "x-content-type-options": "nosniff",
         "cache-control": "no-cache",
       },
-      req.headers.range,
+      req.headers,
     );
     return ANSWERED;
   },
