@@ -88,7 +88,8 @@ export function readerHub(
         if (!hub.showable(p)) return undefined;
         try {
           const size = hub.opened(p, (fd) => pictureSizeOf(fd, true), hub.asNamed(p));
-          if (!size) return undefined;
+          // none read, or a drawing that says no size of its own (0 by 0)
+          if (!size?.width) return size ?? undefined;
           // a drawing (.svg) has no pixels: its own size is the one it was drawn for
           const by = isShot(p) && !/\.svg$/i.test(p) ? scale : 1,
             drawn = (n: number) => Math.max(1, Math.round(n / by));

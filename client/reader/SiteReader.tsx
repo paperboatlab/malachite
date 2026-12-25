@@ -33,6 +33,7 @@ import {
   contentsPages,
   type EmbedOptions,
   firstPage,
+  inChapter,
   otherHits,
   pageFile,
   pageOfUrl,
@@ -49,7 +50,15 @@ const READER: (typeof INTERFACE)[number]["id"] = "malachite.page.reader";
 /** mesh.js, in the export beside reader.js when a page shows a 3D file. */
 const MESH_JS = new URL("mesh.js", import.meta.url).href;
 
-export type SitePage = { id: string; title: string; html: string; headings: ReaderHeading[] };
+export type SitePage = {
+  id: string;
+  title: string;
+  html: string;
+  headings: ReaderHeading[];
+  /** A kit message's help page alone, which stands in no toctree: the page it belongs under, "" when the export has
+   *  none. */
+  chapter?: string;
+};
 export type Place = { page: string | null; hash: string };
 
 const fetchText = async (url: string) => {
@@ -98,7 +107,8 @@ export function readPage(doc: Document, url: string, root: string, id: string): 
     level: h.tagName === "H2" ? 2 : 3,
   }));
   const title = article.querySelector("h1")?.textContent?.trim() || doc.title;
-  return { id, title, html: article.innerHTML, headings };
+  const chapter = doc.querySelector('meta[name="malachite-chapter"]')?.getAttribute("content") ?? undefined;
+  return { id, title, html: article.innerHTML, headings, chapter };
 }
 
 /** A JSON file of the site's (its versions, its merged search), or null when it can't be read. */
@@ -320,9 +330,16 @@ export function SiteReader({
     // the export's HTML, made by Malachite's renderer (shared/reader/render.ts): raw HTML of the note's shown as text
     <div className="doc reader-doc" ref={docBox} onClick={click} dangerouslySetInnerHTML={{ __html: page.html }} />
   ) : null;
-  const place = placeOf(contents, shown);
+  // a kit message's page is read as a page of the chapter it belongs to (its crumbs say so); with no such chapter it
+  // has no bar
+  const message = page?.id === shown && page.chapter !== undefined ? page : null;
+  const drawn = useMemo(
+    () => (message ? inChapter(contents, message.chapter ?? "", { id: message.id, title: message.title }) : contents),
+    [contents, message],
+  );
+  const place = placeOf(drawn, shown);
   return (
-    <div className="mr-root">
+    <div className={`mr-root${message && !place.crumbs.length ? " mr-nowhere" : ""}`}>
       {lightbox}
       {opts.bare ? (
         // F1's docs panel: the page alone, its crumbs and previous and next; the panel's own head and foot say the rest
@@ -349,7 +366,7 @@ export function SiteReader({
         </div>
       ) : (
         <Reader
-          contents={contents}
+          contents={drawn}
           current={shown}
           onGo={(id) => go(id)}
           hub={contents.root.title}

@@ -12,7 +12,7 @@ import "../exported.css";
 import { setMarkBase, useTheme } from "@paperboatlab/ui";
 import { StrictMode, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
-import { watchWebPictures } from "../webPictures.ts";
+import { watchPictures } from "../webPictures.ts";
 import { defineReaderElement } from "./element.ts";
 import { loadContents, readPage, SiteReader } from "./SiteReader.tsx";
 import { embedOptions, pageOfUrl, rootOf } from "./siteModel.ts";
@@ -20,7 +20,7 @@ import { embedOptions, pageOfUrl, rootOf } from "./siteModel.ts";
 // Malachite's mark, beside this script (reader/marks/malachite/), wherever the page that draws it is
 setMarkBase(new URL("reader/", import.meta.url).href);
 defineReaderElement();
-watchWebPictures(document);
+watchPictures(document);
 
 function PageReader(props: ComponentProps<typeof SiteReader>) {
   useTheme("system");

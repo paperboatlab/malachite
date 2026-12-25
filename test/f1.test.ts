@@ -159,7 +159,11 @@ test("F1: the docs window at the focused panel or dialog's page; Learn more, the
       .click();
     await stands(page, "/docs/help/kit.msg.renamed.html");
     const shown = page.frameLocator(".pb-docs-frame");
-    await shown.getByRole("heading", { name: "Renamed {from} to {to}" }).waitFor();
+    await shown.getByRole("heading", { name: "Renamed the old name to the new name" }).waitFor();
+    assert.equal(
+      await shown.locator(".pb-reader-trail").innerText(),
+      `${exported("contents.json").contents.root.title} / Messages / Renamed the old name to the new name`,
+    );
     await shown.getByRole("button", { name: "Contents" }).click();
     await shown.getByRole("navigation", { name: "Contents" }).getByRole("button", { name: "Troubleshooting" }).click();
     await stands(page, "/docs/troubleshooting.html");

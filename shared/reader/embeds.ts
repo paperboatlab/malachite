@@ -46,7 +46,8 @@ export type ReaderHub = {
   bytes?: (path: string) => Uint8Array | null;
   /** The size a picture is drawn at (never wider than the column), written on its `<img>` so that the page holds its
    *  place before the picture has come: its size in pixels, or less for a screenshot taken at a higher density
-   *  (reader.toml's `shots_scale`). Undefined when the file says none. */
+   *  (reader.toml's `shots_scale`). Undefined when none is read from the file; 0 by 0 for a drawing with only a
+   *  viewBox, and its `<img>` says so instead (`data-unsized`: app.css gives it the column). */
   size?: (path: string) => { width: number; height: number } | undefined;
   /** Where a link to a hub file goes (the export's page); none unless given: the page opens `data-wl` itself. */
   href?: (path: string) => string | undefined;
@@ -278,7 +279,7 @@ export function pictureHtml(hub: ReaderHub, p: string, alt: string, cls = ""): s
   const img = (f: string, side?: "light" | "dark") => {
     const c = [cls, side && `pair-${side}`].filter(Boolean).join(" "),
       size = hub.size?.(f),
-      sized = size ? ` width="${size.width}" height="${size.height}"` : "";
+      sized = !size ? "" : size.width ? ` width="${size.width}" height="${size.height}"` : " data-unsized";
     return `<img${c ? ` class="${c}"` : ""} src="${esc((hub.src ?? rawSrc)(f))}" alt="${esc(alt)}"${sized}>`;
   };
   const pair = pairOf(p, (t) => hub.resolve(t) === t);

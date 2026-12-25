@@ -219,8 +219,13 @@ test("pictures' sizes: PNG, GIF, JPEG, WebP, SVG", () => {
     height: 20,
   });
   assert.equal(pictureSize(Buffer.from("plain text")), null);
-  // only a size the drawing says itself
-  assert.equal(pictureSize(Buffer.from('<svg viewBox="0 0 24 24">'), true), null);
+  // only a size the drawing says itself: 0 by 0 where it says none, null where it says one the page is left to read
+  const own = (attrs: string) => pictureSize(Buffer.from(`<svg ${attrs} viewBox="0 0 24 24">`), true);
+  assert.deepEqual(own(""), { width: 0, height: 0 });
+  assert.deepEqual(own('width="100%" height="100%" stroke-width="2"'), { width: 0, height: 0 });
+  assert.equal(own('width="4cm" height="2cm"'), null);
+  assert.equal(own('width="120"'), null);
+  assert.equal(pictureSize(Buffer.from("<svg>"), true), null);
   // a photo its EXIF turns a quarter is shown that way: an APP1 with one entry, orientation 6, before the SOF0
   const exif = Buffer.concat([
     Buffer.from("Exif\0\0MM\0*", "latin1"),

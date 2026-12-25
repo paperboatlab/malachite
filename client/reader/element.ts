@@ -12,7 +12,7 @@
 // Light or dark follows the system. Links to the export's pages move within it; any other opens a new tab.
 import { createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { watchWebPictures } from "../webPictures.ts";
+import { watchPictures } from "../webPictures.ts";
 import { loadContents, SiteReader } from "./SiteReader.tsx";
 import { shadowCss } from "./siteModel.ts";
 
@@ -69,7 +69,7 @@ export class MalachiteReaderElement extends HTMLElement {
     this.#mount = document.createElement("div");
     this.#mount.className = "mr-root";
     this.#shadow.append(this.#mount);
-    watchWebPictures(this.#shadow); // its events stay in the shadow
+    watchPictures(this.#shadow); // its events stay in the shadow
   }
 
   connectedCallback() {
