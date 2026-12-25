@@ -311,3 +311,50 @@ test("in the web pages a link to a note shows where it leads on hover and on foc
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("a character escaped for Markdown is its own self in a caption, alternative text and a link's words", {
+  skip: built,
+}, () => {
+  // a caption and the picture's alternative text, whichever way it is embedded
+  for (const body of ["![A run in gauss\\_newton](rig.png)\n", "![[rig.png|A run in gauss\\_newton]]\n"])
+    assert.match(
+      render(body),
+      /alt="A run in gauss_newton"[^>]*><figcaption>A run in gauss_newton<\/figcaption>/,
+      body,
+    );
+  // every character Markdown lets one escape
+  const all = [...`!"#$%&'()*+,-./:;<=>?@[\\]^_\`{|}~`],
+    html = render(`![x ${all.map((c) => `\\${c}`).join("")} y](rig.png)\n`),
+    said = /<figcaption>(.*)<\/figcaption>/.exec(html)![1];
+  assert.equal(
+    said
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, "&"),
+    `x ${all.join("")} y`,
+  );
+  // in code a backslash is itself; bold and italics are no words
+  assert.match(render("![**Two** runs of `a\\_b`](rig.png)\n"), /alt="Two runs of a\\_b"/);
+  // a link's own words, to a note and to one not written, and code among them
+  assert.match(render("[[safety|gauss\\_newton and `a\\_b`]]\n"), />gauss_newton and <code>a\\_b<\/code><\/a>/);
+  assert.match(renderer("[[nowhere|gauss\\_newton]]\n"), />gauss_newton<\/a>/);
+  assert.match(render("> [!tip] gauss\\_newton\n> x\n"), /<span>gauss_newton<\/span>/);
+  // an embedded note's card: its title, and its headings where it names one the note hasn't
+  const card = r!.renderNote(
+    { resolve: hub.resolve, file: () => ({ size: 40, text: "# gauss\\_newton\n\n## Step\\_two\n" }) },
+    "a.md",
+    "![[safety.md#Nope]]\n",
+  );
+  assert.match(card, />gauss_newton</);
+  assert.match(card, /<b>Step_two<\/b>/);
+});
+
+test("an escaped character in a heading is itself in the page's title and in a group's caption", async () => {
+  const { parse } = await import("../server/note.ts");
+  const { toctreeLines } = await import("../shared/reader/contents.ts");
+  assert.equal(parse("# Fitting with gauss\\_newton\n").title, "Fitting with gauss_newton");
+  const [line] = toctreeLines("## The \\_fast\\_ run, a\\*b\n\n```toctree\n[[a]]\n```\n");
+  assert.equal(line.group, "The _fast_ run, a*b");
+});

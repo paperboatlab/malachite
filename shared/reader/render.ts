@@ -13,7 +13,7 @@ import { highlight, highlightLang } from "./highlight.ts";
 import { roleHtml, type Role } from "./roles.ts";
 import { isDiagram } from "../diagram.ts";
 import { startable, startKind } from "../starters.ts";
-import { codeParts, isWebAddress, webWords, wikiLink, wikiParts } from "../wikilink.ts";
+import { codeParts, isWebAddress, unescaped, webWords, wikiLink, wikiParts } from "../wikilink.ts";
 import { algorithmHtml } from "./algorithm.ts";
 import { calloutKind } from "./callouts.ts";
 import { cellCode } from "./cellCode.ts";
@@ -57,6 +57,19 @@ export type RenderOptions = {
   /** A note shown inside another (an embed): a picture still shows, any other embed is a link. */
   flat?: boolean;
 };
+
+/** What tokens say, as plain words (a picture's caption and alternative text): no marks, an escaped character as
+ *  itself, code as written. */
+const wordsOf = (ts: readonly Tokens.Generic[]): string =>
+  ts
+    .map((x): string => {
+      if (x.type === "wiki") return unescaped((x as Wiki).label);
+      if (x.type === "math") return (x as Math).tex;
+      if (x.type === "role") return x.words;
+      if (x.type === "html") return x.raw.replace(COMMENT, "");
+      return x.tokens ? wordsOf(x.tokens) : x.type === "br" ? " " : (x.text ?? "");
+    })
+    .join("");
 
 /** A line's tokens without the blanks between them: what it says. */
 const said = (ts: readonly Tokens.Generic[]) => ts.filter((x) => !(x.type === "text" && !x.raw.trim()));
@@ -109,7 +122,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
   /** A wikilink's words as HTML: what stands between backticks is code, as the editing view draws it. */
   const linkWords = (words: string) =>
     codeParts(words)
-      .map((p, i) => (i % 2 ? `<code>${inCell ? cellCode(p) : esc(p)}</code>` : esc(p)))
+      .map((p, i) => (i % 2 ? `<code>${inCell ? cellCode(p) : esc(p)}</code>` : esc(unescaped(p))))
       .join("");
   /** An embed or an image: what can be a picture. */
   const shows = (t: Tokens.Generic) => t.type === "image" || (t.type === "wiki" && !!t.embed);
@@ -119,7 +132,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
   const figure = (t: Tokens.Generic, html: string, written?: string) => {
     const image = t.type === "image";
     if (!shows(t) || !/^(<a [^>]*>)?<img\b/.test(html)) return "";
-    const words = esc(image ? (t as Tokens.Image).text : (t as Wiki).words);
+    const words = esc(image ? wordsOf((t as Tokens.Image).tokens) : unescaped((t as Wiki).words));
     const [cls, caption] = isDiagram(image ? (t as Tokens.Image).href : (t as Wiki).target)
       ? ["dg-fig", `<b>${words}</b>`]
       : ["media img", words];
@@ -197,7 +210,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
     if (!target) return fileLink(hub, here, linkWords(label), "wl", slug(part));
     if (isWebAddress(target))
       return isEmbed && isWebPicture(target)
-        ? webPicture(target, label, flat ? "" : "rd-media", !linked)
+        ? webPicture(target, unescaped(label), flat ? "" : "rd-media", !linked)
         : webLink(target, linkWords(label));
     const p = resolve(target);
     if (!p) {
@@ -206,7 +219,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       if (isEmbed) return missCard(to, target);
       return missLink(can(to) ? to : target, linkWords(label));
     }
-    if (isEmbed) return embed(p, target, part, words, label);
+    if (isEmbed) return embed(p, target, part, unescaped(words), label);
     return wikiFileLink(p, target, part, words, label);
   };
   /** A link in an algorithm's step: a link, an embed there too (a line holds no card). */
@@ -419,19 +432,20 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         return fileLink(hub, dest, text, "wl", undefined, tip);
       },
       image(t: Tokens.Image) {
-        if (isWebAddress(t.href)) return webPicture(t.href, t.text, flat ? "" : "rd-media", !linked);
-        if (/^[a-z][\w+.-]*:/i.test(t.href)) return esc(t.text);
+        const words = wordsOf(t.tokens);
+        if (isWebAddress(t.href)) return webPicture(t.href, words, flat ? "" : "rd-media", !linked);
+        if (/^[a-z][\w+.-]*:/i.test(t.href)) return esc(words);
         const p = normal(decoded(dir + t.href));
         const found = resolve(p);
         if (!found) miss(t.href, "embed");
         // a card's file or a diagram that is not in the hub's list (not written yet, or hidden): never read by its path,
         // whether Create is offered or not
-        if (!found && (CARD.test(p) || startKind(p))) return missCard(p, t.text || p);
+        if (!found && (CARD.test(p) || startKind(p))) return missCard(p, words || p);
         if (flat || !(CARD.test(p) || mediaOf(p)))
           return found === p && mediaOf(p) === "image"
-            ? pictureHtml(hub, p, t.text)
-            : `<img src="${esc(src(p))}" alt="${esc(t.text)}">`;
-        return embedHtml(hub, found ?? p, "", t.text, nested); // as Blocks draws ![](x.csv)
+            ? pictureHtml(hub, p, words)
+            : `<img src="${esc(src(p))}" alt="${esc(words)}">`;
+        return embedHtml(hub, found ?? p, "", words, nested); // as Blocks draws ![](x.csv)
       },
     },
   });
