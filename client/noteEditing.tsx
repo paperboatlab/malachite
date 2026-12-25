@@ -1,4 +1,5 @@
-// The open note's editing: its keys (Ctrl S, Ctrl Enter), Edit source's tables and drops, Blocks' pickers, links and embeds, its properties, and the note's menu (Insert cell, table, diagram; Insert web link and embed).
+// The open note's editing: its keys (Ctrl S, Ctrl Enter, Ctrl /), Edit source's tables and drops, Blocks' pickers, links and embeds, its properties, and the note's menu (Insert cell, table, diagram; Insert web link and embed).
+import { toggleComment } from "@codemirror/commands";
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import type { MenuEntry, useToasts } from "@paperboatlab/ui";
 import { paletteOf } from "@paperboatlab/ui/editor";
@@ -95,7 +96,7 @@ export function useNoteEditing(o: NoteEditingOf) {
     stopCell,
   } = o;
   // the note editor's own keys, ahead of Vim's or Helix's mode: Ctrl S (what :w runs), Ctrl Enter the cell at the
-  // cursor
+  // cursor, Ctrl / a comment
   const keyAct = useRef({ save: () => {}, run: (_v: EditorView): boolean => false });
   keyAct.current = {
     save: () => {
@@ -132,10 +133,12 @@ export function useNoteEditing(o: NoteEditingOf) {
         },
       },
       { key: "Mod-Enter", preventDefault: true, run: (v) => keyAct.current.run(v) },
+      // where a line can be a comment the key is the editor's alone: else the window opens its list of shortcuts
+      { key: "Mod-/", run: toggleComment, stopPropagation: true },
     ],
     [],
   );
-  const fileKeys = useMemo<KeyBinding[]>(() => [noteKeys[0]], [noteKeys]);
+  const fileKeys = useMemo<KeyBinding[]>(() => [noteKeys[0], noteKeys[2]], [noteKeys]);
 
   // Edit source: the note's Markdown in CodeMirror; Ctrl Enter runs the cell at the caret, after a save
   const liveView = useRef<EditorView | null>(null);

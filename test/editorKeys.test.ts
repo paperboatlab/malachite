@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
+import { readCode, spoken } from "../server/shareCode.ts";
 import { CTRL, END, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
 
 const MOD = CTRL === "⌘" ? "Meta" : "Control";
@@ -220,6 +221,75 @@ test("Ctrl Shift Enter runs the cells once, wherever the keyboard is", { skip, t
       await once(`in the source, ${keymap}`);
       assert.equal(fs.readFileSync(t.file("a.md"), "utf8"), text, "and writes nothing");
     }
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("Ctrl / comments a line where code is written, and lists the shortcuts elsewhere", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const page = await t.open("fit.py", "a = 1\nb = 2\n"),
+      settings = page.getByRole("dialog", { name: "Settings" });
+    await page.locator(".cm-line").first().click();
+    await page.keyboard.press(`${MOD}+/`);
+    await page.locator(".cm-line").first().getByText("# a = 1").waitFor();
+    await page.waitForTimeout(400);
+    assert.equal(await settings.count(), 0);
+    await page.keyboard.press(`${MOD}+/`);
+    await page.locator(".cm-line").first().getByText("a = 1", { exact: true }).waitFor();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press(`${MOD}+/`);
+    await settings.waitFor();
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("another person's window keeps its caret while someone draws, turns blocks and types a callout", {
+  skip: skip || (process.platform !== "linux" && "only Linux has 127.0.0.2 without being asked for it"),
+  timeout: 60_000,
+}, async () => {
+  const t = await setup(true);
+  try {
+    const own = await t.open("a.md", "# Shared\n\none\n\ntwo\n\nlast\n"),
+      url = t.share!.urls()[0],
+      ada = await (await t.browser.newContext()).newPage();
+    ada.on("pageerror", (e) => t.errors.push(String(e)));
+    await ada.goto(url);
+    await ada.getByLabel("Your name").fill("Ada");
+    await ada.getByLabel("Code").fill(spoken(readCode(t.hub)!));
+    await ada.getByRole("button", { name: "Open the hub" }).click();
+    await ada.locator("header.bar").waitFor();
+    await ada.goto(`${url}?open=a.md`);
+    await at(ada, "last");
+    await at(own, "one");
+    await own.keyboard.press("Escape");
+    await own.keyboard.press("Shift+ArrowDown");
+    await own.locator(".pm-handle").click();
+    await own.getByRole("menuitem", { name: "Turn into" }).hover();
+    await own.locator(".pm-bmenu .menu").last().getByText("To-do", { exact: true }).click();
+    await ada.locator(".pm-doc input.pm-check").nth(1).waitFor();
+    await type(ada, " words");
+    await at(own, "two");
+    await own.keyboard.press("Enter");
+    await own.keyboard.press("Enter");
+    await type(own, "> [!tip] Hot");
+    await ada.locator(".pm-doc .pm-callout").waitFor();
+    await own.keyboard.press("Enter");
+    await own.keyboard.press("Enter");
+    await type(own, "/diagram");
+    await own.keyboard.press("Enter");
+    await own.locator(".dg-surf").waitFor();
+    await ada.waitForTimeout(600);
+    await type(ada, " more");
+    await ada.locator(".pm-doc p").getByText("last words more", { exact: true }).waitFor();
+    await waitForFile(t.file("a.md"), "# Shared\n\n- [ ] one\n- [ ] two\n\n> [!tip] Hot\n\nlast words more\n");
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();
