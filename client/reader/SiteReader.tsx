@@ -157,9 +157,9 @@ export function SiteReader({
   const [searching, setSearching] = useState(false);
   const [words, setWords] = useState<SearchPage[] | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  // a picture, or a video's expand key, fills the window (malachite#442); the kit hears a root that is there at the
-  // first render, so the whole reader is it, not the page that comes later
-  const lightbox = useLightbox(box);
+  // a picture of the page's text, or a video's expand key, fills the window (malachite#442); the kit hears the page as
+  // soon as it is there. Only the page: a guide's mark in the search is no picture to open
+  const lightbox = useLightbox(docBox);
 
   // a docs build: its version, the site's guides and versions (read once), the site's merged search (read on search)
   const build = useMemo(() => buildOf(file, opts, root), [file, opts, root]);
@@ -275,7 +275,10 @@ export function SiteReader({
   const inText = useCallback((q: string) => inTextItems(words, q, go), [words, go]);
   const others = useCallback(
     (q: string): GuideHit[] =>
-      otherHits(merged, q, build.search ?? root, root, site?.guide).map((h) => ({ ...h, run: () => leave(h.url) })),
+      otherHits(merged, q, build.search ?? root, root, site?.guide, site?.guideVersion).map((h) => ({
+        ...h,
+        run: () => leave(h.url),
+      })),
     [merged, build.search, root, site, leave],
   );
 

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -22 752 322" width="752" height="322">
+<style>
+.s{fill:#ffffff;stroke:#45524d;stroke-width:1.5}
+.label .s{fill:none;stroke:none}
+.w{fill:none;stroke:#5f6d68;stroke-width:1.5}
+.ah{fill:#5f6d68}
+text{fill:#1c2321;font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-anchor:middle}
+.wl{font-size:12px;fill:#4d5a55}
+@media (prefers-color-scheme: dark){.s{fill:#1e2422;stroke:#a3b1ac}.w{stroke:#8e9c97}.ah{fill:#8e9c97}text{fill:#e4ebe8}.wl{fill:#a3b1ac}}
+</style>
+<metadata id="malachite-diagram">
+{"malachite-diagram":1,"shapes":[
+{"id":"P","kind":"box","x":0,"y":72,"w":130,"h":44,"text":"Window"},
+{"id":"S","kind":"box","x":270,"y":72,"w":130,"h":44,"text":"Server"},
+{"id":"R","kind":"box","x":590,"y":0,"w":130,"h":44,"text":"Julia or Python"},
+{"id":"D","kind":"box","x":590,"y":144,"w":130,"h":44,"text":"paperboatd"},
+{"id":"H","kind":"box","x":150,"y":240,"w":130,"h":44,"text":"Hub folder"},
+{"id":"G","kind":"box","x":390,"y":240,"w":130,"h":44,"text":"Versions"},
+{"id":"L","kind":"label","x":473,"y":-6,"w":140,"h":28,"text":"code, output"},
+{"id":"M","kind":"label","x":484,"y":170,"w":116,"h":28,"text":"asks for it"},
+{"id":"N","kind":"label","x":660,"y":82,"w":56,"h":28,"text":"starts"},
+{"id":"O","kind":"label","x":222,"y":184,"w":56,"h":28,"text":"files"},
+{"id":"Q","kind":"label","x":396,"y":184,"w":56,"h":28,"text":"Git"}
+],"arrows":[
+{"from":"P","to":"S","text":"text, questions"},
+{"from":"S","to":"H","text":""},
+{"from":"S","to":"G","text":""},
+{"from":"S","to":"D","text":""},
+{"from":"S","to":"R","text":""},
+{"from":"D","to":"R","text":""}
+]}
+</metadata>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 1 9 5 0 9z"/></marker></defs>
+<g><path class="w" d="M130 94H270" marker-end="url(#ah)"/><text class="wl" x="200" y="88">text, questions</text></g>
+<g><path class="w" d="M335 116V178H215V240" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M335 116V178H455V240" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M400 94H495V166H590" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M400 94H495V22H590" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M655 144V44" marker-end="url(#ah)"/></g>
+<g class="box"><rect class="s" x="0" y="72" width="130" height="44" rx="6"/><text y="98.5"><tspan x="65">Window</tspan></text></g>
+<g class="box"><rect class="s" x="270" y="72" width="130" height="44" rx="6"/><text y="98.5"><tspan x="335">Server</tspan></text></g>
+<g class="box"><rect class="s" x="590" y="0" width="130" height="44" rx="6"/><text y="26.5"><tspan x="655">Julia or Python</tspan></text></g>
+<g class="box"><rect class="s" x="590" y="144" width="130" height="44" rx="6"/><text y="170.5"><tspan x="655">paperboatd</tspan></text></g>
+<g class="box"><rect class="s" x="150" y="240" width="130" height="44" rx="6"/><text y="266.5"><tspan x="215">Hub folder</tspan></text></g>
+<g class="box"><rect class="s" x="390" y="240" width="130" height="44" rx="6"/><text y="266.5"><tspan x="455">Versions</tspan></text></g>
+<g class="label"><rect class="s" x="473" y="-6" width="140" height="28" rx="3"/><text y="12.5"><tspan x="543">code, output</tspan></text></g>
+<g class="label"><rect class="s" x="484" y="170" width="116" height="28" rx="3"/><text y="188.5"><tspan x="542">asks for it</tspan></text></g>
+<g class="label"><rect class="s" x="660" y="82" width="56" height="28" rx="3"/><text y="100.5"><tspan x="688">starts</tspan></text></g>
+<g class="label"><rect class="s" x="222" y="184" width="56" height="28" rx="3"/><text y="202.5"><tspan x="250">files</tspan></text></g>
+<g class="label"><rect class="s" x="396" y="184" width="56" height="28" rx="3"/><text y="202.5"><tspan x="424">Git</tspan></text></g>
+</svg>

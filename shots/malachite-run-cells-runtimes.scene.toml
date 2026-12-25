@@ -1,0 +1,38 @@
+version = 1
+app = "malachite"
+name = "malachite-run-cells-runtimes"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=drain-readings.md"
+
+[shots.crop]
+on = [{ label = "New note: more" }, { css = "button[aria-label^=Runtimes], button[title^=Runtimes]" }, { css = ".popover.runtimes" }, { label = "Panels: show or hide" }]
+pad = 10
+
+[open]
+launch = "malachite"
+folder = "runtimes/tank-study"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 4
+
+[[step]]
+eval = "document.querySelectorAll('.pm-code .cell .row-end > button')[0].click()"
+
+[[step]]
+eval = "new Promise((ok, no) => { const end = Date.now() + 500000; const t = setInterval(() => { const c = document.querySelectorAll('.pm-code .cell')[0]; if (c && c.querySelector('.ofoot') && !c.classList.contains('run')) { clearInterval(t); ok(1); } else if (Date.now() > end) { clearInterval(t); no(c && c.innerText.slice(0, 500)); } }, 2000); })"
+
+[[step]]
+eval = "document.querySelectorAll('.pm-code .cell .row-end > button')[3].click()"
+
+[[step]]
+sleep = 8
+
+[[step]]
+click = { css = "button[aria-label^=Runtimes], button[title^=Runtimes]" }
+
+[[step]]
+sleep = 3
+

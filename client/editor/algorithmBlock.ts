@@ -110,7 +110,7 @@ export class AlgorithmView extends SnippetView {
     this.contentDOM.parentElement!.setAttribute("aria-hidden", String(!editing));
     if (spec && card) this.drawCard(spec.number);
     else this.closeCard();
-    if (editing || !spec) return; // drawn when the caret leaves, as the lines then are
+    if (!spec) return; // drawn also while the lines show: paper has the drawing alone
     const of = `${spec.number} ${spec.level} ${spec.seen} ${this.node.textContent}`;
     if (of === this.of) return;
     this.of = of;

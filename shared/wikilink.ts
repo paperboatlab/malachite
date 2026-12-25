@@ -27,6 +27,18 @@ export const webWords = (address: string, label?: string) => label?.trim() || ad
  *  every second one as code. */
 export const codeParts = (words: string) => words.split(/`([^`]+)`/);
 
+/** A backslash before a punctuation mark, which Markdown reads as the mark itself; in code it is a backslash. */
+const ESCAPED = /(`+)[\s\S]*?\1|\\([!-/:-@[-`{-~])/g;
+const escaped = (s: string, as: (mark: string) => string) =>
+  s.replace(ESCAPED, (all, code, mark) => (code ? all : as(mark)));
+/** Markdown's source as words, as far as its escapes go. */
+export const unescaped = (s: string) => escaped(s, (mark) => mark);
+/** `s` through `clean`, which takes Markdown's marks off: an escaped one is none, and comes out as itself. */
+export const keepingEscapes = (s: string, clean: (s: string) => string) =>
+  clean(escaped(s, (mark) => String.fromCharCode(0xe000 + mark.charCodeAt(0)))).replace(/[\ue000-\ue07f]/g, (c) =>
+    String.fromCharCode(c.charCodeAt(0) - 0xe000),
+  );
+
 /** The pattern of one link, its groups: 1 the `!` of an embed (or none), 2 the target (a web address whole), 3 the
  *  `#part` (with its `#`), 4 the label. `bang`: the first group's pattern (`!?`, or `!` for an embed only); `empty`: a
  *  target may be empty; `start`, `end`: the link is all the text there is, or its start. */

@@ -9,7 +9,7 @@
 // walk (`at`), so Files in contents order draws it where it stands; a line naming a folder (`[[reference]]` where
 // reference/ is a folder) is flagged as such, its fix `[[reference/index]]`: a link always names a note.
 import { fenceAt } from "../cells.ts";
-import { isWebAddress, webWords, wikiLink, wikiWords } from "../wikilink.ts";
+import { isWebAddress, keepingEscapes, webWords, wikiLink, wikiWords } from "../wikilink.ts";
 
 /** A toctree line: its line in the body, the link it names (`[[x]]`, `[[x|label]]`, `[[x#part]]`), or none; `web`: a
  *  `[[https://…]]` line, which names no note. `group`: on the first line of a block, the heading above it (a `##` or
@@ -35,14 +35,15 @@ export const toctreeFence = (line: string) => {
 
 /** A heading's words as the contents' group caption says them: its inline marks and links left out. */
 const captionOf = (raw: string) =>
-  raw
-    .replace(wikiLink("g", { empty: true }), wikiWords)
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\{(?:kbd|menu)\}(?=`)/g, "")
-    .replace(/(?<!\w)_+(?=\S)(.+?)(?<=\S)_+(?!\w)/g, "$1") // _emphasis_ around words; an underscore inside a name stays
-    .replace(/[`*]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  keepingEscapes(raw.replace(wikiLink("g", { empty: true }), wikiWords), (s) =>
+    s
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/\{(?:kbd|menu)\}(?=`)/g, "")
+      .replace(/(?<!\w)_+(?=\S)(.+?)(?<=\S)_+(?!\w)/g, "$1") // _emphasis_ around words; an underscore inside a name stays
+      .replace(/[`*]/g, "")
+      .replace(/\s+/g, " ")
+      .trim(),
+  );
 
 /** The lines of every toctree block in a note's body (its front matter left out), blank lines skipped. The heading above
  *  a block (below the note's own title) is the caption of the group it starts, when it differs from the last block's. */

@@ -329,7 +329,7 @@ test("every embed's static form: the fixture hub's pages are their kept copies",
       card("Embed e1.md#Result"),
       /E1 on the rig[\s\S]*It <strong>held<\/strong>[\s\S]*data-wl="fit.py">fit.py<\/a>/,
     );
-    assert.match(card("Embed e1.md"), /<img src="\/api\/raw\?path=pictures%2Fdot\.png" alt="dot\.png">/);
+    assert.match(card("Embed e1.md"), /<img src="\/api\/raw\?path=pictures%2Fdot\.png" alt="">/);
     assert.match(card("Embed e1.md#Nope"), /has no heading “Nope”\. It has:[\s\S]*Result/);
     // a CSV's plot as SVG, names as rows, over 1 MB named
     assert.match(card("Embed runs/run.csv"), /4 rows · 3 columns[\s\S]*theta[\s\S]*<svg class="rd-plot"/);

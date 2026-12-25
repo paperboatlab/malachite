@@ -37,7 +37,17 @@ import { makeRoutes } from "./routes/makeRoutes.ts";
 import { readerRoutes } from "./routes/readerRoutes.ts";
 import { siteRoutes } from "./routes/siteRoutes.ts";
 import type { Who } from "./who.ts";
-import { type Guest, Share, sharedJulia, SHARE_HELP, shareArgs, shareTo, type ShareTo, shareWords } from "./share.ts";
+import {
+  type Guest,
+  Share,
+  sharedJulia,
+  SHARE_HELP,
+  shareArgs,
+  shareTo,
+  type ShareTo,
+  shareWords,
+  untold,
+} from "./share.ts";
 import { codeFile, newCode, spoken } from "./shareCode.ts";
 
 export const DEFAULT_PORT = 30474; // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
@@ -561,8 +571,14 @@ export function serve(
     } catch (e) {
       if (res.destroyed || res.socket?.destroyed) return; // the window went away before the answer: nothing to say, and no error
       // a refusal names its catalogue message (shared/messages.ts): the page's toast offers Learn more on its page
-      if (e instanceof HubError)
+      if (e instanceof HubError) {
+        // what failed inside, and why, is for the terminal here: others get the sentence that says so
+        if (guest && e.status === 500 && e.id === "malachite.msg.server-failed") {
+          console.error(`malachite: share: ${e.message}`);
+          return no(500, untold());
+        }
         return no(e.status, { error: e.message, id: e.id, ...(e instanceof Moved && { moved: e.to }) });
+      }
       if (e instanceof ControlError) return no(503, { error: e.message, id: e.id });
       if (e instanceof NoSession) return no(409, { error: e.message, id: e.id });
       // a file not saved (read-only, a full disk): the kit's words name it, and it is as it was
@@ -572,10 +588,13 @@ export function serve(
       // the system's bare line: one that already says what failed (the trash: "a.csv couldn't go to the trash: …") stays
       const bare = String((e as Error).message).startsWith(`${(e as NodeJS.ErrnoException).code}:`);
       const code = bare ? (e as NodeJS.ErrnoException).code : "";
-      if (code === "ENOSPC" || code === "EDQUOT") return send(res, 507, refusal(say("malachite.msg.disk-full")));
+      // (Git's words for a full disk are that too)
+      if (code === "ENOSPC" || code === "EDQUOT" || diskFull({ stderr: (e as { stderr?: unknown }).stderr }))
+        return send(res, 507, refusal(say("malachite.msg.disk-full")));
       if (code === "EACCES" || code === "EPERM" || code === "EROFS")
         return send(res, 403, refusal(say("malachite.msg.write-denied")));
       console.error(e);
+      if (guest) return no(500, untold());
       return no(500, refusal(say("malachite.msg.server-failed", { error: String((e as Error).message ?? e) })));
     }
   };

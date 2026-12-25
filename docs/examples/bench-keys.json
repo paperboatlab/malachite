@@ -1,0 +1,9 @@
+{
+  "schema": "paperboat-keys/1",
+  "app": "bench",
+  "keys": [
+    { "keys": "Ctrl Enter", "label": "Start the run", "menu": "Run", "where": "window" },
+    { "keys": "Space", "label": "Mark this moment", "where": "canvas" },
+    { "keys": "Ctrl K", "label": "Search", "from": "kit" }
+  ]
+}

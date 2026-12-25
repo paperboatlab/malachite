@@ -1,0 +1,57 @@
+version = 1
+app = "malachite"
+name = "malachite-draw-a-diagram-canvas"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=projects/tank-level/notes/tank-characterisation-v2.md"
+[shots.crop]
+on = [{ css = "[data-shot=diagram]", pad = [34, 26] }]
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 3
+
+[[step]]
+eval = "document.querySelector('[title^=\"Edit the diagram\"]').click()"
+
+[[step]]
+sleep = 3
+
+[[step]]
+click = { text = "Step and record", in = { help = "malachite.panel.note" } }
+
+[[step]]
+sleep = 2
+
+[[step]]
+eval = "let e = document.querySelector('[title=\"Select (V)\"]'); while (!e.textContent.includes('Done')) e = e.parentElement; e.setAttribute('data-shot', 'diagram')"
+
+[[step]]
+eval = "[...document.querySelectorAll('button, div, span')].filter(e => /^\\s*\\d+\\s*words\\s*$/.test(e.textContent)).forEach(e => e.style.visibility = 'hidden')"
+
+[[step]]
+eval = "const s = document.createElement('style'); s.textContent = '.pm-doc p { visibility: hidden !important } [data-shot=diagram] p { visibility: visible !important }'; document.head.append(s)"
+
+[[mark]]
+kind = "number"
+n = 1
+on = { label = "Select (V)" }
+place = "left"
+
+[[mark]]
+kind = "number"
+n = 2
+on = { label = "Align left (2 or more selected)" }
+place = "bottom"
+
+[[mark]]
+kind = "number"
+n = 3
+on = { css = "[data-shot=diagram] button:has(kbd)" }
+place = "top"

@@ -1,0 +1,113 @@
+version = 1
+app = "malachite"
+name = "malachite-show-results-in-a-note-card"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=drain-readings.md"
+
+[shots.crop]
+on = { css = ".pm-embed" }
+pad = 36
+
+[open]
+launch = "malachite"
+folder = "card/tank-study"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 4
+
+[[step]]
+eval = "[...document.querySelectorAll('button')].find(b => (b.title || '').startsWith('Dual measurement')).click()"
+
+[[step]]
+sleep = 2
+
+[[step]]
+eval = "const o = document.querySelector('.embedcard .u-over'); const r = o.getBoundingClientRect(); const X = v => r.x + r.width * v / 85, y = r.y + r.height / 3; const t = document.elementFromPoint(X(28.333), y); for (const [ty, x, b] of [['pointermove',0,0],['mousemove',0,0],['pointerdown',0,1],['mousedown',0,1]]) { const Ev = ty.startsWith('pointer') ? PointerEvent : MouseEvent; t.dispatchEvent(new Ev(ty, {bubbles: true, clientX: x === 0 ? X(28.333) : X(20), clientY: y, button: 0, buttons: b, pointerId: 1, isPrimary: true, view: window})); }"
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "const o = document.querySelector('.embedcard .u-over'); const r = o.getBoundingClientRect(); const X = v => r.x + r.width * v / 85, y = r.y + r.height / 3; const t = document.elementFromPoint(X(28.333), y); for (const [ty, x, b] of [['pointermove',1,1],['mousemove',1,1]]) { const Ev = ty.startsWith('pointer') ? PointerEvent : MouseEvent; t.dispatchEvent(new Ev(ty, {bubbles: true, clientX: x === 0 ? X(28.333) : X(20), clientY: y, button: 0, buttons: b, pointerId: 1, isPrimary: true, view: window})); }"
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "const o = document.querySelector('.embedcard .u-over'); const r = o.getBoundingClientRect(); const X = v => r.x + r.width * v / 85, y = r.y + r.height / 3; const t = document.elementFromPoint(X(28.333), y); for (const [ty, x, b] of [['pointerup',1,0],['mouseup',1,0]]) { const Ev = ty.startsWith('pointer') ? PointerEvent : MouseEvent; t.dispatchEvent(new Ev(ty, {bubbles: true, clientX: x === 0 ? X(28.333) : X(20), clientY: y, button: 0, buttons: b, pointerId: 1, isPrimary: true, view: window})); }"
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "const o = document.querySelector('.embedcard .u-over'); const r = o.getBoundingClientRect(); const X = v => r.x + r.width * v / 85, y = r.y + r.height / 3; const t = document.elementFromPoint(X(56.667), y); for (const [ty, x, b] of [['pointermove',0,0],['mousemove',0,0],['pointerdown',0,1],['mousedown',0,1]]) { const Ev = ty.startsWith('pointer') ? PointerEvent : MouseEvent; t.dispatchEvent(new Ev(ty, {bubbles: true, clientX: x === 0 ? X(56.667) : X(60), clientY: y, button: 0, buttons: b, pointerId: 1, isPrimary: true, view: window})); }"
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "const o = document.querySelector('.embedcard .u-over'); const r = o.getBoundingClientRect(); const X = v => r.x + r.width * v / 85, y = r.y + r.height / 3; const t = document.elementFromPoint(X(56.667), y); for (const [ty, x, b] of [['pointermove',1,1],['mousemove',1,1]]) { const Ev = ty.startsWith('pointer') ? PointerEvent : MouseEvent; t.dispatchEvent(new Ev(ty, {bubbles: true, clientX: x === 0 ? X(56.667) : X(60), clientY: y, button: 0, buttons: b, pointerId: 1, isPrimary: true, view: window})); }"
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "const o = document.querySelector('.embedcard .u-over'); const r = o.getBoundingClientRect(); const X = v => r.x + r.width * v / 85, y = r.y + r.height / 3; const t = document.elementFromPoint(X(56.667), y); for (const [ty, x, b] of [['pointerup',1,0],['mouseup',1,0]]) { const Ev = ty.startsWith('pointer') ? PointerEvent : MouseEvent; t.dispatchEvent(new Ev(ty, {bubbles: true, clientX: x === 0 ? X(56.667) : X(60), clientY: y, button: 0, buttons: b, pointerId: 1, isPrimary: true, view: window})); }"
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "const t = document.querySelector('.embedcard .cursors').innerText; if (!t.includes('A x=20.000') || !t.includes('B x=60.000')) throw new Error(t)"
+
+[[step]]
+eval = "document.head.appendChild(document.createElement('style')).textContent = '.pm-embed .pm-eacts { opacity: 1 !important; visibility: visible !important; display: inline-flex !important } .pm-embed .embedcard > .chd { padding-right: 40px !important } .pm-doc h1 { margin-bottom: 56px !important }'"
+
+[[step]]
+sleep = 2
+
+[[step]]
+eval = "const o = document.querySelector('.embedcard .u-over'); const q = o.getBoundingClientRect(); for (const t of ['pointermove', 'mousemove']) o.dispatchEvent(new (t[0] === 'p' ? PointerEvent : MouseEvent)(t, {bubbles: true, clientX: q.x + q.width * 60 / 85, clientY: q.y + q.height / 3, view: window})); const c = document.querySelector('.embedcard .cell') || document.querySelector('.embedcard'); const r = c.getBoundingClientRect(); const g = document.elementFromPoint(r.x - 22, r.y + 13); if (g && !g.contains(c)) (g.closest('button, .pm-gutter, svg') || g).style.visibility = 'hidden'"
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "[...document.querySelectorAll('.embedcard .pb-plot2d-btn')].find(b => b.textContent === 'grid').click()"
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "[...document.querySelectorAll('.embedcard .pb-plot2d-btn')].find(b => b.textContent === 'grid').click()"
+
+[[step]]
+sleep = 1
+
+[[mark]]
+kind = "number"
+n = 1
+on = { css = ".embedcard .rpath" }
+place = "top"
+
+[[mark]]
+kind = "number"
+n = 2
+on = { css = ".pm-eacts button" }
+place = "top"
+
+[[mark]]
+kind = "number"
+n = 3
+on = { css = ".embedcard .cursors > span:nth-child(4)" }
+place = "right"
+
+[[mark]]
+kind = "number"
+n = 4
+on = { css = ".embedcard .pb-plot2d-tools" }
+place = "left"
+
