@@ -11,11 +11,12 @@ An embed shows a file inside a note: `![[drain.csv]]` on a line of its own draws
 | [Note](#notes), `.md` | Its text, or one section of it |
 | [Data](#data), `.csv` | A plot, or the first rows |
 | [Script](#scripts), `.jl` or `.py` | Its code, a button to run it, and its result |
-| [Model](#models), `.mo` | Its name and description, and the models inside it |
+| [Modelica model](#modelica-models), `.mo` | Its name and description, and the models inside it |
 | [Flow](#flows), `.psf` or `.pss` | Its blocks and wires, or one part of them |
 | [Station](#flows), `.pst` | Its name and version, and the flow that comes with it |
 | [Diagram](#diagrams), `.diagram.svg` | The drawing |
 | [Picture](#pictures), `.svg`, `.png`, `.jpg`, `.webp`, `.avif`, `.gif`, `.bmp` | The picture |
+| [3D model](#3d-models), `.stl`, `.obj`, `.ply`, `.glb`, `.gltf` | The model, to turn and zoom |
 | [Video](#video-and-sound), `.mp4`, `.m4v`, `.webm`, `.mov`, `.ogv` | A player |
 | [Sound](#video-and-sound), `.mp3`, `.m4a`, `.wav`, `.ogg`, `.oga`, `.flac` | A player |
 | [Any other file](#other-files) | A card with its name |
@@ -69,7 +70,7 @@ A file with words in the first column shows as a table with its first 8 rows:
 
 The script runs in its own folder, so it finds the files beside it. **Source** unfolds the code. The word beside the name says how the result stands to the file: *cached* while it belongs to it, *stale · file changed* after you edit the script. [[guides/run/run-a-script|Run a script]] has all the states, and shows how a cell uses the variables of a script.
 
-## Models
+## Modelica models
 
 ```markdown
 ![[Tank.mo]]
@@ -102,10 +103,10 @@ Dashed ends are wires to the rest of the flow. A `.pss` file is one subsystem or
 ## Diagrams
 
 ```markdown
-![Diagram](diagrams/drain-test-1.diagram.svg)
+![The steps of a drain test](diagrams/drain-test-1.diagram.svg)
 ```
 
-![Diagram](../guides/write/diagrams/draw-a-diagram-1.diagram.svg)
+![The steps of a drain test](../guides/write/diagrams/draw-a-diagram-1.diagram.svg)
 
 These are the drawings you [[guides/write/draw-a-diagram|make in a note]]. **Edit** opens the canvas in place.
 
@@ -141,6 +142,16 @@ for theme, ink, line in [("light", "#1c1c1c", "#2a78d6"), ("dark", "#ececec", "#
 
 A picture on the web shows as well, as `![The rig](https://example.org/rig.png)`. The site it comes from isn't told which page shows it.
 
+## 3D models
+
+```markdown
+![[sensor-bracket.stl]]
+```
+
+![[guides/write/sensor-bracket.stl]]
+
+Drag the model to turn it. [[guides/write/show-a-3d-model|Show a 3D model]] has the keys, the largest size of a file, and what its messages mean.
+
 ## Video and sound
 
 ```markdown
@@ -152,7 +163,7 @@ Both get a player with the usual controls. Which of the formats play depends on 
 
 ## Other files
 
-A PDF, a spreadsheet, a file of results: the note shows a card with the name of the file and the app that opens it. Click the card to open the file.
+A PDF, a spreadsheet, a STEP file: the note shows a card with the name of the file and the app that opens it. Click the card to open the file.
 
 An address on the web that isn't a picture, such as `![[https://example.org]]`, shows as a link.
 

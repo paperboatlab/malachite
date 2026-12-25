@@ -15,7 +15,7 @@ A hub is one folder that all Paperboat apps share. A note can therefore show a f
 | Topic | What you do there |
 | --- | --- |
 | [[getting-started\|Getting started]] | Make a hub, write a note and run a first cell |
-| [[guides/write/index\|Write notes]] | Make notes, structure them, and add tables, formulas, pictures and links |
+| [[guides/write/index\|Write notes]] | Make notes, structure them, and add tables, formulas, algorithms, pictures, 3D models and links |
 | [[guides/run/index\|Run code]] | Run Julia and Python in a note, in cells and from script files |
 | [[guides/see-results/index\|See results]] | Draw data, flows and models in a note; search the hub, sort it, follow its links |
 | [[guides/organise/index\|Organise a hub]] | Manage files, set a reading order, restore versions, seal notes, make packages |

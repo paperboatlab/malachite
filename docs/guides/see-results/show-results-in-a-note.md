@@ -115,11 +115,12 @@ The files of the other Paperboat apps show in a note as well. This is the flow t
 | `![[watering.psf]]` | A flow of Simplicial with its blocks and wires |
 | `![[watering.psf#Each pot]]` | One group of blocks from it |
 | `![[ToneFilter.mo]]` | The name of a Modelica model, its description and the models inside it |
+| `![[sensor-bracket.stl]]` | A part as a [[guides/write/show-a-3d-model\|3D model]] that you can turn |
 | `![[cooling.jl]]` | A script with a button to [[guides/run/run-a-script\|run it]] |
 | `![[pump-check]]` | The text of another note |
 | `![[pump-check#Result]]` | One section of it |
 
-An embed only shows the file. Point at it and press the button at its right to open the file in the app it belongs to. The **⋯** menu beside it can also rename the file, copy the link, put another file in its place with **Edit embed**, or move it to the trash.
+An embed only shows the file. Point at it and press the button at its right to open the file in the app it belongs to. The **⋮** menu beside it can also rename the file, copy the link, put another file in its place with **Edit embed**, or move it to the trash.
 
 ## Troubleshooting
 

@@ -4,7 +4,7 @@ id: n_notesyntax
 
 # Note syntax
 
-A note is a text file in Markdown, the plain format that GitHub and many other programs read as well. Malachite adds a few things for lab work: links between notes, formulas, callouts, cells that run, and files shown in place. This page has all of it. Each part shows what stands in the file, and right below it what you see.
+A note is a text file in Markdown, the plain format that GitHub and many other programs read as well. Malachite adds a few things for lab work: links between notes, formulas, algorithms, callouts, cells that run, and files shown in place. This page has all of it. Each part shows what stands in the file, and right below it what you see.
 
 You rarely type all the signs. The note shapes a line as you write it, and the `/` menu inserts the rest; [[guides/write/edit-a-note|Edit a note]] shows both. To see the signs, choose {menu}`View > Edit source`.
 
@@ -23,11 +23,13 @@ You rarely type all the signs. The note shapes a line as you write it, and the `
 | [Formula in a sentence](#formulas) | `$` | **Math** |
 | [Formula on its own line](#formulas) | | **Equation** |
 | [Table](#tables) | | **Table** |
-| [Code block](#code) | three backticks | **Code block** |
-| [Cell that runs](#cells) | | **Julia snippet**, **Python snippet** |
+| [Code block](#code) | three backticks and the language, then {kbd}`Enter` | **Code block** |
+| [Cell that runs](#cells) | the same with `julia` or `python` | **Julia snippet**, **Python snippet** |
+| [Algorithm](#algorithms) | the same with `algorithm` | **Algorithm** |
 | [Diagram](#diagrams) | | **Diagram** |
 | [Separator](#separators) | `---` on an empty line | **Separator** |
-| [Callout](#callouts), [contents](#contents) | in the source | |
+| [Callout](#callouts) | `> [!tip]` | |
+| [Contents](#contents) | three backticks and `toctree`, then {kbd}`Enter` | |
 | [Properties](#properties) | **Add property** above the title | |
 
 ## Headings
@@ -56,7 +58,7 @@ The level rises slowly.
 
 After a minute it stands still.
 
-An empty line starts a new paragraph. A single line break only joins the lines, as the first two show. To break a line inside a paragraph, end it with a backslash or with two spaces:
+An empty line starts a new paragraph. A single line break only joins the lines, as the first two show. To break a line inside a paragraph, press {kbd}`Shift Enter`. In the file, such a line ends with a backslash or with two spaces:
 
 ```markdown
 Pump 2, on the bench\
@@ -154,7 +156,7 @@ A `-` after the bracket folds the callout until somebody clicks its title. A `+`
 | `danger` | `error` | red |
 | `bug` | | red |
 
-Any other word gives a `note`. The `/` menu has no callouts. Paste one into an empty line, or write it in the source, with {menu}`View > Edit source`.
+Any other word gives a `note`. To write a callout in a note, type `> [!tip]` on an empty line and then its title. {kbd}`Enter` goes on to the text below the title.
 
 ## Tables
 
@@ -170,7 +172,7 @@ Any other word gives a `note`. The `/` menu has no callouts. Paste one into an e
 | A | 6.0 mm | 89 s |
 | B | 8.0 mm | 50 s |
 
-- Colons in the second row align a column of the note: `:---` left, `:---:` centre, `---:` right.
+- Colons in the second row align a column: `:---` left, `:---:` centre, `---:` right.
 - Write a bar inside a cell as `\|`. That goes for links too: `[[pump-check\|the check]]`.
 - Leave the cells of the first row empty for a table without a header.
 - When you drag a column wider, Malachite notes the widths in a line below the table: `<!-- table widths: auto 18 auto -->`. It doesn't show in the note.
@@ -211,7 +213,7 @@ height = 40.0
 outlet = "6 mm"
 ```
 
-The word after the three backticks is the language. Julia, Python, Bash, JSON, TOML, YAML and Modelica have colours; any other code is plain text. To show a whole block with its backticks, as this page does, put `~~~` or four backticks above and below it. What stands inside is an example, and never runs.
+The word after the three backticks is the language. Julia, Python, Bash, JSON, TOML, YAML and Modelica have colours, and in the reader C++, JavaScript and HTML have them too. Any other code is plain text. To show a whole block with its backticks, as this page does, put `~~~` or four backticks above and below it. What stands inside is an example, and never runs.
 
 ## Cells
 
@@ -231,17 +233,49 @@ sum(level) / len(level)
 
 The result isn't part of the note's text. Malachite keeps it in the hub beside the note, so others see it without running anything. [[guides/run/run-cells|Run cells]] is the page on using them.
 
+## Algorithms
+
+An `algorithm` block holds the steps of a method. The note numbers them and draws them as a paper does:
+
+~~~markdown
+```algorithm
+Algorithm: Fill the tank
+Input: the wanted level h_0
+
+switch the pump on
+repeat until h >= h_0
+  wait one second  // the pump is slow
+  read the level h
+switch the pump off
+```
+~~~
+
+```algorithm
+Algorithm: Fill the tank
+Input: the wanted level h_0
+
+switch the pump on
+repeat until h >= h_0
+  wait one second  // the pump is slow
+  read the level h
+switch the pump off
+```
+
+`Algorithm:`, `Input:` and `Output:` stand at the top, and you can leave out each of them. Below them every line is a step. Spaces at the start of a line put the step inside the loop or the choice above it, and `//` begins a remark.
+
+You rarely type these lines: in the note, a card has a field for each part. [[guides/write/write-an-algorithm|Write an algorithm]] shows it, with the words for loops and choices and the signs for formulas.
+
 ## Diagrams
 
 A diagram is a picture file of Malachite's own, with a name that ends in `.diagram.svg`. The note embeds it:
 
 ```markdown
-![Diagram](diagrams/drain-test-1.diagram.svg)
+![The steps of a drain test](diagrams/drain-test-1.diagram.svg)
 ```
 
-![Diagram](../guides/write/diagrams/draw-a-diagram-1.diagram.svg)
+![The steps of a drain test](../guides/write/diagrams/draw-a-diagram-1.diagram.svg)
 
-**Edit** opens its canvas in the note; see [[guides/write/draw-a-diagram|Draw a diagram]]. A `mermaid` code block from another program shows as its text. **Convert to a drawing** turns a flow chart in it into such a diagram.
+The words in brackets stand below the drawing. **Edit** opens its canvas in the note; see [[guides/write/draw-a-diagram|Draw a diagram]]. A `mermaid` code block from another program shows as its text. **Convert to a drawing** turns a flow chart in it into such a diagram.
 
 ## Links
 
@@ -267,6 +301,8 @@ The sensor is described on [the maker's page](https://example.org).
 | `[the check][1]`, and on a line of its own `[1]: tests/pump-check.md` | An address written once and used in several places |
 | `[Hubs](pb:paperboat/concepts/hubs)` | A page of a Paperboat guide, for example [Hubs](pb:paperboat/concepts/hubs) |
 
+In the [[concepts/the-reader|reader]], a link without words of your own shows the title of the note. So the first link above is written `[[link-notes]]` and reads *Link notes*.
+
 A link can go to the hub's files, to `http` and `https`, to a mail address, and to a guide with `pb:`. With any other address, such as `file:`, only the words show. [[concepts/links-and-contents|Links and contents]] says which file a short name finds when two have the same.
 
 ## Tags
@@ -289,7 +325,7 @@ An exclamation mark before a link shows the file in place:
 
 ![[guides/write/add-properties#Tag words in the text]]
 
-An embed stands on a line of its own. The same sign shows data, scripts, flows and models; [[reference/embeds|Embeds]] has each kind with its result.
+An embed stands on a line of its own. The same sign shows data, scripts, flows, 3D models and more; [[reference/embeds|Embeds]] has each kind with its result.
 
 ## Pictures
 
@@ -299,7 +335,7 @@ An embed stands on a line of its own. The same sign shows data, scripts, flows a
 
 ![The level falls from 40 cm to zero in 85 seconds](../examples/drain-light.svg)
 
-The words in brackets describe the picture for people who can't see it. The path starts at the folder of the note. `![[drain.svg]]` works too and finds the picture by its name. A picture is as wide as the text allows, or as its own size if that is smaller.
+The words in brackets are the caption, and a screen reader reads them out. A line in italics below the picture [[guides/write/add-pictures-and-files#give-a-picture-a-caption|takes the place of the caption]]. The path starts at the folder of the note. `![[drain.svg]]` works too and finds the picture by its name. A picture is as wide as the text allows, or as its own size if that is smaller.
 
 ## Keys and menus
 
@@ -397,7 +433,7 @@ After `reference` stands what the table shows: `keys`, `commands`, `settings` or
 
 ## What stays as you wrote it
 
-- **HTML** shows as text and never runs. In the note it stands on a card that says *kept as written*.
+- **HTML** shows as text and never runs. In the note it stands on a card that says *kept as written*. A comment, `<!-- like this -->`, is on such a card too, and your readers don't see it.
 - **Footnotes**, highlighted words (`==like this==`), raised numbers (`x^2^`) and names of emoji (`:smile:`) show as the characters you typed. For raised numbers, use a formula: $x^2$.
 - **Questions to the hub**, such as "all open experiments", have no sign. That is what a [[guides/see-results/use-views|view]] is for.
 

@@ -31,13 +31,17 @@ Above its text a note has properties, such as its kind, its status and its tags.
 ```toctree hidden
 [[guides/write/make-a-table]]
 [[guides/write/write-equations]]
+[[guides/write/write-an-algorithm]]
 [[guides/write/add-pictures-and-files]]
+[[guides/write/show-a-3d-model]]
 [[guides/write/draw-a-diagram]]
 ```
 
 - [[guides/write/make-a-table|Make a table]]: fill it in the note, sort it, or paste the rows from a spreadsheet
 - [[guides/write/write-equations|Write equations]]: write a formula in a sentence or on a line of its own, and see it drawn as you type
+- [[guides/write/write-an-algorithm|Write an algorithm]]: set down the steps of a method with loops, choices and formulas, as a paper prints them
 - [[guides/write/add-pictures-and-files|Add pictures and files]]: bring photos, videos and data into the note, and mark up a picture
+- [[guides/write/show-a-3d-model|Show a 3D model]]: put a part into the note that readers can turn and zoom
 - [[guides/write/draw-a-diagram|Draw a diagram]]: draw boxes, decisions and arrows in the note
 
 ### Links

@@ -21,6 +21,7 @@ These keys are in no menu:
 | `/` | Opens the [[guides/write/edit-a-note\|menu of blocks]] |
 | `[[`, `![[` | Offers the files of the hub, to link to one or to show it |
 | {kbd}`Enter` | Starts the next paragraph, or the next item of a list. On an empty item it ends the list |
+| {kbd}`Shift Enter` | Starts a new line in the same paragraph |
 | {kbd}`Tab`, {kbd}`Shift Tab` | Moves an item of a list in, or out |
 | {kbd}`Backspace` | Right after a line became a heading or a list: brings back what you typed |
 | {kbd}`Ctrl Enter` | Runs the cell that the cursor is in |
@@ -54,7 +55,10 @@ Moving and duplicating work while you type too, on the block with the cursor.
 | --- | --- | --- |
 | {kbd}`Tab`, {kbd}`Shift Tab` | In a table | Goes to the next cell, or the one before |
 | {kbd}`Enter` | In a table | Goes to the cell below. In the last row it adds a row |
-| {kbd}`Esc` | In an equation | Closes it |
+| {kbd}`Enter` | In an [[guides/write/write-an-algorithm\|algorithm]] | Goes to the next field, and after the last one adds a step. In an empty step it leaves the loop or the choice |
+| {kbd}`Backspace` | In an empty step of an algorithm | Removes the step |
+| {kbd}`Up`, {kbd}`Down`, {kbd}`Left`, {kbd}`Right` | On the dots of a step | Moves the step: past the others, out of a loop, or into one |
+| {kbd}`Esc` | In an algorithm or an equation | Closes it |
 | {kbd}`Enter` | In the field of a formula | Puts the formula into the sentence |
 | {kbd}`Alt Up`, {kbd}`Alt Down` | In a [[guides/organise/set-contents-order\|contents list]] | Moves the line |
 
@@ -79,6 +83,7 @@ Moving and duplicating work while you type too, on the block with the cursor.
 | {kbd}`Alt Up`, {kbd}`Alt Down` | Moves the line up, or down |
 | {kbd}`Shift Alt Up`, {kbd}`Shift Alt Down` | Copies the line above, or below |
 | {kbd}`Ctrl Shift K` | Deletes the line |
+| {kbd}`Ctrl /` | Makes the line a comment, or a line of code again |
 | {kbd}`Tab`, {kbd}`Shift Tab` | Moves the line in, or out. In a table, goes to the next cell or the one before |
 | {kbd}`F3`, {kbd}`Shift F3` | Goes to the next match, or the one before |
 | {kbd}`Ctrl Alt G` | Goes to the line whose number you type |
@@ -87,8 +92,6 @@ Moving and duplicating work while you type too, on the block with the cursor.
 With the [[reference/settings#editor|keys of Vim or Helix]] this editor takes theirs. {kbd}`Ctrl S` and the keys that run cells stay the same.
 
 ## In a diagram
-
-Click the canvas first.
 
 | Keys | What they do |
 | --- | --- |
@@ -126,6 +129,8 @@ Click the canvas first.
 | | In **Files** and on **Views** | Takes back the last move, new name or deletion |
 | {kbd}`Ctrl B` | In the window | Shows or hides **Files** |
 | | In the reader | Shows or hides the contents |
+| {kbd}`Ctrl /` | In the source and in scripts | Makes the line a comment |
+| | Elsewhere | Shows the keyboard shortcuts |
 | {kbd}`F1` | In a panel or a dialog | Opens its section in [[reference/interface\|Interface]] |
 | | Elsewhere | Opens this guide |
 
