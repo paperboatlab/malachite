@@ -145,7 +145,6 @@ export type NoteBayProps = {
   ) => ReactNode;
   restored: number;
   ro: boolean;
-  runAll: () => Promise<void>;
   runs: Record<string, Run>;
   setCtx: Dispatch<SetStateAction<{ x: number; y: number; at: number | null } | null>>;
   setMode: Dispatch<SetStateAction<Mode>>;
@@ -218,7 +217,6 @@ export function NoteBay(o: NoteBayProps) {
     renderEmbed,
     restored,
     ro,
-    runAll,
     showVersions,
     runs,
     setCtx,
@@ -456,9 +454,6 @@ export function NoteBay(o: NoteBayProps) {
                       a.start();
                       release();
                     }
-                  }}
-                  onRunAll={() => {
-                    if (note.cells.length && !note.sealed) runAll();
                   }}
                   say={(id, values) => show(toast(id, values))}
                   palette={codePalette}

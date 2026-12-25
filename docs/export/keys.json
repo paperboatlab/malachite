@@ -177,7 +177,7 @@
       "command": "note.runall",
       "label": "Run all cells",
       "menu": "Note",
-      "where": "editor"
+      "where": "window"
     },
     {
       "keys": "Ctrl K",

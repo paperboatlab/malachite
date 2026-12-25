@@ -182,3 +182,46 @@ test("a new diagram has the keyboard, and has it back after a shape's text", { s
     await t.close();
   }
 });
+
+test("Ctrl Shift Enter runs the cells once, wherever the keyboard is", { skip, timeout: 90_000 }, async () => {
+  const t = await setup();
+  try {
+    const text = "# Cells\n\nWords.\n\n```python\n1\n```\n",
+      page = await t.open("a.md", text);
+    let asked = 0;
+    await page.route("**/api/run-all", (r) => {
+      asked++;
+      return r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"no session"}' });
+    });
+    const once = async (where: string) => {
+      await page.waitForTimeout(200);
+      asked = 0;
+      await page.keyboard.press(`${MOD}+Shift+Enter`);
+      for (let i = 0; !asked && i < 50; i++) await page.waitForTimeout(100);
+      await page.waitForTimeout(400);
+      assert.equal(asked, 1, where);
+    };
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await once("nothing has the keyboard, as after the search");
+    await at(page, "Words.");
+    await once("in the note");
+    for (const keymap of ["standard", "vim", "helix"]) {
+      await page.evaluate(
+        (value) =>
+          fetch("/api/settings", {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ "editor.keymap": value }),
+          }),
+        keymap,
+      );
+      await page.goto(`${t.url}?open=a.md&mode=source`);
+      await page.locator(".cm-line", { hasText: "Words." }).click();
+      await once(`in the source, ${keymap}`);
+      assert.equal(fs.readFileSync(t.file("a.md"), "utf8"), text, "and writes nothing");
+    }
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
