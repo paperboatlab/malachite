@@ -1,0 +1,80 @@
+version = 1
+app = "malachite"
+name = "malachite-run-cells-output"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=drain-readings.md"
+
+[shots.crop]
+on = [{ css = "[data-shot=c1]" }, { css = "[data-shot=c2]" }]
+pad = 36
+
+[open]
+launch = "malachite"
+folder = "cells/tank-study"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+eval = "document.head.appendChild(document.createElement('style')).textContent = '[data-help=\"malachite.panel.note\"] h1 { margin-bottom: 48px !important }'"
+
+[[step]]
+sleep = 3
+
+[[step]]
+eval = "document.querySelectorAll('[data-help=\"malachite.panel.note\"] .cell .row-end > button')[0].click()"
+
+[[step]]
+sleep = 45
+
+[[step]]
+eval = "document.querySelectorAll('[data-help=\"malachite.panel.note\"] .cell .row-end > button')[1].click()"
+
+[[step]]
+sleep = 20
+
+[[step]]
+eval = "const n = document.querySelectorAll('[data-help=\"malachite.panel.note\"] .cell .ofoot').length; if (n !== 2) throw new Error('outputs ' + n)"
+
+[[step]]
+sleep = 2
+
+[[step]]
+eval = "const b = document.querySelector('[data-help=\"malachite.panel.note\"] .pm-code'); b.querySelector('.cm-content').focus(); b.scrollIntoView({block: 'start'}); b.closest('.edit.blocks').scrollTop -= 30"
+
+[[step]]
+sleep = 3
+
+[[step]]
+eval = "[...document.querySelectorAll('[data-help=\"malachite.panel.note\"] .pm-code')].forEach((e, i) => e.setAttribute('data-shot', 'c' + (i + 1)))"
+
+[[mark]]
+kind = "number"
+n = 1
+on = { css = "[data-shot=c1] .chd .tag" }
+place = "left"
+
+[[mark]]
+kind = "number"
+n = 2
+on = { css = "[data-shot=c1] .row-end > button" }
+place = "left"
+
+[[mark]]
+kind = "number"
+n = 3
+on = { css = "[data-shot=c1] .chd span[title]" }
+place = "right"
+
+[[mark]]
+kind = "number"
+n = 4
+on = { css = "[data-shot=c1] .out" }
+place = "left"
+
+[[mark]]
+kind = "number"
+n = 5
+on = { css = "[data-shot=c1] .ofoot" }
+place = "left"
+
