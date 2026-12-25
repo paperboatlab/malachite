@@ -53,6 +53,8 @@ export const OPEN: Record<string, Fields> = {
   "GET /api/station": { read: ["path"] },
   "POST /api/upload": { write: ["path"] },
   "GET /api/log": {},
+  // which languages have a cell running: the news of each cell says it to every page anyway
+  "GET /api/running": {},
   // live editing (live.ts): the note a window has open, the steps it made, the words it keeps; its being there
   "POST /api/live/join": { write: ["path"] },
   "POST /api/live/steps": { write: ["path"] },
