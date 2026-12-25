@@ -84,12 +84,15 @@ export function readerHub(
           return undefined;
         }
       },
-      // a drawing (.svg) has no pixels: its own size is the one it was drawn for
-      width: (p) => {
-        if (scale === 1 || !isShot(p) || /\.svg$/i.test(p)) return undefined;
+      size: (p) => {
+        if (!hub.showable(p)) return undefined;
         try {
-          const size = pictureSizeOf(hub.resolve(p));
-          return size ? Math.max(1, Math.round(size.width / scale)) : undefined;
+          const size = hub.opened(p, (fd) => pictureSizeOf(fd, true), hub.asNamed(p));
+          if (!size) return undefined;
+          // a drawing (.svg) has no pixels: its own size is the one it was drawn for
+          const by = isShot(p) && !/\.svg$/i.test(p) ? scale : 1,
+            drawn = (n: number) => Math.max(1, Math.round(n / by));
+          return { width: drawn(size.width), height: drawn(size.height) };
         } catch {
           return undefined;
         }

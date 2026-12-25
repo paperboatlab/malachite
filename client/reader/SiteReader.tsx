@@ -21,6 +21,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { BookContents, SearchPage, SiteVersions } from "../../shared/reader/book.ts";
 import type { INTERFACE } from "../help.ts";
+import { atHeading } from "./atHeading.ts";
 import { linkTips } from "./linkTips.ts";
 import { useLocalTimes } from "./localTime.ts";
 import { useMeshes } from "./meshes.ts";
@@ -156,7 +157,6 @@ export function SiteReader({
   const [failed, setFailed] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [words, setWords] = useState<SearchPage[] | null>(null);
-  const box = useRef<HTMLDivElement>(null);
   // a picture of the page's text, or a video's expand key, fills the window (malachite#442); the kit hears the page as
   // soon as it is there. Only the page: a guide's mark in the search is no picture to open
   const lightbox = useLightbox(docBox);
@@ -238,11 +238,10 @@ export function SiteReader({
     if (opts.embed && window.parent !== window) window.parent.postMessage({ type: READER_PAGE, page: shown }, "*");
   }, [page, shown, mode, name, opts.embed]);
 
-  // a page's #heading scrolled to once it is drawn (the kit opens a new page at its top)
+  // a page's #heading jumped to once it is drawn (the kit opens a new page at its top), and kept there as it grows
   useEffect(() => {
     if (!page || page.id !== shown || !at.hash) return;
-    const id = decodeURIComponent(at.hash.slice(1));
-    requestAnimationFrame(() => box.current?.querySelector(`#${CSS.escape(id)}`)?.scrollIntoView({ block: "start" }));
+    return atHeading(docBox, decodeURIComponent(at.hash.slice(1)));
   }, [page, shown, at]);
 
   // Ctrl K: search; the element's only while the focus is in it
@@ -322,7 +321,7 @@ export function SiteReader({
   ) : null;
   const place = placeOf(contents, shown);
   return (
-    <div className="mr-root" ref={box}>
+    <div className="mr-root">
       {lightbox}
       {opts.bare ? (
         // F1's docs panel: the page alone, its crumbs and previous and next; the panel's own head and foot say the rest

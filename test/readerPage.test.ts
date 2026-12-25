@@ -172,3 +172,65 @@ test("Read mode opens in the hub's theme every time, even where the system's is 
     await close();
   }
 });
+
+test("Read mode opened at a heading: the jump waits for the page to be drawn, stays as pictures come, and is made once", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const tmp = tempDir("malachite-reader-");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_reader_late", name: "Rig hub" });
+  // a drawing that says no size of its own, in a line of text: the page is shorter than the window until it comes
+  const files = {
+    "index.md": "# Rig guide\n\n```toctree\n[[rig]]\n```\n",
+    "rig.md": "# The rig\n\nThe rig: ![](a.svg)\n\n## Wiring\n\nA wire runs from block to block.\n",
+    "a.svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 300"><rect width="100" height="300"/></svg>',
+  };
+  for (const [p, t] of Object.entries(files)) fs.writeFileSync(path.join(hub, p), t);
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    const held = async (what: RegExp) => {
+      let send = () => {};
+      const sent = new Promise<void>((r) => {
+        send = r;
+      });
+      await page.route(what, async (route) => {
+        await sent;
+        await route.continue();
+      });
+      return send;
+    };
+    const frames = () =>
+      page.evaluate(() => new Promise<unknown>((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const sendBook = await held(/\/api\/reader\/contents/),
+      sendPicture = await held(/\/api\/raw\?path=a\.svg/);
+    await page.goto(`${url}reader/?page=rig#wiring`, { waitUntil: "commit" });
+    // the page is here, and nothing to draw it in yet: its title says so
+    await page.waitForFunction(() => document.title.startsWith("The rig"));
+    await frames();
+    sendBook();
+    await page.locator(".reader-doc #wiring").waitFor();
+    await frames();
+    sendPicture();
+    await page.waitForFunction(() => document.querySelector<HTMLImageElement>(".reader-doc img")!.naturalWidth > 0);
+    await frames();
+    const body = page.locator(".pb-reader-body");
+    const { at, height, scrolled } = await body.evaluate((b) => ({
+      at: b.querySelector("#wiring")!.getBoundingClientRect().top - b.getBoundingClientRect().top,
+      height: b.clientHeight,
+      scrolled: b.scrollTop,
+    }));
+    assert.ok(scrolled > 0 && at >= 0 && at < height, `the heading in view: ${at} of ${height}, at ${scrolled}`);
+
+    // gone back to the top, then the note changes: the page is read again, and they stay where they are
+    await page.mouse.move(700, 450);
+    await page.mouse.wheel(0, -9000);
+    await page.waitForFunction(() => document.querySelector(".pb-reader-body")!.scrollTop === 0);
+    fs.appendFileSync(path.join(hub, "rig.md"), "\nOne more line.\n");
+    await page.getByText("One more line.").waitFor();
+    await frames();
+    assert.equal(await body.evaluate((b) => b.scrollTop), 0);
+  } finally {
+    await close();
+  }
+});
