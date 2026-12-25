@@ -59,12 +59,19 @@ export const ports = (n: Shape): [number, number][] => [
 ];
 /** About a character of an arrow's words, in px at their 12 px. */
 const WORD = 6;
-/** An arrow's path: `mid` is where its label goes, `end` the port it arrives at (0 top, 1 right, 2 bottom, 3 left). */
-export type Route = { d: string; mid: [number, number]; across: boolean; end: number };
+/** An arrow's path: its words go at `mid`, centred `over` or `under` it, or to its `left` or `right`; `end` is the port
+ *  it arrives at (0 top, 1 right, 2 bottom, 3 left). `paired`: one of several lines side by side, whose words the
+ *  picture makes room for. */
+export type Route = {
+  d: string;
+  mid: [number, number];
+  at: "over" | "under" | "left" | "right";
+  end: number;
+  paired?: true;
+};
 /** The way from a to b where nothing is in it: out of the sides that face each other, with one or two right-angle
- *  bends. Its label goes at `mid`, centred over it when `across`, else to its right: by a bent arrow's middle leg, which
- *  an arrow to another shape from the same port doesn't share. Words with no room between the two shapes go where
- *  neither is over them. */
+ *  bends. Its label goes at `mid`, over it or to its right: by a bent arrow's middle leg, which an arrow to another
+ *  shape from the same port doesn't share. Words with no room between the two shapes go where neither is over them. */
 function route(a: Shape, b: Shape, text = ""): Route {
   const gx = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w)),
     gy = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h)),
@@ -77,33 +84,36 @@ function route(a: Shape, b: Shape, text = ""): Route {
       // words wider than the gap would end under a shape: over both shapes then
       wide = text.length * WORD > Math.abs(q[0] - p[0]),
       over = Math.min(a.y, b.y);
-    if (dy < 1) return { d: `M${p[0]} ${p[1]}H${q[0]}`, mid: [mx, wide ? over : p[1]], across: true, end };
+    if (dy < 1) return { d: `M${p[0]} ${p[1]}H${q[0]}`, mid: [mx, wide ? over : p[1]], at: "over", end };
     // beside the upright middle leg; over the higher end when the two are too close for a line of words between them,
     // or when the words would reach the next shape
     const high = dy < 20 || 6 + text.length * WORD > Math.abs(q[0] - mx);
     return {
       d: `M${p[0]} ${p[1]}H${mx}V${q[1]}H${q[0]}`,
       mid: [mx, wide ? over : high ? Math.min(p[1], q[1]) : r((p[1] + q[1]) / 2)],
-      across: wide || high,
+      at: wide || high ? "over" : "right",
       end,
     };
   }
   const [p, q, end] = b.y > a.y ? [pa[2], pb[0], 0] : [pa[0], pb[2], 2],
     my = r((p[1] + q[1]) / 2),
     dx = Math.abs(p[0] - q[0]);
-  if (dx < 1) return { d: `M${p[0]} ${p[1]}V${q[1]}`, mid: [p[0], my], across: false, end };
+  if (dx < 1) return { d: `M${p[0]} ${p[1]}V${q[1]}`, mid: [p[0], my], at: "right", end };
   // over the level middle leg where the words fit between the upright ones (about 7 px a character), else beside both
   const fits = dx >= text.length * 7 + 8;
   return {
     d: `M${p[0]} ${p[1]}V${my}H${q[0]}V${q[1]}`,
     mid: [fits ? r((p[0] + q[0]) / 2) : Math.max(p[0], q[0]), my],
-    across: fits,
+    at: fits ? "over" : "right",
     end,
   };
 }
 
 type Point = [number, number];
 type Leg = [Point, Point];
+/** The path through points that are level or upright from one another. */
+const path = (at: readonly Point[]) =>
+  at.map(([x, y], i) => (!i ? `M${x} ${y}` : x === at[i - 1][0] ? `V${y}` : `H${x}`)).join("");
 /** A path's straight parts, read from the M, H and V it is written with. */
 const legs = (d: string): Leg[] => {
   const at: Point[] = [];
@@ -129,17 +139,21 @@ const along = ([p, q]: Leg, [s, t]: Leg) =>
       Math.min(Math.max(p[k], q[k]), Math.max(s[k], t[k])) - Math.max(Math.min(p[k], q[k]), Math.min(s[k], t[k])) > 6
     );
   });
-/** Other ways from a to b, for an arrow whose first one is in the way: with one bend, then round both shapes. */
-function detours(a: Shape, b: Shape): Route[] {
+/** Other ways from a to b, for an arrow whose first one is in the way: with one bend, then round both shapes, `under`
+ *  px below or above them, or `aside` px to their right or left. */
+function detours(a: Shape, b: Shape, under = 2 * GRID, aside = 2 * GRID): Route[] {
   const [at, ar, ab, al] = ports(a),
     [bt, br, bb, bl] = ports(b),
     [ax, ay] = [a.x + a.w / 2, a.y + a.h / 2],
     [bx, by] = [b.x + b.w / 2, b.y + b.h / 2];
   const via = (end: number, ...at: Point[]): Route => {
-    const [, p, q] = at, // its words: by the second leg, as a bent arrow's are by its middle one
-      across = p[1] === q[1];
-    const d = at.map(([x, y], i) => (!i ? `M${x} ${y}` : x === at[i - 1][0] ? `V${y}` : `H${x}`)).join("");
-    return { d, mid: [r((p[0] + q[0]) / 2), r((p[1] + q[1]) / 2)], across, end };
+    const [, p, q] = at; // its words: by the second leg, as a bent arrow's are by its middle one
+    return {
+      d: path(at),
+      mid: [r((p[0] + q[0]) / 2), r((p[1] + q[1]) / 2)],
+      at: p[1] === q[1] ? "over" : "right",
+      end,
+    };
   };
   const found: Route[] = [];
   // down or up, then into the side that faces a
@@ -156,11 +170,10 @@ function detours(a: Shape, b: Shape): Route[] {
     const q = onto === 0 ? bt : bb;
     found.push(via(onto, side, [q[0], side[1]], q));
   }
-  const gap = 2 * GRID,
-    below = Math.max(a.y + a.h, b.y + b.h) + gap,
-    above = Math.min(a.y, b.y) - gap,
-    right = Math.max(a.x + a.w, b.x + b.w) + gap,
-    left = Math.min(a.x, b.x) - gap;
+  const below = Math.max(a.y + a.h, b.y + b.h) + under,
+    above = Math.min(a.y, b.y) - under,
+    right = Math.max(a.x + a.w, b.x + b.w) + aside,
+    left = Math.min(a.x, b.x) - aside;
   found.push(
     via(2, ab, [ab[0], below], [bb[0], below], bb),
     via(0, at, [at[0], above], [bt[0], above], bt),
@@ -170,31 +183,176 @@ function detours(a: Shape, b: Shape): Route[] {
   return found;
 }
 
+/** Between two lines side by side, and the least it shrinks to on a short side: a head is 8.4 px wide. */
+const APART = 16,
+  CLOSEST = 10;
+/** How far from a port a line beside others may end on that side: short of a box's round corners, and on a decision
+ *  near the tip. */
+const reach = (n: Shape, port: number) => {
+  const side = port % 2 ? n.h : n.w;
+  return n.kind === "dec" ? side / 4 : side / 2 - (n.kind === "label" ? 4 : 6);
+};
+/** Where a line moved off a port meets the shape's outline: a decision's edges slant in from its tips. */
+function onOutline(n: Shape, port: number, [x, y]: Point): Point {
+  if (n.kind !== "dec") return [x, y];
+  const cx = n.x + n.w / 2,
+    cy = n.y + n.h / 2,
+    far = port === 1 || port === 2 ? 1 : -1;
+  return port % 2
+    ? [r(cx + far * (n.w / 2) * (1 - Math.abs(y - cy) / (n.h / 2))), y]
+    : [x, r(cy + far * (n.h / 2) * (1 - Math.abs(x - cx) / (n.w / 2)))];
+}
+/** A path of level and upright parts moved `s` px to the right of the way it runs. */
+function moved(at: readonly Point[], s: number): Point[] {
+  const right = (i: number): Point => [-Math.sign(at[i + 1][1] - at[i][1]), Math.sign(at[i + 1][0] - at[i][0])];
+  return at.map(([x, y], i) => {
+    const before = i ? right(i - 1) : [0, 0],
+      after = i < at.length - 1 ? right(i) : [0, 0];
+    return [x + s * (before[0] || after[0]), y + s * (before[1] || after[1])];
+  });
+}
+/** A moved path that still runs as the one it was moved from: no part turned round or too short for a head. */
+const keeps = (line: readonly Point[], from: readonly Point[]) =>
+  from.slice(1).every((q, i) =>
+    [0, 1].every((k) => {
+      const was = q[k] - from[i][k],
+        is = line[i + 1][k] - line[i][k];
+      return Math.sign(is) === Math.sign(was) && Math.abs(is) >= Math.min(6, Math.abs(was));
+    }),
+  );
+/** The lines of several arrows between a and b, side by side and evenly to both sides of `one`, the way a single arrow
+ *  would go (`leg`: the part a detour's words are by). `arrows` in the order of their lines, from the top or the left;
+ *  each line has its words on its own outer side. Null where the sides or the gap have no room for them. */
+function sideBySide(a: Shape, b: Shape, one: Route, leg: 1 | null, arrows: readonly Arrow[]): Route[] | null {
+  const parts = legs(one.d),
+    at = [parts[0][0], ...parts.map(([, q]) => q)],
+    n = arrows.length;
+  const portOf = (s: Shape, [x, y]: Point) => ports(s).findIndex((p) => p[0] === x && p[1] === y);
+  const out = portOf(a, at[0]),
+    into = portOf(b, at[at.length - 1]);
+  const fit = (2 * Math.min(reach(a, out), reach(b, into))) / (n - 1);
+  if (fit < CLOSEST) return null;
+  // lines are level where the words are, so these go over and under them; else they go left and right
+  const level = parts[leg ?? 0][0][1] === parts[leg ?? 0][1][1],
+    k = level ? 1 : 0;
+  // a middle line's words stand between two lines: upright lines part further for them
+  const between = level ? 0 : Math.max(0, ...arrows.slice(1, -1).map((x) => x.text.length * WORD));
+  const most = Math.min(between ? between + 2 * GRID + 4 : APART, fit);
+  for (let apart = 2 * Math.floor(most / 2); apart >= CLOSEST; apart -= 2) {
+    const lines = arrows.map((_, i) => {
+      const line = moved(at, (i - (n - 1) / 2) * apart);
+      line[0] = onOutline(a, out, line[0]);
+      line[line.length - 1] = onOutline(b, into, line[line.length - 1]);
+      return line;
+    });
+    if (!lines.every((line) => keeps(line, at))) continue;
+    const low = (line: Point[]) => (leg === null ? Math.min(...line.map((p) => p[k])) : line[leg][k]);
+    lines.sort((p, q) => low(p) - low(q));
+    return arrows.map(({ from, text }, i): Route => {
+      const line = lines[i],
+        side = level ? (i && i === n - 1 ? "under" : "over") : i ? "right" : "left",
+        outer = side === "under" || (side === "right" && i === n - 1) ? Math.max : Math.min;
+      const middle = i > 0 && i < n - 1;
+      let edge = leg === null ? outer(...line.map((p) => p[k])) : line[leg][k],
+        along = one.mid[level ? 0 : 1];
+      // a middle line's words are between two lines: a little lower, clear of the one above
+      if (level && middle) edge += 2;
+      // words wider than the gap would end under a shape: over or under both shapes then
+      if (level && leg === null && !middle && text.length * WORD > Math.abs(at[at.length - 1][0] - at[0][0]))
+        edge = i ? Math.max(a.y + a.h, b.y + b.h) : Math.min(a.y, b.y);
+      // a middle line bent twice runs level at the words' height: they go by its first upright part
+      if (!level && leg === null && middle && line.length > 2) {
+        edge = line[0][0];
+        along = r((line[0][1] + line[1][1]) / 2);
+      }
+      const back = from !== a.id;
+      return {
+        d: path(back ? [...line].reverse() : line),
+        mid: level ? [along, edge] : [edge, along],
+        at: side,
+        end: back ? out : into,
+        paired: true,
+      };
+    });
+  }
+  return null;
+}
+
 /** A drawing with more shapes or arrows than this keeps every arrow's first way: looking for others would be slow. */
 const ROUTED = 200;
-/** Every arrow's path, in the arrows' order; null for one whose shapes are not there. An arrow goes the plain way
- *  (`route`) unless that runs through a shape, or lies on the line of an earlier arrow that shares neither its start nor
- *  its end (which would give one line two heads); then it takes the first other way that does neither, if there is
- *  one. */
+/** Every arrow's path, in the arrows' order; null for one whose shapes are not there. Arrows between the same two
+ *  shapes, there, back or both, are lines side by side (`sideBySide`), found first, so no other arrow moves them; their
+ *  order follows from the drawing (from the shape listed first, then back, each way by its words), not from which was
+ *  drawn last. Another arrow goes the plain way (`route`) unless that runs through a shape, or lies on the line of an
+ *  earlier arrow that shares neither its start nor its end (which would give one line two heads); then it takes the
+ *  first other way that does neither, if there is one. Lines side by side look for their way in the same manner. */
 export function routes(shapes: readonly Shape[], arrows: readonly Arrow[]): (Route | null)[] {
   const by = new Map(shapes.map((n) => [n.id, n]));
   const look = shapes.length <= ROUTED && arrows.length <= ROUTED;
   const drawn: { from: string; to: string; legs: Leg[] }[] = [];
-  return arrows.map(({ from, to, text }) => {
-    const a = by.get(from),
-      b = by.get(to);
-    if (!a || !b) return null;
-    const clear = (way: Route) => {
-      const mine = legs(way.d);
-      return (
-        !mine.some((leg) => shapes.some((n) => through(leg, n))) &&
-        !drawn.some((o) => o.from !== from && o.to !== to && o.legs.some((l) => mine.some((m) => along(l, m))))
-      );
-    };
-    const plain = route(a, b, text),
-      way = !look || clear(plain) ? plain : (detours(a, b).find(clear) ?? plain);
+  const crosses = (way: Route, but: readonly Shape[] = []) =>
+    legs(way.d).some((leg) => shapes.some((n) => !but.includes(n) && through(leg, n)));
+  const onAnother = (way: Route, { from, to }: Arrow) => {
+    const mine = legs(way.d);
+    return drawn.some((o) => o.from !== from && o.to !== to && o.legs.some((l) => mine.some((m) => along(l, m))));
+  };
+  const keep = (way: Route, { from, to }: Arrow) => {
     if (look) drawn.push({ from, to, legs: legs(way.d) });
     return way;
+  };
+  const found: (Route | null)[] = arrows.map(() => null);
+
+  const place = new Map(shapes.map((n, i) => [n.id, i]));
+  const pairs = new Map<string, { a: number; b: number; of: number[] }>();
+  arrows.forEach(({ from, to }, i) => {
+    const s = place.get(from),
+      t = place.get(to);
+    if (s === undefined || t === undefined || s === t) return;
+    const [a, b] = s < t ? [s, t] : [t, s],
+      pair = pairs.get(`${a} ${b}`) ?? { a, b, of: [] };
+    pair.of.push(i);
+    pairs.set(`${a} ${b}`, pair);
+  });
+  for (const pair of [...pairs.values()].sort((p, q) => p.a - q.a || p.b - q.b)) {
+    const a = shapes[pair.a],
+      b = shapes[pair.b];
+    // one arrow alone, or shapes on each other: the plain way
+    if (pair.of.length < 2 || Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), b.y - (a.y + a.h), a.y - (b.y + b.h)) <= 0)
+      continue;
+    const back = (i: number) => +(arrows[i].from !== a.id),
+      text = (i: number) => arrows[i].text;
+    const order = [...pair.of].sort((i, j) => back(i) - back(j) || +(text(i) > text(j)) - +(text(i) < text(j)));
+    const mine = order.map((i) => arrows[i]);
+    const clear = (one: Route, lines: Route[] | null) =>
+      !!lines && !crosses(one) && lines.every((w, k) => !crosses(w, [a, b]) && !onAnother(w, mine[k]));
+    const plain = route(a, b);
+    let lines = sideBySide(a, b, plain, null, mine);
+    if (!lines) continue;
+    if (look && !clear(plain, lines)) {
+      const half = ((mine.length - 1) * APART) / 2,
+        widest = Math.max(...mine.map((x) => x.text.length * WORD));
+      // round the shapes, the inner lines' words are between them and the shapes
+      for (const one of detours(a, b, 4 * GRID + half, 2 * GRID + half + Math.max(2 * GRID, widest + GRID))) {
+        const other = sideBySide(a, b, one, 1, mine);
+        if (clear(one, other)) {
+          lines = other!;
+          break;
+        }
+      }
+    }
+    order.forEach((i, k) => {
+      found[i] = keep(lines[k], arrows[i]);
+    });
+  }
+
+  return arrows.map((arrow, i) => {
+    if (found[i]) return found[i];
+    const a = by.get(arrow.from),
+      b = by.get(arrow.to);
+    if (!a || !b) return null;
+    const clear = (way: Route) => !crosses(way) && !onAnother(way, arrow);
+    const plain = route(a, b, arrow.text);
+    return keep(!look || clear(plain) ? plain : (detours(a, b).find(clear) ?? plain), arrow);
   });
 }
 
@@ -243,13 +401,33 @@ text{fill:#1c2321;font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif
 @media (prefers-color-scheme: dark){.s{fill:#1e2422;stroke:#a3b1ac}.w{stroke:#8e9c97}.ah{fill:#8e9c97}text{fill:#e4ebe8}.wl{fill:#a3b1ac}}
 </style>`;
 
+/** Two corners of the room an arrow's words take in the picture, a little generous (7 px a character). */
+function wordsBox({ mid: [x, y], at }: Route, text: string): Point[] {
+  if (!text) return [];
+  const w = text.length * 7;
+  if (at === "left" || at === "right") {
+    const far = at === "left" ? x - 6 - w : x + 6 + w;
+    return [
+      [far, y - 8],
+      [far, y + 8],
+    ];
+  }
+  const far = at === "over" ? y - 18 : y + 18;
+  return [
+    [x - Math.ceil(w / 2), far],
+    [x + Math.ceil(w / 2), far],
+  ];
+}
+
 /** The diagram as its file: the picture and its metadata. A shape's height follows its text, so a shape with more
  *  lines is drawn taller (and its file says so). */
 export function toSvg(d: Diagram): string {
   const shapes = d.shapes.map((n) => ({ ...n, h: heightFor(n.kind, n.text, n.w) }));
   const ways = routes(shapes, d.arrows);
-  // an arrow that goes round a shape may pass outside them all
-  const corners = ways.flatMap((w) => (w ? legs(w.d).flat() : [])).map(([x, y]) => ({ x, y, w: 0, h: 0 }));
+  // an arrow that goes round a shape may pass outside them all, and so may the words of lines side by side
+  const corners = ways
+    .flatMap((w, i) => (w ? [...legs(w.d).flat(), ...(w.paired ? wordsBox(w, d.arrows[i].text) : [])] : []))
+    .map(([x, y]) => ({ x, y, w: 0, h: 0 }));
   const bx = bounds(shapes.length ? [...shapes, ...(corners as Shape[])] : shapes),
     x0 = bx.L - PAD,
     y0 = bx.T - PAD,
@@ -268,11 +446,14 @@ export function toSvg(d: Diagram): string {
     .map((a, i) => {
       const rt = ways[i];
       if (!rt) return "";
-      const label = a.text
-        ? rt.across
-          ? `<text class="wl" x="${rt.mid[0]}" y="${rt.mid[1] - 6}">${esc(a.text)}</text>`
-          : `<text class="wl" x="${rt.mid[0] + 6}" y="${rt.mid[1] + 4}" style="text-anchor:start">${esc(a.text)}</text>`
-        : "";
+      const [x, y] = rt.mid,
+        where = {
+          over: `x="${x}" y="${y - 6}"`,
+          under: `x="${x}" y="${y + 14}"`,
+          left: `x="${x - 6}" y="${y + 4}" style="text-anchor:end"`,
+          right: `x="${x + 6}" y="${y + 4}" style="text-anchor:start"`,
+        };
+      const label = a.text ? `<text class="wl" ${where[rt.at]}>${esc(a.text)}</text>` : "";
       return `<g><path class="w" d="${rt.d}" marker-end="url(#ah)"/>${label}</g>\n`;
     })
     .join("");
@@ -335,17 +516,9 @@ export function fromSvg(svg: string): Diagram | null {
           text: t,
         };
       });
-    const seen = new Set<string>();
     const arrows = lines
       .slice(0, 4 * MAX_SHAPES)
-      .filter(
-        (a) =>
-          ids.has(a.from!) &&
-          ids.has(a.to!) &&
-          a.from !== a.to &&
-          !seen.has(`${a.from}>${a.to}`) &&
-          seen.add(`${a.from}>${a.to}`),
-      )
+      .filter((a) => ids.has(a.from!) && ids.has(a.to!) && a.from !== a.to)
       .map((a) => ({ from: a.from!, to: a.to!, text: text(a.text) }));
     return over === undefined ? { shapes, arrows } : { shapes, arrows, over };
   } catch {

@@ -215,7 +215,7 @@ test("a note named with spaces, parentheses, % or other letters gets an image li
   );
 });
 
-test("a file from someone else: impossible numbers clamped, self, dangling and repeated arrows dropped, control characters gone", () => {
+test("a file from someone else: impossible numbers clamped, self and dangling arrows dropped, control characters gone", () => {
   const meta = (j: unknown) =>
     `<svg xmlns="http://www.w3.org/2000/svg"><metadata id="malachite-diagram">${JSON.stringify(j)}</metadata></svg>`;
   const d = fromSvg(
@@ -241,7 +241,10 @@ test("a file from someone else: impossible numbers clamped, self, dangling and r
     { id: "a", kind: "box", x: -100000, y: 5, w: 8, h: 44, text: "Ab" },
     { id: "b", kind: "box", x: 0, y: 0, w: 120, h: 44, text: "7" },
   ]);
-  assert.deepEqual(d.arrows, [{ from: "a", to: "b", text: "go" }]);
+  assert.deepEqual(d.arrows, [
+    { from: "a", to: "b", text: "go" },
+    { from: "a", to: "b", text: "" }, // a second arrow the same way has a line of its own
+  ]);
   const svg = toSvg({
     shapes: [{ id: "n1", kind: "box", x: 0, y: 0, w: 120, h: 44, text: "bell\u0007 tab\u000B" }],
     arrows: [],
@@ -287,7 +290,8 @@ test("a file with too many shapes: the first 5000 read, marked to open view-only
 test("an arrow's words are on no line, on no other words and under no shape", { skip, timeout: 60_000 }, async () => {
   const box = (id: string, x: number, y: number) => ({ id, kind: "box" as const, x, y, w: 128, h: 44, text: id });
   // one below another; two below one box; two beside one box, above and below; one a little to the side; two boxes
-  // close beside each other, at different heights, with words that fit the gap and words wider than it
+  // close beside each other, at different heights, with words that fit the gap and words wider than it; there and back,
+  // beside, above, on the slant and in a narrow gap; three between two
   const svg = toSvg({
     shapes: [
       ...[box("a", 0, 0), box("b", 0, 160)],
@@ -297,6 +301,9 @@ test("an arrow's words are on no line, on no other words and under no shape", { 
       ...[box("k", 1000, 0), box("l", 1160, 40)],
       ...[box("m", 1000, 300), box("n", 1160, 340)],
       ...[box("o", 1000, 500), box("p", 1160, 500)],
+      ...[box("q", 0, 640), box("s", 220, 640), box("t", 420, 640), box("u", 420, 800)],
+      ...[box("v", 640, 640), box("w", 860, 740), box("x", 1100, 640), box("y", 1250, 640)],
+      ...[box("a2", 0, 900), box("b2", 260, 900), box("c2", 520, 900), box("d2", 520, 1060)],
     ],
     arrows: [
       { from: "a", to: "b", text: "then" },
@@ -308,6 +315,12 @@ test("an arrow's words are on no line, on no other words and under no shape", { 
       { from: "k", to: "l", text: "yes" },
       { from: "m", to: "n", text: "not settled" },
       { from: "o", to: "p", text: "once more" },
+      ...[arrow("q", "s", "request"), arrow("s", "q", "answer")],
+      ...[arrow("t", "u", "start"), arrow("u", "t", "done, again")],
+      ...[arrow("v", "w", "there"), arrow("w", "v", "and back")],
+      ...[arrow("x", "y", "measured value"), arrow("y", "x", "set point")],
+      ...[arrow("a2", "b2", "one"), arrow("b2", "a2", "back"), arrow("a2", "b2", "two")],
+      ...[arrow("c2", "d2", "one"), arrow("d2", "c2", "back"), arrow("c2", "d2", "two")],
     ],
   });
   const browser = await chromium.launch({ executablePath: chrome });
@@ -389,7 +402,7 @@ test("an arrow goes another way where its first would run through a shape or alo
   const [, top, , height] = /viewBox="(-?\d+) (-?\d+) (\d+) (\d+)"/.exec(svg)!.slice(1).map(Number);
   assert.ok(top + height >= 214, "the picture holds the arrow that passes below every shape");
   assert.equal(toSvg(fromSvg(svg)!), svg);
-  // two shapes that point at each other: two lines, one head each
+  // two shapes that point at each other: two lines side by side, one head each
   const each = {
     shapes: [box("a", 0, 0, "A"), box("b", 200, 0, "B")],
     arrows: [
@@ -397,7 +410,7 @@ test("an arrow goes another way where its first would run through a shape or alo
       { from: "b", to: "a", text: "" },
     ],
   };
-  assert.deepEqual(ways(each), ["M120 22H200", "M260 44V60H60V44"]);
+  assert.deepEqual(ways(each), ["M120 14H200", "M200 30H120"]);
   // nothing in the way: arrows from one shape, or into one, go on sharing their first or last part
   const fan = {
     shapes: [box("top", 200, 0, "Top"), box("left", 0, 160, "Left"), box("right", 400, 160, "Right")],
@@ -408,6 +421,82 @@ test("an arrow goes another way where its first would run through a shape or alo
     ],
   };
   assert.deepEqual(ways(fan), ["M260 44V102H60V160", "M260 44V102H460V160", "M120 182H400"]);
+});
+
+const arrow = (from: string, to: string, text = "") => ({ from, to, text });
+/** A drawing's words as they are written in its picture. */
+const written = (d: Diagram) =>
+  [...toSvg(d).matchAll(/<text class="wl" ([^>]*)>([^<]*)</g)].map((m) => `${m[2]}: ${m[1]}`);
+
+test("arrows there and back are two lines side by side, evenly about where one would be, their words outside", () => {
+  const there = arrow("a", "b", "yes"),
+    back = arrow("b", "a", "no");
+  const beside = { shapes: [box("a", 0, 0, "A"), box("b", 200, 0, "B")], arrows: [there, back] };
+  assert.deepEqual(ways(beside), ["M120 14H200", "M200 30H120"]); // one alone: M120 22H200
+  assert.deepEqual(written(beside), ['yes: x="160" y="8"', 'no: x="160" y="44"']);
+  // drawn the other way round: the same picture, whoever drew last
+  assert.deepEqual(ways({ ...beside, arrows: [back, there] }), ["M200 30H120", "M120 14H200"]);
+  const above = { ...beside, shapes: [box("a", 0, 0, "A"), box("b", 0, 140, "B")] };
+  assert.deepEqual(ways(above), ["M52 44V140", "M68 140V44"]);
+  assert.deepEqual(written(above), [
+    'yes: x="46" y="96" style="text-anchor:end"',
+    'no: x="74" y="96" style="text-anchor:start"',
+  ]);
+  const diagonal = { ...beside, shapes: [box("a", 0, 0, "A"), box("b", 240, 100, "B")] };
+  assert.deepEqual(ways(diagonal), ["M120 14H188V114H240", "M240 130H172V30H120"]);
+  assert.deepEqual(written(diagonal), ['yes: x="180" y="8"', 'no: x="180" y="144"']);
+  // a decision's sides slant: each line ends on its edge
+  const dec = { id: "a", kind: "dec", x: 0, y: 0, w: 128, h: 72, text: "Hot?" } as const;
+  assert.deepEqual(ways({ ...beside, shapes: [dec, box("b", 240, 14, "B")] }), ["M114 28H240", "M240 44H114"]);
+  // a shape between them: both go round it, together
+  const between = { ...beside, shapes: [box("a", 0, 0, "A"), box("b", 360, 0, "B"), box("c", 180, 0, "C")] };
+  assert.deepEqual(ways(between), ["M68 44V76H412V44", "M428 44V92H52V44"]);
+});
+
+// the drawing of malachite#810: three boxes in a row, there and back between each two, and one below the middle
+const SHARED: Diagram = {
+  shapes: [
+    box("mei", 0, 14, "Browser of Mei"),
+    { ...box("pc", 192, 0, "Malachite on the computer that shares"), h: 72 },
+    { ...box("tomas", 384, 8, "Browser of Tomas"), h: 56 },
+    box("note", 192, 128, "settling.md"),
+  ],
+  arrows: [arrow("mei", "pc"), arrow("tomas", "pc"), arrow("pc", "mei"), arrow("pc", "tomas"), arrow("pc", "note")],
+};
+
+test("the way back stays between its two shapes: no line goes round, or along the arrow below", () => {
+  assert.deepEqual(ways(SHARED), [
+    "M120 28H192",
+    "M384 44H312",
+    "M192 44H120",
+    "M312 28H384",
+    "M252 72V128", // the third arrow where it was
+  ]);
+});
+
+test("three arrows between two shapes have a line each, saved twice to the same bytes", () => {
+  const three: Diagram = {
+    shapes: [box("a", 0, 0, "A"), box("b", 200, 0, "B")],
+    arrows: [arrow("a", "b", "two"), arrow("b", "a", "back"), arrow("a", "b", "one")],
+  };
+  // there before back, each way by its words: "one" on top, "two" in the middle
+  assert.deepEqual(ways(three), ["M120 22H200", "M200 38H120", "M120 6H200"]);
+  assert.deepEqual(written(three), ['two: x="160" y="18"', 'back: x="160" y="52"', 'one: x="160" y="0"']);
+  const svg = toSvg(three);
+  assert.deepEqual(fromSvg(svg)!.arrows, three.arrows, "a second arrow the same way is kept");
+  assert.equal(toSvg(fromSvg(svg)!), svg);
+});
+
+test("on a side too short for two lines they stand closer; with no room for both heads they stay as before", () => {
+  const stacked = (w: number): Diagram => ({
+    shapes: [
+      { ...box("a", 0, 0, ""), w },
+      { ...box("b", 0, 140, ""), w },
+    ],
+    arrows: [arrow("a", "b"), arrow("b", "a")],
+  });
+  assert.deepEqual(ways(stacked(24)), ["M6 44V140", "M18 140V44"]); // 12 apart, not 16
+  assert.deepEqual(ways(stacked(16)), ["M8 44V140", "M16 162H32V22H16"]); // the way back goes round, as it did
 });
 
 test("the editor draws the arrows as the saved picture does", { skip, timeout: 60_000 }, async () => {
@@ -422,6 +511,77 @@ test("the editor draws the arrows as the saved picture does", { skip, timeout: 6
     const paths = page.locator(".react-flow__edge-path");
     await paths.nth(3).waitFor({ state: "attached" });
     assert.deepEqual(await paths.evaluateAll((l) => l.map((e) => e.getAttribute("d"))), LOOP_WAYS);
+  } finally {
+    await app.close();
+  }
+});
+
+test("the editor draws arrows side by side as the saved picture does, their words clear of every line and shape", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  // there and back beside and above each other, and three between two shapes
+  const pairs: Diagram = {
+    shapes: [
+      ...[box("a", 0, 0, "A"), box("b", 240, 0, "B")],
+      ...[box("c", 0, 120, "C"), box("d", 0, 280, "D")],
+      ...[box("e", 240, 120, "E"), box("f", 240, 280, "F")],
+    ],
+    arrows: [
+      ...[arrow("a", "b", "request"), arrow("b", "a", "answer")],
+      ...[arrow("c", "d", "start"), arrow("d", "c", "done")],
+      ...[arrow("e", "f", "one"), arrow("f", "e", "back"), arrow("e", "f", "two")],
+    ],
+  };
+  const tmp = tempDir("mlc-pairs-"),
+    hub = makeHub(path.join(tmp, "hub"), { id: "h_pairs", name: "Furuta Lab" });
+  fs.mkdirSync(path.join(hub, "diagrams"));
+  fs.writeFileSync(path.join(hub, "diagrams", "pairs.diagram.svg"), toSvg(pairs));
+  const app = await startApp(hub, { tmp });
+  try {
+    const page = await app.browser.newPage({ viewport: { width: 1400, height: 1000 } });
+    await page.goto(`${app.url}?open=diagrams/pairs.diagram.svg`);
+    const paths = page.locator(".react-flow__edge-path");
+    await paths.nth(pairs.arrows.length - 1).waitFor({ state: "attached" });
+    await page
+      .locator(".dg-el")
+      .nth(pairs.arrows.length - 1)
+      .waitFor();
+    assert.deepEqual(await paths.evaluateAll((l) => l.map((e) => e.getAttribute("d"))), ways(pairs));
+    const faults = await page.evaluate(() => {
+      type R = { left: number; right: number; top: number; bottom: number };
+      const on = (a: R, b: R) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const words = [...document.querySelectorAll(".dg-el")].map((e) => {
+        const r = e.getBoundingClientRect();
+        return {
+          text: e.textContent,
+          box: { left: r.left + 2, right: r.right - 2, top: r.top + 3, bottom: r.bottom - 3 },
+        };
+      });
+      const shapes = [...document.querySelectorAll(".dg-n")].map((e) => e.getBoundingClientRect());
+      const lines = [...document.querySelectorAll<SVGPathElement>(".react-flow__edge-path")];
+      const out: string[] = [];
+      for (const { text, box } of words) {
+        if (shapes.some((s) => on(box, s))) out.push(`${text}: under a shape`);
+        if (words.some((o) => o.text !== text && on(box, o.box))) out.push(`${text}: on other words`);
+        for (const l of lines)
+          for (let at = 0, end = l.getTotalLength(); at <= end; at += 2) {
+            const p = l.getPointAtLength(at).matrixTransform(l.getScreenCTM()!);
+            if (p.x > box.left && p.x < box.right && p.y > box.top && p.y < box.bottom) {
+              out.push(`${text}: on a line`);
+              break;
+            }
+          }
+      }
+      return [...new Set(out)];
+    });
+    assert.deepEqual(faults, []);
+    if (process.env.PB_SHOTS)
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.waitForTimeout(400);
+        await page.locator(".dg-canvas").screenshot({ path: path.join(process.env.PB_SHOTS, `pairs-${scheme}.png`) });
+      }
   } finally {
     await app.close();
   }
