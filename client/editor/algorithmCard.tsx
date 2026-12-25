@@ -3,7 +3,7 @@
 // (shared/algorithm.ts says which); the caret in it is the editor's selection too, at the same place in the text, so the
 // note's history and the other people in it know where it is. Rows are kept from one drawing to the next: the field one
 // types in is never made again.
-import { Menu, Popover, panelOverlayOpen } from "@paperboatlab/ui";
+import { type DropPlace, Menu, Popover, panelOverlayOpen, pressGrip } from "@paperboatlab/ui";
 import { closeHistory } from "prosemirror-history";
 import { type Command, TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
@@ -15,12 +15,16 @@ import {
   type Edit,
   entered,
   fieldAt,
+  type Gap,
+  gapBy,
+  gapsFor,
   HOLDS,
   type HeadPart,
   isStep,
   isWords,
   joined,
   type Kind,
+  moveStep,
   parse,
   placeFor,
   type Row,
@@ -30,12 +34,16 @@ import {
   spansOf,
   type Step,
   strayed,
+  together,
   turnStep,
   typed,
   UNWRITTEN,
 } from "../../shared/algorithm.ts";
 import { diff } from "../../shared/diff.ts";
 import { schema } from "../../shared/noteDocument.ts";
+import { type AlgorithmLink, algorithmHtml } from "../../shared/reader/algorithm.ts";
+import { esc } from "../../shared/reader/embeds.ts";
+import { wikiParts } from "../../shared/wikilink.ts";
 import { redo, undo } from "./ownUndo.ts";
 
 /** Each kind's name, what it is for (its menu), the words between its fields, and what an empty field asks for. */
@@ -73,6 +81,9 @@ function button(cls: string, text: string, press: (e: MouseEvent) => void, title
   b.addEventListener("click", press);
   return b;
 }
+
+/** How far in a list its rows begin (app.css). */
+const INSET = 12;
 
 /** Measures words as an input shows them. */
 const pen = document.createElement("canvas").getContext("2d")!;
@@ -142,6 +153,7 @@ class Field {
 class StepRow {
   el = make("div", "pm-ac-step");
   line = make("div", "pm-ac-line");
+  grip = button("row-grip", "", () => {}, "Drag it to its place, or move it with the arrow keys");
   number = make("span", "pm-ac-n");
   inside = make("div", "pm-ac-in");
   end = make("span", "pm-ac-rem");
@@ -163,6 +175,7 @@ class StepRow {
   card: AlgorithmCard;
   constructor(card: AlgorithmCard) {
     this.card = card;
+    this.grip.addEventListener("pointerdown", (e) => card.drag(e, this));
     this.sign.setAttribute("aria-hidden", "true");
     this.end.append(this.sign, this.remark.el, this.ask, this.remove);
     this.inside.append(this.add);
@@ -178,7 +191,7 @@ class StepRow {
     this.name.textContent = words[0] || words[1] || "";
     this.name.title = `${name}: make it another kind of step`;
     this.name.setAttribute("aria-label", this.name.title);
-    const parts: HTMLElement[] = [this.number];
+    const parts: HTMLElement[] = [this.grip, this.number];
     words.forEach((w, i) => {
       if (w) parts.push(w === this.name.textContent ? this.name : make("span", "pm-ac-w", w));
       if (this.fields[i]) parts.push(this.fields[i].el);
@@ -189,8 +202,8 @@ class StepRow {
   }
 }
 
-/** Which old row each new one is: those that say the same, and where they differ, the one with the caret (`held`: the
- *  old, the new) its own and the others in their order. */
+/** Which old row each new one is: those that say the same, also in another place, and where they differ, the one with the
+ *  caret (`held`: the old, the new) its own and the others in their order. */
 function pairs(old: string[], now: string[], held: [number, number]): (number | undefined)[] {
   const out: (number | undefined)[] = [];
   let o = 0,
@@ -213,8 +226,25 @@ function pairs(old: string[], now: string[], held: [number, number]): (number | 
     between(h.to, end);
   }
   same(old.length);
+  const [was, is] = held;
+  if (old[was] !== undefined && old[was] === now[is] && out[is] !== was) {
+    const other = out.indexOf(was);
+    if (other >= 0) out[other] = out[is];
+    out[is] = was;
+  }
+  const free = new Set(old.keys());
+  for (const i of out) if (i !== undefined) free.delete(i);
+  now.forEach((says, i) => {
+    const moved = out[i] === undefined ? [...free].find((k) => old[k] === says) : undefined;
+    if (moved === undefined) return;
+    out[i] = moved;
+    free.delete(moved);
+  });
   return out;
 }
+
+/** Where the other people in a note write (./peers.ts). */
+export const othersIn = new WeakMap<EditorView, readonly { anchor: number; head: number }[]>();
 
 /** The block a card is in. */
 export type CardBlock = {
@@ -240,6 +270,10 @@ export class AlgorithmCard {
     this.pickKind(this.add, undefined, (kind) => this.addIn(null, kind)),
   );
   private menu: Root;
+  /** Says where a step has come to. */
+  private said = make("span", "pb-said");
+  /** Gives up the drag that goes on. */
+  private giveUp = () => {};
   /** The step one was last in: the keys under the steps put a new one after it. */
   private last: StepRow | null = null;
   /** The card is drawing: a field that loses the focus by it is not left. */
@@ -267,13 +301,18 @@ export class AlgorithmCard {
       button("key primary sm", "Done", () => this.done()),
     );
     kinds.append(
-      make("span", "", "A new step:"),
+      make("span", "", "Click, or drag to its place:"),
       ...(Object.keys(KINDS) as Kind[])
         .filter((kind) => kind !== "elif")
-        .map((kind) => button("key sm", KINDS[kind].name, () => this.addAt(kind))),
+        .map((kind) => {
+          const key = button("key sm", KINDS[kind].name, () => this.addAt(kind));
+          key.addEventListener("pointerdown", (e) => this.drag(e, kind));
+          return key;
+        }),
     );
+    this.said.setAttribute("aria-live", "polite");
     this.list.append(this.add);
-    this.dom.append(head, this.io, this.list, kinds, menu);
+    this.dom.append(head, this.io, this.list, kinds, menu, this.said);
     this.menu = createRoot(menu);
     for (const { part, name, asks } of PARTS) {
       const f = new Field();
@@ -303,6 +342,7 @@ export class AlgorithmCard {
 
   destroy() {
     this.drawing = true;
+    this.giveUp();
     this.listening.abort();
     this.dom.remove();
     const { menu } = this;
@@ -328,6 +368,7 @@ export class AlgorithmCard {
   draw(text: string, number: number, closed: boolean) {
     this.drawing = true;
     const had = this.focused,
+      on = !had && this.list.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null,
       hadStep = had && this.stepOf(had),
       before = had && {
         kind: hadStep?.kind,
@@ -368,8 +409,11 @@ export class AlgorithmCard {
     const filled = new Map<HTMLElement, number>();
     for (const [n, { row }] of steps.entries()) {
       const list = rows[steps.findIndex((s) => s.k === row.parent)]?.inside ?? this.list,
-        i = filled.get(list) ?? 0;
-      if (list.children[i] !== rows[n].el) list.insertBefore(rows[n].el, list.children[i] ?? null);
+        i = filled.get(list) ?? 0,
+        { el } = rows[n];
+      if (el.parentElement !== list || !el.contains(document.activeElement)) {
+        if (list.children[i] !== el) list.insertBefore(el, list.children[i] ?? null);
+      } else while (list.children[i] !== el) el.after(list.children[i]); // the one with the focus stays: it would lose it
       filled.set(list, i + 1);
     }
     for (const f of this.fields()) f.el.readOnly = closed;
@@ -377,7 +421,9 @@ export class AlgorithmCard {
     if (this.last && !rows.includes(this.last)) this.last = null;
     this.drawing = false;
     this.mine = undefined;
-    if (!had || !before || this.going) return;
+    if (this.going) return;
+    if (on && on !== document.activeElement) (this.dom.contains(on) ? on : this.dom).focus({ preventScroll: true });
+    if (!had || !before) return;
     // somebody else took its line away: what is still being typed for it goes into no other
     if (hadStep ? !rows.includes(hadStep) : !this.heads.includes(had)) this.dom.focus({ preventScroll: true });
     else if (!had.el.isConnected || (hadStep?.kind !== before.kind && had.was !== before.was)) this.focusHere();
@@ -388,7 +434,10 @@ export class AlgorithmCard {
       had.el.focus({ preventScroll: true }); // its line may stand somewhere else on the page now
       if (before.told && from !== null && to !== null)
         had.el.setSelectionRange(Math.min(from, to), Math.max(from, to), to < from ? "backward" : "forward");
-      else had.el.setSelectionRange(had.el.selectionStart, had.el.selectionEnd);
+      else {
+        had.el.setSelectionRange(had.el.selectionStart, had.el.selectionEnd);
+        queueMicrotask(() => this.mirror()); // the editor's caret stayed where the line was
+      }
     }
   }
   private selected = ({ el }: Field) => [el.selectionStart, el.selectionEnd];
@@ -421,6 +470,7 @@ export class AlgorithmCard {
   private drawStep(s: StepRow, row: Row, line: Step, k: number, n: number) {
     s.k = k;
     s.number.textContent = String(n);
+    s.grip.setAttribute("aria-label", `Step ${n}: move`);
     s.face(line.kind);
     const { asks } = KINDS[line.kind];
     s.fields.forEach((f, i) => {
@@ -528,8 +578,9 @@ export class AlgorithmCard {
 
   // ---- changes of the note ----
 
-  /** Puts changes in the note, and the caret where they leave it. `own`: an undo step of its own (a click). */
-  private change(changes: readonly Change[], to: Edit | null, own = false) {
+  /** Puts changes in the note, and the caret where they leave it. `own`: an undo step of its own (a click). `grip`: the
+   *  focus goes to the step's grip, not into its field. */
+  private change(changes: readonly Change[], to: Edit | null, own = false, grip = false) {
     const start = this.block.start(),
       { view } = this.block;
     if (start === undefined || this.closed) return;
@@ -551,6 +602,7 @@ export class AlgorithmCard {
       if (!this.dom.isConnected) return;
     }
     if (!to) return;
+    if (grip) return this.steps.find((s) => s.k === to.row)?.grip.focus();
     const f = this.focused;
     // typing goes on where it is: the browser has the caret there already
     if (f && f.row === to.row && f.i === to.field && f.text === f.was && !own) return this.mirror();
@@ -610,11 +662,14 @@ export class AlgorithmCard {
   /** Undo and redo are the note's, whoever asks for them. */
   private history(command: Command) {
     const f = this.focused,
+      grip = this.steps.find((s) => s.grip === document.activeElement),
       { view } = this.block;
     if (f && f.text !== f.was)
       f.set(); // what was on the way is not in the note yet
     else if (!this.closed) command(view.state, view.dispatch);
-    if (this.dom.isConnected) this.focusHere();
+    if (!this.dom.isConnected) return;
+    if (grip && this.steps.includes(grip)) grip.grip.focus();
+    else this.focusHere();
   }
   private before(e: InputEvent) {
     if (e.inputType !== "historyUndo" && e.inputType !== "historyRedo") return;
@@ -625,6 +680,7 @@ export class AlgorithmCard {
   private key(e: KeyboardEvent) {
     if (e.isComposing) return;
     const f = this.fieldOf(e.target),
+      moved = this.steps.find((s) => s.grip === e.target),
       command = e.ctrlKey || e.metaKey,
       key = e.key.toLowerCase();
     if (command && !e.altKey && (key === "z" || (key === "y" && !e.shiftKey))) {
@@ -634,7 +690,11 @@ export class AlgorithmCard {
       e.preventDefault();
       e.stopPropagation();
       this.done();
-    } else if (!f || command || e.altKey || e.shiftKey) return;
+    } else if (command || e.altKey || e.shiftKey) return;
+    else if (moved && e.key.startsWith("Arrow")) {
+      e.preventDefault();
+      this.move(moved, gapBy(this.text, moved.k, e.key));
+    } else if (!f) return;
     else if (e.key === "Enter") {
       e.preventDefault();
       this.enter(f);
@@ -689,6 +749,64 @@ export class AlgorithmCard {
     const edit = addStep(this.text, placeFor(this.text, this.last?.k ?? -1, kind), kind);
     this.change(edit.changes, edit, true);
   }
+  /** A step goes to another place, and its grip keeps the focus: the next key moves it on. */
+  private move(s: StepRow, gap: Gap | null) {
+    const start = this.block.start() ?? 0,
+      others = (othersIn.get(this.block.view) ?? [])
+        .flatMap(({ anchor, head }) => [anchor - start, head - start])
+        .filter((at) => at >= 0 && at <= this.text.length),
+      edit = gap && moveStep(this.text, s.k, gap, others);
+    if (!edit) return;
+    this.change(edit.changes, edit, true, true);
+    this.said.textContent = `Step ${this.steps.findIndex((x) => x.k === edit.row) + 1} of ${this.steps.length}`;
+  }
+
+  /** A press on a step's grip, or on the key of a kind: what is dragged from there goes where the line is. */
+  drag(e: PointerEvent, what: StepRow | Kind) {
+    if (e.button !== 0 || this.closed) return;
+    const step = typeof what === "string" ? null : what,
+      at = (k: number) => this.steps.find((s) => s.k === k);
+    let up: StepRow[] = [];
+    this.giveUp = pressGrip<Gap>(e, this.dom, {
+      copy: () => (typeof what === "string" ? KINDS[what].name : this.onPaper(what)),
+      places: () => (!step || this.steps.includes(step) ? this.places(step?.k ?? (what as Kind)) : []),
+      onLift: (lifted) => {
+        if (lifted && step) up = together(this.rows, step.k).flatMap((k) => at(k) ?? []);
+        for (const s of up) s.el.classList.toggle("lifted", lifted);
+      },
+      onDrop: (gap) => {
+        if (step) return this.move(step, gap);
+        const edit = addStep(this.text, gap, what as Kind);
+        this.change(edit.changes, edit, true);
+      },
+    });
+  }
+  /** Where a step, or a new one of a kind, can be dropped, and where that is on the screen. */
+  private places(what: number | Kind): DropPlace<Gap>[] {
+    const at = (k: number) => this.steps.find((s) => s.k === k);
+    return gapsFor(this.text, what).map((gap) => {
+      const list = at(gap.in)?.inside ?? this.list,
+        box = list.getBoundingClientRect(),
+        next = at(gap.before)?.el,
+        last = this.steps.findLast((s) => s.el.parentElement === list)?.el;
+      return {
+        at: gap,
+        y: next?.getBoundingClientRect().top ?? last?.getBoundingClientRect().bottom ?? box.top + 6,
+        left: box.left + INSET,
+        right: box.right - (list === this.list ? INSET : 0),
+      };
+    });
+  }
+  /** A step's line as it is on paper. */
+  private onPaper(s: StepRow): HTMLElement {
+    const paper = document.createElement("div"),
+      link: AlgorithmLink = (m) => esc(wikiParts(m)?.label ?? m[0]);
+    paper.innerHTML = algorithmHtml(this.text, { number: 0, level: 2, link });
+    const line = paper.querySelectorAll<HTMLElement>(".algo-text")[this.steps.indexOf(s)];
+    if (this.rows[s.k].end > this.rows[s.k].to) line.append(" …");
+    return line;
+  }
+
   askRemark(s: StepRow) {
     s.asked = true;
     this.drawRemark(s);
@@ -724,8 +842,9 @@ export class AlgorithmCard {
   // ---- in and out ----
 
   private came(el: EventTarget | null) {
-    const f = this.fieldOf(el);
-    if (f) this.last = this.stepOf(f) ?? null;
+    const f = this.fieldOf(el),
+      s = f ? this.stepOf(f) : this.steps.find((s) => s.grip === el);
+    if (f || s) this.last = s ?? null;
   }
   private left(el: EventTarget | null) {
     const f = this.fieldOf(el);

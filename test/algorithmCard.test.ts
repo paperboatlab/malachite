@@ -1,7 +1,8 @@
 // The card of an algorithm block (client/editor/algorithmCard.tsx, malachite#718), end to end in a browser: the two
 // algorithms of the design made with the keyboard alone; opening and closing it writes nothing; a click opens it at the
-// line clicked; its keys and menus change only the lines they are for, each one undo step of the note; and it takes what
-// changes the file outside, also while one writes in it. Needs the build.
+// line clicked; its keys and menus change only the lines they are for, each one undo step of the note; a step is dragged
+// by its grip, or moved with the arrow keys; and it takes what changes the file outside, also while one writes in it.
+// Needs the build.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -39,14 +40,14 @@ const fence = (algorithm: string) => `\`\`\`algorithm\n${algorithm}\n\`\`\``;
 const MOD = process.platform === "darwin" ? "Meta" : "Control";
 
 /** A hub with one note, open in the app. */
-async function open(name: string, text: string) {
+async function open(name: string, text: string, hasTouch = false) {
   const tmp = tempDir(`malachite-card-${name}-`),
     hub = path.join(tmp, "hub"),
     file = path.join(hub, "Methods.md");
   makeHub(hub, { id: `h_card${name}`, name: "Furuta Lab" });
   fs.writeFileSync(file, text);
   const app = await startApp(hub, { tmp }),
-    page = await (await app.browser.newContext({ viewport: { width: 1300, height: 1000 } })).newPage(),
+    page = await (await app.browser.newContext({ viewport: { width: 1300, height: 1000 }, hasTouch })).newPage(),
     errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(`${app.url}?open=Methods.md&mode=blocks`);
@@ -301,6 +302,166 @@ test("an open card takes what changes the file, and what one is writing stays", 
     await card.waitFor({ state: "detached" });
     await page.keyboard.type("Still here. ");
     await waitForFile(file, (t) => t.includes("Still here."));
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+/** The card open on BISECTION, and its steps by their numbers. */
+async function steps(name: string, touch = false) {
+  const note = (algorithm: string) => `# Methods\n\n${fence(algorithm)}\n\nBelow it.\n`,
+    app = await open(name, note(BISECTION), touch),
+    { page, file } = app,
+    card = page.locator(".pm-ac"),
+    line = (n: number) => card.locator(".pm-ac-line", { has: page.locator(`.pm-ac-n:text-is("${n}")`) });
+  await page.locator(".pm-algo-paper [data-line]", { hasText: "while" }).click();
+  await card.waitFor();
+  return {
+    ...app,
+    card,
+    line,
+    grip: (n: number) => card.getByRole("button", { name: `Step ${n}: move`, exact: true }),
+    /** The file, with these steps under the algorithm's head. */
+    saved: (lines: string) => waitForFile(file, note(`${BISECTION.split("\n\n")[0]}\n\n${lines}`)),
+    undo: () => page.keyboard.press(`${MOD}+z`),
+  };
+}
+const AS_IT_WAS = BISECTION.split("\n\n")[1];
+
+for (const touch of [false, true])
+  test(`a step is dragged to its place by its grip, ${touch ? "with a finger" : "with the mouse"}`, {
+    skip,
+    timeout: 90_000,
+  }, async () => {
+    const { page, card, line, grip, saved, undo, errors, close } = await steps(touch ? "finger" : "drag", touch);
+    try {
+      const cdp = await page.context().newCDPSession(page),
+        point = async (type: "Start" | "Move" | "End", x: number, y: number) => {
+          if (touch) {
+            const touchPoints = type === "End" ? [] : [{ x, y }];
+            return cdp.send("Input.dispatchTouchEvent", { type: `touch${type}`, touchPoints });
+          }
+          await page.mouse.move(x, y);
+          if (type !== "Move") await page.mouse[type === "Start" ? "down" : "up"]();
+        },
+        /** Holds what `from` is over the edge of a step's line. */
+        take = async (from: ReturnType<typeof grip>, n: number, edge: "top" | "bottom", dx = 60) => {
+          const [a, b] = [await from.boundingBox(), await line(n).boundingBox()],
+            x = a!.x + a!.width / 2,
+            y = a!.y + a!.height / 2,
+            to = [b!.x + dx, b!.y + (edge === "top" ? 1 : b!.height - 1)] as const;
+          await point("Start", x, y);
+          for (let i = 1; i <= 5; i++) await point("Move", x + ((to[0] - x) * i) / 5, y + ((to[1] - y) * i) / 5);
+          return () => point("End", ...to);
+        },
+        drop = async (...to: Parameters<typeof take>) => (await take(...to))();
+
+      // into the else, as its last: a copy goes along, drawn as on paper, and a line shows the place
+      const letGo = await take(grip(2), 6, "bottom");
+      assert.equal(await page.locator(".drag-copy").innerText(), "c ← (a + b) / 2");
+      const [mark, last] = [await page.locator(".drop-line").boundingBox(), await line(6).boundingBox()];
+      assert.deepEqual([mark!.x, mark!.width], [last!.x, last!.width]);
+      assert.equal(await card.locator(".lifted .pm-ac-n").innerText(), "2");
+      await letGo();
+      const inElse = `while b - a > tol
+  if f(a) * f(c) < 0  // the zero is at the left
+    b <- c
+  else
+    a <- c
+    c <- (a + b) / 2
+return (a + b) / 2`;
+      await saved(inElse);
+      assert.equal(await page.locator(".drag-copy, .drop-line, .lifted").count(), 0);
+      await undo();
+      await saved(AS_IT_WAS);
+      // out of all that it is in
+      await drop(grip(6), 7, "top");
+      await saved(`${AS_IT_WAS.replace("\n    a <- c", "").replace("return", "a <- c\nreturn")}`);
+      await undo();
+      // a choice takes its else along
+      const up = await take(grip(3), 1, "top");
+      assert.equal(await card.locator(".lifted").count(), 2);
+      await up();
+      const [loop, half, ...rest] = AS_IT_WAS.split("\n");
+      await saved([...rest.slice(0, 4).map((l) => l.slice(2)), loop, half, rest[4]].join("\n"));
+      await undo();
+      await saved(AS_IT_WAS);
+      // no step comes between the two, and a loop does not go into itself: the nearest place that there is
+      await drop(grip(7), 5, "top");
+      await saved(AS_IT_WAS.replace("\nreturn (a + b) / 2", "").replace("b <- c", "b <- c\n    return (a + b) / 2"));
+      await undo();
+      await saved(AS_IT_WAS);
+      await drop(grip(1), 4, "top");
+      // given up
+      await take(grip(1), 7, "bottom");
+      await page.keyboard.press("Escape");
+      if (touch) await point("End", 0, 0);
+      else await page.mouse.up();
+      assert.equal(await page.locator(".drag-copy, .drop-line, .lifted").count(), 0);
+      await saved(AS_IT_WAS);
+
+      // a new step from its key, which is not clicked by it
+      const key = (name: string) => card.locator(".pm-ac-kinds").getByRole("button", { name, exact: true });
+      await drop(key("set"), 4, "top");
+      assert.deepEqual(await at(page), ["Step 4: x", "", 0]);
+      await page.keyboard.type("n <- 1");
+      await saved(AS_IT_WAS.replace("b <- c", "n <- 1\n    b <- c"));
+      await drop(key("else"), 1, "top"); // no choice there
+      await saved(AS_IT_WAS.replace("b <- c", "n <- 1\n    b <- c"));
+      assert.equal(await card.locator(".pm-ac-line").count(), 8);
+      assert.deepEqual(errors, []);
+    } finally {
+      await close();
+    }
+  });
+
+test("a step is moved with the arrow keys on its grip, each move one step to undo", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const { page, card, grip, saved, undo, errors, close } = await steps("keys");
+  try {
+    const press = (key: string) => page.keyboard.press(key),
+      has = (n: number) => page.waitForFunction((l) => document.activeElement?.ariaLabel === l, `Step ${n}: move`);
+    await grip(2).focus();
+    await press("ArrowDown"); // past the choice and its else, which stay together
+    await has(6);
+    const [loop, half, ...rest] = AS_IT_WAS.split("\n");
+    await saved([loop, ...rest.slice(0, 4), half, rest[4]].join("\n"));
+    assert.equal(await card.locator("[aria-live]").innerText(), "Step 6 of 7");
+    await press("ArrowDown"); // the last there
+    await press("ArrowLeft"); // out of the loop
+    await has(6);
+    const out = [loop, ...rest.slice(0, 4), half.trim(), rest[4]].join("\n");
+    await saved(out);
+    await press("ArrowDown");
+    await has(7);
+    await saved([loop, ...rest.slice(0, 5), half.trim()].join("\n"));
+    await press("ArrowUp");
+    await press("ArrowRight"); // back in, as its last
+    await saved([loop, ...rest.slice(0, 4), half, rest[4]].join("\n"));
+    // each back, with the focus on the grip
+    await undo();
+    await saved(out);
+    await undo();
+    await undo();
+    await undo();
+    await saved([loop, ...rest.slice(0, 4), half, rest[4]].join("\n"));
+    await undo();
+    await saved(AS_IT_WAS);
+    await has(2);
+    await press(`${MOD}+Shift+z`);
+    await has(6);
+    await undo();
+    // an else goes to another choice only: there is none
+    await grip(5).focus();
+    for (const key of ["ArrowUp", "ArrowDown", "ArrowLeft"]) await press(key);
+    await saved(AS_IT_WAS);
+    // the card's other keys work from the grip
+    await press("Escape");
+    await card.waitFor({ state: "detached" });
+    await saved(AS_IT_WAS);
     assert.deepEqual(errors, []);
   } finally {
     await close();

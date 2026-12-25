@@ -1,7 +1,7 @@
 // Two people in one algorithm block (client/editor/algorithmCard.tsx, malachite#718), each in a browser of their own on
 // a shared hub: both in one field, one in the card and one in the text, one who takes the step away that the other types
-// in, a character being put together while the other writes beside it, and undo on each side; and each sees where the
-// other writes. Needs the build and a Chrome.
+// in, one who moves it, a character being put together while the other writes beside it, and undo on each side; and each
+// sees where the other writes. Needs the build and a Chrome.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -96,6 +96,28 @@ async function asWritten(page: Page) {
   await page.locator(".pm-algo.pm-editing").waitFor();
   await page.keyboard.press(END);
 }
+/** The caret in the block as it is written, taken by the arrows to the place before `words`. An arrow pressed just as the
+ *  other's caret comes can do nothing, so where it is is looked at after each. */
+async function goTo(page: Page, words: string) {
+  const before = () =>
+      page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+        const { focusNode, focusOffset } = getSelection()!,
+          range = document.createRange();
+        range.setStart(document.querySelector(".pm-algo code")!, 0);
+        range.setEnd(focusNode!, focusOffset);
+        return range.toString().split("\n");
+      }),
+    text = (await page.locator(".pm-algo code").textContent())!,
+    to = text.slice(0, text.indexOf(words)).split("\n");
+  for (let i = 0; i < 60; i++) {
+    const at = await before(),
+      [line, column] = [at.length - to.length, at.at(-1)!.length - to.at(-1)!.length];
+    if (!line && !column) return;
+    await page.keyboard.press(line ? (line > 0 ? "ArrowUp" : "ArrowDown") : column > 0 ? "ArrowLeft" : "ArrowRight");
+  }
+  assert.fail(`the caret does not come to ${words}`);
+}
 
 test("two people in one field: both see what both type, and each undoes their own", {
   skip: here,
@@ -147,14 +169,11 @@ test("one in the card and one in the text: each goes on where they are, and undo
     assert.deepEqual(await at(ada), ["Step 3: condition", "f(a) * f(c) < 0 and n < 9", 25]);
     await holds(ada, "Step 6: what happens", "print the number of steps");
     // a line above it, and her line made another kind: she is still in its condition
-    for (let i = 0; i < 5; i++) await grace.keyboard.press("ArrowUp"); // the first step's line
-    await grace.keyboard.press("Home");
+    await goTo(grace, "while");
     await grace.keyboard.type("n <- 0\n");
     await holds(ada, "Step 1: value", "0");
     assert.deepEqual(await at(ada), ["Step 4: condition", "f(a) * f(c) < 0 and n < 9", 25]);
-    for (let i = 0; i < 2; i++) await grace.keyboard.press("ArrowDown");
-    await grace.keyboard.press("Home");
-    for (let i = 0; i < 2; i++) await grace.keyboard.press("ArrowRight");
+    await goTo(grace, "if");
     await grace.keyboard.type("else ");
     await ada.locator(".pm-ac-kind", { hasText: "else if" }).waitFor();
     await ada.keyboard.type("0");
@@ -212,6 +231,7 @@ test("a step that one takes away while the other types in it: the words go into 
     await undo(grace);
     await field(ada, "Step 5: result").waitFor();
     // a step still to be written, with its first letter on the way: none stays before the next one
+    const written = (await grace.locator(".pm-algo code").textContent()) ?? "";
     await field(ada, "Step 1: condition").click();
     await ada.locator(".pm-ac-kinds").getByRole("button", { name: "set", exact: true }).click();
     const fresh = line("Step 5: value");
@@ -219,10 +239,90 @@ test("a step that one takes away while the other types in it: the words go into 
     await ada.keyboard.press("z");
     await fresh.getByRole("button", { name: "Remove the step" }).click();
     await field(ada, "Step 6: result").waitFor({ state: "detached" });
-    const written = (await grace.locator(".pm-algo code").textContent()) ?? "";
     await saved(written);
     assert.match(written, /b <- c\nreturn c \+ 1\d*$/);
     assert.equal(await at(ada), "pm-ac");
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+test("a step that one moves while the other types in it: the typing goes on, and each undoes their own", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const { ada, grace, saved, errors, close } = await people();
+  try {
+    const grip = (n: number) => grace.getByRole("button", { name: `Step ${n}: move`, exact: true }),
+      moved = (n: number) => grace.waitForFunction((l) => document.activeElement?.ariaLabel === l, `Step ${n}: move`);
+    await Promise.all([card(ada, "c ←"), card(grace, "return")]);
+    await ada.evaluate(() => {
+      const w = window as unknown as { left: number };
+      w.left = 0;
+      document.querySelector(".pm-ac")!.addEventListener("focusout", () => w.left++);
+    });
+    const typing = type(ada, " + 1234567890 + 1234567890 + 1234567890 + 1234567890");
+    await begins(grace, "Step 2: value", "(a + b) / 2 + 123");
+    await grip(2).focus();
+    await grace.keyboard.press("ArrowDown"); // behind the choice
+    await moved(4);
+    await grace.keyboard.press("ArrowLeft"); // out of the loop
+    await moved(4);
+    await grace.keyboard.press("ArrowDown"); // behind the last
+    await moved(5);
+    await typing;
+    const mine = "c <- (a + b) / 2 + 1234567890 + 1234567890 + 1234567890 + 1234567890",
+      end = STEPS.replace("  c <- (a + b) / 2\n", "").replace("return c", `return c\n${mine}`);
+    await saved(end);
+    assert.deepEqual(await at(ada), ["Step 5: value", mine.slice(5), mine.length - 5]);
+    // her field stood still as the lines went round it, and lost the focus only on its way out of the loop
+    assert.equal(await ada.evaluate(() => (window as unknown as { left: number }).left), 1);
+    // the loop, with nobody in it, and the step of the other in between
+    await grip(1).focus();
+    await grace.keyboard.press("ArrowDown");
+    await moved(2);
+    await type(ada, "!");
+    await grace.keyboard.press("ArrowDown");
+    await moved(3);
+    const [head, steps] = STEPS.split("\n\n"),
+      loop = steps.split("\n").filter((l) => !/c <- |return/.test(l));
+    await saved([head, "", "return c", `${mine}!`, ...loop].join("\n"));
+    // Grace's moves go back one by one, Ada's words stay; then those go
+    for (let i = 0; i < 5; i++) await undo(grace);
+    await saved(STEPS.replace("c <- (a + b) / 2", `${mine}!`));
+    await holds(ada, "Step 2: value", `${mine}!`.slice(5));
+    await undoTo(ada, () => field(ada, "Step 2: value").inputValue(), "(a + b) / 2");
+    await saved(STEPS);
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+test("a step moved just as the other begins to type in it, and moved back after that, keeps every letter", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const { ada, grace, saved, errors, close } = await people();
+  try {
+    await Promise.all([card(ada, "while"), card(grace, "while")]);
+    await grace.getByRole("button", { name: "Step 2: move", exact: true }).focus();
+    await field(ada, "Step 2: value").click();
+    await ada.keyboard.press(END);
+    const typing = type(ada, " + 1234567890 + 1234567890");
+    await grace.keyboard.press("ArrowDown"); // nothing of Ada's has come to this window yet
+    await typing;
+    const [mine, was] = ["  c <- (a + b) / 2 + 1234567890 + 1234567890", "  c <- (a + b) / 2\n"],
+      value = mine.slice(7);
+    await saved(STEPS.replace(was, "").replace("\nreturn", `\n${mine}\nreturn`));
+    assert.deepEqual(await at(ada), ["Step 4: value", value, value.length]);
+    // she typed since the move: back with it goes the step as it is now
+    await undo(grace);
+    await saved(STEPS.replace(was, `${mine}\n`));
+    assert.deepEqual(await at(ada), ["Step 2: value", value, value.length]);
+    await ada.keyboard.type("!");
+    await saved(STEPS.replace(was, `${mine}!\n`));
     assert.deepEqual(errors, []);
   } finally {
     await close();
@@ -300,14 +400,14 @@ test("each sees where the other writes: in the card, on paper, and in the text",
     await ada.keyboard.press("Shift+ArrowLeft");
     await grace.locator(".peer-selection").waitFor();
     const [chosen, letter] = await Promise.all([
-      grace.locator(".peer-selection").boundingBox(),
+      grace.evaluate(() => document.querySelector(".peer-selection")!.getBoundingClientRect().width), // it is drawn anew
       grace.locator(VALUE).evaluate((el) => {
         const pen = document.createElement("canvas").getContext("2d")!;
         pen.font = getComputedStyle(el).font;
         return pen.measureText(")").width;
       }),
     ]);
-    assert.ok(Math.abs(chosen!.width - letter) < 1, `${chosen!.width} for ${letter}`);
+    assert.ok(Math.abs(chosen - letter) < 1, `${chosen} for ${letter}`);
     // Grace in the text: a caret like any other in it, and Ada's card shows it in the field
     await asWritten(grace);
     await caretAt(ada, '.pm-ac [aria-label="Step 5: result"]', 1);

@@ -11,9 +11,13 @@ import {
   type Edit,
   entered,
   fieldAt,
+  gapBy,
+  gapsFor,
+  gathered,
   type HeadPart,
   joined,
   type Kind,
+  moveStep,
   parse,
   placeFor,
   removeStep,
@@ -319,6 +323,10 @@ test("a new step goes after the step one is at, into an empty loop, and an else 
   assert.equal(add("", 0, "set"), "|… <- …");
   assert.equal(seen("while a\n  b\nc", addStep("while a\n  b\nc", { in: 0 }, "do")), "while a\n  b\n  |…\nc");
   assert.equal(seen("while a\nc", addStep("while a\nc", { in: -1 }, "do")), "while a\nc\n|…");
+  assert.equal(
+    seen("while a\n  b\nc", addStep("while a\n  b\nc", { in: 0, before: 1 }, "do")),
+    "while a\n  |…\n  b\nc",
+  );
 });
 
 test("a step taken away takes what is inside it, and no other line", () => {
@@ -427,4 +435,114 @@ test("letters typed in a step as somebody else takes it away are told from any o
   for (const now of ["x <- 1\nif x > 2\n  y <- 3", "x <- 1\nif x > 2\n  y <- 3return y", src.replace("1", "12"), src])
     assert.equal(left(src, "return", now), null);
   assert.equal(left(src, "return", `${src} + 1`), null);
+});
+
+test("a step can go to every place but into itself, and an else stays behind its choice", () => {
+  const src = "a\nwhile b\n  c\nif d\n  e\nelse\n  f\ng",
+    says = (k: number) => (k < 0 ? "" : src.split("\n")[k].trim()),
+    gaps = (what: string | Kind, isNew = false) =>
+      gapsFor(src, isNew ? (what as Kind) : row(src, what)).map((g) => `${says(g.in)}:${says(g.before)}`);
+  const all = [":a", ":while b", ":if d", ":g", ":", "while b:c", "while b:", "if d:e", "if d:", "else:f", "else:"];
+  assert.deepEqual(gaps("do", true), all);
+  assert.deepEqual(gaps("a"), all);
+  // a loop not into itself; an `if` takes its else along
+  assert.deepEqual(
+    gaps("while"),
+    all.filter((g) => !g.startsWith("while")),
+  );
+  assert.deepEqual(gaps("if"), [":a", ":while b", ":if d", ":g", ":", "while b:c", "while b:"]);
+  // an else only where a choice has none; an else if before one too
+  assert.deepEqual(gaps("else"), [":else", ":g"]);
+  assert.deepEqual(gaps("else", true), []);
+  assert.deepEqual(gaps("elif", true), [":else"]);
+  assert.deepEqual(gapsFor("", "set"), [{ in: -1, before: -1 }]);
+});
+
+test("a step is moved with all that is in it, at the level it comes to", () => {
+  const src = "a\nwhile b\n    c\n\n    if d\n      e\n    else\n      f\ng",
+    move = (words: string, to: string, before = "") => {
+      const k = (w: string) => (w ? row(src, w) : -1),
+        e = moveStep(src, k(words), { in: k(to), before: k(before) });
+      return e && applied(src, e.changes);
+    };
+  assert.equal(move("a", ""), "while b\n    c\n\n    if d\n      e\n    else\n      f\ng\na");
+  assert.equal(move("g", "", "a"), "g\na\nwhile b\n    c\n\n    if d\n      e\n    else\n      f");
+  assert.equal(move("a", "while", "c"), "while b\n    a\n    c\n\n    if d\n      e\n    else\n      f\ng");
+  assert.equal(move("c", "else"), "a\nwhile b\n\n    if d\n      e\n    else\n      f\n      c\ng");
+  assert.equal(move("if", "", "g"), "a\nwhile b\n    c\n\nif d\n  e\nelse\n  f\ng");
+  // into an empty loop, and out of one that is empty then
+  assert.equal(applied("while a\nb", moveStep("while a\nb", 1, { in: 0, before: -1 })!.changes), "while a\n  b");
+  assert.equal(applied("while a\n\tb", moveStep("while a\n\tb", 1, { in: -1, before: 0 })!.changes), "b\nwhile a");
+  // where it is, or in itself: nothing
+  for (const [words, to, before] of [
+    ["a", "", "a"],
+    ["a", "", "while"],
+    ["g", ""],
+    ["e", "if"],
+    ["while", "if"],
+  ])
+    assert.equal(move(words, to, before), null, words);
+});
+
+test("a step goes past the lines where nobody writes: those that stay keep every character", () => {
+  const src = "a\nb\nc\nd",
+    changes = (others: number[]) => moveStep(src, 1, { in: -1, before: 3 }, others)!.changes;
+  const [taken, round] = [changes([]), changes([2])];
+  assert.deepEqual(taken, [
+    { from: 6, to: 6, insert: "b\n" },
+    { from: 2, to: 4, insert: "" },
+  ]);
+  assert.deepEqual(round, [
+    { from: 4, to: 6, insert: "" },
+    { from: 2, to: 2, insert: "c\n" },
+  ]);
+  assert.equal(applied(src, taken), applied(src, round));
+  assert.deepEqual(changes([2, 5]), taken, "somebody in both: the step");
+  assert.deepEqual(changes([0]), taken, "somebody somewhere else");
+});
+
+test("the arrow keys take a step past the next one, out of its loop, and into the one above", () => {
+  const press = (src: string, words: string, key: string) => {
+    const k = row(src, words),
+      gap = gapBy(src, k, key),
+      e = gap && moveStep(src, k, gap);
+    return e && applied(src, e.changes);
+  };
+  const src = "a\nif b\n  c\n  d\nelse\n  e\nf";
+  assert.equal(press(src, "a", "ArrowUp"), null);
+  assert.equal(press(src, "a", "ArrowDown"), "if b\n  c\n  d\nelse\n  e\na\nf");
+  assert.equal(press(src, "f", "ArrowUp"), "a\nf\nif b\n  c\n  d\nelse\n  e");
+  assert.equal(press(src, "if", "ArrowUp"), "if b\n  c\n  d\nelse\n  e\na\nf");
+  assert.equal(press(src, "d", "ArrowUp"), "a\nif b\n  d\n  c\nelse\n  e\nf");
+  assert.equal(press(src, "d", "ArrowDown"), null);
+  assert.equal(press(src, "c", "ArrowLeft"), "a\nif b\n  d\nelse\n  e\nc\nf");
+  assert.equal(press(src, "a", "ArrowLeft"), null);
+  assert.equal(press(src, "f", "ArrowRight"), "a\nif b\n  c\n  d\nelse\n  e\n  f");
+  assert.equal(press(src, "d", "ArrowRight"), null, "no loop above it");
+  assert.equal(press(src, "else", "ArrowDown"), null);
+  assert.equal(press(src, "a", "x"), null);
+});
+
+test("letters typed in a step as somebody moves it, or before they undo that, come to it", () => {
+  /** `was` and `now`, with `|` where the caret is; the text then. */
+  const back = (was: string, now: string) => {
+    const [a, b] = [was, now].map((t) => t.replace("|", "")),
+      found = gathered(a, b, was.indexOf("|"), now.indexOf("|")),
+      text = found && applied(b, found.changes);
+    return found && found.caret >= 0 ? `${text!.slice(0, found.caret)}|${text!.slice(found.caret)}` : text;
+  };
+  // on their way as the step went down, up, or to another level: they stand beside the place that it left
+  assert.equal(back("a\nc <- 1 + 12|\nb", "a\n + 12|b\nc <- 1"), "a\nb\nc <- 1 + 12|");
+  assert.equal(back("a\nb\nc <- 1 + 12|", "c <- 1\na\nb + 12|"), "c <- 1 + 12|\na\nb");
+  assert.equal(back("while a\n  c <- 1x|2\nb\n", "while a\nx|b\nc <- 12\n"), "while a\nb\nc <- 1x|2\n");
+  assert.equal(back("a\nz| <- …\nb", "a\nz|b\n… <- …"), "a\nb\nz| <- …");
+  // typed by somebody else since the move that is undone
+  assert.equal(back("while a\n  b\n  c <- 1 + 2\nd", "while a\n  c <- 1\n  b\n + 2d"), "while a\n  c <- 1 + 2\n  b\nd");
+  assert.equal(back("a\nc <- 3\n", "c <- 2\na\n3"), "c <- 3\na\n");
+  // they went with it, or there are none: the caret goes to the step
+  assert.equal(back("a\nc <- 1 + 12|\nb\nd", "a\n|b\nc <- 1\nd"), "a\nb\nc <- 1 + 12|\nd");
+  assert.equal(back("a\nc <- 1|\nb", "a\n|b\nc <- 1"), "a\nb\nc <- 1|");
+  // any other change: a line taken away, letters taken out, a line put in, the lines round it moved
+  for (const now of ["a\n|b", "a\nc <- 1|\nb", "a\nz\nc <- 1|\nb", "b\na\nc <- 1 + 12|", "a\n + 12|b"])
+    assert.equal(back("a\nc <- 1 + 12|\nb", now), null, now);
 });
