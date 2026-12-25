@@ -4,7 +4,7 @@ The history answers the question *how was it before?* Malachite keeps the earlie
 
 ## A version is a moment of the whole hub
 
-Malachite makes a version when you save with {kbd}`Ctrl S`, go to another note or close the hub, and when nothing has changed for two minutes. It holds every file of the hub as it was at that moment. The list under a note shows only those versions in which this note changed.
+Malachite makes a version when you save with {kbd}`Ctrl S`, go to another note or close the hub, and when nothing has changed for two minutes. It holds every file of the hub as it was at that moment. The list **Versions** beside a note shows only those in which this note changed.
 
 Each version names who made it. This is the hub *Step tests*, in which two people wrote:
 
@@ -37,7 +37,7 @@ Two computers never write the same file, so a sync app such as Dropbox finds not
 | A folder that is a Git repository of its own | It has a history already |
 | Everything in an example | An example never changes. A copy of it has a history |
 
-All other versions are kept for as long as the hub exists. **Keep versions** in the hub's settings limits only the trash. A big file that changes with every run therefore makes the history grow each time: put its folder under **Leave out**.
+All other versions are kept for as long as the hub exists. **Keep in Trash** in the hub's settings is about deleted files only. A big file that changes with every run therefore makes the history grow each time: put its folder under **Leave out**.
 
 Malachite stores versions with the program Git. Without Git on the computer there are none, and everything else works.
 
@@ -54,7 +54,7 @@ $ printf 'kp 41, ki 2' | sha256sum
 
 From then on Malachite changes nothing in the note: no typing, no properties, no run of its cells, not even a link when the note behind it gets another name. So the results stay with the text they belong to.
 
-A seal is a promise and no lock. Another program can write the file, and a version from before the seal can be restored. The number then tells you that the text is another one. [[guides/organise/seal-a-note#what-a-seal-doesn-t-stop|Seal a note]] shows how to check it.
+A seal is a promise and no lock: another program can still write the file. The number then no longer fits the text. Malachite sees that and says it in the note, and the text that was sealed can come back from the versions. [[guides/organise/seal-a-note#what-a-seal-doesn-t-stop|Seal a note]] shows how, and how to check the number yourself.
 
 ## See also
 

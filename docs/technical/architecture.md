@@ -42,7 +42,7 @@ A change from outside, by another app, Git or a cloud folder, takes the same way
 | The files are the record | No database stands beside them. The index of links and tags is made from the notes each time a hub opens, and a copy of the folder is a copy of everything. |
 | No Git folder in a hub | The versions are kept with Git, but in Paperboat's own folder. A hub can be in a repository of yours, and the two don't meet. |
 | The activity log only grows | No line of it is changed or removed. |
-| Sealed is final | The server writes nothing into a [[guides/organise/seal-a-note\|sealed]] note, whoever asks. |
+| Sealed is final | The server writes nothing into a [[guides/organise/seal-a-note\|sealed]] note, whoever asks. It only puts back the text that was sealed. |
 | Every path is checked | A path that leads out of the hub is refused, also through a link in the folder. |
 | Malachite runs no code itself | A cell can do what its session can do, and no more. |
 | Files of other apps are shown, not changed | Malachite reads a flow or a model to draw it. You change it in its app. |

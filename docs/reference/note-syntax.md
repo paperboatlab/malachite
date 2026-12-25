@@ -154,7 +154,7 @@ A `-` after the bracket folds the callout until somebody clicks its title. A `+`
 | `danger` | `error` | red |
 | `bug` | | red |
 
-Any other word gives a `note`. The `/` menu has no callouts, so write them in the source, with {menu}`View > Edit source`.
+Any other word gives a `note`. The `/` menu has no callouts. Paste one into an empty line, or write it in the source, with {menu}`View > Edit source`.
 
 ## Tables
 
@@ -211,7 +211,7 @@ height = 40.0
 outlet = "6 mm"
 ```
 
-The word after the three backticks is the language. Julia, Python, Bash, JSON, TOML, YAML and Modelica have colours; any other code is plain text. To show three backticks inside a block, put `~~~` above and below it in place of the backticks.
+The word after the three backticks is the language. Julia, Python, Bash, JSON, TOML, YAML and Modelica have colours; any other code is plain text. To show a whole block with its backticks, as this page does, put `~~~` or four backticks above and below it. What stands inside is an example, and never runs.
 
 ## Cells
 
@@ -379,6 +379,7 @@ You can add any other name. A name starts with a letter or `_` and goes on with 
 | Words | `status: in progress` |
 | Text in quotes, when it has a colon, a comma or a `#` | `supply: "24 V: from the cabinet"` |
 | A list in one line | `tags: [pump, rig]` |
+| An item with a comma, in quotes | `tags: [pump, "tank, big"]` |
 | A list with a line for each item | `tags:`, then `- pump` and `- rig` on the lines below |
 
 A value inside another value isn't read; it stays in the file as you wrote it. Above the note you see all properties except `id`, `title`, `hash` and `sealed_by`.

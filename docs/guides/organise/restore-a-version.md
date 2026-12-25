@@ -34,7 +34,7 @@ Scripts, data and pictures have versions as well. Click the file in **Files**: i
 
 Choose **Whole hub** above the versions. The list now has every change in the hub, such as *Added 3 files* or *Removed tag-check.md*. The dialog lists the files that differ, and a click on one shows its lines.
 
-Restoring the hub puts every file of that version back as it was and brings back the ones deleted since. Files you made later stay.
+Restoring the hub puts every file of that version back as it was and brings back the ones deleted since. Files you made later stay. So does the text of a [[guides/organise/seal-a-note|sealed]] note, and the dialog counts them: *2 sealed notes stay as they are.*
 
 In a terminal, name the hub, the version and, for a single file, its path:
 
@@ -46,6 +46,8 @@ c67c4acaef68   2026-12-23 22:41   Mei   Added
 $ paperboat hub restore "Tank study" c67c4acaef68 levels.md
 restored levels.md from c67c4acaef68; the version before is kept
 ```
+
+The command doesn't look at seals. It writes the version over a sealed note too, and one from before the seal takes the seal off.
 
 ## Know what is kept
 
@@ -60,6 +62,7 @@ Versions are kept for as long as the hub exists. The panel lists the last 30 of 
 | *History needs Git on this computer* | The versions are stored with the program Git. Install it and open the hub again. |
 | *An example keeps no versions* | [[guides/organise/open-an-example#make-a-copy-to-change\|Copy the example]]. The copy keeps them. |
 | A file has no versions | Its name is under **Leave out** in the [[reference/hub-settings\|hub's settings]], or it is in a folder that is a Git repository of its own. |
+| **Restore this version** is grey | The note is sealed. Only [[guides/organise/seal-a-note#what-a-seal-doesn-t-stop\|the text that was sealed]] can come back. |
 | Several versions show as one row, *2 rapid edits* | They were made within half a minute of each other. Click the row to see each. |
 
 ## See also

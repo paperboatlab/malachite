@@ -113,7 +113,7 @@ The next export replaces the files on its list. What you put beside them stays, 
 | *is in no toctree* | No contents list names the note, so it is under **Other pages** |
 | *is hidden by reader.toml*, *a link to a note the reader hides* | A list or a link names a note that is [[reference/reader-settings#hidden\|hidden]] |
 | *hidden: … matches no file of the hub* | A line of **Hidden** does nothing |
-| *.paperboat/reader.toml: …* | A setting has a value that the reader doesn't know, and the default is used |
+| *.paperboat/reader.toml: …* | A [[reference/reader-settings#when-a-value-is-wrong\|setting of the reader]] is wrong. The line says what the reader does instead |
 
 ## Addresses of headings
 

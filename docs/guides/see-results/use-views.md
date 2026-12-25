@@ -4,7 +4,7 @@ A view shows the notes of a hub sorted by their [[guides/write/add-properties|pr
 
 ![A board with the columns open, in progress, blocked and done, and five notes as cards.](../../shots/malachite-use-views-board-light.webp)
 
-*The view *Tank level* of the example Tank Lab.*
+*The view Tank level of the example Tank Lab: its name and its file (1), the filter (2), what makes the columns (3), and the three forms (4).*
 
 ## Work on a board
 
@@ -58,7 +58,7 @@ tags = "level-sensor"
 ## Tips
 
 - **All notes** in the menu **Views** shows the whole hub, by status. It is always there.
-- Group by `tags` to look, and don't drag there: the note would keep only the tag of the new column.
+- Group by `tags`, and there is a column for each tag. A note stands in the column of its first tag. When you drag it, this tag changes and its others stay.
 - The menu **⋯** renames or deletes the view. A deleted view goes to the trash and leaves the notes alone.
 - The [[guides/see-results/explore-links|graph]] follows the view: with *Sensor work* chosen it draws only the three notes about the sensor.
 

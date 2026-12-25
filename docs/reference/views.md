@@ -69,10 +69,9 @@ The columns stand in this order:
 
 A card that you drag to another column gets its value, and one that you drag to *none* loses the property. A [[guides/organise/seal-a-note|sealed]] note stays where it is.
 
-A note whose property holds a list, such as `tags`, is in the column of the first item.
+A note whose property holds a list, such as `tags`, is in the column of the first item. A drag changes this item and leaves the others: a note with `tags: [pump, urgent]` that you drag from *pump* to *motor* has `tags: [motor, urgent]` afterwards, and in *none* it has `tags: [urgent]`.
 
-> [!warning]
-> On a board by `tags`, dragging a card replaces the whole list: the note keeps only the tag of the new column. Change tags in the [[guides/write/add-properties|properties]] of the note instead.
+A tag in the text of a note, such as `#pump`, makes a column too when the property `tags` is empty. A drag doesn't touch the text. It writes the tag of the new column into the property.
 
 When you choose another property at **group by**, the page takes `columns` out of the file.
 

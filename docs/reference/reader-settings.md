@@ -19,7 +19,7 @@ url = "https://booking.example.org/rig"
 
 ![A reader with a blue icon and the title Rig guide at the left of its bar, a calendar button at the right, a narrow page, and no drafts in the contents.](../shots/malachite-reader-settings-example-light.webp)
 
-*The guide with its own icon, title, colour and link.*
+*The guide with its own icon and title (1), its own colour, and a link to the calendar at the right end of the bar (2).*
 
 ## All settings
 
@@ -104,17 +104,22 @@ The line counts for the pictures in the folder `shots` of the hub, but not for d
 
 ## When a value is wrong
 
-The reader uses the default instead, and the row of the setting says why, for example: *accent is vermilion, blue, purple, green or slate, not "pink" · the reader stays green*. A start page that isn't there is replaced by the first note of the hub. A link without a title, with an unknown icon or with another kind of address is left out. A wrong margin counts as `normal`, without a word.
+The reader goes on without it, and Malachite says why: in {menu}`Settings > Hub`, under **Reader**, and in a terminal when you [[reference/site-export#what-check-reports|check the hub]].
 
-## Set them in a terminal
-
-The command [[reference/command-line|malachite hub config]] prints the settings of a hub or changes one. The keys of the reader have `reader.` in front:
-
-```sh
-malachite hub config "Rig guide"
-malachite hub config "Rig guide" reader.accent blue
-malachite hub config "Rig guide" reader.hidden "drafts,**/*.csv"
+```text
+$ paperboat hub site "Rig guide" ~/rig-guide-site --check
+warning: .paperboat/reader.toml: accent is vermilion, blue, purple, green or slate, not "pink": the reader stays green
+warning: .paperboat/reader.toml: shots_scale stands below a [[links]] line in reader.toml: it counts as a part of that link, and the reader doesn't use it
 ```
+
+| What is wrong | What the reader does |
+| --- | --- |
+| A value that isn't one of those above, such as `margin = "wide"` | It uses the default |
+| `start` names a note that isn't there | It opens on the first note of the hub, by path |
+| `hidden` isn't a list | It hides nothing |
+| The icon isn't there, or isn't square | It shows the mark of Malachite |
+| A link has no title, an unknown icon or another kind of address | It leaves the link out. The same goes for a fourth link |
+| A setting stands below a `[[links]]` line | It takes the setting for a part of that link. Move the line up |
 
 ## See also
 
