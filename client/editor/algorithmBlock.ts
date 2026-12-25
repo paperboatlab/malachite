@@ -34,6 +34,19 @@ export type AlgorithmLinks = {
  *  what stands above it; `seen` the redraw's count. */
 type Drawn = { editing: boolean; card: boolean; number: number; level: number; seen: number };
 
+/** A press outside a card that has ended and is still to be settled, by its editor. */
+const ended = new WeakMap<EditorView, () => void>();
+/** Settles it before a key that is quicker than its timer is acted on: the editor has read by then where the press put
+ *  the caret. It stands first among the plugins, so that no other takes the key before. */
+export const algorithmPress = new Plugin({
+  props: {
+    handleKeyDown(view, e) {
+      if (e.keyCode !== 229) ended.get(view)?.(); // an input method's key: the caret is not read yet
+      return false;
+    },
+  },
+});
+
 /** The view a block is drawn by. */
 const views = new WeakMap<globalThis.Node, AlgorithmView>();
 /** Where a stretch of the note is on the screen, in an algorithm that is drawn as on paper or as its card; undefined: it
@@ -213,15 +226,17 @@ export class AlgorithmView extends SnippetView {
     const { pressed, view } = this;
     if (!pressed) return;
     this.pressed = null;
-    // after the editor has read where the press put the caret
-    setTimeout(() => {
-      if (view.isDestroyed) return;
+    const settle = () => {
+      if (ended.get(view) !== settle || view.isDestroyed) return;
+      ended.delete(view);
       view.dispatch(view.state.tr.setMeta(algorithmKey, { held: false }));
       const page = view.dom.closest(".edit");
       // on the note's empty margin the caret stays where it was; the page's own scroll bar, or a key there, closes nothing
       if (this.card && page?.contains(pressed) && pressed !== page && !pressed.closest("button, input, a, .menu"))
         this.leave();
-    });
+    };
+    ended.set(view, settle);
+    setTimeout(settle); // after the editor has read where the press put the caret
   };
   destroy() {
     this.closeCard();

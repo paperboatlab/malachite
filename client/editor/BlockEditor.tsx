@@ -90,7 +90,7 @@ import {
 } from "./embedBlock.ts";
 import { linkMenu } from "../blockLinks.ts";
 import { TocView, isToc, tocKey, tocKeys, tocPlugin, type TocLook } from "./toctreeBlock.ts";
-import { AlgorithmView, algorithmKey, algorithmPlugin, isAlgorithmBlock } from "./algorithmBlock.ts";
+import { AlgorithmView, algorithmKey, algorithmPlugin, algorithmPress, isAlgorithmBlock } from "./algorithmBlock.ts";
 
 /** A note, a section of one, or a file the embed picker offers. */
 /** `choose`: a file from elsewhere (From this computer…), its target once it is in the hub, null when none was. */
@@ -1076,6 +1076,7 @@ export function BlockEditor({
       },
     });
     const own = [
+      algorithmPress, // before every key handler
       overlayEscape,
       findMarks,
       codeHighlight(() => paletteRef.current),
@@ -1851,7 +1852,9 @@ export function BlockEditor({
           onClose={() => {
             const was = linkPop;
             setLinkPop(null);
-            setTimeout(() => {
+            // the list closes before it runs the row picked: a microtask comes after that run and before the next key,
+            // where a timer could come late and put the words and the caret in front of what was typed meanwhile
+            queueMicrotask(() => {
               if (!linked.current && !was.edit) restore(was);
               viewRef.current?.focus();
             });

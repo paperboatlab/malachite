@@ -518,6 +518,8 @@ a.web-embed { text-decoration: none; }
 .dg-fig img { max-width: 100%; height: auto; align-self: flex-start; color-scheme: inherit; }
 .dg-fig figcaption { display: flex; align-items: center; gap: var(--space-2); font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 .dg-fig figcaption b { font: 500 var(--size-sm) var(--font-sans); color: var(--text); }
+/* a caption the note writes under the picture (shared/reader/render.ts): a line of text, no wider than its picture */
+.dg-fig figcaption.written { display: block; width: 0; min-width: 100%; font: var(--size-2xs) var(--font-sans); text-align: center; }
 .dg-ro { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 .dg-surf { max-width: 100cqw; box-sizing: border-box; margin: 4px 0 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); box-shadow: var(--shadow-1); display: flex; flex-direction: column; font-family: var(--font-sans); white-space: normal; outline: none; }
 .dg-surf:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
@@ -679,7 +681,8 @@ a.web-embed { text-decoration: none; }
 .pm-doc .pm-toc-warn .pb-icon { width: 14px; height: 14px; flex: none; }
 .pm-doc .pm-toc-warn .key { margin-left: auto; flex: none; }
 /* a row's fixes (Change the line, Create, Pick…, Remove): keys at the right of the row; Pick…'s list under it */
-.pm-doc .pm-toc-card li { position: relative; }
+/* a row holds its own keys: they are taller than its line, and the next row's would else stand beside them */
+.pm-doc .pm-toc-card li { position: relative; display: flow-root list-item; }
 .pm-doc .pm-toc-keys { float: right; display: inline-flex; gap: 4px; margin-left: 12px; }
 .pm-doc .pm-toc-pick { position: absolute; right: 0; top: 100%; z-index: 20; min-width: 260px; max-height: 280px; overflow: auto; }
 /* a table in place: the grid and its toolbar; the toolbar in the flow, above the grid */

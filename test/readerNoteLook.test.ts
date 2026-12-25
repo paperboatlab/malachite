@@ -54,6 +54,84 @@ test("a picture on its own line is a figure with its caption, and every picture 
   assert.match(web, /^<figure class="media img"><a class="web-embed".*<figcaption>Far away<\/figcaption><\/figure>/);
 });
 
+test("the italic paragraph under a picture is its caption, and the words in the brackets its alternative text", {
+  skip: built,
+}, () => {
+  const written =
+    /^<figure class="media img"><img [^>]*alt="The rig"[^>]*><figcaption class="written">The <strong>rig<\/strong> before a run, see <a [^>]*>the list<\/a>\.<\/figcaption><\/figure>\s*$/;
+  const line = "*The **rig** before a run, see [the list](safety.md).*";
+  // a blank line between, as the apps' guides write it, and the line right under the picture
+  for (const body of [`![The rig](rig.png)\n\n${line}\n`, `![[rig.png|The rig]]\n${line}\n`])
+    assert.match(render(body), written, body);
+  // italic only in part: the caption is the words in the brackets, the line stays a line
+  assert.match(
+    render("![The rig](rig.png)\n\n*Before* a run.\n"),
+    /<figcaption>The rig<\/figcaption><\/figure>\s*<p><em>Before<\/em> a run\.<\/p>/,
+  );
+  // a picture in a sentence has no figure, and the line after it stays a line
+  assert.match(
+    render("Press ![Stop](rig.png) to stop.\n\n*Then wait.*\n"),
+    /^<p>Press <img [^>]*> to stop\.<\/p>\s*<p><em>Then wait\.<\/em><\/p>/,
+  );
+  // two pictures one after the other: the line is the second's, and drawn once
+  const two = render("![One](rig.png)\n\n![Two](rig.png)\n\n*The second.*\n");
+  assert.match(
+    two,
+    /<figcaption>One<\/figcaption><\/figure>\s*<figure [^>]*><img [^>]*alt="Two"[^>]*><figcaption class="written">The second\.<\/figcaption>/,
+  );
+  assert.equal(two.split("The second.").length, 2);
+  // a drawing, and a picture in a quote, as any other
+  assert.match(
+    render("![[loop.diagram.svg]]\n\n*The loop.*\n"),
+    /^<figure class="dg-fig"><img [^>]*><figcaption class="written">The loop\.<\/figcaption>/,
+  );
+  assert.match(render("> ![The rig](rig.png)\n>\n> *Quoted.*\n"), /<figcaption class="written">Quoted\.<\/figcaption>/);
+});
+
+test("italics round bold words that end in a mark before a full stop show no asterisks", { skip: built }, () => {
+  assert.match(render("*Press … **Save…**.*\n"), /^<p><em>Press … <strong>Save…<\/strong>\.<\/em><\/p>/);
+  assert.match(
+    render("![The rig](rig.png)\n\n*Choose **Other…**.*\n"),
+    /<figcaption class="written">Choose <strong>Other…<\/strong>\.<\/figcaption>/,
+  );
+  // outside italics, and where CommonMark opens none, the line reads as before
+  assert.match(render("Press **Save…**.\n"), /^<p>Press <strong>Save…<\/strong>\.<\/p>/);
+  assert.match(render("word*… **Save…**.* x\n"), /^<p>word\*… <strong>Save…<\/strong>\.\* x<\/p>/);
+});
+
+test("in the exported site a drawing's written caption is in its figure, no wider than the drawing", {
+  skip: built || skip,
+  timeout: 60_000,
+}, async () => {
+  const tmp = tempDir("mal-note-caption-");
+  const at = makeHub(path.join(tmp, "hub"), { id: "h_caption", name: "Furuta Lab" });
+  fs.writeFileSync(
+    path.join(at, "loop.diagram.svg"),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="60"><rect width="200" height="60" fill="#888"/></svg>',
+  );
+  fs.writeFileSync(
+    path.join(at, "index.md"),
+    "# Furuta Lab\n\n![[loop.diagram.svg|The loop]]\n\n*The controller reads the angle of the arm and of the pendulum, and drives the motor until both are still.*\n",
+  );
+  await siteOf(at, path.join(tmp, "site"));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await browser.newPage();
+    await page.goto(pathToFileURL(path.join(tmp, "site", "index.html")).href);
+    const figure = page.locator(".reader-doc figure.dg-fig");
+    assert.match(await figure.locator("figcaption").innerText(), /^The controller reads .* both are still\.$/);
+    assert.equal(await page.locator(".reader-doc").getByText("The controller reads").count(), 1);
+    const [picture, caption] = await Promise.all([
+      figure.locator("img").boundingBox(),
+      figure.locator("figcaption").boundingBox(),
+    ]);
+    assert.equal(Math.round(caption!.width), Math.round(picture!.width));
+  } finally {
+    await browser.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("a package and its version in running text is no e-mail address", { skip: built }, () => {
   assert.equal(render("Needs julia@1.11.\n"), "<p>Needs julia@1.11.</p>\n");
   for (const body of ["Write to ada@example.org.\n", "<ada@host.1>\n", "[x](mailto:a@b.1)\n"])
