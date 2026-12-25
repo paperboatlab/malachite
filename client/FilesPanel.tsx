@@ -82,7 +82,7 @@ export function FilesPanel(o: FilesPanelProps) {
               ...(ro
                 ? []
                 : [
-                    { id: "new-file", label: "New note", shortcut: "Ctrl N", run: () => newNote("") },
+                    { id: "new-file", label: "New note", run: () => newNote("") },
                     { id: "new-folder", label: "New folder", run: () => actions.newFolder("") },
                   ]),
               {
