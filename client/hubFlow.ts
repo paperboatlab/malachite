@@ -19,7 +19,7 @@ import {
   type useOpening,
 } from "@paperboatlab/ui/workspace";
 import type { Dispatch, RefObject, SetStateAction } from "react";
-import { join, split } from "../shared/frontmatter.ts";
+import { patch, split } from "../shared/frontmatter.ts";
 import { api, type Entered, type KnownHub, type NoteData, type Workspace } from "./api.ts";
 import { showsHub } from "./connection.ts";
 import { createExampleOfferAdapter } from "./exampleOfferAdapter.ts";
@@ -290,9 +290,9 @@ export function useHubFlow(o: HubFlowOf) {
     }
     let text = draft.current?.text ?? note?.text ?? plain ?? "";
     if (extOf(current) === "md") {
-      const { props, body } = split(text);
+      const { props } = split(text);
       for (const k of ["id", "sealed", "sealed_by", "hash"]) delete props[k];
-      text = join(props, body);
+      text = patch(text, props);
     }
     setDlg("");
     api.save(to, text).then(() => {
