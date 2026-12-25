@@ -57,11 +57,14 @@ export const ports = (n: Shape): [number, number][] => [
   [n.x + n.w / 2, n.y + n.h],
   [n.x, n.y + n.h / 2],
 ];
+/** About a character of an arrow's words, in px at their 12 px. */
+const WORD = 6;
 /** An arrow's path: `mid` is where its label goes, `end` the port it arrives at (0 top, 1 right, 2 bottom, 3 left). */
 export type Route = { d: string; mid: [number, number]; across: boolean; end: number };
 /** The way from a to b where nothing is in it: out of the sides that face each other, with one or two right-angle
  *  bends. Its label goes at `mid`, centred over it when `across`, else to its right: by a bent arrow's middle leg, which
- *  an arrow to another shape from the same port doesn't share. */
+ *  an arrow to another shape from the same port doesn't share. Words with no room between the two shapes go where
+ *  neither is over them. */
 function route(a: Shape, b: Shape, text = ""): Route {
   const gx = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w)),
     gy = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h)),
@@ -70,14 +73,18 @@ function route(a: Shape, b: Shape, text = ""): Route {
   if (gx >= gy) {
     const [p, q, end] = b.x > a.x ? [pa[1], pb[3], 3] : [pa[3], pb[1], 1],
       mx = r((p[0] + q[0]) / 2),
-      dy = Math.abs(p[1] - q[1]);
-    if (dy < 1) return { d: `M${p[0]} ${p[1]}H${q[0]}`, mid: [mx, p[1]], across: true, end };
-    // beside the upright middle leg; over the higher end when the two are too close for a line of words between them
-    const near = dy < 20;
+      dy = Math.abs(p[1] - q[1]),
+      // words wider than the gap would end under a shape: over both shapes then
+      wide = text.length * WORD > Math.abs(q[0] - p[0]),
+      over = Math.min(a.y, b.y);
+    if (dy < 1) return { d: `M${p[0]} ${p[1]}H${q[0]}`, mid: [mx, wide ? over : p[1]], across: true, end };
+    // beside the upright middle leg; over the higher end when the two are too close for a line of words between them,
+    // or when the words would reach the next shape
+    const high = dy < 20 || 6 + text.length * WORD > Math.abs(q[0] - mx);
     return {
       d: `M${p[0]} ${p[1]}H${mx}V${q[1]}H${q[0]}`,
-      mid: [mx, near ? Math.min(p[1], q[1]) : r((p[1] + q[1]) / 2)],
-      across: near,
+      mid: [mx, wide ? over : high ? Math.min(p[1], q[1]) : r((p[1] + q[1]) / 2)],
+      across: wide || high,
       end,
     };
   }

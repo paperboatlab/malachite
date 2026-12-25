@@ -50,6 +50,9 @@ test("a picture on its own line is a figure with its caption, and every picture 
   // a diagram has the diagram's figure
   const diagram = render("![[loop.diagram.svg|The loop]]\n");
   assert.match(diagram, /^<figure class="dg-fig"><img [^>]*alt="The loop"[^>]*><figcaption><b>The loop<\/b>/);
+  // "Diagram" is the name `/` › Diagram gives a drawing: its alternative text, no caption
+  const unnamed = render("![Diagram](loop.diagram.svg)\n");
+  assert.match(unnamed, /^<figure class="dg-fig"><img [^>]*alt="Diagram"[^>]*><\/figure>/);
   // a picture from the web
   const web = render("![[https://example.org/a.png|Far away]]\n");
   assert.match(web, /^<figure class="media img"><a class="web-embed".*<figcaption>Far away<\/figcaption><\/figure>/);

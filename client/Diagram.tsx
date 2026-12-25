@@ -387,6 +387,7 @@ function Surface({ diagram, path, readOnly: ro = false, focus, done, onDone, onC
       { id: "n1>n2", type: "arrow", source: "n1", target: "n2", data: { text: "" } },
       { id: "n2>n3", type: "arrow", source: "n2", target: "n3", data: { text: "" } },
     ]);
+    box.current?.focus({ preventScroll: true }); // the button went with the empty canvas: the tools keep their keys
   };
 
   // a move snaps to the grid, then to the other shapes' edges and centres, with a guide where it snapped
