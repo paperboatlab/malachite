@@ -14,6 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import { WebSocketServer } from "ws";
 import { WebSocketEndpoint, type WebSocketChannel } from "@paperboatlab/collab/websocket";
+import { PBR_ROUTE } from "@paperboatlab/ui/app-server";
 import { say } from "../shared/messages.ts";
 import { type Hub, HubError, Moved, paperboatHome } from "./hub.ts";
 import { refusal, send } from "./responses.ts";
@@ -214,6 +215,7 @@ export class Share {
     this.people.tell(who, e);
     for (const p of who) {
       p.streams.clear();
+      for (const f of p.follows) f.destroy();
       this.o.live?.drop({ name: p.name, guest: p.id });
     }
   }
@@ -383,7 +385,7 @@ export class Share {
         return refuse();
       let person = this.people.gateway.get(session);
       if (!person) {
-        person = { id, name, color, until: Infinity, code: "", streams: new Set() };
+        person = { id, name, color, until: Infinity, code: "", streams: new Set(), follows: new Set() };
         this.people.gateway.set(session, person);
       }
       if (person.id !== id || person.name !== name || person.color !== color) return refuse();
@@ -454,6 +456,10 @@ export class Share {
       ? () => typeof session === "string" && this.people.gateway.get(session) === person && !!this.here()
       : undefined;
     const fields = openRoute(page ? "GET page" : `${req.method} ${url.pathname}`, this.to.cells);
+    if (url.pathname === `${PBR_ROUTE}events`) {
+      person.follows.add(res);
+      res.once("close", () => person.follows.delete(res));
+    }
     const plain: Guest["plain"] = (r) => ({ ...r, error: this.withoutPlaces(r.error) });
     const guest: Guest = {
       answers,

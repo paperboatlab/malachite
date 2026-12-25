@@ -233,6 +233,12 @@ button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-
 .notebody :is(h1, h2, h3, h4, h5, h6) { font-family: var(--font-brand); }   /* an embedded note's headings: the brand face, as its own page */
 .csvplot { margin: 0 8px 8px; }
 .embedcard > .mesh-slot { margin: 0 8px 8px; }
+/* a results file (ResultsEmbed.tsx): its source and time beside its name, on a second line where there is no room; its plot */
+.embedcard .chd:has(.pbrfacts) { flex-wrap: wrap; }
+.pbrfacts { min-width: 0; color: var(--text-muted); font-size: var(--size-2xs); overflow-wrap: anywhere; }
+.pbrhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pbrplot { height: 340px; margin: 0 8px 8px; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-raised); }
+.fileview > .pbrplot { flex: 1; min-height: 340px; margin: 0; }
 .csvrows { margin: 0 8px 8px; overflow-x: auto; }
 .csvrows .table { width: auto; }   /* as wide as its columns: a small file's columns stay together */
 .csvrows .ofoot { padding: 6px 0 0; }

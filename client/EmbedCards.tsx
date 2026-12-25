@@ -49,11 +49,12 @@ function useText(path: string, version?: number, size?: number): string | Error 
 }
 
 /** The card every embed sits in: the file (opens it), what it is, the app's Open, and the body. */
-function Frame({
+export function Frame({
   path,
   title,
   crumb,
   tag,
+  state,
   example,
   acts,
   children,
@@ -63,6 +64,8 @@ function Frame({
   title?: string;
   crumb?: string;
   tag?: ReactNode;
+  /** What else its head says of the file. */
+  state?: ReactNode;
   example: boolean;
   acts: EmbedActs;
   children: ReactNode;
@@ -86,6 +89,7 @@ function Frame({
           </span>
         )}
         {tag && <span className="tag">{tag}</span>}
+        {state}
         <span className="row-end">
           {acts.app ? (
             <>
@@ -124,7 +128,7 @@ function Frame({
     </div>
   );
 }
-const nudge = (text: ReactNode) => (
+export const nudge = (text: ReactNode) => (
   <div className="nudge" role="status">
     <Icon name="warning" />
     <span>{text}</span>

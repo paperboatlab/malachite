@@ -23,6 +23,7 @@ import { trust } from "../server/trust.ts";
 import { makeHub, tempDir } from "./browser.ts";
 import { zip } from "./fakes.ts";
 import { meanwhile } from "./meanwhile.ts";
+import { pbrService, resultsFile } from "./pbr.ts";
 import { standInCli } from "./standIn.ts";
 
 const THERE = "127.0.0.2";
@@ -494,6 +495,62 @@ test("signed in: what is read of the hub is opened beneath it, and is what the h
     events.close();
   } finally {
     await t.close();
+  }
+});
+
+test("signed in: a results file is read as a note shows it, and by no route that changes one", { skip }, async () => {
+  const service = await pbrService(path.join(tmp, "pbr.sock")),
+    t = await shared();
+  const at = (route: string, p = "runs/motor.pbr") => `/__paperboat/pbr/${route}?path=${encodeURIComponent(p)}`;
+  try {
+    const run = await resultsFile();
+    for (const p of ["runs/motor.pbr", ".git/kept.pbr", ".paperboat/kept.pbr"]) {
+      fs.mkdirSync(path.join(t.root, path.dirname(p)), { recursive: true });
+      fs.writeFileSync(path.join(t.root, p), run);
+    }
+    assert.deepEqual(id(await t.ask(at("manifest"))), [401, "malachite.msg.share-sign-in"]);
+    const cookie = await t.signIn(),
+      ask = (url: string, o: Ask = {}) => t.ask(url, { ...o, headers: { cookie } });
+    for (const p of [".git/kept.pbr", ".paperboat/kept.pbr", "runs/../.git/kept.pbr"])
+      assert.deepEqual(id(await ask(at("manifest", p))), [403, "malachite.msg.share-hidden"], p);
+    assert.equal((await ask(at("manifest", "../motor.pbr"))).status, 400);
+    const closed = ["POST write", "PATCH file", "POST edit", "POST undo", "POST subset", "POST import", "POST export"];
+    for (const r of [...closed, "GET roots", "POST roots", "GET part", "GET find"]) {
+      const [method, route] = r.split(" ");
+      const body = method === "GET" ? undefined : { app: "malachite", title: "Theirs" };
+      assert.deepEqual(id(await ask(at(route), { method, body })), [403, "malachite.msg.share-closed"], r);
+    }
+    assert.deepEqual(service.asked, [], "none of these reached the service");
+
+    const r = await ask(at("manifest"));
+    assert.deepEqual([r.status, r.json.title], [200, "Motor step"]);
+    assert.equal((await ask(at("state"))).json.state, "complete");
+    if (!process.env.PB_PBR)
+      assert.deepEqual(service.asked, ["root read", "GET manifest runs/motor.pbr", "GET state runs/motor.pbr"]);
+    // a refusal of the service's own names no place on this computer
+    fs.writeFileSync(path.join(t.root, "runs/broken.pbr"), "PK");
+    fs.mkdirSync(path.join(t.root, "runs/folder.pbr"));
+    for (const p of ["runs/broken.pbr", "runs/folder.pbr", "runs/none.pbr", "runs"])
+      for (const route of ["manifest", "state", "results/signals"]) {
+        const no = await ask(at(route, p));
+        assert.ok(no.status >= 400 && !no.text.includes(tmp), `${route} ${p}: ${no.text}`);
+      }
+
+    // a file being written is followed for as long as they are signed in
+    let ended = false;
+    const follow = http.get(
+      { host: THERE, port: t.port, path: at("events"), headers: { host: `${THERE}:${t.port}`, cookie }, agent: false },
+      (res) => res.on("error", () => {}).on("close", () => (ended = true)) && res.resume(),
+    );
+    follow.on("error", () => {});
+    const [res] = (await once(follow, "response")) as [http.IncomingMessage];
+    assert.equal(res.statusCode, 200);
+    newCode(t.root);
+    await until(() => ended);
+    assert.equal((await ask(at("manifest"))).status, 401);
+  } finally {
+    await t.close();
+    await service.close();
   }
 });
 

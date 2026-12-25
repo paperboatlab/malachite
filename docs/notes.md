@@ -65,10 +65,11 @@ Templates come from packages (the add-on kind `template`, see [Commands](command
 
 - a note: its text, or with `#` and a heading, `![[e1#Result]]`, only that section (to the next heading as high). Its own embeds show as links there; a heading it hasn't lists the ones it has.
 - a `.csv`: its numeric columns plotted against the first, else its first rows.
+- a results file (`.pbr`, from 0.17.0), the run of a flow, a model or a script: its first saved view, or with `#` and a view's name, `![[runs/step.pbr#Speed]]`, that one. Drag to pan, {kbd}`Ctrl` with the wheel to zoom, and pick other signals over the plot. Above it stand the file it was made of, the app and when it ran, and what to know of it: the run *stopped* or *failed*, its source changed since (*stale*), or its data was *Edited*. **Open in** goes to the app that made it. A click on the file in Files shows it the same way. Paperboat reads the file and sends what the plot can show, so a large one is drawn too.
 - a Modelica file (`.mo`): the class it declares, in its package, its description and the classes inside. Articula draws its diagram.
 - a `.jl` or `.py`: a run card (see Cells); a Simplicial flow: below; a picture, a video or a sound: itself.
 
-A file over 1 MB is named, not read into the note.
+A file over 1 MB is named, not read into the note; a results file is drawn at any size.
 
 **Light and dark pictures** (from 0.5.0). A picture named `…-light` with a `…-dark` twin beside it (`shots/run-light.webp` and `shots/run-dark.webp`, as Shots names screenshots) is one picture in two themes: embedding either name draws the pair, and only the one in the theme you read in shows, in Blocks, in Malachite reader (your theme) and on an exported site (the system's, or the site's). GitHub, or any Markdown viewer, shows the one named. Edit edits the one shown; the file view shows each file as it is.
 
