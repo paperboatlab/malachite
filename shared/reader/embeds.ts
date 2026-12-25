@@ -408,9 +408,8 @@ function resultsHtml(hub: ReaderHub, p: string, part: string): string {
           ? `<ul class="fnames" aria-label="Views of ${esc(p)}">${r.views.map((v) => `<li><b>${esc(v)}</b></li>`).join("")}</ul>`
           : ""),
     );
-  if (!r.svg || !r.narrow)
-    return frame(hub, { ...card, bad: true }, nudge(`Can't draw <b>${esc(p)}</b>: ${esc(r.why ?? "")}.`));
-  return frame(hub, card, `<div class="csvplot">${twice(r.svg, r.narrow)}</div>`);
+  if (!r.svg) return frame(hub, { ...card, bad: true }, nudge(`Can't draw <b>${esc(p)}</b>: ${esc(r.why ?? "")}.`));
+  return frame(hub, card, `<div class="csvplot">${twice(r.svg, r.narrow!)}</div>`); // the two are drawn together
 }
 
 /** A Modelica file: the class it declares, its description, the classes inside. */
