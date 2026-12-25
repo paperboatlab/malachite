@@ -1,0 +1,38 @@
+version = 1
+app = "malachite"
+name = "malachite-set-contents-order-card"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=index.md"
+
+[shots.crop]
+on = [{ help = "malachite.panel.files" }, { help = "malachite.panel.note" }]
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "book/Rig guide"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 4
+
+[[step]]
+click = { label = "Hide Links" }
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "[...document.querySelectorAll('[data-help=\"malachite.panel.files\"] button, [data-help=\"malachite.panel.files\"] [role=treeitem]')].find(e => e.textContent.trim() === 'rig').click()"
+
+[[step]]
+sleep = 2
+
+[[step]]
+eval = "document.activeElement?.blur()"
+
+[[step]]
+sleep = 1
+
