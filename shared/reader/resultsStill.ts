@@ -85,9 +85,9 @@ async function draw(at: PbrBytes, path: string, part: string, most: number): Pro
       );
     const name = part ? `${path}#${part}` : path,
       id = idOf(name);
-    // the drawing's own text has no `<` and no `"` in it: these are its elements
+    // the drawing's own text has no `<` and no `"` in it: these are its elements (a `$` in the name is a letter here)
     const svg = (await resultsSvg(r, { view, inks: INKS }))
-      .replace("<svg ", `<svg class="rd-plot" role="img" aria-label="Plot of ${esc(name)}" `)
+      .replace("<svg ", () => `<svg class="rd-plot" role="img" aria-label="Plot of ${esc(name)}" `)
       .replaceAll('<clipPath id="', `<clipPath id="${id}-`)
       .replaceAll('clip-path="url(#', `clip-path="url(#${id}-`);
     return { ...known, svg };

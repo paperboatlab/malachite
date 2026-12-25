@@ -115,6 +115,11 @@ test("each plot of a page has its own names, and a link to nothing is told as of
   assert.deepEqual(told, alone, "as often as in a note with no results file");
 });
 
+test("a `$` in a file's name stands in its plot's label as it is written", { skip }, async () => {
+  const html = await page({ "a.md": "![[runs/a $1 $' b.pbr]]\n", "runs/a $1 $' b.pbr": await resultsFile() });
+  assert.match(html, /<svg class="rd-plot" role="img" aria-label="Plot of runs\/a \$1 \$(?:'|&#39;) b\.pbr" /);
+});
+
 test("data over the limit is not read to its end, the same file is read once, and it is closed", { skip }, async () => {
   const r = await renderModule(),
     file = await resultsFile();
