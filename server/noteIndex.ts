@@ -78,11 +78,12 @@ export class Index {
   apply(changed: string[]): { items: Item[]; gone: string[]; tree: boolean } {
     const items = new Map<string, Item>(),
       gone = new Set<string>(),
-      folders = new Map();
+      folders = new Map(),
+      known = new Set<string>();
     // `walked`: it came from the walk of a folder, which lists no hidden name and walks into no link
     const read = (rel: string, walked = false) => {
       const had = this.all.has(rel),
-        it = this.update(rel, walked ? path.join(this.hub.root, rel) : undefined, folders);
+        it = this.update(rel, walked ? path.join(this.hub.root, rel) : undefined, folders, known);
       if (it) {
         items.set(rel, it);
         gone.delete(rel);
@@ -90,7 +91,7 @@ export class Index {
     };
     for (const rel of changed) {
       if (dependency(path.posix.dirname(rel))) continue;
-      if (this.hub.hidden(rel) || this.hub.linked(rel)) {
+      if (this.hub.hidden(rel) || this.hub.linked(rel, known)) {
         // what the tree never lists, nor walks into (a dot folder, a link): not in the index, nor anything under it
         for (const p of this.under(rel)) read(p);
         read(rel);
@@ -155,11 +156,12 @@ export class Index {
   /** Re-read one file; gone, it leaves the index. Returns its item, or null when it isn't (or is no longer) a file:
    *  also one now reached through a link (a folder become a link, malachite#544; a link to a file), one the tree leaves
    *  out by its name (a dot folder's), and one that has its name in another case now (`Hub.otherCase`, with its
-   *  `folders`). The walk lists none of them, so the index holds none. A note that can't be read (no permission) is in
-   *  it as Files lists it, by its name: a link finds it, and opening it says why. `abs`: given by a walk (`build`, a
-   *  folder's), which lists only files that are none of these. Never throws: the watcher's timer calls this. */
-  update(rel: string, abs?: string, folders?: Parameters<Hub["otherCase"]>[1]): Item | null {
-    if (!abs && (this.hub.hidden(rel) || this.hub.linked(rel) || this.hub.otherCase(rel, folders))) {
+   *  `folders`; `known` is `Hub.linked`'s). The walk lists none of them, so the index holds none. A note that can't be
+   *  read (no permission) is in it as Files lists it, by its name: a link finds it, and opening it says why. `abs`:
+   *  given by a walk (`build`, a folder's), which lists only files that are none of these. Never throws:
+   *  the watcher's timer calls this. */
+  update(rel: string, abs?: string, folders?: Parameters<Hub["otherCase"]>[1], known?: Set<string>): Item | null {
+    if (!abs && (this.hub.hidden(rel) || this.hub.linked(rel, known) || this.hub.otherCase(rel, folders))) {
       this.delete(rel);
       return null;
     }
