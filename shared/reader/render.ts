@@ -16,7 +16,7 @@ import { startable, startKind } from "../starters.ts";
 import { codeParts, isWebAddress, webWords, wikiLink, wikiParts } from "../wikilink.ts";
 import { algorithmHtml } from "./algorithm.ts";
 import { calloutKind } from "./callouts.ts";
-import { cellCode } from "./cellCode.ts";
+import { cellCode, textCode } from "./cellCode.ts";
 import {
   cellHtml,
   embedHtml,
@@ -102,6 +102,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
   const missLink = (to: string, text: string) =>
     `<a class="wl miss" data-wl="${esc(to)}" title="${can(to) ? `Not written yet: click to create ${esc(to)}` : "Not written yet"}">${text}</a>`;
   let inCell = false; // inside a table's cell: its code may break only as cellCode says
+  const codeHtml = (text: string) => `<code>${(inCell ? cellCode : textCode)(text)}</code>`;
   let linked = 0; // inside a link's words: a web picture there is no link of its own
   // where the text being drawn stands: the algorithms counted so far, and the last heading's level
   let algorithms = 0,
@@ -109,7 +110,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
   /** A wikilink's words as HTML: what stands between backticks is code, as the editing view draws it. */
   const linkWords = (words: string) =>
     codeParts(words)
-      .map((p, i) => (i % 2 ? `<code>${inCell ? cellCode(p) : esc(p)}</code>` : esc(p)))
+      .map((p, i) => (i % 2 ? codeHtml(p) : esc(p)))
       .join("");
   /** An embed or an image: what can be a picture. */
   const shows = (t: Tokens.Generic) => t.type === "image" || (t.type === "wiki" && !!t.embed);
@@ -360,7 +361,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         const tag = t.header ? "th" : "td";
         return `<${tag}${t.align ? ` align="${t.align}"` : ""}>${text}</${tag}>\n`;
       },
-      codespan: (t: Tokens.Codespan) => (inCell ? `<code>${cellCode(t.text)}</code>` : false),
+      codespan: (t: Tokens.Codespan) => codeHtml(t.text),
       // an Obsidian callout (`> [!tip]+ Title`): its kind's icon and colour (callouts.ts); `+` or `-` makes it
       // fold (a <details>, open or closed), its title the key
       blockquote(t: Tokens.Blockquote) {
