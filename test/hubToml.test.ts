@@ -90,6 +90,8 @@ test("a setting is changed in its own line, and the rest of hub.toml stays as wr
   // one that isn't there: behind the last setting, before the tables
   assert.equal(withSetting(text, "keep", "1y"), text.replace('"blue"\n', '"blue"\nkeep = "1y"\n'));
   assert.equal(withSetting("", "keep", "1y"), 'keep = "1y"\n');
+  // a # is read back as one, not as a comment
+  assert.equal(withSetting('name = "a"\n', "name", "Lab # 2"), 'name = "Lab \\u0023 2"\n');
   // there twice: the one that is read
   assert.equal(withSetting('name = "a"\nname = "b"\n', "name", "c"), 'name = "a"\nname = "c"\n');
 });
@@ -124,6 +126,10 @@ test("a setting changed outside while the hub is open is kept, with one that Mal
     // a file that can't be read just now: as it was
     fs.writeFileSync(file, "");
     assert.equal((await ask("/api/hub")).name, "Furuta Lab");
+    // a hub made in a folder with a # in its name has that name when it opens again
+    const other = path.join(tmp, "Rig # 3");
+    fs.mkdirSync(other);
+    assert.deepEqual([new Hub(other).name, new Hub(other).name], ["Rig # 3", "Rig # 3"]);
   } finally {
     server.closeAllConnections();
     server.close();

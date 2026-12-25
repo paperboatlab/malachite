@@ -10,7 +10,7 @@ import { patch } from "../shared/frontmatter.ts";
 import { bodyHash, diagramLinks, join, split } from "./note.ts";
 import { hiddenName, starter } from "../shared/starters.ts";
 import { moveCard } from "../shared/frontmatter.ts";
-import { packagesIn, withoutPackage, withPackage, withSetting } from "./hubToml.ts";
+import { packagesIn, settingText, withoutPackage, withPackage, withSetting } from "./hubToml.ts";
 import { withLock } from "./fileLock.ts";
 import { viewsPlace, type ViewsPlace } from "./gitIgnore.ts";
 import { HubUnreadable, hubToml } from "@paperboatlab/ui/app-server";
@@ -869,7 +869,7 @@ export class Hub {
       "# A Malachite hub (github.com/paperboatlab/malachite). Set from its Settings or `paperboat hub config`.",
     ].concat(
       (Object.keys(c) as (keyof HubConfig)[]).map(
-        (k) => `${k} = ${typeof c[k] === "number" ? c[k] : JSON.stringify(c[k])}`,
+        (k) => `${k} = ${typeof c[k] === "number" ? c[k] : settingText(c[k] as string)}`,
       ),
     );
     // the settings are the top-level keys; the file's tables after them ([packages]) are kept as written. While the file
