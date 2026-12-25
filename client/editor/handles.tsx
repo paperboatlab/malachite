@@ -2,7 +2,15 @@
 // a file's icon) is its handle, no +. Drag it to move the block; click it for the block's menu (Add a block below,
 // Delete, Duplicate, Move, Turn into). Blocks are selected with Esc, a Shift click on a handle or a drag down the
 // margin; then Alt Shift ↑↓ moves them, Backspace deletes them, Ctrl D duplicates them. Each is one undo step.
-import { Icon, Menu, panelOverlayOpen, type IconName, type MenuEntry } from "@paperboatlab/ui";
+import {
+  type DropPlace,
+  Icon,
+  Menu,
+  panelOverlayOpen,
+  pressGrip,
+  type IconName,
+  type MenuEntry,
+} from "@paperboatlab/ui";
 import { fileIconFor } from "@paperboatlab/ui/files";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { keymap } from "prosemirror-keymap";
@@ -17,9 +25,15 @@ import {
   type Transaction,
 } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { blockKinds, type BlockKind } from "./blocks.ts";
-import { COPY_NONCE, blocksText, schema } from "../../shared/noteDocument.ts";
+import { COPY_NONCE, blocksText, litWords, schema } from "../../shared/noteDocument.ts";
 
 /** Selected blocks: from the start of the first to the end of the last, always whole top-level blocks. */
 export type Range = { from: number; to: number };
@@ -46,6 +60,9 @@ const caretBlock = (s: EditorState): Range | null => {
   return i < 0 ? null : span(s.doc, i, i);
 };
 
+/** The views whose blocks are being dragged by a handle. */
+const holding = new WeakSet<EditorView>();
+
 /** Shows the selected blocks (the kit's selected outline, --radius-sm); any other change or caret move ends it. */
 export const blockSelection = new Plugin<Range | null>({
   key,
@@ -70,6 +87,9 @@ export const blockSelection = new Plugin<Range | null>({
     attributes: (state): Record<string, string> => (key.getState(state) ? { class: "pm-bsel-on" } : {}),
     // Ctrl C / Ctrl X on selected blocks: them, whole (Markdown, each untouched one byte for byte; and HTML)
     handleDOMEvents: { copy: (view, e) => copyBlocks(view, e, false), cut: (view, e) => copyBlocks(view, e, true) },
+    // a drag empties the page's selection (the kit's), which the browser then puts at the note's top: while blocks are
+    // held that says nothing, and the caret and the selected blocks stay
+    createSelectionBetween: (view) => (holding.has(view) ? view.state.selection : null),
   },
 });
 function copyBlocks(view: EditorView, e: ClipboardEvent, cut: boolean) {
@@ -230,7 +250,7 @@ export function Handles({
 }) {
   const [shown, setShown] = useState<Shown | null>(null),
     [opened, setMenu] = useState<Shown | null>(null);
-  const [drop, setDrop] = useState<number | null>(null);
+  const [dragging, setDragging] = useState(false);
   const host = view.dom.parentElement!;
   // where block `pos`'s handle sits: on its first line, in the margin before it
   const place = (pos: number): Shown | null => {
@@ -269,13 +289,13 @@ export function Handles({
     let last = "";
     const move = (e: MouseEvent) => {
       const at = `${e.clientX},${e.clientY}`;
-      if (drag.current || at === last) return;
+      if (holding.has(view) || at === last) return;
       last = at;
       const p = blockAtY(e.clientY);
       setShown(p === null ? null : place(p));
     };
     const leave = () => {
-      if (!drag.current) setShown(null);
+      if (!holding.has(view)) setShown(null);
     };
     zone.addEventListener("mousemove", move as EventListener);
     zone.addEventListener("mouseleave", leave);
@@ -292,55 +312,78 @@ export function Handles({
     };
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // a press on a handle: a click opens the menu (Shift: grows the selection to it); a drag moves the blocks
-  const drag = useRef<{ x: number; y: number; pos: number; moving: boolean } | null>(null);
-  /** Where a drop at height `y` lands: before the first block whose middle is under it (a binary search). */
-  const boundary = (y: number) => {
-    const t = tops(view.state.doc);
-    let lo = 0,
-      hi = t.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1,
-        r = rectOf(t[mid].pos)!;
-      if (y < r.top + r.height / 2) hi = mid;
-      else lo = mid + 1;
-    }
-    return lo;
+  // a press on a handle: a click opens the menu (Shift: grows the selection to it); a drag moves the blocks, by the
+  // kit's gesture (the note scrolls at its edges, Escape gives the drag up)
+  const drag = useRef<(() => void) | null>(null);
+  useEffect(() => () => drag.current?.(), [view]);
+  /** The blocks a drag or a click of the handle at `pos` takes: the selected ones if it is among them, else its own. */
+  const taken = (s: EditorState, pos: number): Range => {
+    const sel = selectedBlocks(s),
+      i = indexOf(s.doc, pos);
+    return sel && pos >= sel.from && pos < sel.to ? sel : span(s.doc, i, i);
   };
-  const lineY = (k: number) => {
+  /** What goes with the pointer: the blocks' first line (one with no words: its kind), with … if there is more. */
+  const copy = ({ from, to }: Range) => {
+    const n = view.state.doc.nodeAt(from)!,
+      // an equation's text is its LaTeX, not what it shows
+      words =
+        n.type === schema.nodes.math_block
+          ? ""
+          : n.textBetween(0, n.content.size, "\n", (leaf) =>
+              leaf.type === schema.nodes.lit ? litWords(leaf.attrs.src as string, leaf.attrs.kind as string) : "",
+            ),
+      [first, ...more] = words.trim().split("\n");
+    return `${first || kindOf(n).label}${more.length || from + n.nodeSize < to ? " …" : ""}`;
+  };
+  /** The gaps between the blocks on screen, and one beyond at each end, each with the block it is before. Not every gap:
+   *  the kit asks on each move and after each scroll, and in a very long note reading them all takes longer than a frame */
+  const places = (): DropPlace<number>[] => {
     const t = tops(view.state.doc),
-      h = host.getBoundingClientRect();
-    const r = (view.nodeDOM(t[Math.min(k, t.length - 1)].pos) as HTMLElement).getBoundingClientRect();
-    return (k < t.length ? r.top - 4 : r.bottom + 4) - h.top;
+      { left, right } = host.getBoundingClientRect(),
+      out: DropPlace<number>[] = [];
+    // the first block that reaches the screen: a binary search again
+    let lo = 0,
+      hi = t.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (rectOf(t[mid].pos)!.bottom < 0) lo = mid + 1;
+      else hi = mid;
+    }
+    for (let k = lo; k < t.length; k++) {
+      const r = rectOf(t[k].pos)!;
+      out.push({ at: k, y: r.top - 4, left, right });
+      if (r.top > window.innerHeight) return out;
+    }
+    out.push({ at: t.length, y: rectOf(t[t.length - 1].pos)!.bottom + 4, left, right });
+    return out;
   };
   const down = (e: ReactPointerEvent, pos: number) => {
     if (readOnly || e.button !== 0) return;
     e.preventDefault();
-    (e.target as Element).setPointerCapture?.(e.pointerId);
-    drag.current = { x: e.clientX, y: e.clientY, pos, moving: false };
+    const node = view.state.doc.nodeAt(pos);
+    drag.current = pressGrip<number>(e.nativeEvent, (host.closest(".livecol") ?? host) as HTMLElement, {
+      copy: () => copy(taken(view.state, pos)),
+      // none once another's change has taken the block from where it was
+      places: () => (view.state.doc.nodeAt(pos) === node ? places() : []),
+      onLift: (up) => {
+        if (up) holding.add(view);
+        else {
+          holding.delete(view);
+          if (view.hasFocus()) view.focus(); // the caret on the page again
+        }
+        setDragging(up);
+      },
+      onDrop: (k) => {
+        const tr = moveTo(view.state, taken(view.state, pos), k, true);
+        if (tr) view.dispatch(tr);
+        view.focus();
+      },
+    });
   };
-  const moveP = (e: ReactPointerEvent) => {
-    const d = drag.current;
-    if (!d) return;
-    if (!d.moving && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
-    d.moving = true;
-    setDrop(boundary(e.clientY));
-  };
-  const up = (e: ReactPointerEvent) => {
-    const d = drag.current;
-    drag.current = null;
-    setDrop(null);
-    if (!d) return;
+  const click = (e: ReactMouseEvent, pos: number) => {
     const s = view.state,
       sel = selectedBlocks(s),
-      i = indexOf(s.doc, d.pos);
-    const mine = sel && d.pos >= sel.from && d.pos < sel.to ? sel : span(s.doc, i, i);
-    if (d.moving) {
-      const tr = moveTo(s, mine, boundary(e.clientY), true);
-      if (tr) view.dispatch(tr);
-      view.focus();
-      return;
-    }
+      i = indexOf(s.doc, pos);
     if (e.shiftKey) {
       // grows the selection (or the caret's block) to this block
       const from = sel ?? caretBlock(s),
@@ -350,8 +393,8 @@ export function Handles({
       view.focus();
       return;
     }
-    view.dispatch(s.tr.setMeta(key, mine));
-    setMenu(place(d.pos));
+    view.dispatch(s.tr.setMeta(key, taken(s, pos)));
+    setMenu(place(pos));
   };
 
   // a drag down the margin (not on a handle) selects the blocks it crosses
@@ -469,19 +512,17 @@ export function Handles({
       {at && g && !readOnly && (
         <button
           type="button"
-          className={`pm-handle${menu ? " on" : ""}${drop !== null ? " lifted" : ""}`}
+          className={`pm-handle${menu ? " on" : ""}${dragging ? " lifted" : ""}`}
           tabIndex={-1}
           style={{ top: at.top, left: at.left }}
           title={`${g.k.label} · drag to move · click for its menu`}
           aria-label={`${g.k.label}: drag to move, click for its menu`}
           onPointerDown={(e) => down(e, at.pos)}
-          onPointerMove={moveP}
-          onPointerUp={up}
+          onClick={(e) => click(e, at.pos)}
         >
           {g.body}
         </button>
       )}
-      {drop !== null && <div className="pm-dropline" style={{ top: lineY(drop) }} />}
       {menu && (
         <div className="pm-bmenu" style={{ top: menu.top + 26, left: menu.left }}>
           <Menu

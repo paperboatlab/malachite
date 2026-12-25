@@ -437,7 +437,7 @@ table.t tbody tr:hover { background: var(--row-hover); }
   .note .edit:has(> .on-paper) > :not(.on-paper) { display: none; }   /* the Markdown source (usePrinting.ts) */
   .note .edit > .on-paper { margin: 0; font: var(--size-xs)/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
   .doc .notebody { max-height: none; }
-  .note .edit :is(.key, .prm, .padd, .remove, .tg.add, .st.pick .pb-icon, .tbar, .pm-convert, .pm-find, .pm-handle, .pm-dropline, .peer-layer, .ProseMirror-gapcursor, .pm-gap-hover),
+  .note .edit :is(.key, .prm, .padd, .remove, .tg.add, .st.pick .pb-icon, .tbar, .pm-convert, .pm-find, .pm-handle, .peer-layer, .ProseMirror-gapcursor, .pm-gap-hover),
   .note .edit .props:not(:has(dt)) { display: none; }
   .doc .ProseMirror-selectednode, .doc .pm-match-on { outline: 0; }
   .doc :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
@@ -735,7 +735,6 @@ a.web-embed { text-decoration: none; }
 .pm-handle .pm-glyph { font: 600 10.5px/1 var(--font-mono); letter-spacing: -.02em; }
 .pm-handle:hover, .pm-handle.on { background: var(--surface-sunken); color: var(--text); }
 .pm-handle.lifted { background: var(--surface-raised); border: 1px solid var(--line-strong); box-shadow: var(--shadow-1); color: var(--text); cursor: grabbing; }
-.pm-dropline { position: absolute; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--accent-select, var(--focus)); border-radius: 1px; pointer-events: none; }
 .pm-bmenu { position: absolute; z-index: 20; }
 /* the gap cursor (gap.ts, prosemirror-gapcursor's): a short blinking line in a gap between blocks or under the last;
    the note fills the pane, so a click anywhere under its last block is in it; a hover there tints the gap lightly */
