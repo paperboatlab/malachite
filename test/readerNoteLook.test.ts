@@ -346,7 +346,10 @@ test("a character escaped for Markdown is its own self in a caption, alternative
   // in code a backslash is itself; bold and italics are no words
   assert.match(render("![**Two** runs of `a\\_b`](rig.png)\n"), /alt="Two runs of a\\_b"/);
   // a link's own words, to a note and to one not written, and code among them
-  assert.match(render("[[safety|gauss\\_newton and `a\\_b`]]\n"), />gauss_newton and <code>a\\_b<\/code><\/a>/);
+  assert.match(
+    render("[[safety|gauss\\_newton and `a\\_b`]]\n"),
+    />gauss_newton and <code><span class="nobreak">a\\_b<\/span><\/code><\/a>/,
+  );
   assert.match(renderer("[[nowhere|gauss\\_newton]]\n"), />gauss_newton<\/a>/);
   assert.match(render("> [!tip] gauss\\_newton\n> x\n"), /<span>gauss_newton<\/span>/);
   // an embedded note's card: its title, and its headings where it names one the note hasn't
