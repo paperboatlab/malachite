@@ -262,6 +262,15 @@ export function paperboatHome(env = process.env): string {
   return path.join(env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share"), "paperboat");
 }
 
+/** The hub's folder, the user's home and Paperboat's in a message: by what they are, never where. */
+export function withoutPlaces(root: string, s: string): string {
+  return s
+    .replaceAll(root + path.sep, "")
+    .replaceAll(root, "the hub")
+    .replaceAll(paperboatHome(), "Paperboat's folder")
+    .replaceAll(os.homedir(), "~");
+}
+
 const real = (p: string) => {
   try {
     return fs.realpathSync(p);
@@ -1300,6 +1309,7 @@ export class Hub {
    *  one (`NOTE_OWN`: its own id, time, author and title, and no seal), its first heading (outside code) the title. */
   create(dir: string, title: string, kind = "note", template?: string): string {
     this.writable(dir);
+    this.noFileAt(dir);
     const base =
       title
         .trim()
@@ -1388,8 +1398,19 @@ export class Hub {
     }
   }
 
+  /** Refused in words when `rel`, or a folder on the way to it, is a file: nothing is made inside one. */
+  private noFileAt(rel: string) {
+    let at = this.root;
+    for (const part of this.rel(this.resolve(rel)).split("/")) {
+      at = path.join(at, part);
+      const s = fs.statSync(at, { throwIfNoEntry: false });
+      if (s && !s.isDirectory()) throw new HubError(say("malachite.msg.not-a-folder", { path: this.rel(at) }), 409);
+    }
+  }
+
   mkdir(rel: string) {
     this.writable(rel);
+    this.noFileAt(rel);
     fs.mkdirSync(this.resolve(rel), { recursive: true });
     this.log("folder.created", rel);
   }
