@@ -109,6 +109,45 @@ test("Blocks: an algorithm is drawn until the caret is in it, and the file chang
   }
 });
 
+test("the arrows go into an algorithm as written right behind a press outside its card", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const tmp = tempDir("malachite-algorithm-"),
+    hub = path.join(tmp, "hub");
+  makeHub(hub, { id: "h_algorithm", name: "Furuta Lab" });
+  fs.writeFileSync(path.join(hub, "Algorithms.md"), NOTE);
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`${url}?open=Algorithms.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"),
+      block = doc.locator(".pm-algo");
+    await block.locator(".pm-algo-paper .algo").click();
+    await page.locator(".pm-ac").waitFor();
+    // a slow computer: whatever waits on a timer comes late, behind the next keys
+    await page.evaluate(() => {
+      const soon = window.setTimeout.bind(window);
+      window.setTimeout = ((run: TimerHandler, ms = 0, ...args: unknown[]) =>
+        soon(run, ms + 500, ...args)) as typeof window.setTimeout;
+    });
+    await doc.getByText("The end.").click();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("ArrowUp");
+    await page.waitForTimeout(800); // what the press left to do is done by now
+    assert.equal(await block.evaluate((e) => e.classList.contains("pm-editing")), true);
+    assert.equal(await page.locator(".pm-ac").count(), 0);
+    await page.keyboard.press(END);
+    await page.keyboard.type(" again");
+    assert.match((await block.locator("code").textContent())!, /return c {2}\/\/ see \[\[Solvers\]\] again$/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
 test("an exported note's algorithm: a heading and lists, narrow without sideways scrolling, printed in black", {
   skip,
   timeout: 120_000,
