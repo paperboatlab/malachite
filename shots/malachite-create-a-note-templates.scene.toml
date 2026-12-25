@@ -1,0 +1,61 @@
+version = 1
+app = "malachite"
+name = "malachite-create-a-note-templates"
+
+[shots]
+date = "2026-11-24T10:00:00"
+
+
+[shots.crop]
+on = { css = "[role=dialog]" }
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "templates/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 4
+
+[[step]]
+eval = "const e = [...document.querySelectorAll('[data-help=\"malachite.panel.files\"] *')].find(e => !e.children.length && e.textContent === 'templates'); if (!e) throw new Error('no folder'); const r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: r.x + 10, clientY: r.y + 5, button: 2}))"
+
+[[step]]
+sleep = 1
+
+[[step]]
+click = { text = "Make a package from these…" }
+
+[[step]]
+sleep = 3
+
+[[step]]
+click = { css = "[role=dialog] input[type=text], [role=dialog] input:not([type])", nth = 1 }
+
+[[step]]
+type = "labnotes"
+
+[[step]]
+sleep = 2
+
+[[step]]
+click = { text = "Make package" }
+
+[[step]]
+sleep = 20
+
+[[step]]
+click = { label = "New note: more" }
+
+[[step]]
+sleep = 1
+
+[[step]]
+click = { text = "From a template…" }
+
+[[step]]
+sleep = 3
+
+[[step]]
+eval = "document.activeElement?.blur()"

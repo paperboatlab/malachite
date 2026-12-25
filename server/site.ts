@@ -25,7 +25,7 @@ import { referenceHtml } from "../shared/reader/reference.ts";
 import { Control } from "./control.ts";
 import { Hub, HubError, paperboatHome } from "./hub.ts";
 import { Index } from "./noteIndex.ts";
-import { readerContents, readerPage, readerSearch } from "./reader.ts";
+import { hasMesh, readerContents, readerPage, readerSearch, showableBytes } from "./reader.ts";
 import { iconSvg } from "./icons.ts";
 import { READER_MARGINS, readerConf } from "./readerConf.ts";
 import { Sessions } from "./sessions.ts";
@@ -90,9 +90,10 @@ const redirectHtml = (title: string, href: string) =>
 const opensOn = (href: string) =>
   `<script>if(location.pathname.endsWith("/"))location.replace(${JSON.stringify(href)}+location.search+location.hash)</script>\n`;
 
-/** Why `folder` can't take an export of `hub`, or null: in the hub, or holding files no export made. */
+/** Why `folder` can't take an export of `hub`, or null: in the hub, as it is written or where a link leads, or holding
+ *  files no export made. */
 export function refusal(hub: Hub, folder: string): ReturnType<typeof say> | null {
-  const rel = path.relative(hub.root, folder);
+  const rel = path.relative(hub.root, hub.real(folder));
   if (!rel || (!rel.startsWith("..") && !path.isAbsolute(rel)))
     return say("malachite.msg.site-in-hub", { folder, hub: hub.name });
   let names: string[] = [];
@@ -297,9 +298,6 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
   folder = path.resolve(folder);
   const no = refusal(hub, folder);
   if (no) throw new HubError(no, 409);
-  fs.mkdirSync(folder, { recursive: true });
-  clear(folder);
-
   const conf = readerConf(
     hub,
     index.list().map((i) => i.path),
@@ -309,6 +307,10 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
   const c = readerContents({ hub, index }, conf.start || undefined, isHidden);
   const other = conf.other_pages === "listed" ? c.other : [];
   const pages = [...c.order, ...other.map((n) => n.path)];
+  // a page that can't be read stops the export with its name, before the folder's old one goes: never a site short of it
+  for (const p of pages) fs.closeSync(hub.open(p));
+  fs.mkdirSync(folder, { recursive: true });
+  clear(folder);
   const titles = new Map<string, string>(other.map((n) => [n.path, n.title]));
   const walk = (es: Entry[]) => es.forEach((e) => (titles.set(e.path, e.title), walk(e.children)));
   if (c.start) titles.set(c.start.path, c.start.title);
@@ -329,6 +331,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
     written.add(rel);
   };
   const shown = new Set<string>(); // the hub files the pages show
+  let meshes = false; // whether a page shows a 3D file
   const sections: Section[] = []; // the help ids of reference blocks' message sections
   const misses: Miss[] = [],
     headings = new Map<string, Set<string>>();
@@ -364,12 +367,16 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
         if (hub.showable(p)) shown.add(p); // never a dot folder's file
         return relUrl(out, p);
       },
+      bytes: showableBytes(hub),
       miss: (m) => misses.push(m),
       help: (id) => sections.push({ id, note: rel }),
       guides: pageGuides(so.guides, out),
       hidden: isHidden,
+      // only a page of the export gives its title to a link: a note left out keeps the words written
+      title: (p) => (pages.includes(p) ? index.items.get(p)?.title : undefined),
     });
     const body = withHeadingIds(page.html);
+    meshes ||= hasMesh(page.html);
     headings.set(rel, new Set([...body.anchors.map((h) => h.id), ...body.aliases]));
     for (const h of body.anchors) headingText.set(`${pageId(rel)}#${h.id}`, h.text);
     const { prev, next } = neighbours(c, rel),
@@ -449,6 +456,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
     for (const f of fs.readdirSync(dist, { recursive: true, encoding: "utf8" })) {
       const abs = path.join(dist, f),
         rel = f.split(path.sep).join("/");
+      if (!meshes && /^mesh(-worker)?\.js$/.test(rel)) continue; // what draws a 3D file, larger than all the rest
       if (fs.statSync(abs).isFile() && !rel.endsWith(".map")) write(rel, fs.readFileSync(abs), true);
     }
   write("README.txt", README, true);

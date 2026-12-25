@@ -16,6 +16,7 @@ import { RENDER_JS, readerHub, readerPage, renderModule } from "../server/reader
 import { Sessions } from "../server/sessions.ts";
 import { chrome, tempDir } from "./browser.ts";
 import { zip } from "./fakes.ts";
+import { resultsFile } from "./pbr.ts";
 
 const built = fs.existsSync(RENDER_JS) ? false : "no dist/render.js (npm run build)";
 const KEPT = path.join(import.meta.dirname, "reader");
@@ -129,6 +130,12 @@ ${CELL}
 
 ![[runs/big.csv]]
 
+![[runs/step.pbr]]
+
+![[runs/step.pbr#command]]
+
+![[runs/step.pbr#Torque]]
+
 ![[model/Rig.mo]]
 
 ![[flows/spin.psf]]
@@ -179,7 +186,11 @@ print("<i>hi</i>")
   "never.py": "print(0)\n",
   "runs/run.csv": "t,theta,alpha\n0,0,0\n0.1,1.5,0.2\n0.2,2.8,0.1\n0.3,3.2,-0.1\n",
   "runs/names.csv": "name,role\nada,bench\nbo,model\n",
-  "runs/big.csv": `t,x\n${"0.1,2.5\n".repeat(150_000)}`,
+  "runs/big.csv": `t,x\n${"0.1,2.5\n".repeat(625_000)}`, // 5,000,004 bytes
+  "runs/step.pbr": await resultsFile({
+    source: { path: "flows/spin.psf", text: JSON.stringify(FLOW) },
+    guaranteed: true,
+  }),
   "model/Rig.mo": 'within Furuta;\nmodel Rig "The rig as the lab has it"\n  model Arm end Arm;\nend Rig;\n',
   "model/Plant.fmu": "PK",
   "flows/spin.psf": JSON.stringify(FLOW),
@@ -252,6 +263,7 @@ function fixture(dir: string) {
     ms: 20,
     runtime,
     outputs: [{ type: "error", error: { type: "UndefVarError", message: "<y> not defined", traceback: "at line 1" } }],
+    results: ["runs/step.pbr", "runs/gone.pbr"],
   });
   const hub = new Hub(dir),
     index = new Index(hub);
@@ -295,6 +307,12 @@ test("every embed's static form: the fixture hub's pages are their kept copies",
       card("Run card fit.py"),
       /cached · <time class="ran" datetime="2026-12-09T10:21:00.000Z" data-clock="">10:21 UTC<\/time>[\s\S]*fit: k = 0\.42[\s\S]*ran <time class="ran" datetime="2026-12-09T10:21:00.000Z">2026-12-09 10:21 UTC<\/time>/,
     );
+    // the results files it wrote are under its output, as in the note; one that is gone since says so
+    const wrote = html.slice(html.indexOf('aria-label="Results files of this run"'));
+    assert.match(
+      wrote,
+      /^[^>]*><div class="cell runcard embedcard static pbrcard" role="group" aria-label="Embed runs\/step\.pbr">[\s\S]*?<svg class="rd-plot"[\s\S]*?aria-label="Embed runs\/gone\.pbr">[\s\S]*?Can't draw <b>runs\/gone\.pbr<\/b>/,
+    );
     assert.match(
       card("Run card models/old.jl"),
       /stale · file changed[\s\S]*old\.jl changed[\s\S]*&lt;y&gt; not defined/,
@@ -316,7 +334,20 @@ test("every embed's static form: the fixture hub's pages are their kept copies",
     // a CSV's plot as SVG, names as rows, over 1 MB named
     assert.match(card("Embed runs/run.csv"), /4 rows · 3 columns[\s\S]*theta[\s\S]*<svg class="rd-plot"/);
     assert.match(card("Embed runs/names.csv"), /<td>ada<\/td><td>bench<\/td>/);
-    assert.match(card("Embed runs/big.csv"), /is 1\.\d MB; an embed reads files up to 1 MB/);
+    assert.match(card("Embed runs/big.csv"), /is 5 MB; an embed reads files up to 1 MB/); // the kit's steps
+    // a results file: its first view as SVG, or the one named in any case, with what it was made of and when
+    const step = card("Embed runs/step.pbr");
+    assert.match(
+      step,
+      /flows\/spin\.psf · Simplicial 0\.17\.0 · <time class="ran" datetime="2026-12-09T14:42:09.000Z">2026-12-09 14:42 UTC<\/time>/,
+    );
+    assert.match(step, />guaranteed<[\s\S]*<svg class="rd-plot" role="img"[\s\S]*Motor speed · rad\/s/);
+    assert.doesNotMatch(step, /stale|source not here|Command · V/);
+    assert.match(card("Embed runs/step.pbr#command"), /<svg class="rd-plot"[\s\S]*Command · V/);
+    assert.match(
+      card("Embed runs/step.pbr#Torque"),
+      /has no view “Torque”\. It has:[\s\S]*<b>Speed<\/b>[\s\S]*<b>Command<\/b>/,
+    );
     // a Modelica card; flows as the kit's FlowPreview in SVG, a part with its crumb; a subsystem; a station's starter
     assert.match(
       card("Embed model/Rig.mo"),
@@ -345,7 +376,7 @@ test("every embed's static form: the fixture hub's pages are their kept copies",
     assert.match(html, /<span class="katex">/);
     assert.match(html, /<div class="math-block"><span class="katex-display">/);
     assert.match(html, /class="callout accent" data-callout="tip"/);
-    assert.match(html, /<td><a class="wl" data-wl="e1.md">e1<\/a><\/td>/);
+    assert.match(html, /<td><a class="wl" data-wl="e1.md" data-tip="e1" data-titled>E1 on the rig<\/a><\/td>/);
     assert.doesNotMatch(html, /<p>\s*<div/, "a card is never inside a paragraph");
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -472,7 +503,7 @@ test("a toctree block is the list of its notes' titles, a link each, never code"
   assert.ok(!html.includes("[["), "no wiki text");
   assert.match(
     html,
-    /<h2>Write<\/h2>\s*<ul class="toctree">\s*<li><a class="wl" data-wl="guides\/new-script\.md">New script<\/a><\/li>\s*<li><a class="wl" data-wl="guides\/split-into-cells\.md">Cells<\/a><\/li>\s*<\/ul>\s*<h2>Run<\/h2>\s*<ul class="toctree">\s*<li><a class="wl" data-wl="guides\/run-code\.md">Run code<\/a><\/li>/,
+    /<h2>Write<\/h2>\s*<ul class="toctree">\s*<li><a class="wl" data-wl="guides\/new-script\.md" data-tip="guides\/new-script">New script<\/a><\/li>\s*<li><a class="wl" data-wl="guides\/split-into-cells\.md" data-tip="guides\/split-into-cells">Cells<\/a><\/li>\s*<\/ul>\s*<h2>Run<\/h2>\s*<ul class="toctree">\s*<li><a class="wl" data-wl="guides\/run-code\.md" data-tip="guides\/run-code">Run code<\/a><\/li>/,
   );
 });
 

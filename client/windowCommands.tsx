@@ -6,8 +6,6 @@ import type { EditorView } from "@codemirror/view";
 import {
   type Command,
   type Example,
-  exampleLine,
-  EXAMPLES_TO_INSTALL_LABEL,
   hubsWindow,
   type MenuEntry,
   type SearchItem,
@@ -31,10 +29,10 @@ import { f1Key, HELP, openDocs, toast } from "./help.ts";
 import { captureCommands } from "./plainHttp.ts";
 import { screenshotSave } from "./screenshot.ts";
 import { searchItems } from "./searchItems.ts";
-import { useDialogs, useLayout, useTabs } from "./state/context.tsx";
+import { useDialogs, useLayout, useTabs, useViews } from "./state/context.tsx";
 import type { PackageOffer } from "./state/dialogs.ts";
 import { NO_TEMPLATES, type TemplateShelf } from "./templateWords.ts";
-import { count } from "./viewFiles.ts";
+import { count, DEFAULT } from "./viewFiles.ts";
 
 export type WindowCommandsOf = {
   actions: FileActions;
@@ -71,8 +69,8 @@ export type WindowCommandsOf = {
   openFile: () => void;
   openFolder: () => void;
   openSwitcher: () => void;
-  /** A folder the shell picks, else one typed (hubFlow.ts). */
-  pickFolder: (title: string) => Promise<string | null>;
+  /** A folder the shell picks, else one typed, starting at `at` (hubFlow.ts). */
+  pickFolder: (title: string, at?: string) => Promise<string | null>;
   own: (p?: string | null) => boolean;
   recentItems: MenuEntry[];
   ro: boolean;
@@ -145,6 +143,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
   } = o;
   const { current, preview } = useTabs();
   const { page, setPage, setHideL } = useLayout();
+  const { pick } = useViews();
   const { setSettings, setSearch, setTrashOpen, setDlg, setAsk, setMaking } = useDialogs();
   // Screenshot and annotate (the kit's): Save puts the files into the hub's screenshots/, over the ones
   // there (they go to the trash); none in an example
@@ -203,12 +202,12 @@ export function useWindowCommands(o: WindowCommandsOf) {
           `/reader/${current?.endsWith(".md") ? `?page=${encodeURIComponent(pageId(current))}` : ""}`,
           "Malachite reader",
         ),
-      // the hub as a site: to the folder of its last export on this machine, else to one asked for (outside the hub);
+      // the hub as a site: to a folder asked for (outside the hub), starting at that of its last export on this machine;
       // the toast opens it as a static server shows it (/site/) or shows the folder
       exportSite: async () => {
         try {
-          const last = (await api.siteFolder()).folder;
-          const folder = last ?? (await pickFolder("Export the hub as a site to a folder"));
+          const last = (await api.siteFolder()).folder ?? undefined;
+          const folder = await pickFolder("Export the hub as a site to a folder", last);
           if (!folder) return;
           const id = show({ ...toast("malachite.msg.site-exporting"), state: "working" });
           const r = await api.exportSite(folder).catch((e: Error) => {
@@ -370,16 +369,18 @@ export function useWindowCommands(o: WindowCommandsOf) {
   }, []);
   // what Search offers: built when it opens (every note and file: not on every redraw)
   const listed = (): SearchItem[] =>
-    searchItems({ commands, shown: shownItems, items, open: glance, showViews: () => setPage("views") });
-  // Ctrl K's line over the keys for an example of a package you don't have: what Enter does
-  const exampleFooter = (sel: SearchItem | undefined) => {
-    const e =
-      sel?.group === EXAMPLES_TO_INSTALL_LABEL
-        ? examples.find((x) => `example:${x.id}` === sel.id && x.source === "index")
-        : undefined;
-    return e ? exampleLine(e) : undefined;
-  };
+    searchItems({
+      commands,
+      shown: shownItems,
+      items,
+      open: glance,
+      // All notes with the tag as its filter, unsaved: no view's file changes
+      showViews: (tag) => {
+        pick(null, { ...DEFAULT, filter: { tags: tag } });
+        setPage("views");
+      },
+    });
 
   /** Our picker's preview of a note: its title, when it changed, its size. */
-  return { commands, exampleFooter, searchItems: listed, shot };
+  return { commands, searchItems: listed, shot };
 }

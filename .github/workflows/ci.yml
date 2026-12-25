@@ -8,7 +8,8 @@ on:
   workflow_dispatch:
 
 # A pull request and the merge queue run the quick jobs and `ready`; main and Run workflow run everything, the browser
-# tests too (Run workflow on a branch is how to run those before a merge).
+# tests too, and so does a pull request that puts several together, from a branch named together/…: one run for all of
+# them, before the merge. A run started by hand never counts for a pull request's `ready`.
 
 # A pull request's newer push cancels its older run. A running run of main is never cancelled: GitHub keeps one more
 # waiting, and a newer one takes its place, so several merges get one full run. A queue entry's run is its own group.
@@ -40,7 +41,7 @@ jobs:
   # in the merge queue
   browser:
     name: browser tests
-    if: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
+    if: ${{ startsWith(github.head_ref, 'together/') || (github.event_name != 'pull_request' && github.event_name != 'merge_group') }}
     strategy:
       fail-fast: false  # every file runs, whatever the other half found
       matrix:
@@ -98,7 +99,7 @@ jobs:
           dpkg-deb -x "$RUNNER_TEMP"/pb/paperboat-cli_*_amd64.deb "$RUNNER_TEMP/pb/root"
           "$RUNNER_TEMP/pb/root/usr/bin/paperboat" app check .
 
-  # the docs action the apps' CI and releases run (.github/actions/hub-site, docs/malachite-reader.md In CI and releases), at
+  # the docs action the apps' CI and releases run (.github/actions/hub-site, docs/technical/docs-and-ci.md), at
   # this pull request's own build: the clean fixture hub exports, checked against the fixture platform guide's export
   # (its `pb:` link, through `guides`), and uploads; the broken one fails the step
   hub-site:

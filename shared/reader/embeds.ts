@@ -1,17 +1,19 @@
 // Every embed's static form: what `![[file]]` shows in a page made without the browser's cards (Malachite reader, the
 // site export), from what the hub gives (`ReaderHub`). A cell is its code and its saved output, with no Run; a picture,
-// a video or a sound is the file; a flow is the kit's FlowPreview as SVG; a CSV its plot as SVG under its lines' names (else its first rows);
-// a Modelica file what it declares; a note or its section its text; a quick diagram its .diagram.svg. Nothing here
-// trusts the file: every name and text is escaped, and a runtime's HTML output shows as its text (ARCHITECTURE.md
-// rule 10). The page's own cards (EmbedCards.tsx, FlowCard.tsx, Note.tsx) draw the same with their keys.
-import { ICONS, type IconName } from "@paperboatlab/ui";
-import { fileIconFor, mediaOf } from "@paperboatlab/ui/files";
-import { isWebAddress } from "../wikilink.ts";
+// a video or a sound is the file; a flow is the kit's FlowPreview as SVG; a CSV its plot as SVG under its lines' names
+// (else its first rows); a results file its plot, read before (resultsStill.ts); a Modelica file what it declares; a 3D
+// file its place, which the page's script draws in; a note or its section its text; a quick diagram its .diagram.svg.
+// Nothing here trusts the file: every name and text is escaped, and a runtime's HTML output shows as its text
+// (ARCHITECTURE.md rule 10). The page's own cards (EmbedCards.tsx, FlowCard.tsx, Note.tsx) draw the same with their keys.
+import { formatBytes, ICONS, type IconName } from "@paperboatlab/ui";
+import { fileIconFor, MESH_EXTS, mediaOf } from "@paperboatlab/ui/files";
+import { besideMesh } from "@paperboatlab/ui/stage/beside";
+import { isWebAddress, unescaped } from "../wikilink.ts";
 import { expandKey } from "@paperboatlab/ui/reader";
 import { flowPreviewSvg } from "@paperboatlab/ui/flowpreview";
 import { graphProblem, parseFlow, parsePss, type FlowFile, type FlowFileGraph } from "@paperboatlab/ui/flowfile";
 import { baseName } from "@paperboatlab/ui/workspace";
-import { cardState } from "../cells.ts";
+import { cardState, runResults } from "../cells.ts";
 import { split } from "../frontmatter.ts";
 import type { Cell, Output, Run, StationInfo } from "../types.ts";
 import { csvRows, headings, modelica, section } from "./content.ts";
@@ -21,6 +23,7 @@ import type { Guides } from "./guides.ts";
 import { highlight, highlightLang } from "./highlight.ts";
 import { csvPlotHtml, plotOf } from "./plotSvg.ts";
 import { ranTime } from "./ranTime.ts";
+import { endState, madeBy, type ResultsState, sourceState, type StillResults } from "./results.ts";
 
 /** `[[x]]` to a hub path, from the note `from`; null when there is none. */
 export type Resolve = (link: string, from?: string) => string | null;
@@ -38,6 +41,9 @@ export type ReaderHub = {
   outputs?: Readonly<Record<string, Run>>;
   /** Where a file's bytes are, for a picture, a video or a sound: the server's /api/raw unless given. */
   src?: (path: string) => string;
+  /** A file's bytes, or null, for a page that takes its files along (an export): the files a mesh names beside itself
+   *  are found in them and go along too. */
+  bytes?: (path: string) => Uint8Array | null;
   /** How wide a picture is drawn (never wider than the column), where that isn't its size in pixels: a screenshot taken at
    *  a higher density (reader.toml's `shots_scale`). */
   width?: (path: string) => number | undefined;
@@ -46,6 +52,9 @@ export type ReaderHub = {
   /** A note's title (its front matter title, else its first heading): the words of a `toctree` block's list; none given
    *  (the editor's embedded notes), the block stays the code it is in Markdown. */
   title?: (path: string) => string | undefined;
+  /** A results file (.pbr) as its still form shows it, at the view `part` names (resultsStill.ts); none given, it is
+   *  named. */
+  results?: (path: string, part: string) => StillResults | undefined;
   /** Whether the reader leaves this hub path out (reader.toml's `hidden`): no link to it, no line of a toctree list. */
   hidden?: (path: string) => boolean;
   /** The app that opens a file of another kind (`Simplicial`), installed or not. */
@@ -79,16 +88,18 @@ export const icon = (name: IconName, cls = "") => {
   return `<svg class="pb-icon${line ? " line" : ""}${cls ? ` ${cls}` : ""}" viewBox="${box}" width="16" height="16" aria-hidden="true">${body}</svg>`;
 };
 
-const sizeOf = (b: number) =>
-  b < 1e3 ? `${b} B` : b < 1e6 ? `${Math.round(b / 1e3)} kB` : `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`;
+/** Where a link to a note leads, in the words the note wrote, said on hover (client/reader/linkTips.ts); `titled`: the
+ *  link's own words are the note's title instead (the heading ids keep the written ones: book.ts). */
+export type LinkTip = { words: string; titled?: boolean };
+const tipAttrs = (t: LinkTip | undefined) => (t ? ` data-tip="${esc(t.words)}"${t.titled ? " data-titled" : ""}` : "");
 
 /** A link to a hub file: `data-wl` for the page, `href` where the hub gives one, at `heading` when one is given (the
  *  file stays in `data-wl`, which the editor opens as a path). */
-export const fileLink = (hub: ReaderHub, p: string, text: string, cls = "wl", heading?: string) => {
+export const fileLink = (hub: ReaderHub, p: string, text: string, cls = "wl", heading?: string, tip?: LinkTip) => {
   const h = hub.href?.(heading ? `${p}#${heading}` : p);
   // a file the hub hides is no page and no link: its words alone, without its path (an embed's head keeps its place)
   if (hub.hidden?.(p.split("#")[0])) return cls === "rpath" ? `<span class="rpath">${text}</span>` : text;
-  return `<a class="${cls}" data-wl="${esc(p)}"${h ? ` href="${esc(h)}"` : ""}>${text}</a>`;
+  return `<a class="${cls}" data-wl="${esc(p)}"${h ? ` href="${esc(h)}"` : ""}${tipAttrs(tip)}>${text}</a>`;
 };
 
 /** A link to a web address (`words` already HTML), opened outside the hub. */
@@ -124,9 +135,11 @@ function frame(
   body: string,
 ) {
   const name = o.crumb?.length ? `${o.path}#${o.crumb.at(-1)}` : o.path;
+  // a note's head is a link to it, by its title: where it leads on hover, as any link to a note
+  const tip = hub.title && /\.md$/i.test(o.path) ? { words: o.path.replace(/\.md$/i, "") } : undefined;
   return (
     `<div class="cell runcard embedcard static ${o.kind}${o.bad ? " bad" : ""}" role="group" aria-label="Embed ${esc(name)}">` +
-    `<div class="chd">${icon(fileIconFor(o.path, "file").icon, "rd-glyph")}${fileLink(hub, o.path, esc(o.title ?? o.path), "rpath")}` +
+    `<div class="chd">${icon(fileIconFor(o.path, "file").icon, "rd-glyph")}${fileLink(hub, o.path, esc(o.title ?? o.path), "rpath", undefined, tip)}` +
     (o.crumb ?? [])
       .map((c) => `<span class="fcrumb"><span aria-hidden="true">›</span><b>${esc(c)}</b></span>`)
       .join("") +
@@ -137,7 +150,7 @@ function frame(
 }
 const nudge = (html: string) => `<div class="nudge" role="status">${icon("warning")}<span>${html}</span></div>`;
 const tooBig = (p: string, size: number) =>
-  nudge(`<b>${esc(p)}</b> is ${sizeOf(size)}; an embed reads files up to 1 MB. Open it to read it.`);
+  nudge(`<b>${esc(p)}</b> is ${formatBytes(size)}; an embed reads files up to 1 MB. Open it to read it.`);
 /** The text of `p`, or the nudge that says why there is none. */
 function textOf(hub: ReaderHub, p: string): { text: string } | { why: string } {
   const f = hub.file?.(p);
@@ -182,7 +195,7 @@ export function cellHtml(hub: ReaderHub, lang: string, text: string): string {
   return (
     `<div class="cell static" role="group" aria-label="Cell ${i >= 0 ? i + 1 : ""}, ${esc(lang)}">` +
     `<div class="chd"><span class="tag">${esc(lang)}</span><span>[${i >= 0 ? i + 1 : "·"}]</span>${done?.ms !== undefined ? `<span>· ${done.ms < 1000 ? `${done.ms} ms` : `${(done.ms / 1000).toFixed(1)} s`}</span>` : ""}</div>` +
-    `<div class="code">${code(lang, text)}</div>${outputs(done)}${foot(done)}</div>`
+    `${code(lang, text)}${outputs(done)}${foot(done)}</div>`
   );
 }
 
@@ -194,7 +207,7 @@ function runCardHtml(hub: ReaderHub, p: string): string {
     head = (state: string) =>
       `<div class="chd">${icon("file-code")}${fileLink(hub, p, esc(p), "rpath")}<span class="tag">${icon(lang === "julia" ? "lang-julia" : "lang-python")} ${esc(lang)}</span>${state}</div>`;
   if (cell.big)
-    return `<div class="cell runcard static big" role="group" aria-label="Run card ${esc(p)}">${head('<span class="rstate big">too big</span>')}<div class="rnever"><b>Too big to show in a note</b><span>${esc(baseName(p))} is ${sizeOf(cell.big)}; a run card reads files up to 1 MB.</span></div></div>`;
+    return `<div class="cell runcard static big" role="group" aria-label="Run card ${esc(p)}">${head('<span class="rstate big">too big</span>')}<div class="rnever"><b>Too big to show in a note</b><span>${esc(baseName(p))} is ${formatBytes(cell.big)}; a run card reads files up to 1 MB.</span></div></div>`;
   const { run, good, state } = cardState(cell, {}, (hub.outputs ?? {}) as Record<string, Run>);
   const pill = {
     fresh: `<span class="rstate fresh"><span>cached · ${ranTime(run?.ran, true, esc(run?.ran?.slice(11, 16) ?? ""))}</span></span>`,
@@ -214,12 +227,24 @@ function runCardHtml(hub: ReaderHub, p: string): string {
         )
       : "") +
     (state === "never" || (state === "busy" && !good) ? `<div class="rnever"><b>Not run yet</b></div>` : "") +
-    (state !== "never" ? outputs(shown, state === "stale" ? "out prev" : "out") : "") +
+    (state !== "never"
+      ? outputs(shown, state === "stale" ? "out prev" : "out") + runResultsHtml(hub, shown, state === "stale")
+      : "") +
     (state === "error" && good
       ? `<div class="olabel">the last good result is kept</div>${outputs(good, "out prev")}`
       : "") +
     foot(shown) +
     `</div>`
+  );
+}
+
+/** The results files a run wrote, under its output: the first few drawn, the others by name. */
+function runResultsHtml(hub: ReaderHub, r: Run | undefined, prev: boolean): string {
+  const { drawn, named } = runResults(r?.results);
+  if (!drawn.length) return "";
+  return (
+    `<div class="rresults${prev ? " prev" : ""}" role="group" aria-label="Results files of this run">${drawn.map((p) => resultsHtml(hub, p, "")).join("")}` +
+    `${named.length ? `<div class="olabel">and ${named.map((p) => fileLink(hub, p, esc(p), "rpath")).join(", ")}</div>` : ""}</div>`
   );
 }
 
@@ -235,7 +260,9 @@ export function mediaHtml(hub: ReaderHub, p: string, alt: string): string {
   return pictureHtml(hub, p, alt, "rd-media");
 }
 
-/** A picture: the file, or the light and dark pair it is one of (pairs.ts), each shown in its theme by app.css. */
+/** A picture: the file, or the light and dark pair it is one of (pairs.ts), each shown in its theme by app.css. With
+ *  no words its alternative text is empty: a file's name says nothing of a picture (the line in italics under it does,
+ *  where there is one: render.ts). */
 export function pictureHtml(hub: ReaderHub, p: string, alt: string, cls = ""): string {
   const img = (f: string, side?: "light" | "dark") => {
     const c = [cls, side && `pair-${side}`].filter(Boolean).join(" "),
@@ -347,6 +374,43 @@ function csvHtml(hub: ReaderHub, p: string): string {
   );
 }
 
+/** A results file: the plot of its first saved view, or of the one `part` names; what it was made of, by whom and when;
+ *  how the run ended, and whether that source changed since. */
+function resultsHtml(hub: ReaderHub, p: string, part: string): string {
+  const r = hub.results?.(p, part);
+  if (!r) return nameCard(hub, p);
+  const pill = (s: ResultsState | null) =>
+    s ? `<span class="rstate ${s.kind}" title="${esc(s.title)}">${esc(s.words)}</span>` : "";
+  const { facts } = r;
+  // a source the reader leaves out is not named here either
+  const source = facts?.source !== undefined && !hub.hidden?.(facts.source) ? facts.source : undefined;
+  const about =
+    facts && [esc(source ?? ""), esc(madeBy(facts)), ranTime(facts.at?.toISOString())].filter(Boolean).join(" · ");
+  const card = {
+    path: p,
+    kind: "pbrcard",
+    tag: "results",
+    crumb: part ? [part] : undefined,
+    state: facts
+      ? `<span class="pbrfacts">${about}</span>` +
+        (facts.edited ? `<span class="tag">Edited</span>` : "") +
+        pill(endState(facts, r.stopped === true)) +
+        pill(source === undefined ? null : sourceState(r.source, source))
+      : "",
+  };
+  if (r.views)
+    return frame(
+      hub,
+      { ...card, bad: true },
+      nudge(`<b>${esc(p)}</b> has no view “${esc(part)}”.${r.views.length ? " It has:" : " It has none."}`) +
+        (r.views.length
+          ? `<ul class="fnames" aria-label="Views of ${esc(p)}">${r.views.map((v) => `<li><b>${esc(v)}</b></li>`).join("")}</ul>`
+          : ""),
+    );
+  if (!r.svg) return frame(hub, { ...card, bad: true }, nudge(`Can't draw <b>${esc(p)}</b>: ${esc(r.why ?? "")}.`));
+  return frame(hub, card, `<div class="csvplot">${r.svg}</div>`);
+}
+
 /** A Modelica file: the class it declares, its description, the classes inside. */
 function modelicaHtml(hub: ReaderHub, p: string): string {
   const r = textOf(hub, p);
@@ -370,6 +434,30 @@ function modelicaHtml(hub: ReaderHub, p: string): string {
   );
 }
 
+/** A 3D file: its place in the page, where the page's script draws it (client/meshSlot.ts). Without a script, the file
+ *  to download; its links are also where the script finds it and the files beside it. */
+function meshHtml(hub: ReaderHub, p: string): string {
+  const src = hub.src ?? rawSrc,
+    at = src(p),
+    card = { path: p, kind: "meshcard", tag: "mesh" };
+  if (!at) {
+    const size = hub.file?.(p)?.size;
+    const why = size === undefined ? "it can't be read" : `it is ${formatBytes(size)}, too large to go in this page`;
+    return frame(hub, { ...card, bad: true }, nudge(`Can't show <b>${esc(p)}</b>: ${why}.`));
+  }
+  const link = (f: string, to: string, attr: string, text = "") =>
+    `<a data-mesh-file="${esc(f)}" href="${esc(to)}" ${attr}>${text}</a>`;
+  const beside = (hub.bytes ? besideMesh(p, hub.bytes) : []).map((f) => (src(f) ? link(f, src(f), "hidden") : ""));
+  const name = esc(baseName(p));
+  return frame(
+    hub,
+    card,
+    `<div class="mesh-slot" data-mesh="${esc(p)}"><figure class="mesh-view"><div><p class="empty-state mesh-view-wait">` +
+      `<span>3D model · ${link(p, at, `download="${name}"`, `Download ${name}`)}</span></p></div>` +
+      `<figcaption>\u00a0</figcaption></figure>${beside.join("")}</div>`,
+  );
+}
+
 /** A note, or its section under `part`, read-only: its text drawn by `draw` (the renderer, its own embeds links). */
 function noteHtml(hub: ReaderHub, p: string, part: string, draw: (md: string, here: string) => string): string {
   const r = textOf(hub, p);
@@ -379,7 +467,7 @@ function noteHtml(hub: ReaderHub, p: string, part: string, draw: (md: string, he
   const title =
     typeof props.title === "string"
       ? props.title
-      : (/^#\s+(.+)$/m.exec(body)?.[1].trim() ?? baseName(p).replace(/\.md$/i, ""));
+      : unescaped(/^#\s+(.+)$/m.exec(body)?.[1].trim() ?? baseName(p).replace(/\.md$/i, ""));
   const text = part ? section(body, part) : body;
   if (text === null) {
     const hs = headings(body);
@@ -388,7 +476,7 @@ function noteHtml(hub: ReaderHub, p: string, part: string, draw: (md: string, he
       { path: p, kind: "notecard", tag: "note", title, crumb: [part], bad: true },
       nudge(`<b>${esc(p)}</b> has no heading “${esc(part)}”.${hs.length ? " It has:" : " It has none."}`) +
         (hs.length
-          ? `<ul class="fnames" aria-label="Headings of ${esc(p)}">${hs.map((h) => `<li><b>${esc(h.text)}</b> <small>${"#".repeat(h.level)}</small></li>`).join("")}</ul>`
+          ? `<ul class="fnames" aria-label="Headings of ${esc(p)}">${hs.map((h) => `<li><b>${esc(unescaped(h.text))}</b> <small>${"#".repeat(h.level)}</small></li>`).join("")}</ul>`
           : ""),
     );
   }
@@ -417,9 +505,9 @@ const FORMS: Record<
   pst: (hub, p, part) => flowHtml(hub, p, part),
   csv: (hub, p) => csvHtml(hub, p),
   mo: (hub, p) => modelicaHtml(hub, p),
+  pbr: (hub, p, part) => resultsHtml(hub, p, part),
   md: noteHtml,
-  // pbr: a results file (hub "Platform and packages/Results format.md", stage 14) is drawn here by the kit's
-  // `resultsSvg`, its head the source, the time it ran, its status and *stale*; until then it is a name card.
+  ...Object.fromEntries([...MESH_EXTS].map((t) => [t, meshHtml])),
 };
 
 /** The static form of the embed of hub file `p` (`#part`: a section, a flow's part; `alt`: a picture's text). */

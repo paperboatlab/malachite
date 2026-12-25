@@ -53,6 +53,8 @@ export const OPEN: Record<string, Fields> = {
   "GET /api/station": { read: ["path"] },
   "POST /api/upload": { write: ["path"] },
   "GET /api/log": {},
+  // which languages have a cell running: the news of each cell says it to every page anyway
+  "GET /api/running": {},
   // live editing (live.ts): the note a window has open, the steps it made, the words it keeps; its being there
   "POST /api/live/join": { write: ["path"] },
   "POST /api/live/steps": { write: ["path"] },
@@ -76,6 +78,18 @@ export const OPEN: Record<string, Fields> = {
   "POST /api/versions/checkpoint": {},
   "POST /api/versions/keep": { write: ["path"] },
   "POST /api/versions/restore": { move: ["path"], needs: "path" },
+  // results files, as a note shows them: read by Paperboat's pbr service, which takes no hidden path and follows no link
+  "GET /__paperboat/pbr/hello": {},
+  "GET /__paperboat/pbr/manifest": { read: ["path"] },
+  "GET /__paperboat/pbr/state": { read: ["path"] },
+  "GET /__paperboat/pbr/edits": { read: ["path"] },
+  "GET /__paperboat/pbr/export": { read: ["path"] },
+  "GET /__paperboat/pbr/events": { read: ["path", "dir"] },
+  "GET /__paperboat/pbr/results/signals": { read: ["path"] },
+  "GET /__paperboat/pbr/results/rows": { read: ["path"] },
+  "GET /__paperboat/pbr/results/thin": { read: ["path"] },
+  "GET /__paperboat/pbr/results/at": { read: ["path"] },
+  "GET /__paperboat/pbr/results/records": { read: ["path"] },
   // Malachite reader, and a note as one page, sent back (never written to a folder)
   "GET /api/reader/conf": {},
   "GET /api/reader/contents": {},
@@ -111,8 +125,10 @@ export const CLOSED: readonly string[] = [
   "PUT /api/settings",
   "GET /api/config",
   "POST /api/launcher",
+  "GET /api/list",
   "GET /api/apps",
   "POST /api/apps/open",
+  "POST /api/apps/page",
   "GET /api/sessions",
   "GET /api/examples",
   "POST /api/examples/open",

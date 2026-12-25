@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-help-ids/1",
   "app": "malachite",
-  "version": "0.16.1",
+  "version": "0.17.0",
   "ids": [
     {
       "id": "malachite.page.start",
@@ -940,7 +940,7 @@
     {
       "id": "malachite.msg.hub-not-a-command",
       "kind": "message",
-      "title": "paperboat hub {verb}: not a command (list, show, new, add, rename, config, move, history, restore, site, trust, untrust, remove)"
+      "title": "{verb} is not one of Malachite's hub commands ({commands}) · paperboat help lists Paperboat's own"
     },
     {
       "id": "malachite.msg.not-a-reader-setting",
@@ -1326,6 +1326,11 @@
       "id": "kit.msg.step-failed",
       "kind": "message",
       "title": "Couldn't {undo} the {step}"
+    },
+    {
+      "id": "kit.msg.offer-installed",
+      "kind": "message",
+      "title": "{package} installed"
     },
     {
       "id": "kit.msg.make-files-unreadable",

@@ -54,6 +54,7 @@ import { NOTE_SIZES } from "./noteSize.ts";
 import { PointerMenu } from "./PointerMenu.tsx";
 import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
+import { usePrinting } from "./usePrinting.ts";
 import { count, statuses, valuesIn } from "./viewFiles.ts";
 
 /** The fence languages a cell runs in, as the server reads them (its short names too). */
@@ -146,7 +147,6 @@ export type NoteBayProps = {
   ) => ReactNode;
   restored: number;
   ro: boolean;
-  runAll: () => Promise<void>;
   runs: Record<string, Run>;
   setCtx: Dispatch<SetStateAction<{ x: number; y: number; at: number | null } | null>>;
   setMode: Dispatch<SetStateAction<Mode>>;
@@ -219,7 +219,6 @@ export function NoteBay(o: NoteBayProps) {
     renderEmbed,
     restored,
     ro,
-    runAll,
     showVersions,
     runs,
     setCtx,
@@ -300,6 +299,7 @@ export function NoteBay(o: NoteBayProps) {
       ? cursorMode.snapshot
       : { ...cursorMode.snapshot, anchor: sourceAnchor };
   const { unsaved, setAsk } = useDialogs();
+  const printing = usePrinting();
   return (
     <div className="bay">
       <section
@@ -459,9 +459,6 @@ export function NoteBay(o: NoteBayProps) {
                       release();
                     }
                   }}
-                  onRunAll={() => {
-                    if (note.cells.length && !note.sealed) runAll();
-                  }}
                   say={(id, values) => show(toast(id, values))}
                   palette={codePalette}
                   text={draft.current?.path === note.path ? draft.current.text : note.text}
@@ -511,12 +508,13 @@ export function NoteBay(o: NoteBayProps) {
           {note &&
             mode === "source" &&
             (() => {
+              const text = session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text);
               const editor = (
                 <Editor
                   key={`${editorKey(note.path)}:${note.sealed}:${mode}:${restored}`}
                   path={`${note.path}#source`}
                   states={docStates}
-                  value={session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text)}
+                  value={text}
                   language={markdown}
                   settings={prose}
                   appTheme={look.appTheme}
@@ -552,6 +550,7 @@ export function NoteBay(o: NoteBayProps) {
                   }}
                 >
                   {editor}
+                  {printing && <pre className="on-paper">{text}</pre>}
                   {sourceModal && <CursorIndicator {...cursorIndicatorPropsOf(sourceCursorSnapshot)} />}
                   {ctx && <PointerMenu at={ctx} label="Note" entries={noteMenu(ctx.at)} onClose={() => setCtx(null)} />}
                 </div>
@@ -607,6 +606,8 @@ export function NoteBay(o: NoteBayProps) {
               apps={apps}
               onApp={(app, copy) => openApp(app, current, copy)}
               example={ro}
+              version={items.find((i) => i.path === current)?.mtime}
+              changed={(p) => items.find((i) => i.path === p)?.mtime}
             />
           )}
         </div>

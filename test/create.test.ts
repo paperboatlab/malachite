@@ -4,13 +4,16 @@
 // Note › Create all missing, and an example that never offers it. The browser part needs the built page and a
 // Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps screenshots.
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { createPath, createIn, decoded, missingIn, newFilePath, newFileTypes } from "../client/create.ts";
 import { fromSvg, toSvg } from "../shared/diagram.ts";
+import { Control } from "../server/control.ts";
 import { Hub } from "../server/hub.ts";
+import { serve } from "../server/main.ts";
 import { split } from "../server/note.ts";
 import { starter } from "../shared/starters.ts";
 import { skip, startApp, tempDir } from "./browser.ts";
@@ -166,6 +169,41 @@ test("the hub creates a linked file at its path, folders and all; refuses one th
   assert.ok(fs.existsSync(path.join(hub.root, "x/keep")), "one that holds something stays");
   hub.uncreate(["models/deep/plant.jl"], ["models/deep", "models"]);
   assert.ok(!fs.existsSync(path.join(hub.root, "models")));
+});
+
+test("a note or a folder asked for inside a file is refused in words", async () => {
+  const dir = tmp(),
+    root = path.join(dir, "hub"),
+    plan = path.join(root, "plan.md");
+  process.env.PAPERBOAT_HOME = path.join(dir, "home");
+  fs.mkdirSync(root);
+  fs.writeFileSync(plan, "# Plan\n");
+  const { server } = serve(root, 0, new Control(path.join(dir, "none.sock"), false));
+  await once(server, "listening");
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  try {
+    for (const [route, body] of [
+      ["/api/note", { dir: "plan.md", title: "Valve" }],
+      ["/api/note", { dir: "plan.md/deeper", title: "Valve" }],
+      ["/api/folder", { path: "plan.md" }],
+      ["/api/folder", { path: "plan.md/deeper" }],
+    ] as const) {
+      const r = await fetch(url + route, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      assert.deepEqual(
+        [r.status, ((await r.json()) as { error: string }).error],
+        [409, "plan.md isn't a folder"],
+        `${route} ${JSON.stringify(body)}`,
+      );
+    }
+    assert.equal(fs.readFileSync(plan, "utf8"), "# Plan\n");
+  } finally {
+    server.closeAllConnections();
+    await new Promise((ok) => server.close(ok));
+  }
 });
 
 const NOTE =

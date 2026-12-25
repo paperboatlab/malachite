@@ -32,6 +32,11 @@ Press {kbd}\`Ctrl Shift Enter\`, a key with a long name {kbd}\`Ctrl ${"Compose".
 | \`anti_windup\` | choice | \`clamping\` | What the integral does while the output is at a limit: \`clamping\` stops it, \`back_calculation\` takes back what is over the limit. |
 | \`derivative_filter\` | number | \`100\` | The derivative's filter, in radians a second, so that the noise of a sensor is not made larger than the signal that it measures. |
 
+| Command | Option | Default | Gain | What it does |
+| --- | --- | --- | --- | --- |
+| \`furuta run\` | \`--dry-run\` | 1 | 12.5 | Prints what it would send to the motor and sends nothing, so that a new controller can be looked at first. |
+| \`furuta log\` | \`--sample-rate\` | 500 | 3 | Writes the angles and the motor voltage to a file in the hub's runs folder, one row a sample. |
+
 | Package | Its digest |
 | --- | --- |
 | \`rig\` | \`${"9f86d081884c7d65".repeat(4)}\` |

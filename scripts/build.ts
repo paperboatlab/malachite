@@ -1,15 +1,18 @@
 // Builds the page into dist/: the bundle (esbuild), Malachite reader's (dist/reader/) and a site export's script
 // (dist/site/reader.js), its fonts, the app mark's frames (AppMark loads them
-// beside the bundle) and index.html; and the note renderer (shared/reader/render.ts) for Node, dist/render.js, which
+// beside the bundle) and index.html; and the note renderer (shared/reader/render.server.ts) for Node, dist/render.js, which
 // the server imports: it keeps no runtime dependency, the kit, marked and KaTeX are in the bundle; and a note's
 // styles with their fonts inside, dist/note.css, for Export note as HTML; and the kit's icons, dist/icons.json, for the
-// server (server/icons.ts). `--watch` rebuilds on change.
+// server (server/icons.ts); and what draws a 3D file (mesh.js, its reader mesh-worker.js; both again in dist/site/, and
+// note-mesh.js for Export note as HTML). `--watch` rebuilds on change.
 import * as esbuild from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { docsVersion } from "@paperboatlab/ui/export/files";
+import { guidePages } from "@paperboatlab/ui/guide-pages";
+import { meshWorker } from "@paperboatlab/ui/stage/build";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
@@ -102,11 +105,16 @@ const options: esbuild.BuildOptions = {
   assetNames: "fonts/[name]-[hash]",
   logLevel: "warning",
   plugins: [lightOnPaper],
-  define: { __VERSION__: JSON.stringify(version), __COMMIT__: JSON.stringify(commit), __DOCS__: JSON.stringify(docs) },
+  define: {
+    __VERSION__: JSON.stringify(version),
+    __COMMIT__: JSON.stringify(commit),
+    __DOCS__: JSON.stringify(docs),
+    __GUIDE__: JSON.stringify(guidePages(path.join(root, "docs"))),
+  },
 };
 // the renderer as the server runs it: one ES module with everything in it, nothing of the page's (no DOM, no CSS)
 const render: esbuild.BuildOptions = {
-  entryPoints: [path.join(root, "shared/reader/render.ts")],
+  entryPoints: [path.join(root, "shared/reader/render.server.ts")],
   bundle: true,
   format: "esm",
   platform: "neutral",
@@ -132,12 +140,16 @@ const note: esbuild.BuildOptions = {
 };
 // reader.js, the script of a site export, and its reader.css (client/reader/site.tsx): one file each, the fonts and
 // Malachite's mark in reader/ beside them, as the export takes dist/site/ (server/site.ts)
-// (the bar's still mark only: the reader's lockup doesn't fold), and every app's, for a docs site's guides (GuideMark)
+// and every app's mark, for a docs site's guides (GuideMark): the still one and the frames it folds through at a click.
+// Paperboat's has none here: at these sizes the kit draws it as an icon
 const marks = path.join(root, "node_modules/@paperboatlab/ui/src/marks");
 for (const app of fs.readdirSync(marks)) {
   if (!fs.existsSync(path.join(marks, app, "rest.webp"))) continue;
-  fs.mkdirSync(path.join(dist, "site", "reader", "marks", app), { recursive: true });
-  fs.copyFileSync(path.join(marks, app, "rest.webp"), path.join(dist, "site", "reader", "marks", app, "rest.webp"));
+  const to = path.join(dist, "site", "reader", "marks", app);
+  fs.mkdirSync(to, { recursive: true });
+  for (const f of fs.readdirSync(path.join(marks, app)))
+    if (f === "rest.webp" || (app !== "paperboat" && /^\d+\.webp$/.test(f)))
+      fs.copyFileSync(path.join(marks, app, f), path.join(to, f));
 }
 const site: esbuild.BuildOptions = {
   ...options,
@@ -146,15 +158,29 @@ const site: esbuild.BuildOptions = {
   assetNames: "reader/fonts/[name]-[hash]",
   sourcemap: false,
 };
+// what draws a 3D file (client/meshScript.tsx): no part of the page's script, which loads it when one is on the screen;
+// for a site export too, and once more as the script inside a note exported as one file
+const mesh: esbuild.BuildOptions = {
+  ...options,
+  entryPoints: {
+    mesh: path.join(root, "client/meshScript.tsx"),
+    "site/mesh": path.join(root, "client/meshScript.tsx"),
+    "note-mesh": path.join(root, "client/noteMesh.ts"),
+  },
+  sourcemap: false,
+};
+for (const at of ["", "site"]) await meshWorker({ esbuild, outfile: path.join(dist, at, "mesh-worker.js") });
 if (process.argv.includes("--watch")) {
   await (await esbuild.context(options)).watch();
   await (await esbuild.context(render)).watch();
   await (await esbuild.context(note)).watch();
   await (await esbuild.context(site)).watch();
+  await (await esbuild.context(mesh)).watch();
   console.log("watching client/ and shared/ → dist/");
 } else {
   await esbuild.build(options);
   await esbuild.build(render);
   await esbuild.build(note);
   await esbuild.build(site);
+  await esbuild.build(mesh);
 }

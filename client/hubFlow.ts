@@ -182,17 +182,19 @@ export function useHubFlow(o: HubFlowOf) {
         .copyExample(example.id, to)
         .then((r) => show(toast("malachite.msg.example-copied", { path: tilde(r.path, home) })), fail);
   };
-  /** A folder the shell picks, else one typed (a page in a plain browser). */
-  const pickFolder = (title: string) => {
-    const sh = shell();
-    return sh
-      ? sh.pickFolder(title)
+  /** A folder the shell picks, else one typed (a page in a plain browser); `at` is where to start. */
+  const pickFolder = (title: string, at?: string) => {
+    // a Launcher that doesn't take `at` yet starts where the system does
+    const pick: ((title?: string, at?: string) => Promise<string | null>) | undefined = shell()?.pickFolder;
+    return pick
+      ? pick(title, at)
       : new Promise<string | null>((done) =>
           setAsk({
             help: HELP["choose-folder"],
             title,
             label: "Folder",
             placeholder: "/home/you/packages",
+            value: at,
             ok: "Choose",
             run: (p) => done(p.trim() || null),
           }),

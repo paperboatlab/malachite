@@ -1,0 +1,17 @@
+version = 1
+app = "malachite"
+name = "malachite-manage-hubs-start"
+
+[shots]
+date = "2026-11-24T10:00:00"
+
+[shots.crop]
+on = [{ css = ".start-page > div:first-child" }, { css = ".start-recent" }]
+pad = 48
+
+[open]
+url = "http://127.0.0.1:32042/"
+wait = { text = "New hub…" }
+
+[[step]]
+sleep = 3

@@ -30,12 +30,12 @@ import {
   TextSelection,
   type Transaction,
 } from "prosemirror-state";
-import { keydownHandler, keymap } from "prosemirror-keymap";
+import { keymap } from "prosemirror-keymap";
 import { Decoration, DecorationSet, EditorView, type NodeView } from "prosemirror-view";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { ICONS, type IconName } from "@paperboatlab/ui";
-import { SnippetView, insertSnippet, snippetKeys, type CellSlots } from "./snippet.ts";
+import { SnippetView, insertSnippet, nameFence, snippetKeys, type CellSlots } from "./snippet.ts";
 import { blockKinds, type BlockKind } from "./blocks.ts";
 import { MARKER, calloutOf, callouts, toggleFold } from "./calloutBlock.ts";
 import { codeHighlight, highlightKey } from "./highlight.ts";
@@ -48,7 +48,7 @@ import { roles } from "./roles.ts";
 import type { DocStates, EditorPalette } from "@paperboatlab/ui/editor";
 import { calloutKind } from "../../shared/reader/callouts.ts";
 import { isWebPicture } from "../../shared/reader/embeds.ts";
-import { isWebAddress, wikiLink } from "../../shared/wikilink.ts";
+import { codeParts, isWebAddress, wikiLink } from "../../shared/wikilink.ts";
 import { icon } from "../../shared/reader/render.ts";
 import {
   COPY_NONCE,
@@ -63,7 +63,7 @@ import {
   sliceText,
   textSlice,
 } from "../../shared/noteDocument.ts";
-import { plugins } from "./rules.ts";
+import { plugins, turnBlocks } from "./rules.ts";
 import { GapCursor, gapKeys, gapPlugins, PLACE } from "./gap.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 import { GridView, gridKeys, gridPaste, gridPlugins, setGridSay } from "./tableBlock.tsx";
@@ -90,6 +90,7 @@ import {
 } from "./embedBlock.ts";
 import { linkMenu } from "../blockLinks.ts";
 import { TocView, isToc, tocKey, tocKeys, tocPlugin, type TocLook } from "./toctreeBlock.ts";
+import { AlgorithmView, algorithmKey, algorithmPlugin, algorithmPress, isAlgorithmBlock } from "./algorithmBlock.ts";
 
 /** A note, a section of one, or a file the embed picker offers. */
 /** `choose`: a file from elsewhere (From this computer…), its target once it is in the hub, null when none was. */
@@ -198,6 +199,8 @@ type CursorUiState = {
   selection: CursorRect | null;
   marks: { bold: boolean; italic: boolean; strike: boolean; code: boolean };
   sameParent: boolean;
+  /** The format bar stands below the selection: above, it would cover the note's title. */
+  under: boolean;
   selectionKey: string;
 };
 
@@ -208,6 +211,7 @@ const EMPTY_CURSOR_UI: CursorUiState = {
   selection: null,
   marks: { bold: false, italic: false, strike: false, code: false },
   sameParent: false,
+  under: false,
   selectionKey: "",
 };
 
@@ -239,6 +243,7 @@ const sameCursorUi = (a: CursorUiState, b: CursorUiState): boolean =>
   a.marks.strike === b.marks.strike &&
   a.marks.code === b.marks.code &&
   a.sameParent === b.sameParent &&
+  a.under === b.under &&
   a.selectionKey === b.selectionKey;
 
 const isOutside = (rect: CursorRect, bounds: CursorRect | null): boolean =>
@@ -268,6 +273,9 @@ function measureSelection(v: EditorView, from: number, to: number): CursorRect |
     return null;
   }
 }
+
+/** The height the kit's format bar takes above a selection, its gap included, at 100 %. */
+const FORMAT_BAR_ROOM = 40;
 
 /** Snapshot of caret/selection geometry and active formatting state for CursorIndicator and FormatBar. */
 function readCursorUi(v: EditorView): CursorUiState {
@@ -310,11 +318,16 @@ function readCursorUi(v: EditorView): CursorUiState {
   const measured = measureSelection(v, from, to);
   const selRect = measured && !isOutside(measured, bounds) ? measured : null;
   if (!selRect) return EMPTY_CURSOR_UI;
+  // the bar stands above the selection; where that would be on the note's title, below it
+  const title = v.dom.querySelector(":scope > h1:first-child")?.getBoundingClientRect(),
+    zoom = (v.dom as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1;
+  const under = !!title && selRect.top >= title.bottom && selRect.top - title.bottom < FORMAT_BAR_ROOM * zoom;
   return {
     caret: null,
     bounds,
     info: null,
     selection: selRect,
+    under,
     marks: selectionInlineMarks(state),
     sameParent: $from.sameParent($to),
     selectionKey: `${from}:${to}`,
@@ -455,7 +468,13 @@ function CursorOverlays({
         placement={ui.bounds ? { bounds: ui.bounds } : undefined}
         announce={!readOnly && !popoverOpen && !formatBarOpen && ui.info ? ui.info.announce : undefined}
       />
-      <FormatBar anchor={ui.selection} items={formatItems} visible={formatBarOpen} onClose={() => setDismissed(true)} />
+      <FormatBar
+        anchor={ui.selection}
+        side={ui.under ? "below" : "above"}
+        items={formatItems}
+        visible={formatBarOpen}
+        onClose={() => setDismissed(true)}
+      />
     </>
   );
 }
@@ -471,6 +490,10 @@ function caretAt(v: EditorView, pos: number): Rect {
     limit: (v.dom.closest(".edit") ?? v.dom).getBoundingClientRect().bottom,
   };
 }
+/** Opens what a typed '$' or '/' asks for once the editor has the character, and before the next key is read: it is
+ *  drawn there and then and has the keys, so what is typed fast goes into it. A timer, and React's own turn to draw,
+ *  may come after that key, which then went into the note. */
+const atOnce = (open: () => unknown) => queueMicrotask(() => flushSync(open));
 /** Backspace right after a formula or a link selects it first (a second deletes it); Enter on one selected opens it,
  *  as a click does. */
 const isInline = (n: Node | null | undefined) =>
@@ -585,6 +608,8 @@ function oneStep(view: EditorView, fn: (v: EditorView) => void) {
       for (const step of t.steps) tr.step(step);
       if (t.selectionSet) tr.setSelection(Selection.fromJSON(tr.doc, t.selection.toJSON()));
       if (t.storedMarksSet) tr.setStoredMarks(t.storedMarks);
+      const card = t.getMeta(algorithmKey); // an algorithm made here opens as its card
+      if (card !== undefined) tr.setMeta(algorithmKey, card);
       state = state.apply(t);
     },
     focus() {},
@@ -735,7 +760,12 @@ function litView(
       return inlineMedia(embeds, { wiki: true, target: m[2].trim(), alt: (m[4] ?? "").trim() }, acts, view.editable);
     // any other web address embedded in a line is a web link there, followed by a click as any
     el.className = m?.[1] && !web ? "pm-embed-link" : "cm-lp-link cm-lp-wiki";
-    el.textContent = litWords(src, kind);
+    // what stands between backticks in a link's words is code, as the reader draws it
+    el.replaceChildren(
+      ...codeParts(litWords(src, kind)).map((p, i) =>
+        i % 2 ? Object.assign(document.createElement("code"), { textContent: p }) : p,
+      ),
+    );
     if (!m || !act) return { dom: el };
     const embed = !!m[1],
       target = m[2].trim();
@@ -804,6 +834,7 @@ const views = (
   act?: InlineActs,
   toc?: () => TocLook | undefined,
   acts?: LinkActs,
+  missing: (target: string) => string | undefined = () => undefined,
 ) => ({
   lit: (node: Node, view: EditorView, getPos: () => number | undefined) =>
     litView(node, view, getPos, act, embeds, acts),
@@ -820,11 +851,17 @@ const views = (
   },
   math_block: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) =>
     new EquationView(node, view, getPos, decorations),
-  // a toctree block is the Contents card (toctreeBlock.ts); any other fence a snippet
+  // a toctree block is the Contents card (toctreeBlock.ts), an algorithm its drawing (algorithmBlock.ts); any other
+  // fence a snippet
   code_block: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) =>
     isToc(node)
       ? new TocView(node, view, getPos, decorations, toc ?? (() => undefined), (t, part) => act?.follow(t, part, true))
-      : new SnippetView(node, view, getPos, cells, decorations),
+      : isAlgorithmBlock(node)
+        ? new AlgorithmView(node, view, getPos, cells, decorations, {
+            missing,
+            follow: (t, part) => act?.follow(t, part, true),
+          })
+        : new SnippetView(node, view, getPos, cells, decorations),
   table: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) =>
     new GridView(node, view, getPos, decorations),
   embed: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) =>
@@ -846,7 +883,6 @@ export function BlockEditor({
   onReady,
   say,
   palette,
-  onRunAll,
   path,
   states,
 }: {
@@ -877,8 +913,6 @@ export function BlockEditor({
   /** The editor's own changes from outside it: the properties table's (the front matter), a step that undoes. */
   /** The editor theme's colours (Settings › Editor › Theme, light or dark as the app): a snippet's code in them. */
   palette?: EditorPalette;
-  /** Ctrl Shift Enter in the note: every cell runs (the Note menu's Run all cells, as the source's keys have it). */
-  onRunAll?: () => void;
   /** A toast from a part of the note (a table's copy or delete). */
   say?: TableOptions["say"];
   onReady?: (api: BlockApi) => void;
@@ -911,6 +945,7 @@ export function BlockEditor({
     targets: EmbedTarget[];
   } | null>(null);
   const linked = useRef(false),
+    linkWords = useRef(""), // what is typed in the link list
     linksRef = useRef(links),
     tocRef = useRef(toc);
   linksRef.current = links;
@@ -925,6 +960,7 @@ export function BlockEditor({
     alias?: string,
   ) => {
     linked.current = false;
+    linkWords.current = "";
     void (linksRef.current?.targets() ?? Promise.resolve([])).then((targets) =>
       setLinkPop({ from, to, edit, embed, typed, alias, targets, at: caretAt(v, from) }),
     );
@@ -951,8 +987,6 @@ export function BlockEditor({
   embedsRef.current = embeds;
   const cellsRef = useRef(cells);
   cellsRef.current = cells;
-  const runAllRef = useRef(onRunAll);
-  runAllRef.current = onRunAll;
   const [finding, setFinding] = useState(false); // Ctrl F's bar
   // the theme changed (Settings, or the app's light and dark): the code coloured again
   const paletteRef = useRef(palette);
@@ -967,8 +1001,20 @@ export function BlockEditor({
   const kindsRef = useRef<BlockKind[]>([]); // what '/' offers now: the Note menu's Insert … makes one by its id
   // the backticks typed one after another at the caret: '```' at the start of an empty paragraph is a code block
   const ticks = useRef(0);
+  const fence = useRef(false); // the caret is still behind the three that made one: a language's name may follow
+  const drawing = useRef(false); // a new diagram asked for here: the keyboard goes to its drawing once that is there
   const choosing = useRef(false); // a Create on its way: the picker has closed, the block waits for the file
   const [embedSlots, setEmbedSlots] = useState<{ el: HTMLElement; e: EmbedSlot }[]>([]);
+  // the new diagram stands above the line the caret was put on; its keys draw, they aren't the note's text
+  useEffect(() => {
+    const v = viewRef.current;
+    if (!drawing.current || !v) return;
+    const above = v.nodeDOM(v.state.selection.$from.before(1) - 1) as HTMLElement | null,
+      surface = above?.querySelector<HTMLElement>(".dg-surf");
+    if (!surface) return;
+    drawing.current = false;
+    surface.focus({ preventScroll: true });
+  }, [embedSlots]);
   // the ⋯ on each link and embed, drawn by this tree in the element its node view made (malachite#327), and the
   // menu a right-click opened at the pointer
   const [linkSlots, setLinkSlots] = useState<
@@ -1010,12 +1056,6 @@ export function BlockEditor({
   useEffect(() => {
     let live = session;
     const kept = !session && path && states ? states.take<KeptBlocks>(`${path}#blocks`, text) : undefined;
-    const runAllKeys = {
-      "Mod-Shift-Enter": () => {
-        runAllRef.current?.();
-        return !!runAllRef.current;
-      },
-    };
     const cursorSyncPlugin = new Plugin({
       props: {
         handleDOMEvents: {
@@ -1058,8 +1098,8 @@ export function BlockEditor({
       },
     });
     const own = [
+      algorithmPress, // before every key handler
       overlayEscape,
-      keymap(runAllKeys),
       findMarks,
       codeHighlight(() => paletteRef.current),
       callouts,
@@ -1078,6 +1118,7 @@ export function BlockEditor({
       equationPlugin,
       tocKeys,
       tocPlugin,
+      algorithmPlugin,
       inlineFormatKeys(() => dismissFormatBarRef.current()),
       inlineFormatPlugin,
       cursorSyncPlugin,
@@ -1136,6 +1177,7 @@ export function BlockEditor({
         },
         () => tocRef.current,
         acts,
+        (t) => linksRef.current?.look?.(t, true),
       ),
       // a long note (hundreds of blocks) draws only what is on screen (app.css .pm-long)
       attributes: (st) => ({
@@ -1143,14 +1185,16 @@ export function BlockEditor({
         "aria-label": ariaLabel,
         role: "textbox",
         "aria-multiline": "true",
-        // a note that can't be edited (an example, a sealed note) still takes the focus on a click, so its keys (Run all
-        // cells) are heard; a note that can be edited is focusable already
+        // a note that can't be edited (an example, a sealed note) still takes the focus on a click, as one that can does
         ...(readOnly ? { tabindex: "-1", "aria-readonly": "true" } : {}),
       }),
       // a key that isn't a character ends a run of backticks (a fence is typed one after another)
-      handleKeyDown(_v, e) {
+      handleKeyDown(v, e) {
         if (e.key.length !== 1) ticks.current = 0;
-        return false;
+        const typing = e.key.length === 1 || ["Backspace", "Shift", "AltGraph", "Dead"].includes(e.key),
+          named = fence.current && e.key === "Enter" && !e.isComposing && nameFence(v);
+        if (!typing) fence.current = false;
+        return named;
       },
       handleTextInput(v, from, to, text) {
         if (readOnly) return false;
@@ -1194,6 +1238,7 @@ export function BlockEditor({
           if (!$from.parent.content.size && ticks.current === 2) {
             ticks.current = 0;
             insertSnippet(v, "");
+            fence.current = true;
             return true;
           }
           if (inCode) {
@@ -1217,7 +1262,7 @@ export function BlockEditor({
         // '$' (not escaped, not a second one): the formula's popover, the '$' not typed
         if (text === "$") {
           if (/[\\$]$/.test(before)) return false;
-          setTimeout(() => setMathPop({ pos: from, has: false, tex: "", at: caretAt(v, from), typed: true }));
+          atOnce(() => setMathPop({ pos: from, has: false, tex: "", at: caretAt(v, from), typed: true }));
           return true;
         }
         // '[[': the link picker, over the first '[' (the second isn't typed); '![[': the same picker, over the '!' and
@@ -1229,9 +1274,7 @@ export function BlockEditor({
           return true;
         }
         if (before && !/\s$/.test(before)) return false; // a/b, a URL: just a slash
-        setTimeout(() => {
-          if (viewRef.current) setSlash({ at: from, line: lineAt(viewRef.current, from) });
-        });
+        atOnce(() => viewRef.current && setSlash({ at: from, line: lineAt(viewRef.current, from) }));
         return false;
       },
       // copied: Markdown as the text (HTML as ProseMirror writes it); pasted text is read as Markdown, outside code
@@ -1241,10 +1284,8 @@ export function BlockEditor({
       // files pasted or dropped anywhere in the note: copied in beside it, each a block under the line where they fell
       // a click on a Markdown link follows it, as on a [[link]] (its text is edited by the keys)
       handleDOMEvents: {
-        // ProseMirror hands no key to a note that can't be edited (an example, a sealed note), but Run all cells isn't
-        // an edit: that key is heard there too
-        ...(readOnly ? { keydown: keydownHandler(runAllKeys) } : {}),
         mousedown: (v, e) => {
+          fence.current = false;
           const a = (e.target as Element).closest?.("a[href]");
           if (!a || e.button !== 0 || !v.dom.contains(a) || a.closest('[contenteditable="false"]')) return false;
           e.preventDefault();
@@ -1317,7 +1358,8 @@ export function BlockEditor({
         if (!view.isDestroyed && view.editable) oneStep(view, (v) => insertWebLink(v, address, embed));
       },
       refresh: () => {
-        if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(missingKey, true).setMeta(tocKey, true));
+        if (!view.isDestroyed)
+          view.dispatch(view.state.tr.setMeta(missingKey, true).setMeta(tocKey, true).setMeta(algorithmKey, true));
       },
       // Edit › Undo and Redo: the note's own history (what Ctrl Z and Ctrl Shift Z take back), greyed when it is empty
       undo: () => {
@@ -1415,7 +1457,10 @@ export function BlockEditor({
           group: "Insert",
           icon: "edit",
           alias: ["draw", "flowchart", "sketch", "boxes and arrows", "svg"],
-          insert: (v) => insertEmbed(v, { wiki: false, target: embeds.newDiagram!(), alt: "Diagram", draft: true }),
+          insert: (v) => {
+            insertEmbed(v, { wiki: false, target: embeds.newDiagram!(), alt: "Diagram", draft: true });
+            drawing.current = true;
+          },
         },
       ]
     : [];
@@ -1553,14 +1598,30 @@ export function BlockEditor({
     v.dispatch(tr.setSelection(TextSelection.create(tr.doc, l.from + (node?.nodeSize ?? 0))));
     v.focus();
   };
-  /** Nothing picked: the '[[' as typed. */
+  /** Nothing picked: the '[[' as typed, and the words after it. */
   const restore = (l = linkPop) => {
     const v = viewRef.current;
     if (v && l && !l.edit && l.typed) {
-      const tr = v.state.tr.insertText("[", l.to);
-      v.dispatch(tr.setSelection(TextSelection.create(tr.doc, l.to + 1)));
+      const as = `[${linkWords.current}`,
+        tr = v.state.tr.insertText(as, l.to);
+      v.dispatch(tr.setSelection(TextSelection.create(tr.doc, l.to + as.length)));
     }
   };
+  // the link list's field: ']]' ends the link there as in the file, to what is typed, whether or not a note has the name
+  useEffect(() => {
+    if (!linkPop) return;
+    const typed = ({ target }: Event) => {
+      if (!(target instanceof HTMLInputElement)) return; // the second '[' is the note's own
+      const words = target.value,
+        to = words.endsWith("]]") ? words.slice(0, -2).trim() : "";
+      linkWords.current = words;
+      if (!to || !wikiLink("", { start: true, end: true }).test(`[[${to}]]`)) return;
+      setLinkPop(null);
+      linkTo(to);
+    };
+    window.addEventListener("input", typed);
+    return () => window.removeEventListener("input", typed);
+  }, [linkPop]);
   const popoverOpen = Boolean(slash || linkPop || pick || mathPop || ctx || finding);
   return (
     <>
@@ -1587,9 +1648,12 @@ export function BlockEditor({
               view.focus();
               setSlash({ at: end + 1, line: lineAt(view, end + 1) });
             }}
-            turn={(pos, k) => {
-              view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(pos + 1))));
-              oneStep(view, k.insert);
+            turn={(blocks, k) => {
+              let end = blocks.to;
+              oneStep(view, (v) => {
+                end = turnBlocks(v, blocks.from, blocks.to, k);
+              });
+              return end;
             }}
           />,
           host.current!,
@@ -1808,7 +1872,9 @@ export function BlockEditor({
           onClose={() => {
             const was = linkPop;
             setLinkPop(null);
-            setTimeout(() => {
+            // the list closes before it runs the row picked: a microtask comes after that run and before the next key,
+            // where a timer could come late and put the words and the caret in front of what was typed meanwhile
+            queueMicrotask(() => {
               if (!linked.current && !was.edit) restore(was);
               viewRef.current?.focus();
             });

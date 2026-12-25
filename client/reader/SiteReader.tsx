@@ -20,8 +20,10 @@ import {
 } from "@paperboatlab/ui/reader";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { BookContents, SearchPage, SiteVersions } from "../../shared/reader/book.ts";
-import { HELP } from "../help.ts";
+import type { INTERFACE } from "../help.ts";
+import { linkTips } from "./linkTips.ts";
 import { useLocalTimes } from "./localTime.ts";
+import { useMeshes } from "./meshes.ts";
 import { OUTLINE_STORE } from "./outline.ts";
 import { inTextItems, searchItems } from "./search.ts";
 import {
@@ -38,6 +40,13 @@ import {
 
 /** The message an embedded page posts to the window around it on every page it shows (the kit's READER_PAGE). */
 export const READER_PAGE = "malachite-reader:page";
+
+/** The reader's help id. Only its type is help.ts's: that module brings the window's Help and the docs' addresses, which
+ *  a page of an exported site has no use for (scripts/docs-offline.ts). */
+const READER: (typeof INTERFACE)[number]["id"] = "malachite.page.reader";
+
+/** mesh.js, in the export beside reader.js when a page shows a 3D file. */
+const MESH_JS = new URL("mesh.js", import.meta.url).href;
 
 export type SitePage = { id: string; title: string; html: string; headings: ReaderHeading[] };
 export type Place = { page: string | null; hash: string };
@@ -80,7 +89,9 @@ export function readPage(doc: Document, url: string, root: string, id: string): 
   }
   for (const attr of ["src", "poster"])
     for (const el of article.querySelectorAll(`[${attr}]`)) el.setAttribute(attr, whole(el.getAttribute(attr) ?? ""));
-  const headings = [...article.querySelectorAll<HTMLElement>("h2[id], h3[id]")].map((h) => ({
+  // an embedded note's headings are no part of this page's (render.ts)
+  const own = "h2[id]:not([data-embedded]), h3[id]:not([data-embedded])";
+  const headings = [...article.querySelectorAll<HTMLElement>(own)].map((h) => ({
     id: h.id,
     text: h.textContent?.trim() ?? "",
     level: h.tagName === "H2" ? 2 : 3,
@@ -140,13 +151,15 @@ export function SiteReader({
   const [page, setPage] = useState<SitePage | null>(initial && initial.id === shown ? initial : null);
   const docBox = useRef<HTMLDivElement>(null);
   useLocalTimes(docBox, page?.html ?? ""); // a cell's ran time in the reader's zone
+  useMeshes(docBox, page?.html ?? "", MESH_JS);
+  useEffect(() => (docBox.current ? linkTips(docBox.current) : undefined), [page?.html]);
   const [failed, setFailed] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [words, setWords] = useState<SearchPage[] | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  // a picture, or a video's expand key, fills the window (malachite#442); the kit hears a root that is there at the
-  // first render, so the whole reader is it, not the page that comes later
-  const lightbox = useLightbox(box);
+  // a picture of the page's text, or a video's expand key, fills the window (malachite#442); the kit hears the page as
+  // soon as it is there. Only the page: a guide's mark in the search is no picture to open
+  const lightbox = useLightbox(docBox);
 
   // a docs build: its version, the site's guides and versions (read once), the site's merged search (read on search)
   const build = useMemo(() => buildOf(file, opts, root), [file, opts, root]);
@@ -262,7 +275,10 @@ export function SiteReader({
   const inText = useCallback((q: string) => inTextItems(words, q, go), [words, go]);
   const others = useCallback(
     (q: string): GuideHit[] =>
-      otherHits(merged, q, build.search ?? root, root, site?.guide).map((h) => ({ ...h, run: () => leave(h.url) })),
+      otherHits(merged, q, build.search ?? root, root, site?.guide, site?.guideVersion).map((h) => ({
+        ...h,
+        run: () => leave(h.url),
+      })),
     [merged, build.search, root, site, leave],
   );
 
@@ -312,7 +328,7 @@ export function SiteReader({
         // F1's docs panel: the page alone, its crumbs and previous and next; the panel's own head and foot say the rest
         <div
           className={`win frame pb-reader pb-reader-bare mr-bare${docs && build.unreleased ? " has-banner" : ""}`}
-          data-help={HELP.reader}
+          data-help={READER}
         >
           {docs && <UnreleasedBanner docs={docs} name={own ?? contents.root.title} />}
           <div className="pb-reader-row">
@@ -347,7 +363,7 @@ export function SiteReader({
           windowKeys={false}
           keysOn={mode === "element" ? "frame" : "window"}
           width={width}
-          help={HELP.reader}
+          help={READER}
           docs={docs}
           margin={margin}
           outline={outline}

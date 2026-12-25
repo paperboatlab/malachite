@@ -1408,11 +1408,10 @@ export const MESSAGES = msg([
     id: "malachite.msg.hub-not-a-command",
     level: "error",
     from: "server",
-    title:
-      "paperboat hub {verb}: not a command (list, show, new, add, rename, config, move, history, restore, site, trust, untrust, remove)",
-    params: { verb: "what was typed" },
-    meaning: "paperboat hub takes one of the commands listed.",
-    fix: "Use one of them.",
+    title: "{verb} is not one of Malachite's hub commands ({commands}) · paperboat help lists Paperboat's own",
+    params: { verb: "what was typed", commands: "Malachite's own, as commands.toml registers them" },
+    meaning: "malachite hub has only the commands that Malachite adds to paperboat hub.",
+    fix: "Use one of them, or the command of the same name in paperboat.",
   },
   // ── the reader's settings (.paperboat/reader.toml, Settings › Hub › Reader) ──
   {
@@ -1663,7 +1662,7 @@ export const MESSAGES = msg([
     detail: "{pages} to {folder}",
     params: { pages: "how many pages", folder: "the folder" },
     meaning:
-      "The hub is a folder of pages now, which any static server shows; the next export goes to the same folder.",
+      "The hub is a folder of pages now, which any static server shows; the next export asks for the folder again, starting at this one.",
     fix: "Open in browser shows it; Show folder opens the folder.",
   },
   {

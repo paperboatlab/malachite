@@ -310,6 +310,99 @@ test("presence is ephemeral and scoped to the signed-in window's current note an
   }
 });
 
+test("the computer that shares the hub has the others' places in its own window, and they have its", {
+  skip,
+  timeout: 15000,
+}, async () => {
+  const t = await shared();
+  const links: WebSocket[] = [];
+  try {
+    const own = await t.window("", "own-window-1", { own: true }),
+      second = await t.window("", "own-window-2", { own: true }),
+      ada = await t.window("Ada", "ada-window-1");
+    const here = `http://127.0.0.1:${t.port}`;
+    const plug = (id: string, origin: string | undefined, at = here, cookie?: string) =>
+      new WebSocket(`${at.replace("http:", "ws:")}/api/live/socket?window=${id}`, {
+        headers: { ...(origin && { origin }), ...(cookie && { cookie }) },
+      });
+    // a browser lets any site open a socket to this computer: only the server's own page gets one, for its own window
+    for (const [id, origin] of [
+      [own.id, "http://elsewhere.test"],
+      [own.id, undefined],
+      [ada.id, here],
+      ["no-window-1", here],
+    ] as const) {
+      const ws = plug(id, origin);
+      links.push(ws);
+      const opened = await new Promise((r) => {
+        ws.once("open", () => r(true));
+        ws.once("error", () => r(false));
+      });
+      assert.equal(opened, false, `${id} from ${origin}`);
+    }
+    const places = new Map<string, Heard[]>(),
+      sessions = new Map<string, string>(),
+      sockets = new Map<string, WebSocket>();
+    for (const w of [own, second, ada]) {
+      sessions.set(w.id, (await w.post("join", { path: "a.md", scoped: true })).json.session);
+      const ws = w === ada ? plug(w.id, t.there, t.there, w.cookie) : plug(w.id, here);
+      links.push(ws);
+      sockets.set(w.id, ws);
+      const heard: Heard[] = [];
+      places.set(w.id, heard);
+      ws.on("message", (raw) => {
+        const { event } = JSON.parse(String(raw));
+        if (event?.type === "live-presence") heard.push(event);
+      });
+      await once(ws, "open");
+    }
+    const point = (id: string, pos: number) =>
+      sockets.get(id)!.send(
+        JSON.stringify({
+          type: "presence",
+          body: {
+            path: "a.md",
+            session: sessions.get(id),
+            epoch: 1,
+            version: 0,
+            pointer: { pos },
+            selection: null,
+          },
+        }),
+      );
+    point(ada.id, 3);
+    await until(() => places.get(own.id)!.length === 1 && places.get(second.id)!.length === 1);
+    assert.equal(places.get(own.id)![0].name, "Ada");
+    assert.equal(places.get(own.id)![0].value.pointer.pos, 3);
+    point(own.id, 5);
+    await until(() => places.get(ada.id)!.length === 1);
+    const [mine] = places.get(ada.id)!;
+    assert.equal(mine.name, "Owner");
+    const listed = ada.who().find((p) => p.name === "Owner")!;
+    assert.equal(mine.color, listed.color, "the colour it has among the people here");
+    assert.equal(places.get(second.id)!.length, 1, "one's own other window shows no cursor of one's own");
+    // what it types goes over its socket too, to a guest and to its own other window
+    const socket = sockets.get(own.id)!,
+      reply = once(socket, "message");
+    const body = {
+      window: own.id,
+      path: "a.md",
+      session: sessions.get(own.id),
+      epoch: 1,
+      version: 0,
+      steps: [type(NOTE, "one", " more")],
+    };
+    socket.send(JSON.stringify({ type: "request", id: "1", route: "steps", body }));
+    assert.equal(JSON.parse(String((await reply)[0])).status, 200);
+    await until(() => t.text().includes("one more"));
+    sockets.get(own.id)!.terminate();
+    await until(() => places.get(ada.id)!.at(-1)!.value === null);
+  } finally {
+    for (const ws of links) ws.terminate();
+    await t.close();
+  }
+});
+
 test("socket edits require the signed-in stream, writable note and current session for each batch", {
   skip,
   timeout: 15000,

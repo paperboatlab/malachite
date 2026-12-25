@@ -31,12 +31,14 @@ const ABSOLUTE = /^(?:[a-z][a-z0-9+.-]*:)?\/\//i; // http://, https://, //host
 // what Malachite 0.7.0's export still sends to paperboatlab.org (a gap, listed for malachite; not a regression):
 // the kit's messages (kit.msg.*) are the platform guide's, and their help/<id>.html go on to it
 const KNOWN_REDIRECT = /^help\/kit\.msg\.[^/]+\.html$/;
-// absolute addresses reader.js holds that it never loads: SVG and XML namespaces, React's error text, and the base of
-// a pb: link into another guide (a link, opened in the browser; also in a message's example)
+// absolute addresses reader.js holds that it never loads: SVG and XML namespaces, React's error text, the base of
+// a pb: link into another guide (a link, opened in the browser; also in a message's example), and the base an app's
+// mark in the search is found from (a guide's search has no apps)
 const SCRIPT_TEXT = [
   /^http:\/\/www\.w3\.org\//,
   /^https:\/\/react\.dev\/errors\//,
   /^https:\/\/paperboatlab\.org\/docs\//,
+  /^http:\/\/127\.0\.0\.1\/$/,
 ];
 
 // --- 1. the files ---------------------------------------------------------------------------------------------------
@@ -168,15 +170,16 @@ try {
 
   await step("the start page draws the reader and its contents", async () => {
     await page.goto(base);
+    await at("getting-started.html", "pathname");
     await page.locator(".pb-reader-toc").waitFor({ timeout: 10_000 });
     assert.ok((await page.locator(".pb-reader-toc .nm").count()) > 5, "a row for each chapter");
   });
   await step("a contents row moves to its page", async () => {
-    await page.locator(".pb-reader-toc .nm", { hasText: "Getting started" }).click();
-    await at("getting_started.html");
-    await doc.getByRole("heading", { name: "Getting started", level: 1 }).waitFor();
+    await page.locator(".pb-reader-toc .nm", { hasText: "Tutorials and examples" }).click();
+    await at("tutorials/index.html");
+    await doc.getByRole("heading", { name: "Tutorials and examples", level: 1 }).waitFor();
   });
-  // the page that shows a light and dark pair, if any: Malachite's docs have none yet
+  // the page that shows a light and dark pair, if any
   const pairPage = files.find(
     (f) =>
       f.endsWith(".html") &&
@@ -187,8 +190,9 @@ try {
   else
     for (const scheme of ["light", "dark"] as const)
       await step(`a light and dark pair shows its ${scheme} picture in the ${scheme} theme`, async () => {
-        await page.goto(base + pairPage);
+        // the theme first: the page reads it as it starts, and may miss a change made while it does
         await page.emulateMedia({ colorScheme: scheme });
+        await page.goto(base + pairPage);
         const shown = doc.locator(`img.pair-${scheme}`).first(),
           other = doc.locator(`img.pair-${scheme === "light" ? "dark" : "light"}`).first();
         await shown.scrollIntoViewIfNeeded();
@@ -200,22 +204,22 @@ try {
   await page.emulateMedia({ colorScheme: "light" });
   await step("search finds a page and goes to it", async () => {
     await page.keyboard.press("Control+k");
-    await page.getByRole("combobox").fill("cloud hubs");
+    await page.getByRole("combobox").fill("cloud folder");
     await page.getByRole("option").first().waitFor();
     await page.keyboard.press("Enter");
-    await at("hubs.html", "pathname");
+    await at("guides/share/sync-with-a-cloud-folder.html", "pathname");
   });
   await step("a help id's page goes on to its page and lands on the heading", async () => {
     await page.goto(`${base}help/malachite.panel.files.html`);
-    await at("getting_started.html#the-files-panel");
-    await landed("#the-files-panel");
+    await at("reference/interface.html#files-panel");
+    await landed("#files-panel");
   });
   await step("a message's help id lands on its section of Messages", async () => {
     const help: Record<string, string> = JSON.parse(fs.readFileSync(path.join(root, "reader/help.json"), "utf8")).help;
     const id = Object.keys(help).find((i) => i.startsWith("malachite.msg."));
     assert.ok(id, "a malachite.msg.* id in reader/help.json");
     await page.goto(`${base}help/${id}.html`);
-    await at(`messages.html#${id}`);
+    await at(`reference/messages.html#${id}`);
     await page.locator(`[id="${id}"]`).waitFor();
   });
   await context.close();

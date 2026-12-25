@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-commands/1",
   "app": "malachite",
-  "version": "0.16.1",
+  "version": "0.17.0",
   "commands": [
     {
       "id": "file.new",
@@ -562,6 +562,14 @@
       ]
     },
     {
+      "id": "view.theme",
+      "label": "Theme",
+      "menu": [
+        "View"
+      ],
+      "keys": []
+    },
+    {
       "id": "note.fromTemplate",
       "label": "New note from a template…",
       "menu": [
@@ -626,6 +634,23 @@
         "spreadsheet",
         "matrix",
         "excel"
+      ]
+    },
+    {
+      "id": "note.algorithm",
+      "label": "Insert algorithm",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a note is open",
+      "description": "Numbered steps, loops and choices at the caret, as in a paper.",
+      "alias": [
+        "pseudocode",
+        "steps",
+        "procedure",
+        "method",
+        "loop"
       ]
     },
     {

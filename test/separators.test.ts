@@ -491,7 +491,7 @@ test("Separators: the block's handle names it, its menu deletes it, and a drag m
     await page.mouse.down();
     await page.mouse.move(h.x + 5, h.y + 40, { steps: 4 });
     await page.mouse.move(h.x + 5, last.y + 3, { steps: 6 });
-    await page.locator(".pm-dropline").waitFor();
+    await page.locator(".drop-line").waitFor();
     await page.mouse.up();
     await saved("t.md", "Above.\n\nBelow.\n\n---\n\nLast.\n");
     await page.keyboard.press("ControlOrMeta+z");

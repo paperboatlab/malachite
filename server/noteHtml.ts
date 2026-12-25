@@ -1,16 +1,17 @@
 // Export note as HTML (Ctrl K, owner 2026-12-09: a report is a note exported this way): one self-contained page of a
 // note, drawn by the one renderer as Malachite reader draws it. Nothing outside the file: the pictures, video and
 // sound it shows are inside it (data: URLs), its styles and fonts too (the build's dist/note.css, fonts inlined), a
-// cell is its code and its saved output, a flow, a CSV's plot or a quick diagram its static SVG (a `.pbr` results
-// file its static form, once the renderer has one). No script at all: the note's own HTML shows as text
-// (ARCHITECTURE.md rule 10), and a link to another of the hub's files is its text only, as nothing else goes with it.
+// cell is its code and its saved output, a flow, a CSV's or a results file's plot or a quick diagram its static SVG. No
+// script, but the build's own that draws a 3D file (`![[arm.stl]]`, client/noteMesh.ts) in a page that has one: the
+// note's own HTML shows as text (ARCHITECTURE.md rule 10), and a link to another of the hub's files is its text only, as
+// nothing else goes with it.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { withHeadingIds } from "../shared/reader/book.ts";
 import type { Hub } from "./hub.ts";
 import type { Index } from "./noteIndex.ts";
-import { readerPage } from "./reader.ts";
+import { hasMesh, readerPage, showableBytes } from "./reader.ts";
 import { TYPES } from "./responses.ts";
 import type { Sessions } from "./sessions.ts";
 
@@ -18,6 +19,20 @@ export const NOTE_CSS = path.join(path.dirname(fileURLToPath(import.meta.url)), 
 /** A file bigger than this (a long video) is not put inside the page: it shows as missing, and the page stays one
  *  that a mail or a chat takes. */
 export const INLINE_MAX = 25 << 20;
+
+/** What draws a 3D file and what reads it (scripts/build.ts). */
+export const MESH_JS = ["note-mesh.js", "mesh-worker.js"].map((f) => path.join(path.dirname(NOTE_CSS), f));
+
+/** The scripts of a page with a 3D file: the reader as text, which the other starts. Neither holds a `</script`: esbuild
+ *  writes it `<\/script`. */
+function meshScript(files: string[]): string {
+  try {
+    const [draw, read] = files.map((f) => fs.readFileSync(f, "utf8"));
+    return `<script type="text/plain" id="mesh-worker">${read}</script>\n<script type="module">${draw}</script>\n`;
+  } catch {
+    return ""; // no build: the file is there to download
+  }
+}
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -38,6 +53,7 @@ export async function noteHtml(
   o: { hub: Hub; index: Pick<Index, "resolve">; sessions: Pick<Sessions, "cells" | "outputs"> },
   rel: string,
   css = NOTE_CSS,
+  scripts = MESH_JS,
 ): Promise<{ title: string; html: string }> {
   const inline = new Map<string, string>();
   const src = (p: string) => {
@@ -55,7 +71,7 @@ export async function noteHtml(
     inline.set(p, url);
     return url;
   };
-  const page = await readerPage(o, rel, { src, href: () => undefined });
+  const page = await readerPage(o, rel, { src, href: () => undefined, bytes: showableBytes(o.hub) });
   const body = withHeadingIds(page.html).html;
   return {
     title: page.title,
@@ -67,13 +83,13 @@ export async function noteHtml(
 <meta name="generator" content="Malachite">
 <title>${esc(page.title)}</title>
 <style>${styles(body, css)}</style>
-<style>html,body{height:auto}body{margin:0}.doc a.wl:not([href]){color:inherit;text-decoration:none;cursor:text}</style>
+<style>html,body{height:auto}body{margin:0}</style>
 </head>
 <body>
 <article class="doc reader-doc">
 ${body}
 </article>
-</body>
+${hasMesh(body) ? meshScript(scripts) : ""}</body>
 </html>
 `,
   };

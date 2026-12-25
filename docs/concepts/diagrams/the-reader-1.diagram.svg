@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 504 174" width="504" height="174">
+<style>
+.s{fill:#ffffff;stroke:#45524d;stroke-width:1.5}
+.label .s{fill:none;stroke:none}
+.w{fill:none;stroke:#5f6d68;stroke-width:1.5}
+.ah{fill:#5f6d68}
+text{fill:#1c2321;font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-anchor:middle}
+.wl{font-size:12px;fill:#4d5a55}
+@media (prefers-color-scheme: dark){.s{fill:#1e2422;stroke:#a3b1ac}.w{stroke:#8e9c97}.ah{fill:#8e9c97}text{fill:#e4ebe8}.wl{fill:#a3b1ac}}
+</style>
+<metadata id="malachite-diagram">
+{"malachite-diagram":1,"shapes":[
+{"id":"H","kind":"box","x":0,"y":46,"w":120,"h":44,"text":"Hub"},
+{"id":"W","kind":"box","x":176,"y":0,"w":120,"h":44,"text":"Reader window"},
+{"id":"S","kind":"box","x":176,"y":92,"w":120,"h":44,"text":"Exported site"},
+{"id":"E","kind":"box","x":352,"y":86,"w":120,"h":56,"text":"Element in a web page"}
+],"arrows":[
+{"from":"H","to":"W","text":""},
+{"from":"H","to":"S","text":""},
+{"from":"S","to":"E","text":""}
+]}
+</metadata>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 1 9 5 0 9z"/></marker></defs>
+<g><path class="w" d="M120 68H148V22H176" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M120 68H148V114H176" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M296 114H352" marker-end="url(#ah)"/></g>
+<g class="box"><rect class="s" x="0" y="46" width="120" height="44" rx="6"/><text y="72.5"><tspan x="60">Hub</tspan></text></g>
+<g class="box"><rect class="s" x="176" y="0" width="120" height="44" rx="6"/><text y="26.5"><tspan x="236">Reader window</tspan></text></g>
+<g class="box"><rect class="s" x="176" y="92" width="120" height="44" rx="6"/><text y="118.5"><tspan x="236">Exported site</tspan></text></g>
+<g class="box"><rect class="s" x="352" y="86" width="120" height="56" rx="6"/><text y="111"><tspan x="412">Element in a</tspan><tspan x="412" dy="15">web page</tspan></text></g>
+</svg>

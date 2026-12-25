@@ -96,6 +96,8 @@ export type Run = {
   ran?: string;
   ms?: number;
   outputs: Output[];
+  /** The results files (`.pbr`) a run card's run wrote in the hub, in the order they were first finished. */
+  results?: string[];
   runtime?: { name: string; version: string; backend: string; digest?: string; verified?: string };
 };
 

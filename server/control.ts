@@ -92,6 +92,9 @@ export class Control {
   private next = 1;
   private wait = new Map<number, { resolve: (r: any) => void; reject: (e: Error) => void }>();
   private opening?: Promise<void>;
+  private following?: NodeJS.Timeout;
+  /** There was no paperboatd for a while: Paperboat's list may have changed unheard. */
+  private missed = false;
   onEvent: (e: Record<string, unknown>) => void = () => {};
   onClose: () => void = () => {};
 
@@ -104,6 +107,13 @@ export class Control {
 
   get connected() {
     return !!this.sock;
+  }
+
+  /** Where paperboatd's pbr service listens, beside its own socket, and the environment to start paperboatd with when it
+   *  isn't there: one that finds none when this one starts none. */
+  get pbr(): { socket: string; env: NodeJS.ProcessEnv } {
+    const { PATH, PAPERBOATD, ...rest } = process.env;
+    return { socket: path.join(path.dirname(this.path), "pbr.sock"), env: this.autostart ? process.env : rest };
   }
 
   private async open() {
@@ -144,10 +154,16 @@ export class Control {
           }),
         );
     }
+    await this.take(s);
+  }
+
+  /** The connection from here on, told every event. */
+  private async take(s: net.Socket) {
     s.setEncoding("utf8");
     s.on("data", (d: string) => this.data(d));
     s.on("close", () => {
       this.sock = undefined;
+      this.missed = true;
       for (const w of this.wait.values()) w.reject(new ControlError(say("malachite.msg.paperboatd-went-away")));
       this.wait.clear();
       this.onClose();
@@ -155,6 +171,8 @@ export class Control {
     s.on("error", () => {});
     this.sock = s;
     await this.call("subscribe");
+    if (this.missed) this.onEvent({ event: "list.changed" });
+    this.missed = false;
   }
 
   private data(d: string) {
@@ -191,7 +209,20 @@ export class Control {
     });
   }
 
+  /** paperboatd's events are heard from here on, now or once one runs: it starts none, and looks again every 5 s. */
+  async follow(everyMs = 5000): Promise<void> {
+    this.following ??= setInterval(() => void this.follow(), everyMs).unref();
+    if (this.sock || this.opening) return;
+    const s = await connect(this.path).catch(() => undefined);
+    if (!s) this.missed = true;
+    if (this.sock || this.opening || !this.following)
+      s?.destroy(); // a call connected meanwhile, or the server ends
+    else if (s) await this.take(s).catch(() => {});
+  }
+
   close() {
+    clearInterval(this.following);
+    this.following = undefined;
     this.sock?.end();
   }
 }

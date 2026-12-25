@@ -74,10 +74,24 @@ export class NoSession extends Error {
   }
 }
 
+/** Whether paperboatd's event is of a results file (docs/pbr/api.md 4): these come for every file its service writes. */
+export const isResultsEvent = (e: Record<string, unknown>) => String(e.event).startsWith("pbr.");
+
+/** What an event of a session's results file makes of the files its run wrote in the hub: one more when it is finished,
+ *  one less when it is gone, another name when it has one. */
+function resultsAfter(files: readonly string[], e: Record<string, unknown>): string[] {
+  const p = String(e.path);
+  if (e.event === "pbr.removed") return files.filter((f) => f !== p);
+  if (e.event === "pbr.renamed") return files.map((f) => (f === e.from ? p : f));
+  return e.event === "pbr.finished" && e.kind === "results" && !files.includes(p) ? [...files, p] : [...files];
+}
+
 export class Sessions {
   private sessions = new Map<Lang, Entry>();
   private queues = new Map<Lang, Promise<unknown>>();
   readonly running = new Map<Lang, Run>();
+  /** What a session's results files are told to, by its lease: the run card it ran last. */
+  private wrote = new Map<string, (e: Record<string, unknown>) => void>();
   private where = new WeakMap<Run, { path: string; title: string }>(); // for the peek, never saved with the run
   /** The hub closed (`stop`): no session starts for it again, and its queued cells don't run. */
   private closed = false;
@@ -108,6 +122,9 @@ export class Sessions {
           }
         }) ?? null);
     control.onEvent = (e) => {
+      // a results file, of any folder on this computer: one that a run card's session wrote is the card's, and no page
+      // hears of the others
+      if (isResultsEvent(e)) return this.wrote.get(String(e.lease))?.(e);
       this.emit({ type: "runtime", event: e });
       const news = packageNews(e, KINDS); // a package of a kind Malachite uses, installed or removed anywhere
       if (news) {
@@ -242,6 +259,7 @@ export class Sessions {
     if (!x) return;
     this.sessions.delete(lang);
     if (x.session && why) x.session.ended = why;
+    if (x.lease) this.wrote.delete(x.lease);
     x.abort.abort(new Error(`the ${lang} session was stopped before it started`));
     x.ready.then(
       (s) => {
@@ -364,6 +382,7 @@ export class Sessions {
           Object.assign(run, {
             state: "skipped",
             outputs: saved?.outputs ?? [],
+            results: saved?.results,
             ran: saved?.ran,
             ms: saved?.ms,
             runtime: saved?.runtime,
@@ -399,6 +418,17 @@ export class Sessions {
             verified: s.lease.verified,
           };
           if (permit && !permit()) throw new Error("Shared session ended.");
+          this.wrote.delete(s.lease.id);
+          if (cell.file)
+            this.wrote.set(s.lease.id, (e) => {
+              const had = run.results ?? [],
+                has = e.root === "project" ? resultsAfter(had, e) : had;
+              if (has.join("\n") === had.join("\n")) return;
+              run.results = has;
+              // told after the run ended (from another process, or by a thread the script left): kept with it all the same
+              if (run.ms !== undefined && this.saved(noteId, hash)) this.put(noteId, `${hash}.json`, run);
+              send();
+            });
           const result = await s.rt.request<{ data: Record<string, string> | null }>(
             "eval",
             { code: cell.code, cell: cell.file ? `${cell.file}:1` : `${rel}:${cell.line + 1}` },
@@ -412,6 +442,8 @@ export class Sessions {
             },
           );
           if (result?.data) run.outputs.push({ type: "result", data: await this.picture(s, result.data) });
+          // what it finished last may still be on its way: paperboatd says it before it answers this
+          if (cell.file) await this.control.call("hello").catch(() => {});
           run.state = "done";
         } catch (e) {
           const error = await this.why(cell.lang, e, s);

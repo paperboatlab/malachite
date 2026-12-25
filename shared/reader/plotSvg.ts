@@ -2,8 +2,7 @@
 // as the page's CsvPlot draws them with the kit's Plot2D, and over it the lines' names, as the page's text: the browser
 // knows how wide they are, and sets them in as many rows as they need (app.css, `.rd-plot-legend`). Pure, no DOM. Drawn
 // in currentColor, each line in the colour it has there.
-// shortcut: lines only, no legend past the names; the kit's `resultsSvg` (the Results format, stage 8) replaces it
-// once it lands, and with it the .pbr embed's static form.
+// shortcut: lines only, no legend past the names; a results file is drawn by the kit's `resultsSvg` (resultsStill.ts).
 
 /** A CSV's numeric columns against its first, or null when it has none to plot (as the page's `plotOf`). */
 export function plotOf(text: string): { x: number[]; xlabel: string; series: { label: string; y: number[] }[] } | null {
@@ -45,7 +44,6 @@ export function csvPlotHtml(text: string, o: { width?: number; height?: number; 
   const W = o.width ?? 640,
     H = o.height ?? 280,
     L = 52,
-    R = 12,
     T = 12,
     B = 34;
   const ys = p.series.flatMap((s) => s.y);
@@ -53,13 +51,16 @@ export function csvPlotHtml(text: string, o: { width?: number; height?: number; 
     [y0, y1] = [Math.min(...ys), Math.max(...ys)];
   if (x0 === x1) [x0, x1] = [x0 - 1, x1 + 1];
   if (y0 === y1) [y0, y1] = [y0 - 1, y1 + 1];
+  // the last number of the horizontal axis is centred under its tick, at or near the right edge: room for half of it
+  const xTicks = ticks(x0, x1),
+    R = Math.max(12, Math.ceil(label(xTicks[xTicks.length - 1]).length * 3.5));
   const xAt = (v: number) => L + ((v - x0) / (x1 - x0)) * (W - L - R),
     yAt = (v: number) => H - B - ((v - y0) / (y1 - y0)) * (H - T - B);
   const out: string[] = [];
   out.push(
     `<rect class="rd-plot-frame" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="none" stroke="currentColor" stroke-opacity="0.3"/>`,
   );
-  for (const v of ticks(x0, x1))
+  for (const v of xTicks)
     out.push(
       `<g class="rd-plot-tick"><path d="M${n(xAt(v))} ${H - B}v4" stroke="currentColor" stroke-opacity="0.5"/><text x="${n(xAt(v))}" y="${H - B + 15}" text-anchor="middle" font-size="10" fill="currentColor">${label(v)}</text></g>`,
     );

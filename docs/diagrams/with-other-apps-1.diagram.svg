@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 672 212" width="672" height="212">
+<style>
+.s{fill:#ffffff;stroke:#45524d;stroke-width:1.5}
+.label .s{fill:none;stroke:none}
+.w{fill:none;stroke:#5f6d68;stroke-width:1.5}
+.ah{fill:#5f6d68}
+text{fill:#1c2321;font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-anchor:middle}
+.wl{font-size:12px;fill:#4d5a55}
+@media (prefers-color-scheme: dark){.s{fill:#1e2422;stroke:#a3b1ac}.w{stroke:#8e9c97}.ah{fill:#8e9c97}text{fill:#e4ebe8}.wl{fill:#a3b1ac}}
+</style>
+<metadata id="malachite-diagram">
+{"malachite-diagram":1,"shapes":[
+{"id":"A","kind":"box","x":0,"y":130,"w":120,"h":44,"text":"Articula"},
+{"id":"N","kind":"box","x":260,"y":124,"w":120,"h":56,"text":"Note in Malachite"},
+{"id":"S","kind":"box","x":520,"y":130,"w":120,"h":44,"text":"Simplicial"},
+{"id":"J","kind":"box","x":260,"y":0,"w":120,"h":44,"text":"Julix"},
+{"id":"L","kind":"label","x":326,"y":66,"w":60,"h":28,"text":"script"}
+],"arrows":[
+{"from":"A","to":"N","text":"model, results"},
+{"from":"S","to":"N","text":"flow, signals"},
+{"from":"J","to":"N","text":""}
+]}
+</metadata>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 1 9 5 0 9z"/></marker></defs>
+<g><path class="w" d="M120 152H260" marker-end="url(#ah)"/><text class="wl" x="190" y="146">model, results</text></g>
+<g><path class="w" d="M520 152H380" marker-end="url(#ah)"/><text class="wl" x="450" y="146">flow, signals</text></g>
+<g><path class="w" d="M320 44V124" marker-end="url(#ah)"/></g>
+<g class="box"><rect class="s" x="0" y="130" width="120" height="44" rx="6"/><text y="156.5"><tspan x="60">Articula</tspan></text></g>
+<g class="box"><rect class="s" x="260" y="124" width="120" height="56" rx="6"/><text y="149"><tspan x="320">Note in</tspan><tspan x="320" dy="15">Malachite</tspan></text></g>
+<g class="box"><rect class="s" x="520" y="130" width="120" height="44" rx="6"/><text y="156.5"><tspan x="580">Simplicial</tspan></text></g>
+<g class="box"><rect class="s" x="260" y="0" width="120" height="44" rx="6"/><text y="26.5"><tspan x="320">Julix</tspan></text></g>
+<g class="label"><rect class="s" x="326" y="66" width="60" height="28" rx="3"/><text y="84.5"><tspan x="356">script</tspan></text></g>
+</svg>

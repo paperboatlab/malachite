@@ -23,6 +23,7 @@ import { trust } from "../server/trust.ts";
 import { makeHub, tempDir } from "./browser.ts";
 import { zip } from "./fakes.ts";
 import { meanwhile } from "./meanwhile.ts";
+import { pbrService, resultsFile } from "./pbr.ts";
 import { standInCli } from "./standIn.ts";
 
 const THERE = "127.0.0.2";
@@ -497,6 +498,62 @@ test("signed in: what is read of the hub is opened beneath it, and is what the h
   }
 });
 
+test("signed in: a results file is read as a note shows it, and by no route that changes one", { skip }, async () => {
+  const service = await pbrService(path.join(tmp, "pbr.sock")),
+    t = await shared();
+  const at = (route: string, p = "runs/motor.pbr") => `/__paperboat/pbr/${route}?path=${encodeURIComponent(p)}`;
+  try {
+    const run = await resultsFile();
+    for (const p of ["runs/motor.pbr", ".git/kept.pbr", ".paperboat/kept.pbr"]) {
+      fs.mkdirSync(path.join(t.root, path.dirname(p)), { recursive: true });
+      fs.writeFileSync(path.join(t.root, p), run);
+    }
+    assert.deepEqual(id(await t.ask(at("manifest"))), [401, "malachite.msg.share-sign-in"]);
+    const cookie = await t.signIn(),
+      ask = (url: string, o: Ask = {}) => t.ask(url, { ...o, headers: { cookie } });
+    for (const p of [".git/kept.pbr", ".paperboat/kept.pbr", "runs/../.git/kept.pbr"])
+      assert.deepEqual(id(await ask(at("manifest", p))), [403, "malachite.msg.share-hidden"], p);
+    assert.equal((await ask(at("manifest", "../motor.pbr"))).status, 400);
+    const closed = ["POST write", "PATCH file", "POST edit", "POST undo", "POST subset", "POST import", "POST export"];
+    for (const r of [...closed, "GET roots", "POST roots", "GET part", "GET find"]) {
+      const [method, route] = r.split(" ");
+      const body = method === "GET" ? undefined : { app: "malachite", title: "Theirs" };
+      assert.deepEqual(id(await ask(at(route), { method, body })), [403, "malachite.msg.share-closed"], r);
+    }
+    assert.deepEqual(service.asked, [], "none of these reached the service");
+
+    const r = await ask(at("manifest"));
+    assert.deepEqual([r.status, r.json.title], [200, "Motor step"]);
+    assert.equal((await ask(at("state"))).json.state, "complete");
+    if (!process.env.PB_PBR)
+      assert.deepEqual(service.asked, ["root read", "GET manifest runs/motor.pbr", "GET state runs/motor.pbr"]);
+    // a refusal of the service's own names no place on this computer
+    fs.writeFileSync(path.join(t.root, "runs/broken.pbr"), "PK");
+    fs.mkdirSync(path.join(t.root, "runs/folder.pbr"));
+    for (const p of ["runs/broken.pbr", "runs/folder.pbr", "runs/none.pbr", "runs"])
+      for (const route of ["manifest", "state", "results/signals"]) {
+        const no = await ask(at(route, p));
+        assert.ok(no.status >= 400 && !no.text.includes(tmp), `${route} ${p}: ${no.text}`);
+      }
+
+    // a file being written is followed for as long as they are signed in
+    let ended = false;
+    const follow = http.get(
+      { host: THERE, port: t.port, path: at("events"), headers: { host: `${THERE}:${t.port}`, cookie }, agent: false },
+      (res) => res.on("error", () => {}).on("close", () => (ended = true)) && res.resume(),
+    );
+    follow.on("error", () => {});
+    const [res] = (await once(follow, "response")) as [http.IncomingMessage];
+    assert.equal(res.statusCode, 200);
+    newCode(t.root);
+    await until(() => ended);
+    assert.equal((await ask(at("manifest"))).status, 401);
+  } finally {
+    await t.close();
+    await service.close();
+  }
+});
+
 test("signed in: every closed route is refused, and so are cells without --share-cells", { skip }, async () => {
   const t = await shared();
   trust(t.app.hub!.id, t.root); // for whoever sits at it: its pages stay closed to the others
@@ -548,11 +605,90 @@ test("--share-cells opens the cells' routes, and no other", { skip }, async () =
   }
 });
 
+test("history takes a path as the hub writes it, however it is asked for", {
+  skip,
+}, async () => {
+  // straight in /tmp: the whole path of the hub has no dot folder in it, wherever the temp folder is
+  const around = fs.mkdtempSync("/tmp/mlc-history-"),
+    t = await shared({ hub: makeHub(path.join(around, "hub"), { id: "h_history", name: "lab" }) });
+  try {
+    const ask = await t.inside(),
+      file = path.join(t.root, "notes", "plan.md");
+    /** This computer's own page. */
+    const here = async (url: string, body?: object) => {
+      const r = await fetch(
+        `http://127.0.0.1:${t.port}${url}`,
+        body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
+      );
+      return { status: r.status, json: (await r.json()) as any };
+    };
+    const plain = [500, "the terminal running it says why"];
+    fs.mkdirSync(path.dirname(file));
+    fs.writeFileSync(file, "one\n");
+    const first = (await here("/api/versions/checkpoint", {})).json.id;
+    fs.writeFileSync(file, "two\n");
+    await here("/api/versions/checkpoint", {});
+
+    const mine = async (p: string) => (await here(`/api/versions?path=${p}`)).json.versions;
+    const theirs = async (p: string) => {
+      const r = await ask(`/api/versions?path=${p}`);
+      assert.equal(r.status, 200, p);
+      assert.ok(!r.text.includes(around), p);
+      return (r.json as { versions: unknown[] }).versions;
+    };
+    const plan = await mine("notes/plan.md");
+    assert.equal(plan.length, 2);
+    assert.deepEqual(await mine("/notes/plan.md"), plan);
+    assert.deepEqual(await theirs("/notes/plan.md"), plan);
+    // a path of the computer is read from the hub's top, where there is no such thing
+    for (const p of ["/etc/hostname", `${t.root}/notes`]) {
+      assert.deepEqual(await theirs(p), await theirs(p.slice(1)), p);
+      assert.deepEqual(await theirs(p), [], p);
+    }
+    const out = await here("/api/versions?path=notes/../../plan.md");
+    assert.deepEqual([out.status, out.json.error], [400, "outside the hub"]);
+
+    // a restore says the hub's path
+    const restore = (path: string) => ask("/api/versions/restore", { method: "POST", body: { id: first, path } });
+    assert.equal((await restore("/notes/plan.md")).status, 200);
+    assert.equal(fs.readFileSync(file, "utf8"), "one\n");
+    assert.match((await mine("."))[0].what, /^Restored notes\/plan\.md from /);
+    for (const p of ["", "/"]) assert.equal((await restore(p)).status, 403, "the whole hub isn't theirs");
+
+    // a version there is none of: Git's words for this computer, without its command; one sentence for others
+    const diff = "/api/version-diff?id=abcdef1&path=notes/plan.md",
+      asked = await here(diff),
+      other = await ask(diff);
+    assert.deepEqual([asked.status, asked.json.error], [500, "bad revision 'abcdef1'"]);
+    assert.deepEqual([other.status, (other.json as { error: string }).error], plain);
+
+    // words of Git's that name a folder of this computer: the newest version's object, damaged
+    const git = path.join(process.env.PAPERBOAT_HOME!, "hubs", "h_history", "git"),
+      head = fs.readFileSync(path.join(git, "refs", "heads", "main"), "utf8").trim(),
+      object = path.join(git, "objects", head.slice(0, 2), head.slice(2));
+    fs.chmodSync(object, 0o644);
+    fs.writeFileSync(object, "not an object");
+    const damaged = await here("/api/versions?path=notes/plan.md");
+    assert.equal(damaged.status, 500);
+    assert.match(damaged.json.error, /\(stored in Paperboat's folder\/hubs\/h_history\/git\/objects\/.+\) is corrupt$/);
+    const told = await ask("/api/versions?path=notes/plan.md");
+    assert.deepEqual([told.status, (told.json as { error: string }).error], plain);
+  } finally {
+    await t.close();
+    fs.rmSync(around, { recursive: true, force: true });
+  }
+});
+
 test("a path out of the hub, a hidden one, or one in the hub's own packages is refused", { skip }, async () => {
-  const t = await shared();
+  // the hub in a folder of its own, where what a request does outside the hub shows. Straight in /tmp: the whole path of
+  // a file there has no dot folder in it, so it gets past the check for hidden paths wherever the temp folder is
+  const around = fs.mkdtempSync("/tmp/mlc-around-"),
+    t = await shared({ hub: makeHub(path.join(around, "hub"), { id: "h_around", name: "lab" }) });
   try {
     const at = (p: string) => path.join(t.root, p);
-    fs.writeFileSync(path.join(tmp, "outside.md"), "# Outside secret\n");
+    fs.writeFileSync(path.join(around, "outside.md"), "# Outside secret\n");
+    const beside = () => [fs.readdirSync(around).sort(), fs.readFileSync(path.join(around, "outside.md"), "utf8")],
+      untouched = [["hub", "outside.md"], "# Outside secret\n"];
     fs.mkdirSync(at(".git/hooks"), { recursive: true });
     fs.writeFileSync(at(".git/config"), "token = hidden-secret\n");
     fs.writeFileSync(at(".env"), "KEY=hidden-secret\n");
@@ -564,12 +700,18 @@ test("a path out of the hub, a hidden one, or one in the hub's own packages is r
     fs.writeFileSync(at("packages/mine/package.toml"), 'name = "mine"\n');
     fs.mkdirSync(at("tools/own"), { recursive: true });
     fs.appendFileSync(at(".paperboat/hub.toml"), '\n[packages]\nown = { path = "tools/own" }\n');
-    fs.symlinkSync(tmp, at("out"));
+    fs.symlinkSync(around, at("out"));
     fs.symlinkSync(at(".git"), at("git"));
     const ask = await t.inside();
-    const outside = ["../outside.md", path.join(tmp, "outside.md"), "out/outside.md", "x/../../outside.md"],
+    // a path that begins with "/" is taken from the hub's top
+    assert.equal((await ask("/api/note?path=/top.md", { method: "PUT", body: { text: "x\n" } })).status, 200);
+    assert.equal(fs.readFileSync(at("top.md"), "utf8"), "x\n");
+    // so a file's whole path on the computer names a place in the hub, and is answered as one; whatever the answer,
+    // nothing outside the hub changes
+    const whole = path.join(around, "outside.md"),
+      climbs = ["../outside.md", "x/../../outside.md", "/../outside.md", "out/outside.md"],
       hidden = [".git/config", ".env", "git/config", "./.git/config", "notes/../.env", ".paperboat/log.jsonl"];
-    for (const p of [...outside, ...hidden]) {
+    for (const p of [whole, ...climbs, ...hidden]) {
       for (const [route, f] of Object.entries(OPEN))
         for (const k of [...(f.read ?? []), ...(f.write ?? []), ...(f.move ?? [])]) {
           const [method, url] = route.split(" ");
@@ -585,15 +727,15 @@ test("a path out of the hub, a hidden one, or one in the hub's own packages is r
           ];
           if (method !== "GET") tries.push(await ask(`${url}?path=ok.md&path=${p}`, { method, body }));
           for (const r of tries) {
-            assert.ok(r.status >= 400 && r.status < 500, `${route} ${k}=${p}: ${r.status}`);
+            if (p !== whole) assert.ok(r.status >= 400 && r.status < 500, `${route} ${k}=${p}: ${r.status}`);
             assert.doesNotMatch(r.text, /hidden-secret|Outside secret/);
           }
+          assert.deepEqual(beside(), untouched, `${route} ${k}=${p}`);
         }
     }
     // written nowhere, whatever was said
     assert.equal(fs.readFileSync(at(".env"), "utf8"), "KEY=hidden-secret\n");
     assert.deepEqual(fs.readdirSync(at(".git/hooks")), []);
-    assert.equal(fs.readFileSync(path.join(tmp, "outside.md"), "utf8"), "# Outside secret\n");
     // fields that aren't a path's text
     for (const p of [{ a: 1 }, ["a.md"], 7, true])
       assert.equal((await ask("/api/trash", { method: "POST", body: { path: p } })).status, 400);
@@ -677,6 +819,7 @@ test("a path out of the hub, a hidden one, or one in the hub's own packages is r
         assert.deepEqual(await embeds(`${dir}/${f}`), none, `${dir}/${f}`);
   } finally {
     await t.close();
+    fs.rmSync(around, { recursive: true, force: true });
   }
 });
 

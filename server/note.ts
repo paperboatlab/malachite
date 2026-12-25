@@ -3,10 +3,11 @@
 // language; a cell is known by the hash of its language and code, so changing the code
 // leaves no stale output behind.
 import { createHash } from "node:crypto";
+import { isAlgorithm } from "../shared/algorithm.ts";
 import { cellHashInput, fenceAt } from "../shared/cells.ts";
 import { join, split, type Props } from "../shared/frontmatter.ts";
 import { LANGS, type Lang } from "../shared/langs.ts";
-import { isWebAddress, wikiLink } from "../shared/wikilink.ts";
+import { isWebAddress, unescaped, wikiLink } from "../shared/wikilink.ts";
 import { toctreeLines } from "../shared/reader/contents.ts";
 import { REFERENCE_KINDS, referenceOf } from "../shared/reader/reference.ts";
 import type { Cell } from "../shared/types.ts";
@@ -66,6 +67,11 @@ export function parse(text: string, name = ""): Note {
       // a toctree block's lines are links (the reader's contents): backlinks, the graph and Create all missing see them
       if (fence.info.toLowerCase() === "toctree")
         for (const l of toctreeLines(lines.slice(i, fence.close + 1).join("\n"))) if (l.target) links.push(l.target);
+      // an algorithm's steps link to notes too (a line at a time, its inline code left out, as a rename reads them)
+      if (isAlgorithm(lines[i].replace(/^(`{3,}|~{3,})/, "")))
+        for (const l of lines.slice(i + 1, fence.close))
+          for (const m of l.replace(/`[^`]*`/g, "").matchAll(wikiLink("g")))
+            if (!isWebAddress(m[2])) links.push(m[2].trim());
       // a reference block's file is a link too (`export/keys.json` by default), from the hub's root
       const ref = referenceOf(lines[i].replace(/^(`{3,}|~{3,})/, ""));
       if (ref && (REFERENCE_KINDS as readonly string[]).includes(ref.kind)) links.push(ref.file);
@@ -82,7 +88,7 @@ export function parse(text: string, name = ""): Note {
     const line = blank(lines[i], hidden).replace(/`[^`]*`/g, "");
     if (!title) {
       const h = /^#\s+(.+)$/.exec(line);
-      if (h) title = h[1].trim();
+      if (h) title = unescaped(h[1].trim());
     }
     for (const l of line.matchAll(wikiLink("g"))) {
       if (isWebAddress(l[2])) continue; // no hub file: no link of the note's, no run card

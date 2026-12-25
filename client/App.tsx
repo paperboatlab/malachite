@@ -594,6 +594,20 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     if (page === "log") api.log().then(setLog, fail);
   }, [page, fail]);
   useFocusBack(useSyncExternalStore(onWay, wayNow) !== "here" || !!clash);
+  // the page hears only of what changes: which runtimes run a cell is asked when a hub shows, and after a loss
+  const readRunning = useCallback(
+    () =>
+      api.running().then(
+        // news that came while this was asked is newer
+        ({ langs }) => setRunning((m) => ({ ...Object.fromEntries(langs.map((l) => [l, true])), ...m })),
+        () => {}, // the key shows no mark until the next news
+      ),
+    [],
+  );
+  useEffect(() => {
+    setRunning({});
+    if (wsId) void readRunning();
+  }, [wsId, readRunning]);
   // the server is back after a loss (malachite#558): what shows is read again, and what was typed meanwhile is saved
   useEffect(
     () =>
@@ -605,6 +619,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         setPeekVersion((v) => v + 1);
         if (page === "log") api.log().then(setLog, fail);
         if (!wsRef.current) return;
+        void readRunning();
         api.hub().then(setHub, fail);
         reload();
         setRuns((m) =>
@@ -613,7 +628,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         load(currentRef.current, true);
         void saveAll();
       }),
-    [loadWs, load, reload, saveAll, fail, page],
+    [loadWs, load, reload, saveAll, fail, page, readRunning],
   );
 
   const { closeTabs, glance, keep, open } = useTabActions({
@@ -789,6 +804,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     showFiles,
     stopCell,
     switchTo,
+    openOther,
   } = useWindowActions({
     sharedView,
     apps,
@@ -878,6 +894,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     setProps,
     toc,
   } = useNoteEditing({
+    apps,
     appFor,
     card,
     clashed,
@@ -902,7 +919,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     reload,
     resolve,
     ro,
-    runAll,
     runCell,
     runs,
     show,
@@ -968,7 +984,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
 
   const {
     commands: registered,
-    exampleFooter,
     searchItems: listed,
     shot,
   } = useWindowCommands({
@@ -1219,7 +1234,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     renderEmbed,
                     restored,
                     ro,
-                    runAll,
                     showVersions,
                     runs,
                     setCtx,
@@ -1282,10 +1296,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             commands,
             editor,
             example,
-            exampleFooter,
+            examples,
             hub,
             hubPageActs,
             exampleOfferAdapter,
+            fromPaperboat: { openOther, openExample, offerExample, installed: setExamples, show, fail },
             locked,
             open,
             openApp,

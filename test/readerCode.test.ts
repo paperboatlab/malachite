@@ -59,6 +59,50 @@ test("highlight: a language by its names, the text kept, an unknown one is null"
   );
 });
 
+test("shell: a word of the shell is coloured where a command starts, not inside a name, a path or an argument", {
+  skip: built,
+}, () => {
+  const keys = (line: string) =>
+    [...highlight("shell", line).matchAll(/<span class="tok-k">([^<]*)<\/span>/g)].map((m) => m[1]).join(" ");
+  for (const line of ["npm run docs:export", "ls ~/.local/share", "julia gains.jl set", "my-export=1"])
+    assert.equal(keys(line), "", line);
+  assert.equal(keys("export PORT=1"), "export");
+  assert.equal(keys("  set -euo pipefail"), "set");
+  assert.equal(keys("$ cd runs && export A=1 || exit 1"), "cd export exit");
+  assert.equal(keys('for f in a b; do echo "$f"; done'), "for in do echo done");
+  assert.equal(keys("if true; then cd a; fi"), "if then cd fi");
+  assert.equal(keys("echo if you like"), "echo");
+});
+
+test("C++, JavaScript and HTML are coloured, their text kept", { skip: built }, () => {
+  const drawn = (lang: string, text: string) => {
+    const html = highlight(highlightLang(lang), text);
+    const kept = html.replace(/<[^>]*>/g, "").replace(/&lt;|&gt;|&quot;|&#39;/g, "_");
+    assert.equal(kept, text.replace(/[<>"']/g, "_"), lang);
+    return [...html.matchAll(/<span class="tok-(\w)">([^<]*)<\/span>/g)].map((m) => `${m[1]} ${m[2]}`);
+  };
+  assert.deepEqual(drawn("c++", "const double k = 1'000; // gain"), [
+    "k const",
+    "t double",
+    "n 1&#39;000",
+    "c // gain",
+  ]);
+  assert.deepEqual(drawn("js", 'const r = /a"/g, n = res.from(1) // x'), [
+    "k const",
+    "s /a&quot;/g",
+    "f from",
+    "n 1",
+    "c // x",
+  ]);
+  assert.deepEqual(drawn("html", '<a href="x.html">if a = "b"</a> <!-- c -->'), [
+    "t a",
+    "f href",
+    "s &quot;x.html&quot;",
+    "t a",
+    "c &lt;!-- c --&gt;",
+  ]);
+});
+
 test("{kbd} and {menu} are pills; plain inline code stays code", { skip: built }, () => {
   const html = render("Press {kbd}`Ctrl Shift Enter`, or {kbd}`F5`; pick {menu}`Edit > Undo`. Plain `Ctrl Z` stays.\n");
   assert.match(

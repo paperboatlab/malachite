@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-messages/1",
   "app": "malachite",
-  "version": "0.16.1",
+  "version": "0.17.0",
   "messages": [
     {
       "id": "malachite.msg.hub-not-opened",
@@ -1634,12 +1634,13 @@
       "id": "malachite.msg.hub-not-a-command",
       "level": "error",
       "from": "server",
-      "title": "paperboat hub {verb}: not a command (list, show, new, add, rename, config, move, history, restore, site, trust, untrust, remove)",
+      "title": "{verb} is not one of Malachite's hub commands ({commands}) · paperboat help lists Paperboat's own",
       "params": {
-        "verb": "what was typed"
+        "verb": "what was typed",
+        "commands": "Malachite's own, as commands.toml registers them"
       },
-      "meaning": "paperboat hub takes one of the commands listed.",
-      "fix": "Use one of them."
+      "meaning": "malachite hub has only the commands that Malachite adds to paperboat hub.",
+      "fix": "Use one of them, or the command of the same name in paperboat."
     },
     {
       "id": "malachite.msg.not-a-reader-setting",
@@ -1930,7 +1931,7 @@
         "pages": "how many pages",
         "folder": "the folder"
       },
-      "meaning": "The hub is a folder of pages now, which any static server shows; the next export goes to the same folder.",
+      "meaning": "The hub is a folder of pages now, which any static server shows; the next export asks for the folder again, starting at this one.",
       "fix": "Open in browser shows it; Show folder opens the folder."
     },
     {
@@ -2500,6 +2501,18 @@
       },
       "meaning": "The files changed since the step (one is gone, a name is taken), so it can't be undone or redone as it was.",
       "fix": "Read the reason. If part of it was done, look at the files in Files; the step leaves the history."
+    },
+    {
+      "id": "kit.msg.offer-installed",
+      "level": "done",
+      "from": "kit",
+      "title": "{package} installed",
+      "detail": "for you, in every app",
+      "params": {
+        "package": "the package and its version"
+      },
+      "meaning": "The package of something chosen in the search is installed: what it brings is in every app that takes it.",
+      "fix": "Nothing to do. The Launcher's Packages page lists it, and removes it."
     },
     {
       "id": "kit.msg.make-files-unreadable",

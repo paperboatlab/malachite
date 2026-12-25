@@ -161,7 +161,10 @@ async function who(): Promise<{ way: Way; id?: string; moved?: boolean; left?: b
       headers: onHub(new Headers()), // so the server keeps the new hub's notices for a page that shows it
       signal: AbortSignal.timeout(5000),
     });
-    j = await r.json().catch(() => undefined);
+    // what isn't JSON is another's answer; one that breaks off or comes too late is none
+    j = await r.json().catch((e) => {
+      if (!(e instanceof SyntaxError)) throw e;
+    });
   } catch {
     return { way: "lost" };
   }

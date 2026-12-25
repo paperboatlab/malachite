@@ -4,8 +4,9 @@
 // server's routes use it for Read mode, and the site export for its files.
 import type { ReaderAccent, ReaderEntry, ReaderHeading, ReaderLink } from "@paperboatlab/ui/reader";
 import { fenceAt } from "../cells.ts";
+import { uncommented } from "./content.ts";
 import { type Contents, type Entry, toctreeFence } from "./contents.ts";
-import { wikiLink, wikiWords } from "../wikilink.ts";
+import { keepingEscapes, wikiLink, wikiWords } from "../wikilink.ts";
 import { ROLE } from "./roles.ts";
 import { anchorIds, githubSlug, slug } from "./slug.ts";
 
@@ -122,6 +123,12 @@ export { anchorIds, githubSlug, slug };
 /** A heading of the page: its id, words and level (2 to 6). */
 export type Anchor = { id: string; text: string; level: number };
 
+/** A heading of a page's HTML: its level, the mark of an embedded note's, its own id, its words. */
+const HEADING = /<h([2-6])( data-embedded)?(?: id="([^"]*)")?>([\s\S]*?)<\/h\1>/g;
+
+/** A link reading as its note's title (embeds.ts), the words it was written with in the group. */
+const TITLED = /<a [^>]*\bdata-tip="([^"]*)" data-titled>[\s\S]*?<\/a>/g;
+
 /** The page's HTML with an id on each heading from `<h2>` to `<h6>` (a second "Notes" is notes-2), the h2 and h3 for
  *  On this page and links to `page#heading`, and every anchor the page has (`anchors`, any level: a help id or a link
  *  may name one). A heading that has its id keeps it (a message's section: its help id). Where GitHub's id for a
@@ -133,28 +140,28 @@ export function withHeadingIds(html: string): {
   anchors: Anchor[];
   aliases: string[];
 } {
-  const found = [...html.matchAll(/<h([2-6])(?: id="([^"]*)")?>([\s\S]*?)<\/h\1>/g)].map((m) => ({
+  const found = [...html.matchAll(HEADING)].map((m) => ({
     level: m[1],
-    own: m[2] === undefined ? undefined : textOf(m[2]),
-    raw: m[2],
-    inner: m[3],
-    text: textOf(m[3]),
+    embedded: !!m[2],
+    own: m[3] === undefined ? undefined : textOf(m[3]),
+    text: textOf(m[4]),
+    written: textOf(m[4].replace(TITLED, "$1")),
   }));
-  const { ids, aliases: alias } = anchorIds(found);
+  // an id keeps the words the note wrote, as search.json's does: a link reading as its note's title changes neither
+  const { ids, aliases: alias } = anchorIds(found.map((h) => ({ text: h.written, own: h.own })));
   const headings: ReaderHeading[] = [],
     anchors: Anchor[] = [];
   found.forEach((h, i) => {
     anchors.push({ id: ids[i], text: h.text, level: Number(h.level) });
-    if (h.level === "2" || h.level === "3") headings.push({ id: ids[i], text: h.text, level: Number(h.level) });
+    if (!h.embedded && (h.level === "2" || h.level === "3"))
+      headings.push({ id: ids[i], text: h.text, level: Number(h.level) });
   });
   let i = 0;
-  const out = html.replace(
-    /<h([2-6])(?: id="([^"]*)")?>([\s\S]*?)<\/h\1>/g,
-    (_m, level: string, own, inner: string) => {
-      const k = i++;
-      return `<h${level} id="${own ?? ids[k]}">${alias[k] ? `<span id="${alias[k]}"></span>` : ""}${inner}</h${level}>`;
-    },
-  );
+  const out = html.replace(HEADING, (_m, level: string, embedded = "", own: string | undefined, inner: string) => {
+    const k = i++,
+      alsoAt = alias[k] ? `<span id="${alias[k]}"></span>` : "";
+    return `<h${level}${embedded} id="${own ?? ids[k]}">${alsoAt}${inner}</h${level}>`;
+  });
   return { html: out, headings, anchors, aliases: alias.filter(Boolean) };
 }
 
@@ -175,17 +182,18 @@ export type SearchPage = {
 
 /** A heading's words as the page shows them: a link or a wiki link as its text, no code or emphasis marks. */
 const headingWords = (raw: string) =>
-  raw
-    .replace(wikiLink("g", { empty: true }), wikiWords)
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(ROLE, "")
-    .replace(/[`*]/g, "")
-    .trim();
+  keepingEscapes(raw.replace(wikiLink("g", { empty: true }), wikiWords), (s) =>
+    s
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(ROLE, "")
+      .replace(/[`*]/g, "")
+      .trim(),
+  );
 
 /** search.json's entry for a note: its words without the Markdown's marks (fences, links' brackets, emphasis). */
 export function searchPage(path: string, title: string, body: string): SearchPage {
   const headings: string[] = [];
-  const lines = body.split("\n"),
+  const lines = uncommented(body).split("\n"), // a comment's words are not the page's
     flat = lines.map((l) => l.replace(/^ {1,3}(?=`{3}|~{3})/, "")), // a fence may be indented by up to three spaces
     words: string[] = [];
   for (let i = 0; i < lines.length; i++) {
@@ -200,13 +208,16 @@ export function searchPage(path: string, title: string, body: string): SearchPag
     if (h) headings.push(headingWords(h[1]));
     if (!/^#\s/.test(lines[i])) words.push(lines[i]);
   }
-  const text = words
+  const joined = words
     .join(" ")
     .replace(ROLE, "") // a role's markup is no word of the page: its keys are
-    .replace(wikiLink("g", { empty: true }), wikiWords)
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/[#*_`>|$~]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+    .replace(wikiLink("g", { empty: true }), wikiWords);
+  const text = keepingEscapes(joined, (s) =>
+    s
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/[#*_`>|$~]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  );
   return { page: pageId(path), title, headings, ids: anchorIds(headings.map((text) => ({ text }))).ids, text };
 }

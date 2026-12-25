@@ -131,6 +131,8 @@ test("in the page: a sealed note changed by another program says so, and Restore
     assert.equal(fs.readFileSync(path.join(hub.root, "run.md"), "utf8"), sealed.replace("178", "181"));
     // the text that was sealed: the dialog says what it is, and Restore brings it back
     await panel.getByRole("radio", { name: "This note" }).click();
+    // the panel draws nothing until this note's list is read: the switch stands on it once the rows are there
+    await panel.getByRole("radio", { name: "This note", checked: true }).waitFor();
     const more = panel.getByRole("button", { name: /rapid edits/ });
     if ((await more.count()) && (await more.getAttribute("aria-expanded")) === "false") await more.click();
     const count = await panel.locator(".ver").count();
@@ -138,12 +140,45 @@ test("in the page: a sealed note changed by another program says so, and Restore
       const key = panel.locator(".ver").nth(i).getByRole("button", { name: "Restore", exact: true });
       if (!(await key.count())) continue;
       await key.click();
-      await dialog.locator(".restore-diff-note", { hasText: "stays" }).waitFor();
+      // the note under the difference is there before the version's answer is: wait for the answer
+      await dialog.locator(".restore-diff-note").waitFor();
+      await dialog.getByText("Looking at what changed…").waitFor({ state: "detached" });
       if (await dialog.getByText("This is the text that was sealed.").count()) break;
       await page.keyboard.press("Escape");
     }
     await restore.click();
     await notice.waitFor({ state: "detached" });
+    assert.equal(fs.readFileSync(path.join(hub.root, "run.md"), "utf8"), sealed);
+  } finally {
+    await close();
+  }
+});
+
+test("in the page: a sealed note changed by another program has its version at once, so Restore is there", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const tmp = tempDir("mlc-sealednow-"),
+    { hub, history, sealed, put } = sealedHub(tmp);
+  put("run.md", sealed); // as it was sealed, and in a version so
+  history.save();
+  const { browser, url, close } = await startApp(hub.root, { tmp });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1300, height: 900 } })).newPage(),
+      doc = page.locator(".pm-doc"),
+      panel = page.locator('.panel[aria-label="Links"]'),
+      dialog = page.getByRole("dialog");
+    await page.goto(`${url}?open=run.md`);
+    await doc.getByRole("heading", { name: "Run 4" }).waitFor();
+    put("run.md", sealed.replace("178", "181"));
+    // the notice leads to Versions right away: no waiting for the files to be still
+    await page.getByRole("status").getByRole("button", { name: "Versions" }).click();
+    const more = panel.getByRole("button", { name: /rapid edits/ }); // versions made close together fold into one row
+    await more.click();
+    await panel.getByRole("button", { name: "Restore", exact: true }).first().click({ timeout: 10_000 });
+    await dialog.getByText("This is the text that was sealed.").waitFor();
+    await dialog.getByRole("button", { name: "Restore this version" }).click();
+    await page.getByText("This note changed after it was sealed.").waitFor({ state: "detached" });
     assert.equal(fs.readFileSync(path.join(hub.root, "run.md"), "utf8"), sealed);
   } finally {
     await close();
