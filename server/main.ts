@@ -792,9 +792,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
     );
     process.exit(0);
   }
-  const unknown = args.find((a) => a.startsWith("-"));
-  if (unknown) {
-    console.error(`malachite: ${unknown} is not an option · malachite --help lists them`);
+  // one hub folder, and the options above: anything else is said, never served (`malachite export <hub> <folder>` made a
+  // folder named export and ran until it was ended, malachite#772)
+  if (args.length > 1 || dir?.startsWith("-")) {
+    const what = args.find((a) => a.startsWith("-")) ?? args.join(" ");
+    console.error(`malachite: ${what} is not a command or an option · malachite --help lists them`);
     process.exit(2);
   }
   if (dir) fs.mkdirSync(dir, { recursive: true });
