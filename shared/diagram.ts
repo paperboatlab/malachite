@@ -58,7 +58,7 @@ export const ports = (n: Shape): [number, number][] => [
   [n.x, n.y + n.h / 2],
 ];
 /** About a character of an arrow's words, in px at their 12 px. */
-const WORD = 6;
+const WORD = 7;
 /** An arrow's path: its words go at `mid`, centred `over` or `under` it, or to its `left` or `right`; `end` is the port
  *  it arrives at (0 top, 1 right, 2 bottom, 3 left). `paired`: one of several lines side by side, whose words the
  *  picture makes room for. */
@@ -99,8 +99,8 @@ function route(a: Shape, b: Shape, text = ""): Route {
     my = r((p[1] + q[1]) / 2),
     dx = Math.abs(p[0] - q[0]);
   if (dx < 1) return { d: `M${p[0]} ${p[1]}V${q[1]}`, mid: [p[0], my], at: "right", end };
-  // over the level middle leg where the words fit between the upright ones (about 7 px a character), else beside both
-  const fits = dx >= text.length * 7 + 8;
+  // over the level middle leg where the words fit between the upright ones, else beside both
+  const fits = dx >= text.length * WORD + 8;
   return {
     d: `M${p[0]} ${p[1]}V${my}H${q[0]}V${q[1]}`,
     mid: [fits ? r((p[0] + q[0]) / 2) : Math.max(p[0], q[0]), my],
@@ -401,10 +401,10 @@ text{fill:#1c2321;font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif
 @media (prefers-color-scheme: dark){.s{fill:#1e2422;stroke:#a3b1ac}.w{stroke:#8e9c97}.ah{fill:#8e9c97}text{fill:#e4ebe8}.wl{fill:#a3b1ac}}
 </style>`;
 
-/** Two corners of the room an arrow's words take in the picture, a little generous (7 px a character). */
+/** Two corners of the room an arrow's words take in the picture, a little generous. */
 function wordsBox({ mid: [x, y], at }: Route, text: string): Point[] {
   if (!text) return [];
-  const w = text.length * 7;
+  const w = text.length * WORD;
   if (at === "left" || at === "right") {
     const far = at === "left" ? x - 6 - w : x + 6 + w;
     return [
