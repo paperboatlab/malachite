@@ -271,6 +271,10 @@ The line below the list says what the selected row does, or why it can't run now
 
 {kbd}`F1` opens this guide in a window over your work. In a panel or a dialog it opens the section about that part. {kbd}`F1` again closes the window, and so does {kbd}`Esc`. The guide is the one for the Malachite you have, and you can read it without a connection.
 
+![A note with the window of the guide over it, which shows the section Links panel, and the panel Links itself at the right.](../shots/malachite-interface-help-light.webp)
+
+*{kbd}`F1` in the panel **Links** opens its section. Move the window by its bar (1), search the guide (2), show its pages (3), and close it (4).*
+
 | Control | What it does |
 | --- | --- |
 | The bar | Moves the window when you drag it. An edge or a corner of the window sizes it. Malachite remembers both. |
