@@ -1,0 +1,28 @@
+version = 1
+app = "malachite"
+name = "malachite-reader-settings-example"
+size = [1200, 700]
+
+[shots]
+date = "2026-11-24T10:00:00"
+
+[open]
+url = "http://127.0.0.1:32043/reader/?page=rig/tank-and-pump"
+wait = { text = "Previous" }
+
+[[step]]
+sleep = 3
+
+
+[[mark]]
+kind = "number"
+n = 1
+on = { text = "Rig guide", nth = 1 }
+place = "bottom"
+
+[[mark]]
+kind = "number"
+n = 2
+on = { label = "Book the rig" }
+place = "bottom"
+dy = 14
