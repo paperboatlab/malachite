@@ -1,5 +1,6 @@
 // The file tree's actions: undo in Files (a move, the trash and a new file as the window's steps), New note and From template, rename, move, trash, copy path, Open in, and a tab's menu.
 import { commandKey, dialogOpen, holdKeys, type useToasts } from "@paperboatlab/ui";
+import type { EditorView } from "@codemirror/view";
 import { type DocStates, tabMenu } from "@paperboatlab/ui/editor";
 import {
   editUndoLabels,
@@ -99,6 +100,22 @@ export type FileActionsOf = {
   ws: Workspace | null | undefined;
   wsId: string | null;
 };
+
+/** The editor of a file just made has the caret, under what the file starts with (in the body of a module or a model), and
+ *  the words held until then. They go in as one change: the editor is still being set up, and would lose what is typed
+ *  into its page now. With Vim's or Helix's keys (not `plain`) they would be commands, and are dropped. */
+export function typeHeld(v: EditorView, release: (replay?: boolean) => void, plain: boolean) {
+  const text = v.state.doc.toString(),
+    end = text.lastIndexOf("\nend"),
+    at = end < 0 ? text.length : end;
+  const field = document.createElement("textarea");
+  document.body.append(field);
+  field.focus({ preventScroll: true });
+  release(plain);
+  v.dispatch({ changes: { from: at, insert: field.value }, selection: { anchor: at + field.value.length } });
+  field.remove();
+  v.focus();
+}
 
 /** How long keys typed after New note's Enter are held at most (the kit's holdKeys lets go after it, and drops them). */
 const HOLD_MS = 90_000;
@@ -243,16 +260,16 @@ export function useFileActions(o: FileActionsOf) {
   // the note New note or a template just made: once its editor is ready, the caret goes to its title (QA M-N1: the
   // focus was left on the page, and what the user typed next went nowhere). What is typed from the name's Enter until
   // then is held (the kit's holdKeys) and typed there: meanwhile the old note's editor has the focus back, and keys
-  // typed at once went into it. A file of another kind takes no caret: they are dropped.
+  // typed at once went into it. So does a table's or a script's editor; a diagram takes no caret: they are dropped.
   const made = useRef<{ path: string; release: (replay?: boolean) => void } | null>(null);
   /** The keys typed after Enter are held until the new note is ready (or the creation fails), however long that takes
    *  (malachite#272: the kit's default let go after 3 s, and what was typed went nowhere); the limit is only for a hold
    *  that nothing ends (a minute and a half: the note never came). */
   const holdTyping = () => holdKeys({ ms: HOLD_MS });
-  const madeNote = (release: (replay?: boolean) => void, note: boolean) => (r: { path: string; expect?: unknown }) => {
+  const madeNote = (release: (replay?: boolean) => void, text: boolean) => (r: { path: string; expect?: unknown }) => {
     reload();
     made.current?.release(false);
-    if (note) {
+    if (text) {
       const mine = { path: r.path, release };
       made.current = mine;
       setTimeout(() => {
@@ -286,7 +303,7 @@ export function useFileActions(o: FileActionsOf) {
         run: (name, ext = ".md") => {
           const release = holdTyping();
           return (ext === ".md" ? api.create(dir, name) : api.createFile(newFilePath(dir, name, ext))).then(
-            madeNote(release, ext === ".md"),
+            madeNote(release, ext !== ".diagram.svg"),
             notMade(release),
           );
         },

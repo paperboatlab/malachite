@@ -74,3 +74,32 @@ test("Rename… has the name alone chosen, so what is typed leaves the file in i
     await t.close();
   }
 });
+
+test("a new table and a new script have the caret, under what they start with", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const t = await setup({ "a.md": "# Bench day\n\nWords.\n" });
+  try {
+    const page = await t.open("open=a.md");
+    await page.locator(".pm-doc h1").waitFor();
+    for (const [type, name, typed, want] of [
+      ["Table (.csv)", "run.csv", "0,1.5\n1,1.7", "time,value\n0,1.5\n1,1.7"],
+      ["Python (.py)", "fit.py", "a = 1", '"""fit."""\na = 1'],
+    ]) {
+      await page.locator(".mfiles").getByRole("button", { name: "New note", exact: true }).click();
+      const field = page.getByRole("dialog", { name: "New file" }).getByRole("textbox", { name: "Name" });
+      await page.locator('button.select[aria-label="Type"]').click();
+      await page.locator(".select-menu .menu-item", { hasText: type }).click();
+      await field.fill(name.replace(/\..*/, ""));
+      await field.focus();
+      await page.keyboard.press("Enter");
+      await page.keyboard.type(typed); // at once: what is typed before the file shows is its text too
+      await waitForFile(t.file(name), (s) => s.trimEnd() === want);
+    }
+    assert.equal(fs.readFileSync(t.file("a.md"), "utf8").includes("1.5"), false, "nothing went into the note before");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});

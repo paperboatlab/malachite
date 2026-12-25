@@ -43,6 +43,7 @@ import type { Mode } from "./commands.ts";
 import { DiagramFile } from "./Diagram.tsx";
 import { type BlockApi, BlockEditor, type Dropped, type EmbedTarget } from "./editor/BlockEditor.tsx";
 import type { TocLook } from "./editor/toctreeBlock.ts";
+import { typeHeld } from "./fileActions.ts";
 import type { FileActions } from "./fileMenu.ts";
 import type { RegistryApp } from "./files.tsx";
 import { FileView } from "./FileView.tsx";
@@ -591,6 +592,10 @@ export function NoteBay(o: NoteBayProps) {
               onLines={setLines}
               onView={(v) => {
                 plainView.current = v;
+                if (!v || made.current?.path !== current) return;
+                const { release } = made.current;
+                made.current = null;
+                typeHeld(v, release, prose.keymap === "standard");
               }}
               path={current}
               text={plain !== null && draft.current?.path === current ? draft.current.text : plain}
