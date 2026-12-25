@@ -553,7 +553,50 @@ a.web-embed { text-decoration: none; }
 .pm-doc .pm-algo:not(.pm-editing) .pm-code-head { display: none; }
 .pm-doc .pm-algo:not(.pm-editing) .pm-code-src { height: 0; padding: 0; overflow: hidden; }   /* collapsed, not undisplayed: the caret can still go into it */
 .pm-doc .pm-algo.pm-editing .pm-algo-paper { display: none; }
-.pm-doc .pm-algo-paper { white-space: normal; cursor: text; }
+.pm-doc .pm-algo-paper { white-space: normal; cursor: pointer; }
+.pm-doc .pm-algo { position: relative; }
+.pm-doc .pm-algo-edit { position: absolute; right: 0; top: 11px; opacity: 0; user-select: none; }
+.pm-doc .pm-algo:hover > .pm-algo-edit, .pm-doc .pm-algo-edit:focus-visible, .pm-doc .pm-editing > .pm-algo-edit { opacity: 1; }
+.pm-doc .pm-editing > .pm-algo-edit { right: 6px; top: 4px; }
+.pm-doc .pm-carded > .pm-algo-paper { display: none; }
+
+/* its card (editor/algorithmCard.tsx): a field for each part of a step, a loop's steps with a line at their side */
+.pm-ac { margin: 6px 0 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--surface-raised); box-shadow: var(--shadow-1); white-space: normal; font: var(--size-sm)/1.5 var(--font-sans); cursor: default; }
+.pm-ac-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.pm-ac-head b { flex: none; font-weight: 600; }
+.pm-ac-head .pm-ac-f { flex: 1 1 120px; }
+.pm-ac-io { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; align-items: center; padding: 10px 12px 4px; font-weight: 600; }
+.pm-ac-f { box-sizing: border-box; min-width: 34px; max-width: 100%; margin: 0; padding: 2px 7px; border: 0; border-radius: var(--radius-sm); background: var(--surface-sunken); color: var(--text); font: inherit; font-weight: 400; cursor: text; }
+.pm-ac-f:focus { outline: 2px solid var(--focus); outline-offset: 0; }
+.pm-ac-f:read-only { cursor: default; }
+.pm-ac-f::placeholder { color: var(--text-muted); font-family: var(--font-sans); font-style: normal; opacity: 0.75; }
+.pm-ac-f.formula { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-variant-numeric: lining-nums; }
+.pm-ac-list { padding: 6px 12px 8px; }
+.pm-ac-line { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-height: 34px; padding: 3px 4px 3px 31px; border-radius: var(--radius-md); }
+.pm-ac-line:hover, .pm-ac-line:focus-within { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.pm-ac-n { flex: none; width: 20px; margin-left: -27px; text-align: right; color: var(--text-muted); font: var(--size-3xs) var(--font-mono); }
+.pm-ac-w { color: var(--text-muted); }
+.pm-ac-kind, .pm-ac-x, .pm-ac-add { margin: 0; border: 1px solid transparent; background: none; color: inherit; font: inherit; cursor: pointer; }
+.pm-ac-kind { padding: 1px 7px; border-radius: var(--radius-sm); font-weight: 600; }
+.pm-ac-kind:hover { border-color: var(--line-strong); }
+.pm-ac-kind.sign { padding: 1px 3px; color: var(--text-muted); font-weight: 400; }
+.holds > .pm-ac-line > .pm-ac-kind { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.pm-ac-rem { display: flex; align-items: center; gap: 5px; max-width: 100%; margin-left: auto; color: var(--text-muted); }
+.pm-ac-rem .pm-ac-f { font-size: var(--size-meta); }
+.pm-ac-rem:not(.on) { position: absolute; right: 4px; top: 6px; }   /* no room of their own: over a full line's end */
+.pm-ac-rem:not(.on) > :is(span, .pm-ac-f), .pm-ac-rem.on > .pm-ac-f + .pm-ac-x { display: none; }
+.pm-ac-x { width: 22px; height: 22px; padding: 0; border-radius: var(--radius-sm); background: var(--surface-raised); line-height: 1; opacity: 0; }
+.pm-ac-line:is(:hover, :focus-within) .pm-ac-x { opacity: 1; }
+.pm-ac-x:hover, .pm-ac-add:hover { background: var(--surface-sunken); color: var(--text); }
+.pm-ac-step:not(.holds, .holding) > .pm-ac-in { display: none; }
+.pm-ac-in { min-height: 34px; margin: 2px 0 4px 30px; padding: 3px 0 3px 9px; border-left: 3px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 0 0 0 var(--radius-sm); }
+.pm-ac-add { padding: 1px 8px; border-radius: var(--radius-sm); color: var(--text-muted); font-size: var(--size-2xs); }
+.pm-ac-in > .pm-ac-add { opacity: 0; }
+.pm-ac-in:is(:hover, :focus-within) > .pm-ac-add { opacity: 1; }
+.pm-ac :is(.pm-ac-kind, .pm-ac-x, .pm-ac-add):focus-visible { outline: 2px solid var(--focus); outline-offset: 0; opacity: 1; }
+.pm-ac-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 12px; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-lg) var(--radius-lg); background: var(--surface-panel); color: var(--text-muted); font-size: var(--size-2xs); }
+@media (hover: none) { .pm-ac-x, .pm-ac-in > .pm-ac-add, .pm-doc .pm-algo > .pm-algo-edit { opacity: 1; } }
+@media print { .pm-ac, .pm-doc .pm-algo-edit { display: none; } .pm-doc .pm-carded > .pm-algo-paper { display: block; } }
 /* a toctree block: the Contents card while the caret is elsewhere, its fence and lines as text with the caret in it;
    under the note's last one, each note of the folder in no toctree, with Add here (mockup malachite-reader-4ed7 §4) */
 .pm-doc .pm-toc { margin: 10px 0; }

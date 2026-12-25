@@ -1,20 +1,24 @@
-// An algorithm block in place (malachite#718): drawn as on paper (shared/reader/algorithm.ts) while the caret is
-// elsewhere, and as the code block it is with the caret in it, its language and its lines. A click on a drawn line puts
-// the caret at that line's end; a link in a step follows. The number is the block's place among the note's algorithms.
-// On disk: the fence and its lines, as written.
+// An algorithm block in place (malachite#718), with three faces. Drawn as on paper (shared/reader/algorithm.ts) while the
+// caret is elsewhere. A click on it, or Edit, opens its card (algorithmCard.tsx), at the line clicked; Done, Esc or a
+// click elsewhere closes it. With the caret moved into it by the arrows, the code block it is, its language and its
+// lines. A link in a step follows. The number is the block's place among the note's algorithms. Which face one sees is
+// one's own, and is not in the note. On disk: the fence and its lines, as written.
 import type { Node } from "prosemirror-model";
 import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
-import { isAlgorithm } from "../../shared/algorithm.ts";
+import { isAlgorithm, UNWRITTEN } from "../../shared/algorithm.ts";
 import { schema } from "../../shared/noteDocument.ts";
 import { type AlgorithmLink, algorithmHtml } from "../../shared/reader/algorithm.ts";
 import { esc } from "../../shared/reader/embeds.ts";
 import { isWebAddress, wikiParts } from "../../shared/wikilink.ts";
+import { AlgorithmCard } from "./algorithmCard.tsx";
+import { registerBlock } from "./blocks.ts";
+import { GapCursor, gapValid, leaveBlock } from "./gap.ts";
 import { type CellSlots, SnippetView } from "./snippet.ts";
 
 /** Whether a node is an algorithm block. */
-export const isAlgorithmBlock = (n: Node) =>
-  n.type === schema.nodes.code_block && isAlgorithm(n.attrs.params as string);
+export const isAlgorithmBlock = (n: Node | null) =>
+  n?.type === schema.nodes.code_block && isAlgorithm(n.attrs.params as string);
 
 /** What a link in a step asks the app. */
 export type AlgorithmLinks = {
@@ -23,10 +27,14 @@ export type AlgorithmLinks = {
   follow: (target: string, part: string) => void;
 };
 
-type Drawn = { editing: boolean; number: number; level: number; seen?: number };
+/** How a block is shown: `card`, or `editing` (as written) with the caret in it; its number and its heading's level by
+ *  what stands above it; `seen` the redraw's count. */
+type Drawn = { editing: boolean; card: boolean; number: number; level: number; seen: number };
 
 export class AlgorithmView extends SnippetView {
   paper: HTMLElement;
+  card: AlgorithmCard | null = null;
+  edit: HTMLButtonElement;
   links: AlgorithmLinks;
   /** What the drawing is of: nothing is drawn again while it stays the same. */
   of = "";
@@ -45,23 +53,35 @@ export class AlgorithmView extends SnippetView {
     this.paper.className = "pm-algo-paper";
     this.paper.contentEditable = "false";
     this.paper.addEventListener("mousedown", (e) => this.press(e));
-    this.dom.appendChild(this.paper);
-    this.drawPaper(decorations);
+    this.edit = document.createElement("button");
+    this.edit.type = "button";
+    this.edit.className = "key sm pm-algo-edit";
+    this.edit.contentEditable = "false";
+    this.edit.textContent = "Edit";
+    this.edit.title = "Its card: a field for each part of a step";
+    this.edit.addEventListener("click", () => this.open(0));
+    this.dom.append(this.paper, this.edit);
+    this.drawFace(decorations);
   }
   takes(node: Node) {
     return isAlgorithmBlock(node);
   }
   update(node: Node, decorations: readonly Decoration[] = []) {
     if (!super.update(node, decorations)) return false;
-    this.drawPaper(decorations);
+    this.drawFace(decorations);
     return true;
   }
-  drawPaper(decorations: readonly Decoration[]) {
+  drawFace(decorations: readonly Decoration[]) {
     const spec = decorations.map((d) => d.spec as Drawn).find((s) => s.number !== undefined),
+      card = this.view.editable && !!spec?.card,
       editing = this.view.editable && !this.closed && !!spec?.editing;
     this.dom.classList.toggle("pm-editing", editing);
-    // while the drawing says the lines, a screen reader is not told them a second time
+    this.dom.classList.toggle("pm-carded", card);
+    this.edit.style.display = this.view.editable && !this.closed && !card ? "" : "none"; // the kit's .key sets its own display
+    // while the drawing or the card says the lines, a screen reader is not told them a second time
     this.contentDOM.parentElement!.setAttribute("aria-hidden", String(!editing));
+    if (spec && card) this.drawCard(spec.number);
+    else this.closeCard();
     if (editing || !spec) return; // drawn when the caret leaves, as the lines then are
     const of = `${spec.number} ${spec.level} ${spec.seen} ${this.node.textContent}`;
     if (of === this.of) return;
@@ -84,40 +104,163 @@ export class AlgorithmView extends SnippetView {
     const target = e.target as Element,
       a = target.closest<HTMLElement>("a[data-target]");
     if (a) return this.links.follow(a.dataset.target!, a.dataset.part!);
-    const at = this.getPos();
+    const line = target.closest<HTMLElement>("[data-line]")?.dataset.line,
+      lines = this.node.textContent.split("\n");
+    this.open(line === undefined ? 0 : lines.slice(0, Number(line) + 1).join("\n").length);
+  }
+
+  /** The card, the caret in the field at this place of the text. */
+  open(place: number) {
+    const at = this.getPos(),
+      { state } = this.view;
     if (at === undefined || !this.view.editable || this.closed) return; // read-only or closed: the drawing only
-    const lines = this.node.textContent.split("\n"),
-      line = target.closest<HTMLElement>("[data-line]")?.dataset.line,
-      end = lines.slice(0, line === undefined ? lines.length : Number(line) + 1).join("\n").length;
-    this.view.dispatch(this.view.state.tr.setSelection(TextSelection.create(this.view.state.doc, at + 1 + end)));
-    this.view.focus();
+    const tr = state.tr.setSelection(TextSelection.create(state.doc, at + 1 + place));
+    this.view.dispatch(tr.setMeta(algorithmKey, { open: at }));
+    this.card?.focusHere();
+  }
+  private drawCard(number: number) {
+    if (!this.card) {
+      const { view } = this;
+      this.card = new AlgorithmCard({
+        view,
+        start: () => {
+          const at = this.getPos();
+          return at === undefined ? undefined : at + 1;
+        },
+        leave: () => this.leave(),
+      });
+      this.dom.append(this.card.dom);
+      view.dom.addEventListener("focus", this.back);
+      document.addEventListener("pointerdown", this.down, true);
+      for (const t of ["pointerup", "pointercancel"]) document.addEventListener(t, this.up, true);
+      queueMicrotask(() => view.hasFocus() && this.back()); // made with the caret in the editor ('/' Algorithm)
+    }
+    this.card.draw(this.node.textContent, number, this.closed);
+  }
+  private closeCard() {
+    const { card, view } = this;
+    if (!card) return;
+    const inside = card.dom.contains(document.activeElement);
+    this.card = null;
+    view.dom.removeEventListener("focus", this.back);
+    document.removeEventListener("pointerdown", this.down, true);
+    for (const t of ["pointerup", "pointercancel"]) document.removeEventListener(t, this.up, true);
+    card.destroy();
+    // the caret has gone somewhere else in the note (an undo, a search), and the focus with it
+    if (inside) queueMicrotask(() => !view.isDestroyed && view.focus());
+  }
+  private leave() {
+    const at = this.getPos(),
+      { view } = this;
+    if (at === undefined) return;
+    const { doc, tr } = view.state,
+      $after = doc.resolve(at + this.node.nodeSize),
+      code = $after.nodeAfter?.type.spec.code && gapValid($after); // not into the next equation or snippet
+    view.dispatch(code ? tr.setSelection(new GapCursor($after)) : leaveBlock(view.state, at, this.node, 1));
+    view.focus();
+  }
+  /** The editor is given the focus (a menu closed, an undo from the menu bar): it is the card's. */
+  private back = () => {
+    if (!this.pressed) this.card?.focusHere();
+  };
+  /** A press outside the card. Its selection closes the card, but only as the pointer goes up again: the page would else
+   *  move under it, and the press select what comes there. */
+  private pressed: Element | null = null;
+  private down = (e: PointerEvent) => {
+    const el = e.target as Element;
+    if (e.button !== 0 || this.card?.dom.contains(el) || el.closest(".pop-float")) return;
+    this.pressed = el;
+    this.view.dispatch(this.view.state.tr.setMeta(algorithmKey, { held: true }));
+  };
+  private up = () => {
+    const { pressed, view } = this;
+    if (!pressed) return;
+    this.pressed = null;
+    // after the editor has read where the press put the caret
+    setTimeout(() => {
+      if (view.isDestroyed) return;
+      view.dispatch(view.state.tr.setMeta(algorithmKey, { held: false }));
+      const page = view.dom.closest(".edit");
+      // on the note's empty margin the caret stays where it was; the page's own scroll bar, or a key there, closes nothing
+      if (this.card && page?.contains(pressed) && pressed !== page && !pressed.closest("button, input, a, .menu"))
+        this.leave();
+    });
+  };
+  destroy() {
+    this.closeCard();
+    super.destroy();
   }
 }
 
-/** Ask every algorithm to draw again (the hub's files changed, so a link may now be to a file there). */
-export const algorithmKey = new PluginKey<number>("algorithm");
-/** Each algorithm block decorated: `editing` while the caret is in it, its number and its heading's level by what stands
- *  above it, `seen` the redraw's count. */
-export const algorithmPlugin = new Plugin<number>({
+/** `open`: the block whose card is open, by its place in the note; `held`: a press outside it goes on, so it stays. */
+type AlgorithmState = { seen: number; open: number | null; held: boolean };
+/** Ask every algorithm to draw again (`true`: the hub's files changed, so a link may now be to a file there), or a card
+ *  to open. */
+export const algorithmKey = new PluginKey<AlgorithmState>("algorithm");
+/** Each algorithm block decorated with how it is shown. */
+export const algorithmPlugin = new Plugin<AlgorithmState>({
   key: algorithmKey,
-  state: { init: () => 0, apply: (tr, n) => (tr.getMeta(algorithmKey) ? n + 1 : n) },
+  state: {
+    init: () => ({ seen: 0, open: null, held: false }),
+    apply(tr, was, _old, now) {
+      const meta = tr.getMeta(algorithmKey) as true | { open?: number; held?: boolean } | undefined,
+        asked = typeof meta === "object" ? meta : {},
+        held = asked.held ?? was.held,
+        { $from } = now.selection;
+      let open = asked.open ?? (was.open === null ? null : tr.mapping.map(was.open));
+      // the card is where the caret is: a change of the note can put the block back in another place
+      if (open !== null && isAlgorithmBlock($from.parent)) open = $from.before();
+      else if (!held || open === null || !isAlgorithmBlock(now.doc.nodeAt(open))) open = null;
+      const seen = meta === true ? was.seen + 1 : was.seen;
+      return seen === was.seen && open === was.open && held === was.held ? was : { seen, open, held };
+    },
+  },
   props: {
     decorations(state) {
       const $from = state.selection.$from,
         inside = isAlgorithmBlock($from.parent) ? $from.before() : -1,
-        seen = algorithmKey.getState(state),
+        { seen, open } = algorithmKey.getState(state)!,
         out: Decoration[] = [];
       let number = 0,
         heading = 1;
       state.doc.descendants((n, pos) => {
         if (n.type === schema.nodes.heading) heading = n.attrs.level as number;
         else if (isAlgorithmBlock(n)) {
-          const spec: Drawn = { editing: inside === pos, number: ++number, level: Math.min(heading + 1, 6), seen };
+          const card = open === pos,
+            spec: Drawn = {
+              editing: inside === pos && !card,
+              card,
+              number: ++number,
+              level: Math.min(heading + 1, 6),
+              seen,
+            };
           out.push(Decoration.node(pos, pos + n.nodeSize, {}, spec));
         }
         return !n.isTextblock;
       });
       return out.length ? DecorationSet.create(state.doc, out) : DecorationSet.empty;
     },
+  },
+});
+
+registerBlock({
+  id: "algorithm",
+  label: "Algorithm",
+  group: "Math & code",
+  glyph: "x←",
+  is: isAlgorithmBlock,
+  shortcut: "```algorithm",
+  alias: ["pseudocode", "steps", "procedure", "loop", "method"],
+  /** A card with one step still to be written, in place of the empty line (else under the line). */
+  insert(view) {
+    const { $from } = view.state.selection,
+      para = $from.parent,
+      block = schema.nodes.code_block.create({ params: "algorithm" }, schema.text(`${UNWRITTEN} <- ${UNWRITTEN}`)),
+      at = para.content.size ? $from.after() : $from.before(),
+      tr = para.content.size
+        ? view.state.tr.insert(at, block)
+        : view.state.tr.replaceWith(at, at + para.nodeSize, block);
+    view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + 1)).setMeta(algorithmKey, { open: at }));
+    view.focus();
   },
 });

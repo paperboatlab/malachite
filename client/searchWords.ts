@@ -120,6 +120,14 @@ export const COMMAND_WORDS: Readonly<Record<string, Words>> = {
     "jupyter",
   ),
   "note.table": words("Rows and columns at the caret.", "grid", "spreadsheet", "matrix", "excel"),
+  "note.algorithm": words(
+    "Numbered steps, loops and choices at the caret, as in a paper.",
+    "pseudocode",
+    "steps",
+    "procedure",
+    "method",
+    "loop",
+  ),
   "note.diagram": words(
     "Boxes and arrows at the caret.",
     "drawing",
