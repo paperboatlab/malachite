@@ -27,7 +27,7 @@ import { keptEnding } from "../shared/noteName.ts";
 import { api, type Entry, fileOps, type Item, type StaleLinks, type Workspace } from "./api.ts";
 import { guest } from "./guest.ts";
 import type { Mode } from "./commands.ts";
-import { nameIn, newFilePath, newFileTypes } from "./create.ts";
+import { nameIn, newFilePath, newFileType, newFileTypes } from "./create.ts";
 import { type FileActions, fileMenu } from "./fileMenu.ts";
 import type { RegistryApp } from "./files.tsx";
 import { backlinksOf, type Link } from "./graphLinks.ts";
@@ -301,12 +301,15 @@ export function useFileActions(o: FileActionsOf) {
         label: "Name",
         ok: "Create",
         choices: { label: "Type", options: newFileTypes(apps), value: type },
-        run: (name, ext = ".md") => {
+        run: (name, chosen = ".md") => {
           const release = holdTyping();
-          return (ext === ".md" ? api.create(dir, name) : api.createFile(newFilePath(dir, name, ext))).then(
-            madeNote(release, ext !== ".diagram.svg"),
-            notMade(release),
-          );
+          const ext = newFileType(name, chosen, apps);
+          // a note's name is its title: a typed `.md` is no part of it
+          return (
+            ext === ".md"
+              ? api.create(dir, name.trim().replace(/\.md$/i, ""))
+              : api.createFile(newFilePath(dir, name, ext))
+          ).then(madeNote(release, ext !== ".diagram.svg"), notMade(release));
         },
       }),
     [current, open, reload, fail, apps, fileSteps],

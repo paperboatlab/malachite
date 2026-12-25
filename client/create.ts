@@ -72,6 +72,14 @@ export function newFileTypes(apps: readonly { name: string }[]): { value: string
   ];
 }
 
+/** The type New file makes of `name`: the one chosen, or, with Note left as it was, the one the name itself ends in
+ *  (`sizes.csv` is a table, not a note called `sizes-csv`). */
+export function newFileType(name: string, ext: string, apps: readonly { name: string }[]): string {
+  const end = name.trim().toLowerCase();
+  const named = newFileTypes(apps).find((t) => end.length > t.value.length && end.endsWith(t.value));
+  return (ext === ".md" && named?.value) || ext;
+}
+
 /** Where New file puts `name` of type `ext` in `dir`: the name as typed (its own end dropped if it is the type's). */
 export function newFilePath(dir: string, name: string, ext: string): string {
   const base = name.trim().replace(/[/\\]/g, "-");

@@ -131,6 +131,8 @@ a.wl.miss:hover, .wl.miss:hover, .pm-doc .miss:hover, .pm-doc .miss a:hover, .pm
 /* a card that draws its own ⋯ in its header (a run card, a flow card): the embed's would sit on top of it, so it
    isn't drawn there; the embed's menu is still at a right-click */
 .pm-doc .pm-embed:has(.chd [aria-haspopup="menu"]) > .pm-eacts { display: none; }
+/* any other card's header leaves the ⋯ its corner, where it would cover the end of the last key (Open in Julix) */
+.pm-doc .pm-embed:has(> .pm-eacts):not(:has(.chd [aria-haspopup="menu"])) .chd { padding-right: 36px; }
 .embed-card { display: flex; flex-direction: column; gap: 2px; margin: 10px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-raised); cursor: pointer; }
 .embed-card b { font: 500 var(--size-xs) var(--font-mono); } .embed-card small { color: var(--text-muted); font-size: var(--size-2xs); }
 .props { font-size: var(--size-sm); display: grid; grid-template-columns: 128px 1fr; gap: 2px 12px; padding: 4px 0 12px; margin: 0 0 16px; border-bottom: 1px solid var(--line); }

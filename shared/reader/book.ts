@@ -180,9 +180,20 @@ export type SearchPage = {
   url?: string;
 };
 
+/** The title a page shows for a wiki link with no words of its own (`render.ts`); undefined where it shows what was
+ *  typed: no page of this book. */
+type TitleOf = (target: string) => string | undefined;
+
+/** Wiki links as the words the page shows for them. */
+const linked = (s: string, titleOf: TitleOf) =>
+  s.replace(wikiLink("g", { empty: true }), (m, bang, target: string, part?: string, label?: string) => {
+    const title = !bang && !label && target ? titleOf(target) : undefined;
+    return title ? (part ? `${title} › ${part.slice(1)}` : title) : wikiWords(m, bang, target, part, label);
+  });
+
 /** A heading's words as the page shows them: a link or a wiki link as its text, no code or emphasis marks. */
-const headingWords = (raw: string) =>
-  keepingEscapes(raw.replace(wikiLink("g", { empty: true }), wikiWords), (s) =>
+const headingWords = (raw: string, titleOf: TitleOf) =>
+  keepingEscapes(linked(raw, titleOf), (s) =>
     s
       .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
       .replace(ROLE, "")
@@ -190,8 +201,13 @@ const headingWords = (raw: string) =>
       .trim(),
   );
 
+/** A table's second row, or a rule: marks only, no words. */
+const RULE = /^[\s>|:-]*-[\s>|:-]*$/;
+/** A list's mark at a line's start, and a to-do's box: the page draws them. */
+const MARK = /^((?:\s*>)*\s*)(?:[-+*]|(\d+[.)]))\s+(?:\[[ xX]\](?:\s+|$))?/;
+
 /** search.json's entry for a note: its words without the Markdown's marks (fences, links' brackets, emphasis). */
-export function searchPage(path: string, title: string, body: string): SearchPage {
+export function searchPage(path: string, title: string, body: string, titleOf: TitleOf = () => undefined): SearchPage {
   const headings: string[] = [];
   const lines = uncommented(body).split("\n"), // a comment's words are not the page's
     flat = lines.map((l) => l.replace(/^ {1,3}(?=`{3}|~{3})/, "")), // a fence may be indented by up to three spaces
@@ -205,17 +221,18 @@ export function searchPage(path: string, title: string, body: string): SearchPag
       continue;
     }
     const h = /^#{2,6}\s+(.*?)(?:\s+#+)?\s*$/.exec(lines[i]);
-    if (h) headings.push(headingWords(h[1]));
-    if (!/^#\s/.test(lines[i])) words.push(lines[i]);
+    if (h) headings.push(headingWords(h[1], titleOf));
+    if (!/^#\s/.test(lines[i]) && !RULE.test(lines[i]))
+      words.push(lines[i].replace(MARK, (_, before, number = "") => `${before}${number} `));
   }
-  const joined = words
-    .join(" ")
-    .replace(ROLE, "") // a role's markup is no word of the page: its keys are
-    .replace(wikiLink("g", { empty: true }), wikiWords);
+  const joined = linked(words.join(" ").replace(ROLE, ""), titleOf); // a role's markup is no word of the page: its keys are
   const text = keepingEscapes(joined, (s) =>
     s
       .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-      .replace(/[#*_`>|$~]+/g, " ")
+      // marks of emphasis and code close up to their words ("**bold**." reads "bold."), but not those inside a word
+      // (my_var); the others stand between words
+      .replace(/`+|~~|\*\*+|__+|(?<![\p{L}\p{N}])[*_]|[*_](?![\p{L}\p{N}])/gu, "")
+      .replace(/[#>|$]+/g, " ")
       .replace(/\s+/g, " ")
       .trim(),
   );

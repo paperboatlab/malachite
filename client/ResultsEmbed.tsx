@@ -111,10 +111,16 @@ function Drawn({ path, part, results }: { path: string; part?: string; results: 
     </div>
   );
 }
+/** Why the file can't be shown. The service starts a damaged one's message with its code (`not-container: x.pbr: not a
+ *  zip: …`): the reader's words for it (resultsStill.ts). */
 const wrong = (path: string, e: Error) =>
   nudge(
     <>
-      Can't show <b>{path}</b>: {e.message.replace(/\.$/, "")}.
+      Can't show <b>{path}</b>:{" "}
+      {/^(not-container|zip): /.test(e.message)
+        ? "it isn't a results file, or it is damaged"
+        : e.message.replace(/\.$/, "")}
+      .
     </>,
   );
 
