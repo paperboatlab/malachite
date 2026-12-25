@@ -273,6 +273,26 @@ test("the index resolves links and finds backlinks with their context", () => {
   assert.equal(ix.items.get("tank/level-loop.pst")?.type, "pst");
 });
 
+test("a backlink's line is words: no address, table bar, list mark or backtick; its wiki links stay", () => {
+  const v = new Hub(tmp());
+  fs.writeFileSync(path.join(v.root, "pump-check.md"), "# Pump check\n");
+  const ix = new Index(v);
+  const seen = (line: string) => {
+    fs.writeFileSync(path.join(v.root, "from.md"), `# From\n\n${line}\n`);
+    ix.build();
+    return ix.context("from.md", "pump-check.md");
+  };
+  assert.equal(seen("Start at [pump-check.md](pump-check.md)."), "Start at pump-check.md.");
+  assert.equal(seen("| 1 | [[pump-check\\|the check]] | 60 % |"), "1 [[pump-check\\|the check]] 60 %");
+  assert.equal(seen("- [ ] **Run** the ![[pump-check]] _today_"), "Run the [[pump-check]] today");
+  assert.equal(seen("> Written as `[[pump-check]]`, in code."), "Written as [[pump-check]], in code.");
+  // cut after the marks are gone, so a long address leaves no half of itself
+  assert.equal(
+    seen(`${"word ".repeat(40)}[the check](pump-check.md?${"x".repeat(60)})`),
+    `${"word ".repeat(40)}the check`,
+  );
+});
+
 test("a hidden file is in no backlink count, row or graph line, also once a note moves into a hidden folder", () => {
   const v = new Hub(tmp());
   const w = (p: string, t: string) => {

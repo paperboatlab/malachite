@@ -205,6 +205,31 @@ const headingWords = (raw: string, titleOf: TitleOf) =>
 const RULE = /^[\s>|:-]*-[\s>|:-]*$/;
 /** A list's mark at a line's start, and a to-do's box: the page draws them. */
 const MARK = /^((?:\s*>)*\s*)(?:[-+*]|(\d+[.)]))\s+(?:\[[ xX]\](?:\s+|$))?/;
+const unlisted = (line: string) => line.replace(MARK, (_, before, number = "") => `${before}${number} `);
+
+/** Words without the Markdown's marks: a link as its text, no emphasis, code, table bars or quote marks. */
+const unmarked = (words: string) =>
+  keepingEscapes(words, (s) =>
+    s
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+      // marks of emphasis and code close up to their words ("**bold**." reads "bold."), but not those inside a word
+      // (my_var); the others stand between words
+      .replace(/`+|~~|\*\*+|__+|(?<![\p{L}\p{N}])[*_]|[*_](?![\p{L}\p{N}])/gu, "")
+      .replace(/[#>|$]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  );
+
+/** One line of a note as the search reads it, for a backlink: its wiki links stay as written (an embed without its `!`),
+ *  for what shows them. */
+export function plainLine(line: string): string {
+  const links: string[] = [];
+  const held = unlisted(line).replace(wikiLink("g", { empty: true }), (m, bang: string) => {
+    links.push(m.slice(bang.length));
+    return `\ue100${links.length - 1}\ue101`;
+  });
+  return unmarked(held.replace(ROLE, "")).replace(/\ue100(\d+)\ue101/g, (_, i) => links[Number(i)]);
+}
 
 /** search.json's entry for a note: its words without the Markdown's marks (fences, links' brackets, emphasis). */
 export function searchPage(path: string, title: string, body: string, titleOf: TitleOf = () => undefined): SearchPage {
@@ -222,19 +247,9 @@ export function searchPage(path: string, title: string, body: string, titleOf: T
     }
     const h = /^#{2,6}\s+(.*?)(?:\s+#+)?\s*$/.exec(lines[i]);
     if (h) headings.push(headingWords(h[1], titleOf));
-    if (!/^#\s/.test(lines[i]) && !RULE.test(lines[i]))
-      words.push(lines[i].replace(MARK, (_, before, number = "") => `${before}${number} `));
+    if (!/^#\s/.test(lines[i]) && !RULE.test(lines[i])) words.push(unlisted(lines[i]));
   }
-  const joined = linked(words.join(" ").replace(ROLE, ""), titleOf); // a role's markup is no word of the page: its keys are
-  const text = keepingEscapes(joined, (s) =>
-    s
-      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-      // marks of emphasis and code close up to their words ("**bold**." reads "bold."), but not those inside a word
-      // (my_var); the others stand between words
-      .replace(/`+|~~|\*\*+|__+|(?<![\p{L}\p{N}])[*_]|[*_](?![\p{L}\p{N}])/gu, "")
-      .replace(/[#>|$]+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim(),
-  );
+  // a role's markup is no word of the page: its keys are
+  const text = unmarked(linked(words.join(" ").replace(ROLE, ""), titleOf));
   return { page: pageId(path), title, headings, ids: anchorIds(headings.map((text) => ({ text }))).ids, text };
 }
