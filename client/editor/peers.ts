@@ -1,6 +1,7 @@
 import type { RichTextPresenceOptions } from "@paperboatlab/collab/rich-text/presence";
 import { personColor, textPointers } from "@paperboatlab/ui";
 import { algorithmBoxes } from "./algorithmBlock.ts";
+import { othersIn } from "./algorithmCard.tsx";
 
 export const notePresence: RichTextPresenceOptions = {
   color: personColor,
@@ -12,4 +13,5 @@ export const notePresence: RichTextPresenceOptions = {
   },
   writes: (field) => field.matches(".pm-ac-f"),
   drawn: algorithmBoxes,
+  others: (view, selections) => othersIn.set(view, selections),
 };

@@ -375,8 +375,8 @@ table.t tbody tr:hover { background: var(--row-hover); }
 .doc .algo-steps > li > ol { margin-left: 36px; }
 .doc .algo-text { min-width: 0; }
 .doc .algo-remark { margin-left: auto; color: var(--text-muted); font-size: var(--size-meta); }
-.doc .algo-math { font-family: Georgia, "Times New Roman", serif; font-variant-numeric: lining-nums; }
-.doc .algo-upright { font-family: var(--font-sans); font-style: normal; }
+:is(.doc, .drag-copy) .algo-math { font-family: Georgia, "Times New Roman", serif; font-variant-numeric: lining-nums; }
+:is(.doc, .drag-copy) .algo-upright { font-family: var(--font-sans); font-style: normal; }
 .doc .algo :is(sub, sup) { font-size: 0.75em; line-height: 0; }
 @media print {
   .doc .algo { --text: #000; --text-muted: #333; --line-strong: #777; color: #000; background: #fff; break-inside: avoid; }
@@ -584,9 +584,10 @@ a.web-embed { text-decoration: none; }
 .pm-ac-f::placeholder { color: var(--text-muted); font-family: var(--font-sans); font-style: normal; opacity: 0.75; }
 .pm-ac-f.formula { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-variant-numeric: lining-nums; }
 .pm-ac-list { padding: 6px 12px 8px; }
-.pm-ac-line { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-height: 34px; padding: 3px 4px 3px 31px; border-radius: var(--radius-md); }
+.pm-ac-line { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-height: 34px; padding: 3px 4px 3px 52px; border-radius: var(--radius-md); }
 .pm-ac-line:hover, .pm-ac-line:focus-within { background: color-mix(in srgb, var(--text) 4%, transparent); }
-.pm-ac-n { flex: none; width: 20px; margin-left: -27px; text-align: right; color: var(--text-muted); font: var(--size-3xs) var(--font-mono); }
+.pm-ac-line > .row-grip { margin-left: -48px; }
+.pm-ac-n { flex: none; width: 20px; text-align: right; color: var(--text-muted); font: var(--size-3xs) var(--font-mono); }
 .pm-ac-w { color: var(--text-muted); }
 .pm-ac-kind, .pm-ac-x, .pm-ac-add { margin: 0; border: 1px solid transparent; background: none; color: inherit; font: inherit; cursor: pointer; }
 .pm-ac-kind { padding: 1px 7px; border-radius: var(--radius-sm); font-weight: 600; }
@@ -600,6 +601,7 @@ a.web-embed { text-decoration: none; }
 .pm-ac-x { width: 22px; height: 22px; padding: 0; border-radius: var(--radius-sm); background: var(--surface-raised); line-height: 1; opacity: 0; }
 .pm-ac-line:is(:hover, :focus-within) .pm-ac-x { opacity: 1; }
 .pm-ac-x:hover, .pm-ac-add:hover { background: var(--surface-sunken); color: var(--text); }
+.pm-ac-step.lifted { opacity: 0.35; }
 .pm-ac-step:not(.holds, .holding) > .pm-ac-in { display: none; }
 .pm-ac-in { min-height: 34px; margin: 2px 0 4px 30px; padding: 3px 0 3px 9px; border-left: 3px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 0 0 0 var(--radius-sm); }
 .pm-ac-add { padding: 1px 8px; border-radius: var(--radius-sm); color: var(--text-muted); font-size: var(--size-2xs); }
@@ -607,6 +609,13 @@ a.web-embed { text-decoration: none; }
 .pm-ac-in:is(:hover, :focus-within) > .pm-ac-add { opacity: 1; }
 .pm-ac :is(.pm-ac-kind, .pm-ac-x, .pm-ac-add):focus-visible { outline: 2px solid var(--focus); outline-offset: 0; opacity: 1; }
 .pm-ac-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 12px; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-lg) var(--radius-lg); background: var(--surface-panel); color: var(--text-muted); font-size: var(--size-2xs); }
+.pm-ac-kinds > .key { touch-action: none; }   /* a finger drags it */
+@container (max-width: 460px) {
+  .pm-ac-line { padding-left: 38px; gap: 5px; }
+  .pm-ac-line > .row-grip { margin-left: -36px; }
+  .pm-ac-n { width: 14px; }
+  .pm-ac-in { margin-left: 14px; }
+}
 @media (hover: none) { .pm-ac-x, .pm-ac-in > .pm-ac-add, .pm-doc .pm-algo > .pm-algo-edit { opacity: 1; } }
 @media print { .pm-ac, .pm-doc .pm-algo-edit { display: none; } .pm-doc .pm-carded > .pm-algo-paper { display: block; } }
 /* a toctree block: the Contents card while the caret is elsewhere, its fence and lines as text with the caret in it;
