@@ -217,7 +217,9 @@ for (const access of ["edit", "look"] as const)
       await page.getByText("The tank empties.").waitFor();
       await until("the guest's own list", () => listed > 0);
       for (const word of ["kalman", "control", "articula", "julix", "thesis", "install"]) {
-        const found = await search(page, word);
+        await search(page, word);
+        // the guide's own pages are a guest's too, and a heading there names Articula
+        const found = await page.locator('.search-row:not([id*="guide:"])').allTextContents();
         assert.ok(!found.some((r) => /Kalman|package control|Articula|Julix|thesis/.test(r)), `${word}: ${found}`);
         assert.equal(await page.getByText("Not installed", { exact: true }).count(), 0, word);
       }
