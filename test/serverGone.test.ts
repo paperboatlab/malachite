@@ -136,7 +136,8 @@ async function rig() {
     for (const s of started) if (s.listening) await stop(s);
     await app.close();
   };
-  return { tmp, hub, file, port, stop, start, open, errors, close };
+  const cut = () => app.server.closeAllConnections();
+  return { tmp, hub, file, port, stop, start, cut, open, errors, close };
 }
 const lost = (page: Page) => page.getByRole("dialog", { name: "Malachite isn't answering" });
 const unsaved = (page: Page) => page.getByRole("textbox", { name: "What you typed in motor.md" });
@@ -217,6 +218,42 @@ test("nothing typed is sent to another hub on its port; its own hub there again,
     await card.waitFor({ state: "detached", timeout: 15_000 });
     await waitForFile(t.file, NOTE.replace("The rack.", "The rack. Typed"));
     assert.equal(fs.readFileSync(theirs, "utf8"), NOTE);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("an answer that begins and never ends: nothing offers to reload under the keys, and what is typed is saved", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await rig();
+  try {
+    const page = await t.open();
+    await page.evaluate(() => {
+      const real = window.fetch;
+      window.fetch = async (what, how) => {
+        const r = await real(what, how);
+        if (!String(what).endsWith("/api/workspace")) return r;
+        const body = new ReadableStream({
+          start: (c) => how!.signal!.addEventListener("abort", () => c.error(how!.signal!.reason)),
+        });
+        return new Response(body, r);
+      };
+      Object.assign(window, { answerWhole: () => (window.fetch = real) });
+    });
+    t.cut(); // the page's stream opens again, and it asks who answers
+    const card = page.getByRole("dialog");
+    await card.waitFor({ timeout: 30_000 });
+    assert.equal(await page.getByRole("button", { name: "Reload" }).count(), 0);
+    await lost(page).waitFor({ timeout: 1000 });
+    await page.evaluate(() => (window as unknown as { answerWhole(): void }).answerWhole());
+    await card.waitFor({ state: "detached", timeout: 20_000 });
+    await page.locator(".pm-doc p", { hasText: "The rack." }).click();
+    await page.keyboard.press(END);
+    await page.keyboard.type(" Typed");
+    await waitForFile(t.file, NOTE.replace("The rack.", "The rack. Typed"));
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();
