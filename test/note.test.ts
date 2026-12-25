@@ -84,6 +84,118 @@ test("a properties edit rewrites only the lines it changes", () => {
   assert.equal(patch("# Bare\n", { kind: "note" }), "---\nkind: note\n---\n# Bare\n");
 });
 
+// what YAML gives a meaning, a space, a line end, and characters that end a line for some programs only
+const HARD = [
+  ...[
+    "",
+    " ",
+    "a, b",
+    ",",
+    "a,",
+    'say "hi"',
+    '"',
+    "it's",
+    "'",
+    "''",
+    "'q'",
+    '"q"',
+    "[x]",
+    "a [b]",
+    "[",
+    "]",
+    "{x: 1}",
+    "}",
+  ],
+  ...[
+    "a: b",
+    "a:b",
+    ":",
+    "a:",
+    " lead",
+    "trail ",
+    "\tt\t",
+    "#t",
+    "a # b",
+    "- d",
+    "-",
+    "? q",
+    "* x",
+    "&a",
+    "!t",
+    "| x",
+    "> x",
+  ],
+  ...[
+    "%a",
+    "@x",
+    "`x`",
+    "a\nb",
+    "\n",
+    "a\r\nb",
+    "a\u2028b",
+    "a\x85b",
+    "\uFEFFa",
+    "C:\\new",
+    "a\\",
+    '\\"',
+    "---",
+    "caf\u00e9 \u{1F600}",
+  ],
+];
+
+test("every value is read back as it was written, alone, in a list and in a block list", () => {
+  const back = (v: string | string[]) => {
+    const props = { before: "x", k: v, after: ["y", "z"] };
+    assert.deepEqual(split(join(props, "# Body\n")), { props, body: "# Body\n" }, JSON.stringify(v));
+    const block = "---\nbefore: x\nk:\n  - old\nafter: [y, z]\n---\n# Body\n";
+    assert.deepEqual(
+      split(patch(block, props)),
+      { props, body: "# Body\n" },
+      `over a block list: ${JSON.stringify(v)}`,
+    );
+  };
+  back([]);
+  for (const v of HARD) for (const value of [v, [v], ["one", v, "two"], [v, v]]) back(value);
+  // and any mix of them: 3000 values, the same ones each time
+  let seed = 7;
+  const some = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  for (let i = 0; i < 3000; i++) {
+    const text = () => Array.from({ length: 1 + some(4) }, () => HARD[some(HARD.length)]).join(some(2) ? "" : " ");
+    back(some(3) ? Array.from({ length: some(4) }, text) : text());
+  }
+});
+
+test("a list or a text another tool wrote is read as YAML reads it, and stays as it is written", () => {
+  for (const [lines, value] of [
+    [`k: ["a, b", 'c, d', e]`, ["a, b", "c, d", "e"]],
+    ["k: ['it''s', \"x\\ty\", it's, 5 \" pipe]", ["it's", "x\ty", "it's", '5 " pipe']],
+    ['k: [ "" , a, , b, ]', ["", "a", "b"]],
+    ["k: [a, [b, c], {d: e, f: g}]", ["a", "[b, c]", "{d: e, f: g}"]],
+    ["k: [a, b] # why", ["a", "b"]],
+    ['k: "a # b" # why', "a # b"],
+    // Python's: its lists wrapped at 80 characters, its letters outside ASCII as escapes
+    ["k: [one, two,\n  'three, four']", ["one", "two", "three, four"]],
+    ['k: "Caf\\xE9 \\U0001F600 \\u2028\\L\\e"', "Caf\u00e9 \u{1F600} \u2028\u2028\x1b"],
+    ['k:\n- "a, b"\n- ""\n-\n- c', ["a, b", "", "c"]],
+    // Prettier's long list
+    ["k:\n  [\n    one,\n    two,\n  ]", ["one", "two"]],
+    // no list, and no escape: text as somebody typed it
+    ["k: [x] done", "[x] done"],
+    ["k: [a, b", "[a, b"],
+    ['k: "C:\\data\\new"', "C:\\data\\new"],
+  ] as [string, string | string[]][]) {
+    const text = `---\n${lines}\nz: 1\n---\n# T\n`;
+    assert.deepEqual(split(text).props, { k: value, z: "1" }, lines);
+    assert.equal(patch(text, { k: value, z: "2" }), text.replace("z: 1", "z: 2"), "another property changed");
+    assert.equal(patch(text, { k: "new", z: "1" }), "---\nk: new\nz: 1\n---\n# T\n", "all its lines are replaced");
+    assert.equal(patch(text, { z: "1" }), "---\nz: 1\n---\n# T\n", "or removed");
+  }
+});
+
+test("an empty item of a list is no tag", () => {
+  assert.deepEqual(parse('---\ntags: ["", "#", "#pump", lab]\n---\n').tags, ["pump", "lab"]);
+});
+
 test("block lists, as Obsidian writes them, are read and stay block lists when edited", () => {
   const text = '---\ntags:\n  - ST\n  - "a: b"\naliases:\n  - orbit\nallias:\n---\n# Flow\n';
   const n = parse(text);

@@ -50,7 +50,8 @@ export function parse(text: string, name = ""): Note {
     tags = new Set<string>(),
     embeds: Note["embeds"] = [];
   const ptags = props.tags;
-  for (const t of Array.isArray(ptags) ? ptags : ptags ? [ptags] : []) tags.add(t.replace(/^#/, ""));
+  for (const t of Array.isArray(ptags) ? ptags : ptags ? [ptags] : [])
+    if (/[^#]/.test(t)) tags.add(t.replace(/^#/, "")); // an empty item is no tag
   let title = typeof props.title === "string" ? props.title : "";
   const lines = body.split("\n"),
     shown = unread(lines);

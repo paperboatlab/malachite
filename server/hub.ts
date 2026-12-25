@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
+import { patch } from "../shared/frontmatter.ts";
 import { bodyHash, diagramLinks, join, split } from "./note.ts";
 import { hiddenName, starter } from "../shared/starters.ts";
 import { packagesIn, withPackage, withoutPackage } from "./hubToml.ts";
@@ -1485,21 +1486,19 @@ export class Hub {
   seal(rel: string) {
     this.writable(rel);
     const abs = this.resolve(rel);
-    const { props, body } = split(this.read(rel));
+    const text = this.read(rel),
+      { props, body } = split(text);
     if (props.sealed) throw new HubError(say("malachite.msg.already-sealed", { path: rel }), 409);
     const hash = bodyHash(body);
     this.put(
       abs,
-      join(
-        {
-          ...props,
-          status: "sealed",
-          sealed: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
-          sealed_by: this.actor,
-          hash: `sha256:${hash}`,
-        },
-        body,
-      ),
+      patch(text, {
+        ...props,
+        status: "sealed",
+        sealed: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
+        sealed_by: this.actor,
+        hash: `sha256:${hash}`,
+      }),
     );
     this.log("note.sealed", rel, { hash: `sha256:${hash}` });
   }
