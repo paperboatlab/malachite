@@ -146,3 +146,28 @@ test("one of something is said as one", { skip, timeout: 60_000 }, async () => {
     await t.close();
   }
 });
+
+test("a timeline's end is picked on the page and kept in the view", { skip, timeout: 60_000 }, async () => {
+  const t = await setup({
+    "a.md":
+      "---\nid: n_1\ncreated: 2026-03-02T09:00:00Z\ndue: 2026-03-09\nstatus: open\ntags: [pump]\n---\n# Pump test\n",
+    ".paperboat/views/plan.toml": 'name = "Plan"\nshow = "timeline"\ngroup = "status"\n\n[filter]\ntags = "pump"\n',
+  });
+  try {
+    const page = await t.open("view=.paperboat/views/plan.toml");
+    await page.getByRole("button", { name: "Views", exact: true }).first().click();
+    await page.locator(".tl .ms").waitFor();
+    await page.locator("button.chip", { hasText: "until" }).click();
+    const menu = page.getByRole("menu", { name: "Until" });
+    assert.deepEqual(
+      (await menu.locator('[role^="menuitem"]').allInnerTexts()).map((s) => s.trim()),
+      ["none", "created", "due"],
+    );
+    await menu.getByText("due", { exact: true }).click();
+    await page.locator(".tl .bar2").waitFor();
+    await waitForFile(t.file(".paperboat/views/plan.toml"), (s) => /^until = "due"$/m.test(s));
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
