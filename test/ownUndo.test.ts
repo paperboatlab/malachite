@@ -15,8 +15,8 @@ import { mergeStep } from "../client/editor/mergeDoc.ts";
 import { parse, schema, serialize } from "../shared/noteDocument.ts";
 import { ownHistory, redo, undo } from "../client/editor/ownUndo.ts";
 import { plugins } from "../client/editor/rules.ts";
-import { merge3 } from "../client/merge.ts";
-import { mergeView } from "../client/mergeView.ts";
+import { merge3 } from "@paperboatlab/collab/merge";
+import { mergeView } from "@paperboatlab/collab/merge/view";
 
 /** One window in Blocks on a file another person saves into. */
 class Blocks {
