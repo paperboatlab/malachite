@@ -51,7 +51,24 @@ test("headings get ids for On this page; a page's words for search", () => {
   ]);
   assert.deepEqual(
     searchPage("a/b.md", "B", "# B\n\n## Ports\n\nA **port**, see [[wiring|the wiring]].\n\n```julia\nx = 1\n```\n"),
-    { page: "a/b", title: "B", headings: ["Ports"], ids: ["ports"], text: "Ports A port , see the wiring. x = 1" },
+    { page: "a/b", title: "B", headings: ["Ports"], ids: ["ports"], text: "Ports A port, see the wiring. x = 1" },
+  );
+});
+
+test("search's words are the page's: no marks of tables or to-dos, none left before a stop, a link's title", () => {
+  const body = [
+    "| Part | Count |",
+    "|------|:-----:|",
+    "| pump | 2 |",
+    "",
+    "- [ ] Fill the **tank**.",
+    "> - [x] Read `my_var`, *twice*.",
+    "1. Then see [[wiring]], [[wiring#Ports]], [[gone]] and [[wiring|the wires]].",
+  ].join("\n");
+  const sp = searchPage("t.md", "T", body, (target) => (target === "wiring" ? "Wiring a station" : undefined));
+  assert.equal(
+    sp.text,
+    "Part Count pump 2 Fill the tank. Read my_var, twice. 1. Then see Wiring a station, Wiring a station › Ports, gone and the wires.",
   );
 });
 

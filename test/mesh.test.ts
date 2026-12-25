@@ -1,7 +1,8 @@
 // A 3D file in a note (`![[arm.stl]]`, client/meshSlot.ts): in the note, in the reader, in an exported site (its own
 // page, a page in a folder, the reader element on a website, Malachite's own /site/) and in a note exported as one HTML
-// file, which draws it with nothing but itself. A note with a mesh further down loads neither the file nor what draws it
-// until it comes on the screen. Needs the built page and a Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps screenshots.
+// file, which draws it with nothing but itself. A mesh further down is read once the page is idle, for its picture on
+// paper: a print from the top has them all. Needs the built page and a Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps
+// screenshots.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -30,21 +31,60 @@ function stl(size: number[]): Buffer {
   FACES.forEach((f, i) => f.flatMap((c) => at[c]).forEach((v, k) => b.writeFloatLE(v, 84 + i * 50 + 12 + k * 4)));
   return b;
 }
-const obj = [
-  "mtllib arm.mtl",
-  "usemtl wood",
-  ...corners([120, 24, 6]).map((c) => `v ${c.join(" ")}`),
-  "vt 0 0\nvt 1 0\nvt 1 1",
-  ...FACES.map((f) => `f ${f.map((c, i) => `${c + 1}/${i + 1}`).join(" ")}`),
+const obj = (size: number[]) =>
+  [
+    ...corners(size).map((c) => `v ${c.join(" ")}`),
+    "vt 0 0\nvt 1 0\nvt 1 1",
+    ...FACES.map((f) => `f ${f.map((c, i) => `${c + 1}/${i + 1}`).join(" ")}`),
+  ].join("\n");
+/** Tall in z: it stands with z up, and lies with y up. */
+const POST = [20, 20, 90];
+
+const ply = [
+  "ply\nformat ascii 1.0\nelement vertex 8",
+  ...["x", "y", "z"].map((v) => `property float ${v}`),
+  `element face ${FACES.length}\nproperty list uchar int vertex_indices\nend_header`,
+  ...corners(POST).map((c) => c.join(" ")),
+  ...FACES.map((f) => `3 ${f.join(" ")}`),
+  "",
 ].join("\n");
+const numbers = Buffer.concat([
+  Buffer.from(new Float32Array(corners(POST).flat() as number[]).buffer),
+  Buffer.from(new Uint16Array(FACES.flat()).buffer),
+]);
+const gltf = JSON.stringify({
+  asset: { version: "2.0" },
+  scenes: [{ nodes: [0] }],
+  nodes: [{ mesh: 0 }],
+  meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+  accessors: [
+    { bufferView: 0, componentType: 5126, count: 8, type: "VEC3", min: [0, 0, 0], max: POST },
+    { bufferView: 1, componentType: 5123, count: 36, type: "SCALAR" },
+  ],
+  bufferViews: [
+    { buffer: 0, byteOffset: 0, byteLength: 96 },
+    { buffer: 0, byteOffset: 96, byteLength: 72 },
+  ],
+  buffers: [{ byteLength: 168, uri: `data:application/octet-stream;base64,${numbers.toString("base64")}` }],
+});
 
 const filler = "A line of the note.\n\n".repeat(80);
+const PAPER = `# On paper\n\n![[arm.stl]]\n\n${filler}![[arm.obj]]\n\n![[torn.stl]]\n\n![[large.stl]]\n\nThe end.\n`;
 const FILES: Record<string, string | Buffer> = {
   "index.md": `# The arm\n\n\`\`\`toctree\nparts/wood\nplain\n\`\`\`\n\nThe part is [[meshes/arm.stl]].\n\n${filler}![[arm.stl]]\n\nThe end.\n`,
   "parts/wood.md": "# In wood\n\n![[meshes/arm.obj]]\n",
   "plain.md": "# Plain\n\nNo mesh.\n",
+  "paper.md": PAPER,
+  "sealed.md": `---\nsealed: 2026-12-20T10:00:00Z\nsealed_by: lab\n---\n${PAPER}`,
+  "up.md": "# Which way is up\n\n![[post.stl]]\n\n![[post.ply]]\n\n![[post.obj]]\n\n![[post.gltf]]\n",
+  "up/post.stl": stl(POST),
+  "up/post.ply": ply,
+  "up/post.obj": obj(POST),
+  "up/post.gltf": gltf,
+  "meshes/torn.stl": "solid torn",
+  "meshes/large.stl": "",
   "meshes/arm.stl": stl([120, 24, 6]),
-  "meshes/arm.obj": obj,
+  "meshes/arm.obj": `mtllib arm.mtl\nusemtl wood\n${obj([120, 24, 6])}`,
   "meshes/arm.mtl": "newmtl wood\nKd 1 1 1\nmap_Kd looks/wood.png\nmap_Bump looks/bumps.png\n",
   "meshes/looks/wood.png": png(4, 4, [180, 120, 60]),
   "meshes/looks/bumps.png": png(4, 4, [180, 120, 60]),
@@ -79,6 +119,7 @@ if (!skip) {
     tmp = tempDir("mlc-mesh-");
     makeHub(hubDir(), { id: "h_mesh", name: "Furuta Lab" });
     for (const [f, body] of Object.entries(FILES)) put(`hub/${f}`, body);
+    fs.truncateSync(path.join(hubDir(), "meshes/large.stl"), 26 << 20);
     await exportSite(open(hubDir()), path.join(tmp, "www/guide"));
     put(
       "www/host.html",
@@ -142,6 +183,14 @@ const mesh = (page: Page, name = "meshes/arm.stl") => page.getByRole("group", { 
 /** The 3D files a page loaded, and what draws them. */
 const about = (loaded: string[]) =>
   loaded.flatMap((u) => /(?:mesh(?:-worker)?\.js|[\w-]+\.(?:stl|obj))\b/.exec(u) ?? []);
+/** A mesh further down is read, and nothing of it drawn on the screen. */
+async function readAhead(page: Page, loaded: string[]) {
+  await onPaper(page).waitFor({ state: "attached" });
+  assert.deepEqual(new Set(about(loaded)), new Set(["mesh.js", "mesh-worker.js", "arm.stl"]));
+  assert.equal(await mesh(page).locator("canvas").count(), 0);
+}
+/** The picture a print has of a mesh, once it is there. */
+const onPaper = (page: Page, name?: string) => mesh(page, name).locator("img.mesh-view-paper[src]");
 async function shoot(what: Locator, name: string) {
   if (!process.env.PB_SHOTS) return;
   await what.page().waitForTimeout(300);
@@ -149,7 +198,7 @@ async function shoot(what: Locator, name: string) {
 }
 
 test(
-  "in a note: loaded when it comes on the screen, turned by a drag, the note scrolled by the wheel",
+  "in a note: read when the page is idle, turned by a drag, the note scrolled by the wheel",
   {
     skip,
     timeout: 120_000,
@@ -160,13 +209,11 @@ test(
       await page.getByRole("treeitem", { name: /^index\.md/ }).click();
       await page.locator(".pm-doc > h1", { hasText: "The arm" }).waitFor();
       await mesh(page).waitFor({ state: "attached" });
-      await page.waitForTimeout(500);
-      assert.deepEqual(about(loaded), [], "nothing for a mesh further down");
       const before = (await mesh(page).boundingBox())!.height;
+      await readAhead(page, loaded);
 
       await mesh(page).scrollIntoViewIfNeeded();
       await drawn(mesh(page));
-      assert.deepEqual(new Set(about(loaded)), new Set(["mesh.js", "mesh-worker.js", "arm.stl"]));
       assert.equal((await mesh(page).boundingBox())!.height, before, "the note doesn't move when it is drawn");
       assert.match(await mesh(page).locator(".chd").innerText(), /^meshes\/arm\.stl\s*mesh/);
       await shoot(mesh(page), "note");
@@ -206,15 +253,61 @@ test(
     }),
 );
 
+test(
+  "in a note: a right-drag opens no menu, and the keys go to the mesh pressed, not into the note",
+  {
+    skip,
+    timeout: 60_000,
+  },
+  () =>
+    pageOf(async (page) => {
+      await page.goto(`${app.url}?open=parts/wood.md&mode=blocks`);
+      const card = mesh(page, "meshes/arm.obj"),
+        canvas = card.locator("canvas").first(),
+        menu = page.getByRole("menuitem", { name: "Open file" });
+      await drawn(card);
+      const look = () => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+      const text = () => fs.readFileSync(path.join(hubDir(), "parts/wood.md"), "utf8");
+      await page.locator(".pm-doc h1").click(); // the caret
+      const { x, y } = (await canvas.boundingBox())!;
+      await page.mouse.move(x + 200, y + 150);
+      await page.mouse.down({ button: "right" });
+      await page.mouse.move(x + 260, y + 180, { steps: 4 });
+      await page.mouse.up({ button: "right" });
+      await page.waitForTimeout(300);
+      assert.equal(await menu.count(), 0, "it was moved");
+      await page.mouse.click(x + 200, y + 150, { button: "right" });
+      await menu.waitFor();
+      await page.keyboard.press("Escape");
+      await menu.waitFor({ state: "detached" });
+
+      await page.mouse.click(x + 200, y + 150);
+      let was = await look();
+      for (const key of ["ArrowRight", "ArrowUp", "+"]) {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(300);
+        const now = await look();
+        assert.notEqual(now, was, key);
+        was = now;
+      }
+      await page.waitForTimeout(700); // past the save of a note that was typed in
+      assert.equal(text(), FILES["parts/wood.md"]);
+    }),
+);
+
 test("in the reader", { skip, timeout: 60_000 }, () =>
   pageOf(async (page, loaded) => {
     await page.goto(`${app.url}reader/?page=index`);
-    await mesh(page).waitFor({ state: "attached" });
-    await page.waitForTimeout(300);
-    assert.deepEqual(about(loaded), []);
+    await readAhead(page, loaded);
     await mesh(page).scrollIntoViewIfNeeded();
     await drawn(mesh(page));
     await shoot(mesh(page), "reader");
+    // a link to the file downloads it, under its own name; the tab opened for it closes by itself
+    const [saved] = await Promise.all([
+      page.waitForEvent("download", { timeout: 20_000 }),
+      page.locator(".reader-doc a.wl", { hasText: "arm.stl" }).click(),
+    ]);
+    assert.equal(saved.suggestedFilename(), "arm.stl");
     // to the next page, whose mesh has a picture on it, and back
     await page.goto(`${app.url}reader/?page=parts%2Fwood`);
     await drawn(mesh(page, "meshes/arm.obj"));
@@ -247,9 +340,7 @@ test("a site: the mesh and what it is drawn with go along, and nothing for a hub
 
   await pageOf(async (page, loaded) => {
     await page.goto(`${at}guide/index.html`);
-    await mesh(page).waitFor({ state: "attached" });
-    await page.waitForTimeout(300);
-    assert.deepEqual(about(loaded), []);
+    await readAhead(page, loaded);
     await mesh(page).scrollIntoViewIfNeeded();
     await drawn(mesh(page));
     // to a page in a folder, without a reload
@@ -323,4 +414,102 @@ test("a note as one HTML file: the mesh is in it, and it draws it from the disk 
       );
     });
   }
+});
+
+test(
+  "which way is up: z of an STL and a PLY, y of an OBJ and a glTF, on the cube and on paper",
+  {
+    skip,
+    timeout: 60_000,
+  },
+  () =>
+    pageOf(
+      async (page) => {
+        await page.goto(`${app.url}?open=up.md&mode=blocks`);
+        for (const [kind, up] of Object.entries({ stl: "z", ply: "z", obj: "y", gltf: "y" })) {
+          const card = mesh(page, `up/post.${kind}`);
+          await card.scrollIntoViewIfNeeded();
+          await drawn(card, "20 × 20 × 90 · 12 triangles"); // the file's own numbers, either way
+          // the axis whose colour is highest on the cube
+          const named = await card
+            .locator("canvas")
+            .first()
+            .evaluate((c: HTMLCanvasElement) => {
+              const g = Object.assign(document.createElement("canvas"), { width: 110, height: 110 }).getContext("2d")!;
+              g.drawImage(c, c.width - 110, 0, 110, 110, 0, 0, 110, 110);
+              const { data } = g.getImageData(0, 0, 110, 110);
+              for (let i = 0; i < data.length; i += 4) {
+                const [red, green, blue] = data.subarray(i, i + 3),
+                  most = Math.max(red, green, blue);
+                if (most - Math.min(red, green, blue) > 60) return most === red ? "x" : most === green ? "y" : "z";
+              }
+            });
+          assert.equal(named, up, kind);
+          await onPaper(page, `up/post.${kind}`).waitFor({ state: "attached" });
+          const tall = await onPaper(page, `up/post.${kind}`).evaluate(async (img: HTMLImageElement) => {
+            await img.decode();
+            const { naturalWidth: width, naturalHeight: height } = img;
+            const g = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d")!;
+            g.drawImage(img, 0, 0);
+            const { data } = g.getImageData(0, 0, width, height);
+            const [columns, rows] = [new Set<number>(), new Set<number>()];
+            for (let i = 0; i < width * height; i++)
+              if (data[i * 4 + 3] > 128) {
+                columns.add(i % width);
+                rows.add(Math.floor(i / width));
+              }
+            return rows.size / columns.size;
+          });
+          assert.ok(up === "z" ? tall > 2 : tall < 1.5, `${kind} on paper: ${tall} times as tall as wide`);
+        }
+      },
+      { viewport: { width: 1500, height: 900 } },
+    ),
+);
+
+test("printed from the top: the picture of every mesh, whether or not it was on the screen", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  put("paper.html", (await noteHtml(open(hubDir()), "paper.md")).html);
+  await Promise.all(
+    Object.entries({
+      note: `${app.url}?open=paper.md&mode=blocks`,
+      sealed: `${app.url}?open=sealed.md&mode=blocks`,
+      reader: `${app.url}reader/?page=paper`,
+      site: `${at}guide/paper.html`,
+      one: `file://${path.join(tmp, "paper.html")}`,
+    }).map(([where, url]) =>
+      pageOf(async (page, loaded) => {
+        await page.goto(url);
+        for (const name of ["meshes/arm.stl", "meshes/arm.obj"])
+          await onPaper(page, name).waitFor({ state: "attached" });
+        const torn = mesh(page, "meshes/torn.stl"),
+          large = mesh(page, "meshes/large.stl");
+        await torn.locator(".mesh-view > .failed").waitFor({ state: "attached" });
+        assert.ok(!loaded.some((u) => u.includes("large.stl")), `${where}: read only when it is on the screen`);
+
+        const pdf = await page.pdf({
+          format: "A4",
+          path: path.join(process.env.PB_SHOTS ?? tmp, `paper-${where}.pdf`),
+        });
+        const pictures = pdf.toString("latin1").match(/\/Width 1399\s*\/Height 660\s*\/ColorSpace (?!\/DeviceGray)/g);
+        assert.equal(pictures?.length, 2, where);
+
+        await page.emulateMedia({ media: "print" });
+        for (const name of ["meshes/arm.stl", "meshes/arm.obj"]) {
+          const [card, picture] = await onPaper(page, name).evaluate((img) => {
+            const card = img.closest(".embedcard")!;
+            return [getComputedStyle(card).breakInside, img.clientWidth / card.clientWidth];
+          });
+          assert.equal(card, "avoid", `${where}: a card is on one sheet`);
+          assert.ok(picture > 0.95, `${where}: as wide as its card, not ${picture}`);
+        }
+        // what has no picture is its card, with its name and no empty frame
+        assert.match(await torn.innerText(), /torn\.stl is damaged/, where);
+        assert.match(await large.innerText(), /meshes\/large\.stl/, where);
+        assert.ok((await large.boundingBox())!.height < 120, where);
+      }),
+    ),
+  );
 });

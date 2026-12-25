@@ -10,9 +10,12 @@ const said = typeof document === "undefined" ? undefined : document.documentElem
 /** Others' page, and whether cells run from it; null: Malachite's own window. */
 export const guest: { cells: boolean } | null = said ? { cells: said === "cells" || said === "julia" } : null;
 
+let shared = !!guest || (typeof document !== "undefined" && "shared" in document.documentElement.dataset);
 /** Others are on this hub too, here or in the window of the computer that shares it: a change that comes in is
- *  someone's typing, and not this window's to undo. */
-export const sharedHub = !!guest || (typeof document !== "undefined" && "shared" in document.documentElement.dataset);
+ *  someone's typing, and not this window's to undo. In the sharing computer's own window it begins and ends with
+ *  `paperboat share`, while the window is open (useLive.ts). */
+export const sharedHub = () => shared;
+export const setSharedHub = (on: boolean) => void (shared = on);
 
 /** Why others' page can't go on as it is (Disconnected.tsx). */
 export type Gone = "signed-out" | "hub-closed";

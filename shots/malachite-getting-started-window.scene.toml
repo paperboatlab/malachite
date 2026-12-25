@@ -50,7 +50,7 @@ kind = "number"
 n = 4
 on = { label = "Notes", in = { help = "malachite.panel.rail" } }
 place = "center"
-dy = 21
+dy = 24
 
 [[mark]]
 kind = "number"

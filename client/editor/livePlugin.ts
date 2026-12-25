@@ -1,5 +1,5 @@
 // Markdown snapshots and offline block policy for the shared ProseMirror adapter.
-import { type Node, type NodeType, type Slice } from "prosemirror-model";
+import type { Node, NodeType, Slice } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
 import { AddMarkStep, AttrStep, RemoveMarkStep, ReplaceAroundStep, ReplaceStep } from "prosemirror-transform";
 import { Decoration, DecorationSet } from "prosemirror-view";
@@ -100,15 +100,20 @@ function align(tr: Transaction, doc: Node) {
   same(0);
 }
 
+/** The blocks of the note in `tr` become those of `doc`, which differ mostly in what a file can't hold: each block takes
+ *  that in place. */
+export function bring(tr: Transaction, doc: Node) {
+  align(tr, doc);
+  towards(tr, tr.doc, doc, 0);
+}
+
 function snapshotChange(state: EditorState, theirs: Theirs) {
   const text = serialize(state.doc),
     tr = mergeStep(state, text, theirs.text, false) ?? state.tr,
     doc = snapshot(theirs);
   if (!tr.doc.eq(doc)) {
-    // mergeStep has already applied the peer's Markdown changes. What still differs is mostly
-    // what a file can't hold, which each block takes in place.
-    align(tr, doc);
-    towards(tr, tr.doc, doc, 0);
+    // mergeStep has already applied the peer's Markdown changes
+    bring(tr, doc);
     for (const key of Object.keys(doc.attrs))
       if (key !== "orig" && tr.doc.attrs[key] !== doc.attrs[key]) tr.setDocAttribute(key, doc.attrs[key]);
   }

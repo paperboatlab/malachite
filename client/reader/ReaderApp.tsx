@@ -7,6 +7,7 @@ import {
   normalizeReaderMargin,
   Reader,
   useLightbox,
+  DocsWindow,
   type ReaderHeading,
   type ReaderMargin,
 } from "@paperboatlab/ui/reader";
@@ -16,7 +17,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { bookContents, type BookContents, type SearchPage } from "../../shared/reader/book.ts";
 import type { Contents } from "../../shared/reader/contents.ts";
 import type { ReaderConf } from "../../shared/types.ts";
-import { HELP } from "../help.ts";
+import { docsWindow, f1Key, HELP } from "../help.ts";
 import { rawSrc } from "../../shared/reader/embeds.ts";
 import { linkTips } from "./linkTips.ts";
 import { useLocalTimes } from "./localTime.ts";
@@ -151,6 +152,13 @@ function ReaderPage({ first }: { first: Look }) {
     setJump((n) => n + 1);
   }, []);
 
+  // F1: Malachite's docs in the docs window, at the reader's own page of them
+  useEffect(() => {
+    const on = f1Key();
+    addEventListener("keydown", on);
+    return () => removeEventListener("keydown", on);
+  }, []);
+
   // Ctrl K: search
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -251,6 +259,7 @@ function ReaderPage({ first }: { first: Look }) {
           onClose={() => setSearching(false)}
         />
       )}
+      <DocsWindow docs={docsWindow} />
       {gone}
     </>
   );

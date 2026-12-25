@@ -121,7 +121,7 @@ test("docs/export is as the code makes it, holds every id, and --check fails whe
   assert.ok(keys.some((k) => k.keys === "Ctrl Enter" && k.command === "note.runCell" && k.where === "editor"));
   assert.ok(keys.some((k) => k.keys === "Ctrl ," && k.from === "kit"));
   const f1 = keys.find((k) => k.keys === "F1");
-  assert.match(f1?.does ?? "", /its page in the Interface reference/);
+  assert.match(f1?.does ?? "", /at the page of the panel or dialog with the focus/);
   const commands = JSON.parse(fs.readFileSync(path.join(dir, "commands.json"), "utf8")).commands as {
     id: string;
     when?: string;

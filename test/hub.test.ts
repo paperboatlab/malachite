@@ -7,8 +7,9 @@ import { test } from "node:test";
 import { Index } from "../server/noteIndex.ts";
 import { hubLinks } from "../client/graphLinks.ts";
 import { split } from "../server/note.ts";
-import { execFileSync } from "node:child_process";
-import { Hub, ignoreTest, machine, Moved } from "../server/hub.ts";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import { Hub, ignoreTest, machine, Moved, MovedOn } from "../server/hub.ts";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 import { twoCases } from "./browser.ts";
@@ -723,6 +724,41 @@ test("the server answers a missing file with 404 and stays up", async () => {
   server.close();
 });
 
+test("what another program writes to a note at the same moment stays when a property is set, a save comes and it is sealed", async () => {
+  const v = new Hub(tmp()),
+    p = v.create("", "Card", "issue"),
+    file = v.resolve(p),
+    now = () => fs.readFileSync(file, "utf8");
+  // the server of a share: it has read the note, and writes it 300 ms later with a line more
+  const program = `
+    import { held } from ${JSON.stringify(import.meta.resolve("@paperboatlab/collab/hold"))};
+    import fs from "node:fs";
+    const [file, line] = process.argv.slice(1);
+    held(file, () => {
+      const text = fs.readFileSync(file, "utf8");
+      fs.writeSync(1, "read");
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300);
+      fs.writeFileSync(file, text + line + "\\n");
+    });`;
+  const meanwhile = async (line: string, change: () => void) => {
+    const child = spawn(process.execPath, ["--input-type=module", "-e", program, file, line], {
+        stdio: ["ignore", "pipe", "inherit"],
+      }),
+      ended = once(child, "exit");
+    await once(child.stdout, "data");
+    change();
+    await ended;
+    assert.ok(now().includes(`\n${line}\n`), `${line} stays`);
+  };
+  await meanwhile("one", () => v.setProp(p, "status", "done"));
+  assert.equal(split(now()).props.status, "done");
+  const was = now(),
+    base = createHash("sha256").update(was).digest("hex");
+  await meanwhile("two", () => assert.throws(() => v.write(p, `${was}mine\n`, base), MovedOn));
+  await meanwhile("three", () => v.seal(p));
+  assert.ok(split(now()).props.sealed);
+});
+
 test("a property is set on its own, logged, and refused on a sealed note", () => {
   const v = new Hub(tmp());
   const p = v.create("", "Card", "issue");
@@ -813,6 +849,13 @@ test("media: byte ranges for seeking; uploads never overwrite (a replaced file g
   assert.equal(await r.text(), "789");
   r = await fetch(`${base}/api/raw?path=media/clip.mp4`, { headers: { range: "bytes=20-" } });
   assert.equal(r.status, 416);
+  // what the browser saves it as
+  await up("parts/Größe 2 (Ann's).stl", "solid");
+  r = await fetch(`${base}/api/raw?path=${encodeURIComponent("parts/Größe 2 (Ann's).stl")}`);
+  assert.equal(
+    r.headers.get("content-disposition"),
+    "inline; filename*=UTF-8''Gr%C3%B6%C3%9Fe%202%20%28Ann%27s%29.stl",
+  );
   await up("media/clip.mp4", "edited", true);
   assert.equal(fs.readFileSync(hub.resolve("media/clip.mp4"), "utf8"), "edited");
   assert.deepEqual(

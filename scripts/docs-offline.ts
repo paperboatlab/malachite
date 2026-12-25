@@ -1,6 +1,6 @@
-// node scripts/docs-offline.ts <export>: the docs export Malachite ships reads with no connection. A release exports
-// its docs hub (`malachite hub site docs <export> --check`, with no --site, --guides or --version) and F1 opens it in
-// Malachite reader, offline: nothing it loads may come from another host. (Julix's scripts/docs-offline.ts, the same
+// node scripts/docs-offline.ts <export>: the docs export Malachite ships reads with no connection. The build exports
+// its docs hub to dist/docs (scripts/build.ts: `hub site docs … --check`, with no --site or --guides) and F1 opens it
+// in the docs window, offline: nothing it loads may come from another host. (Julix's scripts/docs-offline.ts, the same
 // check: keep them alike.)
 //
 // 1. The files: no page, stylesheet or script loads from another host (a script, a stylesheet, a font, a picture, a
@@ -18,8 +18,8 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium, type Page } from "playwright-core";
 
-const root = process.argv[2];
-if (!root || !fs.existsSync(path.join(root, "reader/contents.json"))) {
+const root = path.resolve(process.argv[2] ?? "");
+if (!process.argv[2] || !fs.existsSync(path.join(root, "reader/contents.json"))) {
   console.error("usage: node scripts/docs-offline.ts <export> (a folder `malachite hub site` wrote)");
   process.exit(2);
 }

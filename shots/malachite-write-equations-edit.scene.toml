@@ -6,8 +6,8 @@ name = "malachite-write-equations-edit"
 date = "2026-11-24T10:00:00"
 query = "?open=projects/tank-level/notes/step-response-5cm.md"
 [shots.crop]
-on = [{ text = "Model" }, { css = ".katex-display" }]
-pad = 36
+on = [{ text = "Model", pad = [36, 20] }, { css = ".katex-display", pad = [36, 36] }]
+pad = 0
 
 [open]
 launch = "malachite"
@@ -18,7 +18,7 @@ wait = { help = "malachite.page.notes" }
 sleep = 3
 
 [[step]]
-eval = "[...document.querySelectorAll('h2')].find(e => e.textContent.trim().startsWith(\"Model\")).scrollIntoView({block: 'start'})"
+eval = "[...document.querySelectorAll('h2')].find(e => e.textContent.trim().startsWith(\"Model\")).scrollIntoView({block: 'start'}); document.querySelector('.edit.blocks').scrollTop -= 60"
 
 [[step]]
 sleep = 1

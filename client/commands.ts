@@ -6,6 +6,7 @@ import {
   focusCommand,
   oneRowPerId,
   searchCommand,
+  F1_DOES,
   type Command,
   type CommandMenu,
   type Example,
@@ -30,8 +31,6 @@ export const MENUS: CommandMenu[] = [
 /** Why a command on the hub's own .paperboat/ is off. */
 export const OWN =
   "the hub's own (.paperboat/: its id and settings), read-only here: change the settings in Settings › Hub";
-/** What F1 does (the kit's helpAtFocus, with Malachite's docs where nothing with a help id has the focus). */
-export const F1_DOES = "On a panel, page or dialog: its page in the Interface reference. Elsewhere: Malachite's docs";
 /** What the commands need, in the docs' words. */
 const HUB = "a hub is open",
   NOTE = "a note is open",
@@ -457,13 +456,12 @@ export function malachiteCommands(c: CommandsOf): Command[] {
         run: c.on.emptyTrash,
       },
       searchCommand(c.on.search), // Search…, the first entry of Help
-      // F1 is the kit's helpAtFocus (App.tsx): the page of the panel or dialog with the focus; its entry says so
+      // F1 is the kit's helpAtFocus (windowCommands.tsx): the docs window at the page of what has the focus
       {
         id: "help.docs",
         label: "Malachite docs",
         menu: "help",
         group: "docs",
-        icon: "link-external",
         shortcut: "F1",
         keyDoes: F1_DOES,
         run: c.on.docs,

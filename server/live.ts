@@ -22,7 +22,7 @@ import { parse, serialize } from "../shared/noteDocument.ts";
 import { become, mergeText, readBefore, rewritten, take } from "../shared/noteMerge.ts";
 import type { Presence } from "../shared/types.ts";
 import type { Edits, Part } from "./edits.ts";
-import { type Hub, HubError, Moved, withoutPlaces } from "./hub.ts";
+import { type Hub, HubError, Moved, MovedOn, textHash, withoutPlaces } from "./hub.ts";
 import { split } from "./note.ts";
 import { Reply } from "./routes/context.ts";
 import { actAs, asAuthor, type Who } from "./who.ts";
@@ -121,6 +121,8 @@ export type LiveOf = {
   edits: () => Edits | undefined;
   /** A version now, of whatever was written since the last one. */
   commit: () => unknown;
+  /** A live note's file was renamed or moved by another Malachite (hostShare.ts: the sharing computer's own window). */
+  moved?: (from: string, to: string) => void;
   now?: () => number;
   /** How long after the last change the file is written. */
   writeMs?: number;
@@ -459,6 +461,7 @@ export class Live {
     // the window asks by the old name: it hears the new one, unless that is no note, which nobody types in live
     if (to?.toLowerCase().endsWith(".md")) throw new Moved(rel, to);
     hub.writable(rel);
+    if (!this.sessions.has(rel)) this.follow(hub); // asked by its new name before the watcher told of it
     return rel;
   }
   private session(w: Window, p: unknown): Session {
@@ -541,6 +544,9 @@ export class Live {
       this.tellWho();
       return { sealed: true };
     }
+    // what the window saved in the file a moment ago, before it joined, is in the note it joins
+    const open = this.sessions.get(rel);
+    if (open && !open.half && !bytes.equals(open.written)) this.outside(open, bytes);
     let s = this.sessions.get(rel);
     if (!s) {
       s = {
@@ -835,11 +841,21 @@ export class Live {
     }
     this.tellWho();
   }
+  /** The live notes whose files another Malachite renamed or moved go with them. */
+  private follow(hub: Hub) {
+    for (const { rel } of [...this.sessions.values()]) {
+      const to = asAuthor(() => hub.movedTo(rel));
+      if (!to) continue;
+      this.moved(rel, to);
+      this.o.moved?.(rel, to);
+    }
+  }
   /** What the watcher saw, or a route that wrote: every live note's file against what it was made on. `seen`: a
    *  route's change, made on what the file held. */
   settle(seen = false) {
     const hub = this.o.hub();
     if (!hub) return;
+    this.follow(hub);
     for (const s of [...this.sessions.values()]) {
       const now = this.read(hub, s.rel);
       // a file that is waited for stays so, whoever else wrote meanwhile
@@ -892,13 +908,15 @@ export class Live {
       edits.saves(rel, s.pending, this.o.commit, (text, by) => {
         if (s.written.equals(Buffer.from(text, "utf8"))) return; // an empty line at the end: the file has this text
         // A timer or a request by another person can flush several authors' changes.
-        const write = () => hub.write(rel, text);
+        // made on what the file held: one that another server wrote since is left (below)
+        const write = () => hub.write(rel, text, textHash(s.written.toString("utf8")));
         if (by) actAs(by, (p, how) => checkPath(hub, p, how), write);
         else asAuthor(write);
         s.written = Buffer.from(text, "utf8");
       });
     } catch (e) {
-      this.waiting(s, words(e));
+      if (e instanceof MovedOn) this.write(rel, atOnce);
+      else this.waiting(s, words(e));
       return;
     }
     s.past = s.past.filter((p) => this.now() - p.until < STALE_MS);

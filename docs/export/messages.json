@@ -435,6 +435,18 @@
       "fix": "Make it a hub, or open a hub instead."
     },
     {
+      "id": "malachite.msg.old-trash-left",
+      "level": "warning",
+      "from": "server",
+      "title": "Some of what you threw away here before isn't in the hub's Trash",
+      "detail": "it couldn't be moved there from {left}",
+      "params": {
+        "left": "where each thing is, and why it stayed"
+      },
+      "meaning": "Each app keeps what you delete in a plain folder in a trash of its own. When the folder becomes a hub, all of it moves to the hub's Trash. These couldn't be moved and stay where they are; nothing was deleted.",
+      "fix": "Put right what the words in brackets say, then move each folder named there into the hub's .paperboat/trash/."
+    },
+    {
       "id": "malachite.msg.hub-folder-exists",
       "level": "error",
       "from": "server",
@@ -2805,7 +2817,7 @@
       "params": {
         "board": "the Board's name"
       },
-      "meaning": "The Board was removed (its ⋯ › Remove board), and its file with it.",
+      "meaning": "The Board was removed (its ⋮ › Remove board), and its file with it.",
       "fix": "Undo brings the Board back, with every card on it."
     },
     {

@@ -47,7 +47,7 @@ Bold and italic have no key. Type the marks, as in `**bold**`, or select the wor
 | {kbd}`Del`, {kbd}`Backspace` | Deletes them |
 | {kbd}`Enter`, {kbd}`Esc` | Goes back to the text |
 
-Moving and duplicating work while you type too, on the block with the cursor.
+Moving and duplicating work while you type too, on the block with the cursor. While you [[guides/write/edit-a-note#move-and-change-blocks|drag a block]] with the mouse, {kbd}`Esc` cancels the move.
 
 ## In special blocks
 

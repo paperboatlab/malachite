@@ -284,15 +284,19 @@ test("a file with too many shapes: the first 5000 read, marked to open view-only
   );
 });
 
-test("an arrow's words are on no line and on no other words", { skip, timeout: 60_000 }, async () => {
+test("an arrow's words are on no line, on no other words and under no shape", { skip, timeout: 60_000 }, async () => {
   const box = (id: string, x: number, y: number) => ({ id, kind: "box" as const, x, y, w: 128, h: 44, text: id });
-  // one below another; two below one box; two beside one box, above and below; one a little to the side
+  // one below another; two below one box; two beside one box, above and below; one a little to the side; two boxes
+  // close beside each other, at different heights, with words that fit the gap and words wider than it
   const svg = toSvg({
     shapes: [
       ...[box("a", 0, 0), box("b", 0, 160)],
       ...[box("c", 400, 0), box("d", 256, 160), box("e", 544, 160)],
       ...[box("f", 0, 400), box("g", 300, 312), box("h", 300, 488)],
       ...[box("i", 760, 0), box("j", 780, 160)],
+      ...[box("k", 1000, 0), box("l", 1160, 40)],
+      ...[box("m", 1000, 300), box("n", 1160, 340)],
+      ...[box("o", 1000, 500), box("p", 1160, 500)],
     ],
     arrows: [
       { from: "a", to: "b", text: "then" },
@@ -301,6 +305,9 @@ test("an arrow's words are on no line and on no other words", { skip, timeout: 6
       { from: "f", to: "g", text: "yes" },
       { from: "f", to: "h", text: "no" },
       { from: "i", to: "j", text: "retry" },
+      { from: "k", to: "l", text: "yes" },
+      { from: "m", to: "n", text: "not settled" },
+      { from: "o", to: "p", text: "once more" },
     ],
   });
   const browser = await chromium.launch({ executablePath: chrome });
@@ -314,7 +321,15 @@ test("an arrow's words are on no line and on no other words", { skip, timeout: 6
       }));
       const lines = [...document.querySelectorAll<SVGPathElement>("path.w")];
       const out: string[] = [];
+      const shapes = [...document.querySelectorAll<SVGGraphicsElement>(".s")].map((s) => s.getBBox());
       for (const { text, box } of words) {
+        if (
+          shapes.some(
+            (s) =>
+              s.x < box.x + box.width && box.x < s.x + s.width && s.y < box.y + box.height && box.y < s.y + s.height,
+          )
+        )
+          out.push(`${text}: under a shape`);
         for (const l of lines)
           for (let at = 0, end = l.getTotalLength(); at <= end; at += 2) {
             const p = l.getPointAtLength(at);

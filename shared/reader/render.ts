@@ -104,7 +104,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
   const resolve = (l: string) => hub.resolve(l, here);
   const dir = dirOf(here);
   const src = hub.src ?? rawSrc;
-  const miss = (target: string, kind: "link" | "embed" | "guide" | "reference", why?: string) =>
+  const miss = (target: string, kind: "link" | "embed" | "part" | "guide" | "reference", why?: string) =>
     hub.miss?.({ from: here, target, kind, ...(why ? { why } : {}) });
   // a file a link names that isn't written yet: Create makes it at `to` when it is one Malachite starts
   const can = (to: string) => create && !!startable(to);
@@ -138,10 +138,11 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
     const [cls, caption] = isDiagram(image ? (t as Tokens.Image).href : (t as Wiki).target)
       ? ["dg-fig", `<b>${words}</b>`]
       : ["media img", words];
+    // "Diagram" is what `/` › Diagram names a drawing: its alternative text, never a caption
     const under =
       written !== undefined
         ? `<figcaption class="written">${written.html}</figcaption>`
-        : words
+        : words && !(cls === "dg-fig" && words === "Diagram")
           ? `<figcaption>${caption}</figcaption>`
           : "";
     const said = written && !words ? html.replace(/ alt=""/g, () => ` alt="${esc(written.words)}"`) : html;
@@ -165,7 +166,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       ? mediaOf(p) === "image"
         ? pictureHtml(hub, p, alt)
         : wikiFileLink(p, target, "", alt, label)
-      : embedHtml(hub, p, part, alt, nested);
+      : embedHtml(hub, p, part, alt, nested, (why) => miss(`${target}#${part}`, "part", why));
   /** The platform guide's page `id` ("" its start) for a reference block's line on the shared entries: this hub's own
    *  page when it is the platform's, else the guide's address in this build; null when there is none (text). */
   const platformAt = (id: string): string | null => {

@@ -47,6 +47,7 @@ import { typeHeld } from "./fileActions.ts";
 import type { FileActions } from "./fileMenu.ts";
 import type { RegistryApp } from "./files.tsx";
 import { FileView } from "./FileView.tsx";
+import { guest } from "./guest.ts";
 import { HELP, toast } from "./help.ts";
 import type { PlainText } from "./hubLoad.ts";
 import { type CodeLook, NoteCell, PropsEditor } from "./Note.tsx";
@@ -91,8 +92,6 @@ export type NoteBayProps = {
   links: Links | null;
   toc: TocLook;
   session?: LiveSession;
-  /** The note's editor began with a session (useLive.ts): it stays as it is when live editing ends. */
-  began: boolean;
   editing: string;
   liveProps: Props;
   liveView: RefObject<EditorView | null>;
@@ -192,7 +191,6 @@ export function NoteBay(o: NoteBayProps) {
     links,
     toc,
     session,
-    began,
     editing,
     liveProps,
     liveView,
@@ -240,7 +238,8 @@ export function NoteBay(o: NoteBayProps) {
   const info = note ? `${count(words, "word")} · ${count(note.cells.length, "cell")}` : `${lines} LOC`;
   const counts = `${count(links?.backlinks.length ?? 0, "backlink")} · ${count(links?.links.length ?? 0, "link")}`;
   const status = session?.status();
-  const sourceLock = session && (editing || status?.away || !status?.joined);
+  // on the computer that shares the hub what is typed is safe while the share is out of reach: only another's typing locks
+  const sourceLock = session && (editing || (guest && (status?.away || !status?.joined)));
   const sourceModal = mode === "source" && !!note && prose.keymap !== "standard";
   const cursorMode = useCursorMode(sourceModal ? prose.keymap : "standard");
   // CodeMirror forbids coordsAtPos synchronously inside ViewPlugin.update (cursorModeBridge catches it and emits
@@ -446,7 +445,7 @@ export function NoteBay(o: NoteBayProps) {
                   }
                 />
                 <BlockEditor
-                  key={`${editorKey(note.path)}:${note.sealed}:${restored}:${began}`}
+                  key={`${editorKey(note.path)}:${note.sealed}:${restored}`}
                   session={session}
                   path={note.path}
                   states={docStates}
@@ -525,7 +524,7 @@ export function NoteBay(o: NoteBayProps) {
                     if (session) {
                       if (sourceLock || session.text === text) return;
                       session.source(text);
-                      if (!session.pending) return;
+                      if (!session.pending && !session.status().off) return;
                     }
                     typed(note.path, text);
                   }}

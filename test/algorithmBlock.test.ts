@@ -155,7 +155,10 @@ test("an exported note's algorithm: a heading and lists, narrow without sideways
   const tmp = tempDir("malachite-algorithm-html-"),
     dir = path.join(tmp, "hub");
   makeHub(dir, { id: "h_algorithmhtml", name: "Furuta Lab" });
-  fs.writeFileSync(path.join(dir, "Algorithms.md"), NOTE);
+  fs.writeFileSync(
+    path.join(dir, "Algorithms.md"),
+    NOTE.replace("Bisection", "Bisection // halving").replace("a tolerance tol", "a tolerance tol  // above zero"),
+  );
   const hub = new Hub(dir),
     index = new Index(hub);
   index.build();
@@ -174,10 +177,31 @@ test("an exported note's algorithm: a heading and lists, narrow without sideways
       page = await context.newPage();
     await page.goto(`file://${out}`);
     const tree = await page.locator(".algo").ariaSnapshot();
-    assert.match(tree, /heading "Algorithm 1 Bisection" \[level=2\]/);
+    assert.match(tree, /heading "Algorithm 1 Bisection halving" \[level=2\]/);
     assert.match(tree, /- list:\n\s+- listitem:/);
     assert.ok(tree.match(/- list:/g)!.length >= 2, "the steps inside the loop are a list of their own");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    // the ▷ of the title's and the input's remark stands a space behind the last word
+    await page.setViewportSize({ width: 900, height: 700 });
+    const gaps = await page.locator(".algo :is(.algo-title, .algo-io p):has(.algo-remark)").evaluateAll((lines) =>
+      lines.map((line) => {
+        const remark = line.querySelector(".algo-remark")!,
+          walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT),
+          word = document.createRange();
+        for (let t = walk.nextNode() as Text | null; t && !remark.contains(t); t = walk.nextNode() as Text | null)
+          if (t.data.trim()) {
+            word.setStart(t, t.data.trimEnd().length - 1);
+            word.setEnd(t, t.data.trimEnd().length);
+          }
+        return remark.getBoundingClientRect().left - word.getBoundingClientRect().right;
+      }),
+    );
+    assert.equal(gaps.length, 2);
+    assert.ok(
+      gaps.every((g) => g > 2),
+      String(gaps),
+    );
+    await page.setViewportSize({ width: 320, height: 700 });
     const colours = () =>
       page
         .locator(".algo :is(.algo-title, .algo-n, .algo-text, .algo-remark)")

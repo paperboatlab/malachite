@@ -1,20 +1,29 @@
 // The Malachite app server: `malachite [<hub>] [--port N]`. Serves the page (dist/), a JSON API over the
 // hub it works in (switched at runtime: open, new, close; none is the Start page), the shared store
 // (`recent.json`, `settings.json`), and Server-Sent Events for what changes (files, cells, runtimes). It listens on 127.0.0.1 only
-// and answers only requests addressed to it (Host) from its own page (Origin), so a web page elsewhere
-// can't drive it.
+// and answers only the programs of the user it runs as, and of these only requests addressed to it (Host) from its own
+// page (Origin), so a web page elsewhere can't drive it.
 import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isTrustedHub, PAGE_ROUTE, PBR_ROUTE, pbrRelay, serverHello, servePage } from "@paperboatlab/ui/app-server";
+import {
+  isTrustedHub,
+  ownUserOnly,
+  PAGE_ROUTE,
+  PBR_ROUTE,
+  pbrRelay,
+  serverHello,
+  servePage,
+} from "@paperboatlab/ui/app-server";
 import { checkWritable, removeWithin, WriteError, writeWhole } from "@paperboatlab/ui/write-server";
 import { SITE_ROUTE, serveSite } from "./site.ts";
 import { Control, ControlError } from "./control.ts";
 import { Index } from "./noteIndex.ts";
 import { isResultsEvent, NoSession, Sessions } from "./sessions.ts";
 import { Edits, FILES, LINES } from "./edits.ts";
+import { HostShare } from "./hostShare.ts";
 import { Live, type LiveTimes } from "./live.ts";
 import { kept, notKept as notWritten } from "./kept.ts";
 import { hold, isBusy, LONG_MS, whenFree, withLock } from "./fileLock.ts";
@@ -105,6 +114,8 @@ export function serve(
   let share: Share | undefined;
   let shared: Share | undefined; // the same, for what was made before it
   let live: Live | undefined;
+  /** The hub shared by another server, `paperboat share`'s: this one's own pages edit their notes there. */
+  const hostShare = new HostShare(() => cur?.hub.root);
   const emit = (e: Record<string, unknown>) => {
     broadcast(clients, `data: ${JSON.stringify(e)}\n\n`);
     share?.emit(e);
@@ -461,7 +472,10 @@ export function serve(
       if (url.pathname.startsWith(SITE_ROUTE)) return serveSite(req, res, cur?.hub, url.pathname);
       const results = url.pathname.startsWith(PBR_ROUTE);
       if (!results && !url.pathname.startsWith("/api/") && url.pathname !== "/events")
-        return file(res, url.pathname, { guest, shared: !!share });
+        return file(res, url.pathname, {
+          guest,
+          shared: !!share || (distPath(url.pathname).endsWith("index.html") && (await hostShare.shared())),
+        });
       if (url.pathname === "/events" && guest) return guest.listen();
       if (url.pathname === "/events") {
         res.writeHead(200, {
@@ -477,6 +491,7 @@ export function serve(
           live?.closed(res);
         });
         live?.open(res, url.searchParams.get("window"), null);
+        if (!sharing) hostShare.open(res, url.searchParams.get("window"));
         return;
       }
       res.setHeader(SERVER_HEADER, serverId);
@@ -512,6 +527,7 @@ export function serve(
         index.update(p);
         return send(res, 200, { path: p });
       }
+      if (!sharing && url.pathname.startsWith("/api/live/") && mine(req) && (await hostShare.pass(req, res))) return;
       const body =
         req.method === "GET" ? {} : await json(req, url.pathname.startsWith("/api/live/") ? LIVE_MAX : undefined);
       guest?.check(url, body);
@@ -603,6 +619,7 @@ export function serve(
     else if (gateway) void shared!.gateway(req, res, gateway);
     else void answer(req, res);
   });
+  ownUserOnly(server, "Malachite");
   // the open hub's results files, to read: nothing of the page's or of others' writes one here
   const pbr = pbrRelay(server, {
     folder: () => cur?.hub.root,
@@ -615,6 +632,7 @@ export function serve(
       hub: () => (cur && shared && real(cur.hub.root) === shared.root ? cur.hub : undefined),
       edits: () => (cur && shared && real(cur.hub.root) === shared.root ? cur.edits : undefined),
       commit: () => cur?.flushHistory(),
+      moved: (from, to) => emit({ type: "moved", from, to }),
       writeMs,
       ...times,
     });
@@ -632,7 +650,7 @@ export function serve(
     });
     if (gateway) shared.attachGateway(server, gateway);
     else shared.attachOwn(server, ownPage, clients);
-  }
+  } else server.on("upgrade", (req, s, head) => (ownPage(req) ? hostShare.upgrade(req, s, head) : s.destroy()));
 
   server.once("listening", () => {
     listens = (server.address() as AddressInfo).port;
@@ -647,6 +665,7 @@ export function serve(
     unwatch();
     clearInterval(alive);
     live?.stop();
+    hostShare.stop();
     share?.close();
     cur?.close(true);
     finishPacks(notPacked);

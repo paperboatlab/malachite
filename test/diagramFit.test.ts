@@ -1,5 +1,6 @@
 // Three steps fits its drawing to the canvas: on a narrow canvas (Files and Links open, a 1200px window) Plan, Do and
-// Check are all inside it (malachite#460). Needs the built page and a Chrome, as keys.test.ts.
+// Check are all inside it (malachite#460). The tools' keys work at once. Needs the built page and a Chrome, as
+// keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -68,6 +69,9 @@ test("Three steps fits Plan, Do and Check inside a narrow canvas", { skip, timeo
       const b = (await surf.locator(".dg-n", { hasText: t }).boundingBox())!;
       assert.ok(b.x >= canvas.x && b.x + b.width <= canvas.x + canvas.width, `${t} still inside the canvas`);
     }
+    // the button went with the empty canvas: a tool's key works with no click on the canvas first
+    await page.keyboard.press("d");
+    await surf.getByRole("button", { name: "Decision", pressed: true }).waitFor({ timeout: 5000 });
     assert.deepEqual(errors, [], "no error in the page");
   } finally {
     await close();

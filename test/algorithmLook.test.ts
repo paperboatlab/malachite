@@ -61,6 +61,14 @@ for each v in the neighbours of s
   assert.equal(all[5], "3 /a/ ← /s/ + 1▷ see https://example.org/a and a new node");
 });
 
+test("a remark of the title, the input or the output stands a space behind its words", () => {
+  assert.deepEqual(read("Algorithm: Sum // of a list\nInput: x // the list\nOutput: s // what it comes to"), [
+    "*Algorithm 1* Sum ▷ of a list",
+    "*Input:* x ▷ the list",
+    "*Output:* s ▷ what it comes to",
+  ]);
+});
+
 test("the text of a note stays text, wherever it stands", () => {
   const out = draw(`Algorithm: <img src=x onerror=alert(1)>
 Input: <script>alert(1)</script>

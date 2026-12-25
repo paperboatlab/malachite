@@ -290,6 +290,25 @@ test("a hidden file a page names is not in the export, by its own path or throug
   for (const f of filesIn(out)) assert.ok(!fs.readFileSync(path.join(out, f), "utf8").includes(secret), f);
 });
 
+test("a title with inline code keeps its words: the tab, the contents, the search, a link", { skip }, async () => {
+  const tmp = tempDir("malachite-site-");
+  const root = guide(path.join(tmp, "hub"), {
+    ".paperboat/hub.toml": GUIDE[".paperboat/hub.toml"],
+    "index.md": "# Commands\n\nRun [[pbr]].\n\n```toctree\n[[pbr]]\n```\n",
+    "pbr.md": "# The `pbr` command\n\nIt reads a results file.\n",
+  });
+  const out = path.join(tmp, "site");
+  await exportSite(open(root), out, dist(path.join(tmp, "dist")));
+  const read = (f: string) => fs.readFileSync(path.join(out, f), "utf8");
+  assert.match(read("pbr.html"), /<title>The pbr command[ <]/);
+  assert.match(read("index.html"), /<a class="wl" [^>]*data-titled>The pbr command<\/a>/);
+  assert.match(read("index.html"), /<nav [\s\S]*The pbr command[\s\S]*<\/nav>/);
+  for (const f of ["reader/contents.json", "reader/search.json"]) {
+    assert.match(read(f), /"The pbr command"/, f);
+    assert.ok(!read(f).includes("The  command"), f);
+  }
+});
+
 test("a link to another page's heading: an href with its #heading; the check fails on no page or no heading", {
   skip,
 }, async () => {

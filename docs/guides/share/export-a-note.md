@@ -31,7 +31,7 @@ You can send the file by mail or put it in a chat. It holds no script, so nothin
 
 ## Make a PDF
 
-Open the exported file in your browser and print it to a PDF. Before that, unfold the scripts and callouts whose words should be readable, and scroll past every 3D model once so that it is drawn. On paper a video is an empty box, so put a picture beside a video that the report depends on.
+Open the exported file in your browser and print it to a PDF. Before that, unfold the scripts and callouts whose words should be readable. On paper a video is an empty box, so put a picture beside a video that the report depends on.
 
 In a browser tab you can also print the open note itself, with {kbd}`Ctrl P`. On paper it is the note alone, with its properties and without the window around it.
 
