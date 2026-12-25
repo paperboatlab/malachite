@@ -1,7 +1,6 @@
 // How Malachite reader shows a hub: `.paperboat/reader.toml`, eight keys (title, icon, accent, start, other_pages, margin,
-// on_this_page, hidden), set from Settings › Hub › Reader or `paperboat hub config`, and by hand the bar's `[[links]]` and
-// `shots_scale` (how many pixels a screenshot has for each one it is drawn on). A hub without the file reads with the
-// defaults; a key that is wrong reads as its default, and `wrong` says why (the pane shows it). Read and changed with
+// on_this_page, hidden), set from Settings › Hub › Reader, and by hand the bar's `[[links]]` and `shots_scale` (how many
+// pixels a screenshot has for each one it is drawn on). A hub without the file reads with the defaults; a key that is wrong reads as its default, and `wrong` says why (the pane shows it). Read and changed with
 // the TOML subset hubToml.ts uses: top-level `key = "value"` lines, each changed in its place, so the rest of the file
 // (comments, keys Malachite doesn't know, tables) stays as written; a key set back to its default goes.
 import fs from "node:fs";
@@ -55,7 +54,9 @@ export const READER_MARGINS: Record<ReaderConf["margin"], { max: string; padX: s
 export const readerMargin = (value: unknown): ReaderConf["margin"] =>
   MARGINS.includes(value as ReaderConf["margin"]) ? (value as ReaderConf["margin"]) : "normal";
 const PICTURE = /\.(png|jpe?g|gif|webp|svg)$/i;
-const HEAD = "# How Malachite reader shows this hub. Set from Settings › Hub › Reader or `paperboat hub config`.";
+const HEAD = "# How Malachite reader shows this hub. Set from Settings › Hub › Reader.";
+/** Whether a line is that comment, as this Malachite or an earlier one wrote it. */
+const isHead = (line: string) => line.startsWith("# How Malachite reader shows this hub.");
 
 export const readerFile = (root: string) => path.join(root, ".paperboat", "reader.toml");
 
@@ -183,11 +184,11 @@ export function withReaderKey(text: string, key: ReaderKey, value: string): stri
   else {
     let after = end - 1;
     // the comment over the first table stays with it
-    if (end < lines.length) while (after >= 0 && /^\s*#/.test(lines[after]) && lines[after] !== HEAD) after--;
+    if (end < lines.length) while (after >= 0 && /^\s*#/.test(lines[after]) && !isHead(lines[after])) after--;
     while (after >= 0 && !lines[after].trim()) after--;
     lines.splice(after + 1, 0, `${key} = ${toml}`);
   }
-  if (lines.every((x) => !x.trim() || x === HEAD)) return null;
+  if (lines.every((x) => !x.trim() || isHead(x))) return null;
   return lines.join("\n") + "\n";
 }
 
@@ -257,8 +258,11 @@ function linkTables(text: string): Map<string, string | null>[] {
   return out;
 }
 
+/** The keys that are the whole file's: under a `[[links]]` line they are the link's, which has no such key. */
+const OWN_KEYS = [...READER_KEYS, "shots_scale", "platform"].filter((k) => k !== "title" && k !== "icon");
+
 /** The bar's links: those with a title, an icon of the kit's and an address a browser opens elsewhere, the first three;
- *  and why each of the others is left out. */
+ *  why each of the others is left out, and which settings of the reader stand under a link, where they do nothing. */
 export function readerLinks(text: string): Pick<ReaderConf, "links" | "wrongLinks"> {
   const links: ReaderConf["links"] = [],
     wrongLinks: Said[] = [];
@@ -272,6 +276,8 @@ export function readerLinks(text: string): Pick<ReaderConf, "links" | "wrongLink
     else links.push({ title, icon: icon as ReaderConf["links"][number]["icon"], url });
   }
   for (const l of links.splice(MAX_LINKS)) wrongLinks.push(say("malachite.msg.reader-links-many", { title: l.title }));
+  for (const key of OWN_KEYS)
+    if (linkTables(text).some((t) => t.has(key))) wrongLinks.push(say("malachite.msg.reader-key-below-links", { key }));
   return { links, wrongLinks };
 }
 
@@ -362,7 +368,12 @@ export function readerConf(hub: Hub, notes: string[]): ReaderConf {
     hidden = [...new Set(kept.filter((e): e is string => e !== null))];
     const bad = entries.find((_e, i) => kept[i] === null);
     if (bad !== undefined) wrong.hidden = say("malachite.msg.reader-hidden-path", { path: bad });
-  } else wrong.hidden = say("malachite.msg.reader-hidden", { value: "not a list of text" });
+  } else {
+    const value = linesOf(text.split("\n")).keys.get("hidden")!.value.replace(/\s+/g, " ");
+    wrong.hidden = say("malachite.msg.reader-hidden", { value });
+  }
+  if (written.margin && !(MARGINS as readonly string[]).includes(written.margin))
+    wrong.margin = say("malachite.msg.reader-margin", { value: written.margin });
   const shots = shotsScale(text);
   if (shots.wrong) wrong.shots_scale = shots.wrong;
   return {
@@ -409,7 +420,7 @@ function inHub(hub: Hub, rel: string): string | null {
   }
 }
 
-/** A `hidden` value from Settings or `paperboat hub config reader.hidden`: a JSON list of paths, or paths split by commas
+/** A `hidden` value from Settings: a JSON list of paths, or paths split by commas
  *  (a glob's own commas can't be written there: use the list); each from the hub's root, once; as JSON text. A path
  *  that is none (empty, absolute, climbing out of the hub) is refused with words. */
 function hiddenValue(v: string): string {
@@ -433,7 +444,7 @@ function hiddenValue(v: string): string {
   return JSON.stringify(out);
 }
 
-/** One key changed (Settings › Hub › Reader, `paperboat hub config`): checked, written in its place, logged. */
+/** One key changed (Settings › Hub › Reader): checked, written in its place, logged. */
 export function setReader(hub: Hub, key: string, value: string) {
   hub.writable();
   if (!(READER_KEYS as readonly string[]).includes(key))

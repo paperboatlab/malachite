@@ -471,8 +471,11 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
     guides: so.guides,
     hidden: conf.hidden,
     hiddenLinks,
-    // the start note is in the contents' own problems
-    settings: [...Object.entries(conf.wrong).flatMap(([k, w]) => (k === "start" ? [] : w)), ...conf.wrongLinks],
+    // with no note to open on at all, the contents' own problem says it
+    settings: [
+      ...Object.entries(conf.wrong).flatMap(([k, w]) => (k === "start" && !conf.start ? [] : w)),
+      ...conf.wrongLinks,
+    ],
   });
   return { folder, pages: pages.length, files, problems };
 }

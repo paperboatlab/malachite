@@ -308,6 +308,30 @@ const FIXTURES: {
     says: /^warning: \.paperboat\/reader\.toml: The link Lab has an address the reader doesn't open: javascript:alert\(1\): the reader leaves the link out$/,
   },
   {
+    name: "a start note that isn't there",
+    change: { ".paperboat/reader.toml": 'start = "gone.md"\n' },
+    level: "warning",
+    kind: "reader-setting",
+    says: /^warning: \.paperboat\/reader\.toml: The start note gone\.md isn't in the hub: the reader opens on \S+\.md, the first note by path$/,
+  },
+  {
+    name: "a margin that is none of the three",
+    change: { ".paperboat/reader.toml": 'margin = "wide"\n' },
+    level: "warning",
+    kind: "reader-setting",
+    says: /^warning: \.paperboat\/reader\.toml: margin is "zen", "normal" or "fill", not "wide": the reader uses normal$/,
+  },
+  {
+    name: "a setting of the reader below a link of the bar",
+    change: {
+      ".paperboat/reader.toml":
+        '[[links]]\ntitle = "Lab"\nicon = "github"\nurl = "https://example.org"\nshots_scale = 2\n',
+    },
+    level: "warning",
+    kind: "reader-setting",
+    says: /^warning: \.paperboat\/reader\.toml: shots_scale stands below a \[\[links\]\] line in reader\.toml: it counts as a part of that link, and the reader doesn't use it$/,
+  },
+  {
     name: "a help id of the Launcher's export (export/launcher/help-ids.json) that no page documents",
     change: { "export/launcher/help-ids.json": helpIds("launcher.page.start") },
     kind: "help-id-undocumented",
