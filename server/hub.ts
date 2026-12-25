@@ -15,7 +15,15 @@ import { withLock } from "./fileLock.ts";
 import { viewsPlace, type ViewsPlace } from "./gitIgnore.ts";
 import { HubUnreadable, hubToml } from "@paperboatlab/ui/app-server";
 import { FolderTrash, TrashError, stampOf, type Stamp } from "@paperboatlab/ui/trash-server";
-import { checkWithin, checkWritable, removeWithin, writeNew, writeWhole } from "@paperboatlab/ui/write-server";
+import {
+  checkWithin,
+  checkWritable,
+  openWithin,
+  removeWithin,
+  WriteError,
+  writeNew,
+  writeWhole,
+} from "@paperboatlab/ui/write-server";
 import { checkWho, mayRead, mayWrite, whoActs } from "./who.ts";
 import { fenceAt } from "../shared/cells.ts";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
@@ -650,7 +658,7 @@ export class Hub {
           const abs = this.resolve(rel),
             st = fs.statSync(abs);
           if (st.isFile() && st.size <= VIEW_MAX)
-            out.push({ path: rel, mtime: st.mtimeMs, text: fs.readFileSync(abs, "utf8") });
+            out.push({ path: rel, mtime: st.mtimeMs, text: this.bytes(rel).toString("utf8") });
         } catch {
           /* gone, or out of the hub */
         }
@@ -1142,10 +1150,51 @@ export class Hub {
   }
 
   read(rel: string): string {
+    return this.bytes(rel).toString("utf8");
+  }
+
+  /** A file's bytes, opened as `open` does. */
+  bytes(rel: string, check?: (at: string) => void): Buffer {
+    return this.opened(rel, (fd) => fs.readFileSync(fd), check);
+  }
+
+  /** What `use` makes of the file `rel`, open for as long as that takes. */
+  opened<T>(rel: string, use: (fd: number) => T, check?: (at: string) => void): T {
+    const fd = this.open(rel, check);
+    try {
+      return use(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+  }
+
+  /** Opens the file `rel` beneath the hub (the kit's `openWithin`); who calls closes it. Refused when who acts now may
+   *  not read it where it is, another place than `rel` when a link leads there. `check` gets that place too, and what
+   *  it throws refuses the file. */
+  open(rel: string, check?: (at: string) => void): number {
     const abs = this.resolve(rel);
-    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile())
-      throw new HubError(say("malachite.msg.file-not-found", { path: rel }), 404);
-    return fs.readFileSync(abs, "utf8");
+    const none = () => new HubError(say("malachite.msg.file-not-found", { path: rel }), 404);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) throw none();
+    try {
+      return openWithin(this.root, abs, {
+        check: (at) => {
+          checkWho(at, "read");
+          check?.(at);
+        },
+      });
+    } catch (e) {
+      if (!(e instanceof WriteError)) throw e;
+      if (e.reason === "link") throw new HubError(say("malachite.msg.outside-hub"));
+      throw e.status === 404 ? none() : e;
+    }
+  }
+
+  /** `open`'s check for what goes by its name: one with no dot folder in it leads to no file in one. */
+  asNamed(rel: string) {
+    const dotted = (p: string) => p.split("/").some((s) => s.startsWith("."));
+    return (at: string) => {
+      if (dotted(at) && !dotted(rel)) throw new HubError(say("malachite.msg.file-not-found", { path: rel }), 404);
+    };
   }
 
   /** Where the file that was at `rel` is now, when a rename or a move in this hub took it from there (this server's
@@ -1177,7 +1226,7 @@ export class Hub {
     const abs = this.resolve(rel);
     // asked of the file as it is when the new one is whole, right before that takes its place
     const check = () => {
-      const now = fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null;
+      const now = fs.existsSync(abs) ? this.read(rel) : null;
       const to = base !== undefined ? this.movedTo(rel) : undefined;
       if (to) throw new Moved(rel, to);
       if (now !== null && split(now).props.sealed)
@@ -1196,7 +1245,7 @@ export class Hub {
     if (!/^[A-Za-z_][\w-]*$/.test(key) || ["id", "sealed", "sealed_by", "hash"].includes(key))
       throw new HubError(say("malachite.msg.not-a-property", { key }), 400);
     const abs = this.resolve(rel),
-      text = fs.readFileSync(abs, "utf8"),
+      text = this.read(rel),
       { props } = split(text);
     if (props.sealed) throw new HubError(say("malachite.msg.note-sealed", { path: rel }), 409);
     const next = moveCard(text, key, from, to);
@@ -1360,7 +1409,7 @@ export class Hub {
           ta = this.resolve(t),
           copy = shared.has(f);
         fs.mkdirSync(path.dirname(ta), { recursive: true });
-        if (copy) fs.copyFileSync(fa, ta, fs.constants.COPYFILE_EXCL);
+        if (copy) writeNew(ta, this.bytes(f), { within: this.root });
         else fs.renameSync(fa, ta);
         done.push([fa, ta, copy]);
       }
