@@ -21,11 +21,15 @@ async function bytes(url: string | null): Promise<Blob | null> {
   throw new Error(`it is ${Math.ceil(size / 1e6)} MB, and the limit is ${MESH_LIMITS.bytes / 1e6} MB`);
 }
 
+/** Which of its axes points up. An STL and a PLY don't say; they come from CAD programs and 3D scanners, where z does. A
+ *  glTF has y up by its standard, and Blender writes an OBJ so. */
+const upOf = (name: string) => (/\.(stl|ply)$/i.test(name) ? "z" : "y");
+
 /** Draws the 3D file `name` in `slot`, in place of what is there. */
 export function drawMesh(slot: HTMLElement, name: string, url: MeshUrl, worker = beside) {
   const root = createRoot(slot);
   const show = (at: MeshUrl) => {
-    root.render(<MeshView src={name} meshes={meshFiles({ bring: (n) => bytes(at(n)), worker })} />);
+    root.render(<MeshView src={name} up={upOf(name)} meshes={meshFiles({ bring: (n) => bytes(at(n)), worker })} />);
   };
   show(url);
   return {

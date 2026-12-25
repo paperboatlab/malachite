@@ -31,13 +31,42 @@ function stl(size: number[]): Buffer {
   FACES.forEach((f, i) => f.flatMap((c) => at[c]).forEach((v, k) => b.writeFloatLE(v, 84 + i * 50 + 12 + k * 4)));
   return b;
 }
-const obj = [
-  "mtllib arm.mtl",
-  "usemtl wood",
-  ...corners([120, 24, 6]).map((c) => `v ${c.join(" ")}`),
-  "vt 0 0\nvt 1 0\nvt 1 1",
-  ...FACES.map((f) => `f ${f.map((c, i) => `${c + 1}/${i + 1}`).join(" ")}`),
+const obj = (size: number[]) =>
+  [
+    ...corners(size).map((c) => `v ${c.join(" ")}`),
+    "vt 0 0\nvt 1 0\nvt 1 1",
+    ...FACES.map((f) => `f ${f.map((c, i) => `${c + 1}/${i + 1}`).join(" ")}`),
+  ].join("\n");
+/** Tall in z: it stands with z up, and lies with y up. */
+const POST = [20, 20, 90];
+
+const ply = [
+  "ply\nformat ascii 1.0\nelement vertex 8",
+  ...["x", "y", "z"].map((v) => `property float ${v}`),
+  `element face ${FACES.length}\nproperty list uchar int vertex_indices\nend_header`,
+  ...corners(POST).map((c) => c.join(" ")),
+  ...FACES.map((f) => `3 ${f.join(" ")}`),
+  "",
 ].join("\n");
+const numbers = Buffer.concat([
+  Buffer.from(new Float32Array(corners(POST).flat() as number[]).buffer),
+  Buffer.from(new Uint16Array(FACES.flat()).buffer),
+]);
+const gltf = JSON.stringify({
+  asset: { version: "2.0" },
+  scenes: [{ nodes: [0] }],
+  nodes: [{ mesh: 0 }],
+  meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+  accessors: [
+    { bufferView: 0, componentType: 5126, count: 8, type: "VEC3", min: [0, 0, 0], max: POST },
+    { bufferView: 1, componentType: 5123, count: 36, type: "SCALAR" },
+  ],
+  bufferViews: [
+    { buffer: 0, byteOffset: 0, byteLength: 96 },
+    { buffer: 0, byteOffset: 96, byteLength: 72 },
+  ],
+  buffers: [{ byteLength: 168, uri: `data:application/octet-stream;base64,${numbers.toString("base64")}` }],
+});
 
 const filler = "A line of the note.\n\n".repeat(80);
 const PAPER = `# On paper\n\n![[arm.stl]]\n\n${filler}![[arm.obj]]\n\n![[torn.stl]]\n\n![[large.stl]]\n\nThe end.\n`;
@@ -47,10 +76,15 @@ const FILES: Record<string, string | Buffer> = {
   "plain.md": "# Plain\n\nNo mesh.\n",
   "paper.md": PAPER,
   "sealed.md": `---\nsealed: 2026-12-20T10:00:00Z\nsealed_by: lab\n---\n${PAPER}`,
+  "up.md": "# Which way is up\n\n![[post.stl]]\n\n![[post.ply]]\n\n![[post.obj]]\n\n![[post.gltf]]\n",
+  "up/post.stl": stl(POST),
+  "up/post.ply": ply,
+  "up/post.obj": obj(POST),
+  "up/post.gltf": gltf,
   "meshes/torn.stl": "solid torn",
   "meshes/large.stl": "",
   "meshes/arm.stl": stl([120, 24, 6]),
-  "meshes/arm.obj": obj,
+  "meshes/arm.obj": `mtllib arm.mtl\nusemtl wood\n${obj([120, 24, 6])}`,
   "meshes/arm.mtl": "newmtl wood\nKd 1 1 1\nmap_Kd looks/wood.png\nmap_Bump looks/bumps.png\n",
   "meshes/looks/wood.png": png(4, 4, [180, 120, 60]),
   "meshes/looks/bumps.png": png(4, 4, [180, 120, 60]),
@@ -375,6 +409,57 @@ test("a note as one HTML file: the mesh is in it, and it draws it from the disk 
     });
   }
 });
+
+test(
+  "which way is up: z of an STL and a PLY, y of an OBJ and a glTF, on the cube and on paper",
+  {
+    skip,
+    timeout: 60_000,
+  },
+  () =>
+    pageOf(
+      async (page) => {
+        await page.goto(`${app.url}?open=up.md&mode=blocks`);
+        for (const [kind, up] of Object.entries({ stl: "z", ply: "z", obj: "y", gltf: "y" })) {
+          const card = mesh(page, `up/post.${kind}`);
+          await card.scrollIntoViewIfNeeded();
+          await drawn(card, "20 × 20 × 90 · 12 triangles"); // the file's own numbers, either way
+          // the axis whose colour is highest on the cube
+          const named = await card
+            .locator("canvas")
+            .first()
+            .evaluate((c: HTMLCanvasElement) => {
+              const g = Object.assign(document.createElement("canvas"), { width: 110, height: 110 }).getContext("2d")!;
+              g.drawImage(c, c.width - 110, 0, 110, 110, 0, 0, 110, 110);
+              const { data } = g.getImageData(0, 0, 110, 110);
+              for (let i = 0; i < data.length; i += 4) {
+                const [red, green, blue] = data.subarray(i, i + 3),
+                  most = Math.max(red, green, blue);
+                if (most - Math.min(red, green, blue) > 60) return most === red ? "x" : most === green ? "y" : "z";
+              }
+            });
+          assert.equal(named, up, kind);
+          await onPaper(page, `up/post.${kind}`).waitFor({ state: "attached" });
+          const tall = await onPaper(page, `up/post.${kind}`).evaluate(async (img: HTMLImageElement) => {
+            await img.decode();
+            const { naturalWidth: width, naturalHeight: height } = img;
+            const g = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d")!;
+            g.drawImage(img, 0, 0);
+            const { data } = g.getImageData(0, 0, width, height);
+            const [columns, rows] = [new Set<number>(), new Set<number>()];
+            for (let i = 0; i < width * height; i++)
+              if (data[i * 4 + 3] > 128) {
+                columns.add(i % width);
+                rows.add(Math.floor(i / width));
+              }
+            return rows.size / columns.size;
+          });
+          assert.ok(up === "z" ? tall > 2 : tall < 1.5, `${kind} on paper: ${tall} times as tall as wide`);
+        }
+      },
+      { viewport: { width: 1500, height: 900 } },
+    ),
+);
 
 test("printed from the top: the picture of every mesh, whether or not it was on the screen", {
   skip,
