@@ -475,6 +475,60 @@ export function removeStep(src: string, k: number): Edit {
   return { changes, row, field, caret: unwritten(last) ? 0 : last.length };
 }
 
+/** Where a step is moved to: in a row (-1: in none), before one of the steps there (-1: as the last). */
+export type Spot = { in: number; before: number };
+
+/** Step `k`, with all that is inside it, moved to another place. Another level changes only the spaces before its lines, so
+ *  nobody's typing is touched. To take it past other lines comes to the same as taking those past it: where somebody else
+ *  writes in the step (`others`, places in the text) and nobody in the lines between, those are the ones that go. Null:
+ *  it is there already, or would be inside itself. */
+export function moveStep(src: string, k: number, spot: Spot, others: readonly number[] = []): Edit | null {
+  const rows = read(src),
+    lastIn = (i: number) => rows.findLastIndex((r) => r.from < rows[i].end),
+    last = lastIn(k),
+    inside = (i: number) => i >= k && i <= last;
+  if (inside(spot.in) || inside(spot.before)) return null;
+  // the level: that of the steps there
+  const beside = rows.findLastIndex((r, i) => isStep(r.line) && r.parent === spot.in && i !== k),
+    out = rows[spot.in]?.line.indent ?? "",
+    indent =
+      rows[spot.before < 0 ? beside : spot.before]?.line.indent ??
+      (spot.in < 0 ? "" : out + (out.endsWith("\t") ? "\t" : "  ")),
+    changes: Change[] = [];
+  for (let i = last; i >= k; i--) {
+    const { from, line } = rows[i];
+    changes.push(...smallest(line.indent, indent + line.indent.slice(rows[k].line.indent.length), from));
+  }
+  // its place: the whole lines from `a` to `m` and from `m` to `b` change places; one of the two is the step
+  const text = applied(src, changes),
+    now = read(text),
+    [from, end] = [now[k].from, now[last].to],
+    above = beside < 0 ? spot.in : lastIn(beside),
+    to = spot.before >= 0 ? now[spot.before].from : above < 0 ? from : now[above].to,
+    down = to >= end,
+    [a, m, b] = down ? [from, end, to] : [to, from, end],
+    count = (x: number, y: number) => now.filter((r) => r.from >= x && r.from < y).length,
+    past = down ? count(m, b) : count(a, m);
+  if (past) {
+    const busy = (x: number, y: number) =>
+        others.some((at) => {
+          const row = now[rows.findLastIndex((r) => r.from <= at)];
+          return !!row && row.from >= x && row.from < y;
+        }),
+      stays = down ? busy(a, m) && !busy(m, b) : busy(m, b) && !busy(a, m),
+      ends = /(?:\r\n|\r|\n)$/,
+      nl = ends.test(text) || b < text.length ? "" : (ends.exec(text.slice(a, m))?.[0] ?? ""); // the last line has no end
+    if (down !== stays) {
+      changes.push({ from: b, to: b, insert: nl + text.slice(a, m - nl.length) });
+      changes.push({ from: a, to: m, insert: "" });
+    } else {
+      changes.push({ from: m - nl.length, to: b, insert: "" });
+      changes.push({ from: a, to: a, insert: text.slice(m, b) + nl });
+    }
+  }
+  return changes.length ? { changes, row: down ? k + past : k - past, field: 0, caret: 0 } : null;
+}
+
 /** What was being typed at an end of row `k` as somebody else took the step away, or the one it is in: those letters were
  *  not part of what went, and stand on the line beside it (`now`), where they say nothing. The change that takes them
  *  out too, or null for any other change from `was`. */
