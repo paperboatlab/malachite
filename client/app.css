@@ -670,7 +670,16 @@ a.web-embed { text-decoration: none; }
   .pm-ac-in { margin-left: 14px; }
 }
 @media (hover: none) { .pm-ac-x, .pm-ac-in > .pm-ac-add, .pm-doc .pm-algo > .pm-algo-edit { opacity: 1; } }
-@media print { .pm-ac, .pm-doc .pm-algo-edit { display: none; } .pm-doc .pm-carded > .pm-algo-paper { display: block; } }
+/* on paper an algorithm is its drawing and nothing else, also the one with the caret in it or its card open; a formula
+   with the caret in it is the formula */
+@media print {
+  .pm-doc .pm-algo { margin: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
+  .pm-doc .pm-algo > :is(.pm-code-head, .pm-code-src, .pm-ac, .pm-algo-edit) { display: none; }
+  .pm-doc .pm-algo.pm-algo > .pm-algo-paper { display: block; }
+  .pm-doc .pm-math.pm-math { border: 0; background: none; box-shadow: none; overflow: visible; }
+  .pm-doc .pm-math.pm-math > .pm-math-src { display: none; }
+  .pm-doc .pm-math.pm-math > .pm-math-block { padding: 0; }
+}
 /* a toctree block: the Contents card while the caret is elsewhere, its fence and lines as text with the caret in it;
    under the note's last one, each note of the folder in no toctree, with Add here (mockup malachite-reader-4ed7 §4) */
 .pm-doc .pm-toc { margin: 10px 0; }
