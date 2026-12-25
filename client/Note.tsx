@@ -5,7 +5,6 @@ import {
   describe,
   clockTime,
   formatBytes,
-  shortWhen,
   Icon,
   Key,
   MenuKey,
@@ -19,6 +18,7 @@ import { baseName } from "@paperboatlab/ui/workspace";
 import { useEffect, useState } from "react";
 import type { Lang } from "../shared/langs.ts";
 import { cardState } from "../shared/cells.ts";
+import { localRan } from "../shared/reader/ranTime.ts";
 import type { Cell, NoteData, Output, Props, Run } from "./api.ts";
 import { webCellHash } from "./cellHash.ts";
 import { cellRestriction } from "./guest.ts";
@@ -318,7 +318,11 @@ export type CardActs = {
   clear: (c: Cell) => void;
 };
 const took = (r: Run) => (r.ms === undefined ? "" : r.ms < 1000 ? `${r.ms} ms` : `${(r.ms / 1000).toFixed(1)} s`);
-const day = (t?: number | string) => (t === undefined ? "" : shortWhen(t, { date: "iso", time: true }));
+// a run card has one clock, the viewer's: the time alone for today, else the date and time as the reader writes them
+const day = (t?: number | string) => {
+  const d = new Date(t ?? Number.NaN);
+  return Number.isNaN(d.getTime()) ? "" : localRan(d.toISOString(), d.toDateString() === new Date().toDateString());
+};
 
 /** A `.jl` or `.py` file the note embeds: its path (Open), its language, its source folded, Run
  *  (Ctrl Enter, Note › Run all too), and its output below, kept against the file's text: fresh, stale once the
