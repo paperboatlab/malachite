@@ -22,7 +22,7 @@ import { parse, serialize } from "../shared/noteDocument.ts";
 import { become, mergeText, readBefore, rewritten, take } from "../shared/noteMerge.ts";
 import type { Presence } from "../shared/types.ts";
 import type { Edits, Part } from "./edits.ts";
-import { type Hub, HubError, Moved } from "./hub.ts";
+import { type Hub, HubError, Moved, MovedOn, textHash } from "./hub.ts";
 import { split } from "./note.ts";
 import { Reply } from "./routes/context.ts";
 import { withoutPlaces } from "./share.ts";
@@ -909,13 +909,15 @@ export class Live {
       edits.saves(rel, s.pending, this.o.commit, (text, by) => {
         if (s.written.equals(Buffer.from(text, "utf8"))) return; // an empty line at the end: the file has this text
         // A timer or a request by another person can flush several authors' changes.
-        const write = () => hub.write(rel, text);
+        // made on what the file held: one that another server wrote since is left (below)
+        const write = () => hub.write(rel, text, textHash(s.written.toString("utf8")));
         if (by) actAs(by, (p, how) => checkPath(hub, p, how), write);
         else asAuthor(write);
         s.written = Buffer.from(text, "utf8");
       });
     } catch (e) {
-      this.waiting(s, words(e));
+      if (e instanceof MovedOn) this.write(rel, atOnce);
+      else this.waiting(s, words(e));
       return;
     }
     s.past = s.past.filter((p) => this.now() - p.until < STALE_MS);

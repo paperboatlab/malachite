@@ -11,8 +11,8 @@ import { bodyHash, diagramLinks, join, split } from "./note.ts";
 import { hiddenName, starter } from "../shared/starters.ts";
 import { moveCard } from "../shared/frontmatter.ts";
 import { packagesIn, withPackage, withoutPackage } from "./hubToml.ts";
-import { withLock } from "./fileLock.ts";
 import { viewsPlace, type ViewsPlace } from "./gitIgnore.ts";
+import { held } from "@paperboatlab/collab/hold";
 import { HubUnreadable, hubToml } from "@paperboatlab/ui/app-server";
 import { FolderTrash, TrashError, stampOf, type Stamp } from "@paperboatlab/ui/trash-server";
 import {
@@ -93,7 +93,7 @@ export class Moved extends HubError {
     this.to = to;
   }
 }
-const textHash = (text: string) => createHash("sha256").update(withoutBom(text)).digest("hex");
+export const textHash = (text: string) => createHash("sha256").update(withoutBom(text)).digest("hex");
 
 export const SCHEMA = 3; // 1: hub.toml at the root; 2: .paperboat/hub.toml, with an id; 3: the log in .paperboat/log/
 const MONTH = /^\d{4}-\d{2}\.jsonl$/;
@@ -1234,8 +1234,8 @@ export class Hub {
       if (split(text).props.sealed) throw new HubError(say("malachite.msg.seal-by-writing"), 409);
       if (base !== undefined && now !== null && now !== text && textHash(now) !== base) throw new MovedOn(rel, now);
     };
-    // the check and the write are one, for two servers on this hub too
-    withLock(path.join(paperboatHome(), "hubs", this.conf.id, "write.lock"), () => this.put(abs, text, check));
+    // the check and the write are one for every server on this hub (a share's too), and for Paperboat's own programs
+    held(this.real(abs), () => this.put(abs, text, check));
     this.log("note.updated", rel);
   }
 
@@ -1244,14 +1244,16 @@ export class Hub {
     this.writable(rel);
     if (!/^[A-Za-z_][\w-]*$/.test(key) || ["id", "sealed", "sealed_by", "hash"].includes(key))
       throw new HubError(say("malachite.msg.not-a-property", { key }), 400);
-    const abs = this.resolve(rel),
-      text = this.read(rel),
-      { props } = split(text);
-    if (props.sealed) throw new HubError(say("malachite.msg.note-sealed", { path: rel }), 409);
-    const next = moveCard(text, key, from, to);
-    if (next === text) return; // a card dropped where it was
-    this.put(abs, next);
-    this.log("note.property", rel, { key, from: props[key] ?? "", to: split(next).props[key] ?? "" });
+    const abs = this.resolve(rel);
+    held(this.real(abs), () => {
+      const text = this.read(rel),
+        { props } = split(text);
+      if (props.sealed) throw new HubError(say("malachite.msg.note-sealed", { path: rel }), 409);
+      const next = moveCard(text, key, from, to);
+      if (next === text) return; // a card dropped where it was
+      this.put(abs, next);
+      this.log("note.property", rel, { key, from: props[key] ?? "", to: split(next).props[key] ?? "" });
+    });
   }
 
   /** A save of what the person edits (a note, a source file, a view): a link in the file's place stays, and the file
@@ -1529,21 +1531,23 @@ export class Hub {
   seal(rel: string) {
     this.writable(rel);
     const abs = this.resolve(rel);
-    const text = this.read(rel),
-      { props, body } = split(text);
-    if (props.sealed) throw new HubError(say("malachite.msg.already-sealed", { path: rel }), 409);
-    const hash = bodyHash(body);
-    this.put(
-      abs,
-      patch(text, {
-        ...props,
-        status: "sealed",
-        sealed: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
-        sealed_by: this.actor,
-        hash: `sha256:${hash}`,
-      }),
-    );
-    this.log("note.sealed", rel, { hash: `sha256:${hash}` });
+    held(this.real(abs), () => {
+      const text = this.read(rel),
+        { props, body } = split(text);
+      if (props.sealed) throw new HubError(say("malachite.msg.already-sealed", { path: rel }), 409);
+      const hash = bodyHash(body);
+      this.put(
+        abs,
+        patch(text, {
+          ...props,
+          status: "sealed",
+          sealed: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
+          sealed_by: this.actor,
+          hash: `sha256:${hash}`,
+        }),
+      );
+      this.log("note.sealed", rel, { hash: `sha256:${hash}` });
+    });
   }
 
   /** The append-only activity log: a file per machine and month, so two machines never write the same file
