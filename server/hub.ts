@@ -17,6 +17,7 @@ import { HubUnreadable, hubToml } from "@paperboatlab/ui/app-server";
 import { FolderTrash, TrashError, stampOf, type Stamp } from "@paperboatlab/ui/trash-server";
 import { checkWithin, checkWritable, removeWithin, writeNew, writeWhole } from "@paperboatlab/ui/write-server";
 import { checkWho, mayRead, mayWrite, whoActs } from "./who.ts";
+import { fenceAt } from "../shared/cells.ts";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
 import { byName } from "../shared/reader/paths.ts";
 import { withoutBom } from "../shared/text.ts";
@@ -414,17 +415,10 @@ export function detach(root: string) {
 export const NOTE_OWN = new Set(["id", "created", "author", "title", "sealed", "sealed_by", "hash"]);
 /** The line of a body's first `# ` heading outside fenced code (as `parse` finds the title), or -1. */
 function firstHeading(lines: string[]): number {
-  for (let i = 0, fence = ""; i < lines.length; i++) {
-    const f = /^(`{3,}|~{3,})/.exec(lines[i]);
-    if (fence) {
-      if (f && lines[i][0] === fence[0] && /^(`{3,}|~{3,})\s*$/.test(lines[i])) fence = "";
-      continue;
-    }
-    if (f) {
-      fence = f[1];
-      continue;
-    }
-    if (/^#[ \t]+\S/.test(lines[i])) return i;
+  for (let i = 0; i < lines.length; i++) {
+    const fence = fenceAt(lines, i);
+    if (fence) i = fence.close;
+    else if (/^#[ \t]+\S/.test(lines[i])) return i;
   }
   return -1;
 }

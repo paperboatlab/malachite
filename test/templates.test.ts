@@ -127,7 +127,7 @@ test("a note from a template: its properties and body, the note's own id and tit
     // what makes a note this one and no other is never the template's: its title, and a seal (Seal writes those)
     fs.writeFileSync(
       path.join(src, "sealed.md"),
-      '---\ntitle: Run log\nstatus: sealed\nsealed: "2026-01-01T00:00:00Z"\nsealed_by: Mara Lind\nhash: "sha256:00"\ncreated: "2026-01-01T00:00:00Z"\ntags: [run]\n---\n```sh\n# not a heading: a comment in code\n```\n\n# Run log\n\nSetpoint:\n',
+      '---\ntitle: Run log\nstatus: sealed\nsealed: "2026-01-01T00:00:00Z"\nsealed_by: Mara Lind\nhash: "sha256:00"\ncreated: "2026-01-01T00:00:00Z"\ntags: [run]\n---\n````md\n```sh\n# not a heading: a comment in code\n```\n# nor this\n````\n\n# Run log\n\nSetpoint:\n',
     );
     assert.equal(tpl("install", "labnotes", "--path", src).code, 0);
     const own = await call("POST", "/api/note", {
@@ -144,7 +144,7 @@ test("a note from a template: its properties and body, the note's own id and tit
     assert.deepEqual(o.props.tags, ["run"]);
     assert.equal(
       o.body,
-      "\n```sh\n# not a heading: a comment in code\n```\n\n# Pump 4\n\nSetpoint:\n",
+      "\n````md\n```sh\n# not a heading: a comment in code\n```\n# nor this\n````\n\n# Pump 4\n\nSetpoint:\n",
       "the first heading outside code is the title",
     );
     const { parse } = await import("../server/note.ts");
