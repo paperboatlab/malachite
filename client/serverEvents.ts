@@ -111,6 +111,10 @@ export function useServerEvents(o: ServerEventsOf) {
                 ]
               : undefined,
           });
+        } else if (e.type === "cells" && e.cells === "no-cells") {
+          // who may no longer run hears no more of a session: what said one was starting would stay up for good
+          for (const id of Object.values(sessionNote.current)) dismiss(id);
+          sessionNote.current = {};
         } else if (e.type === "session") {
           if (e.state === "stopped") setRunning((m) => ({ ...m, [e.lang]: false }));
           // a session starting is background work (a container may be pulled): one toast, working, then its end

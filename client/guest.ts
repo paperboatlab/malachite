@@ -7,8 +7,28 @@ import type { SettingsIO } from "@paperboatlab/ui/workspace";
 
 export const appBase = typeof document === "undefined" ? "" : (document.documentElement.dataset.base ?? "");
 const said = typeof document === "undefined" ? undefined : document.documentElement.dataset.guest;
-/** Others' page, and whether cells run from it; null: Malachite's own window. */
-export const guest: { cells: boolean } | null = said ? { cells: said === "cells" || said === "julia" } : null;
+/** What the server says of running cells from here: with the page, then first on each event stream, since a share's
+ *  host gives and takes the right while the page is open. "julia": Julia's; "cells": all; "no-cells": none. */
+let cells = said;
+const toldCells = new Set<() => void>();
+export const onCells = (f: () => void) => {
+  toldCells.add(f);
+  return () => void toldCells.delete(f);
+};
+export const cellsSaid = () => cells;
+export function sayCells(now: string) {
+  if (!said || now === cells) return;
+  cells = now;
+  for (const f of toldCells) f();
+}
+/** Others' page, and whether cells run from it now; null: Malachite's own window. */
+export const guest: { readonly cells: boolean } | null = said
+  ? {
+      get cells() {
+        return cells === "cells" || cells === "julia";
+      },
+    }
+  : null;
 
 let shared = !!guest || (typeof document !== "undefined" && "shared" in document.documentElement.dataset);
 /** Others are on this hub too, here or in the window of the computer that shares it: a change that comes in is
@@ -28,7 +48,7 @@ export const goneBy = (id: string | undefined): Gone | undefined =>
   guest && id ? (Object.keys(GONE) as Gone[]).find((g) => GONE[g] === id) : undefined;
 
 /** Why a cell doesn't run from here, or undefined: it does. */
-export const NO_CELLS =
+export const noCells = () =>
   guest && !guest.cells
     ? "Cells run only on the computer that shares this hub, unless Malachite is started there with --share-cells"
     : undefined;
@@ -55,14 +75,16 @@ const NONE: Record<string, unknown> = {
     clash: [],
     notice: [],
   },
-  // a cell can still be written
-  ...(NO_CELLS
-    ? { "GET /api/runtimes": { sessions: [], runtimes: ["julia", "python"].map((name) => ({ name, version: "" })) } }
-    : {}),
 };
 /** The answer to a request others don't send, or undefined: send it. */
-export const unasked = (method: string, url: string): unknown =>
-  guest ? structuredClone(NONE[`${method} ${url.split("?")[0]}`]) : undefined;
+export const unasked = (method: string, url: string): unknown => {
+  if (!guest) return undefined;
+  const request = `${method} ${url.split("?")[0]}`;
+  // a cell can still be written
+  if (request === "GET /api/runtimes" && !guest.cells)
+    return { sessions: [], runtimes: ["julia", "python"].map((name) => ({ name, version: "" })) };
+  return structuredClone(NONE[request]);
+};
 
 /** The commands others haven't: other hubs and folders, and the computer's apps, packages and runtimes. */
 const OFF =
@@ -92,20 +114,21 @@ export const hubData = appBase ? (): Promise<HubData> => fromHub("overview") : u
 export const guestList = async (): Promise<unknown> => (appBase ? (await fromHub("list")).rows : []);
 
 /** The window's commands as others have them. */
-export const guestCommands = (commands: Command[]): Command[] =>
-  !guest
-    ? commands
-    : [
-        ...commands,
-        ...(signOut
-          ? [{ id: "file.signOut", label: "Sign out of shared hub", menu: "file", group: "session", run: signOut }]
-          : []),
-      ]
-        .filter((c) => (appBase && c.id === "hub.switch") || !OFF.test(c.id))
-        .map((c) => (NO_CELLS && CELL_COMMANDS.test(c.id) ? { ...c, enabled: false, why: NO_CELLS } : c));
+export const guestCommands = (commands: Command[]): Command[] => {
+  if (!guest) return commands;
+  const why = noCells();
+  return [
+    ...commands,
+    ...(signOut
+      ? [{ id: "file.signOut", label: "Sign out of shared hub", menu: "file", group: "session", run: signOut }]
+      : []),
+  ]
+    .filter((c) => (appBase && c.id === "hub.switch") || !OFF.test(c.id))
+    .map((c) => (why && CELL_COMMANDS.test(c.id) ? { ...c, enabled: false, why } : c));
+};
 
 export const cellRestriction = (lang: string) =>
-  said === "julia" && lang !== "julia" ? "Only Julia is enabled in this hub." : NO_CELLS;
+  cells === "julia" && lang !== "julia" ? "Only Julia is enabled in this hub." : noCells();
 
 const KEY = "malachite.guest.settings";
 const kept = (): Record<string, unknown> => {

@@ -192,11 +192,28 @@ export class Share {
     if (!on.length) return;
     // another hub here now: their pages hear nothing more, and say so
     if (!this.here()) return this.leave(on, { type: "hub-closed" });
-    const m = plainMessage(e, this.to.cells);
+    const m = plainMessage(e, true);
     // a move into a hidden folder, or out of one, isn't another computer's to hear of
     if (!m || (m.type === "moved" && ![m.from, m.to].every((p) => canRead(this.here()!, String(p))))) return;
     this.tidy();
-    this.people.tell(this.people.connected(), m);
+    // what is news of running code is for who may run it
+    const all = !!plainMessage(e, false);
+    this.people.tell(
+      this.people.connected().filter((p) => all || this.mayRun(p)),
+      m,
+    );
+  }
+  /** Whether `person` may run cells here. Paperboat says it for each person; `--share`, and a Paperboat from before
+   *  that, once for everybody. An example's cells never run for others. */
+  private mayRun(person: Person) {
+    return person.may ? person.may === "run" && !this.here()?.example : this.to.cells;
+  }
+  /** Paperboat's word on a person's right, with their request. It is the person's and not one sign-in's: another
+   *  computer of theirs, asleep by now, has no request to say it, and what waits for it there has to end too. */
+  private hear(person: Person, req: http.IncomingMessage) {
+    const may = req.headers["x-paperboat-person-may"];
+    if (typeof may !== "string") return;
+    for (const p of this.people.gateway.values()) if (p.id === person.id) p.may = may === "run" ? "run" : "edit";
   }
 
   close() {
@@ -231,10 +248,14 @@ export class Share {
   // ── a request ──
 
   attachGateway(server: http.Server, secret: string) {
-    this.attach(server, (req) => {
-      if (!trustedGateway(req, secret) || req.headers["x-paperboat-hub-id"] !== this.here()?.id) return null;
-      return this.people.gateway.get(String(req.headers["x-paperboat-session-id"] ?? "")) ?? null;
-    });
+    this.attach(
+      server,
+      (req) => {
+        if (!trustedGateway(req, secret) || req.headers["x-paperboat-hub-id"] !== this.here()?.id) return null;
+        return this.people.gateway.get(String(req.headers["x-paperboat-session-id"] ?? "")) ?? null;
+      },
+      (person, req) => this.hear(person, req),
+    );
   }
 
   /** The socket of Malachite's own window: what the others type and where they are, as they have it of each other. */
@@ -243,7 +264,12 @@ export class Share {
     this.attach(server, (req) => (mayAsk(req) ? own : null));
   }
 
-  private attach(server: http.Server, authenticate: (req: http.IncomingMessage) => Person | Own | null) {
+  private attach(
+    server: http.Server,
+    authenticate: (req: http.IncomingMessage) => Person | Own | null,
+    /** A person's socket opens: what its request says of them. */
+    opens?: (person: Person, req: http.IncomingMessage) => void,
+  ) {
     server.on("upgrade", (req, socket, head) => {
       const live = this.o.live;
       const id = /^\/api\/live\/socket\?window=([\w-]{8,64})$/.exec(req.url ?? "")?.[1];
@@ -252,6 +278,7 @@ export class Share {
       const who = "id" in person ? { name: person.name, guest: person.id, color: person.color } : null;
       const stream = live.stream(id, who);
       if (!stream || !person.streams.has(stream) || live.sockets.has(stream)) return socket.destroy();
+      if ("id" in person) opens?.(person, req);
       this.doors.asked(req.socket, true);
       this.sockets.handleUpgrade(req, socket, head, (ws) => {
         const stop = () => ws.terminate();
@@ -344,8 +371,9 @@ export class Share {
 
   async gateway(req: http.IncomingMessage, res: http.ServerResponse, secret: string) {
     const field = (key: string) => String(req.headers["x-paperboat-" + key] ?? "");
+    // Paperboat asks from nobody as it starts this server, and reads there that each person's right is known here
     const refuse = () => {
-      res.writeHead(403).end();
+      res.writeHead(403, { "x-paperboat-rights": "1" }).end();
     };
     if (!trustedGateway(req, secret)) return refuse();
     try {
@@ -389,6 +417,7 @@ export class Share {
         this.people.gateway.set(session, person);
       }
       if (person.id !== id || person.name !== name || person.color !== color) return refuse();
+      this.hear(person, req);
       const url = new URL(req.url ?? "/", "http://x");
       await this.serveGuest(req, res, person, url, req.method === "GET" || req.method === "HEAD", base);
     } catch (e) {
@@ -450,12 +479,20 @@ export class Share {
     if (!this.here()) return this.away(req, res);
     // a file of the app's page, or a route by its name: the lists have every one, and what they haven't is refused
     const page = read && url.pathname !== "/events" && !url.pathname.startsWith("/api/") && this.o.isPage(url.pathname);
-    const julia = base && this.to.cells;
+    const cells = this.mayRun(person);
+    // through Paperboat, Julia alone
+    const julia = !!base && cells;
+    const said = julia ? "julia" : cells ? "cells" : "no-cells";
     const session = req.headers["x-paperboat-session-id"];
+    // what waits needs the right still; what runs already, only the sign-in and the hub
     const permit = julia
-      ? () => typeof session === "string" && this.people.gateway.get(session) === person && !!this.here()
+      ? (runs = false) =>
+          typeof session === "string" &&
+          this.people.gateway.get(session) === person &&
+          !!this.here() &&
+          (runs || this.mayRun(person))
       : undefined;
-    const fields = openRoute(page ? "GET page" : `${req.method} ${url.pathname}`, this.to.cells);
+    const fields = openRoute(page ? "GET page" : `${req.method} ${url.pathname}`, cells);
     if (url.pathname === `${PBR_ROUTE}events`) {
       person.follows.add(res);
       res.once("close", () => person.follows.delete(res));
@@ -476,11 +513,7 @@ export class Share {
         }
         checkFields(fields, u, body, hub);
       },
-      page: (html) =>
-        html.replace(
-          /<html\b/,
-          `<html data-guest="${julia ? "julia" : this.to.cells ? "cells" : "no-cells"}"${base ? ` data-base="${base}"` : ""}`,
-        ),
+      page: (html) => html.replace(/<html\b/, `<html data-guest="${said}"${base ? ` data-base="${base}"` : ""}`),
       plain,
       listen: () => {
         res.writeHead(200, {
@@ -488,7 +521,8 @@ export class Share {
           "cache-control": "no-cache",
           connection: "keep-alive",
         });
-        res.write(`: malachite\n\n${this.o.hello}`);
+        // and what may run from here: Paperboat ends the streams of a person whose right changes, and theirs open again
+        res.write(`: malachite\n\n${this.o.hello}data: ${JSON.stringify({ type: "cells", cells: said })}\n\n`);
         person.streams.add(res);
         res.once("close", () => {
           person.streams.delete(res);

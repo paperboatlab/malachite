@@ -291,8 +291,8 @@ export class Sessions {
   outputs(noteId: string): Record<string, Run> {
     const dir = this.outDir(noteId),
       out: Record<string, Run> = {};
-    if (!fs.existsSync(dir)) return out;
-    for (const f of fs.readdirSync(dir)) {
+    // a first run has no folder yet, and runs all the same: a page that comes back shows it
+    for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
       if (!f.endsWith(".json")) continue;
       try {
         out[f.slice(0, -5)] = JSON.parse(this.kept(path.join(dir, f)));
@@ -372,12 +372,8 @@ export class Sessions {
     const prev = this.queues.get(cell.lang) ?? Promise.resolve();
     const next = Promise.all([prev, after])
       .then(async ([, before]) => {
-        if (this.closed || (permit && !permit())) {
-          run.state = "skipped";
-          send();
-          return;
-        } // the hub closed before its turn: it never runs
-        if (before && before.state !== "done") {
+        // the hub closed or who asked may run no more before its turn (it never runs), or a cell before it failed
+        if (this.closed || (permit && !permit()) || (before && before.state !== "done")) {
           const saved = this.saved(noteId, hash);
           Object.assign(run, {
             state: "skipped",
@@ -397,7 +393,7 @@ export class Sessions {
         let s: Session | undefined;
         try {
           s = await this.session(cell.lang);
-          if (permit && !permit()) throw new Error("Shared session ended.");
+          if (permit && !permit(true)) throw new Error("Shared session ended.");
           const x = this.sessions.get(cell.lang);
           if (x?.notice) {
             run.outputs.push({ type: "stream", name: "stderr", text: x.notice });
@@ -417,7 +413,7 @@ export class Sessions {
             digest: s.lease.digest,
             verified: s.lease.verified,
           };
-          if (permit && !permit()) throw new Error("Shared session ended.");
+          if (permit && !permit(true)) throw new Error("Shared session ended.");
           this.wrote.delete(s.lease.id);
           if (cell.file)
             this.wrote.set(s.lease.id, (e) => {

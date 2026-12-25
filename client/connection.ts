@@ -14,7 +14,7 @@ import {
   serverReplaced,
 } from "@paperboatlab/ui/workspace";
 import { HUB_HEADER, hubTag } from "../shared/hubTag.ts";
-import { appBase, GONE, type Gone, guest, goneBy, sharedHub } from "./guest.ts";
+import { appBase, GONE, type Gone, guest, goneBy, sayCells, sharedHub } from "./guest.ts";
 import { toast } from "./help.ts";
 
 /** "lost": nothing answers; "other": something else does, or another server on another hub; "switched": the server
@@ -106,6 +106,7 @@ export const tell = (e: Record<string, unknown>) => {
     return;
   }
   if (e.type === "signed-out" || e.type === "hub-closed") return refusedAs(e.type);
+  if (e.type === "cells") sayCells(String(e.cells));
   if (e.type === "shared") led = !!e.on;
   for (const h of [...hearing]) h(e);
 };
