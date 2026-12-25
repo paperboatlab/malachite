@@ -90,9 +90,10 @@ const redirectHtml = (title: string, href: string) =>
 const opensOn = (href: string) =>
   `<script>if(location.pathname.endsWith("/"))location.replace(${JSON.stringify(href)}+location.search+location.hash)</script>\n`;
 
-/** Why `folder` can't take an export of `hub`, or null: in the hub, or holding files no export made. */
+/** Why `folder` can't take an export of `hub`, or null: in the hub, as it is written or where a link leads, or holding
+ *  files no export made. */
 export function refusal(hub: Hub, folder: string): ReturnType<typeof say> | null {
-  const rel = path.relative(hub.root, folder);
+  const rel = path.relative(hub.root, hub.real(folder));
   if (!rel || (!rel.startsWith("..") && !path.isAbsolute(rel)))
     return say("malachite.msg.site-in-hub", { folder, hub: hub.name });
   let names: string[] = [];
