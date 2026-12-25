@@ -47,7 +47,15 @@ $ paperboat hub restore "Tank study" c67c4acaef68 levels.md
 restored levels.md from c67c4acaef68; the version before is kept
 ```
 
-The command doesn't look at seals. It writes the version over a sealed note too, and one from before the seal takes the seal off.
+From Paperboat 0.17.0 on, the command leaves sealed notes as they are too, and names them:
+
+```text
+$ paperboat hub restore "Tank study" c67c4acaef68
+restored Tank study from c67c4acaef68; the version before is kept
+pump-check.md is sealed: it stays as it is
+```
+
+When nothing but sealed notes would change, it says *nothing restored from c67c4acaef68*. An older Paperboat writes the version over a sealed note as well, and one from before the seal takes the seal off.
 
 ## Know what is kept
 

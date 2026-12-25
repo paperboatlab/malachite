@@ -27,7 +27,7 @@ The command `paperboat` comes with Paperboat, and [Use the command line](pb:pape
 | `paperboat hub config <hub> [<key> [<value>]]` | Prints the [[reference/hub-settings#set-them-in-a-terminal\|settings of the hub]], or changes one |
 | `paperboat hub move <hub> <folder>` | Moves the folder. If you moved it yourself, this tells Paperboat where it is now. |
 | `paperboat hub history <hub> [<path>]` | Lists the versions of the hub or of one file |
-| `paperboat hub restore <hub> <version> [<path>]` | Brings back a version of the hub or of one file |
+| `paperboat hub restore <hub> <version> [<path>]` | Brings back a version of the hub or of one file. From Paperboat 0.17.0 on, a [[guides/organise/restore-a-version#bring-back-the-whole-hub\|sealed note]] stays as it is |
 | `paperboat hub remove <hub> [--dry-run] [--yes]` | Takes the hub off your list. Its files stay. `--dry-run` only says which packages would go with it, and `--yes` doesn't ask. |
 | `paperboat hub site <hub> <folder>` | Exports the hub [[reference/site-export\|as a website]] |
 | `paperboat hub trust <hub>`, `untrust <hub>` | Lets the hub [[guides/organise/manage-hub-packages\|install its packages without asking]] and its web pages read its files, or stops that |

@@ -43,7 +43,7 @@ To bring the sealed text back:
 2. Press **Restore** on the version that was sealed. A dialog shows what is different, and says *This is the text that was sealed.*
 3. Press **Restore this version**.
 
-With any other version the button is grey, because a sealed note takes back only its own text. In a terminal, `paperboat hub restore` doesn't look at the seal: it brings back whichever version you name, and with one from before the seal the note is open again.
+With any other version the button is grey, because a sealed note takes back only its own text. From Paperboat 0.17.0 on, `paperboat hub restore` in a terminal keeps to this too. An older Paperboat brings back whichever version you name, and with one from before the seal the note is open again.
 
 ## Check the text yourself
 
