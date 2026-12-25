@@ -1,6 +1,6 @@
 # Views
 
-A view is a saved way to look at the notes of a [hub](pb:paperboat/concepts/hubs): on a board, in a list or on a timeline. Each view is a small file in the hub, which the page **Views** writes for you. Two things have no button there, the order of the columns and the dates of a timeline. For those you write in the file yourself.
+A view is a saved way to look at the notes of a [hub](pb:paperboat/concepts/hubs): on a board, in a list or on a timeline. Each view is a small file in the hub, which the page **Views** writes for you. Two things have no button there: the order of the columns, and the property with the first day of a note on the timeline. For those you write in the file yourself.
 
 [[guides/see-results/use-views|Use views]] shows how to work with one. This page lists what the file can say.
 
@@ -39,7 +39,7 @@ No note is blocked. The column is there because `columns` names it, so that you 
 | `group` | The property that makes the columns of a board and the groups of a timeline | `status` |
 | `columns` | Values of that property in the order you want, with commas between them | See [Columns](#columns) |
 | `date` | The property with the day on which a note begins | `created` |
-| `until` | The property with the day on which it ends | A note has only its first day |
+| `until` | The property with the day on which it ends. The menu **until** of a timeline sets it | A note has only its first day |
 | `[filter]` | Which notes show | All notes show |
 
 ## Filter

@@ -44,7 +44,7 @@ Shapes snap to a grid and to each other's edges and centres while you move them.
 
 Double-click the drawing in the note, or point at it and press **Edit**. **Cancel** leaves it as it was.
 
-In the reader, the word *Diagram* stands below the drawing. To put a caption there, write it in italics on the next line of the note, as you do [[guides/write/add-pictures-and-files#give-a-picture-a-caption|for a picture]].
+To give the drawing a caption, write it in italics on the next line of the note, as you do [[guides/write/add-pictures-and-files#give-a-picture-a-caption|for a picture]].
 
 ## Turn a Mermaid chart into a drawing
 
@@ -59,7 +59,7 @@ A drawing is a picture file, `diagrams/<note>-1.diagram.svg` in the folder of th
 | Problem | Cause and fix |
 | --- | --- |
 | The drawing can only be looked at | The note is [[guides/organise/seal-a-note\|sealed]], it belongs to an example, or the drawing has more than 5000 shapes. |
-| An arrow runs through a shape | The drawing was last saved by an older Malachite. Press **Edit** and then **Done**: the arrow goes round the shape. |
+| An arrow runs through a shape, or its words are half hidden | The drawing was last saved by an older Malachite. Press **Edit** and then **Done**: the arrow goes round the shape, and the words move away from it. Words that still have too little room get it when you drag the two shapes further apart. |
 | Malachite can't read the drawing | Another program changed the file. **Start over (keeps a backup)** begins an empty one and keeps the old file beside it. |
 
 ## See also

@@ -40,20 +40,9 @@ After the first save there is no need to save again. What you change on the view
 
 *A bar runs from the day a note was made to the day it is due. The line is today.*
 
-On the timeline of a view you made yourself, each note is a diamond on the day it was created. To get bars up to the due date, add one line to the file of the view, `.paperboat/views/sensor-work.toml`:
+On the timeline of a view you made yourself, each note is a diamond on the day it was created. Choose **due** in the menu **until**, and a bar runs from that day to the due date. The menu has every property that is a date in one of your notes; **none** brings the diamonds back.
 
-```toml
-name = "Sensor work"
-show = "timeline"
-group = "status"
-date = "created"
-until = "due"
-
-[filter]
-tags = "level-sensor"
-```
-
-[[reference/views|Views]] in the reference lists everything the file can hold. The file is part of the hub, so whoever opens the hub has your views.
+Malachite keeps the view in a small file, here `.paperboat/views/sensor-work.toml`. It is part of the hub, so whoever opens the hub has your views. [[reference/views|Views]] in the reference lists what such a file can hold.
 
 ## Tips
 

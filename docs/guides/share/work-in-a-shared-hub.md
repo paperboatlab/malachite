@@ -26,7 +26,7 @@ Type as you do in a hub of your own. Two people can write in the same paragraph 
 
 The hub notes who did what. **History** and **Versions** in the panel **Links** name the person beside each entry, and [[guides/organise/restore-a-version|Restore]] brings an older text back.
 
-Other things you do reach everybody as well: a note that you rename, a box that you tick, a file that you drop into the hub. Your settings, such as the theme and the text size, stay in your browser.
+Other things you do reach everybody as well: a note that you rename, a box that you tick, a file that you drop into the hub. Your settings, such as the theme and the text size, stay in your browser. The [[reference/interface#help|guide]] that {kbd}`F1` opens is the one for the Malachite that shares the hub.
 
 ## Run cells
 
@@ -45,6 +45,7 @@ Don't close the tab while the note says *not sent*. The browser asks before it c
 | Problem | Cause and fix |
 | --- | --- |
 | *Some of your words are not in the note* | Somebody deleted the paragraph while you were writing in it. Press **Show them**: a copy of your words is in **Versions**. |
+| *Read-only · Tomas editing* above the source of a note | **Edit source** takes your typing only while nobody else has the note open. Press **Back to the note** and write there. |
 | *… is too large to be edited together* | The note has more than 8 MB. You can edit it, and the others see your change once it is saved. |
 | *The hub is closed* | The person who shares it has closed it or opened another one. Your tab goes on when the hub is open again. |
 

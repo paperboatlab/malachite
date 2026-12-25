@@ -17,7 +17,7 @@ In this run a controller fills a tank to 5 cm. The level goes a little too far, 
 | Julix | **Save board as…** in the **⋮** menu of a Board, or `save_results` in the script: see [Save results](pb:julix/guides/share/save-results) |
 | A cell or a script in a note | A line of Python or Julia: see [the example below](#make-a-results-file-in-a-cell) |
 | A terminal | `paperboat run fill.psf --results runs/fill.pbr` |
-| A table of measurements | `paperboat pbr convert bench.csv --out bench.pbr` in a terminal. The first column has to be the time. Write the unit in round brackets behind the name of a column, as in `level (cm)` |
+| A table of measurements | `paperboat pbr convert bench.csv --out bench.pbr` in a terminal. The first column has to be the time. The unit of a column stands in brackets behind its name, with a space between, as in `level (cm)` or `level [cm]` |
 
 When you run it again and save under the same name, the note shows the new run. To look at a file without a note, click it in **Files**.
 
@@ -112,7 +112,7 @@ In the [[concepts/the-reader|reader]], on an [[guides/share/export-a-site|export
 | Problem | Cause and fix |
 | --- | --- |
 | *… its data is too long for a still picture* | The app draws a run of any length, but readers get no picture of a view with more than 32 MB of data. Zoom to the part that matters, choose **Results (.pbr), visible range…** in the **⋮** menu of the plot, and embed the new file. |
-| *… it isn't a results file, or it is damaged*, or *… not a zip* | The file wasn't copied or written to its end. Save the run again. |
+| *… it isn't a results file, or it is damaged* | The file wasn't copied or written to its end. Save the run again. |
 | *… a newer Paperboat made it, or it isn't a results file* | Update Paperboat in the Launcher. |
 | **x–y** draws nothing | It takes two signals. Tick a second one under **signals**. |
 
