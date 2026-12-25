@@ -66,14 +66,17 @@ function ReaderPage({ first }: { first: Look }) {
   const [book, setBook] = useState<Book | null>(null);
   const [current, setCurrent] = useState<string | null>(pageOfUrl());
   const [page, setPage] = useState<Page | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const docBox = useRef<HTMLDivElement>(null);
-  useLocalTimes(docBox, page?.html ?? ""); // a cell's ran time in the reader's zone
-  useMeshes(docBox, page?.html ?? "", MESH_JS, rawSrc);
-  useEffect(() => (docBox.current ? linkTips(docBox.current) : undefined), [page?.html]);
+  // the page's HTML once it stands in the window, which takes the book too: they are read side by side, and either may
+  // come first
+  const html = book && page && !failed ? page.html : "";
+  useLocalTimes(docBox, html); // a cell's ran time in the reader's zone
+  useMeshes(docBox, html, MESH_JS, rawSrc);
+  useEffect(() => (docBox.current ? linkTips(docBox.current) : undefined), [html]);
   // a picture, or a video's expand key, fills the window (malachite#442); the doc comes after the first render, and the
   // kit's hook follows it
   const lightbox = useLightbox(docBox);
-  const [failed, setFailed] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [words, setWords] = useState<SearchPage[] | null>(null);
   const [fresh, setFresh] = useState(0); // the hub changed: the contents and the page again

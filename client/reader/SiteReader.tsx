@@ -150,11 +150,12 @@ export function SiteReader({
   const shown = at.page && (pages.has(at.page) || mode === "page") ? at.page : firstPage(file, contents);
   const cache = useRef(new Map<string, SitePage>(initial ? [[initial.id, initial]] : []));
   const [page, setPage] = useState<SitePage | null>(initial && initial.id === shown ? initial : null);
-  const docBox = useRef<HTMLDivElement>(null);
-  useLocalTimes(docBox, page?.html ?? ""); // a cell's ran time in the reader's zone
-  useMeshes(docBox, page?.html ?? "", MESH_JS);
-  useEffect(() => (docBox.current ? linkTips(docBox.current) : undefined), [page?.html]);
   const [failed, setFailed] = useState<string | null>(null);
+  const docBox = useRef<HTMLDivElement>(null);
+  const html = page && !failed ? page.html : ""; // the page's, while it stands in the window
+  useLocalTimes(docBox, html); // a cell's ran time in the reader's zone
+  useMeshes(docBox, html, MESH_JS);
+  useEffect(() => (docBox.current ? linkTips(docBox.current) : undefined), [html]);
   const [searching, setSearching] = useState(false);
   const [words, setWords] = useState<SearchPage[] | null>(null);
   // a picture of the page's text, or a video's expand key, fills the window (malachite#442); the kit hears the page as

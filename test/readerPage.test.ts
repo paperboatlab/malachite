@@ -234,3 +234,38 @@ test("Read mode opened at a heading: the jump waits for the page to be drawn, st
     await close();
   }
 });
+
+test("Read mode draws a page's 3D files when the page arrives before the contents", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const tmp = tempDir("malachite-reader-");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_reader_first", name: "Rig hub" });
+  fs.writeFileSync(path.join(hub, "index.md"), "# The arm\n\n![[arm.stl]]\n");
+  fs.writeFileSync(
+    path.join(hub, "arm.stl"),
+    "solid arm\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid arm\n",
+  );
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await (await browser.newContext()).newPage();
+    let send = () => {};
+    const held = new Promise<void>((r) => {
+      send = r;
+    });
+    await page.route(/\/api\/reader\/contents/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`${url}reader/?page=index`, { waitUntil: "commit" });
+    // the page is here, and nothing to draw it in yet: its title says so
+    await page.waitForFunction(() => document.title.startsWith("The arm"));
+    send();
+    const place = page.locator(".reader-doc [data-mesh]");
+    await place.waitFor();
+    // the server's HTML has a link to the file there, which goes when the file is drawn
+    await place.locator("a[data-mesh-file]").first().waitFor({ state: "detached", timeout: 15_000 });
+  } finally {
+    await close();
+  }
+});
