@@ -2,7 +2,7 @@
 
 You edit a note as it reads. What you type takes its final form at once, so there is no preview to switch to, and the file stays plain Markdown.
 
-A note is made of blocks: a heading, a paragraph, a list, a table, a cell. {kbd}`Enter` starts the next one.
+A note is made of blocks: a heading, a paragraph, a list, a table, a cell. {kbd}`Enter` starts the next one. When the note ends with a table or a cell, click below it to write on.
 
 ## Shape a line as you type
 

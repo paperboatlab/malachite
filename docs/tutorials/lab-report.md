@@ -14,7 +14,7 @@ The computation runs in Python. [[guides/run/run-cells|Run cells]] says what you
 
 A [hub](pb:paperboat/concepts/hubs) is a folder with everything that belongs to one piece of work.
 
-1. Press **New hub…** on the Start page, type `Drain study` and press **Create**.
+1. Press **New hub…** on the Start page, type `Drain study` and press **Create**. {menu}`File > Close hub` brings you to that page when a hub is open.
 2. Press {kbd}`Ctrl N` and type `drain`. In the list below the name choose **Table (.csv)**, and press **Create**.
 3. Click into the file, press {kbd}`Ctrl A`, paste these readings over the text that is there, and press {kbd}`Ctrl S`:
 
@@ -44,7 +44,7 @@ The first column is the time in seconds, the second the level in centimetres. Wi
 
 ## Begin the report
 
-Press {kbd}`Ctrl N`, type `Drain test` and press {kbd}`Enter`. The cursor is at the title of the new note. Go to the end of the line, press {kbd}`Enter` and write what was done:
+Press {kbd}`Ctrl N`, type `Drain test` and press {kbd}`Enter`. The cursor is at the end of the title. Press {kbd}`Enter` and write what was done:
 
 ```text
 A tank stood 40 cm high in water. Its cross-section is 88 cm². At 0 s the valve was opened, and the level was read every 5 s.

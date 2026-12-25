@@ -4,7 +4,7 @@ help: ["malachite.page.start#start-page", "malachite.panel.rail#rail", "malachit
 
 # Interface
 
-The window of Malachite, part by part, then its dialogs. {kbd}`F1` opens the section for the panel or dialog you are in. The picture in [[getting-started|Getting started]] shows where the parts are.
+The window of Malachite, part by part, then its dialogs. {kbd}`F1` opens the section for the panel or dialog you are in, and {menu}`Help > Malachite docs` the first page of this guide. The picture in [[getting-started|Getting started]] shows where the parts are.
 
 Much of the window is the same in every Paperboat app. The [Paperboat guide](pb:paperboat/reference/interface) describes those parts in full; here they are short, with what Malachite adds.
 
@@ -14,20 +14,20 @@ The strip at the top: the menus, the hub you work in, and what is going on.
 
 ![The bar with the menus and the hub at the left, and New note, people, runtimes, notifications and panels at the right.](../shots/malachite-interface-bar-light.webp)
 
-*The bar of a shared hub.*
+*The bar of a shared hub. The table has the parts by their numbers.*
 
 | Part | What it does |
 | --- | --- |
-| **File**, **Edit**, **View**, **Note**, **Help** | The menus. [[reference/commands\|Commands]] lists every entry. A grey one says why you can't use it now. |
-| The sign before the hub's name | Shows the hub and closes it. In a Paperboat window it opens the list of all your hubs. |
-| The hub's name | Shows **Files**. Red words beside the name count [[guides/share/sync-with-a-cloud-folder\|conflict copies]]. |
-| **New note** | Makes a note in the folder of the open one. The arrow beside it has **From a template…** |
-| Discs with letters | The people in a [[guides/share/work-in-a-shared-hub\|shared hub]]. The list behind them says who has which note open, and takes you there. |
-| **Runtimes** | The Julia and Python that run for this hub, with buttons to interrupt and restart them |
-| **Notifications** | What happened, the newest first. A red dot means that something failed. |
-| **Panels** | Shows or hides **Files** and **Links** |
+| **File**, **Edit**, **View**, **Note**, **Help** (1) | The menus. [[reference/commands\|Commands]] lists every entry. A grey one says why you can't use it now. |
+| The sign before the hub's name (2) | Shows the hub and closes it. In a Paperboat window it opens the list of all your hubs. |
+| The hub's name (3) | Shows **Files**. Red words beside the name count [[guides/share/sync-with-a-cloud-folder\|conflict copies]]. |
+| **New note** (4) | Makes a note in the folder of the open one. The arrow beside it has **From a template…** |
+| Discs with letters (5) | The people in a [[guides/share/work-in-a-shared-hub\|shared hub]]. The list behind them says who has which note open, and takes you there. |
+| **Runtimes** (6) | The Julia and Python that run for this hub, with buttons to interrupt and restart them |
+| **Notifications** (7) | What happened, the newest first. A red dot means that something failed. |
+| **Panels** (8) | Shows or hides **Files** and **Links** |
 
-In a narrow window the menus become one **Menu** button. {kbd}`F10` opens it.
+In a narrow window the menus become one **Menu** button. {kbd}`Alt` or {kbd}`F10` opens it.
 
 ## Start page
 
@@ -55,7 +55,6 @@ The strip of icons at the left edge takes you from page to page.
 | **Log** | {kbd}`Alt 4` | [What was done](#activity-log-page) in the hub |
 | **Search** | {kbd}`Ctrl K` | The [search](#search) |
 | **Settings** | {kbd}`Ctrl ,` | The [settings](#settings) |
-| **Help** | | [About Malachite](#about-malachite) |
 
 {kbd}`Ctrl \` puts the names beside the icons. **Notes** then also counts the notes of the hub, and says *live* while a cell runs. In a window narrower than 860 pixels, the rail is at the bottom.
 
@@ -65,7 +64,7 @@ A line above an [[guides/organise/open-an-example|example]], such as *Tank Lab �
 
 ## Packages notice
 
-A line above a hub that names packages you don't have. It has a row for each package, with **Install** where Paperboat knows a version that fits, and **Install all**. Notes open all the same. **×** hides the line until you open the hub again. [[guides/organise/manage-hub-packages|Manage a hub's packages]] explains the rows.
+A line above a hub that names packages you don't have. Its title counts those. Below it is a row for each package the hub names, with a tick when you have it and **Install** when Paperboat knows a version that fits. **Install all** gets everything that is missing. Notes open all the same. **×** hides the line until you open the hub again. [[guides/organise/manage-hub-packages|Manage a hub's packages]] explains the rows.
 
 ## Notes page
 
@@ -95,17 +94,18 @@ The files of the hub as a tree.
 
 ![A tree of files, and a menu with Collapse all, All files, Order and Trash.](../shots/malachite-interface-files-light.webp)
 
-*The files of a hub, and the menu of the panel.*
+*The files of a hub, and the menu of the panel. The numbers are those in the table.*
 
 | At the head | What it does |
 | --- | --- |
-| The number | How many files the tree has |
-| **New note** | Makes a note, or another [kind of file](#new-file) |
-| **New folder** | Makes a folder |
-| **⋯** › **Collapse all** | Closes every folder |
+| The number (1) | How many files the tree has |
+| **New note** (2) | Makes a note, or another [kind of file](#new-file) |
+| **New folder** (3) | Makes a folder |
+| **⋯** (4) › **Collapse all** | Closes every folder |
 | **⋯** › **All files** | Shows the settings, environments and what programs produced as well. Without it, one of these that you have open stays in the tree and says *hidden*. |
 | **⋯** › **Order** | **Contents order**, as the [[guides/organise/set-contents-order\|contents lists]] have it, or **By name** |
 | **⋯** › **Trash** | Shows the [trash](#trash-panel) in place of the tree |
+| **Hide Files** (5) | Hides the panel, as {kbd}`Ctrl B` does |
 
 The tree opens the folders of the note you have open, and remembers which others you opened. A folder that holds only another folder shares its row, such as `projects/tank-level`. A long name loses its middle and keeps its ending; the whole path shows when you point at it.
 
@@ -119,7 +119,7 @@ A right-click on a row has its menu:
 | **Open in** an app | | For a file of another Paperboat app |
 | **Open in browser** | | For a web page of the hub |
 | **Seal…** | | [[guides/organise/seal-a-note\|Seals]] a note |
-| **Make a package from these…** | | [[guides/organise/make-a-package\|Makes a package]] from the files you selected |
+| **Make a package from these…** | | [[guides/organise/make-a-package\|Makes a package]] from the note, or from the files of the folder |
 | **Rename…** | {kbd}`F2` | Changes the name or the folder, and the links with it |
 | **Set icon…**, **Reset icon** | | On a folder: an emoji in place of the folder sign |
 | **Rewrite links to this note** | | After a file was renamed in another program |
@@ -140,7 +140,7 @@ What was deleted in the hub, the newest first, each with its folder, the time an
 | **×**, **Delete forever** | Deletes this file, after a question |
 | **Empty trash…** | Deletes all of them, after a question |
 
-The setting **Keep versions** of the hub says how long a file stays here. See [[guides/organise/manage-files#get-back-a-deleted-file|Get back a deleted file]].
+The setting **Keep in Trash** of the hub says how long a file stays here. See [[guides/organise/manage-files#get-back-a-deleted-file|Get back a deleted file]].
 
 ## Note
 
@@ -148,18 +148,21 @@ The open note, as you read it and edit it.
 
 ![A note with two tabs above it, its path and the button Seal, its properties, and a foot with back, forward, words and text size.](../shots/malachite-interface-note-light.webp)
 
-*The parts of a note.*
+*The parts of a note, with the numbers of the table.*
 
 | Part | What it shows and does |
 | --- | --- |
-| The path | Where the file is in the hub |
-| *saved* | *saving…* while Malachite writes, and why if it can't. *sealed* on a sealed note, *read-only* in an example |
-| **Seal…** | [[guides/organise/seal-a-note\|Seals the note]] |
-| The properties | [[guides/write/add-properties\|Facts about the note]], with **Add property** |
-| The foot | The number of words, cells, backlinks and links. Point at it for its buttons. |
+| The tabs (1) | The files you have open. The one in italics is a [preview](#tabs) |
+| The path (2) | Where the file is in the hub |
+| *saved* (3) | *saving…* while Malachite writes, and why if it can't. *sealed* on a sealed note, *read-only* in an example |
+| **Seal…** (4) | [[guides/organise/seal-a-note\|Seals the note]] |
+| The properties (5) | [[guides/write/add-properties\|Facts about the note]], with **Add property** (6) |
+| The foot (7) | The number of words, cells, backlinks and links. Point at it for its buttons. |
 | **←** and **→** in the foot | Go back to the notes you looked at before, up to a hundred, and forward again |
 | **−** and **+** in the foot | The size of the text, from 80 to 160 % |
 | **Back to the note** in the foot | Leaves the [Markdown source](#edit-source) |
+
+When another program has changed a [[guides/organise/seal-a-note#what-a-seal-doesn-t-stop|sealed]] note, a line below its path says so.
 
 A file that isn't a note shows as what it is: a picture, a video, a sound, a table with its plot, or text. If it belongs to another Paperboat app, **Open in** and the name of the app stand above it.
 
@@ -375,7 +378,7 @@ The other way round: you changed a name in a contents list, and no note has the 
 
 ### Seal a note
 
-**Seal** ends the changes to a note for good, and gives it a mark by which anybody can check that. Read [[guides/organise/seal-a-note|Seal a note]] before you do it.
+**Seal** ends the changes to a note for good, and gives it a fingerprint that shows whether its text was changed afterwards. Read [[guides/organise/seal-a-note|Seal a note]] before you do it.
 
 ### A property's value
 
@@ -383,7 +386,7 @@ Asks for a value that isn't in the menu of the [[guides/write/add-properties|pro
 
 ### Restore a version
 
-Shows what the version would change, as **Unified** or **Split** text. **Restore this version** brings it back, and the text of today becomes a version too. See [[guides/organise/restore-a-version|Restore a version]].
+Shows what the version would change, as **Unified** or **Split** text. **Restore this version** brings it back, and the text of today becomes a version too. The button is grey for a sealed note, except for the text that was sealed. See [[guides/organise/restore-a-version|Restore a version]].
 
 ### Empty the trash
 

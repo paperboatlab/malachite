@@ -74,13 +74,6 @@ Open that address in a browser. Only programs on your own computer reach it, unl
 
 ### Commands of malachite
 
-`malachite hub` has all the commands for hubs from above, and two things more:
-
-| Command | What it does |
-| --- | --- |
-| `malachite hub show <hub>` | Counts the versions too. With `--json`, `--recent-limit <n>` says how many of the newest files it lists. |
-| `malachite hub config <hub> [reader.<key> [<value>]]` | Prints or changes the [[reference/reader-settings\|settings of the reader]] too |
-
 `malachite template` keeps the [[guides/organise/make-a-package|templates]] for new notes. Paperboat calls it when a package brings some, and you can add your own folder of notes:
 
 | Command | What it does |
@@ -88,6 +81,8 @@ Open that address in a browser. Only programs on your own computer reach it, unl
 | `malachite template install <name> --path <folder>` | Keeps the notes in this folder as templates for all your hubs. Those that had the name before go. |
 | `malachite template uninstall <name>` | Removes them |
 | `malachite template list` | Lists them |
+
+The commands `site`, `trust` and `untrust` for hubs are Malachite's as well. `paperboat hub` has them once Malachite is installed, and `malachite hub site` does the same as `paperboat hub site`.
 
 ### Variables
 

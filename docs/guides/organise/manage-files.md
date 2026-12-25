@@ -43,7 +43,7 @@ A folder moves with everything in it. For one with more than 100 files, Malachit
 
 The file goes back to its folder. If another file has the name by now, the old one comes back as `sweep (restored).jl`.
 
-**Keep versions** in the [[reference/hub-settings|hub's settings]] says how long the trash keeps a file. The **×** beside a file, **Delete forever**, and **Empty trash…** remove it for good, and both ask first. All Paperboat apps use the same trash for a hub: [Get back what you deleted](pb:paperboat/guides/organise/trash).
+**Keep in Trash** in the [[reference/hub-settings#keep-in-trash|hub's settings]] says how long the trash keeps a file. The **×** beside a file, **Delete forever**, and **Empty trash…** remove it for good, and both ask first. All Paperboat apps use the same trash for a hub: [Get back what you deleted](pb:paperboat/guides/organise/trash).
 
 ## Choose what Files shows
 
@@ -57,7 +57,7 @@ The file goes back to its folder. If another file has the name by now, the old o
 
 - **Reveal in file manager** opens the folder of a file outside Malachite.
 - A file of another Paperboat app has **Open in** with the name of the app in its menu.
-- An `.html` file opens as text. **Open in browser** shows it as a page, which reaches the files of the hub and nothing else of Malachite.
+- An `.html` file opens as text. **Open in browser** shows it as a page. In a hub that you trust, its scripts can read the files of the hub, and nothing else of Malachite.
 
 ## Troubleshooting
 

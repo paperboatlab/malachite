@@ -8,7 +8,7 @@ Build a small guide for the users of a test rig: six pages, in chapters, with co
 
 ## Make the hub
 
-A book is a [hub](pb:paperboat/concepts/hubs), a folder of notes. Press **New hub…** on the Start page, type `Rig guide`, and press **Create**.
+A book is a [hub](pb:paperboat/concepts/hubs), a folder of notes. Press **New hub…** on the Start page, type `Rig guide`, and press **Create**. {menu}`File > Close hub` brings you to that page when a hub is open.
 
 ## Plan the chapters
 
@@ -34,7 +34,7 @@ Choose {menu}`Note > Create all missing`. Malachite makes the three notes, and t
 
 ## Make a chapter with pages
 
-*The rig* is a chapter with two pages in it. Open the folder `rig` in **Files**, click its `index.md`, press {kbd}`Ctrl A` twice, and paste:
+*The rig* is a chapter with two pages in it. Open the folder `rig` in **Files** and click its `index.md`. Then click the title of the note, press {kbd}`Ctrl A` twice, and paste:
 
 ````markdown
 # The rig
@@ -51,7 +51,7 @@ Choose {menu}`Note > Create all missing` again. The two pages appear in the fold
 
 ## Write the pages
 
-Fill the four empty pages in the same way: click the note in **Files**, press {kbd}`Ctrl A` twice, and paste. First `before-you-start.md`:
+Fill the four empty pages in the same way: click the note in **Files**, click its title, press {kbd}`Ctrl A` twice, and paste. First `before-you-start.md`:
 
 ```markdown
 # Before you start

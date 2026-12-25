@@ -24,7 +24,7 @@ mytools = { path = "packages/mytools" }
 | --- | --- | --- | --- |
 | **Name** | `name` | Text | The name of the folder |
 | **Author** | `author` | Text | Your name on the computer |
-| [**Keep versions**](#keep-versions) | `keep` | `90d`, `1y`, `always` | `always` |
+| [**Keep in Trash**](#keep-in-trash) | `keep` | `90d`, `1y`, `always` | `always` |
 | [**Leave out**](#leave-out) | `ignore` | Patterns with spaces between them | `.paperboat/out/ out/ *.tmp` |
 | [**Packages**](#packages) | `[packages]` | One line for each package | None |
 
@@ -32,7 +32,7 @@ mytools = { path = "packages/mytools" }
 
 Three more lines are written once, by Malachite: `id`, by which Paperboat finds the hub after you rename or move the folder, `created`, and `schema`, the number of the format.
 
-## Keep versions
+## Keep in Trash
 
 How long a deleted file stays in the [[guides/organise/manage-files#get-back-a-deleted-file|trash]]: 90 days, one year or for ever. Older ones are removed when the hub opens. The [[concepts/history-and-sealing|versions]] of the notes stay, whatever you choose here.
 

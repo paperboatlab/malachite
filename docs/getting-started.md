@@ -15,10 +15,12 @@ The numbers are those in the picture.
 1. **Menu bar.** Every command, with its key.
 2. **Hub.** The hub you work in. The sign before its name opens another one.
 3. **New note.** Makes a note. The arrow beside it makes one from a template.
-4. **Rail.** The pages of the hub: **Notes**, **Views**, **Graph** and **Log**. **Search**, **Settings** and **Help** are at its foot.
+4. **Rail.** The pages of the hub: **Notes**, **Views**, **Graph** and **Log**. **Search** and **Settings** are at its foot.
 5. **Files.** The notes and files of the hub.
 6. **Note.** What you write, with its properties above the text.
 7. **Links.** The notes that mention this one, the notes it mentions, and its earlier versions.
+
+{kbd}`F1` opens this guide, at the page about the part of the window you are in. The menu **Help** has it as well.
 
 ## Open Malachite
 
@@ -80,7 +82,7 @@ The square root of the level falls at a steady rate, so two readings are enough 
 2. Type `Valve check`. There is no such note yet, so it offers **Create “Valve check”**.
 3. Press {kbd}`Enter`. Malachite makes the note and puts the link into your sentence.
 4. Click the link to open the note.
-5. Click behind its title, press {kbd}`Enter`, and write a line, for example `Fully open, 6 mm, checked with a gauge.`
+5. Click below its title and write a line, for example `Fully open, 6 mm, checked with a gauge.`
 
 Look at **Links** at the right: under **Backlinks** it lists *Drain test*, with the line that mentions this note.
 

@@ -7,12 +7,12 @@ Every key of Malachite. The window lists those of its commands too: press {kbd}`
 ```reference keys
 ```
 
-Two more keys are in no menu:
+These keys are in no menu:
 
 | Keys | What they do |
 | --- | --- |
 | {kbd}`Ctrl \` | Shows the names beside the icons at the left edge, or hides them |
-| {kbd}`F10` | Goes to the menus, where the arrow keys take you on |
+| {kbd}`Alt`, {kbd}`F10` | In a narrow window: opens **Menu**, the one button that holds the menus there |
 
 ## While you write a note
 
@@ -74,6 +74,7 @@ Moving and duplicating work while you type too, on the block with the cursor.
 | {kbd}`Ctrl D` | Selects the word, and then its next match too |
 | {kbd}`Ctrl Shift L` | Selects every match of the selected text |
 | {kbd}`Ctrl Alt Up`, {kbd}`Ctrl Alt Down` | Puts a second cursor in the line above, or below |
+| {kbd}`Alt` and a drag | Puts a cursor in every line that you drag over |
 | {kbd}`Alt L` | Selects the line |
 | {kbd}`Alt Up`, {kbd}`Alt Down` | Moves the line up, or down |
 | {kbd}`Shift Alt Up`, {kbd}`Shift Alt Down` | Copies the line above, or below |
@@ -81,7 +82,7 @@ Moving and duplicating work while you type too, on the block with the cursor.
 | {kbd}`Tab`, {kbd}`Shift Tab` | Moves the line in, or out. In a table, goes to the next cell or the one before |
 | {kbd}`F3`, {kbd}`Shift F3` | Goes to the next match, or the one before |
 | {kbd}`Ctrl Alt G` | Goes to the line whose number you type |
-| {kbd}`Ctrl Space` | Opens the list of names that fit |
+| {kbd}`Ctrl Space` | Opens the list of names that fit, once a cell of the hub has run |
 
 With the [[reference/settings#editor|keys of Vim or Helix]] this editor takes theirs. {kbd}`Ctrl S` and the keys that run cells stay the same.
 
@@ -102,12 +103,10 @@ Click the canvas first.
 
 | Keys | What they do |
 | --- | --- |
-| {kbd}`Up`, {kbd}`Down` | Goes to the row above, or below. With {kbd}`Shift` it selects them too |
+| {kbd}`Up`, {kbd}`Down` | Goes to the row above, or below |
 | {kbd}`Right`, {kbd}`Left` | Opens a folder, or closes it |
 | {kbd}`Backspace` | Goes to the folder around the row. It never deletes |
-| {kbd}`Enter` | Opens the file |
-| {kbd}`Space` | Selects the row as well, or lets it go |
-| {kbd}`Ctrl A` | Selects all rows. {kbd}`Esc` lets them go |
+| {kbd}`Enter`, {kbd}`Space` | Opens the file, or the folder |
 | {kbd}`F2` | Renames the file or the folder |
 | {kbd}`Del` | Moves it to the trash. On a Mac, press {kbd}`⌘ Backspace` |
 | {kbd}`Ctrl Z`, {kbd}`Ctrl Shift Z` | Takes back the last step in the tree, or makes it again |

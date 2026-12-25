@@ -45,7 +45,7 @@ The page has four more rows, which only tell you how Malachite works: a note ope
 | **Lint** | On, off | On |
 | **Preview tabs** | On, off | On |
 
-They are for scripts, for data files and for the source of a note. A cell in a note takes only the colours of **Theme**. The theme of the window is on **General**.
+They are for scripts, for data files and for the source of a note. A cell in a note takes only the colours of **Theme**, and the lines of a note always wrap. The theme of the window is on **General**.
 
 With the **Keys** of Vim or Helix, the mode and the `:` line show below the text, and `:w` saves. The keys of the window stay the same.
 
@@ -60,7 +60,7 @@ With **Preview tabs**, all files that you only look at share one tab in italics.
 | **Name** | The name that the apps show. **Rename** changes it; the folder keeps its own |
 | **Author** | The name on the notes you make and on your changes |
 | **Folder** | Where the hub is. **Move…** takes it to another folder |
-| **Keep versions**, **Leave out** | See [[reference/hub-settings\|Hub settings]] |
+| **Keep in Trash**, **Leave out** | See [[reference/hub-settings\|Hub settings]] |
 | **Remove from the list** | Takes the hub off your list. Its files stay |
 | **Packages** | The [[guides/organise/manage-hub-packages\|packages]] of the hub, with **Add to this hub…** and **Make a package…** |
 | **Trust this hub** | The hub may install and update its packages without asking, and its web pages may read its files. A hub that you made on this computer is trusted already |

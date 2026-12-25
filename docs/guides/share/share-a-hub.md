@@ -27,7 +27,7 @@ There are two ways:
    Malachite: tank-lab (/home/mei/tank-lab) on http://127.0.0.1:30474/
    Shared with others (developer option): http://192.168.1.20:30474/
      this hub only; its cells don't run from there
-     developer code: <five groups of five letters>
+     developer code: <five groups of five letters and digits>
    ```
 
 4. Give both to the people you invite. Open `http://127.0.0.1:30474/` yourself.
@@ -64,7 +64,7 @@ The code stays the same the next time you share the hub. `--new-share-code` make
 
 ```text
 $ ~/.local/share/paperboat/apps/malachite/bin/malachite ~/tank-lab --new-share-code
-new developer code: <five groups of five letters>
+new developer code: <five groups of five letters and digits>
 ```
 
 ## Tips
@@ -80,7 +80,7 @@ new developer code: <five groups of five letters>
 | *address already in use* | Malachite is running. Stop it with `paperboat app stop malachite`, or choose another port with `--port 8000`. |
 | *address not available* | Your computer doesn't have this address. `ip address` on Linux and `ipconfig getifaddr en0` on a Mac show the right one. |
 | Nobody gets the page | A firewall blocks the port, or the guest is on another network. |
-| The code isn't taken | Capitals, dashes and spaces don't matter, so check the letters. After a wrong try the page makes you wait, longer each time. |
+| The code isn't taken | Capitals, dashes and spaces don't matter, so check the letters and digits. The code never has an *i*, *l* or *o*, a 0 or a 1. After a wrong try the page makes you wait, longer each time. |
 
 ## See also
 
