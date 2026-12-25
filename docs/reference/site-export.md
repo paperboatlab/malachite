@@ -90,7 +90,7 @@ Every page is whole without a script: it has the text, the contents as a list, a
 
 The address of the folder opens `index.html`, the page of the note `index.md`. When the hub has another [[reference/reader-settings#start|start page]], the address leads on to that one, and `index.html` stays the page of `index.md`.
 
-Only what the pages show goes out. A link to any other file leads nowhere, and nothing from `.paperboat` is copied.
+Only what the pages show goes out. Of a CSV file or a results file that is the plot, and the file itself stays in the hub. A link to any other file leads nowhere, and nothing from `.paperboat` is copied.
 
 The next export replaces the files on its list. What you put beside them stays, such as the file `CNAME` that some hosts ask for.
 

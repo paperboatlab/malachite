@@ -22,7 +22,7 @@ You can send the file by mail or put it in a chat. It holds no script, so nothin
 | --- | --- |
 | Text, tables, formulas, algorithms, callouts | The same |
 | Pictures, video, sound and 3D models | Inside the file, up to 25 MB each |
-| A plot of a CSV file, a flow, a diagram | Drawn as in the note |
+| A plot of a CSV file or a [[guides/see-results/show-a-results-file\|results file]], a flow, a diagram | Drawn as in the note, as a still picture |
 | A cell | Its code and the output of its last run |
 | A script that the note runs | The output of its last run, with the code folded under *Source* |
 | A link to a website | The link |

@@ -43,6 +43,8 @@ The cell takes `tone_hz` from the script, because the scripts and the cells of a
 
 Julix is the app for longer scripts. Write and debug `knobs.jl` there, and keep the note for what it means. The card in the note runs the saved file, in the folder of the file, as Julix does. When the script has changed since the last run, the card says *stale · file changed*. A click on the file's name opens it in Julix. [[guides/run/run-a-script|Run a script from a note]] has the details.
 
+A Board of Julix can go into a note too. **Save board as…** in its **⋮** menu writes a results file, and each card of the Board is a [[guides/see-results/show-a-results-file#choose-what-the-plot-shows|view]] that the note can draw.
+
 The session of the notes and the one of Julix are separate. A variable that you see in Julix's **Workspace** isn't known in a cell; the script that made it is what they share. [Work with other apps](pb:julix/with-other-apps) in the Julix guide shows the other side.
 
 ## Articula
@@ -61,7 +63,7 @@ This is the filter behind the tone knob, `vin` before it and `vout` after it. Fr
 
 A flow, `.psf`, is drawn with its blocks and wires. `![[watering.psf#Each pot]]` draws one group of blocks alone. A station, `.pst`, shows its name and what it holds. **Open in Simplicial** opens the file where you can change and run it.
 
-A run can save its signals in a results file, `.pbr`. A Julia cell reads it with the package JulixBase, which comes with Julix:
+After a run, {menu}`Run > Save results…` in Simplicial keeps the signals in a results file, `.pbr`. The note draws them with `![[tank.pbr]]`, and says above the plot when the flow has changed since. [[guides/see-results/show-a-results-file|Show a results file]] has a run to try it with. To go on with the numbers, read the file in a Julia cell with the package JulixBase, which comes with Julix:
 
 ```julia
 using JulixBase
@@ -83,7 +85,7 @@ A note doesn't need the other apps. Malachite draws the cards and the flows itse
 
 ## See also
 
-- **Topics:** [[guides/see-results/show-results-in-a-note|Show results in a note]], [[guides/run/run-a-script|Run a script from a note]]
+- **Topics:** [[guides/see-results/show-results-in-a-note|Show results in a note]], [[guides/see-results/show-a-results-file|Show a results file]], [[guides/run/run-a-script|Run a script from a note]]
 - **Examples:** [Keep the trail in a note](pb:paperboat/workflows/keep-the-trail) joins a model, a controller, a measurement and a flow
 - **Reference:** [[reference/embeds|Embeds]], [What goes from app to app](pb:paperboat/with-other-apps)
 - **The other guides:** [Julix](pb:julix/index), [Articula](pb:articula/index), [Simplicial](pb:simplicial/index)

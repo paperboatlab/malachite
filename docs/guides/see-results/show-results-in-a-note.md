@@ -114,6 +114,7 @@ The files of the other Paperboat apps show in a note as well. This is the flow t
 | --- | --- |
 | `![[watering.psf]]` | A flow of Simplicial with its blocks and wires |
 | `![[watering.psf#Each pot]]` | One group of blocks from it |
+| `![[fill-test.pbr]]` | A run that Simplicial, Julix or a script saved, [[guides/see-results/show-a-results-file\|as a plot]] |
 | `![[ToneFilter.mo]]` | The name of a Modelica model, its description and the models inside it |
 | `![[sensor-bracket.stl]]` | A part as a [[guides/write/show-a-3d-model\|3D model]] that you can turn |
 | `![[cooling.jl]]` | A script with a button to [[guides/run/run-a-script\|run it]] |
@@ -128,9 +129,9 @@ An embed only shows the file. Point at it and press the button at its right to o
 | --- | --- |
 | The card names an app and draws nothing | Malachite doesn't draw this kind of file. Press the button on the card to open it. |
 | The card says that a heading isn't there | The section was renamed. The card lists the headings the note has. |
-| *an embed reads files up to 1 MB* | Write a shorter file, for example with every tenth row, and embed that one. |
+| *an embed reads files up to 1 MB* | Make a [[guides/see-results/show-a-results-file\|results file]] of it, which can have any size: `paperboat pbr convert long.csv --out long.pbr`. Or write a shorter file, for example with every tenth row. |
 
 ## See also
 
-- **Topics:** [[guides/run/run-cells|Run cells]], [[guides/write/add-pictures-and-files|Add pictures and files]], [[with-other-apps|Work with other apps]]
+- **Topics:** [[guides/see-results/show-a-results-file|Show a results file]], [[guides/run/run-cells|Run cells]], [[guides/write/add-pictures-and-files|Add pictures and files]], [[with-other-apps|Work with other apps]]
 - **Reference:** [[reference/embeds|Embeds]]

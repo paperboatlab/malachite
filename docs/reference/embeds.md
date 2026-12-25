@@ -10,6 +10,7 @@ An embed shows a file inside a note: `![[drain.csv]]` on a line of its own draws
 | --- | --- |
 | [Note](#notes), `.md` | Its text, or one section of it |
 | [Data](#data), `.csv` | A plot, or the first rows |
+| [Results file](#results-files), `.pbr` | The signals of a run, as a plot |
 | [Script](#scripts), `.jl` or `.py` | Its code, a button to run it, and its result |
 | [Modelica model](#modelica-models), `.mo` | Its name and description, and the models inside it |
 | [Flow](#flows), `.psf` or `.pss` | Its blocks and wires, or one part of them |
@@ -59,6 +60,22 @@ A CSV file is drawn as a plot when its first column and at least one other hold 
 A file with words in the first column shows as a table with its first 8 rows:
 
 ![[examples/parts.csv]]
+
+## Results files
+
+```markdown
+![[fill-test.pbr]]
+```
+
+![[guides/see-results/fill-test.pbr]]
+
+A run that Simplicial, Julix or a script saved is drawn with the first view in the file. The name of another view goes behind `#`:
+
+```markdown
+![[fill-test.pbr#flow]]
+```
+
+A file without views shows its first three signals. The file can have any size. In the app the plot has tools to zoom, to measure and to choose other signals. [[guides/see-results/show-a-results-file|Show a results file]] explains them, and the words that can stand above the plot.
 
 ## Scripts
 
@@ -174,12 +191,14 @@ An address on the web that isn't a picture, such as `![[https://example.org]]`, 
 | *not written yet · click to create …* | No file has this name. For a note, a script, a table, a flow or a model, a click makes one. |
 | *… has no heading “…”. It has:* | The section was renamed. Below it are the headings there are. |
 | *… has no group, subsystem or story “…”* | The part was renamed in the flow |
+| *… has no view “…”. It has:* | The results file has no view of this name. Below it are the names there are. |
 | *Several parts of … are called “…”* | Two parts of the flow have this name. Rename one of them in Simplicial. |
-| *… an embed reads files up to 1 MB* | The file is too big to draw. Embed a shorter one, such as every tenth row. |
+| *… an embed reads files up to 1 MB* | The file is too big to draw. Embed a shorter one, such as every tenth row, or [[guides/see-results/show-results-in-a-note#troubleshooting\|make a results file of it]]. |
+| *… its data is too long for a still picture* | On a website or in the reader, a view of a results file has more than 32 MB of data. Save a part of the run as a file of its own. |
 | *… declares no Modelica class Malachite can find* | The file has no `model`, `block` or `package` in it, or it has a mistake |
 | *The picture could not be loaded* | The computer is offline, or the picture isn't there any more |
 
 ## See also
 
-- **Topics:** [[guides/see-results/show-results-in-a-note|Show results in a note]], [[guides/write/add-pictures-and-files|Add pictures and files]], [[guides/run/run-a-script|Run a script from a note]], [[with-other-apps|Work with other apps]]
+- **Topics:** [[guides/see-results/show-results-in-a-note|Show results in a note]], [[guides/see-results/show-a-results-file|Show a results file]], [[guides/write/add-pictures-and-files|Add pictures and files]], [[guides/run/run-a-script|Run a script from a note]], [[with-other-apps|Work with other apps]]
 - **Reference:** [[reference/note-syntax|Note syntax]], [[reference/formats|File formats]]

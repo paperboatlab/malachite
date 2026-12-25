@@ -25,7 +25,7 @@ You rarely type all the signs. The note shapes a line as you write it, and the `
 | [Table](#tables) | | **Table** |
 | [Code block](#code) | three backticks and the language, then {kbd}`Enter` | **Code block** |
 | [Cell that runs](#cells) | the same with `julia` or `python` | **Julia snippet**, **Python snippet** |
-| [Algorithm](#algorithms) | the same with `algorithm` | **Algorithm** |
+| [Algorithm](#algorithms) | three backticks and `algorithm`, then {kbd}`Enter` | **Algorithm** |
 | [Diagram](#diagrams) | | **Diagram** |
 | [Separator](#separators) | `---` on an empty line | **Separator** |
 | [Callout](#callouts) | `> [!tip]` | |
@@ -325,7 +325,7 @@ An exclamation mark before a link shows the file in place:
 
 ![[guides/write/add-properties#Tag words in the text]]
 
-An embed stands on a line of its own. The same sign shows data, scripts, flows, 3D models and more; [[reference/embeds|Embeds]] has each kind with its result.
+An embed stands on a line of its own. The same sign shows data, saved runs, scripts, flows, 3D models and more; [[reference/embeds|Embeds]] has each kind with its result.
 
 ## Pictures
 

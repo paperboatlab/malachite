@@ -67,6 +67,12 @@ That keeps the long part in a file, where you can test it, and leaves the short 
 
 {kbd}`Ctrl Shift Enter` runs all cards and cells of the note from top to bottom.
 
+## See the results files of a run
+
+A script can keep its signals in a [[guides/see-results/show-a-results-file|results file]], `.pbr`: with `save_results` in Julia, or with `paperboat.results` in Python. From Paperboat 0.17.0 on, the card shows below the output every results file that the run wrote. The first four are drawn, each as a plot that you can zoom into and measure in. The others stand below them by name, and a click opens one.
+
+With an older Paperboat the card shows only the output. The file is in the hub all the same, so you can embed it below the card.
+
 ## Troubleshooting
 
 | Problem | Cause and fix |
@@ -77,6 +83,6 @@ That keeps the long part in a file, where you can test it, and leaves the short 
 
 ## See also
 
-- **Topics:** [[guides/run/run-cells|Run cells]], [[guides/see-results/show-results-in-a-note|Show results in a note]], [Run a script in Julix](pb:julix/guides/run/run-code)
+- **Topics:** [[guides/run/run-cells|Run cells]], [[guides/see-results/show-a-results-file|Show a results file]], [[guides/see-results/show-results-in-a-note|Show results in a note]], [Run a script in Julix](pb:julix/guides/run/run-code)
 - **Concepts:** [[concepts/cells-and-sessions|Cells and sessions]]
 - **Reference:** [[reference/embeds|Embeds]]

@@ -23,7 +23,7 @@ The strip at the top: the menus, the hub you work in, and what is going on.
 | The hub's name (3) | Shows **Files**. Red words beside the name count [[guides/share/sync-with-a-cloud-folder\|conflict copies]]. |
 | **New note** (4) | Makes a note in the folder of the open one. The arrow beside it has **From a template…** |
 | Discs with letters (5) | The people in a [[guides/share/work-in-a-shared-hub\|shared hub]]. The list behind them says who has which note open, and takes you there. |
-| **Runtimes** (6) | The Julia and Python that run for this hub, with buttons to interrupt and restart them |
+| **Runtimes** (6) | The Julia and Python that run for this hub, with buttons to interrupt and restart them. A small number on the button means that a cell runs, also one that somebody else started. |
 | **Notifications** (7) | What happened, the newest first. A red dot means that something failed. |
 | **Panels** (8) | Shows or hides **Files** and **Links** |
 
@@ -164,7 +164,7 @@ The open note, as you read it and edit it.
 
 When another program has changed a [[guides/organise/seal-a-note#what-a-seal-doesn-t-stop|sealed]] note, a line below its path says so.
 
-A file that isn't a note shows as what it is: a picture, a video, a sound, a table with its plot, or text. If it belongs to another Paperboat app, **Open in** and the name of the app stand above it.
+A file that isn't a note shows as what it is: a picture, a video, a sound, a 3D model, a table with its plot, a [[guides/see-results/show-a-results-file|results file]], or text. If it belongs to another Paperboat app, **Open in** and the name of the app stand above it.
 
 ### Pasting
 
@@ -247,7 +247,7 @@ In a narrow window **On this page** goes first. In a narrower one the contents f
 
 ## Search
 
-{kbd}`Ctrl K` finds everything in one field: notes by their titles, files by their names, the words in diagrams, tags, commands, settings, the other apps, and the pages of this guide. **Not installed** has what a package would bring that you don't have yet. {kbd}`Tab` shows only the kind you selected, and once more shows all. With nothing typed, **Lately** has the commands you used last, and **First steps** some to begin with.
+{kbd}`Ctrl K` finds everything in one field: notes by their titles or the names of their files, other files by their names, the words in diagrams, tags, commands, settings, the other apps, and the pages of this guide. **Not installed** has what a package would bring that you don't have yet. {kbd}`Tab` shows only the kind you selected, and once more shows all. With nothing typed, **Lately** has the commands you used last, and **First steps** some to begin with.
 
 The line below the list says what the selected row does, or why it can't run now. The search looks at the files that **Files** shows: with **All files** on, at all of them. [[guides/see-results/search-a-hub|Search a hub]] has examples.
 

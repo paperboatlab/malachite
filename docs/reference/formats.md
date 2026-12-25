@@ -186,7 +186,7 @@ What belongs to you and not to a hub is in one folder for all apps: `~/.local/sh
 | `cache/examples/` | The examples |
 | `cache/malachite/examples/` | The results and the log of an example that you opened without copying it |
 
-[File formats](pb:paperboat/reference/formats) in the Paperboat guide describes the files that all apps use.
+[File formats](pb:paperboat/reference/formats) in the Paperboat guide describes the files that all apps use, such as [results files](pb:paperboat/reference/formats#pbr).
 
 ## See also
 
