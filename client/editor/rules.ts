@@ -1,7 +1,7 @@
 // The one-mode editor's line shortcuts, Notion's: at a line's start, # ## ### then a space make a
 // heading, - * + a bulleted list, 1. or 1) a numbered one, [] [ ] [x] and - [ ] a to-do, > a quote, and the characters go. Backspace
 // right after one brings the characters back as text (written escaped, \#, so the file reads as the note looks).
-// On an empty line, --- or ___ make a separator.
+// On an empty line, --- or ___ make a separator; [!tip] at a quote's start makes it that callout.
 import {
   InputRule,
   inputRules,
@@ -39,6 +39,7 @@ import type { EditorView } from "prosemirror-view";
 import { wrapIn } from "prosemirror-commands";
 import { schema } from "../../shared/noteDocument.ts";
 import { blockKinds, registerBlock, type BlockKind } from "./blocks.ts";
+import { MARKER } from "./calloutBlock.ts";
 import { ownHistory, undo, redo } from "./ownUndo.ts";
 
 const s = schema.nodes;
@@ -79,6 +80,14 @@ const todoMd = new InputRule(/^-\s+\[([ xX])\]\s$/, (state, m, start, end) => {
   const $start = state.doc.resolve(start);
   if ($start.depth > 1) return null; // in a list, the "- " rule nests the line
   return todoLine(state, start, end, /[xX]/.test(m[1]));
+});
+
+/** `[!tip]` typed at a quote's start: its callout at once, as the file reads it, the title typed after it. */
+const calloutMarker = new InputRule(MARKER, (state, m, start, end) => {
+  const $start = state.doc.resolve(start);
+  if ($start.parent.type !== s.paragraph || $start.depth < 2 || $start.index(-1)) return null;
+  if ($start.node(-1).type !== s.blockquote) return null;
+  return state.tr.replaceWith(start, end, s.lit.create({ src: m[0], kind: "bracket" }));
 });
 
 /** Ctrl A: the block's text first (Notion's), then, pressed again, the whole note. */
@@ -497,6 +506,7 @@ export const lineRules = inputRules({
       (m, node) => node.childCount + (node.attrs.order as number) === +m[1],
     ),
     wrappingInputRule(/^\s*>\s$/, s.blockquote),
+    calloutMarker,
   ],
 });
 

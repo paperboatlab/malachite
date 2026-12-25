@@ -40,6 +40,7 @@ async function at(page: Page, words: string) {
   await page.locator(".pm-doc p").getByText(words, { exact: true }).click();
   await page.keyboard.press(END);
 }
+const type = (page: Page, text: string) => page.keyboard.type(text, { delay: 15 });
 
 test("Turn into changes every chosen block, in one step", { skip, timeout: 60_000 }, async () => {
   const t = await setup();
@@ -64,6 +65,30 @@ test("Turn into changes every chosen block, in one step", { skip, timeout: 60_00
     await page.keyboard.press(`${MOD}+z`);
     await page.keyboard.press(`${MOD}+z`);
     await waitForFile(t.file("a.md"), was);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a callout typed by hand is one at once", { skip, timeout: 60_000 }, async () => {
+  const t = await setup();
+  try {
+    const page = await t.open("a.md", "start\n"),
+      callout = page.locator(".pm-doc blockquote.pm-callout");
+    await at(page, "start");
+    await page.keyboard.press("Enter");
+    await type(page, "> [!tip]");
+    await callout.waitFor();
+    await type(page, " Warm water");
+    await waitForFile(t.file("a.md"), "start\n\n> [!tip] Warm water\n");
+    assert.equal(await callout.getAttribute("data-callout"), "tip");
+    // in a paragraph the same signs are text
+    await at(page, "start");
+    await page.keyboard.press("Enter");
+    await type(page, "[!tip] no");
+    await waitForFile(t.file("a.md"), "start\n\n[!tip] no\n\n> [!tip] Warm water\n");
+    assert.equal(await callout.count(), 1);
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();
