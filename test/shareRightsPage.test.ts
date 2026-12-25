@@ -212,7 +212,9 @@ test("in a shared hub the page follows what a person may, as the host changes it
     assert.equal(await a.getByRole("button", { name: "Stop" }).count(), 0);
     await a.locator(".cell .runs").waitFor();
     start();
-    await a.locator(".cell").first().getByText("skipped").waitFor({ timeout: 15_000 });
+    const skipped = a.locator(".cell").first().getByText("skipped");
+    await skipped.waitFor({ timeout: 15_000 });
+    assert.match((await skipped.getAttribute("title"))!, /host hasn't let you run/);
     assert.deepEqual(t.evals, []);
     await may(a, "edit");
     await stayed(a);
