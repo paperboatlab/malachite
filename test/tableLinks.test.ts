@@ -218,7 +218,7 @@ test("the Links panel lists `other`, the Backlinks panel's line reads as words, 
     const page = await (await browser.newContext({ viewport: { width: 1300, height: 900 } })).newPage();
     await page.goto(`${url}?open=notes/t.md&mode=blocks`);
     await page.locator(".pm-doc").waitFor();
-    await page.waitForFunction(() => document.body.innerText.includes("1 backlinks"), null, { timeout: 10_000 });
+    await page.waitForFunction(() => document.body.innerText.includes("1 backlink"), null, { timeout: 10_000 });
     const text = await page.locator("body").innerText();
     assert.match(text, /\b4 links\b/, "four links: other, fold.jl, nowhere, spaced");
     assert.ok(!/other\\|nowhere\\|spaced\\/.test(text), "no target listed with the backslash");
