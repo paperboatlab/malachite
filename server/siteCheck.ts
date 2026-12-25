@@ -19,6 +19,8 @@
 //   shown page to a note it hides, only warn;
 // - a setting of reader.toml that reads as its default, and a link of its `[[links]]` that is left out, only warn, in the
 //   words the settings pane has (a start note that isn't there too; with no note at all, the contents say it);
+// - a table's row with more cells than its header has: the words after the last one aren't shown (a `|` in a link or in
+//   code, not written `\|`);
 // - pictures, as pbcheck.py checked screenshots: a `-light` picture without its `-dark` twin, or the reverse
 //   (shared/reader/pairs.ts), and a picture in the hub's `shots/` or `screenshots/` folder that no page shows.
 import fs from "node:fs";
@@ -27,6 +29,7 @@ import { pageId, slug } from "../shared/reader/book.ts";
 import { problemText, type Contents } from "../shared/reader/contents.ts";
 import { hiddenUnused } from "../shared/reader/hidden.ts";
 import { twinOf } from "../shared/reader/pairs.ts";
+import { cells, findTables } from "../shared/pipeTable.ts";
 import { guideBase, guideLink, knownGuide } from "../shared/reader/guides.ts";
 import { readExport, type GuideExport, type SiteGuides } from "./guides.ts";
 import type { Hub } from "./hub.ts";
@@ -274,6 +277,24 @@ export function checkSite(o: {
     if (said.has(key) || o.headings.get(l.page)?.has(l.heading)) continue;
     said.add(key);
     err({ kind: "link-to-heading", note: l.from, message: `${l.target}: ${l.page} has no heading #${l.heading}` });
+  }
+
+  // rows of a table that a bar cuts: every reader drops the cells the header has no column for
+  for (const note of o.pages) {
+    const lines = o.hub.read(note).split(/\r?\n/);
+    for (const t of findTables(lines)) {
+      const columns = cells(lines[t.from]).length;
+      for (let line = t.from + 2; line <= t.to; line++) {
+        const n = cells(lines[line]).length;
+        if (n > columns)
+          err({
+            kind: "table-row",
+            note,
+            line,
+            message: `a row of ${n} cells in a table of ${columns}, so its end isn't shown; a | in a link or in code is written \\|`,
+          });
+      }
+    }
   }
 
   // the contents (a problem's line is in the note's body: made the file's)
