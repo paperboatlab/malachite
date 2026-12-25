@@ -795,6 +795,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     showFiles,
     stopCell,
     switchTo,
+    openOther,
   } = useWindowActions({
     sharedView,
     apps,
@@ -908,7 +909,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     reload,
     resolve,
     ro,
-    runAll,
     runCell,
     runs,
     show,
@@ -974,7 +974,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
 
   const {
     commands: registered,
-    exampleFooter,
     searchItems: listed,
     shot,
   } = useWindowCommands({
@@ -1224,7 +1223,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     renderEmbed,
                     restored,
                     ro,
-                    runAll,
                     showVersions,
                     runs,
                     setCtx,
@@ -1287,10 +1285,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             commands,
             editor,
             example,
-            exampleFooter,
+            examples,
             hub,
             hubPageActs,
             exampleOfferAdapter,
+            fromPaperboat: { openOther, openExample, offerExample, installed: setExamples, show, fail },
             locked,
             open,
             openApp,

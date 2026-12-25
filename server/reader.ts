@@ -13,7 +13,7 @@ import { ownGuide, pictureSizeOf, platformIn, readerFile, shotsScale } from "./r
 import type { Index } from "./noteIndex.ts";
 import { parse } from "./note.ts";
 import type { Sessions } from "./sessions.ts";
-import { SHOTS } from "./siteCheck.ts";
+import { isShot } from "./siteCheck.ts";
 import { stationInfo } from "./station.ts";
 
 type Render = typeof import("../shared/reader/render.ts");
@@ -84,7 +84,7 @@ export function readerHub(
       },
       // a drawing (.svg) has no pixels: its own size is the one it was drawn for
       width: (p) => {
-        if (scale === 1 || !p.startsWith(SHOTS) || /\.svg$/i.test(p)) return undefined;
+        if (scale === 1 || !isShot(p) || /\.svg$/i.test(p)) return undefined;
         try {
           const size = pictureSizeOf(hub.resolve(p));
           return size ? Math.max(1, Math.round(size.width / scale)) : undefined;
@@ -106,6 +106,18 @@ export function readerHub(
   };
 }
 
+/** Whether a page's HTML shows a 3D file (the renderer's place for it: a note's own text can't make one). */
+export const hasMesh = (html: string) => html.includes(' data-mesh="');
+
+/** The files of `hub` for a page that takes them along (`ReaderHub.bytes`). */
+export const showableBytes = (hub: Hub) => (p: string) => {
+  try {
+    return hub.showable(p) ? hub.bytes(p, hub.asNamed(p)) : null;
+  } catch {
+    return null;
+  }
+};
+
 /** The note `rel` as the reader shows it: its title and its body's HTML. `links`: what the renderer is told of where
  *  a link goes and where a file's bytes are (Read mode's `?page=`, the export's pages), where other guides are (the
  *  export's `--guides`), and who hears of a link to
@@ -113,7 +125,7 @@ export function readerHub(
 export async function readerPage(
   o: { hub: Hub; index: Pick<Index, "resolve">; sessions: Pick<Sessions, "cells" | "outputs"> },
   rel: string,
-  links: Pick<ReaderHub, "href" | "src" | "miss" | "help" | "guides" | "hidden"> = {},
+  links: Pick<ReaderHub, "href" | "src" | "miss" | "help" | "guides" | "hidden" | "bytes" | "title"> = {},
 ): Promise<{ title: string; html: string }> {
   const r = await renderModule(),
     { hub, title, body } = readerHub(o, rel);

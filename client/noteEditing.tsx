@@ -1,4 +1,5 @@
-// The open note's editing: its keys (Ctrl S, Ctrl Enter, Ctrl Shift Enter), Edit source's tables and drops, Blocks' pickers, links and embeds, its properties, and the note's menu (Insert cell, table, diagram; Insert web link and embed).
+// The open note's editing: its keys (Ctrl S, Ctrl Enter, Ctrl /), Edit source's tables and drops, Blocks' pickers, links and embeds, its properties, and the note's menu (Insert cell, table, diagram; Insert web link and embed).
+import { toggleComment } from "@codemirror/commands";
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import type { MenuEntry, useToasts } from "@paperboatlab/ui";
 import { paletteOf } from "@paperboatlab/ui/editor";
@@ -57,7 +58,6 @@ export type NoteEditingOf = {
   reload: () => void;
   resolve: Resolve;
   ro: boolean;
-  runAll: () => Promise<void>;
   runCell: (c: Cell) => void;
   runs: Record<string, Run>;
   show: ReturnType<typeof useToasts>["show"];
@@ -90,15 +90,14 @@ export function useNoteEditing(o: NoteEditingOf) {
     reload,
     resolve,
     ro,
-    runAll,
     runCell,
     runs,
     show,
     stopCell,
   } = o;
   // the note editor's own keys, ahead of Vim's or Helix's mode: Ctrl S (what :w runs), Ctrl Enter the cell at the
-  // cursor, Ctrl Shift Enter every cell
-  const keyAct = useRef({ save: () => {}, run: (_v: EditorView): boolean => false, runAll: () => {} });
+  // cursor, Ctrl / a comment
+  const keyAct = useRef({ save: () => {}, run: (_v: EditorView): boolean => false });
   keyAct.current = {
     save: () => {
       if (lockedRef.current) show(toast("malachite.msg.not-saved-read-only", { why: lockedRef.current }));
@@ -122,9 +121,6 @@ export function useNoteEditing(o: NoteEditingOf) {
       webCellHash(c.lang, c.code).then((hash) => liveAct.current.run({ ...c, hash }));
       return true;
     },
-    runAll: () => {
-      if (note?.cells.length && !note.sealed) runAll();
-    },
   };
   const noteKeys = useMemo<KeyBinding[]>(
     () => [
@@ -137,18 +133,12 @@ export function useNoteEditing(o: NoteEditingOf) {
         },
       },
       { key: "Mod-Enter", preventDefault: true, run: (v) => keyAct.current.run(v) },
-      {
-        key: "Mod-Shift-Enter",
-        preventDefault: true,
-        run: () => {
-          keyAct.current.runAll();
-          return true;
-        },
-      },
+      // where a line can be a comment the key is the editor's alone: else the window opens its list of shortcuts
+      { key: "Mod-/", run: toggleComment, stopPropagation: true },
     ],
     [],
   );
-  const fileKeys = useMemo<KeyBinding[]>(() => [noteKeys[0]], [noteKeys]);
+  const fileKeys = useMemo<KeyBinding[]>(() => [noteKeys[0], noteKeys[2]], [noteKeys]);
 
   // Edit source: the note's Markdown in CodeMirror; Ctrl Enter runs the cell at the caret, after a save
   const liveView = useRef<EditorView | null>(null);
@@ -449,6 +439,14 @@ export function useNoteEditing(o: NoteEditingOf) {
       disabled: !!note?.sealed || ro,
       why: locked ?? "It is sealed",
       run: () => tableHere(at),
+    },
+    {
+      id: "algorithm",
+      label: "Insert algorithm",
+      mark: <span className="pm-glyph">x←</span>,
+      disabled: !!note?.sealed || ro || mode !== "blocks",
+      why: locked ?? (note?.sealed ? "It is sealed" : "In the note, not its source"),
+      run: () => blocksApi.current?.insert("algorithm"),
     },
     {
       id: "diagram",

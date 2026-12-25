@@ -78,3 +78,10 @@ export function newFilePath(dir: string, name: string, ext: string): string {
   const file = base.toLowerCase().endsWith(ext) ? base : `${base}${ext}`;
   return dir ? `${dir}/${file}` : file;
 }
+
+/** Where the name stands in a path, without its type: typed over, the file stays in its folder and what it is. */
+export function nameIn(path: string, folder = false): [number, number] {
+  const from = path.lastIndexOf("/") + 1,
+    type = folder ? null : /(?<=.)(\.diagram)?\.[^.]*$/i.exec(path.slice(from));
+  return [from, type ? from + type.index : path.length];
+}

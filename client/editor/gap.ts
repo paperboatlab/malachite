@@ -14,9 +14,11 @@ import {
   TextSelection,
   type Command,
   type EditorState,
+  type Transaction,
 } from "prosemirror-state";
-import type { ResolvedPos } from "prosemirror-model";
+import type { Node, ResolvedPos } from "prosemirror-model";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
+import { schema } from "../../shared/noteDocument.ts";
 
 export { GapCursor };
 /** Whether the gap cursor can be at `$pos` (the package's own test; marked internal in its types). */
@@ -33,6 +35,22 @@ export const startSelection = (state: EditorState): Selection => {
   const $start = state.doc.resolve(0);
   return gapValid($start) ? new GapCursor($start) : Selection.atStart(state.doc);
 };
+/** Out of a block whose text shows only while the caret is in it (an equation, an algorithm), at `from`: the caret on the
+ *  line after it (or before it), else the gap cursor there (no line before a table, a snippet, an embed, or at the note's
+ *  end); else a new empty line, which writes nothing unless typed in. */
+export function leaveBlock(state: EditorState, from: number, node: Node, dir: 1 | -1): Transaction {
+  const tr = state.tr;
+  let pos = dir > 0 ? from + node.nodeSize : from;
+  const $pos = state.doc.resolve(pos),
+    next = dir > 0 ? $pos.nodeAfter : $pos.nodeBefore;
+  if (!next?.isTextblock && gapValid($pos)) return tr.setSelection(new GapCursor($pos)).scrollIntoView();
+  // no undo step of its own: Ctrl Z then takes back what was typed
+  if (!next?.isTextblock) {
+    tr.insert(pos, schema.nodes.paragraph.create()).setMeta("addToHistory", false);
+    pos += 1;
+  } else pos = dir > 0 ? pos + 1 : pos - 1;
+  return tr.setSelection(TextSelection.create(tr.doc, pos)).scrollIntoView();
+}
 /** Under the note's last block (the empty space below the note's text)? */
 function underLast(view: EditorView, y: number) {
   const last = view.state.doc.lastChild,

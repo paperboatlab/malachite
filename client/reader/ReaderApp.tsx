@@ -17,7 +17,10 @@ import { bookContents, type BookContents, type SearchPage } from "../../shared/r
 import type { Contents } from "../../shared/reader/contents.ts";
 import type { ReaderConf } from "../../shared/types.ts";
 import { HELP } from "../help.ts";
+import { rawSrc } from "../../shared/reader/embeds.ts";
+import { linkTips } from "./linkTips.ts";
 import { useLocalTimes } from "./localTime.ts";
+import { useMeshes } from "./meshes.ts";
 import { OUTLINE_STORE } from "./outline.ts";
 import { inTextItems, searchItems } from "./search.ts";
 
@@ -33,6 +36,8 @@ const get = async <T,>(url: string): Promise<T> => {
 /** The server's events by the kit's stream (the same as the app's), which knows which server it is: the window says so
  *  when that server stops or another takes its port (malachite#374), instead of a bare "Failed to fetch". */
 const listen = eventStream("/events");
+/** mesh.js is the app's, a folder above the reader's script. */
+const MESH_JS = new URL("../mesh.js", import.meta.url).href;
 const pageOfUrl = () => new URLSearchParams(location.search).get("page");
 
 type Look = { theme: Theme; scale: Scale };
@@ -61,6 +66,8 @@ function ReaderPage({ first }: { first: Look }) {
   const [page, setPage] = useState<Page | null>(null);
   const docBox = useRef<HTMLDivElement>(null);
   useLocalTimes(docBox, page?.html ?? ""); // a cell's ran time in the reader's zone
+  useMeshes(docBox, page?.html ?? "", MESH_JS, rawSrc);
+  useEffect(() => (docBox.current ? linkTips(docBox.current) : undefined), [page?.html]);
   // a picture, or a video's expand key, fills the window (malachite#442); the doc comes after the first render, and the
   // kit's hook follows it
   const lightbox = useLightbox(docBox);

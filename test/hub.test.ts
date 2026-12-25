@@ -540,6 +540,30 @@ test("the index follows what changed, and only that: files, a moved folder, a re
   assert.equal(ix.resolve("two"), null);
 });
 
+test("many files changed in one folder: each folder on the way to it is looked at once, and one that became a link is seen", (t) => {
+  const dir = tmp(),
+    v = new Hub(dir),
+    names = Array.from({ length: 50 }, (_, i) => `a/b/c/n${i}.md`);
+  fs.mkdirSync(path.join(dir, "a/b/c"), { recursive: true });
+  for (const n of names) fs.writeFileSync(path.join(dir, n), "# N\n");
+  const ix = new Index(v);
+  ix.build();
+  const lstat = t.mock.method(fs, "lstatSync"),
+    looks = (what: () => void) => {
+      lstat.mock.resetCalls();
+      what();
+      return lstat.mock.calls.filter((c) => c.arguments[0] === path.join(dir, "a/b")).length;
+    };
+  // reading a file looks at its folders too: less those, one look at the folder is left for all of them
+  const reading = looks(() => names.forEach((n) => ix.update(n))) - names.length;
+  assert.equal(looks(() => assert.equal(ix.apply(names).items.length, names.length)) - reading, 1);
+  lstat.mock.restore();
+  // what is known of a folder is for one change only
+  fs.renameSync(path.join(dir, "a/b/c"), path.join(dir, "away"));
+  fs.symlinkSync(path.join(dir, "away"), path.join(dir, "a/b/c"));
+  assert.equal(ix.apply(names).gone.length, names.length);
+});
+
 test("the watcher tells the page what changed, with its items, and never what it didn't", {
   timeout: 20_000,
 }, async () => {

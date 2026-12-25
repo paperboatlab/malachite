@@ -58,7 +58,7 @@ const FullScreen = ({ of }: { of: RefObject<HTMLElement | null> }) => (
 );
 
 /** `readOnly`: no Edit (an example where it is). `twin`: the other picture of the pair `path` is one of, and its
- *  version. */
+ *  version. `inline`: inside a sentence, where its words are its alternative text and no caption. */
 export function MediaEmbed({
   path,
   alt,
@@ -67,6 +67,7 @@ export function MediaEmbed({
   onSaved,
   fail,
   readOnly,
+  inline,
 }: {
   path: string | null;
   alt: string;
@@ -75,6 +76,7 @@ export function MediaEmbed({
   onSaved?: (p: string) => void;
   fail: (e: unknown) => void;
   readOnly?: boolean;
+  inline?: boolean;
 }) {
   const [editing, setEditing] = useState<{ path: string; src: string } | null>(null),
     [stamp, setStamp] = useState(0);
@@ -138,7 +140,7 @@ export function MediaEmbed({
         )}
         <FullScreen of={fig} />
       </span>
-      {alt && <figcaption>{alt}</figcaption>}
+      {alt && !inline && <figcaption>{alt}</figcaption>}
       {editing &&
         type &&
         createPortal(

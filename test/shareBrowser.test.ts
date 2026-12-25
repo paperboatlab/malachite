@@ -1981,11 +1981,11 @@ test("what isn't theirs to do is hidden or says why, at the cell too; copying wo
     const list = a.locator("#pb-search-list"),
       field = a.getByRole("combobox");
     await list.waitFor();
-    // the rows for a name typed whole, once the list is the name's
+    // the rows for a name typed whole, once the list is the name's; the guide's sections are there to read for anyone
     const listed = async (name: string) => {
       await field.fill(name);
       await list.locator("mark").or(list.getByText(name)).first().waitFor();
-      return (await list.locator("[id^=pb-search-]").allTextContents()).join("\n");
+      return (await list.locator('[id^=pb-search-]:not([id^="pb-search-guide:"])').allTextContents()).join("\n");
     };
     for (const no of [
       "Open file…",

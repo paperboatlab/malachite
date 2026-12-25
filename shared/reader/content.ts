@@ -5,10 +5,17 @@ import { fenceAt } from "../cells.ts";
 
 const HEADING = /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/;
 
-/** The headings of a note's body, in order (none inside code). */
+// a code block or a code span (kept), or an HTML comment (taken out)
+const CODE_OR_COMMENT = /^[ \t]*(`{3,}|~{3,})[\s\S]*?^[ \t]*\1|(`+)[\s\S]*?\2|<!--[\s\S]*?-->/gm;
+
+/** A note's Markdown without its HTML comments, which the reader doesn't show, each of its lines where it was. */
+export const uncommented = (body: string) =>
+  body.replace(CODE_OR_COMMENT, (m) => (m.startsWith("<!--") ? m.replace(/[^\n]/g, "") : m));
+
+/** The headings of a note's body, in order (none inside code or a comment). */
 export function headings(body: string): { level: number; text: string; line: number }[] {
   const out: { level: number; text: string; line: number }[] = [],
-    lines = body.split("\n"),
+    lines = uncommented(body).split("\n"),
     flat = lines.map((l) => l.trimStart()); // a list item's code is indented
   for (let i = 0; i < lines.length; i++) {
     const fence = fenceAt(flat, i);
