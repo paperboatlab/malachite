@@ -270,10 +270,11 @@ const FIXTURES: {
     also: ["error", "shot-not-shown"], // its twin, as well
   },
   {
-    name: "one that Screenshot and annotate kept, in its own folder",
+    name: "one that Screenshot and annotate kept, in its own folder, only warns",
     change: { "screenshots/rig.webp": PNG },
+    level: "warning",
     kind: "shot-not-shown",
-    says: /^error: screenshots\/rig\.webp: a screenshot no page shows$/,
+    says: /^warning: screenshots\/rig\.webp: a screenshot no page shows$/,
   },
   {
     name: "a table's row cut by a bar in a link; one written \\| and one in a code block are none",
