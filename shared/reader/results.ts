@@ -90,8 +90,9 @@ export function sourceState(stale: string | undefined, source: string | undefine
   return null;
 }
 
-/** What the still form of a file shows (resultsStill.ts): `svg`, or why there is none (`why`), or, when it has no view of
- *  the name asked for, the names of those it has (`views`). */
+/** What the still form of a file shows (resultsStill.ts): `svg`, its plot as the page takes it (two drawings, with its
+ *  title and names as text: plotNarrow.ts), or why there is none (`why`), or, when it has no view of the name asked
+ *  for, the names of those it has (`views`). */
 export type StillResults = {
   facts?: ResultsFacts;
   /** The run never came to its end, as the file itself says. */

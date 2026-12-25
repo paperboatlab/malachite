@@ -26,7 +26,7 @@ export const sha256 = (b: string | Uint8Array) => `sha256:${createHash("sha256")
 
 /** A run of 201 steps on two signals, `motor.w` (rad/s) and `ctrl.u` (V), with the views "Speed" and "Command".
  *  `source`: the flow it was made of, with its text; `status`; `edited`: a data edit's mark, as the service leaves one;
- *  `undone`: and the mark that undid it. */
+ *  `undone`: and the mark that undid it; `signals`: others in their place, all in one view "All"; `steps`: how long. */
 export async function resultsFile(
   o: {
     source?: { path: string; text: string };
@@ -35,13 +35,20 @@ export async function resultsFile(
     edited?: string;
     undone?: boolean;
     app?: string;
+    signals?: { id: string; name: string; unit: string }[];
+    steps?: number;
+    title?: string;
   } = {},
 ): Promise<Buffer> {
+  const signals = o.signals ?? [
+    { id: "motor.w", name: "Motor speed", unit: "rad/s" },
+    { id: "ctrl.u", name: "Command", unit: "V" },
+  ];
   const w = new ResultsWriter({
     store: memoryStore(),
     manifest: {
       created: new Date("2026-12-09T14:42:09Z"),
-      title: "Motor step",
+      title: o.title ?? "Motor step",
       origin: { app: o.app ?? "simplicial", app_version: "0.17.0" },
       ...(o.source && {
         source: [
@@ -81,19 +88,30 @@ export async function resultsFile(
           finished: new Date("2026-12-09T14:42:09Z"),
         },
         table: [{ id: "main", kind: "variable" }],
-        signal: [
-          { id: "motor.w", table: "main", name: "Motor speed", unit: "rad/s" },
-          { id: "ctrl.u", table: "main", name: "Command", unit: "V" },
-        ],
-        view: [
-          { name: "Speed", mode: "time", signals: ["motor.w"] },
-          { name: "Command", mode: "time", signals: ["ctrl.u"] },
-        ],
+        signal: signals.map((s) => ({ ...s, table: "main" })),
+        view: o.signals
+          ? [{ name: "All", mode: "time", signals: signals.map((s) => s.id) }]
+          : [
+              { name: "Speed", mode: "time", signals: ["motor.w"] },
+              { name: "Command", mode: "time", signals: ["ctrl.u"] },
+            ],
       },
     },
   });
-  const main = await w.table("main", ["t", "motor.w", "ctrl.u"]);
-  for (let k = 0; k <= 200; k++) await main.row([k / 100, 100 * (1 - Math.exp(-k / 30)), k < 100 ? 12 : 7]);
+  const main = await w.table("main", ["t", ...signals.map((s) => s.id)]);
+  for (let k = 0; k <= (o.steps ?? 200); k++)
+    await main.row([
+      k / 100,
+      ...signals.map((s, i) =>
+        s.id === "motor.w"
+          ? 100 * (1 - Math.exp(-k / 30))
+          : s.id === "ctrl.u"
+            ? k < 100
+              ? 12
+              : 7
+            : Math.sin(k / 20 + i) * (i + 1),
+      ),
+    ]);
   const written = await w.finish();
   return Buffer.from(await new Response(written.zip()).arrayBuffer());
 }

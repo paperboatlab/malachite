@@ -222,11 +222,28 @@ button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-
 .embedcard .rpath { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .embedcard .nudge > span { flex: 1; min-width: 0; }
 /* a CSV's static plot (shared/reader/plotSvg.ts, drawn 640 wide) takes its card's width, its height following (malachite#372) */
-.rd-plot { display: block; max-width: 100%; height: auto; }
+.rd-plot, .rd-plot-small { display: block; max-width: 100%; height: auto; }
 /* its lines' names over it, as wide as its frame (52 in from the left of the 640, 12 from the right), in as many rows as they need */
 .rd-plot-legend { display: flex; flex-wrap: wrap; gap: 2px 16px; box-sizing: border-box; max-width: 640px; padding: 4px min(12px, 1.9%) 2px min(52px, 8.1%); font-size: var(--size-2xs); line-height: 1.4; }
 .rd-plot-legend span { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .rd-plot-legend svg { flex: none; }
+/* a plot is drawn twice (shared/reader/plotNarrow.ts): the wide one on a wide card and on paper, the one drawn 360 wide
+   on a phone's. The other is not shown at all, so it is neither read aloud, found nor copied */
+.csvplot:has(> .rd-narrow) { container: plot / inline-size; }
+.rd-narrow { display: none; }
+/* a results file's title over its drawings and its names under them, as wide as the kit's 720 */
+.pbrcard .rd-plot-legend { max-width: 720px; }
+.rd-plot-title { padding: 4px 12px 0 min(52px, 7.2%); font-size: var(--size-xs); overflow-wrap: anywhere; }
+@container plot (max-width: 499px) {
+  .rd-wide { display: none; }
+  .rd-narrow { display: block; }
+  .rd-plot-small { width: 100%; }
+  .rd-plot-legend, .rd-plot-title { padding-left: min(52px, 14%); }
+}
+@media print {
+  .csvplot > .rd-wide { display: block; }
+  .csvplot > .rd-narrow { display: none; }
+}
 .notebody { margin: 0 8px 8px; padding: 2px 14px; border-left: 2px solid var(--line-strong); max-height: 480px; overflow: auto; }
 .notebody > :first-child { margin-top: 6px; }
 .notebody img { max-width: 100%; }
