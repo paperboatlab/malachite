@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-commands/1",
   "app": "malachite",
-  "version": "0.16.0",
+  "version": "0.16.1",
   "commands": [
     {
       "id": "file.new",
@@ -670,12 +670,12 @@
       ],
       "keys": [],
       "when": "a note is open",
-      "description": "A web page or a video, shown in the note.",
+      "description": "A picture on the web, shown in the note.",
       "alias": [
-        "youtube",
-        "video",
-        "iframe",
-        "website"
+        "image",
+        "photo",
+        "online picture",
+        "image url"
       ]
     },
     {

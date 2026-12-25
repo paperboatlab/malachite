@@ -19,7 +19,7 @@ inputs:
       folder is refused). Default `$RUNNER_TEMP/hub-site`.
     default: ""
   check:
-    description: "`true` fails the step on an error the check finds (the docs' warnings-as-errors); `false` only lists them."
+    description: "`true` fails the step on an error the check finds (the docs' warnings-as-errors); `false` doesn't check."
     default: "true"
   version:
     description: The version this build is (`0.5.0`, or `next` for main), passed as `--version` when set.

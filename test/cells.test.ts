@@ -4,7 +4,13 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
+import { missingIn } from "../client/create.ts";
 import { cellAt, fenceAt } from "../shared/cells.ts";
+import { parse as pageOf, schema } from "../shared/noteDocument.ts";
+import { findTables } from "../shared/pipeTable.ts";
+import { searchPage } from "../shared/reader/book.ts";
+import { headings } from "../shared/reader/content.ts";
+import { toctreeLines } from "../shared/reader/contents.ts";
 import { cellHash, parse } from "../server/note.ts";
 
 // the page's hash takes the kit's SHA-256, TypeScript that node doesn't strip under node_modules: bundled
@@ -57,6 +63,43 @@ test("a fence closes on a bare fence of its own character, or not at all", () =>
   assert.deepEqual(fenceAt(lines, 0), { info: "python", close: 3 });
   assert.deepEqual(fenceAt(["```", "a"], 0), { info: "", close: 2 });
   assert.equal(fenceAt(["text"], 0), null);
+});
+
+test("a fence closes on one at least as long as its opening, indented by three spaces at most", () => {
+  const close = (...lines: string[]) => fenceAt(lines, 0)?.close;
+  assert.equal(close("````md", "```", "```` x", "````"), 3);
+  assert.equal(close("~~~~", "~~~", "`````", "~~~~~ \r"), 3, "a longer one, with a space and a line end after it");
+  assert.equal(close("```", "    ```", "   ```"), 2);
+  assert.equal(close("```x``` is code"), undefined, "inline code opens no block");
+  assert.deepEqual(fenceAt(["~~~py `x`"], 0), { info: "py", close: 1 });
+});
+
+test("an example in a longer fence is code wherever a note is read, and the cell after it is the note's own", () => {
+  const example = "# Not the title\n\n```python\nprint(1)\n```\n\n## No heading\n\n[[gone]]\n\n| a |\n|---|\n",
+    own = "# Pump\n\n## Run\n\n```python\nprint(2)\n```\n";
+  for (const mark of ["````", "~~~~", "`````"]) {
+    const body = `${mark}md\n${example}${mark}\n\n${own}`;
+    const note = parse(body),
+      drawn: string[] = [];
+    assert.deepEqual([note.title, note.links, note.cells.map((c) => c.code)], ["Pump", [], ["print(2)"]]);
+    pageOf(body).descendants((n) => {
+      if (n.type === schema.nodes.code_block && n.attrs.params === "python") drawn.push(n.textContent);
+    });
+    assert.deepEqual(drawn, ["print(2)"], "the page draws the same cell");
+    assert.equal(cellAt(body, body.indexOf("print(1)")), null);
+    assert.equal(cellAt(body, body.indexOf("print(2)"))?.code, "print(2)");
+    assert.deepEqual(
+      headings(body).map((h) => h.text),
+      ["Pump", "Run"],
+    );
+    assert.deepEqual(searchPage("n.md", "Pump", body).headings, ["Run"]);
+    assert.deepEqual(findTables(body.split("\n")), []);
+    assert.deepEqual(
+      missingIn(body, "n.md", () => null),
+      [],
+    );
+    assert.deepEqual(toctreeLines(body.replace("```python\nprint(1)", "```toctree\n[[a]]")), []);
+  }
 });
 
 test("the cell around a place in the text is the one the server parses there", () => {

@@ -38,6 +38,14 @@ test("F1: the docs' page of the focused panel or dialog; Learn more on a refusal
     const opened = async () => page.evaluate(() => (window as any).opened.splice(0) as string[]);
     const item = page.getByRole("treeitem", { name: /^pump/ }).first();
 
+    // no Help key at the window's edge; F1 with nothing focused opens Malachite's docs
+    const rail = page.getByRole("navigation", { name: "Malachite pages" });
+    await rail.getByRole("button", { name: /^Settings/ }).waitFor();
+    assert.equal(await rail.getByRole("button", { name: /^Help/ }).count(), 0, "no Help key in the rail");
+    assert.equal(await page.evaluate(() => document.activeElement === document.body), true, "nothing has the focus");
+    await page.keyboard.press("F1");
+    assert.deepEqual(await opened(), [DOCS.replace(/help\/$/, "")]);
+
     // the Files panel
     await item.focus();
     await page.keyboard.press("F1");

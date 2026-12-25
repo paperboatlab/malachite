@@ -105,7 +105,7 @@ export function viewPath(name: string, taken: (p: string) => boolean, home: stri
 export function valuesOf(it: Item, key: string): string[] {
   if (key === "tags") return it.tags;
   const v = it.props[key];
-  return (Array.isArray(v) ? v : v ? [v] : []).map(String);
+  return [v ?? []].flat().filter(Boolean).map(String); // an empty item is no value
 }
 export const first = (it: Item, key: string) => valuesOf(it, key)[0] ?? "";
 

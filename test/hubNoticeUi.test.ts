@@ -48,8 +48,8 @@ test("a hub's NeedsNotice: its needs as it opens, an install from it, and gone o
   try {
     const page = await (await browser.newContext()).newPage();
     await page.goto(url);
-    const notice = page.getByRole("note", { name: "Pump study needs 2 packages." });
-    await notice.waitFor({ timeout: 10_000 });
+    const notice = page.getByRole("note", { name: "Pump study needs 1 package." });
+    await notice.waitFor({ timeout: 10_000 }); // the one you don't have; the hub's own, installed, has a tick beside it
     const row = (name: string) => notice.locator(`[data-need="${name}"]`);
     assert.match(
       await row("optimization").innerText(),

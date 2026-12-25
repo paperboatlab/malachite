@@ -32,6 +32,7 @@ export function findChrome(
   ].find((p) => p && exists(p));
 }
 export const chrome = findChrome();
+const { PATH } = process.env; // before any test changes it
 const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
 
 /** A line's start and end keys: Home and End, on a Mac Cmd ← and Cmd → (there Home and End scroll the page, and Shift
@@ -63,6 +64,13 @@ export function makeHub(dir: string, o: { id: string; name: string }) {
   fs.mkdirSync(path.join(dir, ".paperboat"), { recursive: true });
   fs.writeFileSync(path.join(dir, ".paperboat", "hub.toml"), `id = "${o.id}"\nname = "${o.name}"\nschema = 3\n`);
   return dir;
+}
+
+/** The hub at `root` on the list of hubs in `home` (a PAPERBOAT_HOME), as `paperboat hub add` puts it there. */
+export function listHub(home: string, id: string, root: string) {
+  fs.mkdirSync(home, { recursive: true });
+  const row = `\n[[hub]]\nid = ${JSON.stringify(id)}\npath = ${JSON.stringify(root)}\nplace = "local"\n`;
+  fs.appendFileSync(path.join(home, "hubs.toml"), row);
 }
 
 export interface App {
@@ -109,7 +117,11 @@ export async function startApp(
   });
   await new Promise((r) => server.once("listening", r));
   await share?.listen((server.address() as { port: number }).port);
-  const browser = await chromium.launch({ executablePath: chrome, args: o.args });
+  const env = { ...process.env, PATH }; // Chrome's own script needs it, also where a test has the server find no Git
+  const browser = await chromium.launch({ executablePath: chrome, args: o.args, env }).catch((e) => {
+    server.close(); // else the run never ends
+    throw e;
+  });
   return {
     server,
     share,

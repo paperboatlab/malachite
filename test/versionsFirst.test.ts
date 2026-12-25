@@ -1,15 +1,14 @@
-// The versions of who wrote in a shared hub come before another program's (server/sharing.ts, malachite#687): a restore
-// from the command line and a second Malachite on the hub ask the server that shares it to make them first, so each
-// change is in Versions once, under who made it. A server that was killed doesn't hold them up.
+// The versions of who wrote in a shared hub come before another program's (server/sharing.ts, malachite#687): a second
+// Malachite on the hub asks the server that shares it to make them first, so each change is in Versions once, under who
+// made it. A server that was killed doesn't hold them up. (`paperboat hub restore` asks the same way: its tests there.)
 import assert from "node:assert/strict";
-import { type ChildProcess, execFile, spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
-import { promisify } from "node:util";
 import { Control } from "../server/control.ts";
 import type { Version } from "../server/history.ts";
 import { serve } from "../server/main.ts";
@@ -108,32 +107,7 @@ async function shared() {
   await app.edit("Bo", "three", "three by Bo");
   return { ...h, app, old, before: (await app.versions("a.md")).length };
 }
-/** `malachite hub restore`, a program of its own. */
-const restore = (root: string, version: string, file: string) =>
-  promisify(execFile)(process.execPath, [program("cli.ts"), "hub", "restore", root, version, file], {
-    env: process.env,
-    timeout: 60_000,
-  });
 const authors = (versions: string[]) => versions.map((v) => v.split(":")[0]);
-
-for (const file of ["b.md", "a.md"])
-  test(`a restore of ${file} from the command line comes after the versions of who wrote in the shared hub`, {
-    skip,
-  }, async () => {
-    const t = await shared();
-    try {
-      await restore(t.root, t.old, file);
-      await t.app.checkpoint(); // what the idle time would make
-      assert.equal(fs.readFileSync(path.join(t.root, file), "utf8"), file === "a.md" ? NOTE : "old\n");
-      const all = (await t.app.versions()).slice(-3);
-      assert.deepEqual(authors(all), ["Ada", "Bo", "Owner"]);
-      assert.match(all[2], new RegExp(`^Owner: Restored ${file} from `));
-      const its = await t.app.versions("a.md");
-      assert.deepEqual(authors(its.slice(t.before)), ["Ada", "Bo", ...(file === "a.md" ? ["Owner"] : [])]);
-    } finally {
-      await t.app.close();
-    }
-  });
 
 test("a second Malachite on a shared hub leaves the versions to the one that shares it", { skip }, async () => {
   const t = await shared();

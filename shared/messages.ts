@@ -309,7 +309,7 @@ export const MESSAGES = msg([
     from: "server",
     title: "no hub is open",
     meaning: "That works on the open hub, and this window has none.",
-    fix: "Open a hub first (File › Connect to a hub…).",
+    fix: "Open a hub first (File › Open a hub…).",
   },
   {
     id: "malachite.msg.no-such-hub",
@@ -1351,16 +1351,6 @@ export const MESSAGES = msg([
 
   // ── the CLI's hub and template commands (paperboat hub …, malachite template …) ──
   {
-    id: "malachite.msg.example-copy-first",
-    level: "error",
-    from: "server",
-    title:
-      "{path} is the example {example}, read-only · paperboat example copy {example} --to <folder> makes a hub of it",
-    params: { path: "the folder", example: "the example's id" },
-    meaning: "An example is read-only, so it can't be made a hub where it is.",
-    fix: "Copy it with the command, then work in the copy.",
-  },
-  {
     id: "malachite.msg.template-install-usage",
     level: "error",
     from: "server",
@@ -1413,49 +1403,6 @@ export const MESSAGES = msg([
     meaning: "paperboat hub takes one of the commands listed.",
     fix: "Use one of them.",
   },
-  {
-    id: "malachite.msg.cloud-hub-new",
-    level: "error",
-    from: "server",
-    title: "Google Drive hubs come with Malachite's Drive sync; make it here and move it later",
-    meaning: "A hub on Google Drive through Paperboat's own sync isn't there yet.",
-    fix: "Make the hub on this computer; move it once the sync comes (or put it in a folder your Drive app syncs).",
-  },
-  {
-    id: "malachite.msg.cloud-hub-move",
-    level: "error",
-    from: "server",
-    title: "Google Drive hubs come with Malachite's Drive sync",
-    meaning: "Moving a hub to Google Drive through Paperboat's own sync isn't there yet.",
-    fix: "Move it into a folder your Drive app syncs instead.",
-  },
-  {
-    id: "malachite.msg.hub-already",
-    level: "error",
-    from: "server",
-    title: "{path} is a hub already · paperboat hub add {path}",
-    params: { path: "the folder" },
-    meaning: "The folder has a .paperboat/ already: it is a hub.",
-    fix: "Add it to your list with the command shown.",
-  },
-  {
-    id: "malachite.msg.not-a-hub",
-    level: "error",
-    from: "server",
-    title: "{path} is not a hub · paperboat hub new <name> --in {path} makes it one",
-    params: { path: "the folder" },
-    meaning: "paperboat hub add takes a folder that is a hub already.",
-    fix: "Make it one with paperboat hub new, or add the hub's own folder.",
-  },
-  {
-    id: "malachite.msg.not-a-hub-key",
-    level: "error",
-    from: "server",
-    title: "{key} is not a hub setting: {keys} (keep: {keep})",
-    params: { key: "what was asked", keys: "the settings", keep: "what keep takes" },
-    meaning: "paperboat hub config reads and sets a hub's settings, and these are all there are.",
-    fix: "Use one of them.",
-  },
   // ── the reader's settings (.paperboat/reader.toml, Settings › Hub › Reader) ──
   {
     id: "malachite.msg.not-a-reader-setting",
@@ -1465,7 +1412,7 @@ export const MESSAGES = msg([
     params: { key: "what was asked" },
     meaning:
       "A hub's reader.toml has eight settings: the bar's title and icon, the accent, the start note, the other pages, the margin, On this page and the hidden paths.",
-    fix: "Use one of them, in Settings › Hub › Reader or with paperboat hub config.",
+    fix: "Use one of them, in Settings › Hub › Reader.",
   },
   {
     id: "malachite.msg.reader-one-line",
@@ -1570,6 +1517,17 @@ export const MESSAGES = msg([
     fix: "Take out the links that matter less, or put them on a page.",
   },
   {
+    id: "malachite.msg.reader-key-below-links",
+    level: "warning",
+    from: "server",
+    title: "{key} stands below a [[links]] line in reader.toml",
+    detail: "it counts as a part of that link, and the reader doesn't use it",
+    params: { key: "the reader setting" },
+    meaning:
+      "In reader.toml, everything below a [[links]] line belongs to that link. The reader's own settings come first.",
+    fix: "Move the line above the first [[links]].",
+  },
+  {
     id: "malachite.msg.reader-start-missing",
     level: "warning",
     from: "server",
@@ -1599,6 +1557,17 @@ export const MESSAGES = msg([
     meaning:
       "On this page, the page's headings at the reader's right, opens shown or hidden. A reader can still show or hide it; what they choose is kept in their browser and wins.",
     fix: "Choose Shown or Hidden in Settings › Hub › Reader › On this page.",
+  },
+  {
+    id: "malachite.msg.reader-margin",
+    level: "warning",
+    from: "server",
+    title: 'margin is "zen", "normal" or "fill", not "{value}"',
+    detail: "the reader uses normal",
+    params: { value: "what reader.toml says" },
+    meaning:
+      "The margin is how wide the reader draws a page's text: narrow (Zen), as usual (Normal) or as wide as the window (Fill).",
+    fix: "Choose Zen, Normal or Fill in Settings › Hub › Reader › Margin.",
   },
   {
     id: "malachite.msg.reader-hidden",
@@ -1715,33 +1684,6 @@ export const MESSAGES = msg([
     meaning:
       "The note is one HTML file now, with its pictures, plots and styles inside and no script: it opens in any browser, and a mail or a chat takes it as it is.",
     fix: "Nothing to do; send or open the file.",
-  },
-  {
-    id: "malachite.msg.hub-id-differs",
-    level: "error",
-    from: "server",
-    title: "{path} is not {name} (its id differs)",
-    params: { path: "the folder", name: "the hub" },
-    meaning: "The folder is a hub, but another one: its id isn't this hub's.",
-    fix: "Give the folder this hub is in now.",
-  },
-  {
-    id: "malachite.msg.folder-exists",
-    level: "error",
-    from: "server",
-    title: "{path} exists: name a new folder",
-    params: { path: "the folder" },
-    meaning: "paperboat hub move moves a hub into a new folder, and this one is there.",
-    fix: "Name a folder that isn't there yet.",
-  },
-  {
-    id: "malachite.msg.hub-open-elsewhere",
-    level: "error",
-    from: "server",
-    title: "Malachite has {name} open: close it first (paperboat app stop malachite)",
-    params: { name: "the hub" },
-    meaning: "A hub can't move while Malachite works in it.",
-    fix: "Close the hub, or stop Malachite, then move it.",
   },
   {
     id: "malachite.msg.hub-name-not-folder",

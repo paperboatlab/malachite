@@ -1,22 +1,24 @@
 // What an embed of another kind of file shows, pure: a note's section by its heading, a CSV's first
 // rows, and what a Modelica file declares (Articula draws its diagram; Malachite says what it is).
 
-const HEADING = /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/,
-  FENCE = /^(`{3,}|~{3,})/;
+import { fenceAt } from "../cells.ts";
+
+const HEADING = /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/;
 
 /** The headings of a note's body, in order (none inside code). */
 export function headings(body: string): { level: number; text: string; line: number }[] {
-  const out: { level: number; text: string; line: number }[] = [];
-  let fence = "";
-  body.split("\n").forEach((l, i) => {
-    const f = FENCE.exec(l.trim());
-    if (f) {
-      fence = fence ? (l.trim().startsWith(fence) ? "" : fence) : f[1].slice(0, 3);
-      return;
+  const out: { level: number; text: string; line: number }[] = [],
+    lines = body.split("\n"),
+    flat = lines.map((l) => l.trimStart()); // a list item's code is indented
+  for (let i = 0; i < lines.length; i++) {
+    const fence = fenceAt(flat, i);
+    if (fence) {
+      i = fence.close;
+      continue;
     }
-    const h = !fence && HEADING.exec(l);
+    const h = HEADING.exec(lines[i]);
     if (h) out.push({ level: h[1].length, text: h[2], line: i });
-  });
+  }
   return out;
 }
 

@@ -155,7 +155,8 @@ export function PropsEditor({
                 defaultValue={v}
                 aria-label={k}
                 type={/^\d{4}-\d\d-\d\d$/.test(v) ? "date" : "text"}
-                onBlur={(e) => e.target.value !== v && set(k, e.target.value)}
+                // the field drops a text's line ends: that alone is no change
+                onBlur={(e) => e.target.value !== v.replace(/[\r\n]/g, "") && set(k, e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
               />
             )}

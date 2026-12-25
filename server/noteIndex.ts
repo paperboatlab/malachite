@@ -173,7 +173,7 @@ export class Index {
         this.delete(rel);
         return null;
       }
-      if (type === "md" || diagram) text = fs.readFileSync(abs, "utf8");
+      if (type === "md" || diagram) text = this.hub.bytes(rel, this.hub.asNamed(rel)).toString("utf8");
     } catch {
       this.delete(rel);
       return null;
@@ -295,7 +295,7 @@ export class Index {
   context(from: string, to: string): string {
     const it = this.items.get(from);
     if (!it || it.type !== "md") return "";
-    const text = fs.readFileSync(this.hub.resolve(from), "utf8");
+    const text = this.hub.read(from);
     for (const line of text.split("\n")) {
       for (const m of line.matchAll(wikiLink("g"))) {
         if (this.resolve(m[2].trim(), from) === to) return line.trim().slice(0, 240);

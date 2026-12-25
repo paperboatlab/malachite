@@ -1,5 +1,5 @@
 // Malachite's page (agent-docs/rebrand/apps/malachite): the bar (the menu bar, the hub's workspace well, the
-// keys, the window keys), the rail (Notes, Views, Graph, Log; the foot Search, Settings, Help), and on Notes the
+// keys, the window keys), the rail (Notes, Views, Graph, Log; the foot Search, Settings), and on Notes the
 // hub's files, the note and its Links as cards that hide to slim bars. With no hub open, the Start page (the
 // one file workflow, agent-docs/rebrand/apps/files: Malachite works in hubs only). The parts are the kit's
 // (@paperboatlab/ui): the menus and the command registry, the workspace parts, the file tree, the editor and
@@ -628,11 +628,14 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   // words typed here are only in a version now: one toast a note, for the last such version
   const keptToasts = useRef(new Map<string, number>());
   const [versionsOf, setVersionsOf] = useState<AskedVersion | null>(null);
+  const showVersions = (path: string, version?: string) => {
+    fit.set("r", false);
+    setVersionsOf({ path, version });
+  };
   function wordsKept(path: string, version?: string) {
     const run = () => {
       open(path);
-      fit.set("r", false);
-      setVersionsOf({ path, version });
+      showVersions(path, version);
     };
     const id = show({
       ...toast("malachite.msg.words-kept"),
@@ -1122,7 +1125,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
           }}
         />
 
-        {ws && <WindowRail {...{ mdCount, nRunning, openAbout }} />}
+        {ws && <WindowRail {...{ mdCount, nRunning }} />}
 
         {!ws && <StartPage {...{ home, newHub, onRecent, openFile, openFolder, opener, recent, ws }} />}
         {ws && (
@@ -1217,6 +1220,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     restored,
                     ro,
                     runAll,
+                    showVersions,
                     runs,
                     setCtx,
                     setMode,

@@ -6,7 +6,7 @@
     // pages as the renderer writes them, kept byte for byte (test/reader.test.ts); test/exports/ holds apps' docs/export/
     // files as they wrote them
     // test/hubs/toolkit is a toolkit's hub as Simplicial generates it (test/toolkitHub.test.ts), kept as it makes it
-    // test/data/ holds files copied byte for byte from other repositories (hub-overview.json, test/hubOverviewFixture.test.ts)
+    // test/data/ holds files copied byte for byte from other repositories (hub-ignore.json, test/hubIgnore.test.ts)
     // the docs' SVG pictures are as Malachite (*.diagram.svg) and Matplotlib write them, without a title element
     "includes": [
       "**",
