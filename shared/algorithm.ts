@@ -408,17 +408,24 @@ export function typed(src: string, k: number, i: number, value: string, caret: n
 export type Place = { after: number } | { in: number };
 
 /** Where a step of this kind goes when it is asked for at row `k`: into a loop or a choice that is still empty, else after
- *  the row. An `else` goes after the choice it belongs to. */
+ *  the row, and never between a choice and its `else`. An `else` goes after the choice it belongs to. */
 export function placeFor(src: string, k: number, kind: Kind): Place {
   const rows = read(src),
-    here = rows[k]?.line;
+    here = rows[k]?.line,
+    is = (i: number, ...kinds: Kind[]) => {
+      const line = rows[i]?.line;
+      return !!line && isStep(line) && kinds.includes(line.kind);
+    },
+    /** The last of the choices that go on from the one at `i`, by `kinds`. */
+    past = (i: number, ...kinds: Kind[]): number => {
+      const next = is(i, "if", "elif") ? rows.findIndex((r) => r.from >= rows[i].end) : -1;
+      return next >= 0 && rows[next].parent === rows[i].parent && is(next, ...kinds) ? past(next, ...kinds) : i;
+    };
   if (!here || !isStep(here)) return { in: -1 };
   if (kind === "else" || kind === "elif")
-    for (let i = k; i >= 0; i = rows[i].parent) {
-      const { line } = rows[i];
-      if (isStep(line) && (line.kind === "if" || line.kind === "elif")) return { after: i };
-    }
-  return HOLDS.has(here.kind) && !here.steps.length ? { in: k } : { after: k };
+    for (let i = k; i >= 0; i = rows[i].parent)
+      if (is(i, "if", "elif")) return { after: kind === "else" ? past(i, "elif") : i };
+  return HOLDS.has(here.kind) && !here.steps.length ? { in: k } : { after: past(k, "elif", "else") };
 }
 
 /** A new step, all of it still to be written. An `else`, which has nothing to write, comes with a step in it. */

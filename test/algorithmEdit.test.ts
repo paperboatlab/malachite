@@ -310,6 +310,10 @@ test("a new step goes after the step one is at, into an empty loop, and an else 
   assert.equal(add("if a\n    b\nc", 0, "if"), "if a\n    b\nif |…\nc");
   assert.equal(add("while a\n  if b\n    c\nd", 2, "else"), "while a\n  if b\n    c\n  else\n    |… <- …\nd");
   assert.equal(add("if a\n  b\nelse if c\n  d", 3, "else"), "if a\n  b\nelse if c\n  d\nelse\n  |… <- …");
+  // a choice and its else stay together
+  assert.equal(add("if a\n  b\nelse\n  c\nd", 0, "set"), "if a\n  b\nelse\n  c\n|… <- …\nd");
+  assert.equal(add("if a\n  b\nelse if c\n  d\ne", 1, "else"), "if a\n  b\nelse if c\n  d\nelse\n  |… <- …\ne");
+  assert.equal(add("if a\n  b\nelse if c\n  d", 0, "elif"), "if a\n  b\nelse if |…\nelse if c\n  d");
   assert.equal(add("Algorithm: A", 0, "for"), "Algorithm: A\n\nfor |… from … to …");
   assert.equal(add("Algorithm: A\n\n", 0, "set"), "Algorithm: A\n\n|… <- …\n");
   assert.equal(add("", 0, "set"), "|… <- …");
