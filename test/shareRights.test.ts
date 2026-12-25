@@ -235,40 +235,50 @@ test("one may run and one may only edit: requests, events, the page, live editin
   }
 });
 
-test("a right taken away ends what waits, also for their other computer; what runs finishes, its runtime starting", async () => {
+test("a right taken away ends what waits, a cell whose runtime is starting too; what has begun to run finishes", async () => {
   const t = await rig();
   try {
-    let start = () => {};
-    t.daemon.starting = new Promise<void>((ok) => (start = ok));
     const ada = t.person("Ada", "run"),
       a = await ada.stream("ada-window-1"),
       [slow, second] = await ada.hashes();
+    const cell = (hash: string) => a.of("cell").findLast((e) => e.run.hash === hash)!.run;
+    const text = (hash: string) => cell(hash).outputs.map((o: { text?: string }) => o.text);
+    // once, so that the cells have an output
+    assert.equal(await ada.status("run-all", { path: "a.md" }), 200);
+    await until(() => stateOf(a, second) === "done");
+    const ran = cell(slow).ran;
+
+    // Julia starts again, and takes its time: the host takes the right meanwhile. Ada's first computer is asleep, and
+    // only her other one says so
+    assert.equal(await ada.status("restart", { lang: "julia" }), 200);
+    let start = () => {};
+    t.daemon.starting = new Promise<void>((ok) => (start = ok));
     assert.equal(await ada.status("run-all", { path: "a.md" }), 200);
     await until(() => stateOf(a, slow) === "running" && stateOf(a, second) === "queued");
-    // the host takes the right: Ada's first computer is asleep, and only her other one says so
     const other = t.person("Ada", "edit", "s-other");
     await other.stream("ada-window-2");
     assert.equal(await other.status("run", { path: "a.md", hash: second }), 403);
     start();
-    await until(() => stateOf(a, slow) === "done" && stateOf(a, second) === "skipped");
-    assert.deepEqual(t.evals, ["slow"], "what was running runs on, what waited never runs");
+    await until(() => stateOf(a, slow) === "skipped" && stateOf(a, second) === "skipped");
+    assert.deepEqual(t.evals, ["slow", "second"], "neither began to run");
+    assert.deepEqual([cell(slow).ran, text(second)], [ran, ["second\n"]], "with the output they had");
+    const saved = (await (await ada.get("/api/note?path=a.md")).json()) as {
+      outputs: Record<string, { state: string }>;
+    };
+    assert.deepEqual([saved.outputs[slow].state, saved.outputs[second].state], ["done", "done"]);
 
     // given back: it runs again
     assert.equal(await ada.status("run-all", { path: "a.md" }), 200);
-    await until(() => stateOf(a, second) === "done" && t.evals.length === 3);
+    await until(() => stateOf(a, second) === "done" && t.evals.length === 4);
 
-    // taken while the first cell runs: the second one, which waits, keeps the output it had
+    // taken while the first cell runs: it finishes, the second one, which waits, keeps the output it had
     assert.equal(await ada.status("run-all", { path: "a.md" }), 200);
-    await until(() => t.evals.length === 4);
+    await until(() => t.evals.length === 5);
     await other.stream("ada-window-2");
     await until(() => stateOf(a, second) === "skipped");
     assert.equal(stateOf(a, slow), "done");
-    assert.equal(t.evals.length, 4);
-    const skipped = a.of("cell").findLast((e) => e.run.hash === second)!.run;
-    assert.deepEqual(
-      skipped.outputs.map((o: { text: string }) => o.text),
-      ["second\n"],
-    );
+    assert.equal(t.evals.length, 5);
+    assert.deepEqual(text(second), ["second\n"]);
   } finally {
     await t.close();
   }

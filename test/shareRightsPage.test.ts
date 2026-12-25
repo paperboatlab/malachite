@@ -121,7 +121,8 @@ async function setup() {
   fs.writeFileSync(path.join(hub, "fit.jl"), "fit = 2\n");
   fs.writeFileSync(path.join(hub, "notes.txt"), "first\n");
   const daemon: Parameters<typeof fakeDaemon>[2] = { calls: [] },
-    runtime = fakeRuntime(path.join(ipc, "runtime.sock"), []),
+    evals: string[] = [],
+    runtime = fakeRuntime(path.join(ipc, "runtime.sock"), evals),
     paperboatd = fakeDaemon(path.join(tmp, "control.sock"), ipc, daemon);
   process.env.PAPERBOAT_GATEWAY_TOKEN = KEY;
   const app = await startApp(hub, { tmp, sock: path.join(tmp, "control.sock") }).finally(
@@ -142,6 +143,7 @@ async function setup() {
   return {
     hub,
     daemon,
+    evals,
     errors,
     window,
     async person(name: string, color: number, may: May) {
@@ -200,7 +202,7 @@ test("in a shared hub the page follows what a person may, as the host changes it
     await may(a, "run");
     await stayed(a, b, b2);
 
-    // taken while Ada's cell starts its runtime: it runs on, with no Stop, and no other starts
+    // taken while Ada's cell waits for its runtime, with no Stop left to press: it never runs
     let start = () => {};
     t.daemon.starting = new Promise<void>((ok) => (start = ok));
     await run(a).first().click();
@@ -210,7 +212,8 @@ test("in a shared hub the page follows what a person may, as the host changes it
     assert.equal(await a.getByRole("button", { name: "Stop" }).count(), 0);
     await a.locator(".cell .runs").waitFor();
     start();
-    await a.locator(".cell .out").getByText("flow = 1").waitFor({ timeout: 15_000 });
+    await a.locator(".cell").first().getByText("skipped").waitFor({ timeout: 15_000 });
+    assert.deepEqual(t.evals, []);
     await may(a, "edit");
     await stayed(a);
 

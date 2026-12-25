@@ -370,21 +370,30 @@ export class Sessions {
     send();
     const permit = juliaPermit();
     const prev = this.queues.get(cell.lang) ?? Promise.resolve();
+    // it never runs: skipped, with the output it had
+    const skip = () => {
+      const saved = this.saved(noteId, hash);
+      Object.assign(run, {
+        state: "skipped",
+        outputs: saved?.outputs ?? [],
+        results: saved?.results,
+        ran: saved?.ran,
+        ms: saved?.ms,
+        runtime: saved?.runtime,
+      });
+      send();
+    };
+    // who asked is asked again until the cell's code is on its way: a runtime's first start takes minutes
+    const withdrawn = () => {
+      if (!permit || permit()) return false;
+      this.running.delete(cell.lang);
+      skip();
+      return true;
+    };
     const next = Promise.all([prev, after])
       .then(async ([, before]) => {
-        // the hub closed or who asked may run no more before its turn (it never runs), or a cell before it failed
-        if (this.closed || (permit && !permit()) || (before && before.state !== "done")) {
-          const saved = this.saved(noteId, hash);
-          Object.assign(run, {
-            state: "skipped",
-            outputs: saved?.outputs ?? [],
-            results: saved?.results,
-            ran: saved?.ran,
-            ms: saved?.ms,
-            runtime: saved?.runtime,
-          });
-          return send();
-        }
+        // the hub closed or who asked may run no more before its turn, or a cell before it failed
+        if (this.closed || (permit && !permit()) || (before && before.state !== "done")) return skip();
         run.state = "running";
         run.ran = new Date().toISOString();
         this.running.set(cell.lang, run);
@@ -393,12 +402,7 @@ export class Sessions {
         let s: Session | undefined;
         try {
           s = await this.session(cell.lang);
-          if (permit && !permit(true)) throw new Error("Shared session ended.");
-          const x = this.sessions.get(cell.lang);
-          if (x?.notice) {
-            run.outputs.push({ type: "stream", name: "stderr", text: x.notice });
-            x.notice = undefined;
-          }
+          if (withdrawn()) return;
           // a cell in its note's folder; a run card in its file's, as Julix runs the file (its paths are its own)
           const at = path.posix.dirname(cell.file ?? rel),
             dir = at === "." ? "" : at;
@@ -413,7 +417,12 @@ export class Sessions {
             digest: s.lease.digest,
             verified: s.lease.verified,
           };
-          if (permit && !permit(true)) throw new Error("Shared session ended.");
+          if (withdrawn()) return;
+          const x = this.sessions.get(cell.lang);
+          if (x?.notice) {
+            run.outputs.push({ type: "stream", name: "stderr", text: x.notice });
+            x.notice = undefined;
+          }
           this.wrote.delete(s.lease.id);
           if (cell.file)
             this.wrote.set(s.lease.id, (e) => {

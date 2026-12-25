@@ -484,13 +484,13 @@ export class Share {
     const julia = !!base && cells;
     const said = julia ? "julia" : cells ? "cells" : "no-cells";
     const session = req.headers["x-paperboat-session-id"];
-    // what waits needs the right still; what runs already, only the sign-in and the hub
+    // what hasn't begun to run needs the right still
     const permit = julia
-      ? (runs = false) =>
+      ? () =>
           typeof session === "string" &&
           this.people.gateway.get(session) === person &&
           !!this.here() &&
-          (runs || this.mayRun(person))
+          this.mayRun(person)
       : undefined;
     const fields = openRoute(page ? "GET page" : `${req.method} ${url.pathname}`, cells);
     if (url.pathname === `${PBR_ROUTE}events`) {
