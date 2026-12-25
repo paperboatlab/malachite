@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-messages/1",
   "app": "malachite",
-  "version": "0.16.1",
+  "version": "0.17.0",
   "messages": [
     {
       "id": "malachite.msg.hub-not-opened",
@@ -1634,12 +1634,13 @@
       "id": "malachite.msg.hub-not-a-command",
       "level": "error",
       "from": "server",
-      "title": "paperboat hub {verb}: not a command (list, show, new, add, rename, config, move, history, restore, site, trust, untrust, remove)",
+      "title": "{verb} is not one of Malachite's hub commands ({commands}) · paperboat help lists Paperboat's own",
       "params": {
-        "verb": "what was typed"
+        "verb": "what was typed",
+        "commands": "Malachite's own, as commands.toml registers them"
       },
-      "meaning": "paperboat hub takes one of the commands listed.",
-      "fix": "Use one of them."
+      "meaning": "malachite hub has only the commands that Malachite adds to paperboat hub.",
+      "fix": "Use one of them, or the command of the same name in paperboat."
     },
     {
       "id": "malachite.msg.not-a-reader-setting",

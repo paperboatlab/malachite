@@ -70,7 +70,7 @@ test("--version says it, and an option it hasn't is refused: neither makes a fol
     assert.deepEqual(start("--verison"), [
       2,
       "",
-      "malachite: --verison is not an option · malachite --help lists them",
+      "malachite: --verison is not a command or an option · malachite --help lists them",
     ]);
     assert.deepEqual(fs.readdirSync(dir), []);
   } finally {

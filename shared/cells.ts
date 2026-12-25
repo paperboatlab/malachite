@@ -46,6 +46,9 @@ export function cellAt(text: string, pos: number): { lang: Lang; code: string; l
   return null;
 }
 
+/** The results files a run card shows as plots, and those it only names: a plot each is a request each. */
+export const runResults = (files: readonly string[] = []) => ({ drawn: files.slice(0, 4), named: files.slice(4) });
+
 /** A run card's state: a run of its file as it is (fresh), of an older text of it (stale), none, or failed; `good`, under
  *  a failed or a running one, the last run that worked (the server keeps it). */
 export function cardState(

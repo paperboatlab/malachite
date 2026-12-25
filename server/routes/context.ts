@@ -30,7 +30,8 @@ export type Open = {
   theirs: () => Promise<boolean>;
   index: Index;
   sessions: Sessions;
-  saveSoon: () => void;
+  /** A version once the files have been still for a while, or in `ms`. */
+  saveSoon: (ms?: number) => void;
   holdSave: () => void;
   close: (stopping?: boolean) => void;
 };

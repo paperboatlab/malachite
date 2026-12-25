@@ -31,6 +31,7 @@ import type { Contents } from "../shared/reader/contents.ts";
 import type { tocFixes } from "./tocFixes.ts";
 
 export type NoteEditingOf = {
+  apps: readonly RegistryApp[];
   appFor: (p: string) => RegistryApp | undefined;
   card: Pick<CardActs, "open" | "clear">;
   /** Whether a file waits for the answer about another's change (useDraft). */
@@ -66,6 +67,7 @@ export type NoteEditingOf = {
 
 export function useNoteEditing(o: NoteEditingOf) {
   const {
+    apps,
     appFor,
     card,
     clashed,
@@ -303,6 +305,7 @@ export function useNoteEditing(o: NoteEditingOf) {
     card,
     stopCell,
     resolve,
+    apps,
     appFor,
     openApp,
     open,

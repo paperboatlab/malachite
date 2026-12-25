@@ -233,6 +233,17 @@ button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-
 .notebody :is(h1, h2, h3, h4, h5, h6) { font-family: var(--font-brand); }   /* an embedded note's headings: the brand face, as its own page */
 .csvplot { margin: 0 8px 8px; }
 .embedcard > .mesh-slot { margin: 0 8px 8px; }
+/* a results file (ResultsEmbed.tsx): its source and time beside its name, on a second line where there is no room; its plot */
+.embedcard .chd:has(.pbrfacts) { flex-wrap: wrap; }
+.pbrfacts { min-width: 0; color: var(--text-muted); font-size: var(--size-2xs); overflow-wrap: anywhere; }
+/* the results files a run card's run wrote, under its output */
+.rresults { margin: 0 8px 8px; display: flex; flex-direction: column; gap: 6px; }
+.rresults.prev { opacity: 0.5; }
+.rresults .embedcard { margin: 0; }
+.rresults > .olabel { margin: 0 4px; overflow-wrap: anywhere; }
+.pbrhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pbrplot { height: 340px; margin: 0 8px 8px; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-raised); }
+.fileview > .pbrplot { flex: 1; min-height: 340px; margin: 0; }
 .csvrows { margin: 0 8px 8px; overflow-x: auto; }
 .csvrows .table { width: auto; }   /* as wide as its columns: a small file's columns stay together */
 .csvrows .ofoot { padding: 6px 0 0; }
@@ -783,12 +794,16 @@ a.web-embed { text-decoration: none; }
 .reader-hidden .well { flex: 1 1 100%; }
 .reader-hidden .chip { font-family: var(--font-mono); }
 .reader-hidden .chip:disabled { cursor: default; }
-.hub-packages { margin: 4px 0 10px; }
-.hub-packages td { white-space: normal; overflow-wrap: anywhere; }   /* a long hub folder wraps in the Settings column */
+/* words stay whole: a cell wraps at spaces and behind a path's slashes, and a window too narrow for that scrolls */
+.hub-packages-scroll { overflow-x: auto; margin: 4px 0 10px; }
+.hub-packages td { white-space: normal; }
+@media (max-width: 780px) { .hub-packages th, .hub-packages td { padding-inline: var(--space-2); } }   /* so the columns fit */
 .hub-packages .hp-name { font-family: var(--font-mono); }
 .hub-packages .hp-ok svg { margin-left: 4px; vertical-align: -2px; color: var(--accent); }
 .hub-packages .hp-not { color: var(--text-muted); }
 .hub-packages .hp-not .key { margin-left: 8px; }
+/* the People menu's right column takes a path cut in its middle (peopleRows.ts), wider than the kit's own */
+.menu[aria-label="People"] .menu-item .menu-meta { max-width: min(360px, 70vw); }
 .hub-packages-none { color: var(--text-muted); margin: 4px 0 10px; }
 .hub-packages-keys { display: flex; justify-content: flex-end; gap: 6px; margin: -4px 0 4px; }
 .hub-packages .hp-off { width: 1%; text-align: right; }

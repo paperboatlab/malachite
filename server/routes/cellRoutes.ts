@@ -26,5 +26,7 @@ export const cellRoutes: Routes<HubCtx> = {
   "POST /api/restart": async ({ body, sessions }) => sessions.restart(lang(body.lang)),
   "POST /api/machine": async ({ sessions }) => await sessions.makeMachine(),
   "GET /api/runtimes": async ({ sessions }) => await sessions.peek(),
+  // which runtimes run a cell now, for a page that wasn't there when it started; without asking paperboatd
+  "GET /api/running": async ({ sessions }) => ({ langs: [...sessions.running.keys()] }),
   "POST /api/ask": async ({ body, sessions }) => await sessions.ask(lang(body.lang), String(body.op), body.args ?? {}),
 };

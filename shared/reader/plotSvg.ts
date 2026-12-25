@@ -2,8 +2,7 @@
 // as the page's CsvPlot draws them with the kit's Plot2D, and over it the lines' names, as the page's text: the browser
 // knows how wide they are, and sets them in as many rows as they need (app.css, `.rd-plot-legend`). Pure, no DOM. Drawn
 // in currentColor, each line in the colour it has there.
-// shortcut: lines only, no legend past the names; the kit's `resultsSvg` (the Results format, stage 8) replaces it
-// once it lands, and with it the .pbr embed's static form.
+// shortcut: lines only, no legend past the names; a results file is drawn by the kit's `resultsSvg` (resultsStill.ts).
 
 /** A CSV's numeric columns against its first, or null when it has none to plot (as the page's `plotOf`). */
 export function plotOf(text: string): { x: number[]; xlabel: string; series: { label: string; y: number[] }[] } | null {
