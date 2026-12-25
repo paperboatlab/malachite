@@ -344,6 +344,20 @@ test("the folder: never in the hub, never one with files no export made; the las
   await exportSite(o, out, path.join(tmp, "no-dist"));
   assert.ok(!fs.existsSync(path.join(out, "glossary.html")), "a page gone from the hub is gone from the export");
   assert.equal(fs.readFileSync(path.join(out, "CNAME"), "utf8"), "docs.example.org");
+  // a page that can't be read: refused with its name, the last export as it was (Windows has no such mode, root reads all)
+  if (process.platform !== "win32" && process.getuid?.() !== 0) {
+    const wiring = path.join(root, "stations", "wiring.md"),
+      before = fs.readdirSync(out, { recursive: true });
+    fs.chmodSync(wiring, 0o000);
+    o.index.build();
+    await assert.rejects(
+      exportSite(o, out, path.join(tmp, "no-dist")),
+      /wiring\.md couldn't be read: permission is denied/,
+    );
+    assert.deepEqual(fs.readdirSync(out, { recursive: true }), before);
+    fs.chmodSync(wiring, 0o644);
+    o.index.build();
+  }
   // a mark with no list (an older or damaged one): the folder is all the export's, replaced whole
   fs.writeFileSync(path.join(out, MARK), "");
   await exportSite(o, out, path.join(tmp, "no-dist"));

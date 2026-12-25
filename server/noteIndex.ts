@@ -8,6 +8,7 @@ import { headings } from "../shared/reader/content.ts";
 import { split } from "../shared/frontmatter.ts";
 import { destText, diagramLinks, mdDests, parse, unread } from "./note.ts";
 import { linkNames, mdResolver, resolveIn } from "../shared/reader/paths.ts";
+import type { WriteError } from "@paperboatlab/ui/write-server";
 import type { Hub } from "./hub.ts";
 import type { Item } from "../shared/types.ts";
 import { wikiLink } from "../shared/wikilink.ts";
@@ -152,11 +153,11 @@ export class Index {
   }
 
   /** Re-read one file; gone, it leaves the index. Returns its item, or null when it isn't (or is no longer) a file:
-   *  also one that can't be read (no permission), one now reached through a link (a folder become a link, malachite#544;
-   *  a link to a file), one the tree leaves out by its name (a dot folder's), and one that has its name in another case
-   *  now (`Hub.otherCase`, with its `folders`). The walk lists none of them, so the index holds none (the overview
-   *  counts what it holds). `abs`: given by a walk (`build`, a folder's), which lists only files that are none of
-   *  these. Never throws: the watcher's timer calls this. */
+   *  also one now reached through a link (a folder become a link, malachite#544; a link to a file), one the tree leaves
+   *  out by its name (a dot folder's), and one that has its name in another case now (`Hub.otherCase`, with its
+   *  `folders`). The walk lists none of them, so the index holds none. A note that can't be read (no permission) is in
+   *  it as Files lists it, by its name: a link finds it, and opening it says why. `abs`: given by a walk (`build`, a
+   *  folder's), which lists only files that are none of these. Never throws: the watcher's timer calls this. */
   update(rel: string, abs?: string, folders?: Parameters<Hub["otherCase"]>[1]): Item | null {
     if (!abs && (this.hub.hidden(rel) || this.hub.linked(rel) || this.hub.otherCase(rel, folders))) {
       this.delete(rel);
@@ -173,7 +174,12 @@ export class Index {
         this.delete(rel);
         return null;
       }
-      if (type === "md" || diagram) text = this.hub.bytes(rel, this.hub.asNamed(rel)).toString("utf8");
+      if (type === "md" || diagram)
+        try {
+          text = this.hub.bytes(rel, this.hub.asNamed(rel)).toString("utf8");
+        } catch (e) {
+          if ((e as WriteError).reason !== "no-permission") throw e; // else it is there, by its name
+        }
     } catch {
       this.delete(rel);
       return null;
