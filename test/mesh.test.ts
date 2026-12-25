@@ -1,7 +1,8 @@
 // A 3D file in a note (`![[arm.stl]]`, client/meshSlot.ts): in the note, in the reader, in an exported site (its own
 // page, a page in a folder, the reader element on a website, Malachite's own /site/) and in a note exported as one HTML
-// file, which draws it with nothing but itself. A note with a mesh further down loads neither the file nor what draws it
-// until it comes on the screen. Needs the built page and a Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps screenshots.
+// file, which draws it with nothing but itself. A mesh further down is read once the page is idle, for its picture on
+// paper: a print from the top has them all. Needs the built page and a Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps
+// screenshots.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -39,10 +40,15 @@ const obj = [
 ].join("\n");
 
 const filler = "A line of the note.\n\n".repeat(80);
+const PAPER = `# On paper\n\n![[arm.stl]]\n\n${filler}![[arm.obj]]\n\n![[torn.stl]]\n\n![[large.stl]]\n\nThe end.\n`;
 const FILES: Record<string, string | Buffer> = {
   "index.md": `# The arm\n\n\`\`\`toctree\nparts/wood\nplain\n\`\`\`\n\nThe part is [[meshes/arm.stl]].\n\n${filler}![[arm.stl]]\n\nThe end.\n`,
   "parts/wood.md": "# In wood\n\n![[meshes/arm.obj]]\n",
   "plain.md": "# Plain\n\nNo mesh.\n",
+  "paper.md": PAPER,
+  "sealed.md": `---\nsealed: 2026-12-20T10:00:00Z\nsealed_by: lab\n---\n${PAPER}`,
+  "meshes/torn.stl": "solid torn",
+  "meshes/large.stl": "",
   "meshes/arm.stl": stl([120, 24, 6]),
   "meshes/arm.obj": obj,
   "meshes/arm.mtl": "newmtl wood\nKd 1 1 1\nmap_Kd looks/wood.png\nmap_Bump looks/bumps.png\n",
@@ -79,6 +85,7 @@ if (!skip) {
     tmp = tempDir("mlc-mesh-");
     makeHub(hubDir(), { id: "h_mesh", name: "Furuta Lab" });
     for (const [f, body] of Object.entries(FILES)) put(`hub/${f}`, body);
+    fs.truncateSync(path.join(hubDir(), "meshes/large.stl"), 26 << 20);
     await exportSite(open(hubDir()), path.join(tmp, "www/guide"));
     put(
       "www/host.html",
@@ -142,6 +149,14 @@ const mesh = (page: Page, name = "meshes/arm.stl") => page.getByRole("group", { 
 /** The 3D files a page loaded, and what draws them. */
 const about = (loaded: string[]) =>
   loaded.flatMap((u) => /(?:mesh(?:-worker)?\.js|[\w-]+\.(?:stl|obj))\b/.exec(u) ?? []);
+/** A mesh further down is read, and nothing of it drawn on the screen. */
+async function readAhead(page: Page, loaded: string[]) {
+  await onPaper(page).waitFor({ state: "attached" });
+  assert.deepEqual(new Set(about(loaded)), new Set(["mesh.js", "mesh-worker.js", "arm.stl"]));
+  assert.equal(await mesh(page).locator("canvas").count(), 0);
+}
+/** The picture a print has of a mesh, once it is there. */
+const onPaper = (page: Page, name?: string) => mesh(page, name).locator("img.mesh-view-paper[src]");
 async function shoot(what: Locator, name: string) {
   if (!process.env.PB_SHOTS) return;
   await what.page().waitForTimeout(300);
@@ -149,7 +164,7 @@ async function shoot(what: Locator, name: string) {
 }
 
 test(
-  "in a note: loaded when it comes on the screen, turned by a drag, the note scrolled by the wheel",
+  "in a note: read when the page is idle, turned by a drag, the note scrolled by the wheel",
   {
     skip,
     timeout: 120_000,
@@ -160,13 +175,11 @@ test(
       await page.getByRole("treeitem", { name: /^index\.md/ }).click();
       await page.locator(".pm-doc > h1", { hasText: "The arm" }).waitFor();
       await mesh(page).waitFor({ state: "attached" });
-      await page.waitForTimeout(500);
-      assert.deepEqual(about(loaded), [], "nothing for a mesh further down");
       const before = (await mesh(page).boundingBox())!.height;
+      await readAhead(page, loaded);
 
       await mesh(page).scrollIntoViewIfNeeded();
       await drawn(mesh(page));
-      assert.deepEqual(new Set(about(loaded)), new Set(["mesh.js", "mesh-worker.js", "arm.stl"]));
       assert.equal((await mesh(page).boundingBox())!.height, before, "the note doesn't move when it is drawn");
       assert.match(await mesh(page).locator(".chd").innerText(), /^meshes\/arm\.stl\s*mesh/);
       await shoot(mesh(page), "note");
@@ -206,12 +219,52 @@ test(
     }),
 );
 
+test(
+  "in a note: a right-drag opens no menu, and the keys go to the mesh pressed, not into the note",
+  {
+    skip,
+    timeout: 60_000,
+  },
+  () =>
+    pageOf(async (page) => {
+      await page.goto(`${app.url}?open=parts/wood.md&mode=blocks`);
+      const card = mesh(page, "meshes/arm.obj"),
+        canvas = card.locator("canvas").first(),
+        menu = page.getByRole("menuitem", { name: "Open file" });
+      await drawn(card);
+      const look = () => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+      const text = () => fs.readFileSync(path.join(hubDir(), "parts/wood.md"), "utf8");
+      await page.locator(".pm-doc h1").click(); // the caret
+      const { x, y } = (await canvas.boundingBox())!;
+      await page.mouse.move(x + 200, y + 150);
+      await page.mouse.down({ button: "right" });
+      await page.mouse.move(x + 260, y + 180, { steps: 4 });
+      await page.mouse.up({ button: "right" });
+      await page.waitForTimeout(300);
+      assert.equal(await menu.count(), 0, "it was moved");
+      await page.mouse.click(x + 200, y + 150, { button: "right" });
+      await menu.waitFor();
+      await page.keyboard.press("Escape");
+      await menu.waitFor({ state: "detached" });
+
+      await page.mouse.click(x + 200, y + 150);
+      let was = await look();
+      for (const key of ["ArrowRight", "ArrowUp", "+"]) {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(300);
+        const now = await look();
+        assert.notEqual(now, was, key);
+        was = now;
+      }
+      await page.waitForTimeout(700); // past the save of a note that was typed in
+      assert.equal(text(), FILES["parts/wood.md"]);
+    }),
+);
+
 test("in the reader", { skip, timeout: 60_000 }, () =>
   pageOf(async (page, loaded) => {
     await page.goto(`${app.url}reader/?page=index`);
-    await mesh(page).waitFor({ state: "attached" });
-    await page.waitForTimeout(300);
-    assert.deepEqual(about(loaded), []);
+    await readAhead(page, loaded);
     await mesh(page).scrollIntoViewIfNeeded();
     await drawn(mesh(page));
     await shoot(mesh(page), "reader");
@@ -247,9 +300,7 @@ test("a site: the mesh and what it is drawn with go along, and nothing for a hub
 
   await pageOf(async (page, loaded) => {
     await page.goto(`${at}guide/index.html`);
-    await mesh(page).waitFor({ state: "attached" });
-    await page.waitForTimeout(300);
-    assert.deepEqual(about(loaded), []);
+    await readAhead(page, loaded);
     await mesh(page).scrollIntoViewIfNeeded();
     await drawn(mesh(page));
     // to a page in a folder, without a reload
@@ -323,4 +374,51 @@ test("a note as one HTML file: the mesh is in it, and it draws it from the disk 
       );
     });
   }
+});
+
+test("printed from the top: the picture of every mesh, whether or not it was on the screen", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  put("paper.html", (await noteHtml(open(hubDir()), "paper.md")).html);
+  await Promise.all(
+    Object.entries({
+      note: `${app.url}?open=paper.md&mode=blocks`,
+      sealed: `${app.url}?open=sealed.md&mode=blocks`,
+      reader: `${app.url}reader/?page=paper`,
+      site: `${at}guide/paper.html`,
+      one: `file://${path.join(tmp, "paper.html")}`,
+    }).map(([where, url]) =>
+      pageOf(async (page, loaded) => {
+        await page.goto(url);
+        for (const name of ["meshes/arm.stl", "meshes/arm.obj"])
+          await onPaper(page, name).waitFor({ state: "attached" });
+        const torn = mesh(page, "meshes/torn.stl"),
+          large = mesh(page, "meshes/large.stl");
+        await torn.locator(".mesh-view > .failed").waitFor({ state: "attached" });
+        assert.ok(!loaded.some((u) => u.includes("large.stl")), `${where}: read only when it is on the screen`);
+
+        const pdf = await page.pdf({
+          format: "A4",
+          path: path.join(process.env.PB_SHOTS ?? tmp, `paper-${where}.pdf`),
+        });
+        const pictures = pdf.toString("latin1").match(/\/Width 1399\s*\/Height 660\s*\/ColorSpace (?!\/DeviceGray)/g);
+        assert.equal(pictures?.length, 2, where);
+
+        await page.emulateMedia({ media: "print" });
+        for (const name of ["meshes/arm.stl", "meshes/arm.obj"]) {
+          const [card, picture] = await onPaper(page, name).evaluate((img) => {
+            const card = img.closest(".embedcard")!;
+            return [getComputedStyle(card).breakInside, img.clientWidth / card.clientWidth];
+          });
+          assert.equal(card, "avoid", `${where}: a card is on one sheet`);
+          assert.ok(picture > 0.95, `${where}: as wide as its card, not ${picture}`);
+        }
+        // what has no picture is its card, with its name and no empty frame
+        assert.match(await torn.innerText(), /torn\.stl is damaged/, where);
+        assert.match(await large.innerText(), /meshes\/large\.stl/, where);
+        assert.ok((await large.boundingBox())!.height < 120, where);
+      }),
+    ),
+  );
 });

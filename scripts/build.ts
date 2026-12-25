@@ -154,7 +154,7 @@ const site: esbuild.BuildOptions = {
   assetNames: "reader/fonts/[name]-[hash]",
   sourcemap: false,
 };
-// what draws a 3D file (client/meshScript.tsx): no part of the page's script, which loads it when one is on the screen;
+// what draws a 3D file (client/meshScript.tsx): no part of the page's script, which loads it for one (client/meshSlot.ts);
 // for a site export too, and once more as the script inside a note exported as one file
 const mesh: esbuild.BuildOptions = {
   ...options,
