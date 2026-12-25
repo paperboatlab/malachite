@@ -28,6 +28,7 @@ case "$1 $2" in
       printf 'id = "h_tanklabgolden"\nname = "tank-lab"\nschema = 3\n' > "$to/.paperboat/hub.toml"; echo "# Tank" > "$to/tank.md"
     fi
     printf '{"id":"%s","app":"malachite","path":"%s","cache":false}' "$3" "$to" ;;
+  "list --json") echo '[{"id":"app:julix","kind":"app","label":"Julix","installed":true}]' ;;
   "session list") echo '[{"id":"julix-1","app":"julix","url":"http://127.0.0.1:30473/","project":"/w","started":5}]' ;;
   "app open") echo "$*" > "$(dirname "$0")/app-args"; printf '{"id":"%s-1","url":"http://127.0.0.1:30473/","project":"%s"}' "$3" "$4" ;;
   *) echo '{"error":"no"}'; exit 2 ;;
@@ -98,6 +99,49 @@ test("Manage runtimes…: the Launcher on its Runtimes page", async () => {
     );
   } finally {
     server.close();
+  }
+});
+
+test("Ctrl K's list is Paperboat's, null from one that has none; another app's page is on the hub, else its Start page", async () => {
+  const dir = tmp("apps-list-");
+  const cli = (name: string) => fs.readFileSync(path.join(path.dirname(bin), name), "utf8").trim();
+  const start = async (folder: string | null) => {
+    const { server } = serve(folder, 0, new Control(path.join(dir, "none.sock"), false));
+    await new Promise((r) => server.once("listening", r));
+    const at = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
+    const post = (route: string, body: object) =>
+      fetch(at + route, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: at },
+        body: JSON.stringify(body),
+      });
+    return { server, post, list: () => fetch(`${at}/api/list`).then((r) => r.json()) };
+  };
+  const hub = await start(dir),
+    none = await start(null);
+  const was = process.env.PAPERBOAT_BIN;
+  try {
+    assert.deepEqual(await hub.list(), [{ id: "app:julix", kind: "app", label: "Julix", installed: true }]);
+    const page = await hub.post("/api/apps/page", { app: "julix" });
+    assert.deepEqual(await page.json(), { url: "http://127.0.0.1:30473/" });
+    assert.equal(cli("app-args"), `app open julix ${fs.realpathSync(dir)} --no-open --json`);
+    await none.post("/api/apps/page", { app: "julix" });
+    assert.equal(cli("app-args"), "app open julix --start --no-open --json");
+    assert.equal((await hub.post("/api/apps/page", { app: "articula" })).status, 409, "not installed");
+    assert.equal((await hub.post("/api/apps/page", { app: "--help" })).status, 409, "no app");
+    await hub.post("/api/launcher", { page: "apps" });
+    assert.equal(cli("launcher-args"), "launcher --page apps --json");
+    // 0.15's answer to a command it doesn't know
+    const older = path.join(dir, "older");
+    fs.writeFileSync(older, `#!/bin/sh\necho '{"error":"no command","msg":"paperboat.msg.no-command"}'; exit 2\n`, {
+      mode: 0o755,
+    });
+    process.env.PAPERBOAT_BIN = older;
+    assert.equal(await hub.list(), null);
+  } finally {
+    process.env.PAPERBOAT_BIN = was;
+    hub.server.close();
+    none.server.close();
   }
 });
 

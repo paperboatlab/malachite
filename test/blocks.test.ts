@@ -488,6 +488,30 @@ test("Blocks: a snippet's code is edited in place; a julia one has Run (Ctrl Ent
   }
 });
 
+test("Blocks: in a Contents card each line's keys stand at the right, under those of the line before", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  await gapHub("tockeys", async ({ page, open, dir }) => {
+    // wide enough that a second row's keys have room beside the first's
+    await page.setViewportSize({ width: 1300, height: 800 });
+    fs.writeFileSync(
+      path.join(dir, "runs.md"),
+      "# T\n\n```toctree\n[[swing-up]]\n[[balance]]\n[[identification]]\n```\n",
+    );
+    await open("runs.md");
+    await page.locator(".pm-toc-keys").nth(2).waitFor();
+    const rows = await page.locator(".pm-toc-card li").evaluateAll((l) =>
+      l.map((li) => {
+        const row = li.getBoundingClientRect(),
+          keys = li.querySelector(".pm-toc-keys")!.getBoundingClientRect();
+        return { right: Math.round(keys.right), inRow: keys.top >= row.top - 1 && keys.bottom <= row.bottom + 1 };
+      }),
+    );
+    assert.deepEqual(rows, Array(3).fill({ right: rows[0].right, inRow: true }));
+  });
+});
+
 test("Blocks: a code block, an equation and a Contents card emptied stay: what is typed next is theirs", {
   skip,
   timeout: 120_000,

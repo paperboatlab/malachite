@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Item } from "../client/api.ts";
-import { DEFAULT, columnsOf, dayOf, itemsOf, readView, viewPath, viewToml } from "../client/viewFiles.ts";
+import { nameIn } from "../client/create.ts";
+import { DEFAULT, columnsOf, dayOf, itemsOf, readView, statuses, viewPath, viewToml } from "../client/viewFiles.ts";
 
 const item = (name: string, props: Record<string, string | string[]>, tags: string[] = []): Item => ({
   path: `notes/${name}.md`,
@@ -42,6 +43,30 @@ test("a view file is written flat and read back", () => {
   };
   assert.deepEqual(readView("views/tank.toml", parsed), { ...v, filter: { project: "tank-level" } });
   assert.equal(readView("views/x.toml", {}).name, "x");
+});
+
+test("the status menu: three in every hub, the notes' own in the board's order, a hyphen the hub's way", () => {
+  assert.deepEqual(statuses([]), ["open", "in progress", "done"]);
+  assert.deepEqual(statuses(["waiting", "blocked", "done", "asked", "planned"]), [
+    "open",
+    "planned",
+    "in progress",
+    "blocked",
+    "done",
+    "asked",
+    "waiting",
+  ]);
+  assert.deepEqual(statuses(["in-progress", "open"]), ["open", "in-progress", "done"]);
+  assert.deepEqual(statuses(["in-progress", "in progress"]), ["open", "in progress", "in-progress", "done"]);
+});
+
+test("Rename… chooses a file's name without its type, a folder's whole", () => {
+  const chosen = (path: string, folder?: boolean) => path.slice(...nameIn(path, folder));
+  assert.equal(chosen("runs/2026/pump.md"), "pump");
+  assert.equal(chosen("tank.diagram.svg"), "tank");
+  assert.equal(chosen("runs/v1.2.csv"), "v1.2");
+  assert.equal(chosen("runs/v1.2", true), "v1.2");
+  assert.equal(chosen("runs/README"), "README");
 });
 
 test("filters match a property's value, a list's member, or a tag", () => {

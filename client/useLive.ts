@@ -5,7 +5,7 @@ import type { Presence } from "../shared/types.ts";
 import type { NoteData } from "./api.ts";
 import { extOf } from "./files.tsx";
 import { ask, listen, look, onBack, onWay, refusedAs, wayNow, windowId } from "./connection.ts";
-import { goneBy, guest, sharedHub } from "./guest.ts";
+import { goneBy, sharedHub } from "./guest.ts";
 import { liveSocket } from "./liveSocket.ts";
 import { LiveSession, type Ask } from "./liveSession.ts";
 
@@ -97,7 +97,7 @@ export function useLive(o: {
         connected,
         lost: (version?: string) => current.current.lost(made.path, version),
       },
-      guest ? socket : undefined,
+      socket,
     );
     return made;
   }, [path, sealed, sessions, socket]);

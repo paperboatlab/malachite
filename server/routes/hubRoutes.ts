@@ -19,19 +19,31 @@ const hubInfo = (hub: Hub) => ({
   ...(hub.example ? { example: hub.example } : {}),
 });
 
+/** `change` can bring the hub another `ignore`: the tree and the index then go by it (the page loads them again).
+ *  Whether it did: the history's list goes by it too. */
+function newIgnore({ hub, index, emit }: HubCtx, change: () => void): boolean {
+  const was = hub.conf.ignore;
+  change();
+  if (hub.conf.ignore === was) return false;
+  index.build();
+  emit({ type: "files", changed: [] });
+  return true;
+}
+
 export const hubRoutes: Routes<HubCtx> = {
-  "GET /api/hub": async ({ hub }) => hubInfo(hub),
-  "POST /api/hub/config": async ({ body, hub, history, index, saveSoon, emit }) => {
-    const key = String(body.key) as HubKey,
-      was = hub.conf.ignore;
-    hub.set(key, String(body.value ?? ""));
-    history.excludes();
-    saveSoon();
-    if (hub.conf.ignore !== was) {
-      index.build();
-      emit({ type: "files", changed: [] });
-    } // the tree and index as ignore now says (the page reloads them)
-    return hubInfo(hub);
+  "GET /api/hub": async (c) => {
+    if (newIgnore(c, () => c.hub.refresh()))
+      try {
+        c.history.excludes();
+      } catch {
+        // a full disk: the list is written when the hub opens again
+      }
+    return hubInfo(c.hub);
+  },
+  "POST /api/hub/config": async (c) => {
+    if (newIgnore(c, () => c.hub.set(String(c.body.key) as HubKey, String(c.body.value ?? "")))) c.history.excludes();
+    c.saveSoon();
+    return hubInfo(c.hub);
   },
   // Settings › Hub › Reader: one key of .paperboat/reader.toml; the reader's settings as they now read
   "POST /api/hub/reader": async ({ body, hub, index, saveSoon }) => {

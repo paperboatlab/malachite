@@ -198,7 +198,13 @@ export function useHubLoad(o: HubLoadOf) {
       const t = extOf(p),
         was = onDisk(p),
         // not of a file no longer shown: read by the name it had, just before it was renamed
-        failed = (e: unknown) => currentRef.current === p && fail(e);
+        failed = (e: unknown) => {
+          if (currentRef.current !== p) return;
+          // the file shown before is not left on screen under this one's name
+          setNote((n) => (n?.path === p ? n : null));
+          setPlain((f) => (f?.path === p ? f : null));
+          fail(e);
+        };
       if (textShown.current !== p) textShown.current = null;
       if (t === "md") {
         api.note(p).then((n) => {

@@ -2,12 +2,16 @@
 // it, and for a language the hub runs (the app's list) the cell below: Run (Ctrl Enter) and the
 // output, as Malachite draws a cell today (the app portals it into `out`). On disk: the fence and its language.
 import type { Node } from "prosemirror-model";
+import { closeHistory } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import { TextSelection } from "prosemirror-state";
 import type { Decoration, EditorView, NodeView } from "prosemirror-view";
 import { outsideText, registerBlock } from "./blocks.ts";
 import { isClosed, liveKey } from "./livePlugin.ts";
 import { schema } from "../../shared/noteDocument.ts";
+import { isAlgorithm } from "../../shared/algorithm.ts";
+import { toctreeInfo } from "../../shared/reader/contents.ts";
+import { languageOf } from "./highlight.ts";
 import { isToc } from "./toctreeBlock.ts";
 
 /** Where a runnable snippet's cell is drawn: `mount` on making, `unmount` on going (the app portals into `el`). */
@@ -134,8 +138,12 @@ export class SnippetView implements NodeView {
     if (lang === this.node.attrs.params) return;
     this.view.dispatch(this.view.state.tr.setNodeMarkup(at, undefined, { ...this.node.attrs, params: lang }));
   }
+  /** Whether this view draws `node`: a toctree is the Contents card, an algorithm its drawing (algorithmBlock.ts). */
+  takes(node: Node) {
+    return node.type === schema.nodes.code_block && !isToc(node) && !isAlgorithm(node.attrs.params as string);
+  }
   update(node: Node, decorations: readonly Decoration[] = []) {
-    if (node.type !== schema.nodes.code_block || isToc(node)) return false; // a toctree is the Contents card
+    if (!this.takes(node)) return false;
     const was = this.node;
     this.node = node;
     this.closed = isClosed(decorations);
@@ -168,12 +176,26 @@ export function insertSnippet(view: EditorView, lang: string) {
   view.dispatch(tr.setSelection(TextSelection.create(tr.doc, (para.content.size ? $from.after() : at) + 1)));
   view.focus();
 }
+/** Enter after a word typed right behind the three backticks: a language's name is the block's language, as in the file,
+ *  not its first line of code. False: the word is none, and Enter is the code's. */
+export function nameFence(view: EditorView): boolean {
+  const { $from, empty } = view.state.selection,
+    code = $from.parent,
+    word = code.textContent;
+  if (!empty || code.type !== schema.nodes.code_block || code.attrs.params || $from.parentOffset < code.content.size)
+    return false;
+  if (/\s/.test(word) || !(languageOf(word) || toctreeInfo(word) || word === "mermaid" || word === "algorithm"))
+    return false;
+  const tr = closeHistory(view.state.tr).delete($from.start(), $from.end());
+  view.dispatch(tr.setNodeMarkup($from.before(), undefined, { ...code.attrs, params: word }));
+  return true;
+}
 registerBlock({
   id: "code",
   label: "Code block",
   group: "Math & code",
   icon: "snippet",
-  is: (n) => n.type === schema.nodes.code_block,
+  is: (n) => n.type === schema.nodes.code_block && !isAlgorithm(n.attrs.params as string),
   shortcut: "```",
   alias: ["snippet", "listing", "fence", "preformatted", "program"],
   insert: (view) => insertSnippet(view, ""),

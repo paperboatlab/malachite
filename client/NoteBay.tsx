@@ -43,6 +43,7 @@ import type { Mode } from "./commands.ts";
 import { DiagramFile } from "./Diagram.tsx";
 import { type BlockApi, BlockEditor, type Dropped, type EmbedTarget } from "./editor/BlockEditor.tsx";
 import type { TocLook } from "./editor/toctreeBlock.ts";
+import { typeHeld } from "./fileActions.ts";
 import type { FileActions } from "./fileMenu.ts";
 import type { RegistryApp } from "./files.tsx";
 import { FileView } from "./FileView.tsx";
@@ -53,7 +54,8 @@ import { NOTE_SIZES } from "./noteSize.ts";
 import { PointerMenu } from "./PointerMenu.tsx";
 import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
-import { valuesIn } from "./viewFiles.ts";
+import { usePrinting } from "./usePrinting.ts";
+import { count, statuses, valuesIn } from "./viewFiles.ts";
 
 /** The fence languages a cell runs in, as the server reads them (its short names too). */
 const CELL_LANGS = Object.keys(LANGS);
@@ -145,7 +147,6 @@ export type NoteBayProps = {
   ) => ReactNode;
   restored: number;
   ro: boolean;
-  runAll: () => Promise<void>;
   runs: Record<string, Run>;
   setCtx: Dispatch<SetStateAction<{ x: number; y: number; at: number | null } | null>>;
   setMode: Dispatch<SetStateAction<Mode>>;
@@ -218,7 +219,6 @@ export function NoteBay(o: NoteBayProps) {
     renderEmbed,
     restored,
     ro,
-    runAll,
     showVersions,
     runs,
     setCtx,
@@ -237,8 +237,8 @@ export function NoteBay(o: NoteBayProps) {
   const icon = fileIconFor(current ?? "", "file").icon;
   const typeLabel = note ? "Markdown" : t.toUpperCase();
   const words = note?.body.split(/\s+/).filter(Boolean).length ?? 0;
-  const info = note ? `${words} words · ${note.cells.length} cells` : `${lines} LOC`;
-  const counts = `${links?.backlinks.length ?? 0} backlinks · ${links?.links.length ?? 0} links`;
+  const info = note ? `${count(words, "word")} · ${count(note.cells.length, "cell")}` : `${lines} LOC`;
+  const counts = `${count(links?.backlinks.length ?? 0, "backlink")} · ${count(links?.links.length ?? 0, "link")}`;
   const status = session?.status();
   const sourceLock = session && (editing || status?.away || !status?.joined);
   const sourceModal = mode === "source" && !!note && prose.keymap !== "standard";
@@ -299,6 +299,7 @@ export function NoteBay(o: NoteBayProps) {
       ? cursorMode.snapshot
       : { ...cursorMode.snapshot, anchor: sourceAnchor };
   const { unsaved, setAsk } = useDialogs();
+  const printing = usePrinting();
   return (
     <div className="bay">
       <section
@@ -426,12 +427,13 @@ export function NoteBay(o: NoteBayProps) {
                   props={liveProps}
                   sealed={note.sealed || ro}
                   onChange={setProps}
-                  choices={(k) =>
-                    valuesIn(
+                  choices={(k) => {
+                    const used = valuesIn(
                       items.filter((i) => i.type === "md"),
                       k,
-                    )
-                  }
+                    );
+                    return k === "status" ? statuses(used) : used;
+                  }}
                   ask={(title, value, ok, run) =>
                     setAsk({
                       help: HELP["property-value"],
@@ -456,9 +458,6 @@ export function NoteBay(o: NoteBayProps) {
                       a.start();
                       release();
                     }
-                  }}
-                  onRunAll={() => {
-                    if (note.cells.length && !note.sealed) runAll();
                   }}
                   say={(id, values) => show(toast(id, values))}
                   palette={codePalette}
@@ -509,12 +508,13 @@ export function NoteBay(o: NoteBayProps) {
           {note &&
             mode === "source" &&
             (() => {
+              const text = session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text);
               const editor = (
                 <Editor
                   key={`${editorKey(note.path)}:${note.sealed}:${mode}:${restored}`}
                   path={`${note.path}#source`}
                   states={docStates}
-                  value={session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text)}
+                  value={text}
                   language={markdown}
                   settings={prose}
                   appTheme={look.appTheme}
@@ -550,6 +550,7 @@ export function NoteBay(o: NoteBayProps) {
                   }}
                 >
                   {editor}
+                  {printing && <pre className="on-paper">{text}</pre>}
                   {sourceModal && <CursorIndicator {...cursorIndicatorPropsOf(sourceCursorSnapshot)} />}
                   {ctx && <PointerMenu at={ctx} label="Note" entries={noteMenu(ctx.at)} onClose={() => setCtx(null)} />}
                 </div>
@@ -590,6 +591,10 @@ export function NoteBay(o: NoteBayProps) {
               onLines={setLines}
               onView={(v) => {
                 plainView.current = v;
+                if (!v || made.current?.path !== current) return;
+                const { release } = made.current;
+                made.current = null;
+                typeHeld(v, release, prose.keymap === "standard");
               }}
               path={current}
               text={plain !== null && draft.current?.path === current ? draft.current.text : plain}
@@ -601,6 +606,7 @@ export function NoteBay(o: NoteBayProps) {
               apps={apps}
               onApp={(app, copy) => openApp(app, current, copy)}
               example={ro}
+              version={items.find((i) => i.path === current)?.mtime}
             />
           )}
         </div>
@@ -610,7 +616,7 @@ export function NoteBay(o: NoteBayProps) {
             drops={["links"]}
             label="Note controls"
             shortcut={null}
-            peek={{ icon, text: String(note ? words : lines), unit: note ? "words" : "LOC" }}
+            peek={{ icon, text: String(note ? words : lines), unit: note ? (words === 1 ? "word" : "words") : "LOC" }}
           >
             <div className="efoot">
               <Key
@@ -627,7 +633,7 @@ export function NoteBay(o: NoteBayProps) {
               <span
                 className="note-info"
                 data-notch-fit
-                title={note ? `Markdown · ${info} · ${counts}` : `${typeLabel} · ${lines} lines of code`}
+                title={note ? `Markdown · ${info} · ${counts}` : `${typeLabel} · ${count(lines, "line")} of code`}
               >
                 <Icon name={icon} label={typeLabel} /> {info}
                 {note && <span className="note-links"> · {counts}</span>}

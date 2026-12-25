@@ -87,7 +87,7 @@ session and streams the output back as events.
 | `site.ts` | The site export (`paperboat hub site`, Ctrl K › Export hub as a site…): one page per note the reader shows, whole HTML that reads without script, the files they show, `reader/contents.json` (with a docs build's version, unreleased, and the site's versions and search: `--version`, `--unreleased`, `--site`, `--search`; a next build's pages show the Unreleased banner without script), `search.json` (each page's `url`) and `help.json`, `help/<id>.html` for each help id (the address released apps open for F1, going on to its page and heading; a `kit.msg.*` id no page documents to the platform's guide), the build's `dist/site/` (the reader's script) copied in, and `.malachite-site`, which lets the next export replace it; the folder last exported to, kept in `$PAPERBOAT_HOME/hubs/<id>/site.json`; `/site/`; `paperboat hub site` opens the hub read-only (`Hub`'s `readOnly`: nothing written in it or in `$PAPERBOAT_HOME`), so a checkout this machine doesn't know exports as it is |
 | `guides.ts` | The export's `--guides <file>` (each guide's base URL for this build, which the website writes, and its exported folder for `--check`) read for `pb:` links, with `--unreleased`; a guide's export read for its pages and headings |
 | `siteCheck.ts` | The export's `--check`: a link or an embed to no file (the renderer's `miss`), the contents' problems, the help ids against the hub's `export/help-ids.json` and their shape, a `reference` block it can't draw, a root `help` or `reader`, a `pb:` link to an unknown guide or to a page or heading its given export hasn't, a picture without its light or dark twin, a screenshot in `shots/` no page shows; each an error or a warning |
-| `noteHtml.ts` | Export note as HTML: one note as one self-contained page (its files as `data:` URLs, the build's `dist/note.css` with its fonts inside, no script) |
+| `noteHtml.ts` | Export note as HTML: one note as one self-contained page (its files as `data:` URLs, the build's `dist/note.css` with its fonts inside; no script, except in a note with a 3D model: `dist/note-mesh.js` and its worker, written into the page) |
 | `reader.ts` | A note as Malachite reader's page: what the renderer needs from the hub (files, station packages, cells and their saved outputs, links), and the renderer itself from the build's bundle, `dist/render.js`; the hub's contents (`readerContents`) |
 
 
@@ -115,7 +115,7 @@ in Node and in the page (`test/reader.test.ts`).
 | --- | --- |
 | `render.ts` | Markdown to HTML with `marked`: wikilinks, embeds, math (the kit's KaTeX), callouts, cells, `reference` blocks; raw HTML as text, links only to http(s), mailto, the hub or another guide (`pb:`) |
 | `guides.ts` | Links between guides: `pb:<guide>/<page>#<heading>` read, and made the https address of that page for this build (the export's `--guides`, else the guide's newest release on paperboatlab.org, or its `next/` with `--unreleased`) |
-| `embeds.ts` | Every embed's static form, from what the hub gives (`ReaderHub`): a cell's code and saved output (no Run), a run card fresh, stale or never run, pictures, video and sound, a flow as the kit's `flowPreviewSvg`, a CSV's plot, a Modelica card, a note or its section, a quick diagram; a `.pbr` gets its form here later |
+| `embeds.ts` | Every embed's static form, from what the hub gives (`ReaderHub`): a cell's code and saved output (no Run), a run card fresh, stale or never run, pictures, video and sound, a flow as the kit's `flowPreviewSvg`, a CSV's plot, a Modelica card, a 3D model's card (its view is the page's; without script, a link to the file), a note or its section, a quick diagram; a `.pbr` gets its form here later |
 | `plotSvg.ts` | A CSV's numeric columns as one SVG plot |
 | `pairs.ts` | Light and dark pictures: a `-light` picture's `-dark` twin and back, by name; the pair is drawn as two pictures that `app.css` shows one of by the theme (`.pair-light`, `.pair-dark`), in the renderer and Blocks' `Media.tsx` |
 | `contents.ts` | The hub's contents from its `toctree` blocks: the lines, the walk from `start` (chapters, sections, numbers), previous and next, Other pages, and the checks the editor, the reader and the export show |
@@ -130,7 +130,7 @@ in Node and in the page (`test/reader.test.ts`).
 | `App.tsx` | The shell: `App` puts the page's state (`state/`) around `Window`, which holds the hub, the note and its files, calls the hooks below in order and lays out their components: the top bar, the rail, the Start page, the banners, the notes page (Files, the note in one of two modes, Blocks (`editor/BlockEditor.tsx`) or Source (the kit's CodeMirror editor, from Ctrl K › Edit source), Links), the other pages and the dialogs |
 | `state/` | The page's shared state: one reducer (`page.ts`) over its parts, given by one context (`context.tsx`: `PageProvider` around the window, `usePage()` inside). Each part is a pure module with its own test: `dialogs.ts` (each dialog and what it holds; `useDialogs()` gives them with their setters), `layout.ts` (the page the rail shows, the rail's width and Files and Links hidden, read from what the window kept as it opens; `useLayout()`), `tabs.ts` (the open tabs, the shown one, the preview and the pinned; `useTabs()`), `graph.ts` (the Graph page's layout, the tree's root and the ones before it; `useGraph()`; kept in the address, `?layout=tree&root=`) |
 | `blockLinks.ts` | What Blocks asks about links and embeds: the embed pickers' offers, files dropped or pasted in, Create for an embed not written yet, where a link goes, Convert to a drawing |
-| `embedViews.tsx` | How an embed in a note is drawn: media, a flow, a note's section, a CSV or Modelica card, a run card, a diagram or a new one's surface, a card that creates a missing file |
+| `embedViews.tsx` | How an embed in a note is drawn: media, a flow, a note's section, a CSV or Modelica card, a 3D model, a run card, a diagram or a new one's surface, a card that creates a missing file |
 | `hubEvents.ts` | What the server's events mean, pure: when a change on disk shows the open file again, what a package change offers, a session's start toast |
 | `windowCommands.tsx` | `useWindowCommands`: the commands' actions on the hub and the note (`commands.ts` registers them), Ctrl K's items and its footer for an example, Screenshot and annotate |
 | `fileActions.ts` | `useFileActions`: the file tree's actions (`fileMenu.ts` lists them): undo in Files (a move, the trash and a new file as the window's steps), New note and From template, rename, move, trash, Open in, and a tab's menu |
@@ -160,12 +160,14 @@ in Node and in the page (`test/reader.test.ts`).
 | `commands.ts` | The command registry (`malachiteCommands`): menu bar, Ctrl K and keyboard shortcuts all read it; the rail's `Page` and the note's `Mode` |
 | `help.ts` | Help ids for every panel and dialog (`INTERFACE`), F1, and toasts from the message catalogue |
 | `Note.tsx` | The properties table, a cell (`CellView`, and `NoteCell` for one in the note), a run card |
-| `FileView.tsx` | A file that isn't a note, in its tab: another app's file (open it there or copy it out), media, a CSV's plot, its text in the kit's editor |
+| `FileView.tsx` | A file that isn't a note, in its tab: another app's file (open it there or copy it out), media, a CSV's plot, a 3D model, its text in the kit's editor |
 | `Side.tsx` | The Links card and the runtimes key |
 | `GraphPage.tsx` + `Graph.tsx`, `ViewsPage.tsx` + `viewFiles.ts`, `Trash.tsx` | The Graph page (the hub as a graph or as a tree from one note, both drawn by the kit's `NoteGraph`) and the Links card's local graph; board, list and timeline views over `views/*.toml`; the trash |
 | `PointerMenu.tsx` | The kit's menu at the pointer: a right-click in a note, in its source or on the Graph page |
 | `files.tsx`, `fileMenu.ts`, `filesShown.ts`, `create.ts` | File types, icons and owning apps; the Files menu; Important or All files; where a link's new file goes |
-| `EmbedCards.tsx` | Embeds of a note's section (drawn by `shared/reader/render.ts`), a CSV and a Modelica file |
+| `EmbedCards.tsx` | Embeds of a note's section (drawn by `shared/reader/render.ts`), a CSV, a Modelica file and a 3D model |
+| `meshSlot.ts` | Where a 3D model's view goes, in an embed, a file's tab, the reader and a site: a box of the view's height that loads `mesh.js` as it comes near the window |
+| `meshScript.tsx`, `noteMesh.ts` | `dist/mesh.js`: the kit's `MeshView` with React and three.js, an entry of its own, so the page without a model loads none of it; its reading happens in the kit's `mesh-worker.js`. `dist/note-mesh.js` is the same for Export note as HTML, with the worker started from the page's own text |
 | `FlowCard.tsx` | Embeds of Simplicial flows, stations and subsystems, read-only |
 | `Diagram.tsx` | The quick-diagram drawing surface (React Flow), embedded or opened on its own |
 | `Media.tsx` | Pictures, video and sound, with the kit's player and image editor |
@@ -186,6 +188,7 @@ The hub read as a book, on the kit's reader frame (`@paperboatlab/ui/reader`), b
 | --- | --- |
 | `main.tsx` | The kit's styles and `app.css` (a note reads as in the app), then `ReaderApp` |
 | `ReaderApp.tsx` | The contents (stage 8's, in the kit's shape by `shared/reader/book.ts`), the page shown and its address, links in it, search (Ctrl K) over titles, headings and words, the theme from the settings |
+| `meshes.ts` | `useMeshes`: the 3D models of the page shown, each drawn in its slot |
 | `search.ts` | Search's items, for Read mode and a site export alike: titles and headings, then the pages' words |
 | `site.tsx` | `reader.js`, a site export's script (its own build entry, `dist/site/`: `reader.js`, `reader.css`, and `reader/` with the fonts and Malachite's mark): defines `<malachite-reader>`, and on an exported page draws the reader over it (`?embed` in a frame, `?embed&bare` the page alone) |
 | `SiteReader.tsx` | The reader over an export's files (`reader/contents.json`, `reader/search.json`, each page's `<article class="doc reader-doc">`): the page shown, links within it and out of it, search, the address (an exported page's), the message to the window around a frame (`malachite-reader:page`); a docs build's guides and versions (the site's list) in the kit's bar, the Unreleased banner, and search across guides (the site's merged search), whose results link out |
@@ -248,7 +251,7 @@ the same file (`test/roundtrip.test.ts`).
 | A new panel or dialog | Give it a help id in `client/help.ts` (`INTERFACE`), then `npm run docs:export`, and put the id in the `help:` front matter of the docs page about it (`id#heading` for a section); the docs check fails without it |
 | How a note's Markdown is read or written | `shared/noteDocument.ts`; add a case to `test/roundtrip/` |
 | A block kind in the editor | Its own module in `client/editor/`, registered in `blocks.ts` |
-| What an embed draws | `client/editor/embedBlock.ts` (where it sits), then `EmbedCards.tsx`, `FlowCard.tsx`, `Diagram.tsx` or `Media.tsx` (the page), and its static form in `shared/reader/embeds.ts` (the reader) |
+| What an embed draws | `client/editor/embedBlock.ts` (where it sits), then `EmbedCards.tsx`, `FlowCard.tsx`, `Diagram.tsx` or `Media.tsx` (the page; a 3D model's view is `meshSlot.ts`), and its static form in `shared/reader/embeds.ts` (the reader) |
 | Front matter, links, tags, cells of a note | `server/note.ts`, `shared/frontmatter.ts`; the index in `server/noteIndex.ts` |
 | Hub settings (`hub.toml`) | `server/hub.ts`, and Settings › Hub in `SettingsDialog.tsx` and `hubPageActs.ts` |
 | The reader's settings (`reader.toml`) | `server/readerConf.ts`, Settings › Hub › Reader in `ReaderSettings.tsx` |

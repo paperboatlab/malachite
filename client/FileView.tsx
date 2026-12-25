@@ -1,5 +1,5 @@
 // A file that isn't a note, shown in its tab: another app's (open it there; in an example, or copy it out), a picture,
-// a video or a sound, a CSV's plot, and its text in the kit's editor.
+// a video or a sound, a 3D file, a CSV's plot, and its text in the kit's editor.
 import { isWebPage, Key, WebPageBar } from "@paperboatlab/ui";
 import { type DocStates, Editor, languageFor, type Session } from "@paperboatlab/ui/editor";
 import { FileIcon } from "@paperboatlab/ui/files";
@@ -8,8 +8,8 @@ import { EditorView, type KeyBinding } from "@codemirror/view";
 import { type ReactNode, useMemo } from "react";
 import type { Lang } from "../shared/langs.ts";
 import { api } from "./api.ts";
-import { CsvPlot } from "./EmbedCards.tsx";
-import { extOf, mediaOf, ownerOf } from "./files.tsx";
+import { CsvPlot, Mesh } from "./EmbedCards.tsx";
+import { extOf, isMesh, mediaOf, ownerOf } from "./files.tsx";
 import { guest } from "./guest.ts";
 import type { CodeLook } from "./Note.tsx";
 
@@ -36,7 +36,10 @@ export function FileView({
   editorKey,
   onView,
   onLines,
+  version,
 }: {
+  /** The file's time in the list: a 3D file is read again when it changes. */
+  version?: number;
   states?: DocStates;
   /** The key of the file's editor, the same while it is renamed or moved (steadyKeys.ts). */
   editorKey?: number;
@@ -92,7 +95,9 @@ export function FileView({
                   ? `${owner} draws this once it is installed (paperboat app install ${owner.toLowerCase()}); until then Malachite shows its text.`
                   : mediaOf(path)
                     ? `a ${mediaOf(path) === "image" ? "picture" : mediaOf(path)} in the hub`
-                    : "a file in the hub"}
+                    : isMesh(path)
+                      ? "a mesh in the hub"
+                      : "a file in the hub"}
           </small>
           {app && (
             <span className="fcard-keys">
@@ -123,6 +128,7 @@ export function FileView({
         </div>
       )}
       {mediaOf(path) && media(path, "")}
+      {isMesh(path) && <Mesh path={path} version={version} />}
       {t === "csv" && text !== null && <CsvPlot text={text} />}
       {isWebPage(path) && !guest && <WebPageBar path={path} />}
       {text !== null && (
