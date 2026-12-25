@@ -1962,7 +1962,7 @@ test("what isn't theirs to do is hidden or says why, at the cell too; copying wo
     await cells.nth(1).waitFor();
     assert.equal(await cells.count(), 2, "the snippet's and the run card's");
     assert.match((await cells.first().textContent())!, /doesn't run from this computer/);
-    assert.match((await cells.first().getAttribute("title"))!, /only on the computer that shares this hub/);
+    assert.match((await cells.first().getAttribute("title"))!, /The host hasn't let you run code in this hub/);
     assert.equal(await a.getByRole("button", { name: /^(Run|Rerun)\b/ }).count(), 0);
     // the bar: the hub by its name, no other hub, no runtimes
     const bar = a.locator("header.bar");
@@ -2004,7 +2004,7 @@ test("what isn't theirs to do is hidden or says why, at the cell too; copying wo
       assert.ok((await listed(yes)).includes(yes), yes);
     await field.fill("Run all cells");
     await list.getByText("Run all cells").waitFor();
-    await list.locator('[title*="only on the computer that shares this hub"]').waitFor();
+    await list.locator('[title*="host hasn\'t let you run code"]').waitFor();
     await a.keyboard.press("Escape");
     // a file's menu
     await a.getByRole("treeitem", { name: /^page\.html/ }).click({ button: "right" });

@@ -1793,10 +1793,10 @@ export const MESSAGES = msg([
     id: "malachite.msg.share-cells-off",
     level: "error",
     from: "server",
-    title: "cells don't run from another computer here",
+    title: "the host hasn't let you run code in this hub",
     meaning:
-      "A cell is code that runs on the computer that shares the hub. It runs from others only when that is asked for.",
-    fix: "Run it there, or have Malachite started with --share-cells too.",
+      "A cell is code that runs on the computer that shares the hub. It runs from others only when the host allows it.",
+    fix: "Ask the host to allow it.",
   },
   {
     id: "malachite.msg.share-hidden",

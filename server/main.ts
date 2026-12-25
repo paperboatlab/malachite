@@ -638,6 +638,8 @@ export function serve(
     });
     // The host grants note execution independently of Julix. A hub file or
     // browser request cannot turn this on, and an unrelated launch stays closed.
+    // Paperboat says it for each person with their requests; this one flag is for
+    // a Paperboat from before that (share.ts, mayRun).
     const hub = need().hub;
     const cells = !!gateway && sharedJulia(process.env.PAPERBOAT_SHARE_CELLS, hub);
     shared = share = new Share(to ?? { at: [], cells }, hub.root, {

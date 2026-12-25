@@ -14,7 +14,7 @@ import {
 import { type useOpening, WorkspaceWell } from "@paperboatlab/ui/workspace";
 import type { KnownHub, Workspace } from "./api.ts";
 import { MENUS } from "./commands.ts";
-import { guest, hubData, NO_CELLS, signOut } from "./guest.ts";
+import { guest, hubData, noCells, signOut } from "./guest.ts";
 import { kitHub } from "./SettingsDialog.tsx";
 import { Runtimes } from "./Side.tsx";
 import { useLayout } from "./state/context.tsx";
@@ -121,7 +121,7 @@ export function TopBar(o: TopBarProps) {
           </SplitKey>
         )}
         {ws && o.people}
-        {!NO_CELLS && <Runtimes running={nRunning} version={peekVersion} />}
+        {!noCells() && <Runtimes running={nRunning} version={peekVersion} />}
         <Notifications {...notes} />
         {ws && page === "notes" && (
           <PanelsKey
