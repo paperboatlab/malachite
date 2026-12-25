@@ -126,6 +126,12 @@ test("a page in no toctree put in its chapter: its last page; with no such chapt
   assert.equal(chapterContents(within, "stations").root.kids?.at(-1), page);
   assert.equal(inChapter(CONTENTS, "nowhere", page), CONTENTS);
   assert.equal(inChapter(CONTENTS, "", page), CONTENTS);
+  // a chapter that is itself in no toctree comes under the start note with it, and is no Other page
+  const lone = CONTENTS.other![0];
+  const put = inChapter(CONTENTS, lone.id, page);
+  assert.deepEqual(put.root.kids?.at(-1), { ...lone, kids: [page] });
+  assert.equal(contentsPages(put).length, contentsPages(CONTENTS).length + 1);
+  assert.deepEqual(put.other, CONTENTS.other!.slice(1));
 });
 
 test("reader.css in a shadow root: :root, html and body are the host; fonts go to the page; urls made whole", () => {

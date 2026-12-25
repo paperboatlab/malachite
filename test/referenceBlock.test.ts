@@ -276,6 +276,13 @@ test("a message's title says its names as they are explained, and the list keeps
       message("moved", "{what} moved to {where}", { what: "the run, or how many runs", where: "its new folder" }),
       // a name the line under the title writes stays explained
       message("kept", "{run} kept", { run: "the run's name", why: "why" }, "{run} · {why}"),
+      // the bare name goes where the word beside it is the same, before or after
+      message("pull", "No {runtime} runtime here", { runtime: "the runtime that could not be downloaded" }),
+      message("fetch", "{download} download stopped", { download: "how much of it there was to get" }),
+      message("figures", "Only {mb} MB are kept", { mb: "how much they may take together" }),
+      // a name glued to a word is a piece that may be empty; braces that are no name stay as they are
+      message("stopped", "Stopped while starting{why}", { why: "a colon and the reason, or nothing" }),
+      message("frac", "No \\frac{a}{b} here", {}),
       kit("copied", "{what} copied"),
       kit("failed", "Couldn't do that"),
       kit("full", "The disk is full"),
@@ -296,6 +303,11 @@ test("a message's title says its names as they are explained, and the list keeps
   assert.match(page, /<dl class="pb-msg-params"><dt><em>what<\/em><\/dt><dd>the run, or how many runs<\/dd><\/dl>/);
   assert.match(page, /><em>The run&#39;s name<\/em> kept<\/h2>/);
   assert.match(page, /<dt><code>\{run\}<\/code><\/dt><dd>the run&#39;s name<\/dd><dt><code>\{why\}<\/code><\/dt>/);
+  assert.match(page, />No runtime here<\/h2>[\s\S]*?<dt><em>runtime<\/em><\/dt>/);
+  assert.match(page, />download stopped<\/h2>/);
+  assert.match(page, />Only <em>mb<\/em> MB are kept<\/h2>/);
+  assert.match(page, />Stopped while starting<\/h2>[\s\S]*?<dt><em>why<\/em><\/dt>/);
+  assert.match(page, />No \\frac\{a\}\{b\} here<\/h2>/);
   // the line on the shared messages takes its two examples from those with no name in their titles
   assert.match(page, /such as <em>Couldn&#39;t do that<\/em> and <em>The disk is full<\/em>, are in/);
 });

@@ -107,36 +107,51 @@ const LETTER = /[\p{L}\p{N}]/u;
 
 /** A message's title in parts, on one line, as a person reads it: its fixed words and, for each name in braces, what
  *  stands in its place. That is the message's explanation of the name where it takes few words (`said`), else the name
- *  itself. A name the message doesn't explain keeps its braces. */
+ *  itself, or nothing: where the word beside it is that name ("the {runtime} runtime"), and where the name is glued to
+ *  a word ("starting{why}"), a piece that may be empty. Braces the message doesn't explain are no name, and stay. */
 export function titleParts(e: Entry): { text: string; name?: string; said?: boolean }[] {
   const why = (e.params && typeof e.params === "object" ? e.params : {}) as Entry;
-  const parts = str(e.title)
+  const split = str(e.title)
     .split(/\s+/)
     .join(" ")
     .split(/\{([^{}]+)\}/);
-  return parts.map((part, i) => {
-    if (i % 2 === 0) {
-      // a name the app glues to a word ("starting{why}") stands apart once its braces are gone
-      const before = i > 0 && LETTER.test(part.charAt(0)) ? " " : "";
-      const after = i < parts.length - 1 && (LETTER.test(part.slice(-1)) || (i > 0 && !part)) ? " " : "";
-      return { text: before + part + after };
+  const parts: ReturnType<typeof titleParts> = split.map((text) => ({ text }));
+  for (let i = 1; i < split.length; i += 2) {
+    const name = split[i],
+      words = str(why[name]).trim();
+    if (!words) {
+      parts[i].text = `{${name}}`;
+      continue;
     }
-    const words = str(why[part]).trim();
-    if (!words) return { text: `{${part}}` };
     const said = words.split(/\s+/).length <= SHORT;
+    const glued = LETTER.test(split[i - 1].slice(-1));
+    const beside = [split[i - 1].trim().split(" ").at(-1), split[i + 1].trim().split(" ")[0]];
+    // the same word, as written: "{mb} MB" is a number and its unit
+    const twice = !said && beside.some((w) => w?.replace(/\W+$/, "") === name);
+    if (glued || twice) {
+      parts[i] = { text: "", name, said: false };
+      // a word of its own goes with a space beside it; a glued one held none
+      if (!glued && parts[i - 1].text.endsWith(" ")) parts[i - 1].text = parts[i - 1].text.slice(0, -1);
+      else if (!glued) parts[i + 1].text = parts[i + 1].text.trimStart();
+      continue;
+    }
     // an explanation that opens the title opens a sentence
-    const opens = i === 1 && !parts[0] && /^(a|an|the|its|how|what|why|where|which|that) /.test(words);
-    return { text: !said ? part : opens ? words[0].toUpperCase() + words.slice(1) : words, name: part, said };
-  });
+    const opens = i === 1 && !split[0] && /^(a|an|the|its|how|what|why|where|which|that) /.test(words);
+    parts[i] = { text: !said ? name : opens ? words[0].toUpperCase() + words.slice(1) : words, name, said };
+    // before a word, or another name, it stands apart once its braces are gone
+    if (LETTER.test(split[i + 1].charAt(0)) || (!split[i + 1] && i + 2 < split.length))
+      parts[i + 1].text = ` ${parts[i + 1].text}`;
+  }
+  return parts;
 }
 const titleHtml = (e: Entry) =>
   titleParts(e)
-    .map((p) => (p.name ? `<em>${esc(p.text)}</em>` : esc(p.text)))
+    .map((p) => (p.name && p.text ? `<em>${esc(p.text)}</em>` : esc(p.text)))
     .join("");
 
 /** Under a message's title, the names it holds and what each stands for: all but those the title has said in full and
- *  the line under it doesn't write. Each term is written as it stands above: in braces where the line under the title
- *  writes it so, in italics where the title keeps the name alone. */
+ *  the line under it doesn't write. A term is written in braces where the line under the title writes it so, else in
+ *  italics, as a name the title keeps alone. */
 function namesHtml(e: Entry): string {
   if (!e.params || typeof e.params !== "object") return "";
   const titled = new Map(titleParts(e).flatMap((p) => (p.name ? [[p.name, p.said] as const] : [])));
