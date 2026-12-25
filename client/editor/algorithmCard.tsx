@@ -202,6 +202,23 @@ class StepRow {
   }
 }
 
+/** A line of the head: its field, and after it its remark, as a step's: there when it has one, or `//` asks for it. */
+class HeadRow {
+  el = make("span", "pm-ac-hl");
+  field = new Field();
+  remark = new Field();
+  end = make("span", "pm-ac-rem");
+  asked = false;
+  constructor(label: string, asks: string) {
+    this.field.ask(asks, label);
+    this.remark.ask("remark", `${label}: remark`);
+    const sign = make("span", "", "▷");
+    sign.setAttribute("aria-hidden", "true");
+    this.end.append(sign, this.remark.el);
+    this.el.append(this.field.el, this.end);
+  }
+}
+
 /** Which old row each new one is: those that say the same, also in another place, and where they differ, the one with the
  *  caret (`held`: the old, the new) its own and the others in their order. */
 function pairs(old: string[], now: string[], held: [number, number]): (number | undefined)[] {
@@ -261,7 +278,7 @@ export class AlgorithmCard {
   text = "";
   rows: Row[] = [];
   steps: StepRow[] = [];
-  heads: Field[] = [];
+  heads: HeadRow[] = [];
   closed = false;
   private label = make("b", "", "Algorithm");
   private io = make("div", "pm-ac-io");
@@ -315,12 +332,11 @@ export class AlgorithmCard {
     this.dom.append(head, this.io, this.list, kinds, menu, this.said);
     this.menu = createRoot(menu);
     for (const { part, name, asks } of PARTS) {
-      const f = new Field();
-      f.part = part;
-      f.ask(asks, part === "title" ? asks : name);
-      this.heads.push(f);
-      if (part === "title") this.label.after(f.el);
-      else this.io.append(make("span", "", name), f.el);
+      const row = new HeadRow(part === "title" ? asks : name, asks);
+      row.field.part = part;
+      this.heads.push(row);
+      if (part === "title") this.label.after(row.el);
+      else this.ioLine(name, row);
     }
     const on = { signal: this.listening.signal };
     this.dom.addEventListener("input", (e) => this.input(e as InputEvent), on);
@@ -349,10 +365,14 @@ export class AlgorithmCard {
     setTimeout(() => menu.unmount()); // React may be drawing just now
   }
 
+  private ioLine(name: string, row: HeadRow) {
+    this.io.append(make("span", "", name), row.el);
+  }
+
   // ---- drawing: the text as it is now, in the rows that are there ----
 
   private fields(): Field[] {
-    return [...this.heads, ...this.steps.flatMap((s) => [...s.fields, s.remark])];
+    return [...this.heads.flatMap((h) => [h.field, h.remark]), ...this.steps.flatMap((s) => [...s.fields, s.remark])];
   }
   private fieldOf(el: unknown): Field | undefined {
     return this.fields().find((f) => f.el === el);
@@ -363,6 +383,9 @@ export class AlgorithmCard {
   }
   private stepOf(f: Field): StepRow | undefined {
     return this.steps.find((s) => s.remark === f || s.fields.includes(f));
+  }
+  private headOf(f: Field): HeadRow | undefined {
+    return this.heads.find((h) => h.remark === f || h.field === f);
   }
 
   draw(text: string, number: number, closed: boolean) {
@@ -425,7 +448,7 @@ export class AlgorithmCard {
     if (on && on !== document.activeElement) (this.dom.contains(on) ? on : this.dom).focus({ preventScroll: true });
     if (!had || !before) return;
     // somebody else took its line away: what is still being typed for it goes into no other
-    if (hadStep ? !rows.includes(hadStep) : !this.heads.includes(had)) this.dom.focus({ preventScroll: true });
+    if (hadStep ? !rows.includes(hadStep) : !this.headOf(had)) this.dom.focus({ preventScroll: true });
     else if (!had.el.isConnected || (hadStep?.kind !== before.kind && had.was !== before.was)) this.focusHere();
     else if (this.focused !== had || (before.told && had.was !== before.was)) {
       const { anchor, head } = this.block.view.state.selection,
@@ -442,10 +465,10 @@ export class AlgorithmCard {
   }
   private selected = ({ el }: Field) => [el.selectionStart, el.selectionEnd];
 
-  /** The lines of the head, the first of each part in the field it always has; another one gets its own under them. */
+  /** The lines of the head, the first of each part in the row it always has; another one gets its own under them. */
   private drawHead() {
     const lines = this.rows.flatMap((r, k) =>
-        isStep(r.line) ? [] : [{ part: r.line.part, says: r.line.fields[0], k }],
+        isStep(r.line) ? [] : [{ part: r.line.part, says: r.line.fields[0], remark: r.line.remark, k }],
       ),
       own = PARTS.map(({ part }) => lines.find((l) => l.part === part)),
       more = lines.filter((l) => !own.includes(l));
@@ -456,14 +479,18 @@ export class AlgorithmCard {
     }
     for (const line of more.slice(this.heads.length - own.length)) {
       const { name, asks } = PARTS.find(({ part }) => part === line.part)!,
-        f = new Field();
-      f.ask(asks, name);
-      this.heads.push(f);
-      this.io.append(make("span", "", name), f.el);
+        row = new HeadRow(name, asks);
+      this.heads.push(row);
+      this.ioLine(name, row);
     }
     [...own, ...more].forEach((line, i) => {
-      this.heads[i].row = line?.k ?? -1;
-      this.show(this.heads[i], line?.says ?? "");
+      const row = this.heads[i];
+      row.field.row = row.remark.row = line?.k ?? -1;
+      row.remark.i = 1;
+      this.show(row.field, line?.says ?? "");
+      this.show(row.remark, line?.remark ?? "");
+      this.size(row.remark);
+      this.drawRemark(row);
     });
   }
 
@@ -488,7 +515,7 @@ export class AlgorithmCard {
     this.drawRemark(s);
     s.el.classList.toggle("holding", row.end > row.to);
   }
-  private drawRemark(s: StepRow) {
+  private drawRemark(s: StepRow | HeadRow) {
     s.end.classList.toggle("on", s.asked || !!s.remark.was || !!s.remark.text);
   }
   private size(f: Field, kind?: Kind) {
@@ -516,24 +543,28 @@ export class AlgorithmCard {
   focusHere() {
     const start = this.block.start(),
       { head } = this.block.view.state.selection;
-    if (head === start && this.heads[0].row < 0) this.focus(this.heads[0], 0);
+    if (head === start && this.heads[0].field.row < 0) this.focus(this.heads[0].field, 0);
     else this.go(this.caret());
   }
   private go(at: Spot | null) {
-    const { step, f } = this.at(at);
-    if (step && f === step.remark && !step.asked && !f.was) {
-      if (!step.fields.length) return step.name.focus({ preventScroll: true }); // an `else`, with nothing to write in
-      step.asked = true;
-      this.drawRemark(step);
+    const { step, head, f } = this.at(at),
+      row = step ?? head;
+    if (row && f === row.remark && !row.asked && !f.was) {
+      if (step && !step.fields.length) return step.name.focus({ preventScroll: true }); // an `else`, with nothing to write in
+      row.asked = true;
+      this.drawRemark(row);
     }
     if (f) this.focus(f, at!.caret);
     else this.add.focus({ preventScroll: true });
   }
-  /** The step and the field that a place is in. */
-  private at(at: Spot | null): { step?: StepRow; f?: Field } {
-    const step = at ? this.steps.find((s) => s.k === at.row) : undefined;
-    if (!at || !step) return { f: at ? this.heads.find((h) => h.row === at.row) : undefined };
-    return { step, f: step.fields[at.field] ?? (at.field > 0 || !step.fields.length ? step.remark : undefined) };
+  /** The step or the line of the head that a place is in, and the field. */
+  private at(at: Spot | null): { step?: StepRow; head?: HeadRow; f?: Field } {
+    if (!at) return {};
+    const step = this.steps.find((s) => s.k === at.row);
+    if (step)
+      return { step, f: step.fields[at.field] ?? (at.field > 0 || !step.fields.length ? step.remark : undefined) };
+    const head = this.heads.find((h) => h.field.row === at.row);
+    return { head, f: at.field ? head?.remark : head?.field };
   }
   private focus(f: Field, caret: number) {
     f.el.focus({ preventScroll: true });
@@ -565,10 +596,11 @@ export class AlgorithmCard {
   boxes(from: number, to: number): DOMRect[] {
     const [a, b] = [from, to].map((n) => fieldAt(this.rows, n));
     if (!a || !b) return [];
-    const { step, f } = this.at(a);
+    const { step, head, f } = this.at(a);
     if (a.row === b.row && a.field === b.field) {
       if (f && f.row === a.row && f.el.offsetWidth) return [f.box(a.caret, b.caret)];
-      const { right, top, height } = (step?.name ?? this.dom).getBoundingClientRect(); // an `else` has no field
+      // an `else` has no field, and a remark that says nothing shows none
+      const { right, top, height } = (step?.name ?? head?.field.el ?? this.dom).getBoundingClientRect();
       return [new DOMRect(right, top, 0, height)];
     }
     return Array.from({ length: b.row - a.row + 1 }, (_, i) => this.at({ row: a.row + i, field: 0, caret: 0 })).flatMap(
@@ -648,6 +680,7 @@ export class AlgorithmCard {
     }
     const step = this.stepOf(f);
     if (step) this.size(f, f === step.remark ? undefined : step.kind);
+    else if (this.headOf(f)?.remark === f) this.size(f);
   }
 
   private paste(e: ClipboardEvent) {
@@ -711,7 +744,7 @@ export class AlgorithmCard {
       if (edit) this.change(edit.changes, edit);
       return;
     }
-    const next = this.heads[this.heads.indexOf(f) + 1] ?? this.steps[0]?.fields[0];
+    const next = this.heads[this.heads.indexOf(this.headOf(f)!) + 1]?.field ?? this.steps[0]?.fields[0];
     if (next) this.focus(next, next.el.value.length);
     else if (this.steps[0]) this.go({ row: this.steps[0].k, field: 0, caret: 0 });
     else this.addAt("set");
@@ -719,6 +752,11 @@ export class AlgorithmCard {
 
   /** Backspace in an empty field: a step that says nothing goes, else the caret goes to the field before. */
   private back(f: Field) {
+    const head = this.headOf(f);
+    if (head?.remark === f) {
+      this.keep(f);
+      return this.focus(head.field, head.field.el.value.length);
+    }
     const step = this.stepOf(f);
     if (!step) return;
     this.keep(f);
@@ -845,16 +883,19 @@ export class AlgorithmCard {
     const f = this.fieldOf(el),
       s = f ? this.stepOf(f) : this.steps.find((s) => s.grip === el);
     if (f || s) this.last = s ?? null;
+    // a remark one is in stays, also with all of it taken out: what is typed next is still its
+    const row = f && (s ?? this.headOf(f));
+    if (row && row.remark === f) row.asked = true;
   }
   private left(el: EventTarget | null) {
     const f = this.fieldOf(el);
     if (!f || this.drawing || this.going) return;
     this.keep(f);
     if (f.el.value !== f.was) f.el.value = f.was;
-    const step = this.stepOf(f);
-    if (step?.remark !== f) return;
-    step.asked = false;
-    this.drawRemark(step);
+    const row = this.stepOf(f) ?? this.headOf(f);
+    if (row?.remark !== f) return;
+    row.asked = false;
+    this.drawRemark(row);
   }
   done() {
     const f = this.focused;
