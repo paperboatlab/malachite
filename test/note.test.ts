@@ -273,3 +273,15 @@ test("a card moved on a board: of a list only the value of the column it leaves 
   assert.equal(moved("tags: pump\n", "pump", "motor"), "tags: motor\n");
   assert.equal(moved("tags: pump\n", "pump", ""), "");
 });
+
+test("a title taken from a heading keeps the words of its inline code", () => {
+  const title = (body: string) => parse(body, "file").title;
+  assert.equal(title("# The `pbr` command"), "The pbr command");
+  assert.equal(title("# `pbr`"), "pbr");
+  assert.equal(title("# ``a ` b`` and `c\\d`, a \\` alone and a \\*star\\*"), "a ` b and c\\d, a ` alone and a *star*");
+  assert.equal(title("# Saving with `<!-- this -->` <!-- not this -->"), "Saving with <!-- this -->");
+  // in code, a link or a tag is still none
+  const n = parse("# Links as `[[target]]` and `#tag`", "file");
+  assert.equal(n.title, "Links as [[target]] and #tag");
+  assert.deepEqual([n.links, n.tags], [[], []]);
+});

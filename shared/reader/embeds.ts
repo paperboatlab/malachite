@@ -8,7 +8,7 @@
 import { formatBytes, ICONS, type IconName } from "@paperboatlab/ui";
 import { fileIconFor, MESH_EXTS, mediaOf } from "@paperboatlab/ui/files";
 import { besideMesh } from "@paperboatlab/ui/stage/beside";
-import { isWebAddress, unescaped } from "../wikilink.ts";
+import { isWebAddress, titleWords, unescaped } from "../wikilink.ts";
 import { expandKey } from "@paperboatlab/ui/reader";
 import { flowPreviewSvg } from "@paperboatlab/ui/flowpreview";
 import { graphProblem, parseFlow, parsePss, type FlowFile, type FlowFileGraph } from "@paperboatlab/ui/flowfile";
@@ -489,10 +489,8 @@ function noteHtml(
   if ("why" in r)
     return frame(hub, { path: p, kind: "notecard", tag: "note", crumb: part ? [part] : undefined, bad: true }, r.why);
   const { props, body } = split(r.text);
-  const title =
-    typeof props.title === "string"
-      ? props.title
-      : unescaped(/^#\s+(.+)$/m.exec(body)?.[1].trim() ?? baseName(p).replace(/\.md$/i, ""));
+  const h = /^#\s+(.+)$/m.exec(body)?.[1].trim(),
+    title = typeof props.title === "string" ? props.title : h ? titleWords(h) : baseName(p).replace(/\.md$/i, "");
   const text = part ? section(body, part) : body;
   if (text === null) {
     lacks(`${p} has no heading “${part}”`);

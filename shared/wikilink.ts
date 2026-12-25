@@ -28,11 +28,14 @@ export const webWords = (address: string, label?: string) => label?.trim() || ad
 export const codeParts = (words: string) => words.split(/`([^`]+)`/);
 
 /** A backslash before a punctuation mark, which Markdown reads as the mark itself; in code it is a backslash. */
-const ESCAPED = /(`+)[\s\S]*?\1|\\([!-/:-@[-`{-~])/g;
+const ESCAPED = /(`+)([\s\S]*?)\1|\\([!-/:-@[-`{-~])/g;
 const escaped = (s: string, as: (mark: string) => string) =>
-  s.replace(ESCAPED, (all, code, mark) => (code ? all : as(mark)));
+  s.replace(ESCAPED, (all, ticks, _code, mark) => (ticks ? all : as(mark)));
 /** Markdown's source as words, as far as its escapes go. */
 export const unescaped = (s: string) => escaped(s, (mark) => mark);
+/** A heading's source as a title's words: `unescaped`, and of inline code what stands between its backticks. */
+export const titleWords = (s: string) =>
+  s.replace(ESCAPED, (_, ticks, code, mark) => (ticks ? code.replace(/^ (.*) $/, "$1") : mark));
 /** `s` through `clean`, which takes Markdown's marks off: an escaped one is none, and comes out as itself. */
 export const keepingEscapes = (s: string, clean: (s: string) => string) =>
   clean(escaped(s, (mark) => String.fromCharCode(0xe000 + mark.charCodeAt(0)))).replace(/[\ue000-\ue07f]/g, (c) =>
