@@ -7,8 +7,8 @@ import { EditorState, TextSelection, type Transaction } from "prosemirror-state"
 import { mergeStep } from "../client/editor/mergeDoc.ts";
 import { parse, serialize } from "../shared/noteDocument.ts";
 import { mergeText, readBefore } from "../shared/noteMerge.ts";
-import { merge3 } from "../client/merge.ts";
-import { mergeView } from "../client/mergeView.ts";
+import { merge3 } from "@paperboatlab/collab/merge";
+import { mergeView } from "@paperboatlab/collab/merge/view";
 import { EditorState as Source } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 

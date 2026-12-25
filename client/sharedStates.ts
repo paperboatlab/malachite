@@ -7,7 +7,7 @@ import { DocStates } from "@paperboatlab/ui/editor";
 import type { EditorState as BlocksState } from "prosemirror-state";
 import { mergeStep } from "./editor/mergeDoc.ts";
 import { sharedHub } from "./guest.ts";
-import { mergeSpec } from "./mergeView.ts";
+import { mergeSpec } from "@paperboatlab/collab/merge/view";
 
 /** As BlockEditor.tsx keeps a note, and the kit's Editor a text (its state as JSON). */
 type KeptDoc = { state?: BlocksState; json?: unknown };

@@ -3,7 +3,7 @@ import type { EditorView } from "@codemirror/view";
 import { readStored, type useToasts } from "@paperboatlab/ui";
 import { type DocStates, reloadText } from "@paperboatlab/ui/editor";
 import { sharedHub } from "./guest.ts";
-import { mergeView } from "./mergeView.ts";
+import { mergeView } from "@paperboatlab/collab/merge/view";
 import type { Needs } from "@paperboatlab/ui/packages";
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef } from "react";
 import {
