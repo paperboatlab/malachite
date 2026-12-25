@@ -7,11 +7,13 @@
 import { INLINE_MATH, loadMath, mathHtml } from "@paperboatlab/ui";
 import { mediaOf } from "@paperboatlab/ui/files";
 import { Marked, type Tokens } from "marked";
+import { isAlgorithm } from "../algorithm.ts";
 import { LANGS } from "../langs.ts";
 import { highlight, highlightLang } from "./highlight.ts";
 import { roleHtml, type Role } from "./roles.ts";
 import { startable, startKind } from "../starters.ts";
-import { isWebAddress, webWords, wikiLink } from "../wikilink.ts";
+import { isWebAddress, webWords, wikiLink, wikiParts } from "../wikilink.ts";
+import { algorithmHtml } from "./algorithm.ts";
 import { calloutKind } from "./callouts.ts";
 import { cellCode } from "./cellCode.ts";
 import {
@@ -73,6 +75,9 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
     `<a class="wl miss" data-wl="${esc(to)}" title="${can(to) ? `Not written yet: click to create ${esc(to)}` : "Not written yet"}">${text}</a>`;
   let inCell = false; // inside a table's cell: its code may break only as cellCode says
   let linked = 0; // inside a link's words: a web picture there is no link of its own
+  // where the text being drawn stands: the algorithms counted so far, and the last heading's level
+  let algorithms = 0,
+    heading = 1;
   // an embedded note's text: its own embeds are links (no note in a note in a note)
   const nested = (md: string, at: string) => renderer(hub, at, { flat: true })(md);
   /** An embed of hub file `p`: in a flat note, a picture or a link; else its static form. */
@@ -125,6 +130,28 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
     });
     return items.length ? `<ul class="toctree">\n${items.join("\n")}\n</ul>\n` : "";
   };
+  const wikiHtml = ({ embed: isEmbed, target, part, label }: Omit<Wiki, "type" | "raw">): string => {
+    if (!target) return fileLink(hub, here, esc(label), "wl", slug(part));
+    if (isWebAddress(target))
+      return isEmbed && isWebPicture(target)
+        ? webPicture(target, label, flat ? "" : "rd-media", !linked)
+        : webLink(target, esc(label));
+    const p = resolve(target);
+    if (!p) {
+      miss(target, isEmbed ? "embed" : "link");
+      const to = createPath(target, true, here);
+      if (isEmbed) return missCard(to, target);
+      return missLink(can(to) ? to : target, esc(label));
+    }
+    if (isEmbed) return embed(p, part, label === target ? "" : label, label);
+    // a note's heading (`[[page#Heading]]`, or its id): the page at that heading, and the export checks it
+    return fileLink(hub, p, esc(label), "wl", part && /\.md$/i.test(p) ? slug(part) : undefined);
+  };
+  /** A link in an algorithm's step: a link, an embed there too (a line holds no card). */
+  const stepLink = (x: RegExpExecArray) => {
+    const w = wikiParts(x);
+    return w && wikiHtml({ ...w, embed: false });
+  };
   const m = new Marked({ gfm: true });
   m.use({
     extensions: [
@@ -166,40 +193,10 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         start: (src: string) => src.match(/!?\[\[/)?.index,
         tokenizer(src: string) {
           const x = wikiLink("", { start: true, empty: true }).exec(src);
-          // `#part`: a heading, a flow's group; a link names it in its text (`x.psf › Spin`), an embed draws only it.
-          // `[[#Ports]]`, with no target, is a link to a heading of this page; an embed with none is as written
-          if (!x) return;
-          const part = (x[3] ?? "").slice(1).trim();
-          if (!x[2].trim() && (!part || x[1])) return;
-          return {
-            type: "wiki",
-            raw: x[0],
-            embed: x[1] === "!",
-            target: x[2].trim(),
-            part,
-            label: isWebAddress(x[2])
-              ? webWords(x[2], x[4])
-              : (x[4] ?? (part ? (x[2].trim() ? `${x[2].trim()} › ${part}` : part) : x[2])).trim(),
-          } as Wiki;
+          const w = x && wikiParts(x);
+          if (w) return { type: "wiki", raw: x[0], ...w } as Wiki;
         },
-        renderer(t) {
-          const { embed: isEmbed, target, part, label } = t as Wiki;
-          if (!target) return fileLink(hub, here, esc(label), "wl", slug(part));
-          if (isWebAddress(target))
-            return isEmbed && isWebPicture(target)
-              ? webPicture(target, label, flat ? "" : "rd-media", !linked)
-              : webLink(target, esc(label));
-          const p = resolve(target);
-          if (!p) {
-            miss(target, isEmbed ? "embed" : "link");
-            const to = createPath(target, true, here);
-            if (isEmbed) return missCard(to, target);
-            return missLink(can(to) ? to : target, esc(label));
-          }
-          if (isEmbed) return embed(p, part, label === target ? "" : label, label);
-          // a note's heading (`[[page#Heading]]`, or its id): the page at that heading, and the export checks it
-          return fileLink(hub, p, esc(label), "wl", part && /\.md$/i.test(p) ? slug(part) : undefined);
-        },
+        renderer: (t) => wikiHtml(t as Wiki),
       },
     ],
     renderer: {
@@ -218,6 +215,8 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       // the app's keys, commands, settings or messages from its export file (reference.ts), where the hub gives files (not
       // the editor's embedded notes: there it stays code, as in Blocks)
       code(t: Tokens.Code) {
+        if (isAlgorithm(t.lang ?? ""))
+          return algorithmHtml(t.text, { number: ++algorithms, level: Math.min(heading + 1, 6), link: stepLink });
         const toc = toctreeInfo(t.lang ?? "");
         if (toc) {
           if (toc.hidden) return ""; // it feeds the contents, and the page lists its notes itself
@@ -240,6 +239,11 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         const known = highlightLang(t.lang);
         if (!known) return false;
         return `<pre class="code example"><code class="language-${esc(known)}">${highlight(known, t.text)}</code></pre>\n`;
+      },
+      // the heading above an algorithm says its title's level
+      heading(t: Tokens.Heading) {
+        heading = t.depth;
+        return false;
       },
       tablecell(t: Tokens.TableCell) {
         inCell = true;
@@ -317,7 +321,12 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       },
     },
   });
-  return Object.assign((md: string) => m.parse(md, { async: false }) as string, {
+  const whole = (md: string) => {
+    algorithms = 0;
+    heading = 1;
+    return m.parse(md, { async: false }) as string;
+  };
+  return Object.assign(whole, {
     /** A line's Markdown (a table's cell, say). */
     inline: (md: string) => m.parseInline(md, { async: false }) as string,
   });

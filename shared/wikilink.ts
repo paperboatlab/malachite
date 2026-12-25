@@ -37,6 +37,23 @@ export function wikiLink(
   );
 }
 
+/** What a link's match (`wikiLink`'s groups) says, or null for brackets that are no link. `#part`: a heading, a flow's
+ *  group; a link names it in its words (`x.psf › Spin`), an embed draws only it. `[[#Ports]]`, with no target, is a link
+ *  to a heading of this page; an embed with neither is as written. */
+export function wikiParts(x: RegExpExecArray) {
+  const target = x[2].trim(),
+    part = (x[3] ?? "").slice(1).trim();
+  if (!target && (!part || x[1])) return null;
+  return {
+    embed: x[1] === "!",
+    target,
+    part,
+    label: isWebAddress(x[2])
+      ? webWords(x[2], x[4])
+      : (x[4] ?? (part ? (target ? `${target} › ${part}` : part) : x[2])).trim(),
+  };
+}
+
 /** A link's words where a note's text is read as words (a heading, the search, a group's caption), for `replace` with
  *  `wikiLink(…, { empty: true })`: its label, else its target, else (`[[#Ports]]`) the heading it names. */
 export const wikiWords = (_m: string, _bang: string, target: string, part?: string, label?: string) =>

@@ -8,6 +8,7 @@ import type { Decoration, EditorView, NodeView } from "prosemirror-view";
 import { outsideText, registerBlock } from "./blocks.ts";
 import { isClosed, liveKey } from "./livePlugin.ts";
 import { schema } from "../../shared/noteDocument.ts";
+import { isAlgorithm } from "../../shared/algorithm.ts";
 import { isToc } from "./toctreeBlock.ts";
 
 /** Where a runnable snippet's cell is drawn: `mount` on making, `unmount` on going (the app portals into `el`). */
@@ -134,8 +135,12 @@ export class SnippetView implements NodeView {
     if (lang === this.node.attrs.params) return;
     this.view.dispatch(this.view.state.tr.setNodeMarkup(at, undefined, { ...this.node.attrs, params: lang }));
   }
+  /** Whether this view draws `node`: a toctree is the Contents card, an algorithm its drawing (algorithmBlock.ts). */
+  takes(node: Node) {
+    return node.type === schema.nodes.code_block && !isToc(node) && !isAlgorithm(node.attrs.params as string);
+  }
   update(node: Node, decorations: readonly Decoration[] = []) {
-    if (node.type !== schema.nodes.code_block || isToc(node)) return false; // a toctree is the Contents card
+    if (!this.takes(node)) return false;
     const was = this.node;
     this.node = node;
     this.closed = isClosed(decorations);

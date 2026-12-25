@@ -23,6 +23,9 @@ export type Step = Line & { kind: Kind; before: string; steps: Step[] };
 /** `after`: the empty lines at the end. */
 export type Algorithm = { head: Head[]; steps: Step[]; after: string };
 
+/** Whether a fenced block's info string makes it an algorithm. */
+export const isAlgorithm = (info: string) => /^\s*algorithm\s*$/i.test(info);
+
 /** What a line of each kind looks like, the first that fits. The groups go by turns: the words between the fields, a
  *  field, the words, … A line none fits is a step in words. */
 const KINDS: readonly (readonly [Kind, RegExp])[] = [

@@ -90,6 +90,7 @@ import {
 } from "./embedBlock.ts";
 import { linkMenu } from "../blockLinks.ts";
 import { TocView, isToc, tocKey, tocKeys, tocPlugin, type TocLook } from "./toctreeBlock.ts";
+import { AlgorithmView, algorithmKey, algorithmPlugin, isAlgorithmBlock } from "./algorithmBlock.ts";
 
 /** A note, a section of one, or a file the embed picker offers. */
 /** `choose`: a file from elsewhere (From this computer…), its target once it is in the hub, null when none was. */
@@ -803,6 +804,7 @@ const views = (
   act?: InlineActs,
   toc?: () => TocLook | undefined,
   acts?: LinkActs,
+  missing: (target: string) => string | undefined = () => undefined,
 ) => ({
   lit: (node: Node, view: EditorView, getPos: () => number | undefined) =>
     litView(node, view, getPos, act, embeds, acts),
@@ -819,11 +821,17 @@ const views = (
   },
   math_block: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) =>
     new EquationView(node, view, getPos, decorations),
-  // a toctree block is the Contents card (toctreeBlock.ts); any other fence a snippet
+  // a toctree block is the Contents card (toctreeBlock.ts), an algorithm its drawing (algorithmBlock.ts); any other
+  // fence a snippet
   code_block: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) =>
     isToc(node)
       ? new TocView(node, view, getPos, decorations, toc ?? (() => undefined), (t, part) => act?.follow(t, part, true))
-      : new SnippetView(node, view, getPos, cells, decorations),
+      : isAlgorithmBlock(node)
+        ? new AlgorithmView(node, view, getPos, cells, decorations, {
+            missing,
+            follow: (t, part) => act?.follow(t, part, true),
+          })
+        : new SnippetView(node, view, getPos, cells, decorations),
   table: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) =>
     new GridView(node, view, getPos, decorations),
   embed: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) =>
@@ -1077,6 +1085,7 @@ export function BlockEditor({
       equationPlugin,
       tocKeys,
       tocPlugin,
+      algorithmPlugin,
       inlineFormatKeys(() => dismissFormatBarRef.current()),
       inlineFormatPlugin,
       cursorSyncPlugin,
@@ -1135,6 +1144,7 @@ export function BlockEditor({
         },
         () => tocRef.current,
         acts,
+        (t) => linksRef.current?.look?.(t, true),
       ),
       // a long note (hundreds of blocks) draws only what is on screen (app.css .pm-long)
       attributes: (st) => ({
@@ -1316,7 +1326,8 @@ export function BlockEditor({
         if (!view.isDestroyed && view.editable) oneStep(view, (v) => insertWebLink(v, address, embed));
       },
       refresh: () => {
-        if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(missingKey, true).setMeta(tocKey, true));
+        if (!view.isDestroyed)
+          view.dispatch(view.state.tr.setMeta(missingKey, true).setMeta(tocKey, true).setMeta(algorithmKey, true));
       },
       // Edit › Undo and Redo: the note's own history (what Ctrl Z and Ctrl Shift Z take back), greyed when it is empty
       undo: () => {

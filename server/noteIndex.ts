@@ -3,6 +3,7 @@
 // until those apps publish an index manifest: Malachite never parses a format it does not own.
 import fs from "node:fs";
 import path from "node:path";
+import { isAlgorithm } from "../shared/algorithm.ts";
 import { fenceAt } from "../shared/cells.ts";
 import { headings } from "../shared/reader/content.ts";
 import { split } from "../shared/frontmatter.ts";
@@ -315,7 +316,8 @@ export class Index {
  *  words (`|alias`) and the `#part` stay. With `md`, every Markdown link and image (`[t](p)`, `![](p)`, `[label]: p`)
  *  whose path (decoded) is a key of `md` is written with the mapped path, in the form it was written in (`<…>`, `%20`,
  *  escapes); its title and its `#part` stay. Links in the front matter, in code fences and in inline code are left as
- *  they are; a toctree block's lines are `[[ ]]` links. Returns the new text and how many links it rewrote. */
+ *  they are; the lines of a toctree block and of an algorithm have `[[ ]]` links. Returns the new text and how many
+ *  links it rewrote. */
 export function rewriteLinks(
   text: string,
   map: ReadonlyMap<string, string>,
@@ -328,10 +330,10 @@ export function rewriteLinks(
   let count = 0;
   const shown = unread(lines);
   /** One line: its links outside inline code (`…`) and HTML comments, each target a key of `map` replaced; none in a
-   *  line of an indented code block. */
-  const line = (i: number, toc = false) => {
+   *  line of an indented code block. `block`: a line of a block whose `[[ ]]` are links, and nothing else of Markdown. */
+  const line = (i: number, block = false) => {
     const src = lines[i],
-      hidden = toc ? [] : shown.line(i);
+      hidden = block ? [] : shown.line(i);
     if (hidden === true) return src;
     const code: [number, number][] = [...hidden],
       edits: [number, number, string][] = [];
@@ -349,7 +351,7 @@ export function rewriteLinks(
           s = m.index + (m[0].startsWith("!") ? 3 : 2) + lead; // past the `!` and the two brackets
         edits.push([s, s + raw.length - lead - trail, next]);
       }
-    if (md.size && !toc && src.includes("]"))
+    if (md.size && !block && src.includes("]"))
       for (const d of mdDests(src)) {
         const next = md.get(d.path);
         if (next === undefined || inCode(d.at, d.end)) continue;
@@ -381,8 +383,9 @@ export function rewriteLinks(
     }
     shown.fence();
     out.push(lines[i]);
-    const toc = fence.info.toLowerCase() === "toctree"; // the reader's contents: its lines are links
-    for (let j = i + 1; j < fence.close; j++) out.push(toc ? line(j, true) : lines[j]);
+    // the reader's contents, and an algorithm's steps: their lines hold links
+    const linking = fence.info.toLowerCase() === "toctree" || isAlgorithm(lines[i].replace(/^(`{3,}|~{3,})/, ""));
+    for (let j = i + 1; j < fence.close; j++) out.push(linking ? line(j, true) : lines[j]);
     if (fence.close < lines.length) out.push(lines[fence.close]);
     i = fence.close;
   }
