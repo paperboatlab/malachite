@@ -879,6 +879,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     setProps,
     toc,
   } = useNoteEditing({
+    apps,
     appFor,
     card,
     clashed,

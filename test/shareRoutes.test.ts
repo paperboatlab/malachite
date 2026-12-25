@@ -26,6 +26,8 @@ const tables = {
   cellRoutes,
   liveRoutes,
 };
+// what main.ts hands on to Paperboat's pbr service (its docs/pbr/api.md), by the kit's relay
+const PBR = "GET /__paperboat/pbr/";
 // what main.ts answers itself, outside the tables
 const OWN = ["GET page", "GET /events", "POST /api/upload", "GET /page/", "GET /site/"];
 
@@ -43,7 +45,7 @@ test("every route of the server is open to others, open with --share-cells, or c
     "a route in no list of server/shareRoutes.ts: say there whether someone on another computer may use it",
   );
   assert.deepEqual(
-    lists.filter((r) => !all.includes(r)),
+    lists.filter((r) => !all.includes(r) && !r.startsWith(PBR)),
     [],
     "a route in a list that the server doesn't have",
   );
@@ -64,7 +66,10 @@ test("a route in no list is refused, as a closed one is; a cell's needs --share-
       (e) => e instanceof HubError && e.status === 403 && e.id === id,
       r,
     );
-  for (const r of [...CLOSED, "GET /api/new-one", "DELETE /api/note", "GET toString", "GET __proto__"])
+  // of a results file, what a plot reads and no more: none of the service's routes that write, nor its folders
+  const pbr = ["POST write", "PATCH file", "POST edit", "POST undo", "POST subset", "POST import", "POST export"];
+  const theirs = [...pbr, "GET roots", "POST roots", "HEAD manifest"].map((r) => r.replace(" ", " /__paperboat/pbr/"));
+  for (const r of [...CLOSED, ...theirs, "GET /api/new-one", "DELETE /api/note", "GET toString", "GET __proto__"])
     for (const cells of [false, true]) refused(r, cells, "malachite.msg.share-closed");
   for (const r of Object.keys(CELLS)) {
     refused(r, false, "malachite.msg.share-cells-off");

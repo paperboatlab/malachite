@@ -8,7 +8,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isTrustedHub, PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
+import { isTrustedHub, PAGE_ROUTE, PBR_ROUTE, pbrRelay, serverHello, servePage } from "@paperboatlab/ui/app-server";
 import { checkWritable, removeWithin, WriteError, writeWhole } from "@paperboatlab/ui/write-server";
 import { SITE_ROUTE, serveSite } from "./site.ts";
 import { Control, ControlError } from "./control.ts";
@@ -420,6 +420,8 @@ export function serve(
   const ownPage = (req: http.IncomingMessage) =>
     host().includes(req.headers.host ?? "") && host().some((h) => req.headers.origin === `http://${h}`);
 
+  /** The requests of others for results files, let in by share.ts and allowed by shareRoutes.ts. */
+  const letIn = new WeakSet<http.IncomingMessage>();
   /** Answers a request: this computer's own page's, or a `guest`'s, which share.ts has let in (its Host and Origin,
    *  its session, its route). */
   const answer = async (req: http.IncomingMessage, res: http.ServerResponse, guest?: Guest) => {
@@ -444,7 +446,8 @@ export function serve(
         });
       // the open hub's last site export, read-only, as a static server shows it (the export's Open in browser)
       if (url.pathname.startsWith(SITE_ROUTE)) return serveSite(req, res, cur?.hub, url.pathname);
-      if (!url.pathname.startsWith("/api/") && url.pathname !== "/events")
+      const results = url.pathname.startsWith(PBR_ROUTE);
+      if (!results && !url.pathname.startsWith("/api/") && url.pathname !== "/events")
         return file(res, url.pathname, { guest, shared: !!share });
       if (url.pathname === "/events" && guest) return guest.listen();
       if (url.pathname === "/events") {
@@ -466,6 +469,13 @@ export function serve(
       res.setHeader(SERVER_HEADER, serverId);
       if (![undefined, serverId].includes(req.headers[SERVER_HEADER] as string | undefined))
         throw new HubError(say("malachite.msg.other-server"), 409);
+      // a results file (`.pbr`) a note shows, by Paperboat's pbr service: the relay's own answer
+      if (results) {
+        guest?.check(url, {});
+        mine(req);
+        if (guest) letIn.add(req);
+        return void pbr(req, res);
+      }
       const q = (k: string) => {
         const v = url.searchParams.get(k);
         if (v === null) throw new HubError(say("malachite.msg.bad-request", { why: `missing ${k}` }));
@@ -570,6 +580,13 @@ export function serve(
     if (asksVersions(req)) void versionsFirst(req, res);
     else if (gateway) void shared!.gateway(req, res, gateway);
     else void answer(req, res);
+  });
+  // the open hub's results files, to read: nothing of the page's or of others' writes one here
+  const pbr = pbrRelay(server, {
+    folder: () => cur?.hub.root,
+    write: false,
+    letIn: (req) => letIn.has(req),
+    ...control.pbr,
   });
   if (sharing) {
     live = new Live({

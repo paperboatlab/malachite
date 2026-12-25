@@ -76,6 +76,18 @@ export const OPEN: Record<string, Fields> = {
   "POST /api/versions/checkpoint": {},
   "POST /api/versions/keep": { write: ["path"] },
   "POST /api/versions/restore": { move: ["path"], needs: "path" },
+  // results files, as a note shows them: read by Paperboat's pbr service, which takes no hidden path and follows no link
+  "GET /__paperboat/pbr/hello": {},
+  "GET /__paperboat/pbr/manifest": { read: ["path"] },
+  "GET /__paperboat/pbr/state": { read: ["path"] },
+  "GET /__paperboat/pbr/edits": { read: ["path"] },
+  "GET /__paperboat/pbr/export": { read: ["path"] },
+  "GET /__paperboat/pbr/events": { read: ["path", "dir"] },
+  "GET /__paperboat/pbr/results/signals": { read: ["path"] },
+  "GET /__paperboat/pbr/results/rows": { read: ["path"] },
+  "GET /__paperboat/pbr/results/thin": { read: ["path"] },
+  "GET /__paperboat/pbr/results/at": { read: ["path"] },
+  "GET /__paperboat/pbr/results/records": { read: ["path"] },
   // Malachite reader, and a note as one page, sent back (never written to a folder)
   "GET /api/reader/conf": {},
   "GET /api/reader/contents": {},
