@@ -47,7 +47,7 @@ session and streams the output back as events.
 
 | Path | What it holds |
 | --- | --- |
-| `server/` | The app server, and the `malachite hub …` and `malachite template …` commands |
+| `server/` | The app server, and the `malachite hub site` and `malachite template …` commands |
 | `client/` | The page: the shell (`App.tsx`), its panels and cards, and helpers |
 | `client/editor/` | The note editor (ProseMirror) |
 | `client/reader/` | Malachite reader's page (Read mode), a second build entry served at `/reader/` |
@@ -69,7 +69,7 @@ session and streams the output back as events.
 | `responses.ts` | Writing a response: JSON, a refusal, a file's bytes with ranges |
 | `hub.ts` | `Hub`: one hub's settings (`.paperboat/hub.toml`), `resolve` (every path from the page), read and write, create, rename and move, trash, seal, the activity log (`.paperboat/log/<machine>/YYYY-MM.jsonl`), important files (`NOT_IMPORTANT`), and examples opened read-only (`exampleAt`, `detach`) |
 | `knownHubs.ts` | The hubs this machine knows (`$PAPERBOAT_HOME/hubs.toml`), `recent.json` and `settings.json` shared with the other apps, `malachite.toml` (editor settings), synced-folder detection (`placeOf`, `conflictsIn`) |
-| `noteIndex.ts` | `Index`: titles, tags, links and backlinks (`[[ ]]` links by name or path, Markdown paths only by their path from the note's folder), built at start and then patched per changed path (`apply`), and only with what the tree lists (no dot folder's file, no link, no `deps/`; the overview counts what it holds); `rewriteLinks`, what a move writes |
+| `noteIndex.ts` | `Index`: titles, tags, links and backlinks (`[[ ]]` links by name or path, Markdown paths only by their path from the note's folder), built at start and then patched per changed path (`apply`), and only with what the tree lists (no dot folder's file, no link, no `deps/`); `rewriteLinks`, what a move writes |
 | `folderIcons.ts` | A hub's folder icons (`.paperboat/icons.toml`, an emoji per folder path; paperboat-ui#358): read into `GET /api/tree`, set by `POST /api/icon`, following a move, gone with a folder deleted for good; versioned with the hub |
 | `history.ts` | `History`: versions with Git, its folder outside the hub (`$PAPERBOAT_HOME/hubs/<id>/git`); per-machine bundles in `.paperboat/history/` |
 | `git.ts` | how Git runs over a hub: the program, its environment and settings; none of a repository in or around the hub |
@@ -83,13 +83,11 @@ session and streams the output back as events.
 | `trust.ts`, `hubPackages.ts`, `hubToml.ts` | Trusted hubs (their own packages install without asking, their web pages and site export read their files); a hub's packages as it opens; `hub.toml [packages]` edited as text |
 | `readerConf.ts` | How Malachite reader shows the hub, `.paperboat/reader.toml`: its four keys read with their defaults and why one is wrong (a picture's size for the icon), a key changed in its place |
 | `make.ts`, `templates.ts` | Make a package from hub files; note templates (the `template` add-on kind) |
-| `cli.ts` | `malachite hub …` (`site`, `trust` and `untrust` are what `paperboat hub …` runs for those three words; the other verbs are the ones it ships natively) and `malachite template …` (`addons.toml`) |
+| `cli.ts` | `malachite hub site`, `trust` and `untrust`, which `paperboat hub …` runs for those three words (every other hub command is Paperboat's own), and `malachite template …` (`addons.toml`) |
 | `site.ts` | The site export (`paperboat hub site`, Ctrl K › Export hub as a site…): one page per note the reader shows, whole HTML that reads without script, the files they show, `reader/contents.json` (with a docs build's version, unreleased, and the site's versions and search: `--version`, `--unreleased`, `--site`, `--search`; a next build's pages show the Unreleased banner without script), `search.json` (each page's `url`) and `help.json`, `help/<id>.html` for each help id (the address released apps open for F1, going on to its page and heading; a `kit.msg.*` id no page documents to the platform's guide), the build's `dist/site/` (the reader's script) copied in, and `.malachite-site`, which lets the next export replace it; the folder last exported to, kept in `$PAPERBOAT_HOME/hubs/<id>/site.json`; `/site/`; `paperboat hub site` opens the hub read-only (`Hub`'s `readOnly`: nothing written in it or in `$PAPERBOAT_HOME`), so a checkout this machine doesn't know exports as it is |
 | `guides.ts` | The export's `--guides <file>` (each guide's base URL for this build, which the website writes, and its exported folder for `--check`) read for `pb:` links, with `--unreleased`; a guide's export read for its pages and headings |
 | `siteCheck.ts` | The export's `--check`: a link or an embed to no file (the renderer's `miss`), the contents' problems, the help ids against the hub's `export/help-ids.json` and their shape, a `reference` block it can't draw, a root `help` or `reader`, a `pb:` link to an unknown guide or to a page or heading its given export hasn't, a picture without its light or dark twin, a screenshot in `shots/` no page shows; each an error or a warning |
 | `noteHtml.ts` | Export note as HTML: one note as one self-contained page (its files as `data:` URLs, the build's `dist/note.css` with its fonts inside, no script) |
-| `bytes.ts` | Byte sizes worded as the kit words them (the server can't load the kit) |
-| `overview.ts` | Read-only hub overview in one pass (`classifyHubFile`, `summarize`, `overviewOf`, `summaryOf`): a person's own files only (not what the hub marks minor, nor `deps/` and `node_modules/`). The server answers from the note index (`GET /api/hub/overview`); `hub show` has none and walks `Hub.files()` once, leaving out a folder it can't read |
 | `reader.ts` | A note as Malachite reader's page: what the renderer needs from the hub (files, station packages, cells and their saved outputs, links), and the renderer itself from the build's bundle, `dist/render.js`; the hub's contents (`readerContents`) |
 
 

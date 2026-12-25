@@ -10,7 +10,7 @@ import http from "node:http";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { makeHub, skip, startApp, tempDir } from "./browser.ts";
+import { listHub, makeHub, skip, startApp, tempDir } from "./browser.ts";
 
 /** The kinds of link: its Markdown (`$` is the label it shows where it has one) and, where it shows other than its
  *  label, what it shows. Missing ones are muted, the rest the accent. */
@@ -204,7 +204,7 @@ test("Links: the accent colour in the hub's site export, light and dark, with a 
   const bin = path.join(import.meta.dirname, "..", "bin", "malachite");
   const cli = (...a: string[]) =>
     spawnSync(bin, ["hub", ...a], { env: { ...process.env, PAPERBOAT_HOME: home, HOME: home }, encoding: "utf8" });
-  assert.equal(cli("add", root).status, 0);
+  listHub(home, "h_linkcolsite", root);
   const r = cli("site", "Link hub", out);
   assert.equal(r.status, 0, r.stderr);
   const types: Record<string, string> = {
