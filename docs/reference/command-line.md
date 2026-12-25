@@ -68,7 +68,10 @@ Open that address in a browser. Only programs on your own computer reach it, unl
 | `--share every-network` | The same, on every network the computer is in |
 | `--share-cells` | With `--share`: the others may also run cells, which is running programs on your computer |
 | `--new-share-code` | Makes a new code, and signs out everybody who used the old one |
+| `--version` | Prints the version |
 | `--help` | Prints the options |
+
+An option that Malachite doesn't know is refused, and nothing starts.
 
 [[guides/share/share-a-hub|Share a hub]] goes through the options for sharing.
 

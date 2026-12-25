@@ -15,7 +15,7 @@ Properties are short facts about a note: what kind it is, how far it has got, wh
 | Property | What it says | How you set it |
 | --- | --- | --- |
 | `kind` | The sort of note: a note, an experiment, a protocol | A menu with the kinds your hub already uses |
-| `status` | How far it has got: open, in progress, done | A menu with the values your hub already uses |
+| `status` | How far it has got | A menu with *open*, *in progress*, *done* and the values your hub already uses |
 | `project` | The project it belongs to | Type it |
 | `tags` | Words to find it by | **+** adds one, **×** takes one off |
 | `due` | The day it has to be ready | A date field that starts as today |

@@ -93,7 +93,7 @@ When you rename or move a note in Malachite, its line follows. A line can still 
 
 ## Tips
 
-- **Contents order** in the **⋯** menu of **Files** is the default. **By name** sorts by file name instead, and a drag there only moves files.
+- **Contents order** in the **⋮** menu of **Files** is the default. **By name** sorts by file name instead, and a drag there only moves files.
 - Write another name in a line, and Malachite asks whether to rename the note as well.
 - To begin with a note other than `index.md`, choose it as **Start** in {menu}`Settings > Hub`, under **Reader**. This guide begins with `getting-started.md`. [[reference/reader-settings#start|Start]] says which contents list counts then.
 

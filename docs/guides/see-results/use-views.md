@@ -59,7 +59,7 @@ tags = "level-sensor"
 
 - **All notes** in the menu **Views** shows the whole hub, by status. It is always there.
 - Group by `tags`, and there is a column for each tag. A note stands in the column of its first tag. When you drag it, this tag changes and its others stay.
-- The menu **⋯** renames or deletes the view. A deleted view goes to the trash and leaves the notes alone.
+- The menu **⋮** renames or deletes the view. A deleted view goes to the trash and leaves the notes alone.
 - The [[guides/see-results/explore-links|graph]] follows the view: with *Sensor work* chosen it draws only the three notes about the sensor.
 
 ## Troubleshooting

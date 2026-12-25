@@ -32,9 +32,9 @@ A link that somebody typed by hand, or a script wrote, may also name a file that
 
 ## Change a link
 
-Point at a link. The pencil changes where it goes, or removes the link. The **⋯** menu acts on the note behind it: open it, rename it, copy the link, or move the note to the trash.
+Point at a link. The pencil changes where it goes, or removes the link. The **⋮** menu acts on the note behind it: open it, rename it, copy the link, or move the note to the trash.
 
-![A link with a pencil and a menu button beside it, the menu open.](../../shots/malachite-link-notes-menu-light.webp)
+![A link with a round button behind it, and the menu of the button: open the note, rename it, copy the link, edit the link, move the note to the trash.](../../shots/malachite-link-notes-menu-light.webp)
 
 *Point at a link to change it.*
 

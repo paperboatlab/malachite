@@ -32,7 +32,7 @@ The folders and their names are up to you. Malachite finds a note in any of them
 | `out/` | The outputs of cells | Cells show no result until you run them |
 | `trash/` | The files you deleted | They are gone for good |
 
-**Files** leaves this folder out; **All files** in its **⋯** menu shows it. If a hub has grown too big, close it and delete `out/` and `trash/`. Leave the others where they are.
+**Files** leaves this folder out; **All files** in its **⋮** menu shows it. If a hub has grown too big, close it and delete `out/` and `trash/`. Leave the others where they are.
 
 ## What follows from plain files
 

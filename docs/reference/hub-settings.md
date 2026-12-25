@@ -83,7 +83,7 @@ $ paperboat hub config "Drain study" keep 1y
 keep   always → 1y
 ```
 
-The name has a command of its own, `paperboat hub rename "Drain study" "Tank study"`. [[reference/command-line|Command line]] lists the other commands for hubs.
+The name has a command of its own, `paperboat hub rename "Drain study" "Tank study"`. A window that has the hub open shows the new value after you open the hub again. [[reference/command-line|Command line]] lists the other commands for hubs.
 
 ## See also
 

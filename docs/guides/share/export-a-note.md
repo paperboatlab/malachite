@@ -14,14 +14,14 @@ Send a note to somebody who has no Malachite. You get one HTML file with everyth
 
 The file gets the name of the note. *Step response at 5 cm* from the example Tank Lab becomes `step-response-5cm.html`, with 2.8 MB, most of it the video.
 
-You can send the file by mail or put it in a chat. It holds no script, so nothing runs on the computer of the person who opens it.
+You can send the file by mail or put it in a chat. It holds no script, so nothing runs on the computer of the person who opens it. Only a [[guides/write/show-a-3d-model|3D model]] brings one along, which draws the model.
 
 ## What is in the file
 
 | In the note | In the file |
 | --- | --- |
-| Text, tables, formulas, callouts | The same |
-| Pictures, video and sound | Inside the file, up to 25 MB each |
+| Text, tables, formulas, algorithms, callouts | The same |
+| Pictures, video, sound and 3D models | Inside the file, up to 25 MB each |
 | A plot of a CSV file, a flow, a diagram | Drawn as in the note |
 | A cell | Its code and the output of its last run |
 | A script that the note runs | The output of its last run, with the code folded under *Source* |
@@ -31,7 +31,9 @@ You can send the file by mail or put it in a chat. It holds no script, so nothin
 
 ## Make a PDF
 
-Open the exported file in your browser and print it to a PDF. Unfold a script first if its code should be readable. On paper a video is an empty box, and a long line of code is cut at the edge, so put a picture beside a video that the report depends on, and break long lines before you export.
+Open the exported file in your browser and print it to a PDF. Before that, unfold the scripts and callouts whose words should be readable, and scroll past every 3D model once so that it is drawn. On paper a video is an empty box, so put a picture beside a video that the report depends on.
+
+In a browser tab you can also print the open note itself, with {kbd}`Ctrl P`. On paper it is the note alone, with its properties and without the window around it.
 
 ## Tips
 
@@ -44,6 +46,7 @@ Open the exported file in your browser and print it to a PDF. Unfold a script fi
 | --- | --- |
 | A plot isn't in the file | The cell has no saved output. Run it, then export the note again. |
 | A video isn't in the file | It has more than 25 MB. Send it beside the file, or make it shorter. |
+| A wide table is cut on paper | Choose landscape or a smaller scale in the print dialog. |
 
 ## See also
 

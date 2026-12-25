@@ -40,7 +40,7 @@ The note shows this as:
 
 Put the cursor at the start of a line and type `- ` or `[] `: the words become an item. {kbd}`Backspace` at the start of an item turns it back into plain text, and a to-do loses its box.
 
-You can also click the sign at the left of the block and choose **Turn into**. It changes that one block, also when several are selected.
+You can also click the sign at the left of a block and choose **Turn into**. It changes every block that is selected, so a few paragraphs become a list in one step.
 
 ## Keys in a list
 

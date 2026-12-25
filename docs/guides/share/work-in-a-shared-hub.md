@@ -22,7 +22,7 @@ In the note itself you see the cursor, the selection and the mouse pointer of th
 
 ## Write together
 
-Type as you do in a hub of your own. Two people can write in the same paragraph, and both texts stay. {kbd}`Ctrl Z` takes back your own words only.
+Type as you do in a hub of your own. Two people can write in the same paragraph or in the same [[guides/write/write-an-algorithm|algorithm]], and both texts stay. {kbd}`Ctrl Z` takes back your own words only.
 
 The hub notes who did what. **History** and **Versions** in the panel **Links** name the person beside each entry, and [[guides/organise/restore-a-version|Restore]] brings an older text back.
 
@@ -47,7 +47,6 @@ Don't close the tab while the note says *not sent*. The browser asks before it c
 | *Some of your words are not in the note* | Somebody deleted the paragraph while you were writing in it. Press **Show them**: a copy of your words is in **Versions**. |
 | *… is too large to be edited together* | The note has more than 8 MB. You can edit it, and the others see your change once it is saved. |
 | *The hub is closed* | The person who shares it has closed it or opened another one. Your tab goes on when the hub is open again. |
-| You see no cursors, only discs | You are in the window of the computer that shares the hub. Open the shared address there and sign in, too. |
 
 ## See also
 

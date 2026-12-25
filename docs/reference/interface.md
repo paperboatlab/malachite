@@ -101,10 +101,10 @@ The files of the hub as a tree.
 | The number (1) | How many files the tree has |
 | **New note** (2) | Makes a note, or another [kind of file](#new-file) |
 | **New folder** (3) | Makes a folder |
-| **⋯** (4) › **Collapse all** | Closes every folder |
-| **⋯** › **All files** | Shows the settings, environments and what programs produced as well. Without it, one of these that you have open stays in the tree and says *hidden*. |
-| **⋯** › **Order** | **Contents order**, as the [[guides/organise/set-contents-order\|contents lists]] have it, or **By name** |
-| **⋯** › **Trash** | Shows the [trash](#trash-panel) in place of the tree |
+| **⋮** (4) › **Collapse all** | Closes every folder |
+| **⋮** › **All files** | Shows the settings, environments and what programs produced as well. Without it, one of these that you have open stays in the tree and says *hidden*. |
+| **⋮** › **Order** | **Contents order**, as the [[guides/organise/set-contents-order\|contents lists]] have it, or **By name** |
+| **⋮** › **Trash** | Shows the [trash](#trash-panel) in place of the tree |
 | **Hide Files** (5) | Hides the panel, as {kbd}`Ctrl B` does |
 
 The tree opens the folders of the note you have open, and remembers which others you opened. A folder that holds only another folder shares its row, such as `projects/tank-level`. A long name loses its middle and keeps its ending; the whole path shows when you point at it.
@@ -189,7 +189,7 @@ The notes of the hub by their properties.
 | Control | What it does |
 | --- | --- |
 | **Views** | The saved views, **All notes**, and **New view…** |
-| **⋯** beside the name | Renames or deletes the view |
+| **⋮** beside the name | Renames or deletes the view |
 | The chips | The filters of the view. Click one to change its value or remove it. |
 | **Filter** | Adds a filter |
 | **group by** | The property that makes the columns |
@@ -247,7 +247,7 @@ In a narrow window **On this page** goes first. In a narrower one the contents f
 
 ## Search
 
-{kbd}`Ctrl K` finds everything in one field: notes by their titles, files by their names, the words in diagrams, tags, and commands. {kbd}`Tab` shows only the kind you selected, and once more shows all. With nothing typed, **Lately** has the commands you used last, and **First steps** some to begin with.
+{kbd}`Ctrl K` finds everything in one field: notes by their titles, files by their names, the words in diagrams, tags, commands, settings, the other apps, and the pages of this guide. **Not installed** has what a package would bring that you don't have yet. {kbd}`Tab` shows only the kind you selected, and once more shows all. With nothing typed, **Lately** has the commands you used last, and **First steps** some to begin with.
 
 The line below the list says what the selected row does, or why it can't run now. The search looks at the files that **Files** shows: with **All files** on, at all of them. [[guides/see-results/search-a-hub|Search a hub]] has examples.
 

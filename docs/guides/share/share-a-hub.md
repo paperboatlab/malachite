@@ -30,7 +30,7 @@ There are two ways:
      developer code: <five groups of five letters and digits>
    ```
 
-4. Give both to the people you invite. Open `http://127.0.0.1:30474/` yourself.
+4. Give both to the people you invite. Open `http://127.0.0.1:30474/` yourself. You see the cursors of your guests in the notes, and they see yours.
 
 The command goes on running. {kbd}`Ctrl C` in the terminal ends the sharing.
 
@@ -71,7 +71,6 @@ new developer code: <five groups of five letters and digits>
 
 - To type `malachite` alone, add `~/.local/share/paperboat/apps/malachite/bin` to your `PATH`.
 - `--share every-network` shares on all addresses of your computer, and `--share 192.168.1.20:8000` on another port.
-- You see the words of your guests in your own window. To see their cursors as well, open the shared address yourself and sign in.
 
 ## Troubleshooting
 

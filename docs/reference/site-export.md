@@ -71,7 +71,7 @@ Five more are for [a website with several guides](#several-guides-on-one-website
 | Exit code | Meaning |
 | --- | --- |
 | 0 | The folder is written, and the check found no error |
-| 1 | The check found an error. The folder is written all the same |
+| 1 | The check found an error, and the folder is written all the same. Or a note can't be read: then nothing is written, and a message names the note |
 | 2 | Nothing is written, because the hub or the folder isn't right. A message says why |
 
 ## What the folder holds
@@ -79,17 +79,18 @@ Five more are for [a website with several guides](#several-guides-on-one-website
 | File | What it is |
 | --- | --- |
 | `index.html`, `rig/wiring.html`, … | A page for each note that the [[guides/share/read-a-hub\|reader]] shows, at the place of the note |
-| `media/rig.webp`, … | The pictures, videos, sounds and diagrams that the pages show |
+| `media/rig.webp`, … | The pictures, videos, sounds, diagrams and 3D models that the pages show |
 | `reader.js`, `reader.css`, `reader/` | The contents, the search and the look |
+| `mesh.js`, `mesh-worker.js` | What draws the [[guides/write/show-a-3d-model\|3D models]], when a page shows one |
 | `help/` | Pages for [help ids](#help-ids), when notes have them |
 | `README.txt` | How to show the folder |
 | `.malachite-site` | The list of what the export wrote |
 
-Every page is whole without a script: it has the text, the contents as a list, and links to the previous and the next page. The script adds the search, the folding of the contents and the layout for narrow screens.
+Every page is whole without a script: it has the text, the contents as a list, and links to the previous and the next page. The script adds the search, the folding of the contents and the layout for narrow screens. It also draws the 3D models; without it, a link to the file stands in their place.
 
 The address of the folder opens `index.html`, the page of the note `index.md`. When the hub has another [[reference/reader-settings#start|start page]], the address leads on to that one, and `index.html` stays the page of `index.md`.
 
-Only what the pages show goes out. A link to any other file becomes plain words, and nothing from `.paperboat` is copied.
+Only what the pages show goes out. A link to any other file leads nowhere, and nothing from `.paperboat` is copied.
 
 The next export replaces the files on its list. What you put beside them stays, such as the file `CNAME` that some hosts ask for.
 
@@ -103,6 +104,7 @@ The next export replaces the files on its list. What you put beside them stays, 
 | *is already in the contents* | Two contents lists name the note. The first one counts |
 | *contains this note* | A note would stand below itself |
 | *no …-dark.webp beside it* | A picture whose name ends in `-light` or `-dark` lacks the other one, for the other theme |
+| *a row of 3 cells in a table of 2, so its end isn't shown* | A `\|` in a link or in code ends the cell. Put a backslash before it |
 | *a screenshot no page shows* | A picture in the folder `shots` that nothing uses |
 | *the export writes a file at this path* | A note or a file has the name of a file of the export. Rename it |
 | A `pb:` link or a help id | See [Several guides on one website](#several-guides-on-one-website) |
@@ -112,6 +114,7 @@ The next export replaces the files on its list. What you put beside them stays, 
 | --- | --- |
 | *is in no toctree* | No contents list names the note, so it is under **Other pages** |
 | *is hidden by reader.toml*, *a link to a note the reader hides* | A list or a link names a note that is [[reference/reader-settings#hidden\|hidden]] |
+| *a screenshot no page shows* | A picture in the folder `screenshots` that nothing uses |
 | *hidden: … matches no file of the hub* | A line of **Hidden** does nothing |
 | *.paperboat/reader.toml: …* | A [[reference/reader-settings#when-a-value-is-wrong\|setting of the reader]] is wrong. The line says what the reader does instead |
 

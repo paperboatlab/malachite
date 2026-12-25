@@ -153,7 +153,7 @@ On your own computer the repository is also in [Paperboat's home](#paperboat-s-h
 | `station.toml`, `descriptor.toml`, `example.toml` | With **All files** |
 | `build/`, `__pycache__/`, `*.pyc`, `*.lock`, `package-lock.json` | With **All files** |
 
-[[guides/organise/manage-files#choose-what-files-shows|All files]] is in the **⋯** menu of the panel.
+[[guides/organise/manage-files#choose-what-files-shows|All files]] is in the **⋮** menu of the panel.
 
 ## Files that a link can start
 

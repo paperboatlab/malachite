@@ -130,7 +130,7 @@ rig/
 step-test.html
 ```
 
-Copy the folder to a web server, and the book is online. After a change, export again: Malachite remembers the folder and replaces the pages.
+Copy the folder to a web server, and the book is online. After a change, export again into the same folder, and Malachite replaces the pages.
 
 ## Where to go from here
 

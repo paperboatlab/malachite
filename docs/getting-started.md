@@ -89,10 +89,10 @@ Look at **Links** at the right: under **Backlinks** it lists *Drain test*, with 
 ## Say what the note is about
 
 1. Click *Drain test* under **Backlinks** to go back.
-2. Above the title, open the menu of **status**, choose **Other…**, type `done` and press {kbd}`Enter`.
+2. Above the title, open the menu of **status** and choose **done**.
 3. Press **Add property**, choose **tags**, type `tank` and press {kbd}`Enter`.
 
-These are the note's properties. The menus offer the values that your notes have, so **done** is there the next time. A [[guides/see-results/use-views|view]] can show all notes with the tag `tank`, or put them on a board by status.
+These are the note's properties. A [[guides/see-results/use-views|view]] can show all notes with the tag `tank`, or put them on a board by status.
 
 ## Look at the files
 

@@ -1,14 +1,14 @@
 # Search a hub
 
-One field finds a note by its title, a file by its name, and every command of Malachite. You don't need to know the folder it is in.
+One field finds a note by its title, a file by its name, and every command and setting. You don't need to know the folder or the menu it is in.
 
 ## Find a note or a file
 
 Press {kbd}`Ctrl K`, or press **Search** at the left edge of the window, and type a word of the name. {kbd}`Up` and {kbd}`Down` go through the results, and {kbd}`Enter` opens one.
 
-![A search field with the word level, and under it the files, notes and tags that match, each kind under its own heading.](../../shots/malachite-search-a-hub-palette-light.webp)
+![A search field with the words level sensor, and under it the notes, files and tags that match, each kind under its own heading.](../../shots/malachite-search-a-hub-palette-light.webp)
 
-*What `level` finds in the example Tank Lab: the field (1), a heading for each kind (2), a note with its folder (3), and the keys (4).*
+*What `level sensor` finds in the example Tank Lab: the field (1), a heading for each kind (2), a note with its folder (3), and the keys (4).*
 
 The beginning of a word is enough, the words can come in any order, and one wrong letter is forgiven: `step respnse` still finds *Step response at 5 cm*.
 
@@ -19,6 +19,11 @@ The beginning of a word is enough, the words can come in any order, and one wron
 | Diagrams | The text in a shape, such as *Fill to the setpoint* | Opens the note that holds the diagram |
 | Tags | `#pump`, with the number of notes that have it | Opens **Views**, where you can [[guides/see-results/use-views\|filter by the tag]] |
 | Commands | The name, or another word for it | Runs the command |
+| Insert | A kind of block, such as *table* | Puts it into the open note |
+| Settings | The name of a setting, such as *margin* | Opens the settings at this place |
+| Apps | Another Paperboat app | Opens it on the same hub |
+| Guide | The title or a heading of a page in this guide | Opens the page |
+| Not installed | What is in a package that you don't have yet | Asks, and then installs the package |
 
 The heading with the best match comes first. {kbd}`Tab` shows only the kind you have selected, for example the notes, and a second {kbd}`Tab` shows everything again.
 
@@ -49,14 +54,14 @@ When you don't remember a key or a menu, type what you want to do. Malachite kno
 
 With nothing typed, the list starts with the commands you used lately.
 
-The field also works while no hub is open. It then finds commands and the [[guides/organise/open-an-example|examples]].
+The field also works while no hub is open. It then finds what needs none: commands, settings, the guide and the [[guides/organise/open-an-example|examples]].
 
 ## Troubleshooting
 
 | Problem | Cause and fix |
 | --- | --- |
 | A note isn't found by the name of its file | The search knows notes by their titles. Type a word of the title. |
-| A file isn't found | **Files** leaves out the settings and what programs produce. Choose **All files** in its **⋯** menu, and the search finds them too. |
+| A file isn't found | **Files** leaves out the settings and what programs produce. Choose **All files** in its **⋮** menu, and the search finds them too. |
 
 ## See also
 

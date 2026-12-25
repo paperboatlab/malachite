@@ -14,7 +14,7 @@ A file you already have goes in from outside. Copy it into the hub's folder with
 
 ## Rename and move
 
-Press {kbd}`F2` on a file to rename it. In Tank Lab, do it on `pump-check.md`. The field holds its whole path in the hub, so change only the last part:
+Press {kbd}`F2` on a file to rename it. In Tank Lab, do it on `pump-check.md`. The field holds its whole path in the hub, and the name in it is selected. Type `pump-test`: the folder and the ending stay.
 
 ```text
 projects/tank-level/notes/pump-test.md
@@ -34,7 +34,7 @@ A folder moves with everything in it. For one with more than 100 files, Malachit
 
 {kbd}`Del`, or **Move to trash** in the menu, asks nothing. The file goes to the trash of the hub, and you can get it back later:
 
-1. Open the menu **⋯** at the head of **Files** and choose **Trash**.
+1. Open the menu **⋮** at the head of **Files** and choose **Trash**.
 2. Press **Restore** beside the file.
 
 ![The trash with two files, each with its folder, a button to restore it and one to delete it.](../../shots/malachite-manage-files-trash-light.webp)
@@ -47,7 +47,7 @@ The file goes back to its folder. If another file has the name by now, the old o
 
 ## Choose what Files shows
 
-**Files** leaves out what you rarely open: settings, environments and what programs produce. **All files** in the menu **⋯** shows them.
+**Files** leaves out what you rarely open: settings, environments and what programs produce. **All files** in the menu **⋮** shows them.
 
 **Order**, in the same menu, sorts the files **By name** or in **Contents order**, the order in which a book lists its chapters. [[guides/organise/set-contents-order|Set the contents order]] explains it.
 

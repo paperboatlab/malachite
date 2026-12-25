@@ -22,7 +22,9 @@ What goes wrong most often in Malachite, and what to do. When Malachite shows a 
 | The note takes no typing | It is [[guides/organise/seal-a-note\|sealed]], or the hub is an example. Write a note beside the sealed one, or [[guides/organise/open-an-example#make-a-copy-to-change\|copy the example]]. |
 | *Couldn't save drain-test.md* | The disk is full, or the file is read-only. Your text stays in the window. When there is room again, press {kbd}`Ctrl S`. |
 | A link says *not written yet* | No file has this name or path. Check the spelling. If you renamed the file in another program, choose **Rewrite links to this note** in the menu of the file. |
-| A file isn't in **Files** or in the search | It is a setting, or a program made it. Choose **All files** in the **⋯** menu of **Files**. Names under **Leave out** in the [[reference/hub-settings#leave-out\|hub's settings]] never show. |
+| A file isn't in **Files** or in the search | It is a setting, or a program made it. Choose **All files** in the **⋮** menu of **Files**. Names under **Leave out** in the [[reference/hub-settings#leave-out\|hub's settings]] never show. |
+| A note opens empty, and *… couldn't be read: permission is denied* | You may not read this file. Its owner can give you the permission, or you can change it in your file manager. |
+| *… doesn't show what other programs change* | This computer watches too many files already. Close some programs and open the hub again. |
 | *A conflict copy in …* | Two computers changed the same file before the synced folder caught up. Keep what you want in one of the two and move the other to the trash: [[guides/share/sync-with-a-cloud-folder#when-a-note-was-changed-on-both\|When a note was changed on both]]. |
 | Something you wrote is gone | Go to **Versions** at the foot of the panel **Links**, and [[guides/organise/restore-a-version\|restore the version]] that still has it. |
 | A file is gone | Look into the [[guides/organise/manage-files#get-back-a-deleted-file\|trash]]. |

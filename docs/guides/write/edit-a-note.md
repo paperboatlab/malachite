@@ -2,11 +2,11 @@
 
 You edit a note as it reads. What you type takes its final form at once, so there is no preview to switch to, and the file stays plain Markdown.
 
-A note is made of blocks: a heading, a paragraph, a list, a table, a cell. {kbd}`Enter` starts the next one. When the note ends with a table or a cell, click below it to write on.
+A note is made of blocks: a heading, a paragraph, a list, a table, a cell. {kbd}`Enter` starts the next one, and {kbd}`Shift Enter` a new line in the same paragraph. When the note ends with a table or a cell, click below it to write on.
 
 ## Shape a line as you type
 
-A few characters at the start of a line decide what the line becomes. Type `## Setup`, and as soon as the space is there, the line is a heading. The same goes for `- ` (a list), `1. ` (a numbered list), `[] ` (a to-do) and `> ` (a quote). Type `---` on an empty line for a separator.
+A few characters at the start of a line decide what the line becomes. Type `## Setup`, and as soon as the space is there, the line is a heading. The same goes for `- ` (a list), `1. ` (a numbered list), `[] ` (a to-do) and `> ` (a quote). Type `---` on an empty line for a separator. Three backticks with a language behind them, as in ```` ```python ````, and {kbd}`Enter` begin a block of code.
 
 Press {kbd}`Backspace` right after the change to get the characters back as text. [[reference/note-syntax|Note syntax]] shows every form with its result.
 
@@ -20,9 +20,9 @@ Type `/` on an empty line, or after a space, to see everything a note can hold. 
 
 | Group | What it has |
 | --- | --- |
-| Math & code | Code block, equation, Julia snippet, Python snippet |
+| Math & code | Code block, algorithm, equation, Julia snippet, Python snippet |
 | Basic | Text, headings 1 to 3, lists, to-do, quote |
-| Insert | Table, separator, a note or file, image, video, audio, diagram |
+| Insert | Separator, table, a note or file, image, video, audio, diagram |
 | Inline | Bold, italic, strikethrough, code, a formula, a link or an embed in the line |
 
 {kbd}`Esc` closes the menu and leaves the `/` as text.
@@ -51,6 +51,8 @@ The keyboard does the same. {kbd}`Esc` selects the block the cursor is in; then:
 | {kbd}`Ctrl D` | Duplicate them |
 | {kbd}`Del` | Delete them |
 | {kbd}`Enter` | Go back to typing |
+
+While several blocks are selected, the menu works on all of them. So **Turn into** makes three paragraphs into one numbered list, and code, tables and embeds between them stay as they are.
 
 {kbd}`Ctrl A` selects the text of one block. Press it again for the whole note.
 

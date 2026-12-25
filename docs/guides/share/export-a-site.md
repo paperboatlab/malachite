@@ -8,7 +8,7 @@ Turn a hub into a folder of web pages that anybody can read in a browser, on a p
 2. Choose an empty folder outside the hub, for example `rig-guide-site` in your home folder.
 3. Press **Open in browser** on the message *Exported the hub as a site*, and read a page or two.
 
-The website is a copy of the hub as it was at that moment. After a change, export again. Malachite remembers the folder and replaces its pages, and it leaves files alone that you put there yourself.
+The website is a copy of the hub as it was at that moment. After a change, export again and choose the same folder. Malachite replaces its pages there, and leaves files alone that you put there yourself.
 
 ## What goes into it
 
@@ -27,7 +27,7 @@ README.txt               how to show the folder
 
 The address of the website opens `index.html`, the page of `index.md`. When the hub has another [[reference/reader-settings#start|start page]], it leads on to that one.
 
-Text, formulas, plots and the saved results of cells are on the pages themselves. Pictures, videos and other files come along when a page shows them. Everything else stays at home: files that no page shows, the version history, and all of `.paperboat/`. A link to a file that isn't part of the website becomes plain words.
+Text, formulas, plots and the saved results of cells are on the pages themselves. Pictures, videos, 3D models and other files come along when a page shows them. Everything else stays at home: files that no page shows, the version history, and all of `.paperboat/`. A link to a file that isn't part of the website leads nowhere there.
 
 To keep a note or a folder out, add it to **Hidden** in {menu}`Settings > Hub > Reader`.
 
@@ -59,7 +59,8 @@ python3 -m http.server --directory ~/rig-guide-site 8000
 
 | Problem | Cause and fix |
 | --- | --- |
-| *… is inside Rig guide: export the site to a folder outside the hub* | The pages would become files of the hub. Choose a folder somewhere else. |
+| *… is inside Rig guide: export the site to a folder outside the hub* | The pages would become files of the hub. Choose a folder somewhere else. A symbolic link that leads into the hub is refused as well. |
+| *… couldn't be read: permission is denied* | You may not read this note, so nothing was exported. Change its permissions, or add it to **Hidden**. |
 | *… holds files no export made* | Choose an empty folder or one from an earlier export. |
 | **Open in browser** shows pages without contents and search | The contents and the search are in files beside the pages, and Malachite lets a page read those only in a hub that you trust. Turn on **Trust this hub** in {menu}`Settings > Hub > Packages`. On your own web server the pages work without it. |
 | A note is missing | It is under **Hidden** in the reader's settings, or **Other pages** is set to **Hidden** there and no contents list names the note. |

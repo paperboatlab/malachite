@@ -12,11 +12,28 @@ You can also type `/image`, `/video` or `/audio` on an empty line, press {kbd}`E
 | --- | --- |
 | A picture (`.png`, `.jpg`, `.webp`, `.svg`, `.gif`) | The picture, with room for a caption below it |
 | A video or a sound | A player |
-| Anything else, such as a CSV file or a PDF | A link that opens the file |
+| Anything else, such as a CSV file, a PDF or a 3D model | A link that opens the file |
 
 A pasted picture gets a name made of the date and the time, for example `pasted-20261223-212503.png`.
 
-Click **Write a caption…** below a picture to say what it shows. The caption is also what a screen reader reads out.
+
+## Give a picture a caption
+
+Click **Write a caption…** below the picture, and say what it shows. Your readers see these words below the picture too, and a screen reader reads them out.
+
+A picture can also have a caption for everybody and a longer description for people who can't see it. Describe the picture in the field below it. Then write the caption on the next line of the note, in italics:
+
+```markdown
+![The level falls from 40 cm to zero in 85 seconds, fast at first](drain.svg)
+
+*The level in the tank during the drain test.*
+```
+
+![The level falls from 40 cm to zero in 85 seconds, fast at first](../../examples/drain-light.svg)
+
+*The level in the tank during the drain test.*
+
+In the [[concepts/the-reader|reader]] and on a website the line in italics is now the caption, and the description is for screen readers only.
 
 ## Show what is in a file
 
@@ -30,7 +47,7 @@ Malachite draws the numbers of a CSV file as a plot, with the first column along
 
 ![[drain.csv]]
 
-A script becomes a card that runs it, a Simplicial flow shows its blocks, and another note shows its text. [[reference/embeds|Embeds]] lists every kind of file with what the note makes of it.
+A script becomes a card that runs it, a [[guides/write/show-a-3d-model|3D model]] can be turned, a Simplicial flow shows its blocks, and another note shows its text. [[reference/embeds|Embeds]] lists every kind of file with what the note makes of it.
 
 ## Edit a picture
 
@@ -62,5 +79,5 @@ Give two pictures the same name with `-light` and `-dark` at the end, for exampl
 
 ## See also
 
-- **Topics:** [[guides/see-results/show-results-in-a-note|Show results in a note]], [[guides/share/take-a-screenshot|Take a screenshot]], [[guides/write/draw-a-diagram|Draw a diagram]]
+- **Topics:** [[guides/write/show-a-3d-model|Show a 3D model]], [[guides/see-results/show-results-in-a-note|Show results in a note]], [[guides/share/take-a-screenshot|Take a screenshot]], [[guides/write/draw-a-diagram|Draw a diagram]]
 - **Reference:** [[reference/embeds|Embeds]]

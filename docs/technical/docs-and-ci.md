@@ -47,9 +47,9 @@ The third key is the same in all apps, which `"from": "kit"` says. The guide of 
 | Block | What it draws | The file it reads |
 | --- | --- | --- |
 | `reference keys` | A table: the keys, the command, and where they work | `export/keys.json` |
-| `reference commands` | A table: the command, its keys, and when it can be used | `export/commands.json` |
+| `reference commands` | A table: the command with what it does, its keys, and when it can be used | `export/commands.json` |
 | `reference settings` | A table: the setting, its place, its default, what it takes, and when it applies | `export/settings.json` |
-| `reference messages` | A section for each message: its kind, what it means and what to do | `export/messages.json` |
+| `reference messages` | A section for each message, one level below the heading above the block: its kind, what it means and what to do | `export/messages.json` |
 
 A file in another place stands behind the kind, as in `reference keys export/launcher/keys.json`. When the file isn't there or has another form, the block says so in its place, and the check fails.
 

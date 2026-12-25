@@ -100,7 +100,7 @@ shots_scale = 2
 
 A dialog 440 pixels wide, taken as a picture of 880, then shows 440 pixels wide. A click still enlarges it.
 
-The line counts for the pictures in the folder `shots` of the hub, but not for drawings in `.svg`. The [[guides/share/take-a-screenshot|screenshot tool]] saves into `screenshots`, so move its pictures to `shots`. The settings window has no row for this value; write it into the file, above the first `[[links]]`.
+The line counts for the pictures in the folders `shots` and `screenshots` of the hub, but not for drawings in `.svg`. The [[guides/share/take-a-screenshot|screenshot tool]] saves into `screenshots`. The settings window has no row for this value; write it into the file, above the first `[[links]]`.
 
 ## When a value is wrong
 

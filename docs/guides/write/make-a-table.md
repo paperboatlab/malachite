@@ -28,15 +28,15 @@ A bar stands above the table while the cursor is in it.
 | **Left**, **Center**, **Right** | Align the column. Press the same one again to clear it. |
 | **Sort A–Z** | Sort the rows by this column. Numbers sort by size. Press it again for the other direction. |
 | **Header** | Turn the header row on or off |
-| **⋯** | Insert a row above or below, or a column left or right; delete a row, a column or the table; copy it for a spreadsheet |
+| **⋮** | Insert a row above or below, or a column left or right; delete a row, a column or the table; copy it for a spreadsheet |
 
-Drag the edge of a column to make it wider. **Width: fit the text** in the **⋯** menu gives the width back to the table.
+Drag the edge of a column to make it wider. **Width: fit the text** in the **⋮** menu gives the width back to the table.
 
 ## Paste from a spreadsheet
 
 Copy the cells in the spreadsheet, click the cell of the table where they should start, and paste. The cells fill from there, and the table grows where it is too small. *Pasted 4 × 3* tells you how many rows and columns came in.
 
-For the other direction, choose **Copy as tab-separated** in the **⋯** menu and paste in the spreadsheet.
+For the other direction, choose **Copy as tab-separated** in the **⋮** menu and paste in the spreadsheet.
 
 ## What the file holds
 

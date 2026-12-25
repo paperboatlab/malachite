@@ -49,7 +49,7 @@ With steps five times as long, the error is about five times as large.
 | *stale · file changed* | The file changed after this output was made. |
 | *failed* and a time | The last run ended with an error. The error shows above the last good output. |
 
-The **⋯** menu of the card has **Open**, **Copy path**, **Rerun** and **Clear output**.
+The **⋮** menu of the card has **Open**, **Copy path**, **Rerun** and **Clear output**.
 
 ## Go on with the result in a cell
 

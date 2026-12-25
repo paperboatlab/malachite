@@ -7,42 +7,23 @@ A command that can't run now is grey and says what is missing, such as *open a n
 ```reference commands
 ```
 
-## In the Note menu
+## More about some commands
 
-| Command | What it does |
+| Command | Good to know |
 | --- | --- |
-| **New note from a template…** | Starts a note from a [[guides/write/create-a-note\|template]] that a package brings |
-| **Insert Julia cell**, **Insert Python cell** | Puts a [[guides/run/run-cells\|cell]] for code where the cursor is |
-| **Insert table** | Puts a [[guides/write/make-a-table\|table]] of three columns there |
-| **Insert diagram** | Makes a [[guides/write/draw-a-diagram\|diagram]] and shows it there |
-| **Insert web link…** | Asks for an address and puts a link to it there |
-| **Insert web embed…** | Asks for the address of a [[guides/write/add-pictures-and-files\|picture on the web]] and shows it there |
-| **Create all missing** | Makes every file that the note [[guides/write/link-notes\|links to]] and that isn't there. The number beside it says how many |
-| **Run all cells** | Runs every cell and script of the note, from top to bottom. When one fails, those below it are skipped |
-| **Seal…** | [[guides/organise/seal-a-note\|Locks the note]] with its results |
-| **Show in graph** | Opens **Graph** with this note and the notes around it |
-| **Restart the Julia session**, **Restart the Python session** | Starts the language afresh, without the variables |
-| **Make a package…** | Puts files of the hub into a [[guides/organise/make-a-package\|package]] for others |
-| **Manage runtimes…** | Opens the page of the [runtimes](pb:paperboat/concepts/runtimes) in the Launcher |
-| **Show the trash** | Opens the [[reference/interface#trash-panel\|trash]] below **Files** |
-| **Empty the trash…** | Deletes what is in the trash, for good |
-
-## In the Edit and View menus
-
-| Command | What it does |
-| --- | --- |
-| **Undo**, **Redo** | Takes back your last change in the note, or makes it again. While you are in **Files**, it is the last move, new name or deletion |
-| **Rename…** | Gives the open file another name or folder. The [[guides/organise/manage-files\|links to it follow]] |
-| **Copy link** | Copies a link to the file, such as `[[Drain test]]`, for another note |
-| **Copy path** | Copies where the file is in the hub, such as `reports/Drain test.md` |
-| **Move to trash** | Takes the file away. You can [[guides/organise/manage-files#get-back-a-deleted-file\|get it back]] |
-| **Find and replace…** | Finds words in the open note, and changes them |
-| **Notes**, **Views**, **Graph**, **Log** | Goes to a [[reference/interface#rail\|page]] of the window |
-| **Files**, **Links** | Shows or hides the panel at the left, or at the right |
-| **All files** | Shows in **Files** also [[guides/organise/manage-files#choose-what-files-shows\|what is left out]] otherwise |
-| **Edit source** | Shows the Markdown of the note. **Back to the note** takes you back |
-| **Bigger note text**, **Smaller note text** | Changes the size of the text in every note, from 80 % to 160 % |
-| **Note text at its usual size** | Goes back to 100 % |
+| **Undo**, **Redo** | While you are in **Files**, they are about the last move, new name or deletion there. |
+| **Rename…** | The file stays in its folder, unless you change the path before the name. [[guides/organise/manage-files\|Manage files]] says what happens to links. |
+| **Copy link**, **Copy path** | A link looks like `[[Drain test]]`, a path like `reports/Drain test.md`. |
+| **All files** | [[guides/organise/manage-files#choose-what-files-shows\|Choose what Files shows]] lists what is left out otherwise. |
+| **Edit source** | While you see the source, the command is called **Back to the note**. |
+| **Bigger note text**, **Smaller note text** | The size goes from 80 % to 160 %. |
+| **New note from a template…** | A [[guides/write/create-a-note\|template]] comes with a package. |
+| **Insert table**, **Insert algorithm**, **Insert diagram** | Each has a page: [[guides/write/make-a-table\|Make a table]], [[guides/write/write-an-algorithm\|Write an algorithm]], [[guides/write/draw-a-diagram\|Draw a diagram]]. |
+| **Create all missing** | It makes scripts, tables and other files as well as notes. The number beside it says how many. |
+| **Run all cells** | It runs the [[guides/run/run-a-script\|scripts]] in the note too. When one of them fails, those below it are skipped. |
+| **Seal…** | [[guides/organise/seal-a-note\|Seal a note]] says what a seal keeps, and how to take it off. |
+| **Make a package…** | [[guides/organise/make-a-package\|Make a package]] goes through the dialog. |
+| **Show the trash** | The [[reference/interface#trash-panel\|trash]] opens below **Files**. |
 
 ## In every Paperboat app
 
@@ -74,6 +55,8 @@ These commands do the same in every app.
 
 ## Only in the search
 
+Some commands are in no menu. Press {kbd}`Ctrl K` and type a word of their name:
+
 | Command | What it does |
 | --- | --- |
 | **Keep open** | Keeps the tab of a file that you only looked at |
@@ -81,6 +64,8 @@ These commands do the same in every app.
 | **Export hub as a site…** | Writes the hub as a [[guides/share/export-a-site\|website]] |
 | **Export note as HTML…** | Writes the note as [[guides/share/export-a-note\|one page]] that any browser opens |
 | **Open example:** and its name | Opens an [[guides/organise/open-an-example\|example]] of your packages |
+
+[[guides/see-results/search-a-hub|Search a hub]] shows what else the field finds.
 
 ## In a shared hub
 
