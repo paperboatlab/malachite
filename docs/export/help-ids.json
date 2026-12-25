@@ -1125,7 +1125,7 @@
     {
       "id": "malachite.msg.share-cells-off",
       "kind": "message",
-      "title": "cells don't run from another computer here"
+      "title": "the host hasn't let you run code in this hub"
     },
     {
       "id": "malachite.msg.share-hidden",

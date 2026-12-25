@@ -49,9 +49,7 @@ export const goneBy = (id: string | undefined): Gone | undefined =>
 
 /** Why a cell doesn't run from here, or undefined: it does. */
 export const noCells = () =>
-  guest && !guest.cells
-    ? "Cells run only on the computer that shares this hub, unless Malachite is started there with --share-cells"
-    : undefined;
+  guest && !guest.cells ? "The host hasn't let you run code in this hub. Ask the host to allow it." : undefined;
 
 /** Why the whole hub isn't restored from here, or undefined: it is. */
 export const NO_WHOLE_HUB = guest ? "The whole hub is restored only on the computer that shares it" : undefined;
