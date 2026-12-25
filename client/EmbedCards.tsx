@@ -246,13 +246,15 @@ function plotOf(text: string): { series: PlotSeries[]; xlabel: string } | null {
   return series.length ? { series, xlabel: head[0] } : null;
 }
 
-/** A CSV's numeric columns against its first: what a run left behind, at a glance. */
-export function CsvPlot({ text }: { text: string }) {
+/** A CSV's numeric columns against its first: what a run left behind, at a glance. In a note, which scrolls, `wheel` is
+ * "ctrl": the plot zooms with Ctrl and the wheel. */
+export function CsvPlot({ text, wheel }: { text: string; wheel?: "ctrl" }) {
   const plot = useMemo(() => plotOf(text), [text]);
   if (!plot) return null;
   return (
     <div className="fplot">
       <Plot2D
+        wheel={wheel}
         series={plot.series}
         // a column name is plain text: sleep_h is not a subscript (malachite#111)
         axes={{ interpreter: "none", xlabel: { text: plot.xlabel }, legend: { show: plot.series.length > 1 } }}
@@ -299,7 +301,7 @@ export function CsvEmbed({
 function Plotted({ text, rows }: { text: string; rows: ReturnType<typeof csvRows> }) {
   return useMemo(() => plotOf(text), [text]) ? (
     <div className="csvplot">
-      <CsvPlot text={text} />
+      <CsvPlot text={text} wheel="ctrl" />
     </div>
   ) : (
     <div className="csvrows">
