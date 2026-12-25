@@ -34,3 +34,4 @@ The jobs for every Monday.
 - [ ] Zero the sensor
 - [ ] Check the hoses
 EOF
+paperboat package remove labnotes >/dev/null 2>&1 || true
