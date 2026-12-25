@@ -236,6 +236,11 @@ button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-
 /* a results file (ResultsEmbed.tsx): its source and time beside its name, on a second line where there is no room; its plot */
 .embedcard .chd:has(.pbrfacts) { flex-wrap: wrap; }
 .pbrfacts { min-width: 0; color: var(--text-muted); font-size: var(--size-2xs); overflow-wrap: anywhere; }
+/* the results files a run card's run wrote, under its output */
+.rresults { margin: 0 8px 8px; display: flex; flex-direction: column; gap: 6px; }
+.rresults.prev { opacity: 0.5; }
+.rresults .embedcard { margin: 0; }
+.rresults > .olabel { margin: 0 4px; overflow-wrap: anywhere; }
 .pbrhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pbrplot { height: 340px; margin: 0 8px 8px; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-raised); }
 .fileview > .pbrplot { flex: 1; min-height: 340px; margin: 0; }

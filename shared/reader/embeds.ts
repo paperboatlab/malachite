@@ -13,7 +13,7 @@ import { expandKey } from "@paperboatlab/ui/reader";
 import { flowPreviewSvg } from "@paperboatlab/ui/flowpreview";
 import { graphProblem, parseFlow, parsePss, type FlowFile, type FlowFileGraph } from "@paperboatlab/ui/flowfile";
 import { baseName } from "@paperboatlab/ui/workspace";
-import { cardState } from "../cells.ts";
+import { cardState, runResults } from "../cells.ts";
 import { split } from "../frontmatter.ts";
 import type { Cell, Output, Run, StationInfo } from "../types.ts";
 import { csvRows, headings, modelica, section } from "./content.ts";
@@ -230,12 +230,24 @@ function runCardHtml(hub: ReaderHub, p: string): string {
         )
       : "") +
     (state === "never" || (state === "busy" && !good) ? `<div class="rnever"><b>Not run yet</b></div>` : "") +
-    (state !== "never" ? outputs(shown, state === "stale" ? "out prev" : "out") : "") +
+    (state !== "never"
+      ? outputs(shown, state === "stale" ? "out prev" : "out") + runResultsHtml(hub, shown, state === "stale")
+      : "") +
     (state === "error" && good
       ? `<div class="olabel">the last good result is kept</div>${outputs(good, "out prev")}`
       : "") +
     foot(shown) +
     `</div>`
+  );
+}
+
+/** The results files a run wrote, under its output: the first few drawn, the others by name. */
+function runResultsHtml(hub: ReaderHub, r: Run | undefined, prev: boolean): string {
+  const { drawn, named } = runResults(r?.results);
+  if (!drawn.length) return "";
+  return (
+    `<div class="rresults${prev ? " prev" : ""}" role="group" aria-label="Results files of this run">${drawn.map((p) => resultsHtml(hub, p, "")).join("")}` +
+    `${named.length ? `<div class="olabel">and ${named.map((p) => fileLink(hub, p, esc(p), "rpath")).join(", ")}</div>` : ""}</div>`
   );
 }
 
