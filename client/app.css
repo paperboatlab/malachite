@@ -114,6 +114,8 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .reader-doc :is(th, td) code { overflow-wrap: break-word; }
 .reader-doc code .nobreak { white-space: nowrap; }
 .doc img { max-width: 100%; border-radius: var(--radius-md); }
+/* a reader's picture is written with its size (server/reader.ts), to hold its place: narrower, it keeps its shape */
+.reader-doc img[height] { height: auto; }
 /* a link in a note, whatever it points at ([[note]], [text](note.md), a file, a heading, a web address): the app's accent
    for the text (≥ 4.5:1 on the note, light and dark) and a softer accent underline, full on hover; a keyboard focus is
    outlined. A link to something not written yet is muted and dashed, below. */

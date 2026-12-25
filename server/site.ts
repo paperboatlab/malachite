@@ -445,11 +445,13 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
     Object.assign(p, build.version ? { version: build.version } : {}, { url: relUrl("index.html", htmlOf(p.page)) });
   write("reader/search.json", `${JSON.stringify(search, null, 2)}\n`, true);
   const help = helpIds(hub, pages, sections);
+  const platform = guideBase(PLATFORM, pageGuides(so.guides, "help/x.html"));
+  const helped = helpPages(hub, help, titles, platform, headingText, conf.accent);
+  for (const [rel, page] of Object.entries(helped)) write(rel, page, true);
+  // an app's docs window looks in help.json alone, so it lists a kit message's page that the export itself holds (not
+  // one that goes on to the web: the window reads with no connection)
+  for (const id of kitMessages(hub).keys()) if (!(id in help) && `help/${id}.html` in helped) help[id] = `help/${id}`;
   write("reader/help.json", `${JSON.stringify({ schema: HELP_SCHEMA, help }, null, 2)}\n`, true);
-  for (const [rel, page] of Object.entries(
-    helpPages(hub, help, titles, guideBase(PLATFORM, pageGuides(so.guides, "help/x.html")), headingText, conf.accent),
-  ))
-    write(rel, page, true);
 
   // the reader's script, styles and fonts, as the build made them
   if (fs.existsSync(dist))
@@ -501,8 +503,8 @@ export function helpIds(hub: Hub, pages: string[], sections: Section[] = []): Re
 }
 
 /** A help page of the export itself, for a kit message: the message as the app lists it (title, what it means, what to
- *  do), read without script and without the network, and a link to the platform guide's page for it when the build
- *  knows where that guide is. */
+ *  do), read without script and without the network (reader.js draws the reader around it, with Contents and search),
+ *  and a link to the platform guide's page for it when the build knows where that guide is. */
 function kitMessagePage(m: Record<string, unknown>, accent: ReaderConf["accent"], platformUrl?: string): string {
   const title = String(m.title ?? m.id)
     .split(/\s+/)
@@ -510,7 +512,7 @@ function kitMessagePage(m: Record<string, unknown>, accent: ReaderConf["accent"]
   const more = platformUrl
     ? `<p class="pb-shared">More in <a href="${esc(platformUrl)}" target="_blank" rel="noreferrer">the Paperboat guide</a>.</p>\n`
     : "";
-  return `<!doctype html>\n${htmlTag(accent)}\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="robots" content="noindex">\n<title>${esc(title)}</title>\n<link rel="stylesheet" href="../reader.css">\n</head>\n<body>\n<main class="site-page">\n<article class="doc reader-doc">\n${referenceHtml({ app: "", kind: "messages", entries: [m] })}${more}</article>\n</main>\n</body>\n</html>\n`;
+  return `<!doctype html>\n${htmlTag(accent)}\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="malachite-reader" content="../">\n<meta name="robots" content="noindex">\n<title>${esc(title)}</title>\n<link rel="stylesheet" href="../reader.css">\n<script type="module" src="../reader.js"></script>\n</head>\n<body>\n<main class="site-page">\n<article class="doc reader-doc">\n${referenceHtml({ app: "", kind: "messages", entries: [m] })}${more}</article>\n</main>\n</body>\n</html>\n`;
 }
 
 /** The help pages, `help/<id>.html` to its HTML: one for each id of `help` (help.json's), going on to its page and
