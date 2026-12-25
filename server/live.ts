@@ -22,10 +22,9 @@ import { parse, serialize } from "../shared/noteDocument.ts";
 import { become, mergeText, readBefore, rewritten, take } from "../shared/noteMerge.ts";
 import type { Presence } from "../shared/types.ts";
 import type { Edits, Part } from "./edits.ts";
-import { type Hub, HubError, Moved } from "./hub.ts";
+import { type Hub, HubError, Moved, withoutPlaces } from "./hub.ts";
 import { split } from "./note.ts";
 import { Reply } from "./routes/context.ts";
-import { withoutPlaces } from "./share.ts";
 import { actAs, asAuthor, type Who } from "./who.ts";
 import { canRead, checkPath } from "./shareRoutes.ts";
 
