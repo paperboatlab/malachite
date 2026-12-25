@@ -23,13 +23,13 @@ The note draws the file as it is on disk. Export the part again under the same n
 
 | To | Do this |
 | --- | --- |
-| Turn the model | Drag it, with the mouse or with one finger |
+| Turn the model | Drag it, with the mouse or with one finger. Or click it and press the arrow keys |
 | Move it | Hold {kbd}`Shift` and drag, or drag it with two fingers |
-| Zoom | Hold {kbd}`Ctrl` and turn the wheel, or spread two fingers. The wheel alone scrolls the page |
+| Zoom | Hold {kbd}`Ctrl` and turn the wheel, or spread two fingers. Or click it and press {kbd}`+` or {kbd}`-`. The wheel alone scrolls the page |
 | See one side straight on | Click that side of the cube at the top right. An edge or a corner of the cube works too |
 | Go back to the first view | Press **Home**, the house below the cube |
 
-At the cube you also see the directions of the file: *x* is red, *y* green and *z* blue. The line below the model has its size along *x*, *y* and *z*, and the number of its triangles. The size is in the unit that the part was drawn in. For the bracket that is the millimetre: it is 44 mm wide, 56 mm high and 62 mm deep.
+At the cube you also see the directions of the file: *x* is red, *y* green and *z* blue. The line below the model has its size along *x*, *y* and *z*, and the number of its triangles. The size is in the unit that the part was drawn in. For the bracket that is the millimetre: it is 44 mm wide, 62 mm deep and 56 mm high.
 
 ## Files you can show
 
@@ -50,7 +50,7 @@ At the cube you also see the directions of the file: *x* is red, *y* green and *
 | --- | --- |
 | The [[concepts/the-reader\|reader]] and an [[guides/share/export-a-site\|exported website]] | The same model, to turn and zoom |
 | A [[guides/share/export-a-note\|note exported as HTML]] | The same, for a model of up to 25 MB. The file of the note grows by the size of the model and about 1 MB |
-| Paper | The model as you turned it. Scroll past every model before you print: one that hasn't been on the screen yet stays empty |
+| Paper | The model as you turned it. One of more than 25 MB has to be on the screen once before you print |
 
 > [!warning] A website holds the file itself
 > Everybody who can open the website can also save the model. Before you publish a part, check that you may give it away.
@@ -59,7 +59,7 @@ At the cube you also see the directions of the file: *x* is red, *y* green and *
 
 | Problem | Cause and fix |
 | --- | --- |
-| The part lies on its back | In the note *y* points up, and your CAD program takes *z*. Turn the model, or choose *y* as the upward direction when you export it. |
+| The part lies on its back | An `.stl` or a `.ply` opens with *z* up, as CAD programs write them, and every other file with *y* up. This file was written the other way. Turn the model, or choose the other upward direction when you export it. |
 | *… needs arm.bin, which isn't there.* | The shape is in a second file. Put that file into the folder of the model. |
 | *without plate.mtl* below the model | The colours are in a second file. Put it there too. |
 | *… is damaged or cut off.* | The file wasn't written to its end. Export the part again. |
