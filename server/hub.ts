@@ -1037,17 +1037,20 @@ export class Hub {
     return rel.split("/").some(hiddenName);
   }
 
-  /** Whether `rel`, or a folder on the way to it, is a symbolic link: the tree lists no link and walks into none. */
-  linked(rel: string): boolean {
+  /** Whether `rel`, or a folder on the way to it, is a symbolic link: the tree lists no link and walks into none.
+   *  `known`: what was no link a moment ago, for many files: a folder is looked at once, not for each file in it. */
+  linked(rel: string, known = new Set<string>()): boolean {
     let at = this.root;
     for (const name of rel.split("/")) {
       if (!name) continue;
       at = path.join(at, name);
+      if (known.has(at)) continue;
       try {
         if (fs.lstatSync(at).isSymbolicLink()) return true;
       } catch {
         return false; // not there (yet, or any more): nothing to follow
       }
+      known.add(at);
     }
     return false;
   }
