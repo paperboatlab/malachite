@@ -36,8 +36,8 @@ eval = "const d = document.body.appendChild(document.createElement('div')); d.se
 [[mark]]
 kind = "number"
 n = 1
-on = { text = "Graph", in = { help = "malachite.page.graph" } }
-place = "left"
+on = { text = "Tree", in = { help = "malachite.page.graph" } }
+place = "bottom"
 
 [[mark]]
 kind = "number"

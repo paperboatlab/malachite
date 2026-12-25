@@ -7,14 +7,28 @@ here=$(cd "$(dirname "$0")" && pwd)
 names=("$@")
 [ ${#names[@]} -gt 0 ] || { names=("$here"/*.scene.toml); names=("${names[@]##*/}"); names=("${names[@]%.scene.toml}"); }
 mkdir -p "$here/../docs/shots"
+. "$here/serve/serve.sh"
+tmp=$(mktemp -d)
+trap 'serve_down; rm -rf "$tmp"' EXIT
 failed=()
 for n in "${names[@]}"; do
   SECONDS=0
-  if shots run "$here/$n.scene.toml" > /dev/null; then
-    mv "$here/$n-light.webp" "$here/$n-dark.webp" "$here/../docs/shots/"
+  scene=$here/$n.scene.toml dir=$here
+  served=$(server_of "$n")
+  if [ -n "$served" ] && ! serve_up "$n"; then
+    serve_down; failed+=("$n"); echo "$n FAILED: its server"; continue
+  fi
+  # the code of a shared hub goes into a copy of the scene that is thrown away, never into the file
+  if grep -q '"SHARE-CODE"' "$scene"; then
+    sed "s/\"SHARE-CODE\"/\"$(share_code)\"/" "$scene" > "$tmp/$n.scene.toml"
+    scene=$tmp/$n.scene.toml dir=$tmp
+  fi
+  if shots run "$scene" > /dev/null; then
+    mv "$dir/$n-light.webp" "$dir/$n-dark.webp" "$here/../docs/shots/"
     echo "$n ${SECONDS}s  light $(du -k --apparent-size "$here/../docs/shots/$n-light.webp" | cut -f1) KB, dark $(du -k --apparent-size "$here/../docs/shots/$n-dark.webp" | cut -f1) KB"
   else
     failed+=("$n"); echo "$n FAILED after ${SECONDS}s"
   fi
+  [ -z "$served" ] || serve_down
 done
 [ ${#failed[@]} -eq 0 ] || { echo "failed: ${failed[*]}"; exit 1; }

@@ -48,6 +48,9 @@ sleep = 3
 [[step]]
 eval = "[...document.querySelectorAll('[data-help=\"malachite.panel.note\"] .pm-code')].forEach((e, i) => e.setAttribute('data-shot', 'c' + (i + 1)))"
 
+[[step]]
+eval = "(() => { const f = document.querySelector('[data-shot=c1] .ofoot'); const g = document.createRange(); g.selectNodeContents(f); const r = [...g.getClientRects()]; const x = Math.min(...r.map(b => b.left)), right = Math.max(...r.map(b => b.right)); const d = document.body.appendChild(document.createElement('div')); d.setAttribute('data-shot', 'foot'); Object.assign(d.style, {position: 'fixed', pointerEvents: 'none', left: x + 'px', top: r[0].top + 'px', width: (right - x) + 'px', height: r[0].height + 'px'}); })()"
+
 [[mark]]
 kind = "number"
 n = 1
@@ -75,6 +78,6 @@ place = "left"
 [[mark]]
 kind = "number"
 n = 5
-on = { css = "[data-shot=c1] .ofoot" }
-place = "left"
+on = { css = "[data-shot=foot]" }
+place = "right"
 

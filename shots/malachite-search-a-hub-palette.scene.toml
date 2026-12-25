@@ -21,7 +21,7 @@ press = "Control+K"
 sleep = 1
 
 [[step]]
-type = "level"
+type = "level sensor"
 
 [[step]]
 sleep = 2

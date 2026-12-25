@@ -1,7 +1,7 @@
 version = 1
 app = "malachite"
 name = "malachite-getting-started-window"
-size = [1200, 750]
+size = [1200, 860]
 
 [shots]
 date = "2026-11-24T10:00:00"
@@ -50,14 +50,14 @@ kind = "number"
 n = 4
 on = { label = "Notes", in = { help = "malachite.panel.rail" } }
 place = "center"
-dy = 24
+dy = 21
 
 [[mark]]
 kind = "number"
 n = 5
 on = { text = "Files", in = { help = "malachite.panel.files" } }
 place = "right"
-dx = 32
+dx = 40
 
 [[mark]]
 kind = "number"

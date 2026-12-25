@@ -12,6 +12,9 @@ EOF
 rm -rf "${PAPERBOAT_HOME:?}/hubs/h_gstankstudy"
 cat > "drain-test.md" <<'EOF'
 ---
+kind: note
+status: done
+tags: [tank]
 created: 2026-11-24T09:10:00Z
 author: Mei
 ---
@@ -29,10 +32,12 @@ rate = (roots[0] - roots[-1]) / 40
 print(f"empty after {roots[0] / rate:.0f} s")
 ```
 
-The valve was open: see [[valve-check]]
+The valve was open: see [[Valve check]]
 EOF
-cat > "valve-check.md" <<'EOF'
+cat > "Valve check.md" <<'EOF'
 ---
+kind: note
+status: open
 created: 2026-11-24T09:10:00Z
 author: Mei
 ---

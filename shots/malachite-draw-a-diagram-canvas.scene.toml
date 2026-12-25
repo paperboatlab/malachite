@@ -6,8 +6,8 @@ name = "malachite-draw-a-diagram-canvas"
 date = "2026-11-24T10:00:00"
 query = "?open=projects/tank-level/notes/tank-characterisation-v2.md"
 [shots.crop]
-on = { css = "[data-shot=diagram]" }
-pad = 34
+on = [{ css = "[data-shot=diagram]", pad = [34, 26] }]
+pad = 0
 
 [open]
 launch = "malachite"
@@ -31,6 +31,12 @@ sleep = 2
 
 [[step]]
 eval = "let e = document.querySelector('[title=\"Select (V)\"]'); while (!e.textContent.includes('Done')) e = e.parentElement; e.setAttribute('data-shot', 'diagram')"
+
+[[step]]
+eval = "[...document.querySelectorAll('button, div, span')].filter(e => /^\\s*\\d+\\s*words\\s*$/.test(e.textContent)).forEach(e => e.style.visibility = 'hidden')"
+
+[[step]]
+eval = "const s = document.createElement('style'); s.textContent = '.pm-doc p { visibility: hidden !important } [data-shot=diagram] p { visibility: visible !important }'; document.head.append(s)"
 
 [[mark]]
 kind = "number"

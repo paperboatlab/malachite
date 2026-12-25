@@ -38,7 +38,7 @@ kind = "number"
 n = 3
 on = { css = "[data-shot=trust]" }
 place = "left"
-dx = -12
+dx = -24
 
 [[mark]]
 kind = "number"

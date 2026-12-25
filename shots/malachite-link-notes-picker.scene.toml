@@ -7,7 +7,7 @@ size = [1440, 1100]
 date = "2026-11-24T10:00:00"
 query = "?open=projects/tank-level/notes/pump-check.md"
 [shots.crop]
-on = [{ text = "Add property" }, { css = ".search-box" }, { text = "step-response-5cm", in = { help = "malachite.panel.note" }, pad = [90, 110] }]
+on = [{ css = "[data-help='malachite.panel.note'] h1" }, { css = ".search-box" }, { text = "step-response-5cm", in = { help = "malachite.panel.note" }, pad = [90, 14] }]
 pad = 14
 
 [open]

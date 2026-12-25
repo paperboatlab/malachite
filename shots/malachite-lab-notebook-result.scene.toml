@@ -1,7 +1,7 @@
 version = 1
 app = "malachite"
 name = "malachite-lab-notebook-result"
-size = [1060, 662]
+size = [1060, 700]
 
 [shots]
 date = "2026-11-24T10:00:00"
@@ -20,4 +20,4 @@ wait = { help = "malachite.page.views" }
 sleep = 4
 
 [[step]]
-eval = "const h = [...document.querySelectorAll('b, strong, h1, h2, span, div')].find(e => !e.children.length && e.textContent.trim() === 'Tank level'); const r = h.getBoundingClientRect(); const d = document.body.appendChild(document.createElement('div')); d.id = 'cut'; const w = innerWidth - (r.x - 14) - 14; Object.assign(d.style, {position: 'fixed', pointerEvents: 'none', left: (r.x - 14) + 'px', top: (r.y - 14) + 'px', width: w + 'px', height: (w / 1.6) + 'px'})"
+eval = "const h = [...document.querySelectorAll('b, strong, h1, h2, span, div')].find(e => !e.children.length && e.textContent.trim() === 'Tank level'); const r = h.getBoundingClientRect(); const d = document.body.appendChild(document.createElement('div')); d.id = 'cut'; const w = innerWidth - (r.x - 14) - 14; Object.assign(d.style, {position: 'fixed', pointerEvents: 'none', left: (r.x - 12) + 'px', top: (r.y - 10) + 'px', width: '962px', height: '597px'})"

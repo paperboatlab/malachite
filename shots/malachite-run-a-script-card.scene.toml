@@ -35,6 +35,9 @@ eval = "document.querySelector('[aria-label=\"Run card uni/numerics-hw4/cooling.
 [[step]]
 sleep = 2
 
+[[step]]
+eval = "const s = document.createElement('style'); s.textContent = \".pm-doc p:not([aria-label^='Run card'] p) { visibility: hidden !important }\"; document.head.append(s)"
+
 [[mark]]
 kind = "number"
 n = 1

@@ -15,7 +15,7 @@ wait = { help = "malachite.page.notes" }
 sleep = 2
 
 [[step]]
-eval = """fetch('/api/examples/open',{method:'POST',headers:{'content-type':'application/json'},body:'{"id":"malachite/tank-lab"}'}).then(r=>r.json()).then(j=>{location.href=j.url||j.session.url})"""
+eval = """fetch('/api/examples/open',{method:'POST',headers:{'content-type':'application/json'},body:'{"id":"malachite/tank-lab","to":null}'}).then(r=>r.json()).then(j=>{location.href=j.url||j.session.url})"""
 
 [[step]]
 sleep = 5

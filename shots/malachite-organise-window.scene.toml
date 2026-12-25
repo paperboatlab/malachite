@@ -25,3 +25,6 @@ eval = "[...document.querySelectorAll('[data-help=\"malachite.panel.links\"] *')
 
 [[step]]
 sleep = 1
+
+[[step]]
+eval = "[...document.querySelectorAll('[data-help=\"malachite.panel.links\"], [data-help=\"malachite.panel.links\"] *')].forEach(e => e.scrollTop = 0)"

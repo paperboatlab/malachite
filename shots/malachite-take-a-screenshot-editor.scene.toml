@@ -154,21 +154,3 @@ sleep = 2
 
 [[step]]
 eval = "document.activeElement?.blur()"
-
-[[mark]]
-kind = "number"
-n = 1
-on = { label = "Select (V): Pick a mark; drag it to move it" }
-place = "left"
-
-[[mark]]
-kind = "number"
-n = 2
-on = { text = "Marks", in = { css = "[role=dialog]" } }
-place = "right"
-
-[[mark]]
-kind = "number"
-n = 3
-on = { label = "Save the images and the scene file into the open folder" }
-place = "top"
