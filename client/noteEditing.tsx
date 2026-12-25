@@ -451,6 +451,14 @@ export function useNoteEditing(o: NoteEditingOf) {
       run: () => tableHere(at),
     },
     {
+      id: "algorithm",
+      label: "Insert algorithm",
+      mark: <span className="pm-glyph">x←</span>,
+      disabled: !!note?.sealed || ro || mode !== "blocks",
+      why: locked ?? (note?.sealed ? "It is sealed" : "In the note, not its source"),
+      run: () => blocksApi.current?.insert("algorithm"),
+    },
+    {
       id: "diagram",
       label: "Insert diagram",
       icon: "edit",

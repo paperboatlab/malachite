@@ -586,6 +586,8 @@ function oneStep(view: EditorView, fn: (v: EditorView) => void) {
       for (const step of t.steps) tr.step(step);
       if (t.selectionSet) tr.setSelection(Selection.fromJSON(tr.doc, t.selection.toJSON()));
       if (t.storedMarksSet) tr.setStoredMarks(t.storedMarks);
+      const card = t.getMeta(algorithmKey); // an algorithm made here opens as its card
+      if (card !== undefined) tr.setMeta(algorithmKey, card);
       state = state.apply(t);
     },
     focus() {},

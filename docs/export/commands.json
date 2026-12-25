@@ -629,6 +629,23 @@
       ]
     },
     {
+      "id": "note.algorithm",
+      "label": "Insert algorithm",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a note is open",
+      "description": "Numbered steps, loops and choices at the caret, as in a paper.",
+      "alias": [
+        "pseudocode",
+        "steps",
+        "procedure",
+        "method",
+        "loop"
+      ]
+    },
+    {
       "id": "note.diagram",
       "label": "Insert diagram",
       "menu": [

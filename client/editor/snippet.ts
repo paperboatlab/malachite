@@ -178,7 +178,7 @@ registerBlock({
   label: "Code block",
   group: "Math & code",
   icon: "snippet",
-  is: (n) => n.type === schema.nodes.code_block,
+  is: (n) => n.type === schema.nodes.code_block && !isAlgorithm(n.attrs.params as string),
   shortcut: "```",
   alias: ["snippet", "listing", "fence", "preformatted", "program"],
   insert: (view) => insertSnippet(view, ""),

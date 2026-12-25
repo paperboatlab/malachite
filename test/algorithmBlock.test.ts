@@ -1,7 +1,7 @@
 // An algorithm block in the app (client/editor/algorithmBlock.ts, malachite#718): drawn as on paper in the note until
-// the caret is in it, then as it is written; a click on a line, the arrows and a link in a step; numbered as blocks are
-// added; nothing in the file changes by looking. The exported page has real headings and lists, fits a narrow window and
-// prints black on white. Needs the build.
+// the arrows bring the caret into it, then as it is written (its card is algorithmCard.test.ts's); a link in a step;
+// numbered as blocks are added; nothing in the file changes by looking. The exported page has real headings and lists,
+// fits a narrow window and prints black on white. Needs the build.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -58,8 +58,18 @@ test("Blocks: an algorithm is drawn until the caret is in it, and the file chang
     assert.equal(await height(), 0);
     assert.equal(await src.getAttribute("aria-hidden"), "true");
 
-    // a click on a line: as it is written, the caret at that line's end; leaving again writes nothing
-    await paper.locator(".algo-line", { hasText: "the middle" }).click();
+    // the arrows go into it from the line above and from the line below: as it is written; out again writes nothing
+    const above = async () => {
+      await doc.getByText("Halving finds a zero.").click();
+      await page.keyboard.press(END);
+      await page.keyboard.press("ArrowDown");
+      await page.waitForFunction(() => document.querySelector(".pm-algo")?.classList.contains("pm-editing"));
+    };
+    await doc.getByText("The end.").click();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("ArrowUp");
+    await page.waitForFunction(() => document.querySelector(".pm-algo")?.classList.contains("pm-editing"));
+    await above();
     assert.ok((await height()) > 0);
     assert.equal(await src.getAttribute("aria-hidden"), "false");
     assert.equal(await paper.isVisible(), false);
@@ -70,21 +80,12 @@ test("Blocks: an algorithm is drawn until the caret is in it, and the file chang
     assert.equal(fs.readFileSync(file, "utf8"), NOTE, "looking changes nothing");
 
     // typed in it: the drawing shows the line as it then is, and the file has it
-    await paper.locator(".algo-line", { hasText: "the middle" }).click();
-    await page.keyboard.type(" point");
-    await doc.getByText("The end.").click();
-    assert.match(await paper.locator(".algo-remark").first().innerText(), /the middle point/);
-    await waitForFile(file, NOTE.replace("// the middle", "// the middle point"));
-
-    // the arrows go into it from the line above and from the line below
-    await doc.getByText("Halving finds a zero.").click();
+    await above();
     await page.keyboard.press(END);
-    await page.keyboard.press("ArrowDown");
-    await page.waitForFunction(() => document.querySelector(".pm-algo")?.classList.contains("pm-editing"));
+    await page.keyboard.type(" of an interval");
     await doc.getByText("The end.").click();
-    await page.keyboard.press("Home");
-    await page.keyboard.press("ArrowUp");
-    await page.waitForFunction(() => document.querySelector(".pm-algo")?.classList.contains("pm-editing"));
+    assert.match(await paper.locator(".algo-title").innerText(), /Bisection of an interval/);
+    await waitForFile(file, NOTE.replace("Bisection", "Bisection of an interval"));
 
     // a block written above it: the numbers go by their place in the note
     await doc.getByText("Halving finds a zero.").click();

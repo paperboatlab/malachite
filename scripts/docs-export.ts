@@ -26,7 +26,8 @@ const commands = malachiteCommands({
   editor: DEFAULT_EDITOR_SETTINGS, setEditor: none, page: "notes", source: false, shown: () => true, focus: { on: false, onToggle: none },
   files: "important", theme: "system", templates: null, missing: 0, hub: false, examples: [], inserts: [
     { id: "jl", label: "Insert Julia cell", run: none }, { id: "py", label: "Insert Python cell", run: none },
-    { id: "table", label: "Insert table", run: none }, { id: "diagram", label: "Insert diagram", run: none },
+    { id: "table", label: "Insert table", run: none }, { id: "algorithm", label: "Insert algorithm", run: none },
+    { id: "diagram", label: "Insert diagram", run: none },
     { id: "weblink", label: "Insert web link…", run: none }, { id: "webembed", label: "Insert web embed…", run: none },
   ], on,
 }); // docsExport adds the kit's own (Screenshot and annotate's), as App.tsx gets them
