@@ -413,6 +413,11 @@
       "title": "{name} isn't a hub"
     },
     {
+      "id": "malachite.msg.old-trash-left",
+      "kind": "message",
+      "title": "Some of what you threw away here before isn't in the hub's Trash"
+    },
+    {
       "id": "malachite.msg.hub-folder-exists",
       "kind": "message",
       "title": "{path} exists: pick another name"

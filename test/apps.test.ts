@@ -29,6 +29,7 @@ case "$1 $2" in
     fi
     printf '{"id":"%s","app":"malachite","path":"%s","cache":false}' "$3" "$to" ;;
   "list --json") echo '[{"id":"app:julix","kind":"app","label":"Julix","installed":true}]' ;;
+  "hub new") mkdir "$5/.paperboat"; printf 'id = "h_made"\nname = "%s"\nschema = 3\n' "$3" > "$5/.paperboat/hub.toml"; printf '{"id":"h_made","name":"%s","path":"%s"}' "$3" "$5" ;;
   "session list") echo '[{"id":"julix-1","app":"julix","url":"http://127.0.0.1:30473/","project":"/w","started":5}]' ;;
   "app open") echo "$*" > "$(dirname "$0")/app-args"; printf '{"id":"%s-1","url":"http://127.0.0.1:30473/","project":"%s"}' "$3" "$4" ;;
   *) echo '{"error":"no"}'; exit 2 ;;
