@@ -6,6 +6,10 @@ name = "malachite-explore-links-tree"
 date = "2026-11-24T10:00:00"
 query = "?page=graph"
 
+[shots.crop]
+on = { help = "malachite.page.graph" }
+pad = 0
+
 [open]
 launch = "malachite"
 folder = "tank/tank-lab"
@@ -22,3 +26,22 @@ click = { text = "Tree" }
 
 [[step]]
 sleep = 3
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "const d = document.body.appendChild(document.createElement('div')); d.setAttribute('data-shot', 'root'); d.style.cssText = 'position:fixed;left:233px;top:567px;width:42px;height:42px;pointer-events:none'"
+
+[[mark]]
+kind = "number"
+n = 1
+on = { text = "Graph", in = { help = "malachite.page.graph" } }
+place = "left"
+
+[[mark]]
+kind = "number"
+n = 2
+on = { css = "[data-shot=root]" }
+place = "left"
+dx = -22

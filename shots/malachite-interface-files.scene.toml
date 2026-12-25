@@ -23,6 +23,9 @@ click = { text = "balcony", in = { help = "malachite.panel.files" } }
 click = { text = "pedal", in = { help = "malachite.panel.files" } }
 
 [[step]]
+eval = "const b = document.querySelector('[data-help=\"malachite.panel.files\"] button[aria-label^=\"New note\"]'); if (!b) throw new Error('no button'); let h = b.parentElement; while (h.getBoundingClientRect().width < 200) h = h.parentElement; h.style.marginBottom = '34px'"
+
+[[step]]
 click = { label = "More in Files" }
 
 [[step]]
@@ -48,19 +51,24 @@ kind = "number"
 n = 2
 on = { label = "New note (Ctrl N)", in = { help = "malachite.panel.files" } }
 place = "bottom"
+dx = -4
+dy = 14
 
 [[mark]]
 kind = "number"
 n = 3
 on = { label = "New folder" }
 place = "bottom"
-dy = 30
+dx = 1
+dy = 14
 
 [[mark]]
 kind = "number"
 n = 4
 on = { label = "More in Files" }
 place = "bottom"
+dx = 5
+dy = 14
 
 [[mark]]
 kind = "number"

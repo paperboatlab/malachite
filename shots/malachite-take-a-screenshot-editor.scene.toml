@@ -99,6 +99,9 @@ eval = "document.elementFromPoint(485, 256).dispatchEvent(new PointerEvent('poin
 sleep = 2
 
 [[step]]
+eval = "if (!document.querySelector('[aria-label=\"Legend of mark 2\"]')) throw new Error('DLG ' + (document.querySelector('[role=dialog]')?.innerText || 'none').replace(/\\n+/g, ' | ').slice(0, 600))"
+
+[[step]]
 click = { label = "Legend of mark 2" }
 
 [[step]]
@@ -148,6 +151,9 @@ press = "v"
 
 [[step]]
 sleep = 2
+
+[[step]]
+eval = "document.activeElement?.blur()"
 
 [[mark]]
 kind = "number"

@@ -7,7 +7,7 @@ date = "2026-11-24T10:00:00"
 query = "?open=projects/tank-level/notes/pump-check.md"
 [shots.crop]
 on = { help = "malachite.dialog.search" }
-pad = 0
+pad = 28
 
 [open]
 launch = "malachite"
@@ -25,3 +25,33 @@ type = "level"
 
 [[step]]
 sleep = 2
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "const q = '[data-help=\"malachite.dialog.search\"] '; [...document.querySelectorAll(q + 'div')].find(e => e.textContent === 'Notes').setAttribute('data-shot', 'heading'); const k = [...document.querySelectorAll(q + 'kbd')].find(e => e.textContent === 'Esc'); k.parentElement.setAttribute('data-shot', 'keys')"
+
+[[mark]]
+kind = "number"
+n = 1
+on = { css = "[data-help='malachite.dialog.search'] input" }
+place = "top"
+
+[[mark]]
+kind = "number"
+n = 2
+on = { css = "[data-shot=heading]" }
+place = "left"
+
+[[mark]]
+kind = "number"
+n = 3
+on = { text = "projects/tank-level/notes/sensor-drift.md", in = { help = "malachite.dialog.search" } }
+place = "right"
+
+[[mark]]
+kind = "number"
+n = 4
+on = { css = "[data-shot=keys]" }
+place = "right"
