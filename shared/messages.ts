@@ -309,7 +309,7 @@ export const MESSAGES = msg([
     from: "server",
     title: "no hub is open",
     meaning: "That works on the open hub, and this window has none.",
-    fix: "Open a hub first (File › Connect to a hub…).",
+    fix: "Open a hub first (File › Open a hub…).",
   },
   {
     id: "malachite.msg.no-such-hub",

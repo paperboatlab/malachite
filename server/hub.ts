@@ -1168,7 +1168,7 @@ export class Hub {
     return at && at !== rel && fs.existsSync(this.resolve(at)) && mayRead(at) ? at : undefined;
   }
 
-  /** Writes a note; a sealed one refuses (corrections are annotations or a new note). `base`: the hash of the text
+  /** Writes a note; a sealed one refuses (corrections go in a new note). `base`: the hash of the text
    *  the new one was made on; a file that holds another by now (another window or program wrote it) is left, and said
    *  (`MovedOn`), and one that was renamed or moved away isn't made again (`Moved`). Without one, written whatever is
    *  there. */
@@ -1476,7 +1476,7 @@ export class Hub {
     return this.bin.clear(keep, now);
   }
 
-  /** Seal: freeze the body, record who, when and its hash. Afterwards the note only takes annotations. */
+  /** Seal: freeze the body, record who, when and its hash. Afterwards the note can't be changed. */
   seal(rel: string) {
     this.writable(rel);
     const abs = this.resolve(rel);
