@@ -562,6 +562,7 @@ a.web-embed { text-decoration: none; }
 
 /* its card (editor/algorithmCard.tsx): a field for each part of a step, a loop's steps with a line at their side */
 .pm-ac { margin: 6px 0 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--surface-raised); box-shadow: var(--shadow-1); white-space: normal; font: var(--size-sm)/1.5 var(--font-sans); cursor: default; }
+.pm-ac:focus { outline: 2px solid var(--focus); outline-offset: 0; }   /* the step one was in is gone, by somebody else */
 .pm-ac-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
 .pm-ac-head b { flex: none; font-weight: 600; }
 .pm-ac-head .pm-ac-f { flex: 1 1 120px; }
