@@ -3,6 +3,7 @@
 @import "@paperboatlab/ui/tokens.css";
 @import "@paperboatlab/ui/ui.css";
 @import "./app.css";
+@import "./exported.css";
 
 /* no script here: a web picture that can't load reads as its card, in the link it is in (a loaded one has no ::after) */
 img[data-web] { font-size: 0; }

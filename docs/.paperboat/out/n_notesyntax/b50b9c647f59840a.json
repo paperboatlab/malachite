@@ -1,0 +1,1 @@
+{"note":"n_notesyntax","hash":"b50b9c647f59840a","lang":"python","state":"done","outputs":[{"type":"result","data":{"text/plain":"25.0"}}],"ran":"2026-12-24T21:43:15.353Z","runtime":{"name":"python","version":"3.12.16","backend":"podman","digest":"sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b","verified":"digest"},"ms":3}

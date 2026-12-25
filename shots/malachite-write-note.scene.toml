@@ -1,0 +1,19 @@
+version = 1
+app = "malachite"
+name = "malachite-write-note"
+size = [1440, 1200]
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=projects/tank-level/notes/tank-characterisation-v2.md"
+[shots.crop]
+on = [{ text = "Seal…" }, { label = "projects/tank-level/notes/tank-characterisation-v2.md" }, { text = "Edit", in = { help = "malachite.panel.note" } }]
+pad = 24
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 3

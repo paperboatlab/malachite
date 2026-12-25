@@ -83,7 +83,7 @@ export async function noteHtml(
 <meta name="generator" content="Malachite">
 <title>${esc(page.title)}</title>
 <style>${styles(body, css)}</style>
-<style>html,body{height:auto}body{margin:0}.doc a.wl:not([href]){color:inherit;text-decoration:none;cursor:text}</style>
+<style>html,body{height:auto}body{margin:0}</style>
 </head>
 <body>
 <article class="doc reader-doc">

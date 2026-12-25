@@ -2,3 +2,15 @@
 title = "Malachite docs"
 icon = "icon.png"
 margin = "fill"
+start = "getting-started.md"
+shots_scale = 2
+
+[[links]]
+title = "Paperboat Lab"
+icon = "mark-paperboat"
+url = "https://paperboatlab.org/"
+
+[[links]]
+title = "Malachite on GitHub"
+icon = "github"
+url = "https://github.com/paperboatlab/malachite"

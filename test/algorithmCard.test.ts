@@ -180,6 +180,77 @@ test("a card opens at the line clicked, and opening and closing it writes nothin
   }
 });
 
+test("`//` typed in the title, the input or the output opens that line's remark, and no letter is lost", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const { page, file, errors, close } = await open("remarks", "# Methods\n\nOne.\n\nTwo.\n");
+  try {
+    const { keyboard } = page,
+      doc = page.locator(".pm-doc"),
+      card = page.locator(".pm-ac"),
+      drawn = doc.locator(".pm-algo-paper");
+    const algorithmAfter = async (words: string) => {
+      await doc.getByText(words).click();
+      await keyboard.press(END);
+      await keyboard.press("Enter");
+      await keyboard.type("/");
+      await page.locator(".search.line").waitFor();
+      await keyboard.type("algorithm");
+      await page.getByRole("option", { name: /Algorithm/ }).waitFor();
+      await keyboard.press("Enter");
+      await card.waitFor();
+    };
+    const done = async () => {
+      await card.getByRole("button", { name: "Done" }).click();
+      await card.waitFor({ state: "detached" });
+    };
+    const has = (lines: string) => waitForFile(file, (text) => text.includes(lines));
+
+    // letter by letter, in each of the three
+    await algorithmAfter("One.");
+    for (const name of ["Title", "Input", "Output"]) {
+      assert.deepEqual(await at(page), [name, "", 0]);
+      await keyboard.type("Speed // of the cart");
+      assert.deepEqual(await at(page), [`${name}: remark`, " of the cart", 12]);
+      await keyboard.press("Enter");
+    }
+    const three = ["Algorithm", "Input", "Output"].map((part) => `${part}: Speed  // of the cart\n`).join("");
+    await has(`\`\`\`algorithm\n${three}\n… <- …\n\`\`\``);
+    await done();
+    assert.deepEqual(
+      (await drawn.locator(".algo-remark").allInnerTexts()).map((t) => t.replace(/\s+/g, " ")),
+      Array(3).fill("▷ of the cart"),
+    );
+
+    // the remark of a head line, all of it taken out and written anew
+    await drawn.locator(".algo-io p", { hasText: "Input:" }).click();
+    assert.deepEqual(await at(page), ["Input: remark", "of the cart", 11]);
+    for (let i = 0; i < 11; i++) await keyboard.press("Backspace");
+    await keyboard.type("per second");
+    await has("Input: Speed  // per second\nOutput: Speed  // of the cart\n");
+    // and with its last letter gone, another Backspace is back in the line's field
+    for (let i = 0; i < 10; i++) await keyboard.press("Backspace");
+    await keyboard.press("Backspace");
+    assert.deepEqual(await at(page), ["Input", "Speed", 5]);
+    await has("Input: Speed\nOutput:");
+    await done();
+
+    // a title that is all remark, and `//` that came with pasted text
+    await algorithmAfter("Two.");
+    await keyboard.type("// a draft");
+    await keyboard.press("Enter");
+    await keyboard.insertText("x // the signal");
+    await keyboard.type(", in volts");
+    await has("```algorithm\nAlgorithm:  // a draft\nInput: x // the signal, in volts\n");
+    await done();
+    assert.match(await drawn.locator(".algo-title").nth(1).innerText(), /▷ a draft/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
 test("the card's keys and menus change the lines they are for, and each is one step to undo", {
   skip,
   timeout: 120_000,

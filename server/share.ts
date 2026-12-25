@@ -16,7 +16,7 @@ import { WebSocketServer } from "ws";
 import { WebSocketEndpoint, type WebSocketChannel } from "@paperboatlab/collab/websocket";
 import { PBR_ROUTE } from "@paperboatlab/ui/app-server";
 import { say } from "../shared/messages.ts";
-import { type Hub, HubError, Moved, paperboatHome } from "./hub.ts";
+import { type Hub, HubError, Moved, paperboatHome, withoutPlaces } from "./hub.ts";
 import { refusal, send } from "./responses.ts";
 import { type Handler, type HubCtx, Reply } from "./routes/context.ts";
 import { codeFile, ensureCode, isCode, readCode, real, spoken, Tries } from "./shareCode.ts";
@@ -518,7 +518,7 @@ export class Share {
     if (e instanceof HubError) return send(res, e.status, { error: this.withoutPlaces(e.message), id: e.id });
     console.error(`malachite: share: ${(e as Error).message}`);
     if (res.headersSent) res.destroy();
-    else send(res, 500, refusal(say("malachite.msg.server-failed", { error: "the terminal running it says why" })));
+    else send(res, 500, untold());
   }
 
   /** The hub's folder, the user's home and Paperboat's in a message: by what they are, never where. */
@@ -583,15 +583,6 @@ export class Share {
   }
 }
 
-/** The hub's folder, the user's home and Paperboat's in a message: by what they are, never where. */
-export function withoutPlaces(root: string, s: string): string {
-  return s
-    .replaceAll(root + path.sep, "")
-    .replaceAll(root, "the hub")
-    .replaceAll(paperboatHome(), "Paperboat's folder")
-    .replaceAll(os.homedir(), "~");
-}
-
 function trustedGateway(req: http.IncomingMessage, secret: string) {
   const token = Buffer.from(String(req.headers["x-paperboat-gateway"] ?? ""));
   return (
@@ -617,6 +608,9 @@ Developer options, for a home network:
                              with a developer code the terminal shows. The same port unless given
   --share-cells              others may also run the notes' cells, which is running code on this computer
   --new-share-code           a new code: everybody signed in is signed out (alone, or with --share)`;
+
+/** A failure of the server's own, as others hear it: that the terminal here has it. */
+export const untold = () => refusal(say("malachite.msg.server-failed", { error: "the terminal running it says why" }));
 
 /** The share options taken off the command line. */
 export function shareArgs(args: string[]): { share?: string; asked: boolean; cells: boolean; fresh: boolean } {

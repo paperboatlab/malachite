@@ -496,13 +496,12 @@ test("Blocks: the format bar covers neither the note's title nor the line it is 
       await bar.waitFor({ state: "detached" });
       return boxes;
     };
-    const title = (await doc.locator("h1").boundingBox())!;
     const first = await barAt(doc.locator("p").nth(0));
     assert.ok(first.bar.y >= first.line.y + first.line.height, "under the line that follows the title");
     const later = await barAt(doc.locator("p").nth(2));
     assert.ok(later.bar.y + later.bar.height <= later.line.y, "above a line with room over it");
     const inTitle = await barAt(doc.locator("h1"));
-    assert.ok(inTitle.bar.y + inTitle.bar.height <= title.y, "above the title, for the title's own words");
+    assert.ok(inTitle.bar.y + inTitle.bar.height <= inTitle.line.y, "above the title, for the title's own words");
   } finally {
     await close();
   }

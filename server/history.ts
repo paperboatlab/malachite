@@ -13,7 +13,7 @@ import { checkWithin, checkWritable, writeWhole } from "@paperboatlab/ui/write-s
 import { diskFull } from "./disk.ts";
 import { LONG_MS, withLock } from "./fileLock.ts";
 import { gitProgram, ownEnv, ownSettings, programEnv, userSettings } from "./git.ts";
-import { gitIgnore, HubError, machine, type Hub } from "./hub.ts";
+import { gitIgnore, HubError, machine, type Hub, withoutPlaces } from "./hub.ts";
 import { paperboatHome } from "./knownHubs.ts";
 import { intact, split } from "./note.ts";
 import { checkWho, mayWrite, type Who, whoActs } from "./who.ts";
@@ -171,13 +171,17 @@ export class History {
   private run(args: string[], env?: NodeJS.ProcessEnv, input?: string | Buffer): Buffer {
     const program = gitProgram(this.hub.root); // looked up at each call, as a name on PATH would be
     if (!program) throw Object.assign(new Error("spawn git ENOENT"), { code: "ENOENT" });
-    return execFileSync(program, args, {
-      cwd: this.hub.root,
-      stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
-      input,
-      maxBuffer: 1 << 30, // a status of 30 000 new files is past the default 1 MiB
-      env: this.env(env),
-    });
+    try {
+      return execFileSync(program, args, {
+        cwd: this.hub.root,
+        stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+        input,
+        maxBuffer: 1 << 30, // a status of 30 000 new files is past the default 1 MiB
+        env: this.env(env),
+      });
+    } catch (e) {
+      throw quiet(e, this.hub.root);
+    }
   }
   private env(more?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     return {
@@ -505,12 +509,12 @@ export class History {
 
   /** The versions, newest first: the whole hub, or one file or folder (then in its own words: Edited, Added…). */
   versions(rel = "", limit = VERSION_LIMIT): Version[] {
+    const under = named(rel);
     if (!this.ok || !this.hasHead()) return [];
     const one =
-      rel &&
-      rel !== "." &&
-      fs.existsSync(path.join(this.hub.root, rel)) &&
-      fs.statSync(path.join(this.hub.root, rel)).isFile();
+      under !== "." &&
+      fs.existsSync(path.join(this.hub.root, under)) &&
+      fs.statSync(path.join(this.hub.root, under)).isFile();
     const out = this.git(
       "log",
       "--ignore-submodules=none",
@@ -522,7 +526,7 @@ export class History {
       "--abbrev=12",
       ...(one ? ["--name-status"] : []),
       "--",
-      rel || ".",
+      under,
     );
     const said: Record<string, string> = {
       A: "Added",
@@ -539,7 +543,7 @@ export class History {
         const [head, ...files] = c.split("\n").filter(Boolean);
         const [id, time, author, color, ...words] = head.split("\t"),
           subject = words.join("\t");
-        const mine = files.find((f) => f.split("\t").pop() === rel);
+        const mine = files.find((f) => f.split("\t").pop() === under);
         const what = !one
           ? subject
           : /^Restored /.test(subject)
@@ -680,7 +684,9 @@ export class History {
   /** A file or folder (or the whole hub) as it was in a version; the current one stays a version too. Each file is
    *  written whole or stays as it was. */
   restore(id: string, rel = ""): string | null {
-    this.hub.writable(...(rel ? [rel] : []));
+    const under = named(rel),
+      own = under === "." ? "" : under; // "": the whole hub
+    this.hub.writable(...(own ? [own] : []));
     if (!this.ok) throw new Error("this hub keeps no versions");
     if (!/^[0-9a-f]{7,40}$/.test(id)) throw new Error(`no version ${id}`);
     return this.locked(() => {
@@ -688,19 +694,19 @@ export class History {
         this.checkPaths(id); // before anything is written
         this.save("Before a restore");
         try {
-          this.checkout(id, rel || ".");
+          this.checkout(id, under);
         } catch (e) {
-          throw this.stopped(plainGit(e), rel || ".");
+          throw this.stopped(plainGit(e), under);
         }
       } catch (e) {
         throw plainGit(e);
       }
       // views/ of a version from before they moved to .paperboat/views/: moved again, and in place of the view of that
       // name (Restore is the hub as it was; the state before it was saved first), so there are never two
-      this.hub.moveViews(this.restoredViews(id, rel));
+      this.hub.moveViews(this.restoredViews(id, own));
       const when = this.git("log", "-1", "--format=%aI", id).trim().slice(0, 16).replace("T", " ");
       try {
-        return this.save(`Restored ${rel || "the hub"} from ${when}`, whoActs());
+        return this.save(`Restored ${own || "the hub"} from ${when}`, whoActs());
       } catch (e) {
         console.error(`malachite: history: ${(e as Error).message}`); // the files are back: the next version has them
         return null;
@@ -1090,11 +1096,24 @@ export function plainGit(e: unknown): unknown {
       ? "EACCES"
       : "";
   if (code) return Object.assign(new Error(`${code}: ${out}`), { code });
-  const why = out
+  return new HubError(say("malachite.msg.server-failed", { error: lastLine(out) }), 500);
+}
+const lastLine = (said: string) =>
+  said
     .split("\n")
     .pop()!
     .replace(/^(fatal|error): /, "");
-  return new HubError(say("malachite.msg.server-failed", { error: why }), 500);
+
+/** A Git command's failure as it may leave this computer: what Git said (`stderr`) with no folder of the computer in
+ *  it, and its last line as the message, never the command. `command`: Node's own words, for the terminal's log. */
+function quiet(caught: unknown, root: string) {
+  const e = caught as Error & { stderr?: unknown; command?: string },
+    said = withoutPlaces(root, String(e.stderr ?? "")).trim();
+  return Object.assign(e, {
+    command: e.message,
+    stderr: said,
+    message: lastLine(said) || "Git stopped without saying why",
+  });
 }
 
 /** What changed, in words, from `git status --porcelain` lines: "Edited notes/a.md", "Added 3 files: …". */
@@ -1108,6 +1127,9 @@ export function describe(status: string[]): string {
     names = items.slice(0, 3).map((i) => i.p.split(" -> ").pop()!.split("/").pop());
   return `${kinds.size === 1 ? items[0].v : "Changed"} ${items.length} files: ${names.join(", ")}${items.length > 3 ? ", …" : ""}`;
 }
+
+/** A path asked for, as the hub writes it (`/notes/` is `notes`); "" is the whole hub, "." to Git. */
+const named = (rel: string) => (rel ? inside(rel).replace(/\/$/, "") : ".");
 
 /** A hub-relative path as Git knows it (no leading slash, no `.` or `..` step left), or a refusal when it leaves
  *  the hub. The hub itself is "." */

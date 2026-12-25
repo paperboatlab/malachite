@@ -1,0 +1,35 @@
+version = 1
+app = "malachite"
+name = "malachite-show-results-in-a-note-plot"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=drain-readings.md"
+
+[shots.crop]
+on = { css = ".pm-code .cell" }
+pad = 2
+
+[open]
+launch = "malachite"
+folder = "plot/tank-study"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 4
+
+[[step]]
+eval = "document.querySelector('.pm-code .row-end > button').click()"
+
+[[step]]
+eval = "new Promise((ok, no) => { const end = Date.now() + 800000; const t = setInterval(() => { const c = document.querySelector('.pm-code .cell'); if (c && c.querySelector('.ofoot') && !c.classList.contains('run')) { clearInterval(t); c.querySelector('.out img, .out svg') ? ok(1) : no(c.innerText.slice(0, 800)); } else if (Date.now() > end) { clearInterval(t); no(c && c.innerText.slice(0, 800)); } }, 2000); })"
+
+[[step]]
+sleep = 3
+
+[[step]]
+eval = "document.activeElement?.blur(); document.querySelector('.pm-code .cell').scrollIntoView({block: 'center'})"
+
+[[step]]
+sleep = 3
+

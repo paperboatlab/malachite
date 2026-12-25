@@ -605,6 +605,80 @@ test("--share-cells opens the cells' routes, and no other", { skip }, async () =
   }
 });
 
+test("history takes a path as the hub writes it, however it is asked for", {
+  skip,
+}, async () => {
+  // straight in /tmp: the whole path of the hub has no dot folder in it, wherever the temp folder is
+  const around = fs.mkdtempSync("/tmp/mlc-history-"),
+    t = await shared({ hub: makeHub(path.join(around, "hub"), { id: "h_history", name: "lab" }) });
+  try {
+    const ask = await t.inside(),
+      file = path.join(t.root, "notes", "plan.md");
+    /** This computer's own page. */
+    const here = async (url: string, body?: object) => {
+      const r = await fetch(
+        `http://127.0.0.1:${t.port}${url}`,
+        body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
+      );
+      return { status: r.status, json: (await r.json()) as any };
+    };
+    const plain = [500, "the terminal running it says why"];
+    fs.mkdirSync(path.dirname(file));
+    fs.writeFileSync(file, "one\n");
+    const first = (await here("/api/versions/checkpoint", {})).json.id;
+    fs.writeFileSync(file, "two\n");
+    await here("/api/versions/checkpoint", {});
+
+    const mine = async (p: string) => (await here(`/api/versions?path=${p}`)).json.versions;
+    const theirs = async (p: string) => {
+      const r = await ask(`/api/versions?path=${p}`);
+      assert.equal(r.status, 200, p);
+      assert.ok(!r.text.includes(around), p);
+      return (r.json as { versions: unknown[] }).versions;
+    };
+    const plan = await mine("notes/plan.md");
+    assert.equal(plan.length, 2);
+    assert.deepEqual(await mine("/notes/plan.md"), plan);
+    assert.deepEqual(await theirs("/notes/plan.md"), plan);
+    // a path of the computer is read from the hub's top, where there is no such thing
+    for (const p of ["/etc/hostname", `${t.root}/notes`]) {
+      assert.deepEqual(await theirs(p), await theirs(p.slice(1)), p);
+      assert.deepEqual(await theirs(p), [], p);
+    }
+    const out = await here("/api/versions?path=notes/../../plan.md");
+    assert.deepEqual([out.status, out.json.error], [400, "outside the hub"]);
+
+    // a restore says the hub's path
+    const restore = (path: string) => ask("/api/versions/restore", { method: "POST", body: { id: first, path } });
+    assert.equal((await restore("/notes/plan.md")).status, 200);
+    assert.equal(fs.readFileSync(file, "utf8"), "one\n");
+    assert.match((await mine("."))[0].what, /^Restored notes\/plan\.md from /);
+    for (const p of ["", "/"]) assert.equal((await restore(p)).status, 403, "the whole hub isn't theirs");
+
+    // a version there is none of: Git's words for this computer, without its command; one sentence for others
+    const diff = "/api/version-diff?id=abcdef1&path=notes/plan.md",
+      asked = await here(diff),
+      other = await ask(diff);
+    assert.deepEqual([asked.status, asked.json.error], [500, "bad revision 'abcdef1'"]);
+    assert.deepEqual([other.status, (other.json as { error: string }).error], plain);
+
+    // words of Git's that name a folder of this computer: the newest version's object, damaged
+    const git = path.join(process.env.PAPERBOAT_HOME!, "hubs", "h_history", "git"),
+      head = fs.readFileSync(path.join(git, "refs", "heads", "main"), "utf8").trim(),
+      object = path.join(git, "objects", head.slice(0, 2), head.slice(2));
+    fs.chmodSync(object, 0o644);
+    fs.writeFileSync(object, "not an object");
+    const damaged = await here("/api/versions?path=notes/plan.md");
+    assert.equal(damaged.status, 500);
+    assert.match(damaged.json.error, /\(stored in Paperboat's folder\/hubs\/h_history\/git\/objects\/.+\) is corrupt$/);
+    const told = await ask("/api/versions?path=notes/plan.md");
+    assert.deepEqual([told.status, (told.json as { error: string }).error], plain);
+  } finally {
+    await t.close();
+    fs.rmSync(around, { recursive: true, force: true });
+  }
+});
+
 test("a path out of the hub, a hidden one, or one in the hub's own packages is refused", { skip }, async () => {
   // the hub in a folder of its own, where what a request does outside the hub shows. Straight in /tmp: the whole path of
   // a file there has no dot folder in it, so it gets past the check for hidden paths wherever the temp folder is

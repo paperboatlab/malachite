@@ -688,7 +688,7 @@ test("a docs site: two versions of a guide and another guide, the picker, the ba
             { id: "0.4.0", note: "newest", url: "rig/0.4.0/" },
           ],
         },
-        { id: "plots", name: "Plots guide", versions: [{ id: "0.3.0", url: "plots/0.3.0/" }] },
+        { id: "plots", name: "Plots guide", app: "simplicial", versions: [{ id: "0.3.0", url: "plots/0.3.0/" }] },
       ],
     }),
   );
@@ -749,6 +749,17 @@ test("a docs site: two versions of a guide and another guide, the picker, the ba
   await page.keyboard.press("Tab");
   await heads.filter({ hasText: "Plots guide" }).waitFor({ state: "detached" });
   await page.keyboard.press("Tab");
+  // a guide's mark beside its name is no picture of the page: Tab passes it and a click opens nothing large; it folds,
+  // as a mark does, through frames the export has
+  const mark = heads.filter({ hasText: "Plots guide" }).locator("img.app-mark");
+  assert.deepEqual(await mark.evaluate((e) => [e.hasAttribute("data-pb-zoom"), e.getAttribute("tabindex")]), [
+    false,
+    null,
+  ]);
+  await mark.click();
+  await page.waitForTimeout(1200);
+  assert.equal(await page.locator(".pb-lightbox").count(), 0);
+  assert.deepEqual(failures(page), []);
   await page.getByText("Axes").click();
   await page.waitForURL(`${url}docs/plots/0.3.0/axes.html#flange-plots`);
   await doc.getByRole("heading", { name: "Axes", level: 1 }).waitFor({ timeout: 15_000 });

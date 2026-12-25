@@ -166,6 +166,8 @@ export type SiteDocs = {
   versionUrl: Record<string, string>;
   /** A guide, by id: the folder of the version it links to. */
   guideUrl: Record<string, string>;
+  /** A guide, by id: that version's id. */
+  guideVersion: Record<string, string>;
 };
 
 /** A folder URL's path split into its last two names (`articula/next/`) and what comes before them (`/docs/`). */
@@ -223,7 +225,7 @@ export function siteDocs(build: BookBuild, list: SiteVersions | null, listUrl: s
     }
   };
   const unreleased = !!(build.unreleased || at?.unreleased);
-  const out: SiteDocs = { guides: [], versions: [], versionUrl: {}, guideUrl: {} };
+  const out: SiteDocs = { guides: [], versions: [], versionUrl: {}, guideUrl: {}, guideVersion: {} };
   for (const g of guides) {
     const vs = g.versions ?? [];
     const to = (unreleased && vs.find((v) => v.unreleased)) || vs.find((v) => !v.unreleased) || vs[0];
@@ -234,7 +236,10 @@ export function siteDocs(build: BookBuild, list: SiteVersions | null, listUrl: s
       ...(g.icon ? { icon: whole(g.icon) } : {}),
       ...(to ? { version: to.label ?? to.id } : {}),
     });
-    if (to) out.guideUrl[g.id] = here(to.url);
+    if (to) {
+      out.guideUrl[g.id] = here(to.url);
+      out.guideVersion[g.id] = to.id;
+    }
   }
   if (own && at) {
     out.guide = own.id;
@@ -267,14 +272,16 @@ export const RELEASED: ReaderVersion = { id: "released", label: "newest release"
 export type OtherHit = { guide: string; id: string; label: string; detail?: string; url: string };
 
 /** The site's merged search (`pages`, read from `searchUrl`) for `q` (two letters at least), leaving out this guide
- *  (`own`) and this export's own pages (under `root`): each page whose title, a heading or its words hold it, the
- *  heading found or the words around it as its detail. */
+ *  (`own`), this export's own pages (under `root`) and the other versions of a guide than the one its heading links to
+ *  (`linked`, by guide: `siteDocs`): each page whose title, a heading or its words hold it, the heading found or the
+ *  words around it as its detail. */
 export function otherHits(
   pages: readonly SearchPage[] | null,
   q: string,
   searchUrl: string,
   root: string,
   own?: string,
+  linked: Record<string, string> = {},
   max = 40,
 ): OtherHit[] {
   const t = q.trim().toLowerCase();
@@ -282,6 +289,7 @@ export function otherHits(
   const out: OtherHit[] = [];
   for (const p of pages) {
     if (!p.guide || p.guide === own) continue;
+    if (p.version && linked[p.guide] && p.version !== linked[p.guide]) continue;
     let url: URL;
     try {
       url = new URL(p.url ?? `${pageFile(p.page)}`, searchUrl);

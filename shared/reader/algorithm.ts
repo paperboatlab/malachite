@@ -212,7 +212,7 @@ export function algorithmHtml(src: string, o: { number: number; level: number; l
     named = title?.h.fields[0] ?? "",
     plain = named.replace(wikiLink("g", { empty: true }), wikiWords),
     said = plain ? `Algorithm ${o.number}: ${plain}` : `Algorithm ${o.number}`;
-  const caption = named ? ` ${linked(named, o.link, esc)}${title ? remark(title.h) : ""}` : "";
+  const caption = `${named ? ` ${linked(named, o.link, esc)}` : ""}${title ? remark(title.h) : ""}`;
   return (
     `<div class="algo" role="group" aria-label="${esc(said)}">\n` +
     `<${h} class="algo-title" data-line="${title?.line ?? 0}"><b>Algorithm ${o.number}</b>${caption}</${h}>\n` +

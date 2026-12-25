@@ -73,3 +73,58 @@ test("the reader's tables and code blocks look as they do in a note", { skip, ti
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+// Inline code in running text breaks only between its words, never after an option's first hyphen, and a path wider
+// than the line still breaks. A phone's width, each paragraph one letter longer than the last, so the line's end
+// falls on every part of the command.
+const PATH = "~/.local/share/furuta/identification/runs/2026-12-25-swing-up/controller-output.log";
+const RUNNING = [
+  "# Running text",
+  ...Array.from({ length: 24 }, (_, i) => `The controller ${"o".repeat(i)} stops: \`package doctor -v --fix\`.`),
+  `- [\`npm run swing-up -- --dry-run\`](index.md) and \`furuta balance --gain=lqr-design\` in a list, the log at \`${PATH}\`.`,
+  "## The `--dry-run` option",
+].join("\n\n");
+
+test("a word of code in running text stays whole", { skip, timeout: 60_000 }, async () => {
+  const tmp = tempDir("mal-words-");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_wordtest", name: "Furuta Lab" });
+  fs.writeFileSync(path.join(hub, "index.md"), RUNNING);
+  await siteOf(hub, path.join(tmp, "site"));
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await browser.newPage({ viewport: { width: 360, height: 700 } });
+    await page.goto(pathToFileURL(path.join(tmp, "site", "index.html")).href);
+    // each word of each code span, and on how many lines it lies
+    const words = await page.locator(".reader-doc code").evaluateAll((codes) =>
+      codes.flatMap((code) => {
+        const texts: Text[] = [],
+          walk = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) texts.push(walk.currentNode as Text);
+        const at = (i: number) => {
+          for (const t of texts) {
+            if (i <= t.length) return [t, i] as const;
+            i -= t.length;
+          }
+          throw new Error("past the code");
+        };
+        return [...code.textContent!.matchAll(/\S+/g)].map((m) => {
+          const range = document.createRange();
+          range.setStart(...at(m.index));
+          range.setEnd(...at(m.index + m[0].length));
+          const lines = new Set([...range.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round(r.top)));
+          return { word: m[0], lines: lines.size };
+        });
+      }),
+    );
+    assert.deepEqual(
+      words.filter((w) => w.lines > 1 && w.word !== PATH),
+      [],
+      "a word cut in two",
+    );
+    assert.ok(words.find((w) => w.word === PATH)!.lines > 1, "a path wider than the line breaks");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360, "nothing sticks out");
+  } finally {
+    await browser.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

@@ -1,0 +1,23 @@
+version = 1
+app = "malachite"
+name = "malachite-interface-log"
+size = [1000, 600]
+
+[shots.crop]
+on = { css = "#shot-crop" }
+
+[open]
+url = "http://127.0.0.1:32042/"
+wait = { label = "Menus" }
+
+[[step]]
+press = "Alt+4"
+
+[[step]]
+sleep = 6
+
+[[step]]
+sleep = 3
+
+[[step]]
+eval = "(() => { const ev = [...document.querySelectorAll('main *')].filter(e => e.getBoundingClientRect().height && /^(note|cell|file|views)\\./.test(e.textContent.trim())); const bottom = Math.max(...ev.map(e => e.getBoundingClientRect().bottom)); const head = [...document.querySelectorAll('main *')].find(e => !e.children.length && /events/.test(e.textContent)); const h = head.getBoundingClientRect(); const x = h.x - 11; document.body.appendChild(Object.assign(document.createElement('div'), { id: 'shot-crop', style: `position:fixed;left:${x}px;top:${h.y - 17}px;width:590px;height:${bottom - h.y + 34}px;pointer-events:none` })); })()"

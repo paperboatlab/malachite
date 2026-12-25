@@ -6,7 +6,7 @@ import type { ReaderAccent, ReaderEntry, ReaderHeading, ReaderLink } from "@pape
 import { fenceAt } from "../cells.ts";
 import { uncommented } from "./content.ts";
 import { type Contents, type Entry, toctreeFence } from "./contents.ts";
-import { wikiLink, wikiWords } from "../wikilink.ts";
+import { keepingEscapes, wikiLink, wikiWords } from "../wikilink.ts";
 import { ROLE } from "./roles.ts";
 import { anchorIds, githubSlug, slug } from "./slug.ts";
 
@@ -182,12 +182,13 @@ export type SearchPage = {
 
 /** A heading's words as the page shows them: a link or a wiki link as its text, no code or emphasis marks. */
 const headingWords = (raw: string) =>
-  raw
-    .replace(wikiLink("g", { empty: true }), wikiWords)
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(ROLE, "")
-    .replace(/[`*]/g, "")
-    .trim();
+  keepingEscapes(raw.replace(wikiLink("g", { empty: true }), wikiWords), (s) =>
+    s
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(ROLE, "")
+      .replace(/[`*]/g, "")
+      .trim(),
+  );
 
 /** search.json's entry for a note: its words without the Markdown's marks (fences, links' brackets, emphasis). */
 export function searchPage(path: string, title: string, body: string): SearchPage {
@@ -207,13 +208,16 @@ export function searchPage(path: string, title: string, body: string): SearchPag
     if (h) headings.push(headingWords(h[1]));
     if (!/^#\s/.test(lines[i])) words.push(lines[i]);
   }
-  const text = words
+  const joined = words
     .join(" ")
     .replace(ROLE, "") // a role's markup is no word of the page: its keys are
-    .replace(wikiLink("g", { empty: true }), wikiWords)
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/[#*_`>|$~]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+    .replace(wikiLink("g", { empty: true }), wikiWords);
+  const text = keepingEscapes(joined, (s) =>
+    s
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/[#*_`>|$~]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  );
   return { page: pageId(path), title, headings, ids: anchorIds(headings.map((text) => ({ text }))).ids, text };
 }

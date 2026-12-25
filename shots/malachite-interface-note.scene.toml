@@ -1,0 +1,84 @@
+version = 1
+app = "malachite"
+name = "malachite-interface-note"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=projects/tank-level/notes/pump-check.md"
+[shots.crop]
+on = { help = "malachite.panel.note" }
+pad = 8
+
+[open]
+launch = "malachite"
+folder = "tank-mei/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 3
+
+[[step]]
+dblclick = { label = "pump-check.md" }
+
+[[step]]
+sleep = 1
+
+[[step]]
+click = { label = "step-response-5cm.md" }
+
+[[step]]
+sleep = 2
+
+[[step]]
+click = { label = "projects/tank-level/notes/pump-check.md" }
+
+[[step]]
+sleep = 2
+
+[[step]]
+eval = "document.querySelector('[aria-label=\"Note controls\"], [title=\"Note controls\"]').focus()"
+
+[[step]]
+sleep = 1
+
+[[mark]]
+kind = "number"
+n = 1
+on = { label = "step-response-5cm, preview" }
+place = "right"
+
+[[mark]]
+kind = "number"
+n = 2
+on = { text = "pump-check.md", in = { help = "malachite.panel.note" } }
+place = "right"
+
+[[mark]]
+kind = "number"
+n = 3
+on = { text = "saved" }
+place = "left"
+
+[[mark]]
+kind = "number"
+n = 4
+on = { label = "Seal: freeze the body and record its hash" }
+place = "bottom"
+
+[[mark]]
+kind = "number"
+n = 5
+on = { text = "created", in = { help = "malachite.panel.note" } }
+place = "left"
+
+[[mark]]
+kind = "number"
+n = 6
+on = { text = "Add property" }
+place = "right"
+
+[[mark]]
+kind = "number"
+n = 7
+on = { label = "Note controls" }
+place = "top"

@@ -1,0 +1,80 @@
+version = 1
+app = "malachite"
+name = "malachite-interface-files"
+
+[shots]
+date = "2026-11-24T10:00:00"
+[shots.crop]
+on = { css = "#cut" }
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "mei/my-hub"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 2
+
+[[step]]
+click = { text = "balcony", in = { help = "malachite.panel.files" } }
+
+[[step]]
+click = { text = "pedal", in = { help = "malachite.panel.files" } }
+
+[[step]]
+eval = "const b = document.querySelector('[data-help=\"malachite.panel.files\"] button[aria-label^=\"New note\"]'); if (!b) throw new Error('no button'); let h = b.parentElement; while (h.getBoundingClientRect().width < 200) h = h.parentElement; h.style.marginBottom = '34px'"
+
+[[step]]
+click = { label = "More in Files" }
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "[...document.querySelectorAll('.menu-item')].find(b => b.textContent === 'Order').focus()"
+
+[[step]]
+press = "ArrowRight"
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "const p = document.querySelector('[data-help=\"malachite.panel.files\"]').getBoundingClientRect(); const last = [...document.querySelectorAll('[data-help=\"malachite.panel.files\"] [role=treeitem]')].pop().getBoundingClientRect(); const menu = Math.max(...[...document.querySelectorAll('[role=menu]')].map(m => m.getBoundingClientRect().right)); const d = document.body.appendChild(document.createElement('div')); d.id = 'cut'; Object.assign(d.style, {position: 'fixed', pointerEvents: 'none', left: p.x + 'px', top: p.y + 'px', width: (menu + 10 - p.x) + 'px', height: (last.bottom + 8 - p.y) + 'px'})"
+
+[[mark]]
+kind = "number"
+n = 1
+on = { text = "19", in = { help = "malachite.panel.files" } }
+place = "bottom-right"
+
+[[mark]]
+kind = "number"
+n = 2
+on = { css = "[data-help='malachite.panel.files'] button[aria-label^='New note']" }
+place = "bottom"
+dx = -4
+dy = 14
+
+[[mark]]
+kind = "number"
+n = 3
+on = { label = "New folder" }
+place = "bottom"
+dx = 1
+dy = 14
+
+[[mark]]
+kind = "number"
+n = 4
+on = { label = "More in Files" }
+place = "bottom"
+dx = 5
+dy = 14
+
+[[mark]]
+kind = "number"
+n = 5
+on = { label = "Hide Files" }
+place = "bottom"
