@@ -53,6 +53,7 @@ import { NOTE_SIZES } from "./noteSize.ts";
 import { PointerMenu } from "./PointerMenu.tsx";
 import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
+import { usePrinting } from "./usePrinting.ts";
 import { valuesIn } from "./viewFiles.ts";
 
 /** The fence languages a cell runs in, as the server reads them (its short names too). */
@@ -299,6 +300,7 @@ export function NoteBay(o: NoteBayProps) {
       ? cursorMode.snapshot
       : { ...cursorMode.snapshot, anchor: sourceAnchor };
   const { unsaved, setAsk } = useDialogs();
+  const printing = usePrinting();
   return (
     <div className="bay">
       <section
@@ -509,12 +511,13 @@ export function NoteBay(o: NoteBayProps) {
           {note &&
             mode === "source" &&
             (() => {
+              const text = session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text);
               const editor = (
                 <Editor
                   key={`${editorKey(note.path)}:${note.sealed}:${mode}:${restored}`}
                   path={`${note.path}#source`}
                   states={docStates}
-                  value={session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text)}
+                  value={text}
                   language={markdown}
                   settings={prose}
                   appTheme={look.appTheme}
@@ -550,6 +553,7 @@ export function NoteBay(o: NoteBayProps) {
                   }}
                 >
                   {editor}
+                  {printing && <pre className="on-paper">{text}</pre>}
                   {sourceModal && <CursorIndicator {...cursorIndicatorPropsOf(sourceCursorSnapshot)} />}
                   {ctx && <PointerMenu at={ctx} label="Note" entries={noteMenu(ctx.at)} onClose={() => setCtx(null)} />}
                 </div>
