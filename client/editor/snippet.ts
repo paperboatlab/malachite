@@ -179,7 +179,8 @@ export function nameFence(view: EditorView): boolean {
     word = code.textContent;
   if (!empty || code.type !== schema.nodes.code_block || code.attrs.params || $from.parentOffset < code.content.size)
     return false;
-  if (/\s/.test(word) || !(languageOf(word) || toctreeInfo(word) || word === "mermaid")) return false;
+  if (/\s/.test(word) || !(languageOf(word) || toctreeInfo(word) || word === "mermaid" || word === "algorithm"))
+    return false;
   const tr = closeHistory(view.state.tr).delete($from.start(), $from.end());
   view.dispatch(tr.setNodeMarkup($from.before(), undefined, { ...code.attrs, params: word }));
   return true;

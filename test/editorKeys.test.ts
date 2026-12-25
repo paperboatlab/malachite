@@ -137,6 +137,9 @@ test("a language typed right behind the three backticks is the block's", { skip,
     await fenced("toctree");
     await type(page, "[[a]]");
     await waitForFile(t.file("a.md"), "start\n\n```toctree\n[[a]]\n```\n");
+    await fenced("algorithm");
+    await type(page, "Fit");
+    await waitForFile(t.file("a.md"), "start\n\n```algorithm\nFit\n```\n\n```toctree\n[[a]]\n```\n");
     // the first line alone: the same word further down is code
     await fenced("python");
     await type(page, "x");
@@ -144,7 +147,7 @@ test("a language typed right behind the three backticks is the block's", { skip,
     await type(page, "julia");
     await page.keyboard.press("Enter");
     await type(page, "y");
-    const python = "```python\nx\njulia\ny\n```\n\n```toctree\n[[a]]\n```\n";
+    const python = "```python\nx\njulia\ny\n```\n\n```algorithm\nFit\n```\n\n```toctree\n[[a]]\n```\n";
     await waitForFile(t.file("a.md"), `start\n\n${python}`);
     // a word that is no language is code
     await fenced("gain");
