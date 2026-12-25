@@ -6,11 +6,11 @@ One field finds a note by its title or the name of its file, any other file by i
 
 Press {kbd}`Ctrl K`, or press **Search** at the left edge of the window, and type a word of the name. {kbd}`Up` and {kbd}`Down` go through the results, and {kbd}`Enter` opens one.
 
-![A search field with the words level sensor, and under it the notes, files and tags that match, each kind under its own heading.](../../shots/malachite-search-a-hub-palette-light.webp)
+![A search field with the word sensor, and under it a tag, a file and two notes that match, each kind under its own heading.](../../shots/malachite-search-a-hub-palette-light.webp)
 
-*What `level sensor` finds in the example Tank Lab: the field (1), a heading for each kind (2), a note with its folder (3), and the keys (4).*
+*What `sensor` finds in the example Tank Lab: the field (1), a heading for each kind (2), a note with its folder (3), and the keys (4).*
 
-The beginning of a word is enough, the words can come in any order, and one wrong letter is forgiven: `step respnse` still finds *Step response at 5 cm*.
+The beginning of a word is enough, the words can come in any order, and one wrong letter is forgiven: `step respnse` still finds *Step response at 5 cm*. Names that have only some of the words come last.
 
 | Heading | What it matches | What {kbd}`Enter` does |
 | --- | --- | --- |

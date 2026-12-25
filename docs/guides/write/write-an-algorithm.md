@@ -56,9 +56,9 @@ Click the line that you want to change, and the card opens there. **Done**, {kbd
 
 | In the card | What it does |
 | --- | --- |
-| The dots before a number | Drag them to move the step. All steps inside it go along, and an `if` takes its `else` with it. |
+| The dots before a number | Drag them to move the step. All steps inside it go along, and an `if` takes its `else` with it. While you hold it, {kbd}`Esc` gives the move up. |
 | The first word of a step, such as **while**, or the arrow **←** | Makes it another kind of step. What you wrote in it stays. |
-| **▷** at the end of a line | Adds a remark |
+| **▷** at the end of a line | Adds a remark. In the title, **Input** and **Output**, type `//` for one |
 | **×** beside it | Removes the step and everything inside it |
 | **+ step** | Adds a step at the end of the loop, or of the algorithm |
 | **set**, **do**, **for each** and the others below the steps | Add a step of that kind after the one you were in. You can also drag them to a place. |

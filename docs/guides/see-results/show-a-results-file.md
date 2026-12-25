@@ -17,7 +17,7 @@ In this run a controller fills a tank to 5 cm. The level goes a little too far, 
 | Julix | **Save board as…** in the **⋮** menu of a Board, or `save_results` in the script: see [Save results](pb:julix/guides/share/save-results) |
 | A cell or a script in a note | A line of Python or Julia: see [the example below](#make-a-results-file-in-a-cell) |
 | A terminal | `paperboat run fill.psf --results runs/fill.pbr` |
-| A table of measurements | `paperboat pbr convert bench.csv --out bench.pbr` in a terminal. The first column has to be the time |
+| A table of measurements | `paperboat pbr convert bench.csv --out bench.pbr` in a terminal. The first column has to be the time. Write the unit in round brackets behind the name of a column, as in `level (cm)` |
 
 When you run it again and save under the same name, the note shows the new run. To look at a file without a note, click it in **Files**.
 
@@ -66,6 +66,8 @@ Beside the name of the file you read which flow or script was run, in which app,
 | *stopped* | The run was stopped early. The plot has what there was by then |
 | *failed* | The run ended with an error. The plot has what there was by then |
 | **Edited** | Somebody changed numbers in the file after the run. Click the word to read what was changed, by whom and when. A mark in the plot shows the place |
+
+Every edit says who made it, with the user name of the account and the name of the computer, for example `mei@workshop`. Everybody who gets the file can read that. In a [[guides/share/work-in-a-shared-hub|shared hub]] it is the name that the person gave when signing in, with the name of the computer that shares the hub.
 
 **Open in** at the right leads to the app that made the file. If a flow made it, you can change the flow there, run it again and save it under the same name.
 
