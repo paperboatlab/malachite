@@ -138,7 +138,7 @@ export const COMMAND_WORDS: Readonly<Record<string, Words>> = {
     "figure",
   ),
   "note.weblink": words("A link to a page on the web.", "url", "hyperlink", "website", "address"),
-  "note.webembed": words("A web page or a video, shown in the note.", "youtube", "video", "iframe", "website"),
+  "note.webembed": words("A picture on the web, shown in the note.", "image", "photo", "online picture", "image url"),
   "note.createmissing": words(
     "Makes a note for every link that has none yet.",
     "missing notes",

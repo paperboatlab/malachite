@@ -717,6 +717,20 @@ test("a property is set on its own, logged, and refused on a sealed note", () =>
   assert.throws(() => v.setProp(p, "status", "done"), /sealed/);
 });
 
+test("Seal changes no other line of the properties: a comment, a map and a long text stay", () => {
+  const v = new Hub(tmp()),
+    front =
+      "id: n_1\n# the big one\ntags: ['a, b', c] # why\nrig:\n  volume: 4\nabout: >-\n  A tank\n  and a pump.\nstatus: open\n";
+  fs.writeFileSync(v.resolve("rig.md"), `---\n${front}---\n# Rig\n`);
+  v.seal("rig.md");
+  assert.match(
+    v.read("rig.md"),
+    new RegExp(
+      `^---\n${front.replace("open", "sealed").replace(/[[\]]/g, "\\$&")}sealed: "[^"]+"\nsealed_by: .+\nhash: "sha256:[0-9a-f]{64}"\n---\n# Rig\n$`,
+    ),
+  );
+});
+
 test("the trash: listed, restored (beside a newcomer), deleted, emptied; every one a log line", () => {
   const v = new Hub(tmp());
   const a = v.create("", "Alpha"),

@@ -425,6 +425,31 @@ test("two windows in one note: each change is taken once, in the order the serve
   }
 });
 
+test("an empty line at a note's end is the others' too, and the file isn't written until something stands in it", {
+  skip,
+}, async () => {
+  const t = await shared();
+  try {
+    const ada = await t.window("Ada", "ada-window-1"),
+      bo = await t.window("Bo", "bo-window-1"),
+      file = path.join(t.root, "a.md"),
+      end = parse(NOTE).content.size,
+      put = (at: number, node: Node) =>
+        new ReplaceStep(at, at, new Slice(Fragment.from(node), 0, 0)).toJSON() as unknown;
+    await ada.join("a.md");
+    await bo.join("a.md");
+    fs.utimesSync(file, 1000, 1000);
+    await ada.steps("a.md", 1, 0, [put(end, schema.nodes.paragraph.create())]);
+    await until(() => bo.of("live-steps").length === 1 && ada.of("live-saved").at(-1)?.version === 1);
+    assert.deepEqual([t.text(), fs.statSync(file).mtimeMs], [NOTE, 1_000_000]);
+    await ada.steps("a.md", 1, 1, [put(end + 1, schema.text("four"))]);
+    await until(() => ada.of("live-saved").at(-1)?.version === 2);
+    assert.equal(t.text(), `${NOTE}\nfour\n`);
+  } finally {
+    await t.close();
+  }
+});
+
 test("two changes made on the same version at once: the one the server took first comes first, the other is told what it missed", {
   skip,
 }, async () => {

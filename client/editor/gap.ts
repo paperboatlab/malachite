@@ -57,6 +57,20 @@ function underLast(view: EditorView, y: number) {
     dom = last && (view.nodeDOM(view.state.doc.content.size - last.nodeSize) as HTMLElement | null);
   return !!dom?.getBoundingClientRect && y > dom.getBoundingClientRect().bottom;
 }
+/** Says of a change that it only made a place to type: the note's text is the same, and isn't saved again. */
+export const PLACE = "place";
+const headingLast = ({ doc, schema }: EditorState) => doc.lastChild?.type === schema.nodes.heading;
+/** A click under the last block: the caret at the note's end. Under a heading, in an empty paragraph made there, so the
+ *  words typed are no part of the heading: a place, not typing, so no save and no step of Ctrl Z. */
+function toEnd(view: EditorView) {
+  const { doc, tr, schema } = view.state;
+  if (headingLast(view.state)) {
+    tr.insert(doc.content.size, schema.nodes.paragraph.create());
+    tr.setSelection(Selection.atEnd(tr.doc)).setMeta("addToHistory", false).setMeta(PLACE, true);
+  } else tr.setSelection(endSelection(view.state));
+  view.dispatch(tr.setMeta(hover, null));
+  view.focus();
+}
 /** Where a click at (x, y) would put the gap cursor (as the package's own click decides), or null. */
 function gapAt(view: EditorView, x: number, y: number): number | null {
   if (underLast(view, y)) {
@@ -91,8 +105,7 @@ export const gapPlugins = [
     props: {
       handleClick(view, _pos, e) {
         if (!view.editable || !underLast(view, e.clientY)) return false;
-        view.dispatch(view.state.tr.setSelection(endSelection(view.state)).setMeta(hover, null));
-        view.focus();
+        toEnd(view);
         return true;
       },
       handleDOMEvents: {
@@ -109,6 +122,10 @@ export const gapPlugins = [
         click(view, e) {
           const type = (e as PointerEvent).pointerType;
           if (!view.editable || !type || type === "mouse") return false;
+          if (headingLast(view.state) && underLast(view, e.clientY)) {
+            toEnd(view);
+            return true;
+          }
           const at = gapAt(view, e.clientX, e.clientY);
           if (at === null) return false;
           view.dispatch(view.state.tr.setSelection(new GapCursor(view.state.doc.resolve(at))).setMeta(hover, null));

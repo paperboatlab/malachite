@@ -10,7 +10,7 @@
 // hub's Manifest is installed in its deps volume (juliaPackages.ts), whose lease keeps the project read-only.
 import fs from "node:fs";
 import path from "node:path";
-import { removeWithin, writeWhole } from "@paperboatlab/ui/write-server";
+import { checkWithin, readWithin, removeWithin, writeWhole } from "@paperboatlab/ui/write-server";
 import type { Control, Lease } from "./control.ts";
 import { parse, withFiles, type Cell, type Lang, type Note } from "./note.ts";
 import { depsVolume, instantiate, missing, readonly } from "./juliaPackages.ts";
@@ -258,6 +258,17 @@ export class Sessions {
     return path.join(this.hub.state, "out", safe(noteId));
   }
 
+  /** The text of a saved output: in the hub's own `out/`, wherever a name there leads. */
+  private kept(file: string): string {
+    const { within, state } = this.hub;
+    if (!within) return fs.readFileSync(file, "utf8");
+    const out = `${path.relative(within, path.join(state, "out")).split(path.sep).join("/")}/`;
+    const check = (at: string) => {
+      if (!at.startsWith(out)) throw new Error(`${file} is elsewhere`);
+    };
+    return readWithin(within, file, { check }).toString("utf8");
+  }
+
   /** The saved outputs of a note's cells, by cell hash. */
   outputs(noteId: string): Record<string, Run> {
     const dir = this.outDir(noteId),
@@ -266,7 +277,7 @@ export class Sessions {
     for (const f of fs.readdirSync(dir)) {
       if (!f.endsWith(".json")) continue;
       try {
-        out[f.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
+        out[f.slice(0, -5)] = JSON.parse(this.kept(path.join(dir, f)));
       } catch {
         /* a damaged output is simply not shown */
       }
@@ -482,6 +493,7 @@ export class Sessions {
 
   /** Clears a note's saved outputs of the run card for `file` (every text of it): the card is never run again. */
   clear(noteId: string, file: string) {
+    if (this.hub.within) checkWithin(this.hub.within, this.outDir(noteId));
     for (const [hash, r] of Object.entries(this.outputs(noteId)))
       if (r.file === file && r.state !== "running" && r.state !== "queued")
         this.unsave(path.join(this.outDir(noteId), `${hash}.json`));
@@ -490,7 +502,7 @@ export class Sessions {
   /** A cell's saved run, or undefined. */
   private saved(noteId: string, hash: string): Run | undefined {
     try {
-      return JSON.parse(fs.readFileSync(path.join(this.outDir(noteId), `${hash}.json`), "utf8"));
+      return JSON.parse(this.kept(path.join(this.outDir(noteId), `${hash}.json`)));
     } catch {
       return undefined;
     }

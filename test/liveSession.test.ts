@@ -95,6 +95,7 @@ class World {
         root,
         author: "Owner",
         resolve: (rel: string) => path.join(root, rel),
+        bytes: (rel: string) => fs.readFileSync(path.join(root, rel)),
         rel: (abs: string) => path.relative(root, abs),
         writable: () => {},
         movedTo: () => undefined,

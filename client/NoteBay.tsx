@@ -152,6 +152,7 @@ export type NoteBayProps = {
   setPlain: Dispatch<SetStateAction<PlainText | null>>;
   setProps: (next: Props) => void;
   show: ReturnType<typeof useToasts>["show"];
+  showVersions: (path: string) => void;
   stopCell: (c: Cell) => void;
   strip: string[];
   t: string;
@@ -218,6 +219,7 @@ export function NoteBay(o: NoteBayProps) {
     restored,
     ro,
     runAll,
+    showVersions,
     runs,
     setCtx,
     setMode,
@@ -366,6 +368,24 @@ export function NoteBay(o: NoteBayProps) {
                 >
                   Seal…
                 </Key>
+              )}
+            </span>
+          </div>
+        )}
+        {note?.sealed && note.intact === false && (
+          <div className="nudge" role="status">
+            <Icon name="warning" />
+            <span>
+              <b>This note changed after it was sealed.</b>
+              {note.versions && (
+                <>
+                  {" "}
+                  See what changed in{" "}
+                  <button type="button" className="wl" onClick={() => showVersions(note.path)}>
+                    Versions
+                  </button>
+                  .
+                </>
               )}
             </span>
           </div>

@@ -1,6 +1,7 @@
 // A link to a file that isn't written yet: where Create puts it, and a note's links that could be
 // created (Note › Create all missing). The starters themselves are the server's (shared/starters.ts).
-import { toctreeInfo } from "../shared/reader/contents.ts";
+import { fenceAt } from "../shared/cells.ts";
+import { toctreeFence } from "../shared/reader/contents.ts";
 import { createPath, decoded, dirOf } from "../shared/reader/paths.ts";
 import { startable } from "../shared/starters.ts";
 import { isWebAddress, wikiLink } from "../shared/wikilink.ts";
@@ -33,9 +34,17 @@ export function missingIn(
 ): string[] {
   const out = new Set<string>();
   // code is not links, but a toctree block's lines are (the reader's contents)
-  const text = body
-    .replace(/^(`{3,}|~{3,})([^\n]*)\n[\s\S]*?^\1\s*$/gm, (m, _f, info: string) => (toctreeInfo(info) ? m : ""))
-    .replace(/`[^`\n]*`/g, "");
+  const lines = body.split("\n"),
+    read: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const fence = fenceAt(lines, i);
+    if (!fence) read.push(lines[i]);
+    else {
+      if (toctreeFence(lines[i])) read.push(...lines.slice(i + 1, fence.close));
+      i = fence.close;
+    }
+  }
+  const text = read.join("\n").replace(/`[^`\n]*`/g, "");
   for (const m of text.matchAll(
     new RegExp(`${wikiLink().source}|!?\\[[^\\]]*\\]\\(<?([^)\\s>]+)>?(?:\\s+"[^"]*")?\\)`, "g"),
   )) {

@@ -13,6 +13,7 @@ const note = (path: string, body: string, files: string[] = []): NoteData => ({
   title: path,
   cells: files.map((file, i) => ({ lang: "julia", code: "", hash: `h${i}`, line: 0, file })),
   sealed: false,
+  versions: true,
   outputs: {},
 });
 const item = (path: string, mtime: number) => ({ path, mtime }) as unknown as Item;

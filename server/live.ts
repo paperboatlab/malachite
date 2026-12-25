@@ -143,13 +143,6 @@ export type LiveOf = {
 /** What the tests may change of the times and limits above (serve's `live`). */
 export type LiveTimes = Omit<LiveOf, "hub" | "edits" | "commit">;
 
-const read = (abs: string): Buffer | null => {
-  try {
-    return fs.readFileSync(abs);
-  } catch {
-    return null;
-  }
-};
 const words = (e: unknown) => (e as Error).message ?? String(e);
 const same = (a: Who | null, b: Who | null) => a?.guest === b?.guest;
 
@@ -508,6 +501,23 @@ export class Live {
     };
   }
 
+  /** What the note `rel` holds now; null: there is none. `who` reads it: one of the others who have it open, so that
+   *  it never becomes for them what they may not read, else the hub's author. */
+  private read(hub: Hub, rel: string, who = this.reader(rel)): Buffer | null {
+    const bytes = () => {
+      try {
+        return hub.bytes(rel);
+      } catch {
+        return null;
+      }
+    };
+    return who ? actAs(who, (p, how) => checkPath(hub, p, how), bytes) : asAuthor(bytes);
+  }
+  private reader(rel: string): Who | null {
+    for (const w of this.windows.values()) if (w.who && w.notes.has(rel)) return w.who;
+    return null;
+  }
+
   /** The note a window shows (`shown: false`: one it only has words to send in): its document as the server has it,
    *  and the version steps are made on. A sealed note is only looked at: who is here. */
   join(
@@ -518,7 +528,7 @@ export class Live {
     this.limit(w);
     const hub = this.need(),
       rel = this.note(hub, body.path),
-      bytes = read(hub.resolve(rel));
+      bytes = this.read(hub, rel, who);
     if (!bytes) throw new HubError(say("malachite.msg.file-not-found", { path: rel }), 404);
     if (bytes.length > this.noteMax) throw new HubError(say("malachite.msg.too-large"), 413);
     // a window is in the note it shows, and stays in another note it still has words to send in
@@ -832,7 +842,7 @@ export class Live {
     const hub = this.o.hub();
     if (!hub) return;
     for (const s of [...this.sessions.values()]) {
-      const now = read(hub.resolve(s.rel));
+      const now = this.read(hub, s.rel);
       // a file that is waited for stays so, whoever else wrote meanwhile
       if (!now || !now.equals(s.written)) this.outside(s, now, seen && !s.half);
       // a half written file is as it was again: what waits to be written has its time again
@@ -869,7 +879,7 @@ export class Live {
       edits = this.o.edits();
     if (!s.pending.length || !hub || !edits) return;
     // the file is not what this note was made on: somebody else wrote it. Never write over that: it is taken first.
-    const now = read(hub.resolve(rel));
+    const now = this.read(hub, rel);
     if ((!now || !now.equals(s.written)) && (!this.outside(s, now) || !s.pending.length)) return;
     this.waited(s);
     if (!atOnce && this.resting(s)) {
@@ -881,6 +891,7 @@ export class Live {
     const before = s.written;
     try {
       edits.saves(rel, s.pending, this.o.commit, (text, by) => {
+        if (s.written.equals(Buffer.from(text, "utf8"))) return; // an empty line at the end: the file has this text
         // A timer or a request by another person can flush several authors' changes.
         const write = () => hub.write(rel, text);
         if (by) actAs(by, (p, how) => checkPath(hub, p, how), write);

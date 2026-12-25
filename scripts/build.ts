@@ -75,6 +75,20 @@ try {
 }
 // the docs F1 and Learn more open (client/help.ts): this release's, when the commit is its tag, else next (the kit's docsVersion)
 const docs = docsVersion(root, version);
+// Paper is light (malachite#734): the kit's rules for the dark theme hold on a screen only, so a page printed from it has
+// the light theme's colours. A browser prints the system's dark as light by itself, but not a theme the page sets.
+const lightOnPaper: esbuild.Plugin = {
+  name: "light-on-paper",
+  setup(b) {
+    b.onLoad({ filter: /@paperboatlab[\\/]ui[\\/].*\.css$/ }, ({ path: file }) => ({
+      loader: "css",
+      contents: fs
+        .readFileSync(file, "utf8")
+        .replace(/^[^\n{}@]*\[data-theme="dark"\][^{}]*\{[^{}]*\}/gm, "@media screen { $& }")
+        .replace(/@media \(prefers-color-scheme: dark\)/g, "@media screen and (prefers-color-scheme: dark)"),
+    }));
+  },
+};
 const options: esbuild.BuildOptions = {
   entryPoints: { main: path.join(root, "client/main.tsx"), "reader/main": path.join(root, "client/reader/main.tsx") },
   bundle: true,
@@ -87,6 +101,7 @@ const options: esbuild.BuildOptions = {
   loader: { ".woff2": "file", ".woff": "file", ".ttf": "file" },
   assetNames: "fonts/[name]-[hash]",
   logLevel: "warning",
+  plugins: [lightOnPaper],
   define: { __VERSION__: JSON.stringify(version), __COMMIT__: JSON.stringify(commit), __DOCS__: JSON.stringify(docs) },
 };
 // the renderer as the server runs it: one ES module with everything in it, nothing of the page's (no DOM, no CSS)
@@ -111,6 +126,7 @@ const note: esbuild.BuildOptions = {
   bundle: true,
   outfile: path.join(dist, "note.css"),
   minify: true,
+  plugins: [lightOnPaper],
   loader: { ".woff2": "dataurl", ".woff": "empty", ".ttf": "empty" },
   logLevel: "warning",
 };

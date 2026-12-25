@@ -687,12 +687,12 @@
       ],
       "keys": [],
       "when": "a note is open",
-      "description": "A web page or a video, shown in the note.",
+      "description": "A picture on the web, shown in the note.",
       "alias": [
-        "youtube",
-        "video",
-        "iframe",
-        "website"
+        "image",
+        "photo",
+        "online picture",
+        "image url"
       ]
     },
     {

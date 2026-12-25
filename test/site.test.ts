@@ -14,7 +14,7 @@ import { Index } from "../server/noteIndex.ts";
 import { RENDER_JS } from "../server/reader.ts";
 import { Sessions } from "../server/sessions.ts";
 import { exportSite, MARK, relUrl } from "../server/site.ts";
-import { tempDir } from "./browser.ts";
+import { listHub, tempDir } from "./browser.ts";
 
 const skip = fs.existsSync(RENDER_JS) ? false : "no dist/render.js (npm run build)";
 const PNG = Buffer.from(
@@ -359,7 +359,7 @@ test("paperboat hub site gives the same folder", { skip }, async () => {
   const bin = path.join(import.meta.dirname, "..", "bin", "malachite");
   const cli = (...a: string[]) =>
     spawnSync(bin, ["hub", ...a], { env: { ...process.env, PAPERBOAT_HOME: home, HOME: home }, encoding: "utf8" });
-  assert.equal(cli("add", root).status, 0);
+  listHub(home, "h_sitetest", root);
   const viaCli = path.join(tmp, "cli-site"),
     r = cli("site", "Rig hub", viaCli, "--json");
   assert.equal(r.status, 0, r.stderr);
