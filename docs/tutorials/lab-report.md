@@ -2,9 +2,9 @@
 
 You write up a small experiment: how fast a tank drains through its valve. The report holds the readings, the theory and the computation, and at the end you send it as one file. It takes about 15 minutes.
 
-![A report with the title Drain test, a plot of the falling level and the formula of the law behind it.](../shots/malachite-lab-report-result-light.webp)
+![A plot of a tank's falling level and, under it, the formula of the law behind it.](../shots/malachite-lab-report-result-light.webp)
 
-*The report at the end of this page, from its title to the theory.*
+*From the report at the end of this page: the plot and the theory.*
 
 ## Before you start
 

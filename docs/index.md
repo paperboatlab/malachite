@@ -24,7 +24,7 @@ A hub is one folder that all Paperboat apps share. A note can therefore show a f
 
 ## Featured examples
 
-| ![A board with the tests of a tank, one of them in progress and two done.](shots/malachite-lab-notebook-result-light.webp) | ![A report with the title Drain test, a plot of the falling level and the formula of the law behind it.](shots/malachite-lab-report-result-light.webp) | ![The reader with the chapters of a small book at the left and the page Wiring beside them.](shots/malachite-publish-a-book-result-light.webp) |
+| ![A board with the tests of a tank, one of them in progress and two done.](shots/malachite-lab-notebook-result-light.webp) | ![A plot of a tank's falling level and, under it, the formula of the law behind it.](shots/malachite-lab-report-result-light.webp) | ![The reader with the chapters of a small book at the left and the page Tank and pump beside them.](shots/malachite-publish-a-book-result-light.webp) |
 | --- | --- | --- |
 | **[[tutorials/lab-notebook\|Keep a lab notebook]]** | **[[tutorials/lab-report\|Write a lab report]]** | **[[tutorials/publish-a-book\|Publish a book]]** |
 | Plan a test, record it, and follow the project on a board. | Compute from a measurement, plot it, and send one file. | Give notes a reading order and make a website of them. |

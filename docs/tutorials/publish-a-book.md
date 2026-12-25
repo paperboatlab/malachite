@@ -2,7 +2,7 @@
 
 Build a small guide for the users of a test rig: six pages, in chapters, with contents and a search. At the end it is a website that you can put on any server. It takes about 20 minutes.
 
-![The reader with the chapters of a small book at the left and the page Wiring beside them.](../shots/malachite-publish-a-book-result-light.webp)
+![The reader with the chapters of a small book at the left and the page Tank and pump beside them.](../shots/malachite-publish-a-book-result-light.webp)
 
 *The book at the end of this page, in the reader.*
 

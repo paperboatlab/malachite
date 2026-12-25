@@ -6,6 +6,10 @@ name = "malachite-lab-report-result"
 date = "2026-11-24T10:00:00"
 query = "?open=drain-test.md"
 
+[shots.crop]
+on = { css = "#cut" }
+pad = 0
+
 [open]
 launch = "malachite"
 folder = "report/Drain study"
@@ -41,3 +45,5 @@ eval = "document.activeElement?.blur(); const h = document.querySelector('.pm-do
 [[step]]
 sleep = 4
 
+[[step]]
+eval = "const d = document.body.appendChild(document.createElement('div')); d.id = 'cut'; const h = [...document.querySelectorAll('.pm-doc h2')].find(e => e.textContent.trim() === 'What the theory says').getBoundingClientRect(); const r = [h.x - 75, h.y + 148 - 519]; Object.assign(d.style, {position: 'fixed', pointerEvents: 'none', width: '830px', height: '519px', left: r[0] + 'px', top: r[1] + 'px'})"

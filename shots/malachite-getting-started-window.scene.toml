@@ -1,6 +1,7 @@
 version = 1
 app = "malachite"
 name = "malachite-getting-started-window"
+size = [1200, 750]
 
 [shots]
 date = "2026-11-24T10:00:00"
@@ -47,24 +48,25 @@ place = "bottom"
 [[mark]]
 kind = "number"
 n = 4
-on = { help = "malachite.panel.rail" }
+on = { label = "Notes", in = { help = "malachite.panel.rail" } }
 place = "center"
+dy = 24
 
 [[mark]]
 kind = "number"
 n = 5
-on = { help = "malachite.panel.files" }
-place = "center"
+on = { text = "Files", in = { help = "malachite.panel.files" } }
+place = "right"
+dx = 32
 
 [[mark]]
 kind = "number"
 n = 6
-on = { help = "malachite.panel.note" }
-place = "center"
-dy = 120
+on = { label = "Close drain-test" }
+place = "right"
 
 [[mark]]
 kind = "number"
 n = 7
-on = { help = "malachite.panel.links" }
-place = "left"
+on = { text = "Links", in = { help = "malachite.panel.links" }, nth = 1 }
+place = "right"
