@@ -22,6 +22,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { keptEnding } from "../shared/noteName.ts";
 import { api, type Entry, fileOps, type Item, type StaleLinks, type Workspace } from "./api.ts";
 import { guest } from "./guest.ts";
 import type { Mode } from "./commands.ts";
@@ -444,7 +445,9 @@ export function useFileActions(o: FileActionsOf) {
         value: p,
         ok: "Rename",
         note: createElement(LinkImpact, { path: p, files: items }), // what the rename would rewrite, under the field
-        run: (to) => {
+        run: (typed) => {
+          // as the server does: the note's own name typed without its ending is no rename
+          const to = items.some((i) => i.path === p) ? keptEnding(p, typed) : typed;
           if (to !== p) void moveFile(p, to).then((at) => at && renamed?.(p, at));
         },
       });
