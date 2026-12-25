@@ -283,7 +283,6 @@ registerBlock({
   group: "Math & code",
   glyph: "x←",
   is: isAlgorithmBlock,
-  shortcut: "```algorithm",
   alias: ["pseudocode", "steps", "procedure", "loop", "method"],
   /** A card with one step still to be written, in place of the empty line (else under the line). */
   insert(view) {
