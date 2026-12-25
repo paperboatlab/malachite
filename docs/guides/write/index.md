@@ -6,7 +6,7 @@ A note is a Markdown file in your [hub](pb:paperboat/concepts/hubs), the folder 
 
 Above its text a note has properties, such as its kind, its status and its tags. In the text it has links to other notes and files. The properties let you sort notes on a board; the links let you follow a result back to the test it came from.
 
-![A note with its properties at the top, two paragraphs with links, a table of tests and a diagram.](../../shots/malachite-write-note-light.webp)
+![A note with its properties at the top, a paragraph with links, a table of tests and a diagram.](../../shots/malachite-write-note-light.webp)
 
 *Properties, text with links, a table and a diagram in one note.*
 

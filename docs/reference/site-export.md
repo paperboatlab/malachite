@@ -210,7 +210,7 @@ Both addresses may start at the exported folder, such as `../../versions.json`. 
 }
 ```
 
-Another version opens at the same page when it has one, and at its start otherwise. The search file for all guides is made of their files `reader/search.json`: the same form, with the `guide` of each page added.
+Another version opens at the same page when it has one, and at its start otherwise. The search file for all guides is made of their files `reader/search.json`: the same form, with the `guide` of each page added. From another guide the search shows one version only, the one that **Guide** opens.
 
 ### Help ids
 

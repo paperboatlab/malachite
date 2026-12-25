@@ -33,7 +33,7 @@ A picture can also have a caption for everybody and a longer description for peo
 
 *The level in the tank during the drain test.*
 
-In the [[concepts/the-reader|reader]] and on a website the line in italics is now the caption, and the description is for screen readers only.
+In the [[concepts/the-reader|reader]] and on a website the line in italics is now the caption, and the description is for screen readers only. Without a description they read the caption.
 
 ## Show what is in a file
 

@@ -1,6 +1,7 @@
 version = 1
 app = "malachite"
 name = "malachite-manage-files-menu"
+size = [1440, 720]
 
 [shots]
 date = "2026-11-24T10:00:00"
@@ -13,6 +14,15 @@ pad = 4
 launch = "malachite"
 folder = "tank/tank-lab"
 wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 2
+
+[[step]]
+click = { label = "Close pump-check" }
+
+[[step]]
+sleep = 1
 
 [[step]]
 eval = "document.querySelector('[aria-label=\"pump-check.md\"]').dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, clientX: 70, clientY: 260}))"

@@ -8,6 +8,7 @@ server_of() {
     malachite-reader-settings-example) echo reader ;;
     malachite-manage-hubs-start) echo start ;;
     malachite-share-a-hub-sign-in|malachite-share-note|malachite-work-in-a-shared-hub-people|malachite-interface-bar|malachite-interface-log) echo share ;;
+    malachite-write-an-algorithm-people) echo algorithm ;;
   esac
 }
 
@@ -27,6 +28,8 @@ serve_down() {
   [ -z "${server_pid:-}" ] || { kill "$server_pid" 2>/dev/null; wait "$server_pid" 2>/dev/null; server_pid=; }
   local p i
   for p in $ports; do for i in $(seq 1 20); do listening "$p" || break; sleep 1; done; done
+  # its copy of the rig guide too: malachite-set-contents-order-card puts one in the same place, and wants it free
+  [ -z "${rig:-}" ] || { rm -rf "$rig"; rig=; }
 }
 
 # copy_folder <from under shots/> <to>: a fresh copy, set up
@@ -48,10 +51,12 @@ serve_up() {
   for p in $ports; do ! listening "$p" || { echo "port $p is taken" >&2; return 1; }; done
   case $(server_of "$scene") in
     book)
-      copy_folder "book/Rig guide" "$HOME/Rig guide"
+      rig="$HOME/Rig guide"
+      copy_folder "book/Rig guide" "$rig"
       serve 32042 nice malachite "$HOME/Rig guide" --port 32042 ;;
     website)
-      copy_folder "book/Rig guide" "$HOME/Rig guide"
+      rig="$HOME/Rig guide"
+      copy_folder "book/Rig guide" "$rig"
       rm -rf "$HOME/site"; mkdir -p "$HOME/site"
       nice malachite hub site "$HOME/Rig guide" "$HOME/site/guide" > /dev/null || return 1
       # the page of the guide that shows how: its first html block
@@ -86,6 +91,7 @@ serve_up() {
       ' || return 1
       serve 32042 nice malachite --port 32042 ;;
     share)
+      shared="$HOME/share/tank-lab"
       copy_folder "tank/tank-lab" "$HOME/share/tank-lab"
       # a cell that takes a while, for the running badge, and one in Pump check for the activity log
       local n="$HOME/share/tank-lab/projects/tank-level/notes"
@@ -97,10 +103,18 @@ serve_up() {
       wait_port 32041 || return 1
       sleep 5
       actors_up "$scene" ;;
+    algorithm)
+      shared="$HOME/share/tank-study"
+      copy_folder "tank-study" "$shared"
+      rm -f "$PAPERBOAT_HOME/malachite/share/$(share_key).code"
+      serve 32042 nice malachite "$shared" --share 127.0.0.2:32041 --port 32042 || return 1
+      wait_port 32041 || return 1
+      sleep 5
+      actors_up "$scene" ;;
   esac
 }
 
-share_key() { printf %s "$(realpath "$HOME/share/tank-lab")" | sha256sum | cut -c1-24; }
+share_key() { printf %s "$(realpath "${shared:-$HOME/share/tank-lab}")" | sha256sum | cut -c1-24; }
 share_code() { cat "$PAPERBOAT_HOME/malachite/share/$(share_key).code"; }
 
 # the other people of the shared hub, kept signed in until serve_down

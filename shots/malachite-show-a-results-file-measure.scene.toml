@@ -1,0 +1,77 @@
+version = 1
+app = "malachite"
+name = "malachite-show-a-results-file-measure"
+size = [1440, 900]
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=fill-test.md"
+
+[shots.crop]
+on = { css = ".pm-embed" }
+pad = 36
+
+[open]
+launch = "malachite"
+folder = "tank-study"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+wait = { css = ".pb-results-canvas" }
+
+[[step]]
+eval = "document.head.appendChild(document.createElement('style')).textContent = '.pm-doc h1 { margin-bottom: 56px !important }'"
+
+[[step]]
+sleep = 3
+
+[[step]]
+click = { text = "cursors" }
+
+[[step]]
+hover = { text = "Fill test", in = { css = ".pm-doc" } }
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "const t = document.querySelector('.pb-results-box.cursors')?.innerText ?? ''; if (!t.includes('60.000 s')) throw new Error('no cursors: ' + t)"
+
+[[mark]]
+kind = "number"
+n = 1
+on = { css = ".pbrfacts" }
+place = "top"
+
+[[mark]]
+kind = "number"
+n = 2
+on = { text = "time" }
+place = "left"
+
+[[mark]]
+kind = "number"
+n = 3
+on = { text = "cursors" }
+place = "top"
+
+[[mark]]
+kind = "number"
+n = 4
+on = { css = ".pb-results-box.cursors" }
+place = "bottom"
+dx = -24
+dy = 12
+
+[[mark]]
+kind = "number"
+n = 5
+on = { text = "signals" }
+place = "top"
+
+[[mark]]
+kind = "number"
+n = 6
+on = { label = "More", in = { css = ".pm-embed" }, nth = 1 }
+place = "right"
+dx = 14

@@ -70,6 +70,22 @@ if (scene === "malachite-work-in-a-shared-hub-people") {
   await openNote(await join("Lea"), "tank level", "Tank level");
 }
 if (scene === "malachite-interface-bar") await join("Mei");
+if (scene === "malachite-write-an-algorithm-people") {
+  // Tomas in the condition of the choice, the pointer beside the step below it
+  const p = await join("Tomas");
+  await openNote(p, "valve", "Valve opening");
+  await p.locator(".pm-algo-paper .algo-line", { hasText: "measure the flow" }).click();
+  await p.locator(".pm-ac").waitFor();
+  await wait(1.5);
+  const field = p.getByLabel("Step 6: condition");
+  await field.click();
+  await p.keyboard.press("End");
+  await wait(1);
+  const b = await p.getByLabel("Step 7: move").boundingBox();
+  await p.mouse.move(b.x + 330, b.y + b.height / 2);
+  await wait(1);
+  await p.mouse.move(b.x + 332, b.y + b.height / 2);
+}
 if (scene === "malachite-interface-log") {
   // Mei makes a note, renames its file and sets its status
   const mei = await join("Mei");

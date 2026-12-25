@@ -1,0 +1,32 @@
+version = 1
+# corners 14
+app = "malachite"
+name = "malachite-manage-files-rename"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=projects/tank-level/notes/pump-check.md"
+
+[shots.crop]
+on = { css = "[role=dialog]" }
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 3
+
+[[step]]
+eval = "const r = document.querySelector('[aria-label=\"pump-check.md\"]').closest('[role=treeitem]') || document.querySelector('[aria-label=\"pump-check.md\"]'); r.scrollIntoView({block: 'center'}); r.focus()"
+
+[[step]]
+press = "F2"
+
+[[step]]
+wait = { css = "[role=dialog] input" }
+
+[[step]]
+sleep = 2

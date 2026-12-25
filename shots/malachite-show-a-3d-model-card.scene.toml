@@ -1,0 +1,51 @@
+version = 1
+app = "malachite"
+name = "malachite-show-a-3d-model-card"
+size = [1300, 900]
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=sensor-bracket.md"
+
+[shots.crop]
+on = { css = ".pm-embed" }
+pad = 36
+
+[open]
+launch = "malachite"
+folder = "tank-study"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 6
+
+[[step]]
+eval = "const m = document.querySelector('.mesh-view'); if (!m || !m.querySelector('canvas')) throw new Error('no model: ' + (m ? m.innerText : 'no card'))"
+
+[[step]]
+eval = "document.head.appendChild(document.createElement('style')).textContent = '.pm-doc h1 { margin-bottom: 56px !important }'"
+
+[[step]]
+sleep = 2
+
+[[step]]
+eval = "const v = document.querySelector('.mesh-view'), c = v.querySelector('canvas').getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(v.querySelector('figcaption')); const r = g.getBoundingClientRect(); for (const [n, x, y] of [['cube', c.right - 114, c.top + 59], ['size', r.right + 24, r.top + r.height / 2]]) { const d = document.body.appendChild(document.createElement('div')); d.setAttribute('data-shot', n); d.style.cssText = 'position:fixed;pointer-events:none;width:2px;height:2px;left:' + x + 'px;top:' + y + 'px'; }"
+
+[[mark]]
+kind = "number"
+n = 1
+on = { css = "[data-shot=cube]" }
+place = "center"
+
+[[mark]]
+kind = "number"
+n = 2
+on = { label = "Home", in = { css = ".mesh-view" } }
+place = "left"
+dx = -18
+
+[[mark]]
+kind = "number"
+n = 3
+on = { css = "[data-shot=size]" }
+place = "center"

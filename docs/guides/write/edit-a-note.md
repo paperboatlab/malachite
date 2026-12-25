@@ -14,7 +14,7 @@ Press {kbd}`Backspace` right after the change to get the characters back as text
 
 Type `/` on an empty line, or after a space, to see everything a note can hold. Go on typing to narrow the list, for example `/eq` for an equation, and press {kbd}`Enter`.
 
-![A menu with blocks to insert: a code block, text, three headings, lists and a to-do.](../../shots/malachite-edit-a-note-slash-light.webp)
+![A menu with blocks to insert: a code block, an algorithm, an equation, snippets of Julia and Python, text and headings.](../../shots/malachite-edit-a-note-slash-light.webp)
 
 *Type `/` on an empty line, then a few letters of what you want.*
 
@@ -39,7 +39,9 @@ You can type the marks instead: `**bold**`, `*italic*`, `~~struck out~~` and `` 
 
 ## Move and change blocks
 
-Point at a block. A small sign at its left shows what kind it is. Drag the sign to move the block. Click it for a menu that adds a block below, deletes, duplicates or moves this one, or turns it into another kind, for example a paragraph into a heading.
+Point at a block. A small sign at its left shows what kind it is. Click the sign for a menu that adds a block below, deletes, duplicates or moves this one, or turns it into another kind, for example a paragraph into a heading.
+
+Drag the sign to move the block. A line shows where it will stand. Near the top or the bottom edge the note scrolls, so that you can take a block a long way. {kbd}`Esc` cancels the move while you still hold the block.
 
 The keyboard does the same. {kbd}`Esc` selects the block the cursor is in; then:
 
@@ -52,7 +54,7 @@ The keyboard does the same. {kbd}`Esc` selects the block the cursor is in; then:
 | {kbd}`Del` | Delete them |
 | {kbd}`Enter` | Go back to typing |
 
-While several blocks are selected, the menu works on all of them. So **Turn into** makes three paragraphs into one numbered list, and code, tables and embeds between them stay as they are.
+While several blocks are selected, a drag moves all of them, and the menu works on all of them. So **Turn into** makes three paragraphs into one numbered list, and code, tables and embeds between them stay as they are.
 
 {kbd}`Ctrl A` selects the text of one block. Press it again for the whole note.
 

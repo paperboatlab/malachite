@@ -1,0 +1,61 @@
+version = 1
+app = "malachite"
+name = "malachite-write-an-algorithm-people"
+size = [1300, 1300]
+
+[shots.crop]
+on = { css = ".pm-ac" }
+pad = 28
+
+[open]
+url = "http://127.0.0.2:32041/"
+wait = { css = "#name" }
+
+# SHARE-CODE: the code the terminal of the shared hub shows. take.sh puts it into a copy, never commit it.
+[[step]]
+click = { css = "#code" }
+
+[[step]]
+type = "SHARE-CODE"
+
+[[step]]
+click = { css = "#name" }
+
+[[step]]
+type = "Mei"
+
+[[step]]
+click = { css = "button[type=submit]" }
+
+[[step]]
+wait = { text = "New note", nth = 1 }
+
+[[step]]
+press = "Control+k"
+
+[[step]]
+sleep = 1
+
+[[step]]
+type = "valve"
+
+[[step]]
+sleep = 2
+
+[[step]]
+press = "Enter"
+
+[[step]]
+sleep = 5
+
+[[step]]
+eval = "document.head.appendChild(document.createElement('style')).textContent = '.pm-doc h1 { margin-bottom: 56px !important }'"
+
+[[step]]
+click = { css = ".pm-algo-paper .algo-line[data-line='6']" }
+
+[[step]]
+wait = { css = ".pm-ac" }
+
+[[step]]
+sleep = 2

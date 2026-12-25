@@ -17,6 +17,10 @@ The note draws the file as it is on disk. Export the part again under the same n
 
 ## Look at it from all sides
 
+![A grey bracket with a large hole and two screw holes on a card, with a small cube at the top right.](../../shots/malachite-show-a-3d-model-card-light.webp)
+
+*The cube (1) and **Home** (2) choose the side you see. The line below has the size and the number of triangles (3).*
+
 | To | Do this |
 | --- | --- |
 | Turn the model | Drag it, with the mouse or with one finger |
