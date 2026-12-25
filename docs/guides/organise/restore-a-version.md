@@ -11,12 +11,9 @@ Suppose you tried new gains in *Pump check* of Tank Lab, and the old ones were b
 3. Press **Restore** on the version from before the change. A dialog shows what is different.
 4. Press **Restore this version**.
 
-> [!note] Picture: malachite-restore-a-version-diff
-> **Shows:** the dialog that restores a version, with the lines that would change.
-> **State:** a copy of the example Tank Lab; in *Pump check* the gains changed from `kp 40, ki 2` to `kp 55, ki 3` and a second paragraph added, each kept as a version; **Restore** pressed on the first version; **Unified** chosen.
-> **Crop:** the dialog.
-> **Alt:** A dialog with the text of a note, one line marked with a minus and three with a plus, and a button that restores the version.
-> **Caption:** The lines with a minus come back. The lines with a plus go.
+![A dialog with the text of a note, one line marked with a minus and three with a plus, and a button that restores the version.](../../shots/malachite-restore-a-version-diff-light.webp)
+
+*The lines with a minus come back. The lines with a plus go.*
 
 Read the dialog from the old version to the present. Lines with a minus are in the old version, and you get them back. Lines with a plus are in the note now, and they go:
 

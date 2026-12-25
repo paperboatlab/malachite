@@ -10,12 +10,9 @@ Two examples show most of what Malachite does. **Tank Lab** is a lab notebook ab
 2. Choose **Open example: Tank Lab**. It opens in a window of its own.
 3. Open the note *Start here*. It says what each of the other notes shows.
 
-> [!note] Picture: malachite-open-an-example-banner
-> **Shows:** the example Tank Lab as it opens, with the banner above the note.
-> **State:** the example Tank Lab opened where it is ({kbd}`Ctrl K`, **Open example: Tank Lab**), not copied; *Start here* open.
-> **Crop:** the top half of the window.
-> **Alt:** Malachite on an example, with a banner that offers a copy to change.
-> **Caption:** An example opens read-only. The banner makes a copy of your own.
+![Malachite on an example, with a banner that offers a copy to change.](../../shots/malachite-open-an-example-banner-light.webp)
+
+*An example opens read-only. The banner makes a copy of your own.*
 
 In a terminal, `paperboat example open malachite/tank-lab` does the same.
 

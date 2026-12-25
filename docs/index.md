@@ -6,12 +6,9 @@ You write a note as it reads, with headings, tables, formulas and pictures, and 
 
 A hub is one folder that all Paperboat apps share. A note can therefore show a flow from [Simplicial](pb:simplicial/index), a model from [Articula](pb:articula/index) or a script from [Julix](pb:julix/index), and open it where it belongs.
 
-> [!note] Picture: malachite-overview-window
-> **Shows:** the whole window with a lab note that holds a formula and a script's plot.
-> **State:** a copy of the example Tank Lab. *Step response at 5 cm* is open and scrolled so that the formula under *Model* is at the top; the card of `identify.jl` below it has run once and shows its plot. **Files** is open on `projects/tank-level/notes`, **Links** shows the local graph.
-> **Crop:** the whole window.
-> **Alt:** Malachite with a lab note: a formula, a Julia script and the plot it drew, with the hub's files at the left and the note's links at the right.
-> **Caption:** A note from the example Tank Lab. The plot comes from the script above it, run in the note.
+![Malachite with a lab note: a formula, a Julia script and the plot it drew, with the hub's files at the left and the note's links at the right.](shots/malachite-overview-window-light.webp)
+
+*A note from the example Tank Lab. The plot comes from the script above it, run in the note.*
 
 ## Topics
 
@@ -27,8 +24,9 @@ A hub is one folder that all Paperboat apps share. A note can therefore show a f
 
 ## Featured examples
 
-| **[[tutorials/lab-notebook\|Keep a lab notebook]]** | **[[tutorials/lab-report\|Write a lab report]]** | **[[tutorials/publish-a-book\|Publish a book]]** |
+| ![A board with the tests of a tank, one of them in progress and two done.](shots/malachite-lab-notebook-result-light.webp) | ![A report with the title Drain test, a plot of the falling level and the formula of the law behind it.](shots/malachite-lab-report-result-light.webp) | ![The reader with the chapters of a small book at the left and the page Wiring beside them.](shots/malachite-publish-a-book-result-light.webp) |
 | --- | --- | --- |
+| **[[tutorials/lab-notebook\|Keep a lab notebook]]** | **[[tutorials/lab-report\|Write a lab report]]** | **[[tutorials/publish-a-book\|Publish a book]]** |
 | Plan a test, record it, and follow the project on a board. | Compute from a measurement, plot it, and send one file. | Give notes a reading order and make a website of them. |
 
 ## Related information

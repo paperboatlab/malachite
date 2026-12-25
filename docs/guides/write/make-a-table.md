@@ -18,12 +18,9 @@ A cell holds text, formulas and links, each on one line.
 
 A bar stands above the table while the cursor is in it.
 
-> [!note] Picture: malachite-make-a-table-bar
-> **Shows:** a table with the bar that changes it.
-> **State:** a copy of the example Tank Lab; *Tank characterisation v2* open; the cursor in the cell `5` of the column *Setpoint [cm]*.
-> **Crop:** the bar and the table.
-> **Alt:** A table of three tests with a bar above it: add a row or a column, align, sort and header.
-> **Caption:** The bar shows while the cursor is in the table.
+![A table of three tests with a bar above it: add a row or a column, align, sort and header.](../../shots/malachite-make-a-table-bar-light.webp)
+
+*The bar shows while the cursor is in the table.*
 
 | Control | What it does |
 | --- | --- |

@@ -6,13 +6,9 @@ One field finds a note by its title, a file by its name, and every command of Ma
 
 Press {kbd}`Ctrl K`, or press **Search** at the left edge of the window, and type a word of the name. {kbd}`Up` and {kbd}`Down` go through the results, and {kbd}`Enter` opens one.
 
-> [!note] Picture: malachite-search-a-hub-palette
-> **Shows:** the search window with files, notes and other things that match a word.
-> **State:** a copy of the example Tank Lab; {kbd}`Ctrl K` pressed and `level` typed.
-> **Labels:** 1 the field, 2 a heading, 3 a note with its folder, 4 the keys.
-> **Crop:** the search window.
-> **Alt:** A search field with the word level, and under it the files, notes and tags that match, each kind under its own heading.
-> **Caption:** The result for `level` in the example Tank Lab.
+![A search field with the word level, and under it the files, notes and tags that match, each kind under its own heading.](../../shots/malachite-search-a-hub-palette-light.webp)
+
+*The result for `level` in the example Tank Lab.*
 
 The beginning of a word is enough, the words can come in any order, and one wrong letter is forgiven: `step respnse` still finds *Step response at 5 cm*.
 

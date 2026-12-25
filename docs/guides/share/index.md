@@ -6,12 +6,9 @@ What you do depends on who reads it. To send one note to somebody who has no Mal
 
 To write together, open the hub for others on your network. They work in their browser, on your files, and everybody sees the others type. If you use several computers yourself, a folder that Dropbox, OneDrive or a similar service copies between them is enough.
 
-> [!note] Picture: malachite-share-note
-> **Shows:** a note that two people write at the same time.
-> **State:** a copy of the example Tank Lab opened with `--share 127.0.0.2`; two browsers signed in at that address, as *Mei* and as *Tomas*; both have *Pump check* open; Mei has selected the words *60 %*, and her mouse pointer is over the note. The picture is the window of Tomas (Malachite's own window on `127.0.0.1` shows no pointers of others).
-> **Crop:** the note with its tab, and the discs of the people in the bar if they fit.
-> **Alt:** A note with the cursor and the selection of a second person, Mei, in colour.
-> **Caption:** Mei is in the same note, and her selection shows in her colour.
+![A note with the cursor and the selection of a second person, Mei, in colour.](../../shots/malachite-share-note-light.webp)
+
+*Mei is in the same note, and her selection shows in her colour.*
 
 ## Topics
 

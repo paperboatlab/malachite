@@ -6,12 +6,9 @@ Every link in a hub can be followed in both directions. Look at a single note's 
 
 Open a note and look at **Links** at the right. {kbd}`Ctrl Alt B` shows the panel or hides it.
 
-> [!note] Picture: malachite-explore-links-panel
-> **Shows:** the **Links** panel of a note, with its local graph, backlinks and links.
-> **State:** a copy of the example Tank Lab; *Pump check* open; **Links** at its top.
-> **Crop:** the **Links** panel, down to **History**.
-> **Alt:** A panel with a small graph of notes, four notes that link here with the line of each, and the links of the note.
-> **Caption:** Each backlink shows the line that holds the link.
+![A panel with a small graph of notes, four notes that link here with the line of each, and the links of the note.](../../shots/malachite-explore-links-panel-light.webp)
+
+*Each backlink shows the line that holds the link.*
 
 | Part | What it shows |
 | --- | --- |
@@ -27,12 +24,9 @@ Backlinks answer a question that folders can't: where did I use this? In Tank La
 
 Press {kbd}`Alt 3`, or **Graph** at the left edge of the window.
 
-> [!note] Picture: malachite-explore-links-graph
-> **Shows:** the graph of the whole hub.
-> **State:** a copy of the example Tank Lab; **Graph** open with **Whole hub** on; the pointer on *Step response at 5 cm*, so that its neighbours stand out.
-> **Crop:** the graph page.
-> **Alt:** Notes and files as circles with lines between them, one note and its neighbours in colour.
-> **Caption:** The notes and files of the hub, and the links between them.
+![Notes and files as circles with lines between them, one note and its neighbours in colour.](../../shots/malachite-explore-links-graph-light.webp)
+
+*The notes and files of the hub, and the links between them.*
 
 Every circle is a note or a file that a note links to, with the sign of its kind. A line is a link, thicker where there are several. Click a circle to open it, drag one to move it, and point at one to see what belongs to it.
 
@@ -44,13 +38,9 @@ To find the open note in it, choose {menu}`Note > Show in graph`.
 
 Press **Tree** at the right of the **Graph** page. The tree begins at the hub's first note, at the left, and follows the links from there. Every file stands in it once, as near to the first note as its links allow.
 
-> [!note] Picture: malachite-explore-links-tree
-> **Shows:** the hub as a tree that begins at one note.
-> **State:** a copy of the example Tank Lab; **Graph** open with **Whole hub** and **Tree** on.
-> **Labels:** 1 **Graph** and **Tree**, 2 the note the tree begins at.
-> **Crop:** the graph page.
-> **Alt:** A tree that begins at the note Tank Lab at the left and branches to the notes and files at the right.
-> **Caption:** From *Tank Lab* to every note and file, by the shortest way.
+![A tree that begins at the note Tank Lab at the left and branches to the notes and files at the right.](../../shots/malachite-explore-links-tree-light.webp)
+
+*From *Tank Lab* to every note and file, by the shortest way.*
 
 To begin at another note, right-click it and choose **Set as root**. A button with the name of the earlier note appears beside **Filter** and takes you back to it.
 

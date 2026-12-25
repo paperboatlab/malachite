@@ -40,12 +40,9 @@ A template is a note that a package brings along. Use one for notes that always 
 2. Choose a template. Its first lines show below the list.
 3. Press **Next…**, type a name, and press **Make the note**.
 
-> [!note] Picture: malachite-create-a-note-templates
-> **Shows:** the dialog **New note from a template** with a template chosen.
-> **State:** a copy of the example Tank Lab with a package `labnotes` in it that holds two templates, *Experiment* and *Weekly check*, made from two notes with **Make a package from these…** and installed; *Experiment* chosen, so that its first lines show.
-> **Crop:** the dialog.
-> **Alt:** A list with two note templates, the first one chosen, and its first lines below.
-> **Caption:** The templates of the package `labnotes`.
+![A list with two note templates, the first one chosen, and its first lines below.](../../shots/malachite-create-a-note-templates-light.webp)
+
+*The templates of the package `labnotes`.*
 
 The new note has the properties and the text of the template. The title is the name you typed, and the `id`, the time and the author are its own.
 

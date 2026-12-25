@@ -14,13 +14,9 @@ Type `![[` on an empty line, a part of the file's name, and {kbd}`Enter`:
 
 The first column goes along the bottom, and the names come from the first row of the file. In the app you can drag the plot, zoom into it, and measure between two cursors.
 
-> [!note] Picture: malachite-show-results-in-a-note-card
-> **Shows:** a CSV file drawn as a plot in a note, with two cursors that measure.
-> **State:** a hub `tank-study` with `drain.csv` (the file `docs/examples/drain.csv`) and a note *Drain readings* with the line `![[drain.csv]]`; **A/B** pressed below the plot and the two cursors at 20 s and 60 s; the pointer on the card, so that its menu button shows.
-> **Labels:** 1 the file, 2 its menu, 3 the cursors, 4 the buttons of the plot.
-> **Crop:** the card.
-> **Alt:** A plot of the level over the time, on a card with the name of its file, with two cursors and the values between them.
-> **Caption:** **A/B** puts two cursors on the plot and shows the difference between them.
+![A plot of the level over the time, on a card with the name of its file, with two cursors and the values between them.](../../shots/malachite-show-results-in-a-note-card-light.webp)
+
+***A/B** puts two cursors on the plot and shows the difference between them.*
 
 | Button below the plot | What it does |
 | --- | --- |
@@ -76,12 +72,9 @@ axislegend(ax)
 fig
 ```
 
-> [!note] Picture: malachite-show-results-in-a-note-plot
-> **Shows:** the output of a Julia cell: a plot with points and a line.
-> **State:** the note *Drain readings* with the Julia cell of this page, run once.
-> **Crop:** the output of the cell, from its head with the time to its foot.
-> **Alt:** The measured levels as points on the curve of the model, both falling from 40 cm to 0 in 85 s, with a legend.
-> **Caption:** The last line of the cell is the figure, so the cell shows it.
+![The measured levels as points on the curve of the model, both falling from 40 cm to 0 in 85 s, with a legend.](../../shots/malachite-show-results-in-a-note-plot-light.webp)
+
+*The last line of the cell is the figure, so the cell shows it.*
 
 If you don't have Julix, install the package by itself with `paperboat package install julixplot`. [Draw a figure](pb:julix/guides/see-results/draw-a-figure) in the Julix guide shows what else it can draw.
 

@@ -2,12 +2,9 @@
 
 Give the note the room it needs: hide the panels beside it, keep the notes you go back to in tabs, and set how large the text is and how wide it runs.
 
-> [!note] Picture: malachite-arrange-the-window-focus
-> **Shows:** a note in focus mode.
-> **State:** a copy of the example Tank Lab; *Step response at 5 cm* open and scrolled to its top; {kbd}`Ctrl Shift F` pressed.
-> **Crop:** the whole window.
-> **Alt:** Malachite with one note over the whole width, and the names Files and Links at the two edges.
-> **Caption:** Focus mode leaves the note alone in the window. **Files** and **Links** wait at the edges.
+![Malachite with one note over the whole width, and the names Files and Links at the two edges.](../../shots/malachite-arrange-the-window-focus-light.webp)
+
+*Focus mode leaves the note alone in the window. **Files** and **Links** wait at the edges.*
 
 ## Hide the panels
 

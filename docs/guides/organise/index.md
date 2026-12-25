@@ -6,12 +6,9 @@ A hub is a folder. Everything you see in Malachite is a file in it, so you can a
 
 Malachite keeps a version of a note each time you pause for a while, so an older text is never far away. When a note must not change any more, such as a finished measurement, you seal it. When a hub grows into a book, a list of links in its first note sets the order of the chapters.
 
-> [!note] Picture: malachite-organise-window
-> **Shows:** the files of a hub, a note, and the versions kept of it.
-> **State:** a copy of the example My Hub with the author *Mei*; the folders `balcony`, `pedal` and `uni` open in **Files**; *The fuzz pedal* open; three earlier versions of it made on different days, with a changed sentence each; **Links** scrolled so that **Versions** is in view.
-> **Crop:** the whole window.
-> **Alt:** Malachite with a tree of folders at the left, a note in the middle and a list of the note's versions at the right.
-> **Caption:** Everything is a file in one folder, and every note keeps its earlier versions.
+![Malachite with a tree of folders at the left, a note in the middle and a list of the note's versions at the right.](../../shots/malachite-organise-window-light.webp)
+
+*Everything is a file in one folder, and every note keeps its earlier versions.*
 
 ## Topics
 

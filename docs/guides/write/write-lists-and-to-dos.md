@@ -32,12 +32,9 @@ The note shows this as:
   - [ ] fully
 - [ ] Start the pump
 
-> [!note] Picture: malachite-write-lists-and-to-dos-list
-> **Shows:** a to-do list with two boxes ticked.
-> **State:** a copy of the example My Hub; *To do* (`todo.md`) open; the first two boxes ticked.
-> **Crop:** the note from its title to the last to-do.
-> **Alt:** A list of five to-dos with a box each, two of them ticked, with links to other notes.
-> **Caption:** A to-do can hold a link to the note where the work is.
+![A list of five to-dos with a box each, two of them ticked, with links to other notes.](../../shots/malachite-write-lists-and-to-dos-list-light.webp)
+
+*A to-do can hold a link to the note where the work is.*
 
 ## Turn text into a list, and back
 

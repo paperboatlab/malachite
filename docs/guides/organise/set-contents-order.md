@@ -2,12 +2,9 @@
 
 Give the notes of a hub an order, like the chapters of a book. **Files**, the [[guides/share/read-a-hub|reader]] and an [[guides/share/export-a-site|exported site]] then all follow it. A hub of loose notes does well without; a guide, a thesis or course notes want it.
 
-> [!note] Picture: malachite-set-contents-order-card
-> **Shows:** the contents block of a note, and **Files** in the same order.
-> **State:** the hub *Rig guide* of the tutorial *Publish a book*, finished; the root `index.md` open with the cursor outside the contents block, so that it shows as a card; the folder `rig` open in **Files**.
-> **Crop:** **Files** and the note beside it.
-> **Alt:** A tree of files in reading order, and the note that sets this order with a list of three chapters.
-> **Caption:** The list in the note sets the order of the tree and of the book.
+![A tree of files in reading order, and the note that sets this order with a list of three chapters.](../../shots/malachite-set-contents-order-card-light.webp)
+
+*The list in the note sets the order of the tree and of the book.*
 
 ## Write the list
 

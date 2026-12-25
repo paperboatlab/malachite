@@ -36,12 +36,9 @@ $$
 
 Click it. Its LaTeX opens again, in the field or in the block.
 
-> [!note] Picture: malachite-write-equations-edit
-> **Shows:** a formula being edited, with the drawn formula below its text.
-> **State:** a copy of the example Tank Lab; *Step response at 5 cm* open; the formula under *Model* clicked, so that its text shows.
-> **Crop:** the formula and the paragraph above it.
-> **Alt:** The text of a formula in LaTeX, and the formula as the note draws it.
-> **Caption:** Click a formula to edit its text.
+![The text of a formula in LaTeX, and the formula as the note draws it.](../../shots/malachite-write-equations-edit-light.webp)
+
+*Click a formula to edit its text.*
 
 ## Forms you often need
 

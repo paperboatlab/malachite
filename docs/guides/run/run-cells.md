@@ -27,13 +27,9 @@ A cell runs in the folder of its note, so the name of the file is enough.
 
 The first run of a language downloads it, which takes a few minutes. After that a cell starts at once.
 
-> [!note] Picture: malachite-run-cells-output
-> **Shows:** two Python cells of a note, each with its output below it.
-> **State:** a hub `tank-study` with `drain.csv` (the file `docs/examples/drain.csv`) and a note *Drain readings* that holds the first two cells of this page; both run; the cursor in the first.
-> **Labels:** 1 the language, 2 **Run**, 3 when it ran and how long it took, 4 the output, 5 the Python that ran it.
-> **Crop:** the two cells.
-> **Alt:** Two cells of Python with their code, the printed results below, and a foot that names the Python version.
-> **Caption:** The output stays below the cell and is saved with the hub.
+![Two cells of Python with their code, the printed results below, and a foot that names the Python version.](../../shots/malachite-run-cells-output-light.webp)
+
+*The output stays below the cell and is saved with the hub.*
 
 ## Go on from an earlier cell
 
@@ -94,12 +90,9 @@ Press **Stop** on the running cell. The session and its variables stay. If the c
 
 The **Runtimes** button in the bar lists the sessions of the hub. You can interrupt or restart each of them there.
 
-> [!note] Picture: malachite-run-cells-runtimes
-> **Shows:** the runtimes of the hub, one of them running a cell.
-> **State:** the note of the picture above with a third cell `import time; time.sleep(60)`, running; one Julia cell run before; the **Runtimes** list in the bar open.
-> **Crop:** the right end of the bar with the list.
-> **Alt:** A list with Python, busy with a cell, and Julia, idle, each with its memory and buttons to interrupt and restart.
-> **Caption:** The list says what runs and how much memory it holds.
+![A list with Python, busy with a cell, and Julia, idle, each with its memory and buttons to interrupt and restart.](../../shots/malachite-run-cells-runtimes-light.webp)
+
+*The list says what runs and how much memory it holds.*
 
 ## Write a file from a cell
 

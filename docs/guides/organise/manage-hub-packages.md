@@ -6,13 +6,9 @@ A hub can name the packages its notes rely on. Whoever opens the hub sees at onc
 
 A line across the top of the window lists what the hub needs, with a tick beside what you have. Press **Install** on a row, or **Install all**.
 
-> [!note] Picture: malachite-manage-hub-packages-notice
-> **Shows:** the line that says which packages a hub needs.
-> **State:** a hub *Furuta Lab* by *Mei*: a copy of the example Tank Lab with that name and author (`paperboat hub config`), the package `labnotes` of [[guides/organise/make-a-package|Make a package]] in it, and `julixplot = "^0.2.0"` and `optimization = "^0.2.0"` beside it under `[packages]` in `.paperboat/hub.toml`; `labnotes` and `julixplot` installed, `optimization` not.
-> **Labels:** 1 what the hub needs, 2 a package you have, 3 one that is missing, 4 **Install all**.
-> **Crop:** the notice and the top of the window.
-> **Alt:** A line that says the hub needs three packages. Two have a tick, the third has an Install button.
-> **Caption:** The hub is open and can be read. The missing package can wait until you need it.
+![A line that says the hub needs three packages. Two have a tick, the third has an Install button.](../../shots/malachite-manage-hub-packages-notice-light.webp)
+
+*The hub is open and can be read. The missing package can wait until you need it.*
 
 You can do this later. Notes open without the packages, and only a cell that uses a missing one fails until it is installed. The line goes away when everything is there, and **×** hides it until you open the hub again.
 
@@ -22,13 +18,9 @@ Each row says how things stand, for example *isn't installed: 0.2.3 fits* or *yo
 
 A hub can carry packages in its `packages` folder. If you made the hub, they are installed without a question. If somebody else made it, Malachite asks first.
 
-> [!note] Picture: malachite-manage-hub-packages-question
-> **Shows:** the question a hub asks when it brings a package of its own.
-> **State:** the hub *Furuta Lab* of the picture above, copied to another folder and opened for the first time, `labnotes` not installed.
-> **Labels:** 1 who made the hub, 2 the package, 3 **Trust this hub**, 4 the button that installs and opens.
-> **Crop:** the dialog.
-> **Alt:** A dialog that names who made the hub and lists its package, with buttons to install it or to open the hub without it.
-> **Caption:** Malachite asks before it installs what a hub brings with it.
+![A dialog that names who made the hub and lists its package, with buttons to install it or to open the hub without it.](../../shots/malachite-manage-hub-packages-question-light.webp)
+
+*Malachite asks before it installs what a hub brings with it.*
 
 Take the tick off a package you don't want. **Install 1 and open** installs the others, and **Open without them** installs none. Malachite asks again only when the hub brings a newer version.
 
@@ -52,13 +44,9 @@ When your notes use a package, name it in the hub, so that others get it too.
 2. Choose the package. The row says what will be written, such as *0.2.3 installed · would add julixplot = ^0.2.3*.
 3. Press **Add to this hub**.
 
-> [!note] Picture: malachite-manage-hub-packages-settings
-> **Shows:** the packages of a hub in its settings.
-> **State:** the hub of the first picture, with `julixplot` and `labnotes` installed and `optimization` not; {menu}`Settings > Hub > Packages` in view.
-> **Labels:** 1 what the hub wants, 2 what you have, 3 the button that takes a package off the hub.
-> **Crop:** the settings page from **Packages** down to **Trust this hub**.
-> **Alt:** A table with three packages, the versions the hub wants, where they come from and what is installed.
-> **Caption:** What the hub asks for, and what you have.
+![A table with three packages, the versions the hub wants, where they come from and what is installed.](../../shots/malachite-manage-hub-packages-settings-light.webp)
+
+*What the hub asks for, and what you have.*
 
 The list is a part of the hub's settings file, `.paperboat/hub.toml`:
 

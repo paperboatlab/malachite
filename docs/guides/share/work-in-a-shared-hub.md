@@ -12,12 +12,9 @@ If you want to share a hub yourself, see [[guides/share/share-a-hub|Share a hub]
 
 Each person has a colour. A disc with the first letter of the name stands in the bar and in **Files**, beside the note that the person has open.
 
-> [!note] Picture: malachite-work-in-a-shared-hub-people
-> **Shows:** the people menu, with who is in which note.
-> **State:** the shared hub of the picture `malachite-share-note`, in the window of Tomas at 1440 × 900; Mei has *Pump check* open, a third person *Lea* has *Tank level* open; the menu of the people in the bar open.
-> **Crop:** the right end of the bar with the open menu.
-> **Alt:** A menu with three people, each with a coloured disc and the note they have open.
-> **Caption:** Choose a person to go to the note they are in.
+![A menu with three people, each with a coloured disc and the note they have open.](../../shots/malachite-work-in-a-shared-hub-people-light.webp)
+
+*Choose a person to go to the note they are in.*
 
 Press the discs in the bar for the list of people. Choose a name, and Malachite opens the note that this person is in. A dashed ring instead of a full disc means that somebody has lost the connection; the list says since when.
 

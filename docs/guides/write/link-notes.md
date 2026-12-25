@@ -6,12 +6,9 @@ A link joins two notes, or a note and a file. Malachite follows it in both direc
 
 Type `[[` and a part of the name, choose the note in the list, and press {kbd}`Enter`.
 
-> [!note] Picture: malachite-link-notes-picker
-> **Shows:** the list of notes that opens when you type two square brackets.
-> **State:** a copy of the example Tank Lab; *Pump check* open; on a new line `See [[` typed, then `sensor` in the list.
-> **Crop:** the list with the line above it.
-> **Alt:** A list of notes and headings that match the word sensor.
-> **Caption:** Type `[[` and a part of the name. {kbd}`Enter` puts the link in.
+![A list of notes and headings that match the word sensor.](../../shots/malachite-link-notes-picker-light.webp)
+
+*Type `[[` and a part of the name. {kbd}`Enter` puts the link in.*
 
 The list also has the headings of your notes, shown as `note › Heading`, and the other files of the hub: scripts, data, flows. A click on the link opens the note. A file of another Paperboat app opens in that app.
 
@@ -37,12 +34,9 @@ A link that somebody typed by hand, or a script wrote, may also name a file that
 
 Point at a link. The pencil changes where it goes. The **⋯** menu acts on the note behind it: open it, rename it, copy the link, or move the note to the trash.
 
-> [!note] Picture: malachite-link-notes-menu
-> **Shows:** the buttons and the menu of a link.
-> **State:** a copy of the example Tank Lab; *Pump check* open; the pointer on the link *step-response-5cm*, its ⋯ menu open.
-> **Crop:** the paragraph and the menu.
-> **Alt:** A link with a pencil and a menu button beside it, the menu open.
-> **Caption:** Point at a link to change it.
+![A link with a pencil and a menu button beside it, the menu open.](../../shots/malachite-link-notes-menu-light.webp)
+
+*Point at a link to change it.*
 
 ## Rename a note that others link to
 

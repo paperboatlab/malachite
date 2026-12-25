@@ -6,8 +6,9 @@ A tutorial takes you from the start to a result, with everything you type on the
 
 ## Tutorials
 
-| **[[tutorials/lab-notebook\|Keep a lab notebook]]** | **[[tutorials/lab-report\|Write a lab report]]** | **[[tutorials/publish-a-book\|Publish a book]]** |
+| ![A board with the tests of a tank, one of them in progress and two done.](../shots/malachite-lab-notebook-result-light.webp) | ![A report with the title Drain test, a plot of the falling level and the formula of the law behind it.](../shots/malachite-lab-report-result-light.webp) | ![The reader with the chapters of a small book at the left and the page Wiring beside them.](../shots/malachite-publish-a-book-result-light.webp) |
 | --- | --- | --- |
+| **[[tutorials/lab-notebook\|Keep a lab notebook]]** | **[[tutorials/lab-report\|Write a lab report]]** | **[[tutorials/publish-a-book\|Publish a book]]** |
 | Plan a test, record it, and follow the project on a board. | Compute from a measurement, plot it, and send one file. | Give notes a reading order and make a website of them. |
 
 ```toctree
@@ -20,24 +21,9 @@ A tutorial takes you from the start to a result, with everything you type on the
 
 Both come with the package `paperboat-examples`. Press {kbd}`Ctrl K` and type the example's name.
 
-> [!note] Picture: malachite-examples-tank-lab
-> **Shows:** the example Tank Lab, on its note about the drift of a sensor.
-> **State:** a copy of the example Tank Lab; *Level sensor reads high above 8 cm* open; the card of `calibrate.jl` run once; scrolled so that the table and the plot are both in view.
-> **Place:** table *Examples*, column 1.
-> **Crop:** the whole window, which is 16:10.
-> **Alt:** Malachite with a lab note: a table of readings and the plot of a calibration.
-> **Caption:** none here, the table has the words.
-
-> [!note] Picture: malachite-examples-my-hub
-> **Shows:** the example My Hub, on its note about a guitar pedal.
-> **State:** a copy of the example My Hub; *The fuzz pedal* open at its top, so that the diagram of the signal chain is in view.
-> **Place:** table *Examples*, column 2.
-> **Crop:** the whole window, which is 16:10.
-> **Alt:** Malachite with a note about a guitar pedal and a drawing of its signal chain.
-> **Caption:** none here, the table has the words.
-
-| **Tank Lab** | **My Hub** |
+| ![Malachite with a lab note: a table of readings and the plot of a calibration.](../shots/malachite-examples-tank-lab-light.webp) | ![Malachite with a note about a guitar pedal and a drawing of its signal chain.](../shots/malachite-examples-my-hub-light.webp) |
 | --- | --- |
+| **Tank Lab** | **My Hub** |
 | A lab notebook about one water tank. It has a step response with a picture, a video, formulas and cells, a protocol with a PDF, a drifting sensor with its calibration, a test plan with a diagram, and a board. | A student's hub, with small things from every app: two homeworks with Python and Julia, a guitar pedal with a model and a flow, a flow that waters a balcony, a to-do list and a journal. |
 
 ## Related information

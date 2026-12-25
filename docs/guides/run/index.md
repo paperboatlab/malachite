@@ -6,12 +6,9 @@ A code block in Julia or Python is a cell: you run it, and its output appears be
 
 Cells and scripts run in a session, a running Julia or Python that remembers its variables from one run to the next. Paperboat starts it in a container, so you install neither language yourself. The output is kept in the hub: whoever opens the note later sees the result without running anything.
 
-> [!note] Picture: malachite-run-note
-> **Shows:** a script's card and a cell in one note, each with its output below it.
-> **State:** a copy of the example Tank Lab; *Step response at 5 cm* open, run once with {menu}`Note > Run all cells` (the first Julia run installs packages for some minutes); scrolled so that the card of `svgplot.py` and the cell `Plot(rows)` with its plot are in view.
-> **Crop:** the note.
-> **Alt:** A note with a Python script shown as a card, a short cell below it, and the plot the cell drew.
-> **Caption:** A script and a cell in one note. The cell uses what the script defined.
+![A note with a Python script shown as a card, a short cell below it, and the plot the cell drew.](../../shots/malachite-run-note-light.webp)
+
+*A script and a cell in one note. The cell uses what the script defined.*
 
 ## Topics
 

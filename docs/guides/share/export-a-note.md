@@ -2,12 +2,9 @@
 
 Send a note to somebody who has no Malachite. You get one HTML file with everything in it: the text, the pictures, the plots and the results of the cells. It opens in any browser, also without a connection.
 
-> [!note] Picture: malachite-export-a-note-file
-> **Shows:** an exported note, open in a browser.
-> **State:** *Step response at 5 cm* from a copy of the example Tank Lab, its cells run, exported with **Export note as HTML…** and the file opened in a browser at a width of 900 px.
-> **Crop:** the page from its title to the end of the formula.
-> **Alt:** A lab note in a browser, with a drawing of the tank and the formula of its model.
-> **Caption:** The exported file in a browser.
+![A lab note in a browser, with a drawing of the tank and the formula of its model.](../../shots/malachite-export-a-note-file-light.webp)
+
+*The exported file in a browser.*
 
 ## Make the file
 

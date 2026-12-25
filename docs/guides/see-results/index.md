@@ -6,12 +6,9 @@ A result rarely stands alone. You want the plot next to the sentence about it, t
 
 Over the whole hub there are three ways to look. **Search** finds a note or a file by its name. A view sorts notes by what their properties say, for example on a board with a column for each status. **Links** and the graph show which notes mention each other.
 
-> [!note] Picture: malachite-see-results-note
-> **Shows:** a note that draws a Simplicial flow in the page.
-> **State:** a copy of the example My Hub; `balcony/balcony.md` open, scrolled so that the whole flow is in view, with the sentence above it and the one below it.
-> **Crop:** the note and **Links** beside it.
-> **Alt:** A note with a flow of blocks drawn between two paragraphs, and the notes that link to it at the right.
-> **Caption:** The note draws the flow from its file, so it always shows the flow as it is.
+![A note with a flow of blocks drawn between two paragraphs, and the notes that link to it at the right.](../../shots/malachite-see-results-note-light.webp)
+
+*The note draws the flow from its file, so it always shows the flow as it is.*
 
 ## Topics
 

@@ -2,13 +2,9 @@
 
 A view shows the notes of a hub sorted by their [[guides/write/add-properties|properties]]: what is open, what belongs to a project, what is due this week. It is a second way through the hub, beside the folders, and every note can stand in as many views as you like.
 
-> [!note] Picture: malachite-use-views-board
-> **Shows:** the notes of a project on a board, one column for each status.
-> **State:** a copy of the example Tank Lab; **Views** open on *Tank level*, shown as **Board** and grouped by status.
-> **Labels:** 1 the view's name and file, 2 the filter, 3 **group by**, 4 **Board**, **List** and **Timeline**.
-> **Crop:** the view, down to the last card.
-> **Alt:** A board with the columns open, in progress, blocked and done, and five notes as cards.
-> **Caption:** The view *Tank level* of the example Tank Lab.
+![A board with the columns open, in progress, blocked and done, and five notes as cards.](../../shots/malachite-use-views-board-light.webp)
+
+*The view *Tank level* of the example Tank Lab.*
 
 ## Work on a board
 
@@ -40,12 +36,9 @@ After the first save there is no need to save again. What you change on the view
 | **List** | Comparing many notes: title, kind, status, tags, author, day and file in one table, the newest first |
 | **Timeline** | Seeing what overlaps and what is late |
 
-> [!note] Picture: malachite-use-views-timeline
-> **Shows:** the same notes on a timeline.
-> **State:** the view of the picture above, shown as **Timeline**.
-> **Crop:** the view, down to the last bar.
-> **Alt:** Five notes in rows by status, with bars that run from their creation to their due dates and a line for today.
-> **Caption:** A bar runs from the day a note was made to the day it is due. The line is today.
+![Five notes in rows by status, with bars that run from their creation to their due dates and a line for today.](../../shots/malachite-use-views-timeline-light.webp)
+
+*A bar runs from the day a note was made to the day it is due. The line is today.*
 
 On the timeline of a view you made yourself, each note is a diamond on the day it was created. To get bars up to the due date, add one line to the file of the view, `.paperboat/views/sensor-work.toml`:
 

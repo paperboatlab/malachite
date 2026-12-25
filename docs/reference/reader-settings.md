@@ -17,13 +17,9 @@ icon = "calendar"
 url = "https://booking.example.org/rig"
 ```
 
-> [!note] Picture: malachite-reader-settings-example
-> **Shows:** the reader with the settings of the file above.
-> **State:** the hub *Rig guide* of the tutorial *Publish a book*, finished; its `.paperboat/reader.toml` as on this page, with the picture `docs/examples/rig.svg` as `pictures/rig.svg`, a folder `drafts` with one note and one `.csv` file; opened with **Open in reader** on the page *Tank and pump*.
-> **Labels:** 1 the icon and the title, 2 the link.
-> **Crop:** the whole window, at 1200 × 700.
-> **Alt:** A reader with a blue icon and the title Rig guide at the left of its bar, a calendar button at the right, a narrow page, and no drafts in the contents.
-> **Caption:** The guide with its own icon, title, colour and link.
+![A reader with a blue icon and the title Rig guide at the left of its bar, a calendar button at the right, a narrow page, and no drafts in the contents.](../shots/malachite-reader-settings-example-light.webp)
+
+*The guide with its own icon, title, colour and link.*
 
 ## All settings
 

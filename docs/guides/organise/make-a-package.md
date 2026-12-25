@@ -36,13 +36,9 @@ A second note, `weekly-check.md`, has the jobs for every Monday.
 4. Under **Where**, keep **In this hub**. The package then travels with the hub, and everybody who opens the hub is offered it.
 5. Press **Make package**.
 
-> [!note] Picture: malachite-make-a-package-dialog
-> **Shows:** the dialog **Make a package**, filled in.
-> **State:** a copy of the example Tank Lab with a new folder `templates` that holds two notes, `experiment.md` with the text above and `weekly-check.md`; the folder right-clicked and **Make a package from these…** chosen; the name `labnotes` typed; *In this hub* chosen.
-> **Labels:** 1 the name, 2 the files, 3 what they become, 4 where the package goes.
-> **Crop:** the dialog.
-> **Alt:** A dialog with the name labnotes, two notes with a tick, what they become, a licence and a place.
-> **Caption:** Two notes become the templates of a package.
+![A dialog with the name labnotes, two notes with a tick, what they become, a licence and a place.](../../shots/malachite-make-a-package-dialog-light.webp)
+
+*Two notes become the templates of a package.*
 
 Malachite copies the notes to `packages/labnotes/` in the hub and installs the package for you. A notification says *labnotes 0.1.0 is ready*. Your own notes stay where they are. You can put them in the trash now, because the package has its own copies.
 

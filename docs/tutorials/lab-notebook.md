@@ -2,13 +2,9 @@
 
 You take the example Tank Lab, a notebook about one water tank, and carry its project on: read the first step test, plan the second one, compute what it should show, and follow both on a board. It takes about 15 minutes.
 
-> [!note] Picture: malachite-lab-notebook-result
-> **Shows:** the board of the project with the new note in the column *in progress*.
-> **State:** the copy of Tank Lab as this page leaves it: the note *Step response at 10 cm* made, linked and in progress, *Step response at 5 cm* done; **Views** open on *Tank level*.
-> **Place:** here, at the top. Also in tutorials/index.md, table *Tutorials*, column 1; in index.md, table *Featured examples*, column 1.
-> **Crop:** the whole window, which is 16:10.
-> **Alt:** A board with the tests of a tank, one of them in progress and two done.
-> **Caption:** The board at the end of this page: the first test is done, the second is running.
+![A board with the tests of a tank, one of them in progress and two done.](../shots/malachite-lab-notebook-result-light.webp)
+
+*The board at the end of this page: the first test is done, the second is running.*
 
 ## Before you start
 

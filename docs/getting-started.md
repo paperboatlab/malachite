@@ -4,13 +4,9 @@ Malachite is the Paperboat app for notes. A note holds your text, your data and 
 
 On this page you make a hub, write down a measurement, compute something from it, and link a second note. It takes about 15 minutes, part of it the first start of Python.
 
-> [!note] Picture: malachite-getting-started-window
-> **Shows:** the whole Malachite window with the note this page writes and the hub around it.
-> **State:** the hub `tank-study` as this page makes it: the notes *Drain test* and *Valve check* written as on the page, the Python cell run once so that `empty after 88 s` shows below it. *Drain test* is open; **Files** at the left and **Links** at the right are shown.
-> **Labels:** 1 the menu bar, 2 the hub's name, 3 **New note**, 4 the rail at the left edge, 5 **Files**, 6 the note, 7 **Links**.
-> **Crop:** the whole window.
-> **Alt:** The Malachite window: files at the left, a note with a cell and its result in the middle, links at the right.
-> **Caption:** The note you write on this page, in the hub you make for it.
+![The Malachite window: files at the left, a note with a cell and its result in the middle, links at the right.](shots/malachite-getting-started-window-light.webp)
+
+*The note you write on this page, in the hub you make for it.*
 
 ## The Malachite window
 

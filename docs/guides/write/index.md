@@ -6,12 +6,9 @@ A note is a Markdown file in your [hub](pb:paperboat/concepts/hubs), the folder 
 
 Above its text a note has properties, such as its kind, its status and its tags. In the text it has links to other notes and files. The properties let you sort notes on a board; the links let you follow a result back to the test it came from.
 
-> [!note] Picture: malachite-write-note
-> **Shows:** one note with properties, links, a tag, a table and a diagram.
-> **State:** a copy of the example Tank Lab; *Tank characterisation v2* open at its top; the pointer away from the table, so that no bar shows above it.
-> **Crop:** the note, from its path to the end of the diagram; make the window taller if the diagram is cut.
-> **Alt:** A note with its properties at the top, two paragraphs with links, a table of tests and a diagram.
-> **Caption:** Properties, text with links, a table and a diagram in one note.
+![A note with its properties at the top, two paragraphs with links, a table of tests and a diagram.](../../shots/malachite-write-note-light.webp)
+
+*Properties, text with links, a table and a diagram in one note.*
 
 ## Topics
 

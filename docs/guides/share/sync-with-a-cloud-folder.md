@@ -28,13 +28,9 @@ A sync app copies whole files and can't put two texts together. If you change *P
 
 Malachite looks for such copies when a hub opens. The bar says how many there are, and **Files** marks each of them with the word *conflict*.
 
-> [!note] Picture: malachite-sync-with-a-cloud-folder-conflict
-> **Shows:** a conflict copy, marked in **Files**.
-> **State:** a copy of the example Tank Lab in a folder `Dropbox`, with a file `projects/tank-level/notes/pump-check (Mei's conflicted copy 2026-12-01).md` beside `pump-check.md`, in which the gains are *kp 55, ki 3*; the hub opened again, the folder `notes` open in **Files**, the copy selected.
-> **Labels:** 1 the number of copies, 2 the copy.
-> **Crop:** the left part of the window: the bar with the name of the hub, **Files**, and the note.
-> **Alt:** The bar says that there is one conflict copy, and in the tree of files one note is marked as a conflict.
-> **Caption:** Malachite marks the copy that the sync app left.
+![The bar says that there is one conflict copy, and in the tree of files one note is marked as a conflict.](../../shots/malachite-sync-with-a-cloud-folder-conflict-light.webp)
+
+*Malachite marks the copy that the sync app left.*
 
 1. Open `pump-check.md` and the copy, each in its own tab, and compare them.
 2. Write what is right into `pump-check.md`.

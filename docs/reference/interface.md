@@ -12,13 +12,9 @@ Much of the window is the same in every Paperboat app. The [Paperboat guide](pb:
 
 The strip at the top: the menus, the hub you work in, and what is going on.
 
-> [!note] Picture: malachite-interface-bar
-> **Shows:** the bar at the top of the window in a shared hub.
-> **State:** a copy of the example Tank Lab opened with `--share`, a second browser signed in as *Mei*; a cell running, so that the runtimes button shows it.
-> **Labels:** 1 the menus, 2 the hub's sign, 3 the hub's name, 4 **New note** and its arrow, 5 the people, 6 the runtimes, 7 notifications, 8 the panels button.
-> **Crop:** the bar; in two rows if it gets too wide to read: its left end and its right end.
-> **Alt:** The bar with the menus and the hub at the left, and New note, people, runtimes, notifications and panels at the right.
-> **Caption:** The bar of a shared hub.
+![The bar with the menus and the hub at the left, and New note, people, runtimes, notifications and panels at the right.](../shots/malachite-interface-bar-light.webp)
+
+*The bar of a shared hub.*
 
 | Part | What it does |
 | --- | --- |
@@ -97,13 +93,9 @@ A right-click on a tab has **Close**, **Close others**, **Close to the right**, 
 
 The files of the hub as a tree.
 
-> [!note] Picture: malachite-interface-files
-> **Shows:** the **Files** panel with the menu of its head open.
-> **State:** a copy of the example My Hub; the folders `balcony` and `pedal` open; the ⋯ menu open with **Order** opened out.
-> **Labels:** 1 the number of files, 2 **New note**, 3 **New folder**, 4 the menu, 5 the button that hides the panel.
-> **Crop:** the panel and the menu.
-> **Alt:** A tree of files, and a menu with Collapse all, All files, Order and Trash.
-> **Caption:** The files of a hub, and the menu of the panel.
+![A tree of files, and a menu with Collapse all, All files, Order and Trash.](../shots/malachite-interface-files-light.webp)
+
+*The files of a hub, and the menu of the panel.*
 
 | At the head | What it does |
 | --- | --- |
@@ -154,13 +146,9 @@ The setting **Keep versions** of the hub says how long a file stays here. See [[
 
 The open note, as you read it and edit it.
 
-> [!note] Picture: malachite-interface-note
-> **Shows:** a note with its tab, its head, its properties and its foot opened.
-> **State:** a copy of the example Tank Lab; *Pump check* open and kept, *Step response at 5 cm* open in a second tab as a preview; the pointer on the foot, so that it shows all its buttons.
-> **Labels:** 1 a preview tab, 2 the path, 3 *saved*, 4 **Seal…**, 5 the properties, 6 **Add property**, 7 the foot.
-> **Crop:** the note with its tabs and its foot.
-> **Alt:** A note with two tabs above it, its path and the button Seal, its properties, and a foot with back, forward, words and text size.
-> **Caption:** The parts of a note.
+![A note with two tabs above it, its path and the button Seal, its properties, and a foot with back, forward, words and text size.](../shots/malachite-interface-note-light.webp)
+
+*The parts of a note.*
 
 | Part | What it shows and does |
 | --- | --- |
@@ -232,12 +220,9 @@ Notes and files as circles, with their links as lines. A link used more than onc
 
 What was done in the hub, the newest first, with the time, the file and the person.
 
-> [!note] Picture: malachite-interface-log
-> **Shows:** the activity log of a hub two people work in.
-> **State:** the shared hub of the picture `malachite-share-note`, after Mei made a note *Valve check*, renamed it and changed its status, and *lab* ran a cell and sealed *Pump check*; **Log** open.
-> **Crop:** the page, down to the last line.
-> **Alt:** A list of what was done in the hub, each with its time, the note and the person.
-> **Caption:** Each line says what was done, to which file and by whom.
+![A list of what was done in the hub, each with its time, the note and the person.](../shots/malachite-interface-log-light.webp)
+
+*Each line says what was done, to which file and by whom.*
 
 Lines are only ever added. Each computer writes files of its own, one a month, in `.paperboat/log/`, so two people never write to the same one.
 
@@ -267,12 +252,9 @@ The line below the list says what the selected row does, or why it can't run now
 
 {kbd}`Ctrl ,` opens the settings, on five pages. A change applies at once.
 
-> [!note] Picture: malachite-interface-settings
-> **Shows:** the settings, on the page **Malachite**.
-> **State:** a copy of the example Tank Lab; {kbd}`Ctrl ,` pressed and **Malachite** chosen.
-> **Crop:** the dialog.
-> **Alt:** The settings with five pages at the left, and the size of the note's text, its margin and the files shown at the right.
-> **Caption:** The settings that only Malachite has.
+![The settings with five pages at the left, and the size of the note's text, its margin and the files shown at the right.](../shots/malachite-interface-settings-light.webp)
+
+*The settings that only Malachite has.*
 
 [[reference/settings|Settings]] lists every one with its values.
 

@@ -14,12 +14,9 @@ Press {kbd}`Backspace` right after the change to get the characters back as text
 
 Type `/` on an empty line, or after a space, to see everything a note can hold. Go on typing to narrow the list, for example `/eq` for an equation, and press {kbd}`Enter`.
 
-> [!note] Picture: malachite-edit-a-note-slash
-> **Shows:** the menu of blocks, opened by a slash on an empty line.
-> **State:** a copy of the example Tank Lab; *Pump check* open; `/` typed on a new line below its paragraph; nothing typed in the menu yet.
-> **Crop:** the menu with the lines of the note above it.
-> **Alt:** A menu with blocks to insert: a code block, text, three headings, lists and a to-do.
-> **Caption:** Type `/` on an empty line, then a few letters of what you want.
+![A menu with blocks to insert: a code block, text, three headings, lists and a to-do.](../../shots/malachite-edit-a-note-slash-light.webp)
+
+*Type `/` on an empty line, then a few letters of what you want.*
 
 | Group | What it has |
 | --- | --- |
@@ -34,12 +31,9 @@ Type `/` on an empty line, or after a space, to see everything a note can hold. 
 
 Select words, and a small bar appears above them.
 
-> [!note] Picture: malachite-edit-a-note-format
-> **Shows:** the format bar above selected words.
-> **State:** a copy of the example Tank Lab; *Pump check* open; the words *60 % in 0.8 s* selected with the mouse.
-> **Crop:** the paragraph and the bar above it, about 700 px wide.
-> **Alt:** A small bar with bold, italic, strikethrough, code, link and formula above selected words.
-> **Caption:** The bar appears over the words you select.
+![A small bar with bold, italic, strikethrough, code, link and formula above selected words.](../../shots/malachite-edit-a-note-format-light.webp)
+
+*The bar appears over the words you select.*
 
 You can type the marks instead: `**bold**`, `*italic*`, `~~struck out~~` and `` `code` ``. The format starts with the opening mark and ends with the closing one, or with {kbd}`Esc`.
 

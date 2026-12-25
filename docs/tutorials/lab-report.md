@@ -2,13 +2,9 @@
 
 You write up a small experiment: how fast a tank drains through its valve. The report holds the readings, the theory and the computation, and at the end you send it as one file. It takes about 15 minutes.
 
-> [!note] Picture: malachite-lab-report-result
-> **Shows:** the finished report.
-> **State:** the hub *Drain study* and the note *Drain test* as this page makes them, the cell run; scrolled so that the title *Drain test* is at the top and the plot of `drain.csv` and the formula of the law are in view; `drain.csv` beside the note in **Files**.
-> **Place:** here, at the top. Also in tutorials/index.md, table *Tutorials*, column 2; in index.md, table *Featured examples*, column 2.
-> **Crop:** the whole window, which is 16:10.
-> **Alt:** A report with the title Drain test, a plot of the falling level and the formula of the law behind it.
-> **Caption:** The report at the end of this page, from its title to the theory.
+![A report with the title Drain test, a plot of the falling level and the formula of the law behind it.](../shots/malachite-lab-report-result-light.webp)
+
+*The report at the end of this page, from its title to the theory.*
 
 ## Before you start
 

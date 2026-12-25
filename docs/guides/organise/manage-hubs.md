@@ -9,12 +9,9 @@ Malachite always works in a hub: a folder with the notes, data and code of one p
 
 The hub is the folder `Furuta Lab` in `Documents/paperboat`, and Malachite works in it at once.
 
-> [!note] Picture: malachite-manage-hubs-start
-> **Shows:** the Start page with a few hubs opened before.
-> **State:** no hub open; the hubs *Furuta Lab*, *tank-study* and *my-hub* opened before, and one single note.
-> **Crop:** the middle of the page: the buttons and the list beside them.
-> **Alt:** The Start page with buttons to open or make a hub, a folder, a file or a note, and a list of recent hubs.
-> **Caption:** Without a hub, Malachite opens on this page.
+![The Start page with buttons to open or make a hub, a folder, a file or a note, and a list of recent hubs.](../../shots/malachite-manage-hubs-start-light.webp)
+
+*Without a hub, Malachite opens on this page.*
 
 ## Turn a folder into a hub
 

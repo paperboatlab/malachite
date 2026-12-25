@@ -2,12 +2,9 @@
 
 Put an [[guides/share/export-a-site|exported hub]] online, as a website of its own or as a part of a page that you already have.
 
-> [!note] Picture: malachite-publish-on-a-website-embed
-> **Shows:** a book inside a page of another website.
-> **State:** the site exported from the hub *Rig guide* of the tutorial *Publish a book*, in a folder `guide` beside the HTML page of this task, whose own header says *Furuta Lab*; both served by `python3 -m http.server`; the page opened in a browser at 1440 × 900.
-> **Crop:** the browser's page.
-> **Alt:** A web page with a dark blue header, and below it the contents and a page of the book.
-> **Caption:** The blue header belongs to the website. Everything below it is the book.
+![A web page with a dark blue header, and below it the contents and a page of the book.](../../shots/malachite-publish-on-a-website-embed-light.webp)
+
+*The blue header belongs to the website. Everything below it is the book.*
 
 ## As a website of its own
 

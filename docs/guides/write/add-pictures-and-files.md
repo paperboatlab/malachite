@@ -36,12 +36,9 @@ A script becomes a card that runs it, a Simplicial flow shows its blocks, and an
 
 Point at the picture and press **Edit (crop, rotate)**. In the editor you can crop and turn the picture, draw arrows and boxes, write on it, number its parts, or cover something that shouldn't be seen.
 
-> [!note] Picture: malachite-add-pictures-and-files-editor
-> **Shows:** the picture editor on the drawing of the tank rig.
-> **State:** a copy of the example Tank Lab; *Step response at 5 cm* open; **Edit (crop, rotate)** pressed on the picture of the rig; an arrow drawn that points at the level sensor, and the numbers 1 at the pump and 2 at the outlet valve; the tool **Crop** chosen with a frame around the tank.
-> **Crop:** the editor's dialog.
-> **Alt:** A picture of a tank rig with an arrow, two numbers and a crop frame, and the row of tools above it.
-> **Caption:** Mark up or crop a picture without leaving the note.
+![A picture of a tank rig with an arrow, two numbers and a crop frame, and the row of tools above it.](../../shots/malachite-add-pictures-and-files-editor-light.webp)
+
+*Mark up or crop a picture without leaving the note.*
 
 **Save** writes over the picture. The one from before goes to the trash, where you can get it back.
 

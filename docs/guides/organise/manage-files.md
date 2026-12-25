@@ -2,12 +2,9 @@
 
 **Files**, at the left of the window, is the folder of your hub. Make, rename, move and delete files there: Malachite then keeps the links between your notes right, and you can undo every step.
 
-> [!note] Picture: malachite-manage-files-menu
-> **Shows:** the menu of a note in **Files**.
-> **State:** a copy of the example Tank Lab; the folder `projects/tank-level/notes` open in **Files**; a right-click on `pump-check.md`.
-> **Crop:** the **Files** panel and the menu.
-> **Alt:** A tree of files with the menu of one note: open, seal, make a package, rename, copy a link, move to trash.
-> **Caption:** A right-click opens the menu of a file or folder.
+![A tree of files with the menu of one note: open, seal, make a package, rename, copy a link, move to trash.](../../shots/malachite-manage-files-menu-light.webp)
+
+*A right-click opens the menu of a file or folder.*
 
 ## Make files and folders
 
@@ -40,12 +37,9 @@ A folder moves with everything in it. For one with more than 100 files, Malachit
 1. Open the menu **⋯** at the head of **Files** and choose **Trash**.
 2. Press **Restore** beside the file.
 
-> [!note] Picture: malachite-manage-files-trash
-> **Shows:** the trash of a hub with two files in it.
-> **State:** a copy of the example Tank Lab; `projects/tank-level/sweep.jl` and `projects/tank-level/media/step-5cm.webm` moved to the trash; **Trash** chosen in the **⋯** menu of **Files**.
-> **Crop:** the **Trash** panel.
-> **Alt:** The trash with two files, each with its folder, a button to restore it and one to delete it.
-> **Caption:** The trash takes the place of the tree. **Files** brings the tree back.
+![The trash with two files, each with its folder, a button to restore it and one to delete it.](../../shots/malachite-manage-files-trash-light.webp)
+
+*The trash takes the place of the tree. **Files** brings the tree back.*
 
 The file goes back to its folder. If another file has the name by now, the old one comes back as `sweep (restored).jl`.
 

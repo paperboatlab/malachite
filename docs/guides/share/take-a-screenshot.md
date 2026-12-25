@@ -2,13 +2,9 @@
 
 Take a picture of a plot or of the whole window, put numbers and arrows on it, and save it in the hub. Every Paperboat app has this tool. In Malachite the picture can go straight into a note, where it follows the light or dark theme of the reader.
 
-> [!note] Picture: malachite-take-a-screenshot-editor
-> **Shows:** a picture of a note's plot, marked with two numbers.
-> **State:** a copy of the example Tank Lab; *Step response at 5 cm* open and scrolled to the plot of `identify.jl`, which has run; {menu}`View > Screenshot and annotate…` with *A region* drawn around the plot and *Light and dark*; the marks 1 at the peak and 2 where the level settles, with the legends *peak 5.43 cm* and *settled after 38 s*.
-> **Labels:** 1 the tools, 2 the marks and their legends, 3 **Save…**.
-> **Crop:** the whole editor.
-> **Alt:** The screenshot editor with a plot of the tank's level, two numbered marks on it and their legends at the right.
-> **Caption:** Mark the parts of a picture before you save it.
+![The screenshot editor with a plot of the tank's level, two numbered marks on it and their legends at the right.](../../shots/malachite-take-a-screenshot-editor-light.webp)
+
+*Mark the parts of a picture before you save it.*
 
 ## Take and mark the picture
 

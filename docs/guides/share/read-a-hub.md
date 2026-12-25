@@ -2,13 +2,9 @@
 
 Read the notes of a hub in order, page after page, as you would read a manual. Malachite reader shows them in a window of its own, with the contents at the side and a search over all the text. Use it to read somebody else's hub, or to see your own the way its readers do before you [[guides/share/export-a-site|publish it]].
 
-> [!note] Picture: malachite-read-a-hub-window
-> **Shows:** the reader on a page of a book.
-> **State:** the hub *Rig guide* of the tutorial *Publish a book*, finished; opened with **Open in reader** on the page *Tank and pump*, whose two headings stand under **On this page**; the chapter *The rig* open in the contents.
-> **Labels:** 1 the contents, 2 **Search**, 3 the page, 4 **On this page**, 5 **Previous** and **Next**.
-> **Crop:** the whole window.
-> **Alt:** The reader with the chapters at the left, a page in the middle and its headings at the right.
-> **Caption:** The reader shows the hub as a book.
+![The reader with the chapters at the left, a page in the middle and its headings at the right.](../../shots/malachite-read-a-hub-window-light.webp)
+
+*The reader shows the hub as a book.*
 
 ## Open the reader
 

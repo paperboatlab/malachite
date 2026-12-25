@@ -2,12 +2,9 @@
 
 Properties are short facts about a note: what kind it is, how far it has got, when it is due. They stand above the title, and [[guides/see-results/use-views|views]] sort and filter notes by them.
 
-> [!note] Picture: malachite-add-properties-table
-> **Shows:** the properties of a note, with the menu that adds one.
-> **State:** a copy of the example Tank Lab; *Pump check* open; the menu of **Add property** open.
-> **Crop:** the properties and the menu.
-> **Alt:** A list of properties with created, author, project, kind, status and tags, and a menu that offers due and assignee.
-> **Caption:** The menu offers the properties this note doesn't have yet.
+![A list of properties with created, author, project, kind, status and tags, and a menu that offers due and assignee.](../../shots/malachite-add-properties-table-light.webp)
+
+*The menu offers the properties this note doesn't have yet.*
 
 ## Add a property
 

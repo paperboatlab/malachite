@@ -8,12 +8,9 @@ Seal a note when its text must stay as it is: a finished measurement, a calibrat
 2. Press **Seal…** at the right of the note's path.
 3. Press **Seal**.
 
-> [!note] Picture: malachite-seal-a-note-sealed
-> **Shows:** a sealed note, with the word *sealed* in its head and the time among its properties.
-> **State:** a copy of the example Tank Lab; *Pump check* sealed with **Seal…**, with the author *Mei*.
-> **Crop:** the note from its path to the end of the text.
-> **Alt:** A note whose head says sealed, with the status sealed and the time of the seal among its properties.
-> **Caption:** A sealed note says so in its head, and shows when it was sealed.
+![A note whose head says sealed, with the status sealed and the time of the seal among its properties.](../../shots/malachite-seal-a-note-sealed-light.webp)
+
+*A sealed note says so in its head, and shows when it was sealed.*
 
 The note now says *sealed* where it said *saved*, its **status** is *sealed*, and the time stands among its properties. In the file they are four lines:
 

@@ -21,13 +21,9 @@ Drinkable after 11.0 min by Euler (dt = 1.0), 11.2 min exactly.
 Euler is never more than 0.66 °C off in the first hour.
 ```
 
-> [!note] Picture: malachite-run-a-script-card
-> **Shows:** the card of a Julia script after a run, its source folded.
-> **State:** a copy of the example My Hub; *How fast does my coffee cool?* open; the card of `cooling.jl` run once.
-> **Labels:** 1 the file, 2 the state, 3 **Run**, 4 the source, 5 the output.
-> **Crop:** the card with the sentence above it.
-> **Alt:** A card with the name of a script, a Run button, the folded source and the printed result.
-> **Caption:** The card shows the script itself, so the note and the file never differ.
+![A card with the name of a script, a Run button, the folded source and the printed result.](../../shots/malachite-run-a-script-card-light.webp)
+
+*The card shows the script itself, so the note and the file never differ.*
 
 The code is folded; press **Source** to read it. The script runs in its own folder, so it finds the files beside it by their plain names.
 
