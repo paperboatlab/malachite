@@ -260,13 +260,14 @@ export function mediaHtml(hub: ReaderHub, p: string, alt: string): string {
   return pictureHtml(hub, p, alt, "rd-media");
 }
 
-/** A picture: the file, or the light and dark pair it is one of (pairs.ts), each shown in its theme by app.css. */
+/** A picture: the file, or the light and dark pair it is one of (pairs.ts), each shown in its theme by app.css. With
+ *  no words its alternative text is empty: a file's name says nothing of a picture (the line in italics under it does,
+ *  where there is one: render.ts). */
 export function pictureHtml(hub: ReaderHub, p: string, alt: string, cls = ""): string {
-  const words = alt || baseName(p); // as the editing view: a picture with no words is named by its file
   const img = (f: string, side?: "light" | "dark") => {
     const c = [cls, side && `pair-${side}`].filter(Boolean).join(" "),
       w = hub.width?.(f);
-    return `<img${c ? ` class="${c}"` : ""} src="${esc((hub.src ?? rawSrc)(f))}" alt="${esc(words)}"${w ? ` width="${w}"` : ""}>`;
+    return `<img${c ? ` class="${c}"` : ""} src="${esc((hub.src ?? rawSrc)(f))}" alt="${esc(alt)}"${w ? ` width="${w}"` : ""}>`;
   };
   const pair = pairOf(p, (t) => hub.resolve(t) === t);
   return pair ? img(pair.light, "light") + img(pair.dark, "dark") : img(p);

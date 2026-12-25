@@ -1,7 +1,8 @@
 // A note reads in the reader as it does in the editing view: a picture on its own line is a figure with its words as
-// the caption, every picture has alternative text (its words, else its file's name), a to-do is a box with no bullet,
-// an HTML comment shows nowhere, and an embedded note's headings are no part of the page's On this page. A link to a
-// note reads as its title unless it has words, and says where it leads. Needs the build; some tests a Chrome.
+// the caption, a picture's alternative text is its words, else the line in italics under it, else empty, a to-do is a
+// box with no bullet, an HTML comment shows nowhere, and an embedded note's headings are no part of the page's On this
+// page. A link to a note reads as its title unless it has words, and says where it leads. Needs the build; some tests
+// a Chrome.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -38,14 +39,14 @@ test("a picture on its own line is a figure with its caption, and every picture 
     assert.match(html, /^<figure class="media img"><img [^>]*alt="The rig"[^>]*><figcaption>The rig<\/figcaption>/);
     assert.doesNotMatch(html, /<p>/, body);
   }
-  // no words: no caption, and the file's name for a screen reader
-  const bare = render("![[rig.png]]\n");
-  assert.match(bare, /^<figure class="media img"><img [^>]*alt="rig\.png"[^>]*><\/figure>/);
+  // no words: no caption, and no alternative text (a file's name says nothing of a picture)
+  for (const body of ["![[rig.png]]\n", "![](rig.png)\n", "![[loop.diagram.svg]]\n"])
+    assert.match(render(body), /^<figure class="[^"]*"><img [^>]*alt=""[^>]*><\/figure>/, body);
   // among words it stays in its sentence
   const within = render("Press ![Stop](rig.png) to stop, or ![[rig.png]].\n");
   assert.doesNotMatch(within, /<figure|<figcaption/);
   assert.match(within, /alt="Stop"/);
-  assert.match(within, /alt="rig\.png"/);
+  assert.match(within, /alt=""/);
   // a diagram has the diagram's figure
   const diagram = render("![[loop.diagram.svg|The loop]]\n");
   assert.match(diagram, /^<figure class="dg-fig"><img [^>]*alt="The loop"[^>]*><figcaption><b>The loop<\/b>/);
@@ -63,6 +64,13 @@ test("the italic paragraph under a picture is its caption, and the words in the 
   // a blank line between, as the apps' guides write it, and the line right under the picture
   for (const body of [`![The rig](rig.png)\n\n${line}\n`, `![[rig.png|The rig]]\n${line}\n`])
     assert.match(render(body), written, body);
+  // a picture or a diagram with no words of its own: the line's words, plain, are its alternative text too
+  for (const body of [`![[rig.png]]\n\n${line}\n`, `![[loop.diagram.svg]]\n${line}\n`, `![](rig.png)\n\n${line}\n`])
+    assert.match(
+      render(body),
+      /<img [^>]*alt="The rig before a run, see the list\."[^>]*><figcaption class="written">/,
+      body,
+    );
   // italic only in part: the caption is the words in the brackets, the line stays a line
   assert.match(
     render("![The rig](rig.png)\n\n*Before* a run.\n"),

@@ -128,8 +128,9 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
   const shows = (t: Tokens.Generic) => t.type === "image" || (t.type === "wiki" && !!t.embed);
   /** A picture on a line of its own as the editing view draws one (noteDocument.ts `asEmbed`): a figure, its words the
    *  caption; a diagram in its own figure (Diagram.tsx). `written`, the line in italics under it, is the caption where
-   *  there is one, and the words stay the picture's alternative text. "" when `t`, drawn as `html`, is no picture. */
-  const figure = (t: Tokens.Generic, html: string, written?: string) => {
+   *  there is one, and the words stay the picture's alternative text; with none, the line is that too. "" when `t`,
+   *  drawn as `html`, is no picture. */
+  const figure = (t: Tokens.Generic, html: string, written?: { html: string; words: string }) => {
     const image = t.type === "image";
     if (!shows(t) || !/^(<a [^>]*>)?<img\b/.test(html)) return "";
     const words = esc(image ? wordsOf((t as Tokens.Image).tokens) : unescaped((t as Wiki).words));
@@ -138,11 +139,12 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       : ["media img", words];
     const under =
       written !== undefined
-        ? `<figcaption class="written">${written}</figcaption>`
+        ? `<figcaption class="written">${written.html}</figcaption>`
         : words
           ? `<figcaption>${caption}</figcaption>`
           : "";
-    return `<figure class="${cls}">${html}${under}</figure>`;
+    const said = written && !words ? html.replace(/ alt=""/g, () => ` alt="${esc(written.words)}"`) : html;
+    return `<figure class="${cls}">${said}${under}</figure>`;
   };
   // an embedded note's text: its own embeds are links (no note in a note in a note)
   const nested = (md: string, at: string) => renderer(hub, at, { flat: true })(md);
@@ -328,7 +330,8 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         if (first && shows(first) && (!line || joined)) {
           const next = !line && t.after ? italic(t.after.tokens) : null,
             words = joined ? (line.tokens ?? []) : next,
-            fig = figure(first, drawn[t.tokens.indexOf(first)], words ? this.parser.parseInline(words) : undefined);
+            written = words ? { html: this.parser.parseInline(words), words: wordsOf(words) } : undefined,
+            fig = figure(first, drawn[t.tokens.indexOf(first)], written);
           if (fig) {
             if (next) t.after!.taken = true;
             return `${fig}\n`;
