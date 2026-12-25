@@ -1652,7 +1652,7 @@ export const MESSAGES = msg([
     detail: "{pages} pages to {folder}",
     params: { pages: "how many pages", folder: "the folder" },
     meaning:
-      "The hub is a folder of pages now, which any static server shows; the next export goes to the same folder.",
+      "The hub is a folder of pages now, which any static server shows; the next export asks for the folder again, starting at this one.",
     fix: "Open in browser shows it; Show folder opens the folder.",
   },
   {

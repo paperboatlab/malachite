@@ -341,8 +341,8 @@ export const api = {
   readerContents: () => call<Contents>("GET", "/api/reader/contents"),
   /** Where this hub was last exported as a site on this machine (null: never). */
   siteFolder: () => call<{ folder: string | null; shown?: string }>("GET", "/api/reader/export"),
-  /** Exports the hub as a site to `folder`, else to where it went last; remembered for the next. */
-  exportSite: (folder?: string) =>
+  /** Exports the hub as a site to `folder` (a full path); remembered as the last. */
+  exportSite: (folder: string) =>
     call<{ folder: string; shown: string; pages: number; files: number }>("POST", "/api/reader/export", { folder }),
   /** Shows the last export's folder in the system's file manager. */
   revealSite: () => call("POST", "/api/reader/export/reveal", {}),

@@ -68,8 +68,8 @@ export type WindowCommandsOf = {
   openFile: () => void;
   openFolder: () => void;
   openSwitcher: () => void;
-  /** A folder the shell picks, else one typed (hubFlow.ts). */
-  pickFolder: (title: string) => Promise<string | null>;
+  /** A folder the shell picks, else one typed, starting at `at` (hubFlow.ts). */
+  pickFolder: (title: string, at?: string) => Promise<string | null>;
   own: (p?: string | null) => boolean;
   recentItems: MenuEntry[];
   ro: boolean;
@@ -200,12 +200,12 @@ export function useWindowCommands(o: WindowCommandsOf) {
           `/reader/${current?.endsWith(".md") ? `?page=${encodeURIComponent(pageId(current))}` : ""}`,
           "Malachite reader",
         ),
-      // the hub as a site: to the folder of its last export on this machine, else to one asked for (outside the hub);
+      // the hub as a site: to a folder asked for (outside the hub), starting at that of its last export on this machine;
       // the toast opens it as a static server shows it (/site/) or shows the folder
       exportSite: async () => {
         try {
-          const last = (await api.siteFolder()).folder;
-          const folder = last ?? (await pickFolder("Export the hub as a site to a folder"));
+          const last = (await api.siteFolder()).folder ?? undefined;
+          const folder = await pickFolder("Export the hub as a site to a folder", last);
           if (!folder) return;
           const id = show({ ...toast("malachite.msg.site-exporting"), state: "working" });
           const r = await api.exportSite(folder).catch((e: Error) => {
