@@ -1,0 +1,41 @@
+version = 1
+app = "malachite"
+name = "malachite-run-note"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=projects/tank-level/notes/step-response-5cm.md"
+
+[shots.crop]
+on = { help = "malachite.panel.note" }
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 4
+
+[[step]]
+click = { text = "Note", in = { label = "Menus" } }
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "const b = [...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent.trim().startsWith('Run all cells') && b.offsetParent); if (!b) throw new Error([...document.querySelectorAll('[role=menuitem]')].map(b => b.textContent).join(';')); b.click()"
+
+[[step]]
+eval = "new Promise((ok, no) => { const end = Date.now() + 800000; const t = setInterval(() => { const p = [...document.querySelectorAll('.pm-code')].find(c => c.innerText.includes('Plot(rows)')); const o = p && p.querySelector('.cell .out img, .cell .out svg'); if (o && !document.querySelector('.cell.run')) { clearInterval(t); ok(1); } else if (Date.now() > end) { clearInterval(t); no(p && p.innerText.slice(0, 600)); } }, 2000); })"
+
+[[step]]
+sleep = 20
+
+[[step]]
+eval = "const c = document.querySelector('[aria-label=\"Run card projects/tank-level/svgplot.py\"]'); (c.closest('.pm-embed') || c).scrollIntoView({block: 'start'})"
+
+[[step]]
+sleep = 3
+
