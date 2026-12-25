@@ -44,9 +44,10 @@ export type ReaderHub = {
   /** A file's bytes, or null, for a page that takes its files along (an export): the files a mesh names beside itself
    *  are found in them and go along too. */
   bytes?: (path: string) => Uint8Array | null;
-  /** How wide a picture is drawn (never wider than the column), where that isn't its size in pixels: a screenshot taken at
-   *  a higher density (reader.toml's `shots_scale`). */
-  width?: (path: string) => number | undefined;
+  /** The size a picture is drawn at (never wider than the column), written on its `<img>` so that the page holds its
+   *  place before the picture has come: its size in pixels, or less for a screenshot taken at a higher density
+   *  (reader.toml's `shots_scale`). Undefined when the file says none. */
+  size?: (path: string) => { width: number; height: number } | undefined;
   /** Where a link to a hub file goes (the export's page); none unless given: the page opens `data-wl` itself. */
   href?: (path: string) => string | undefined;
   /** A note's title (its front matter title, else its first heading): the words of a `toctree` block's list; none given
@@ -276,8 +277,9 @@ export function mediaHtml(hub: ReaderHub, p: string, alt: string): string {
 export function pictureHtml(hub: ReaderHub, p: string, alt: string, cls = ""): string {
   const img = (f: string, side?: "light" | "dark") => {
     const c = [cls, side && `pair-${side}`].filter(Boolean).join(" "),
-      w = hub.width?.(f);
-    return `<img${c ? ` class="${c}"` : ""} src="${esc((hub.src ?? rawSrc)(f))}" alt="${esc(alt)}"${w ? ` width="${w}"` : ""}>`;
+      size = hub.size?.(f),
+      sized = size ? ` width="${size.width}" height="${size.height}"` : "";
+    return `<img${c ? ` class="${c}"` : ""} src="${esc((hub.src ?? rawSrc)(f))}" alt="${esc(alt)}"${sized}>`;
   };
   const pair = pairOf(p, (t) => hub.resolve(t) === t);
   return pair ? img(pair.light, "light") + img(pair.dark, "dark") : img(p);

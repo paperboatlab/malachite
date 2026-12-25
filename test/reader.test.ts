@@ -329,7 +329,7 @@ test("every embed's static form: the fixture hub's pages are their kept copies",
       card("Embed e1.md#Result"),
       /E1 on the rig[\s\S]*It <strong>held<\/strong>[\s\S]*data-wl="fit.py">fit.py<\/a>/,
     );
-    assert.match(card("Embed e1.md"), /<img src="\/api\/raw\?path=pictures%2Fdot\.png" alt="">/);
+    assert.match(card("Embed e1.md"), /<img src="\/api\/raw\?path=pictures%2Fdot\.png" alt="" width="1" height="1">/);
     assert.match(card("Embed e1.md#Nope"), /has no heading “Nope”\. It has:[\s\S]*Result/);
     // a CSV's plot as SVG, names as rows, over 1 MB named
     assert.match(card("Embed runs/run.csv"), /4 rows · 3 columns[\s\S]*theta[\s\S]*<svg class="rd-plot"/);
@@ -359,7 +359,10 @@ test("every embed's static form: the fixture hub's pages are their kept copies",
     assert.match(card("Embed flows/pid.pss"), /subsystem[\s\S]*aria-label="pid: pid"/);
     assert.match(card("Embed bar.pst"), /station[\s\S]*aria-label="pour-1: dispense"/);
     // pictures, video, sound, a quick diagram: the files themselves
-    assert.match(html, /<img class="rd-media" src="\/api\/raw\?path=pictures%2Fdot\.png" alt="A dot">/);
+    assert.match(
+      html,
+      /<img class="rd-media" src="\/api\/raw\?path=pictures%2Fdot\.png" alt="A dot" width="1" height="1">/,
+    );
     assert.match(
       html,
       /<span class="rd-video" data-pb-media><video class="rd-media" controls preload="metadata" src="\/api\/raw\?path=media%2Fclip\.mp4"><\/video><button type="button" class="pb-expand"/,

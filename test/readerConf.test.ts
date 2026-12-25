@@ -219,6 +219,19 @@ test("pictures' sizes: PNG, GIF, JPEG, WebP, SVG", () => {
     height: 20,
   });
   assert.equal(pictureSize(Buffer.from("plain text")), null);
+  // only a size the drawing says itself
+  assert.equal(pictureSize(Buffer.from('<svg viewBox="0 0 24 24">'), true), null);
+  // a photo its EXIF turns a quarter is shown that way: an APP1 with one entry, orientation 6, before the SOF0
+  const exif = Buffer.concat([
+    Buffer.from("Exif\0\0MM\0*", "latin1"),
+    Buffer.from([0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0]),
+  ]);
+  const turned = Buffer.concat([
+    Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0, exif.length + 2]),
+    exif,
+    Buffer.from([0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x30, 0x00, 0x40, 0x03]),
+  ]);
+  assert.deepEqual(pictureSize(turned), { width: 48, height: 64 });
 });
 
 test("a key is changed in its place: the rest of the file stays as written; one back at its default goes", () => {
