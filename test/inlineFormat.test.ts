@@ -488,6 +488,9 @@ test("Blocks: the format bar covers neither the note's title nor the line it is 
     // the first word of a block, selected: where the bar is, and the block's text
     const barAt = async (block: Locator) => {
       await block.click();
+      // just after the editor gets the focus, ProseMirror puts its own caret back, which would undo a Home that comes at
+      // once: 20 ms after, and for 200 ms one moved to the start of the note, as Home in the title is
+      await page.evaluate(() => new Promise((r) => setTimeout(r, 250)));
       await page.keyboard.press(HOME);
       for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+ArrowRight");
       await bar.waitFor();
@@ -496,12 +499,13 @@ test("Blocks: the format bar covers neither the note's title nor the line it is 
       await bar.waitFor({ state: "detached" });
       return boxes;
     };
+    // the title first: the click that gives the editor the focus is in it
+    const inTitle = await barAt(doc.locator("h1"));
+    assert.ok(inTitle.bar.y + inTitle.bar.height <= inTitle.line.y, "above the title, for the title's own words");
     const first = await barAt(doc.locator("p").nth(0));
     assert.ok(first.bar.y >= first.line.y + first.line.height, "under the line that follows the title");
     const later = await barAt(doc.locator("p").nth(2));
     assert.ok(later.bar.y + later.bar.height <= later.line.y, "above a line with room over it");
-    const inTitle = await barAt(doc.locator("h1"));
-    assert.ok(inTitle.bar.y + inTitle.bar.height <= inTitle.line.y, "above the title, for the title's own words");
   } finally {
     await close();
   }
