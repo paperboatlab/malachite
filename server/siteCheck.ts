@@ -18,7 +18,7 @@
 // - what reader.toml's `hidden` leaves out: an entry that matches no file of the hub, and a link or toctree line of a
 //   shown page to a note it hides, only warn;
 // - a setting of reader.toml that reads as its default, and a link of its `[[links]]` that is left out, only warn, in the
-//   words the settings pane has (the start note is the contents' to say);
+//   words the settings pane has (a start note that isn't there too; with no note at all, the contents say it);
 // - pictures, as pbcheck.py checked screenshots: a `-light` picture without its `-dark` twin, or the reverse
 //   (shared/reader/pairs.ts), and a picture in the hub's `shots/` folder that no page shows.
 import fs from "node:fs";

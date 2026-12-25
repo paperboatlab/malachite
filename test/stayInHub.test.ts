@@ -10,7 +10,10 @@ import { History } from "../server/history.ts";
 import { detach, Hub } from "../server/hub.ts";
 import { serve } from "../server/main.ts";
 import { setReader } from "../server/readerConf.ts";
+import { Index } from "../server/noteIndex.ts";
+import { Sessions } from "../server/sessions.ts";
 import { makeHub, tempDir } from "./browser.ts";
+import { meanwhile } from "./meanwhile.ts";
 
 const skip = process.platform === "win32" ? "no plain links" : false;
 const tmp = fs.realpathSync(tempDir("mlc-in-"));
@@ -197,4 +200,45 @@ test("Make a package in the hub asks for nothing to be written outside it", { sk
       app.close();
     }
   }
+});
+
+test("what is read of the hub is opened beneath it", { skip }, async () => {
+  const r = rig(),
+    hub = new Hub(r.root),
+    index = new Index(hub),
+    sessions = new Sessions(hub, new Control(), () => {}),
+    at = (rel: string) => path.join(r.root, rel);
+  const put = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  };
+  const run = (says: string) => JSON.stringify({ state: "done", out: says });
+  for (const [dir, says] of [
+    [r.root, "mine"],
+    [path.join(r.dir, "beside"), "other"],
+  ]) {
+    put(path.join(dir, "d/a.md"), `# ${says}\n`);
+    put(path.join(dir, ".paperboat/views/v.toml"), `name = "${says}"\n`);
+    put(path.join(dir, ".paperboat/out/n1/1.json"), run(says));
+  }
+  const beside = (rel: string) => path.join(r.dir, "beside", rel);
+
+  assert.equal(hub.read("d/a.md"), "# mine\n");
+  await meanwhile(at("d"), beside("d"), () => assert.throws(() => hub.read("d/a.md"), /outside/));
+  await meanwhile(at("d/a.md"), beside("d/a.md"), () => assert.throws(() => hub.read("d/a.md"), /outside/));
+  await meanwhile(at("d"), beside("d"), () => assert.throws(() => hub.setProp("d/a.md", "status", "open"), /outside/));
+  assert.equal(index.update("d/a.md")?.title, "mine");
+  await meanwhile(at("d"), beside("d"), () => assert.equal(index.update("d/a.md"), null));
+  assert.equal(hub.views()[0].text, 'name = "mine"\n');
+  await meanwhile(at(".paperboat/views"), beside(".paperboat/views"), () => assert.deepEqual(hub.views(), []));
+  assert.deepEqual(sessions.outputs("n1"), { 1: { state: "done", out: "mine" } });
+  await meanwhile(at(".paperboat/out"), beside(".paperboat/out"), () => assert.deepEqual(sessions.outputs("n1"), {}));
+  assert.equal(hub.read("d/a.md"), "# mine\n");
+
+  // a link that stays in the hub is followed, but the saved outputs are their own folder's
+  fs.symlinkSync("d/a.md", at("b.md"));
+  assert.equal(hub.read("b.md"), "# mine\n");
+  fs.renameSync(at(".paperboat/out/n1"), at(".paperboat/n1"));
+  fs.symlinkSync("../n1", at(".paperboat/out/n1"));
+  assert.deepEqual(sessions.outputs("n1"), {});
 });

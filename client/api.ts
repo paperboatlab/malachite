@@ -61,6 +61,8 @@ export type NoteData = {
   cells: Cell[];
   sealed: boolean;
   intact?: boolean;
+  /** The hub keeps versions. */
+  versions: boolean;
   outputs: Record<string, Run>;
 };
 export type LogEvent =

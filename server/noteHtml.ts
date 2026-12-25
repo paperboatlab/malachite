@@ -45,11 +45,9 @@ export async function noteHtml(
     let url = "";
     try {
       if (!o.hub.showable(p)) throw new Error("a hidden file");
-      const abs = o.hub.resolve(p),
-        st = fs.statSync(abs);
-      if (st.isFile() && st.size <= INLINE_MAX) {
+      if (fs.statSync(o.hub.resolve(p)).size <= INLINE_MAX) {
         const type = TYPES[path.extname(p).toLowerCase()] ?? "application/octet-stream";
-        url = `data:${type};base64,${fs.readFileSync(abs).toString("base64")}`;
+        url = `data:${type};base64,${o.hub.bytes(p, o.hub.asNamed(p)).toString("base64")}`;
       }
     } catch {
       /* not in the hub, or hidden in it: shown as missing */

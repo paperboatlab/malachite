@@ -309,7 +309,7 @@ export const MESSAGES = msg([
     from: "server",
     title: "no hub is open",
     meaning: "That works on the open hub, and this window has none.",
-    fix: "Open a hub first (File › Connect to a hub…).",
+    fix: "Open a hub first (File › Open a hub…).",
   },
   {
     id: "malachite.msg.no-such-hub",
@@ -1412,7 +1412,7 @@ export const MESSAGES = msg([
     params: { key: "what was asked" },
     meaning:
       "A hub's reader.toml has eight settings: the bar's title and icon, the accent, the start note, the other pages, the margin, On this page and the hidden paths.",
-    fix: "Use one of them, in Settings › Hub › Reader or with paperboat hub config.",
+    fix: "Use one of them, in Settings › Hub › Reader.",
   },
   {
     id: "malachite.msg.reader-one-line",
@@ -1517,6 +1517,17 @@ export const MESSAGES = msg([
     fix: "Take out the links that matter less, or put them on a page.",
   },
   {
+    id: "malachite.msg.reader-key-below-links",
+    level: "warning",
+    from: "server",
+    title: "{key} stands below a [[links]] line in reader.toml",
+    detail: "it counts as a part of that link, and the reader doesn't use it",
+    params: { key: "the reader setting" },
+    meaning:
+      "In reader.toml, everything below a [[links]] line belongs to that link. The reader's own settings come first.",
+    fix: "Move the line above the first [[links]].",
+  },
+  {
     id: "malachite.msg.reader-start-missing",
     level: "warning",
     from: "server",
@@ -1546,6 +1557,17 @@ export const MESSAGES = msg([
     meaning:
       "On this page, the page's headings at the reader's right, opens shown or hidden. A reader can still show or hide it; what they choose is kept in their browser and wins.",
     fix: "Choose Shown or Hidden in Settings › Hub › Reader › On this page.",
+  },
+  {
+    id: "malachite.msg.reader-margin",
+    level: "warning",
+    from: "server",
+    title: 'margin is "zen", "normal" or "fill", not "{value}"',
+    detail: "the reader uses normal",
+    params: { value: "what reader.toml says" },
+    meaning:
+      "The margin is how wide the reader draws a page's text: narrow (Zen), as usual (Normal) or as wide as the window (Fill).",
+    fix: "Choose Zen, Normal or Fill in Settings › Hub › Reader › Margin.",
   },
   {
     id: "malachite.msg.reader-hidden",

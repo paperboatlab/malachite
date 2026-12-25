@@ -40,6 +40,9 @@ const FILE_LANG: Record<string, Lang> = { jl: "julia", py: "python" };
 /** The language of a file a run card runs, else undefined. */
 export const fileLang = (p: string): Lang | undefined => FILE_LANG[/\.(\w+)$/.exec(p)?.[1].toLowerCase() ?? ""];
 export const bodyHash = (body: string) => createHash("sha256").update(body).digest("hex");
+/** Whether a sealed note's body is the one that was sealed; undefined: it keeps no hash. */
+export const intact = ({ props, body }: { props: Props; body: string }): boolean | undefined =>
+  props.hash ? `sha256:${bodyHash(body)}` === props.hash : undefined;
 
 /** Everything the index needs from a note. `name` is its file name without .md, the last resort for a title. */
 export function parse(text: string, name = ""): Note {
