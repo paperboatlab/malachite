@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
+import { CTRL, END, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
 
+const MOD = CTRL === "⌘" ? "Meta" : "Control";
 async function setup(files: Record<string, string>) {
   const tmp = tempDir("mlc-small-"),
     hub = makeHub(path.join(tmp, "hub"), { id: "h_small", name: "Furuta Lab" }),
@@ -98,6 +99,35 @@ test("a new table and a new script have the caret, under what they start with", 
       await waitForFile(t.file(name), (s) => s.trimEnd() === want);
     }
     assert.equal(fs.readFileSync(t.file("a.md"), "utf8").includes("1.5"), false, "nothing went into the note before");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("Shift Enter goes on in the next line of the same paragraph", { skip, timeout: 60_000 }, async () => {
+  const t = await setup({ "a.md": "# Bench day\n\nalpha\n\n- [ ] item\n\n## Later\n" });
+  try {
+    const page = await t.open("open=a.md");
+    const line = async (words: string, next: string) => {
+      await page.locator(".pm-doc p").getByText(words).click();
+      await page.keyboard.press(END);
+      await page.keyboard.press("Shift+Enter");
+      await page.keyboard.type(next, { delay: 15 });
+    };
+    await line("alpha", "- beta");
+    await line("item", "more");
+    await waitForFile(t.file("a.md"), "# Bench day\n\nalpha\\\n\\- beta\n\n- [ ] item\\\n  more\n\n## Later\n");
+    const p = page.locator(".pm-doc p", { hasText: "alpha" });
+    assert.equal(await p.innerText(), "alpha\n- beta", "two lines, and no backslash to see");
+    // in a heading, which is one line in the file, the key does nothing
+    await page.locator(".pm-doc h2").click();
+    await page.keyboard.press(END);
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("on");
+    await waitForFile(t.file("a.md"), (s) => s.endsWith("\n## Lateron\n"));
+    for (let i = 0; i < 6; i++) await page.keyboard.press(`${MOD}+z`);
+    await waitForFile(t.file("a.md"), "# Bench day\n\nalpha\n\n- [ ] item\n\n## Later\n");
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();
