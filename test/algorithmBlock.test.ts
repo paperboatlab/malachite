@@ -192,3 +192,36 @@ test("an exported note's algorithm: a heading and lists, narrow without sideways
     await close();
   }
 });
+
+test("the / menu signs Algorithm with what makes one when typed", { skip, timeout: 60_000 }, async () => {
+  const tmp = tempDir("malachite-algorithm-"),
+    hub = path.join(tmp, "hub"),
+    file = path.join(hub, "Methods.md");
+  makeHub(hub, { id: "h_algorithm", name: "Furuta Lab" });
+  fs.writeFileSync(file, "# Methods\n\nThe end.\n");
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage(),
+      doc = page.locator(".pm-doc"),
+      newLine = async () => {
+        await doc.getByText("The end.").click();
+        await page.keyboard.press(END);
+        await page.keyboard.press("Enter");
+      };
+    await page.goto(`${url}?open=Methods.md&mode=blocks`);
+    await newLine();
+    await page.keyboard.type("```algorithm");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("x <- 1");
+    await waitForFile(file, "# Methods\n\nThe end.\n\n```algorithm\nx <- 1\n```\n");
+    await newLine();
+    await page.keyboard.type("/");
+    await page.locator(".search.line").waitFor();
+    await page.keyboard.type("algorithm");
+    const row = page.getByRole("option", { name: /Algorithm/ });
+    await row.waitFor();
+    assert.match(await row.innerText(), /```algorithm/);
+  } finally {
+    await close();
+  }
+});
