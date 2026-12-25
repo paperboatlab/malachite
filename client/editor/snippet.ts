@@ -106,6 +106,8 @@ export class SnippetView implements NodeView {
       eol: this.node.attrs.eol,
     });
     this.view.dispatch(this.view.state.tr.replaceWith(at, at + this.node.nodeSize, node));
+    // the button went with its block: the note has the keys again, so that Ctrl Z takes this back
+    if (document.activeElement === document.body) this.view.focus();
   }
   runs() {
     return !!this.cells && this.cells.langs.includes((this.node.attrs.params as string).split(/\s/)[0].toLowerCase());
