@@ -5,7 +5,7 @@ import path from "node:path";
 import * as templates from "../templates.ts";
 import { HubError, MovedOn, type Hub } from "../hub.ts";
 import { type StationInfo, flowStation, stationInfo } from "../station.ts";
-import { TYPES, stream } from "../responses.ts";
+import { TYPES, fileNameField, stream } from "../responses.ts";
 import { intact, parse } from "../note.ts";
 import { type Index, rewriteLinks } from "../noteIndex.ts";
 import { linkResolver, mdResolver, mdTarget } from "../../shared/reader/paths.ts";
@@ -607,6 +607,7 @@ export const fileRoutes: Routes<HubCtx> = {
       hub.open(rel),
       {
         "content-type": TYPES[path.extname(rel).toLowerCase()] ?? "application/octet-stream",
+        "content-disposition": `inline; ${fileNameField(rel)}`,
         "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
         "x-content-type-options": "nosniff",
         "cache-control": "no-cache",
