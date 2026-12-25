@@ -1,5 +1,5 @@
 // A key shown beside an entry does what the entry does. The signs of the / menu, typed in an empty line, make their
-// block, and the menus of Files show no key that does something else (Help at the window's edge: f1.test.ts).
+// block, and the menus of Files show no key that does something else.
 // Needs the built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";

@@ -1,8 +1,8 @@
-// The rail: the pages (Notes, Views, Graph, Log) and at its foot Search, Settings and Help. Notes (its key, Alt 1)
+// The rail: the pages (Notes, Views, Graph, Log) and at its foot Search and Settings. Notes (its key, Alt 1)
 // also leaves the Files panel's trash for the hub's files.
 import { Rail } from "@paperboatlab/ui";
 import type { Page } from "./commands.ts";
-import { HELP, openDocs } from "./help.ts";
+import { HELP } from "./help.ts";
 import { useDialogs, useLayout } from "./state/context.tsx";
 
 export type WindowRailProps = {
@@ -34,12 +34,10 @@ export function WindowRail(o: WindowRailProps) {
       foot={[
         { id: "search", label: "Search", icon: "search", keys: "Ctrl K" },
         { id: "settings", label: "Settings", icon: "a-settings", keys: "Ctrl ," },
-        { id: "help", label: "Help", icon: "question", keys: "F1" },
       ]}
       onFoot={(id) => {
         if (id === "search") setSearch(true);
-        else if (id === "settings") setSettings("general");
-        else openDocs(); // as F1, which it shows
+        else setSettings("general");
       }}
     />
   );
