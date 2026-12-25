@@ -356,6 +356,32 @@ table.t tbody tr:hover { background: var(--row-hover); }
 
 /* math in an embedded note (Blocks draws the same, the kit's .cm-lp-math-block) */
 .doc .math-block { margin: 12px 0; text-align: center; overflow-x: auto; }
+/* an algorithm block (shared/reader/algorithm.ts): as on paper, a rule above and below and under its title, the lines
+   numbered in a column at the left, the steps inside a loop or a choice behind a line. In print black on white, in either
+   theme */
+.doc .algo { margin: 6px 0 16px; border-top: 2px solid var(--text); border-bottom: 2px solid var(--text); overflow-wrap: anywhere; }
+.doc .algo .algo-title { margin: 0; padding: 5px 2px; border-bottom: 1px solid var(--text); font: 400 1em/1.6 var(--font-sans); letter-spacing: normal; }
+.doc .algo-title b { margin-right: 6px; font-weight: 600; }
+.doc .algo-io { padding: 5px 2px 0; } .doc .algo-io p { margin: 0; }
+.doc .algo ol { margin: 0; padding: 0; list-style: none; }
+.doc .algo li { margin: 0; position: static; }   /* the editor's own li is positioned: the numbers keep to the block's left */
+.doc .algo-steps { position: relative; padding: 5px 0 7px; }
+.doc .algo-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; padding: 1px 2px 1px 0; }
+.doc .algo-n { position: absolute; left: 0; width: 24px; text-align: right; color: var(--text-muted); font: var(--size-3xs)/1.9 var(--font-mono); }
+.doc .algo-steps > li > .algo-line { padding-left: 34px; }
+.doc .algo-steps li > ol { margin-left: 4px; padding-left: 12px; border-left: 1px solid var(--line-strong); }
+.doc .algo-steps > li > ol { margin-left: 36px; }
+.doc .algo-text { min-width: 0; }
+.doc .algo-remark { margin-left: auto; color: var(--text-muted); font-size: var(--size-meta); }
+.doc .algo-math { font-family: Georgia, "Times New Roman", serif; font-variant-numeric: lining-nums; }
+.doc .algo-upright { font-family: var(--font-sans); font-style: normal; }
+.doc .algo :is(sub, sup) { font-size: 0.75em; line-height: 0; }
+@media print {
+  .doc .algo { --text: #000; --text-muted: #333; --line-strong: #777; color: #000; background: #fff; break-inside: avoid; }
+  .doc .algo a { color: inherit; }
+  .doc .algo-line { break-inside: avoid; }
+  .doc .algo-title, .doc .algo-io { break-after: avoid; }
+}
 
 /* the hub's trash (Trash.tsx): the kit's list, filling the Files panel */
 .notes-page .trash { height: 100%; overflow: auto; }
@@ -521,6 +547,13 @@ a.web-embed { text-decoration: none; }
 .pm-doc .pm-code-src code { background: none; border: 0; padding: 0; font: inherit; }
 .pm-doc .pm-code-out .cell { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
 .pm-doc .pm-code-out .cell > .code { display: none; }   /* the code is the block's own, above */
+/* an algorithm in the note (editor/algorithmBlock.ts): its drawing while the caret is elsewhere, the code block it is with
+   the caret in it */
+.pm-doc .pm-algo:not(.pm-editing) { margin: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
+.pm-doc .pm-algo:not(.pm-editing) .pm-code-head { display: none; }
+.pm-doc .pm-algo:not(.pm-editing) .pm-code-src { height: 0; padding: 0; overflow: hidden; }   /* collapsed, not undisplayed: the caret can still go into it */
+.pm-doc .pm-algo.pm-editing .pm-algo-paper { display: none; }
+.pm-doc .pm-algo-paper { white-space: normal; cursor: text; }
 /* a toctree block: the Contents card while the caret is elsewhere, its fence and lines as text with the caret in it;
    under the note's last one, each note of the folder in no toctree, with Add here (mockup malachite-reader-4ed7 §4) */
 .pm-doc .pm-toc { margin: 10px 0; }
