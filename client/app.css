@@ -232,6 +232,7 @@ button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-
 .notebody img { max-width: 100%; }
 .notebody :is(h1, h2, h3, h4, h5, h6) { font-family: var(--font-brand); }   /* an embedded note's headings: the brand face, as its own page */
 .csvplot { margin: 0 8px 8px; }
+.embedcard > .mesh-slot { margin: 0 8px 8px; }
 .csvrows { margin: 0 8px 8px; overflow-x: auto; }
 .csvrows .table { width: auto; }   /* as wide as its columns: a small file's columns stay together */
 .csvrows .ofoot { padding: 6px 0 0; }
