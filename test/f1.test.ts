@@ -145,8 +145,8 @@ test("F1: the docs window at the focused panel or dialog's page; Learn more, the
     await stands(page, place("malachite.msg.outside-hub"));
     await shut(page);
 
-    // a kit toast (Files' undo history: the rename) has Learn more too; the kit's messages are Paperboat's guide's,
-    // so the window shows the docs' first page
+    // a kit toast (Files' undo history: the rename) has Learn more too: its message's page of the export, with the
+    // reader's bar, so Contents leads on from it to the rest of the docs
     if (await ask.isVisible()) await page.keyboard.press("Escape");
     await item.focus();
     await page.keyboard.press("F2");
@@ -157,7 +157,12 @@ test("F1: the docs window at the focused panel or dialog's page; Learn more, the
       .locator(".toast", { hasText: /Renamed pump\.md to pumps\.md/ })
       .locator("button.toast-more")
       .click();
-    await stands(page, `/docs/${exported("contents.json").contents.root.id}.html`);
+    await stands(page, "/docs/help/kit.msg.renamed.html");
+    const shown = page.frameLocator(".pb-docs-frame");
+    await shown.getByRole("heading", { name: "Renamed {from} to {to}" }).waitFor();
+    await shown.getByRole("button", { name: "Contents" }).click();
+    await shown.getByRole("navigation", { name: "Contents" }).getByRole("button", { name: "Troubleshooting" }).click();
+    await stands(page, "/docs/troubleshooting.html");
     await shut(page);
 
     // Read mode: F1 opens the same docs at the reader's page of them
