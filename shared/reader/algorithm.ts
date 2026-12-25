@@ -189,12 +189,14 @@ export function algorithmHtml(src: string, o: { number: number; level: number; l
   };
   const remark = (l: { remark: string }) =>
     l.remark ? `<span class="algo-remark"><span aria-hidden="true">▷ </span>${words(l.remark)}</span>` : "";
+  // a head's remark stands in a line of words, a space behind the last of them (a step's stands at its row's end)
+  const behind = (l: { remark: string }) => (l.remark ? ` ${remark(l)}` : "");
 
   const head = a.head.map((h) => ({ h, line: place(h) })),
     title = head.find((x) => x.h.part === "title"),
     io = head
       .filter((x) => x !== title)
-      .map((x) => `<p data-line="${x.line}"><b>${LABELS[x.h.part]}:</b> ${words(x.h.fields[0])}${remark(x.h)}</p>`)
+      .map((x) => `<p data-line="${x.line}"><b>${LABELS[x.h.part]}:</b> ${words(x.h.fields[0])}${behind(x.h)}</p>`)
       .join("");
   let number = 0;
   const list = (steps: Step[], cls = ""): string =>
@@ -212,7 +214,7 @@ export function algorithmHtml(src: string, o: { number: number; level: number; l
     named = title?.h.fields[0] ?? "",
     plain = named.replace(wikiLink("g", { empty: true }), wikiWords),
     said = plain ? `Algorithm ${o.number}: ${plain}` : `Algorithm ${o.number}`;
-  const caption = `${named ? ` ${linked(named, o.link, esc)}` : ""}${title ? remark(title.h) : ""}`;
+  const caption = `${named ? ` ${linked(named, o.link, esc)}` : ""}${title ? behind(title.h) : ""}`;
   return (
     `<div class="algo" role="group" aria-label="${esc(said)}">\n` +
     `<${h} class="algo-title" data-line="${title?.line ?? 0}"><b>Algorithm ${o.number}</b>${caption}</${h}>\n` +
