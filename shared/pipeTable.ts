@@ -4,6 +4,8 @@
 // column's edge isn't GFM: it is kept in one comment after the table, `<!-- table widths: auto 18 auto -->`.
 // Pure functions: the grid (editor/tableBlock.tsx) and the source's table (sourceTable.tsx) call them and puts the text in the editor, so undo is the editor's.
 
+import { fenceAt } from "./cells.ts";
+
 export type Align = "" | "l" | "c" | "r";
 /** `indent`: what each line starts with (a table in a list item), kept on write. */
 export type Table = {
@@ -17,7 +19,6 @@ export type Table = {
 
 const DELIM = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 const WIDTHS = /^<!-- table widths: ([\w ]+) -->$/;
-const FENCE = /^\s*(`{3,}|~{3,})/;
 
 /** In cells joined by line breaks: a code span, kept whole, else a break and the space around it. */
 const JOIN = /(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|\s*\n\s*/g;
@@ -72,12 +73,12 @@ function inList(lines: readonly string[], i: number, indent: number): boolean {
 /** The tables among a note's lines (0-based, `to` inclusive, the widths comment included): GFM's only, so none inside
  *  a code fence or an indented code block (4 spaces or more, unless a list item takes them). */
 export function findTables(lines: readonly string[]): { from: number; to: number }[] {
-  const out: { from: number; to: number }[] = [];
+  const out: { from: number; to: number }[] = [],
+    flat = lines.map((l) => l.trimStart()); // a list item's code is indented
   for (let i = 0; i < lines.length; i++) {
-    const f = FENCE.exec(lines[i]);
-    if (f) {
-      i++;
-      while (i < lines.length && !lines[i].trim().startsWith(f[1])) i++;
+    const fence = fenceAt(flat, i);
+    if (fence) {
+      i = fence.close;
       continue;
     }
     if (!lines[i].includes("|") || i + 1 >= lines.length || !DELIM.test(lines[i + 1]) || !lines[i + 1].includes("-"))
@@ -91,7 +92,7 @@ export function findTables(lines: readonly string[]): { from: number; to: number
       j < lines.length &&
       lines[j].trim() &&
       lines[j].includes("|") &&
-      !FENCE.test(lines[j]) &&
+      !fenceAt(flat, j) &&
       indentOf(lines[j]) >= indent
     )
       j++;

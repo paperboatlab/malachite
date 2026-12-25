@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { launched } from "../server/hub.ts";
@@ -84,8 +85,8 @@ test("Ctrl K lists what is not installed, other apps, single settings and the gu
   const daemon = net.createServer((c) => {
     c.on("error", () => {});
     c.on("close", () => told.delete(c));
-    c.on("data", (d) => {
-      const m = JSON.parse(String(d));
+    createInterface({ input: c }).on("line", (line) => {
+      const m = JSON.parse(line);
       if (m.op === "subscribe") told.add(c);
       c.write(
         `${JSON.stringify({ id: m.id, ok: true, result: m.op === "ps" ? [] : { runtimes: [], instances: [] } })}\n`,

@@ -6,7 +6,7 @@
 // block, what the serializer would escape or change ([[links]], ![[embeds]], $math$, footnotes [^1], task boxes,
 // reference links, a backslash escape) is a `lit` node holding its text, written back as it was even in an edited block.
 import MarkdownIt from "markdown-it";
-import { Fragment, Schema, Slice, type Node, type NodeSpec } from "prosemirror-model";
+import { Fragment, Schema, Slice, type Node, type NodeSpec, type ResolvedPos } from "prosemirror-model";
 import {
   MarkdownParser,
   MarkdownSerializer,
@@ -887,4 +887,12 @@ export function textSlice(text: string, own = false): Slice {
   if (content.lastChild?.type === P && trail)
     content = content.replaceChild(content.childCount - 1, pad(content.lastChild, undefined, trail));
   return new Slice(content, content.firstChild?.type === P ? 1 : 0, content.lastChild?.type === P ? 1 : 0);
+}
+/** A pasted `slice` as it goes in place of what is selected. ProseMirror opens the quote or callout it starts with and
+ *  places its words alone, as a part of a line needs. In place of whole lines (an empty one too) it stays a quote. */
+export function quoteKept(slice: Slice, { $from, $to }: { $from: ResolvedPos; $to: ResolvedPos }): Slice {
+  const part = ($p: ResolvedPos, end: number) => $p.parent.isTextblock && $p.parentOffset !== end;
+  if (slice.content.firstChild?.type !== schema.nodes.blockquote) return slice;
+  if (part($from, 0) || part($to, $to.parent.content.size)) return slice;
+  return new Slice(slice.content, 0, slice.openEnd);
 }

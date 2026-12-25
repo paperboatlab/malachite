@@ -32,7 +32,6 @@ export const OPEN: Record<string, Fields> = {
   "GET /events": {},
   "GET /api/workspace": {},
   "GET /api/hub": {},
-  "GET /api/hub/overview": {},
   "GET /api/about": {},
   // notes and files
   "GET /api/tree": {},

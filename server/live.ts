@@ -881,6 +881,7 @@ export class Live {
     const before = s.written;
     try {
       edits.saves(rel, s.pending, this.o.commit, (text, by) => {
+        if (s.written.equals(Buffer.from(text, "utf8"))) return; // an empty line at the end: the file has this text
         // A timer or a request by another person can flush several authors' changes.
         const write = () => hub.write(rel, text);
         if (by) actAs(by, (p, how) => checkPath(hub, p, how), write);

@@ -908,11 +908,6 @@
       "title": "paperboat {command}: {error}"
     },
     {
-      "id": "malachite.msg.example-copy-first",
-      "kind": "message",
-      "title": "{path} is the example {example}, read-only · paperboat example copy {example} --to <folder> makes a hub of it"
-    },
-    {
       "id": "malachite.msg.template-install-usage",
       "kind": "message",
       "title": "malachite template install <name> --path <folder>"
@@ -941,31 +936,6 @@
       "id": "malachite.msg.hub-not-a-command",
       "kind": "message",
       "title": "paperboat hub {verb}: not a command (list, show, new, add, rename, config, move, history, restore, site, trust, untrust, remove)"
-    },
-    {
-      "id": "malachite.msg.cloud-hub-new",
-      "kind": "message",
-      "title": "Google Drive hubs come with Malachite's Drive sync; make it here and move it later"
-    },
-    {
-      "id": "malachite.msg.cloud-hub-move",
-      "kind": "message",
-      "title": "Google Drive hubs come with Malachite's Drive sync"
-    },
-    {
-      "id": "malachite.msg.hub-already",
-      "kind": "message",
-      "title": "{path} is a hub already · paperboat hub add {path}"
-    },
-    {
-      "id": "malachite.msg.not-a-hub",
-      "kind": "message",
-      "title": "{path} is not a hub · paperboat hub new <name> --in {path} makes it one"
-    },
-    {
-      "id": "malachite.msg.not-a-hub-key",
-      "kind": "message",
-      "title": "{key} is not a hub setting: {keys} (keep: {keep})"
     },
     {
       "id": "malachite.msg.not-a-reader-setting",
@@ -1091,21 +1061,6 @@
       "id": "malachite.msg.note-html-saved",
       "kind": "message",
       "title": "Exported {note} as HTML"
-    },
-    {
-      "id": "malachite.msg.hub-id-differs",
-      "kind": "message",
-      "title": "{path} is not {name} (its id differs)"
-    },
-    {
-      "id": "malachite.msg.folder-exists",
-      "kind": "message",
-      "title": "{path} exists: name a new folder"
-    },
-    {
-      "id": "malachite.msg.hub-open-elsewhere",
-      "kind": "message",
-      "title": "Malachite has {name} open: close it first (paperboat app stop malachite)"
     },
     {
       "id": "malachite.msg.hub-name-not-folder",

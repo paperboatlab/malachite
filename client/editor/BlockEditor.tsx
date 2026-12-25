@@ -57,13 +57,14 @@ import {
   mathSrc,
   parse,
   pastedMarkdown,
+  quoteKept,
   schema,
   serialize,
   sliceText,
   textSlice,
 } from "../../shared/noteDocument.ts";
 import { plugins } from "./rules.ts";
-import { GapCursor, gapKeys, gapPlugins } from "./gap.ts";
+import { GapCursor, gapKeys, gapPlugins, PLACE } from "./gap.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 import { GridView, gridKeys, gridPaste, gridPlugins, setGridSay } from "./tableBlock.tsx";
 import type { TableOptions } from "../SourceTableBar.tsx";
@@ -1250,7 +1251,7 @@ export function BlockEditor({
           return true;
         },
       },
-      handlePaste: (v, e) => {
+      handlePaste: (v, e, slice) => {
         if (drop(v, [...(e.clipboardData?.files ?? [])], null)) return true;
         // a Malachite copy: its Markdown. This page's own (by its nonce) comes back byte for byte; another tab's (or one
         // only claiming to be) is read as anyone's text, written afresh, so its [[links]] survive and nothing unsafe
@@ -1271,8 +1272,9 @@ export function BlockEditor({
         } catch {
           /* not VS Code's, or not JSON: no language said */
         }
-        if (!pastedMarkdown(html, text, mode)) return false;
-        v.dispatch(v.state.tr.replaceSelection(textSlice(text)).scrollIntoView());
+        const read = pastedMarkdown(html, text, mode) ? textSlice(text) : quoteKept(slice, v.state.selection);
+        if (read === slice) return false;
+        v.dispatch(v.state.tr.replaceSelection(read).scrollIntoView());
         return true;
       },
       handleDrop: (v, e) =>
@@ -1287,7 +1289,8 @@ export function BlockEditor({
         if (live) live.apply(tr);
         else view.updateState(view.state.apply(tr));
         const next = view.state;
-        if (next.doc !== was && !tr.getMeta("reload")) change.current(serialize(next.doc)); // a plugin's appended change counts too; the disk's own text isn't typing
+        // a plugin's appended change counts too; the disk's own text isn't typing, nor is an empty line to type on
+        if (next.doc !== was && !tr.getMeta("reload") && !tr.getMeta(PLACE)) change.current(serialize(next.doc));
       },
     });
     session?.attach(view);

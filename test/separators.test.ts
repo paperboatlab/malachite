@@ -18,7 +18,7 @@ import { EditorState } from "prosemirror-state";
 import { history, undo } from "prosemirror-history";
 import type { Browser, Page } from "playwright-core";
 import { parse, schema, serialize, sourceOf } from "../shared/noteDocument.ts";
-import { END, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
+import { END, listHub, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
 
 const kinds = (text: string) => {
   const out: string[] = [];
@@ -620,7 +620,7 @@ test("Separators: in the hub's site export (malachite hub site) a separator is d
   const bin = path.join(import.meta.dirname, "..", "bin", "malachite");
   const cli = (...a: string[]) =>
     spawnSync(bin, ["hub", ...a], { env: { ...process.env, PAPERBOAT_HOME: home, HOME: home }, encoding: "utf8" });
-  assert.equal(cli("add", root).status, 0);
+  listHub(home, "h_sepsite", root);
   const r = cli("site", "Sep hub", out);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(
