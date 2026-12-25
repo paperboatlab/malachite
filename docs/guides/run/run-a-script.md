@@ -71,6 +71,10 @@ That keeps the long part in a file, where you can test it, and leaves the short 
 
 A script can keep its signals in a [[guides/see-results/show-a-results-file|results file]], `.pbr`: with `save_results` in Julia, or with `paperboat.results` in Python. From Paperboat 0.17.0 on, the card shows below the output every results file that the run wrote. The first four are drawn, each as a plot that you can zoom into and measure in. The others stand below them by name, and a click opens one.
 
+![A card with the output of a script and below it a plot of the level in a tank.](../../shots/malachite-run-a-script-results-light.webp)
+
+*The plot below the output is the results file that the script wrote.*
+
 With an older Paperboat the card shows only the output. The file is in the hub all the same, so you can embed it below the card.
 
 ## Troubleshooting
