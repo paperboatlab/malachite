@@ -270,6 +270,12 @@ const FIXTURES: {
     also: ["error", "shot-not-shown"], // its twin, as well
   },
   {
+    name: "one that Screenshot and annotate kept, in its own folder",
+    change: { "screenshots/rig.webp": PNG },
+    kind: "shot-not-shown",
+    says: /^error: screenshots\/rig\.webp: a screenshot no page shows$/,
+  },
+  {
     name: "a link into another guide of a released build told no address for it: shown as text, and listed",
     change: {
       "stations/wiring.md": "---\nhelp: rig.panel.wires\n---\n# Wiring\n\n[Blocks](pb:simplicial/blocks)\n",

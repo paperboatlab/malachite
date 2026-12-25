@@ -1610,7 +1610,7 @@ export const MESSAGES = msg([
     detail: "the reader shows screenshots at their size in pixels",
     params: { value: "what reader.toml says" },
     meaning:
-      "A screenshot taken at double density has two pixels for each one of the screen, so it shows twice as large as what it is a picture of. shots_scale says how many pixels the pictures in shots/ have for each one, and the reader draws them that much smaller.",
+      "A screenshot taken at double density has two pixels for each one of the screen, so it shows twice as large as what it is a picture of. shots_scale says how many pixels the pictures in shots/ and screenshots/ have for each one, and the reader draws them that much smaller.",
     fix: "Write the number without quotes in .paperboat/reader.toml: shots_scale = 2.",
   },
   {

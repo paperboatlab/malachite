@@ -20,7 +20,7 @@
 // - a setting of reader.toml that reads as its default, and a link of its `[[links]]` that is left out, only warn, in the
 //   words the settings pane has (a start note that isn't there too; with no note at all, the contents say it);
 // - pictures, as pbcheck.py checked screenshots: a `-light` picture without its `-dark` twin, or the reverse
-//   (shared/reader/pairs.ts), and a picture in the hub's `shots/` folder that no page shows.
+//   (shared/reader/pairs.ts), and a picture in the hub's `shots/` or `screenshots/` folder that no page shows.
 import fs from "node:fs";
 import path from "node:path";
 import { pageId, slug } from "../shared/reader/book.ts";
@@ -52,8 +52,9 @@ export type Miss = { from: string; target: string; kind: "link" | "embed" | "gui
 /** A help id a `reference messages` block gives a section of the note (its heading's id). */
 export type Section = { id: string; note: string };
 
-/** Where the hub keeps its screenshots (as Shots writes them): each one shown by a page. */
-export const SHOTS = "shots/";
+/** The folders a hub keeps its screenshots in, each one shown by a page: Shots writes the first, Screenshot and annotate
+ *  the second. */
+export const isShot = (p: string) => /^(shots|screenshots)\//.test(p);
 /** The hub's reader settings, where a warning of `hidden` points. */
 const READER_FILE = ".paperboat/reader.toml";
 
@@ -337,8 +338,7 @@ export function checkSite(o: {
     const twin = twinOf(f);
     if (twin && !files.has(twin))
       err({ kind: "picture-twin", note: f, message: `no ${twin} beside it, its twin in the other theme` });
-    if (f.startsWith(SHOTS) && !o.shown.has(f))
-      err({ kind: "shot-not-shown", note: f, message: "a screenshot no page shows" });
+    if (isShot(f) && !o.shown.has(f)) err({ kind: "shot-not-shown", note: f, message: "a screenshot no page shows" });
   }
   return [...out.filter((p) => p.level === "error"), ...out.filter((p) => p.level === "warning")];
 }

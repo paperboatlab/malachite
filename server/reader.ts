@@ -13,7 +13,7 @@ import { ownGuide, pictureSizeOf, platformIn, readerFile, shotsScale } from "./r
 import type { Index } from "./noteIndex.ts";
 import { parse } from "./note.ts";
 import type { Sessions } from "./sessions.ts";
-import { SHOTS } from "./siteCheck.ts";
+import { isShot } from "./siteCheck.ts";
 import { stationInfo } from "./station.ts";
 
 type Render = typeof import("../shared/reader/render.ts");
@@ -84,7 +84,7 @@ export function readerHub(
       },
       // a drawing (.svg) has no pixels: its own size is the one it was drawn for
       width: (p) => {
-        if (scale === 1 || !p.startsWith(SHOTS) || /\.svg$/i.test(p)) return undefined;
+        if (scale === 1 || !isShot(p) || /\.svg$/i.test(p)) return undefined;
         try {
           const size = pictureSizeOf(hub.resolve(p));
           return size ? Math.max(1, Math.round(size.width / scale)) : undefined;
