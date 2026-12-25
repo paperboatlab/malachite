@@ -11,8 +11,9 @@ import { contents, type Contents } from "../shared/reader/contents.ts";
 import type { ReaderHub, ResultsFiles } from "../shared/reader/render.server.ts";
 import type { Hub } from "./hub.ts";
 import { ownGuide, pictureSizeOf, platformIn, readerFile, shotsScale } from "./readerConf.ts";
-import type { Index } from "./noteIndex.ts";
+import type { Index, Item } from "./noteIndex.ts";
 import { parse } from "./note.ts";
+import { split } from "../shared/frontmatter.ts";
 import type { Sessions } from "./sessions.ts";
 import { isShot } from "./siteCheck.ts";
 import { stationInfo } from "./station.ts";
@@ -173,6 +174,10 @@ export async function readerPage(
   return { title, html: await r.renderResults({ ...hub, ...links }, rel, body, resultsFiles(o.hub)) };
 }
 
+/** What the contents' walk reads of a note, kept with the index's entry of it (a changed note gets a new one): every
+ *  listed note is asked for its toctree on each page the reader shows. */
+const tocBodies = new WeakMap<Item, string>();
+
 /** The hub's contents from its toctree blocks, from `start` (the root note, `index.md` unless the hub says); without
  *  the notes `hidden` names, for the reader and the export (the editor's Contents card reads them all). */
 export function readerContents(
@@ -186,11 +191,18 @@ export function readerContents(
   return contents({
     notes,
     body: (p) => {
-      try {
-        return parse(o.hub.read(p)).body;
-      } catch {
-        return null;
-      }
+      const item = o.index.items.get(p);
+      if (!item) return null;
+      let body = tocBodies.get(item);
+      if (body === undefined)
+        try {
+          const text = split(o.hub.read(p)).body;
+          body = /toctree/i.test(text) ? text : ""; // the rest of a note isn't held
+          tocBodies.set(item, body);
+        } catch {
+          return null;
+        }
+      return body;
     },
     resolve: (l, from) => o.index.resolve(l, from),
     start,
