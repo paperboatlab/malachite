@@ -266,7 +266,7 @@ export const fileRoutes: Routes<HubCtx> = {
     const now = (p: string) => {
       const a = hub.resolve(p);
       if (!fs.existsSync(a) || !fs.statSync(a).isFile() || fs.statSync(a).size > TEXT_MAX) return null;
-      return asText(fs.readFileSync(a));
+      return asText(hub.bytes(p));
     };
     // a file on disk, or one the version has and is gone now (Restore would bring it back)
     if (onDisk === "file" || (onDisk === null && (await history.isFileAt(id, rel)))) {
@@ -593,12 +593,12 @@ export const fileRoutes: Routes<HubCtx> = {
   },
   "GET /api/log": async ({ url, hub }) => hub.events(Number(url.searchParams.get("limit") ?? 200)),
   "GET /api/raw": async ({ q, req, res, hub }) => {
-    const abs = hub.resolve(q("path"));
+    const rel = q("path");
     stream(
       res,
-      abs,
+      hub.open(rel),
       {
-        "content-type": TYPES[path.extname(abs).toLowerCase()] ?? "application/octet-stream",
+        "content-type": TYPES[path.extname(rel).toLowerCase()] ?? "application/octet-stream",
         "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
         "x-content-type-options": "nosniff",
         "cache-control": "no-cache",
@@ -609,14 +609,12 @@ export const fileRoutes: Routes<HubCtx> = {
   },
   "GET /api/station": async ({ q, hub }) => {
     // a .pst a note embeds: what it holds, and the hub's flows on it
-    const p = q("path"),
-      abs = hub.resolve(p);
-    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile())
-      throw new HubError(say("malachite.msg.file-not-found", { path: p }), 404);
+    const p = q("path");
     let info: StationInfo;
     try {
-      info = stationInfo(abs);
+      info = hub.opened(p, stationInfo);
     } catch (e) {
+      if (e instanceof HubError) throw e;
       throw new HubError(say("malachite.msg.bad-request", { why: (e as Error).message }), 422);
     }
     const flows = hub

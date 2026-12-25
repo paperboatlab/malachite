@@ -15,7 +15,7 @@ import { withoutBom } from "../shared/text.ts";
 import { type History, type Step, TEXT_MAX } from "./history.ts";
 import type { Hub } from "./hub.ts";
 import { notKept } from "./kept.ts";
-import { type Who, whoActs } from "./who.ts";
+import { asAuthor, type Who, whoActs } from "./who.ts";
 
 /** Saves of one file's text, whose line is whose, with the path each route reads (fileRoutes.ts): another one in the
  *  request would have the change under someone else's name. */
@@ -221,9 +221,10 @@ export class Edits {
     this.history = history;
   }
 
+  /** Read as the hub's author, whoever's change is kept: a version is of every file. */
   private read(rel: string): Buffer | null {
     try {
-      return fs.readFileSync(this.hub.resolve(rel));
+      return asAuthor(() => this.hub.bytes(rel, this.hub.asNamed(rel)));
     } catch {
       return null;
     }
