@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { isTrustedHub } from "@paperboatlab/ui/app-server";
 import { shoot } from "./shots.ts";
 import { skip, startApp, tempDir } from "./browser.ts";
+import { HUB } from "./standIn.ts";
 
 /** An icon's drawing, as the kit's registry (iconSet.ts) has it. */
 function iconBody(name: string): string {
@@ -30,7 +31,8 @@ function cli(tmp: string, hub: string): string {
     bin,
     `#!/usr/bin/env node
 const fs = require("node:fs"), [a, b, c] = process.argv.slice(2), has = fs.existsSync(${JSON.stringify(done)});
-if (a === "package" && b === "check") {
+if (a === "hub") process.exit(require("node:child_process").spawnSync(process.execPath, [${JSON.stringify(HUB)}, ...process.argv.slice(2)], { stdio: "inherit" }).status);
+else if (a === "package" && b === "check") {
   console.log(JSON.stringify([
     has ? { kind: "package", name: "optimization", range: "^0.2", state: "ok", have: "0.2.0", from: "index:paperboat-index optimization@0.2.0", install: null }
         : { kind: "package", name: "optimization", range: "^0.2", state: "missing", have: null, from: null, install: { package: "optimization", version: "0.2.0", update: false, index: "paperboat-index" } },
