@@ -458,9 +458,9 @@ function modelicaHtml(hub: ReaderHub, p: string): string {
 function meshHtml(hub: ReaderHub, p: string): string {
   const src = hub.src ?? rawSrc,
     at = src(p),
+    size = hub.file?.(p)?.size,
     card = { path: p, kind: "meshcard", tag: "mesh" };
   if (!at) {
-    const size = hub.file?.(p)?.size;
     const why = size === undefined ? "it can't be read" : `it is ${formatBytes(size)}, too large to go in this page`;
     return frame(hub, { ...card, bad: true }, nudge(`Can't show <b>${esc(p)}</b>: ${why}.`));
   }
@@ -471,7 +471,7 @@ function meshHtml(hub: ReaderHub, p: string): string {
   return frame(
     hub,
     card,
-    `<div class="mesh-slot" data-mesh="${esc(p)}"><figure class="mesh-view"><div><p class="empty-state mesh-view-wait">` +
+    `<div class="mesh-slot" data-mesh="${esc(p)}" data-size="${size ?? 0}"><figure class="mesh-view"><div><p class="empty-state mesh-view-wait">` +
       `<span>3D model · ${link(p, at, `download="${name}"`, `Download ${name}`)}</span></p></div>` +
       `<figcaption>\u00a0</figcaption></figure>${beside.join("")}</div>`,
   );

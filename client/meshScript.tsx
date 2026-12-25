@@ -21,11 +21,16 @@ async function bytes(name: string, url: string | null): Promise<Blob | null> {
   return r.blob();
 }
 
+/** Which of its axes points up. An STL and a PLY don't say; they come from CAD programs and 3D scanners, where z does. A
+ *  glTF has y up by its standard, and Blender writes an OBJ so. */
+const upOf = (name: string) => (/\.(stl|ply)$/i.test(name) ? "z" : "y");
+
 /** Draws the 3D file `name` in `slot`, in place of what is there. */
 export function drawMesh(slot: HTMLElement, name: string, url: MeshUrl, worker = beside) {
   const root = createRoot(slot);
   const show = (at: MeshUrl) => {
-    root.render(<MeshView src={name} meshes={meshFiles({ bring: (n) => bytes(n, at(n)), worker })} />);
+    const meshes = meshFiles({ bring: (n) => bytes(n, at(n)), worker });
+    root.render(<MeshView src={name} up={upOf(name)} meshes={meshes} />);
   };
   show(url);
   return {

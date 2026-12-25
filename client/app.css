@@ -250,6 +250,7 @@ button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-
 .notebody :is(h1, h2, h3, h4, h5, h6) { font-family: var(--font-brand); }   /* an embedded note's headings: the brand face, as its own page */
 .csvplot { margin: 0 8px 8px; }
 .embedcard > .mesh-slot { margin: 0 8px 8px; }
+@media print { .embedcard:has(> .mesh-slot) { break-inside: avoid; } }
 /* a results file (ResultsEmbed.tsx): its source and time beside its name, on a second line where there is no room; its plot */
 .embedcard .chd:has(.pbrfacts) { flex-wrap: wrap; }
 .pbrfacts { min-width: 0; color: var(--text-muted); font-size: var(--size-2xs); overflow-wrap: anywhere; }

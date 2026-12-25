@@ -334,13 +334,13 @@ function Plotted({ text, rows }: { text: string; rows: ReturnType<typeof csvRows
 const MESH_JS = new URL("mesh.js", import.meta.url).href;
 
 /** A 3D file (STL, OBJ, PLY, GLB, glTF) to turn, in the numbers of the file; read again when `version` changes. */
-export function Mesh({ path, version }: { path: string; version?: number }) {
+export function Mesh({ path, version, size }: { path: string; version?: number; size?: number }) {
   const place = useRef<HTMLDivElement>(null);
   const slot = useRef<ReturnType<typeof meshSlot>>(null);
   const shown = useRef(version);
   useEffect(() => {
     const at = shown.current;
-    const s = meshSlot(place.current!, path, (p) => api.raw(p, at), MESH_JS);
+    const s = meshSlot(place.current!, path, (p) => api.raw(p, at), MESH_JS, size);
     slot.current = s;
     return () => s.remove();
   }, [path]);
@@ -356,17 +356,19 @@ export function Mesh({ path, version }: { path: string; version?: number }) {
 export function MeshEmbed({
   path,
   version,
+  size,
   example,
   acts,
 }: {
   path: string;
   version?: number;
+  size?: number;
   example: boolean;
   acts: EmbedActs;
 }) {
   return (
     <Frame path={path} tag="mesh" example={example} acts={acts}>
-      <Mesh path={path} version={version} />
+      <Mesh path={path} version={version} size={size} />
     </Frame>
   );
 }
