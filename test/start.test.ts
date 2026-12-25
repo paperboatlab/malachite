@@ -52,6 +52,32 @@ test("a hub.toml that is a folder, or can't be read, stops the start with one li
   });
 });
 
+test("--version says it, and an option it hasn't is refused: neither makes a folder of that name", () => {
+  const dir = tmp(),
+    main = path.resolve("server/main.ts"),
+    { version } = JSON.parse(fs.readFileSync("package.json", "utf8"));
+  const start = (...args: string[]) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [main, ...args], {
+      cwd: dir,
+      encoding: "utf8",
+      timeout: 30_000,
+      env: { ...process.env, PAPERBOAT_HOME: path.join(dir, "home") },
+    });
+    return [status, stdout.trim(), stderr.trim()];
+  };
+  try {
+    assert.deepEqual(start("--version"), [0, `malachite ${version}`, ""]);
+    assert.deepEqual(start("--verison"), [
+      2,
+      "",
+      "malachite: --verison is not an option · malachite --help lists them",
+    ]);
+    assert.deepEqual(fs.readdirSync(dir), []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("with no file watcher to be had (inotify instances used up), the server starts all the same", async () => {
   const dir = tmp();
   await withHome(dir, async () => {
