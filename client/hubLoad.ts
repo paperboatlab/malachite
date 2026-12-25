@@ -75,7 +75,7 @@ export type HubLoadOf = {
   wsId: string | null;
 };
 
-const takeText = (v: EditorView, text: string) => (sharedHub ? mergeView(v, text, false) : reloadText(v, text));
+const takeText = (v: EditorView, text: string) => (sharedHub() ? mergeView(v, text, false) : reloadText(v, text));
 
 export function useHubLoad(o: HubLoadOf) {
   const {
@@ -213,7 +213,7 @@ export function useHubLoad(o: HubLoadOf) {
             if (modeRef.current !== "blocks") {
               const v = liveView();
               if (v) takeText(v, n.text);
-            } else if (sharedHub && was !== undefined) blocksApi()?.merge(was, n.text, false);
+            } else if (sharedHub() && was !== undefined) blocksApi()?.merge(was, n.text, false);
             else blocksApi()?.reload(n.text);
             dropDraft(p); // Edit source heard the new text as typing
           }

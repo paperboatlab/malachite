@@ -16,3 +16,6 @@ export function mergeStep(state: EditorState, mine: string, merged: string, step
   // a step is one of its own, apart from the typing before it
   return (step ? closeHistory(tr) : tr.setMeta("addToHistory", false)).setMeta("reload", true);
 }
+
+/** Whether two texts are one note as read: what only its file's layout has, as a line's closing space, isn't in it. */
+export const sameNote = (a: string, b: string) => parse(a).content.eq(parse(b).content);
