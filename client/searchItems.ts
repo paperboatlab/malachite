@@ -5,6 +5,7 @@ import { folderOf } from "@paperboatlab/ui/hub";
 import { baseName } from "@paperboatlab/ui/workspace";
 import type { Item } from "./api.ts";
 import { MENUS } from "./commands.ts";
+import { count } from "./viewFiles.ts";
 
 /** What Ctrl K shows before anything is typed (the kit's firstSteps): the ways to begin, in this order; with no hub open,
  *  the ways to one. */
@@ -69,7 +70,7 @@ export function searchItems(o: {
       (t): SearchItem => ({
         id: `t:${t}`,
         label: `#${t}`,
-        detail: `${o.shown.filter((i) => i.tags.includes(t)).length} notes`,
+        detail: count(o.shown.filter((i) => i.tags.includes(t)).length, "note"),
         group: "Tags",
         icon: "tag",
         run: o.showViews,

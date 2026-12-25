@@ -270,6 +270,22 @@ const FIXTURES: {
     also: ["error", "shot-not-shown"], // its twin, as well
   },
   {
+    name: "one that Screenshot and annotate kept, in its own folder, only warns",
+    change: { "screenshots/rig.webp": PNG },
+    level: "warning",
+    kind: "shot-not-shown",
+    says: /^warning: screenshots\/rig\.webp: a screenshot no page shows$/,
+  },
+  {
+    name: "a table's row cut by a bar in a link; one written \\| and one in a code block are none",
+    change: {
+      "stations/wiring.md":
+        "---\nhelp: rig.panel.wires\n---\n# Wiring\n\n| Part | Note |\n| --- | --- |\n| Pump | [[index\\|start]] |\n| Tank | [[index|start]] |\n\n```\n| a | b |\n| - | - |\n| 1 | 2 | 3 |\n```\n",
+    },
+    kind: "table-row",
+    says: /^error: stations\/wiring\.md:9: a row of 3 cells in a table of 2, so its end isn't shown; a \| in a link or in code is written \\\|$/,
+  },
+  {
     name: "a link into another guide of a released build told no address for it: shown as text, and listed",
     change: {
       "stations/wiring.md": "---\nhelp: rig.panel.wires\n---\n# Wiring\n\n[Blocks](pb:simplicial/blocks)\n",

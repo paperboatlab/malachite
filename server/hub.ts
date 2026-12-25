@@ -1109,7 +1109,8 @@ export class Hub {
   /** Calls `on` with the hub-relative path of what changes (a file or a folder; whoever changed it), but what
    *  the tree hides (dot folders, node_modules, a write in progress, what `ignore` names). On Linux one watch per folder: Node's own
    *  recursive watch there also watches every file, stats it on each change, and loses a file once a rename
-   *  replaces it (every save here is one), so a note saved once never showed a change from outside again. */
+   *  replaces it (every save here is one), so a note saved once never showed a change from outside again. A folder the
+   *  computer has no watch left for is said once (`notice`). */
   watch(on: (rel: string) => void): { close: () => void } {
     const tell = (rel: string) => {
       if (!this.hidden(rel) && !this.ignored(rel)) on(rel);
@@ -1119,6 +1120,7 @@ export class Hub {
       return { close: () => w.close() };
     }
     const dirs = new Map<string, fs.FSWatcher>();
+    let said = false;
     const drop = (rel: string) => {
       for (const [k, w] of dirs)
         if (k === rel || k.startsWith(`${rel}/`)) {
@@ -1143,9 +1145,13 @@ export class Hub {
           }
         });
         ds = fs.readdirSync(abs, { withFileTypes: true });
-      } catch {
+      } catch (e) {
+        // gone already, or no watch left on this computer
+        if (said || !["EMFILE", "ENFILE", "ENOSPC"].includes((e as NodeJS.ErrnoException).code ?? "")) return;
+        said = true;
+        this.notice(say("malachite.msg.not-watched", { hub: this.name }));
         return;
-      } // gone already
+      }
       w.on("error", () => drop(rel));
       dirs.set(rel, w);
       for (const d of ds) if (d.isDirectory()) add(rel ? `${rel}/${d.name}` : d.name);

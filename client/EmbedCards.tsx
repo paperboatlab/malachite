@@ -8,6 +8,7 @@ import { Plot2D, type PlotSeries } from "@paperboatlab/ui/plot";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "./api.ts";
 import { meshSlot } from "./meshSlot.ts";
+import { count } from "./viewFiles.ts";
 import { csvRows, headings, modelica, section } from "../shared/reader/content.ts";
 import { renderer, type Resolve } from "../shared/reader/render.ts";
 
@@ -273,7 +274,7 @@ export function CsvEmbed({
   const big = tooBig(path, size),
     text = useText(path, version, size);
   const t = typeof text === "string" ? csvRows(text) : null;
-  const tag = t ? `${t.count} ${t.count === 1 ? "row" : "rows"} · ${t.head.length} columns` : "table";
+  const tag = t ? `${count(t.count, "row")} · ${count(t.head.length, "column")}` : "table";
   return (
     <Frame path={path} tag={tag} example={example} acts={acts} bad={!!big || text instanceof Error}>
       {big ??

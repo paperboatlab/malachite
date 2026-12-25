@@ -19,14 +19,18 @@
 //   shown page to a note it hides, only warn;
 // - a setting of reader.toml that reads as its default, and a link of its `[[links]]` that is left out, only warn, in the
 //   words the settings pane has (a start note that isn't there too; with no note at all, the contents say it);
+// - a table's row with more cells than its header has: the words after the last one aren't shown (a `|` in a link or in
+//   code, not written `\|`);
 // - pictures, as pbcheck.py checked screenshots: a `-light` picture without its `-dark` twin, or the reverse
-//   (shared/reader/pairs.ts), and a picture in the hub's `shots/` folder that no page shows.
+//   (shared/reader/pairs.ts), and a picture in the hub's `shots/` folder that no page shows; one in `screenshots/`
+//   only warns.
 import fs from "node:fs";
 import path from "node:path";
 import { pageId, slug } from "../shared/reader/book.ts";
 import { problemText, type Contents } from "../shared/reader/contents.ts";
 import { hiddenUnused } from "../shared/reader/hidden.ts";
 import { twinOf } from "../shared/reader/pairs.ts";
+import { cells, findTables } from "../shared/pipeTable.ts";
 import { guideBase, guideLink, knownGuide } from "../shared/reader/guides.ts";
 import { readExport, type GuideExport, type SiteGuides } from "./guides.ts";
 import type { Hub } from "./hub.ts";
@@ -52,8 +56,9 @@ export type Miss = { from: string; target: string; kind: "link" | "embed" | "gui
 /** A help id a `reference messages` block gives a section of the note (its heading's id). */
 export type Section = { id: string; note: string };
 
-/** Where the hub keeps its screenshots (as Shots writes them): each one shown by a page. */
-export const SHOTS = "shots/";
+/** The folders a hub keeps its screenshots in: Shots writes a guide's into the first, Screenshot and annotate a person's
+ *  into the second. */
+export const isShot = (p: string) => /^(shots|screenshots)\//.test(p);
 /** The hub's reader settings, where a warning of `hidden` points. */
 const READER_FILE = ".paperboat/reader.toml";
 
@@ -275,6 +280,24 @@ export function checkSite(o: {
     err({ kind: "link-to-heading", note: l.from, message: `${l.target}: ${l.page} has no heading #${l.heading}` });
   }
 
+  // rows of a table that a bar cuts: every reader drops the cells the header has no column for
+  for (const note of o.pages) {
+    const lines = o.hub.read(note).split(/\r?\n/);
+    for (const t of findTables(lines)) {
+      const columns = cells(lines[t.from]).length;
+      for (let line = t.from + 2; line <= t.to; line++) {
+        const n = cells(lines[line]).length;
+        if (n > columns)
+          err({
+            kind: "table-row",
+            note,
+            line,
+            message: `a row of ${n} cells in a table of ${columns}, so its end isn't shown; a | in a link or in code is written \\|`,
+          });
+      }
+    }
+  }
+
   // the contents (a problem's line is in the note's body: made the file's)
   const above = (note: string) => {
     try {
@@ -337,8 +360,9 @@ export function checkSite(o: {
     const twin = twinOf(f);
     if (twin && !files.has(twin))
       err({ kind: "picture-twin", note: f, message: `no ${twin} beside it, its twin in the other theme` });
-    if (f.startsWith(SHOTS) && !o.shown.has(f))
-      err({ kind: "shot-not-shown", note: f, message: "a screenshot no page shows" });
+    // one the app kept for a person is no mistake of a guide's
+    if (isShot(f) && !o.shown.has(f))
+      (f.startsWith("shots/") ? err : warn)({ kind: "shot-not-shown", note: f, message: "a screenshot no page shows" });
   }
   return [...out.filter((p) => p.level === "error"), ...out.filter((p) => p.level === "warning")];
 }

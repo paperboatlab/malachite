@@ -761,10 +761,21 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
   const dir = args[0];
   if (args.includes("--help") || args.includes("-h")) {
     console.log(
-      "usage: malachite [<hub folder>] [--port N]\n  Serves Malachite on 127.0.0.1, in the hub the folder is in, or on the Start page (a plain folder: it asks to make it a hub).\n       malachite hub site|trust|untrust …  what `paperboat hub site|trust|untrust` runs; the other hub commands are Paperboat's own (`paperboat hub …`)" +
+      "usage: malachite [<hub folder>] [--port N] [--version]\n  Serves Malachite on 127.0.0.1, in the hub the folder is in, or on the Start page (a plain folder: it asks to make it a hub).\n       malachite hub site|trust|untrust …  what `paperboat hub site|trust|untrust` runs; the other hub commands are Paperboat's own (`paperboat hub …`)" +
         SHARE_HELP,
     );
     process.exit(0);
+  }
+  if (args.includes("--version")) {
+    console.log(
+      `malachite ${JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version}`,
+    );
+    process.exit(0);
+  }
+  const unknown = args.find((a) => a.startsWith("-"));
+  if (unknown) {
+    console.error(`malachite: ${unknown} is not an option · malachite --help lists them`);
+    process.exit(2);
   }
   if (dir) fs.mkdirSync(dir, { recursive: true });
   // the package changes Malachite makes through paperboat say so in the Launcher's bell; `app open` sets it

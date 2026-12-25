@@ -342,7 +342,7 @@ function csvHtml(hub: ReaderHub, p: string): string {
   const r = textOf(hub, p);
   if ("why" in r) return frame(hub, { path: p, kind: "csvcard", tag: "table", bad: true }, r.why);
   const t = csvRows(r.text);
-  const tag = `${t.count} ${t.count === 1 ? "row" : "rows"} · ${t.head.length} columns`;
+  const tag = `${t.count} ${t.count === 1 ? "row" : "rows"} · ${t.head.length} ${t.head.length === 1 ? "column" : "columns"}`;
   if (plotOf(r.text))
     return frame(
       hub,

@@ -400,6 +400,15 @@ const reboxed =
         }),
     );
 
+/** Shift Enter in a paragraph (a list's, a quote's too): the words go on in the next line of the same paragraph. The
+ *  backslash makes it a line for every reader, and no editor strips it as it does two spaces. */
+const lineBreak: Command = (state, dispatch) => {
+  const { $from, $to } = state.selection;
+  if ($from.parent.type !== s.paragraph || !$from.sameParent($to)) return false;
+  dispatch?.(state.tr.replaceSelectionWith(s.lit.create({ src: "\\\n", kind: "break" })).scrollIntoView());
+  return true;
+};
+
 /** Typing at a to-do's line before its box, or right after the box with no space: the words go after the box and its
  *  space, so the file never says `- X[ ] words` or `- [ ]x` (QA M5, M7). */
 const typing = new Plugin({
@@ -537,6 +546,7 @@ export function plugins(live = false): Plugin[] {
       // a to-do pulled out of its list by Delete at the end of the line before it keeps no box (QA M6)
       Delete: chainCommands(deleteSelection, boxForward, todoForward, leaving(joinForward), selectNodeForward),
       Enter: enter,
+      "Shift-Enter": lineBreak,
       Tab: chainCommands(sinkTight, stay),
       "Shift-Tab": chainCommands(leaving(liftListItem(s.list_item)), stay),
     }),

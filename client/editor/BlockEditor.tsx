@@ -799,6 +799,7 @@ function litView(
     };
   }
   if (kind === "escape") el.textContent = src.slice(1);
+  else if (kind === "break") el.textContent = src.replace(/^\\/, "");
   else {
     el.className = "pm-bracket";
     el.textContent = src;

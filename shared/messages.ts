@@ -70,6 +70,17 @@ export const MESSAGES = msg([
       "What Malachite keeps beside your hubs, in the settings folder, finds no room. The hub opens and its files are read and saved as always.",
     fix: "Free some room on that disk, then open the hub again.",
   },
+  {
+    id: "malachite.msg.not-watched",
+    level: "warning",
+    from: "server",
+    title: "{hub} doesn't show what other programs change",
+    detail: "this computer watches too many files already · close some programs, then open the hub again",
+    params: { hub: "the hub" },
+    meaning:
+      "The system lets a user watch only so many files at a time, and other programs use them all. What is changed here is saved and shown as always; what another program writes in the hub shows once the hub is opened again.",
+    fix: "Close some of the programs that watch files (an editor, a sync client, another hub's window), then open the hub again. On Linux the limits are fs.inotify.max_user_instances and fs.inotify.max_user_watches.",
+  },
 
   // ── the hub's packages ──
   {
@@ -1063,7 +1074,7 @@ export const MESSAGES = msg([
     level: "done",
     from: "page",
     title: "Converted to {path}",
-    detail: "{shapes} shapes, {arrows} arrows · Ctrl Z brings the fence back",
+    detail: "{shapes}, {arrows} · Ctrl Z brings the fence back",
     params: { path: "the drawing", shapes: "how many shapes", arrows: "how many arrows" },
     meaning: "The flowchart is a drawing now, in its own .diagram.svg beside the note, which embeds it.",
     fix: "Nothing to do; Ctrl Z brings the fence back.",
@@ -1082,7 +1093,7 @@ export const MESSAGES = msg([
     level: "done",
     from: "page",
     title: "Saved {path}",
-    detail: "{shapes} shapes, {arrows} arrows · Edit on its picture changes it",
+    detail: "{shapes}, {arrows} · Edit on its picture changes it",
     params: { path: "the drawing", shapes: "how many shapes", arrows: "how many arrows" },
     meaning: "The new diagram is written beside the note, which embeds it.",
     fix: "Nothing to do; Edit on its picture changes it.",
@@ -1102,7 +1113,7 @@ export const MESSAGES = msg([
     id: "malachite.msg.table-copied",
     level: "done",
     from: "page",
-    title: "Copied {rows} rows as tab-separated",
+    title: "Copied {rows} as tab-separated",
     detail: "paste them into a spreadsheet",
     params: { rows: "how many rows" },
     meaning: "The table is on the clipboard, a tab between cells.",
@@ -1599,7 +1610,7 @@ export const MESSAGES = msg([
     detail: "the reader shows screenshots at their size in pixels",
     params: { value: "what reader.toml says" },
     meaning:
-      "A screenshot taken at double density has two pixels for each one of the screen, so it shows twice as large as what it is a picture of. shots_scale says how many pixels the pictures in shots/ have for each one, and the reader draws them that much smaller.",
+      "A screenshot taken at double density has two pixels for each one of the screen, so it shows twice as large as what it is a picture of. shots_scale says how many pixels the pictures in shots/ and screenshots/ have for each one, and the reader draws them that much smaller.",
     fix: "Write the number without quotes in .paperboat/reader.toml: shots_scale = 2.",
   },
   {
@@ -1649,7 +1660,7 @@ export const MESSAGES = msg([
     level: "done",
     from: "page",
     title: "Exported the hub as a site",
-    detail: "{pages} pages to {folder}",
+    detail: "{pages} to {folder}",
     params: { pages: "how many pages", folder: "the folder" },
     meaning:
       "The hub is a folder of pages now, which any static server shows; the next export asks for the folder again, starting at this one.",

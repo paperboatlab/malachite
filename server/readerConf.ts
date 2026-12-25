@@ -288,7 +288,7 @@ export function platformIn(text: string): boolean {
   return !!l && l.value.trim() === "true";
 }
 
-/** How many pixels the pictures in `shots/` have for each one they are drawn on (`shots_scale`, written by hand, and kept
+/** How many pixels the pictures in `shots/` and `screenshots/` have for each one they are drawn on (`shots_scale`, written by hand, and kept
  *  as written by every change of the others): 1 without the key, and for a value that is no number from 1 to 4. */
 export function shotsScale(text: string): { scale: number; wrong?: Said } {
   const l = linesOf(text.split("\n")).keys.get("shots_scale");

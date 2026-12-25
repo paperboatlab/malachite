@@ -52,7 +52,33 @@ test("a hub.toml that is a folder, or can't be read, stops the start with one li
   });
 });
 
-test("with no file watcher to be had (inotify instances used up), the server starts all the same", async () => {
+test("--version says it, and an option it hasn't is refused: neither makes a folder of that name", () => {
+  const dir = tmp(),
+    main = path.resolve("server/main.ts"),
+    { version } = JSON.parse(fs.readFileSync("package.json", "utf8"));
+  const start = (...args: string[]) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [main, ...args], {
+      cwd: dir,
+      encoding: "utf8",
+      timeout: 30_000,
+      env: { ...process.env, PAPERBOAT_HOME: path.join(dir, "home") },
+    });
+    return [status, stdout.trim(), stderr.trim()];
+  };
+  try {
+    assert.deepEqual(start("--version"), [0, `malachite ${version}`, ""]);
+    assert.deepEqual(start("--verison"), [
+      2,
+      "",
+      "malachite: --verison is not an option · malachite --help lists them",
+    ]);
+    assert.deepEqual(fs.readdirSync(dir), []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("with no file watcher to be had (inotify instances used up), the server starts all the same, and says so once", async () => {
   const dir = tmp();
   await withHome(dir, async () => {
     fs.mkdirSync(path.join(dir, "hub"));
@@ -65,7 +91,13 @@ test("with no file watcher to be had (inotify instances used up), the server sta
       server = serve(path.join(dir, "hub"), 0, new Control(path.join(dir, "none.sock"), false)).server;
       await new Promise((r) => server!.once("listening", r));
       const port = (server.address() as { port: number }).port;
-      assert.equal((await fetch(`http://127.0.0.1:${port}/api/workspace`)).status, 200);
+      const asked = await fetch(`http://127.0.0.1:${port}/api/workspace`);
+      assert.equal(asked.status, 200);
+      const { notices } = (await asked.json()) as { notices: { id: string; title: string }[] };
+      assert.deepEqual(
+        notices.filter((n) => n.id === "malachite.msg.not-watched").map((n) => n.title),
+        process.platform === "linux" ? ["hub doesn't show what other programs change"] : [],
+      );
     } finally {
       watch.mock.restore();
       said.mock.restore();

@@ -32,6 +32,7 @@ import { searchItems } from "./searchItems.ts";
 import { useDialogs, useLayout, useTabs } from "./state/context.tsx";
 import type { PackageOffer } from "./state/dialogs.ts";
 import { NO_TEMPLATES, type TemplateShelf } from "./templateWords.ts";
+import { count } from "./viewFiles.ts";
 
 export type WindowCommandsOf = {
   actions: FileActions;
@@ -215,7 +216,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
           if (!r) return;
           show({
             id,
-            ...toast("malachite.msg.site-exported", { pages: r.pages, folder: r.shown }),
+            ...toast("malachite.msg.site-exported", { pages: count(r.pages, "page"), folder: r.shown }),
             actions: [
               { label: "Open in browser", primary: true, run: () => window.open("/site/", "_blank", "noreferrer") },
               ...(hasShell() ? [{ label: "Show folder", run: () => void api.revealSite().catch(fail) }] : []),
