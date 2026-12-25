@@ -41,6 +41,10 @@ The pump gives all it can, 2 l/min, for the first 37 s, until the level has reac
 
 In the app, a bar above the plot has the tools for this. None of them changes the file.
 
+![A plot of a level that rises to 5 cm, with two cursors, a box with the difference between them, and a bar of buttons above it.](../../shots/malachite-show-a-results-file-measure-light.webp)
+
+*Where the run comes from (1), the three kinds of plot (2), **cursors** (3) and what they measure (4), the signals (5), and the menu with the export (6).*
+
 | To | Do this |
 | --- | --- |
 | Move the plot | Drag it |

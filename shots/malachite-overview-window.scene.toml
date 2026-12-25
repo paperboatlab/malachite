@@ -9,7 +9,10 @@ query = "?open=projects/tank-level/notes/step-response-5cm.md"
 [open]
 launch = "malachite"
 folder = "tank/tank-lab"
-wait = { text = "Model" }
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+eval = "new Promise((ok, no) => { const end = Date.now() + 60000; const t = setInterval(() => { if ([...document.querySelectorAll('h2')].some(h => h.textContent.trim() === 'Model')) { clearInterval(t); ok(1); } else if (Date.now() > end) { clearInterval(t); no('no heading Model'); } }, 500); })"
 
 [[step]]
 eval = "[...document.querySelectorAll('h2')].find(h => h.textContent.trim() === 'Model').scrollIntoView({block: 'start'})"

@@ -12,13 +12,16 @@ For the scenes with no folder, `take.sh` starts what they open and stops it agai
 ports 32041 to 32044, and for the shared hub the other people as headless browsers (`serve/actors.mjs`). The scenes
 that sign in hold `SHARE-CODE` where the code goes; `take.sh` fills it into a copy that it throws away.
 
+A scene with the line `# corners 14` at its head is a window cut at its border: `corners.sh` makes what lies outside
+its rounded corners clear.
+
 | Scene | Folder | Shown on (under `docs/`) |
 | --- | --- | --- |
 | `malachite-add-pictures-and-files-editor` | `tank/tank-lab` | guides/write/add-pictures-and-files.md |
 | `malachite-add-properties-table` | `tank/tank-lab` | guides/write/add-properties.md |
 | `malachite-arrange-the-window-focus` | `tank/tank-lab` | guides/organise/arrange-the-window.md |
 | `malachite-create-a-note-templates` | `templates/tank-lab` | guides/write/create-a-note.md |
-| `malachite-draw-a-diagram-canvas` | `tank/tank-lab` | guides/write/draw-a-diagram.md |
+| `malachite-draw-a-diagram-canvas` | `diagram/tank-lab` | guides/write/draw-a-diagram.md |
 | `malachite-edit-a-note-format` | `tank/tank-lab` | guides/write/edit-a-note.md |
 | `malachite-edit-a-note-slash` | `tank/tank-lab` | guides/write/edit-a-note.md |
 | `malachite-examples-my-hub` | `tank/my-hub` | tutorials/index.md |
@@ -40,6 +43,7 @@ that sign in hold `SHARE-CODE` where the code goes; `take.sh` fills it into a co
 | `malachite-make-a-package-dialog` | `templates/tank-lab` | guides/organise/make-a-package.md |
 | `malachite-make-a-table-bar` | `tank/tank-lab` | guides/write/make-a-table.md |
 | `malachite-manage-files-menu` | `tank/tank-lab` | guides/organise/manage-files.md |
+| `malachite-manage-files-rename` | `tank/tank-lab` | guides/organise/manage-files.md |
 | `malachite-manage-files-trash` | `trash/tank-lab` | guides/organise/manage-files.md |
 | `malachite-manage-hub-packages-notice` | `furuta/Furuta Lab` | guides/organise/manage-hub-packages.md |
 | `malachite-manage-hub-packages-question` | `furuta-new/furuta-lab-copy` | guides/organise/manage-hub-packages.md |
@@ -63,6 +67,8 @@ that sign in hold `SHARE-CODE` where the code goes; `take.sh` fills it into a co
 | `malachite-set-contents-order-card` | `book/Rig guide` | guides/organise/set-contents-order.md |
 | `malachite-share-a-hub-sign-in` | a server | guides/share/share-a-hub.md |
 | `malachite-share-note` | a server | guides/share/index.md |
+| `malachite-show-a-3d-model-card` | `tank-study` | guides/write/show-a-3d-model.md |
+| `malachite-show-a-results-file-measure` | `tank-study` | guides/see-results/show-a-results-file.md |
 | `malachite-show-results-in-a-note-card` | `card/tank-study` | guides/see-results/show-results-in-a-note.md |
 | `malachite-show-results-in-a-note-plot` | `plot/tank-study` | guides/see-results/show-results-in-a-note.md |
 | `malachite-sync-with-a-cloud-folder-conflict` | `dropbox/Dropbox` | guides/share/sync-with-a-cloud-folder.md |
@@ -70,6 +76,8 @@ that sign in hold `SHARE-CODE` where the code goes; `take.sh` fills it into a co
 | `malachite-use-views-board` | `tank/tank-lab` | guides/see-results/use-views.md |
 | `malachite-use-views-timeline` | `tank/tank-lab` | guides/see-results/use-views.md |
 | `malachite-work-in-a-shared-hub-people` | a server | guides/share/work-in-a-shared-hub.md |
+| `malachite-write-an-algorithm-card` | `tank-study` | guides/write/write-an-algorithm.md |
+| `malachite-write-an-algorithm-people` | a server | guides/write/write-an-algorithm.md |
 | `malachite-write-equations-edit` | `tank/tank-lab` | guides/write/write-equations.md |
 | `malachite-write-lists-and-to-dos-list` | `todo/my-hub` | guides/write/write-lists-and-to-dos.md |
 | `malachite-write-note` | `tank/tank-lab` | guides/write/index.md |

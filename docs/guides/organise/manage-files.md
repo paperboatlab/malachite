@@ -16,6 +16,10 @@ A file you already have goes in from outside. Copy it into the hub's folder with
 
 Press {kbd}`F2` on a file to rename it. In Tank Lab, do it on `pump-check.md`. The field holds its whole path in the hub, and the name in it is selected. Type `pump-test`: the folder and the ending stay.
 
+![A dialog with the path of a note, its name selected, and a line that says how many links change.](../../shots/malachite-manage-files-rename-light.webp)
+
+*Only the name is selected, so the folder and the ending stay.*
+
 ```text
 projects/tank-level/notes/pump-test.md
 ```

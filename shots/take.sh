@@ -25,6 +25,9 @@ for n in "${names[@]}"; do
   fi
   if shots run "$scene" > /dev/null; then
     mv "$dir/$n-light.webp" "$dir/$n-dark.webp" "$here/../docs/shots/"
+    # a scene with a line "# corners 14" is a window cut at its border: clear what lies outside it
+    r=$(sed -n 's/^# corners \([0-9]*\)$/\1/p' "$scene")
+    [ -z "$r" ] || bash "$here/corners.sh" "$r" "$here/../docs/shots/$n-light.webp" "$here/../docs/shots/$n-dark.webp"
     echo "$n ${SECONDS}s  light $(du -k --apparent-size "$here/../docs/shots/$n-light.webp" | cut -f1) KB, dark $(du -k --apparent-size "$here/../docs/shots/$n-dark.webp" | cut -f1) KB"
   else
     failed+=("$n"); echo "$n FAILED after ${SECONDS}s"

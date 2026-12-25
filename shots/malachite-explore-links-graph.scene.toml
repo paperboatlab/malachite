@@ -4,7 +4,7 @@ name = "malachite-explore-links-graph"
 
 [shots]
 date = "2026-11-24T10:00:00"
-query = "?page=graph"
+query = "?page=views"
 
 [shots.crop]
 on = { help = "malachite.page.graph" }
@@ -13,6 +13,18 @@ pad = 0
 [open]
 launch = "malachite"
 folder = "tank/tank-lab"
+wait = { label = "Graph" }
+
+[[step]]
+eval = "document.fonts.ready.then(() => 1)"
+
+[[step]]
+sleep = 3
+
+[[step]]
+click = { label = "Graph" }
+
+[[step]]
 wait = { help = "malachite.page.graph" }
 
 [[step]]

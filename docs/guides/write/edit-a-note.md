@@ -41,7 +41,7 @@ You can type the marks instead: `**bold**`, `*italic*`, `~~struck out~~` and `` 
 
 Point at a block. A small sign at its left shows what kind it is. Click the sign for a menu that adds a block below, deletes, duplicates or moves this one, or turns it into another kind, for example a paragraph into a heading.
 
-Drag the sign to move the block. A line shows where it will stand. Near the top or the bottom edge the note scrolls, so that you can take a block a long way. {kbd}`Esc` gives the move up, as long as you still hold the block.
+Drag the sign to move the block. A line shows where it will stand. Near the top or the bottom edge the note scrolls, so that you can take a block a long way. {kbd}`Esc` cancels the move while you still hold the block.
 
 The keyboard does the same. {kbd}`Esc` selects the block the cursor is in; then:
 

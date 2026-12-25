@@ -11,7 +11,7 @@ pad = 0
 
 [open]
 launch = "malachite"
-folder = "tank/tank-lab"
+folder = "diagram/tank-lab"
 wait = { help = "malachite.page.notes" }
 
 [[step]]

@@ -21,6 +21,9 @@ sleep = 8
 [[step]]
 eval = "const d = document.querySelector('[role=dialog]'); const tag = (t, n) => { const e = [...d.querySelectorAll('*')].filter(e => e.textContent.trim().startsWith(t)).pop(); if (!e) throw new Error('no ' + t); let x = e; while (n === 'trust' && !x.querySelector('input')) x = x.parentElement; x.setAttribute('data-shot', n); }; tag('This hub was made by', 'who'); tag('labnotes 0.1.0', 'pkg'); tag('Trust this hub', 'trust'); document.activeElement?.blur()"
 
+[[step]]
+eval = "[...document.querySelectorAll('button')].filter(b => b.textContent.trim() === 'New note' && !b.closest('[role=dialog]')).forEach(b => b.style.visibility = 'hidden')"
+
 [[mark]]
 kind = "number"
 n = 1

@@ -1,0 +1,67 @@
+version = 1
+app = "malachite"
+name = "malachite-write-an-algorithm-card"
+size = [1300, 1300]
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=valve-opening.md"
+
+[shots.crop]
+on = { css = ".pm-ac" }
+pad = 40
+
+[open]
+launch = "malachite"
+folder = "tank-study"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 4
+
+[[step]]
+click = { css = ".pm-algo-paper .algo-line[data-line='6']" }
+
+[[step]]
+wait = { css = ".pm-ac" }
+
+[[step]]
+eval = "document.head.appendChild(document.createElement('style')).textContent = '.pm-doc h1 { margin-bottom: 56px !important }'"
+
+[[step]]
+sleep = 1
+
+[[mark]]
+kind = "number"
+n = 1
+on = { label = "Step 3: move" }
+place = "left"
+dx = -24
+
+[[mark]]
+kind = "number"
+n = 2
+on = { text = "else", in = { css = ".pm-ac" }, nth = 1 }
+place = "right"
+dx = 20
+
+[[mark]]
+kind = "number"
+n = 3
+on = { label = "Add a remark", nth = 1 }
+place = "left"
+dx = -18
+
+[[mark]]
+kind = "number"
+n = 4
+on = { css = ".pm-ac-kinds" }
+place = "left"
+dx = -12
+
+[[mark]]
+kind = "number"
+n = 5
+on = { text = "Done", in = { css = ".pm-ac" } }
+place = "top"
+dy = -16

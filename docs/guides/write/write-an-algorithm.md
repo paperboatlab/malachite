@@ -54,9 +54,13 @@ What you type makes the kind of the step:
 
 Click the line that you want to change, and the card opens there. **Done**, {kbd}`Esc` or a click beside the card closes it.
 
+![A card with fields for the title, the input, the output and every step of an algorithm, and a row of kinds of steps below them.](../../shots/malachite-write-an-algorithm-card-light.webp)
+
+*The dots that move a step (1), its kind (2), a remark (3), the kinds of steps to add (4), and **Done** (5).*
+
 | In the card | What it does |
 | --- | --- |
-| The dots before a number | Drag them to move the step. All steps inside it go along, and an `if` takes its `else` with it. While you hold it, {kbd}`Esc` gives the move up. |
+| The dots before a number | Drag them to move the step. All steps inside it go along, and an `if` takes its `else` with it. While you hold it, {kbd}`Esc` cancels the move. |
 | The first word of a step, such as **while**, or the arrow **←** | Makes it another kind of step. What you wrote in it stays. |
 | **▷** at the end of a line | Adds a remark. In the title, **Input** and **Output**, type `//` for one |
 | **×** beside it | Removes the step and everything inside it |
@@ -91,6 +95,10 @@ A link works here as in any text: `[[pump-check]]` in a step leads to that note.
 ## Write with others
 
 In a [[guides/share/work-in-a-shared-hub|shared hub]], several people can write in one algorithm at the same time, even in one field. Everybody sees the others' cursors, and nothing that anybody types is lost. When Mei moves a step while Tomas types in it, the words go along with the step. {kbd}`Ctrl Z` takes back only what you did yourself.
+
+![The card of an algorithm, with the cursor and the pointer of a second person, Tomas, in blue.](../../shots/malachite-write-an-algorithm-people-light.webp)
+
+*The window of Mei. The blue cursor in step 6 and the pointer with the name are those of Tomas.*
 
 ## What readers see
 
