@@ -16,6 +16,7 @@ import {
   count,
   columnsOf,
   dayOf,
+  daysIn,
   first,
   itemsOf,
   keysIn,
@@ -71,6 +72,7 @@ export function ViewsPage({
   const shown = useMemo(() => itemsOf(items, view), [items, view]);
   const notes = useMemo(() => items.filter((i) => i.type === "md"), [items]);
   const keys = useMemo(() => keysIn(notes), [notes]);
+  const days = useMemo(() => daysIn(notes), [notes]);
 
   return (
     <Panel
@@ -124,6 +126,26 @@ export function ViewsPage({
       <div className="vbar">
         <ViewFilters items={items} view={view} setFilter={setFilter} />
         <span className="row-end">
+          {view.show === "timeline" && (
+            <MenuKey
+              plain
+              align="end"
+              menu="Until"
+              className="chip"
+              items={["", ...new Set([...days, ...(view.until ? [view.until] : [])])].map(
+                (k): MenuEntry => ({
+                  id: k || "none",
+                  label: k || "none",
+                  checked: k === view.until,
+                  run: () => update({ until: k }),
+                }),
+              )}
+            >
+              <em>until</em>
+              {view.until || "none"}
+              <Icon name="chevron-down" />
+            </MenuKey>
+          )}
           <MenuKey
             plain
             align="end"

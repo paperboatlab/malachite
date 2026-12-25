@@ -145,6 +145,9 @@ export function keysIn(items: Item[]): string[] {
   return [...ks].sort();
 }
 
+/** The properties that are a day in one of these notes: a timeline's end is one of them. */
+export const daysIn = (items: Item[]) => keysIn(items).filter((k) => items.some((i) => dayOf(i, k) !== null));
+
 /** The board's columns: the view's order, then a status's usual flow, then the rest; "none" last. */
 export function columnsOf(items: Item[], v: View): string[] {
   const found = new Set(items.map((i) => first(i, v.group) || NONE));
