@@ -39,7 +39,7 @@ A seal protects a note from changes by accident. It is no lock against somebody 
 
 To bring the sealed text back:
 
-1. Press **Versions** in that line. The versions show at the side. The change is the newest of them, two minutes after it was made at the latest.
+1. Press **Versions** in that line. The versions show at the side. The change is the newest of them.
 2. Press **Restore** on the version that was sealed. A dialog shows what is different, and says *This is the text that was sealed.*
 3. Press **Restore this version**.
 

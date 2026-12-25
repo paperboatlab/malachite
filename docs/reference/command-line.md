@@ -71,7 +71,7 @@ Open that address in a browser. Only programs on your own computer reach it, unl
 | `--version` | Prints the version |
 | `--help` | Prints the options |
 
-An option that Malachite doesn't know is refused, and nothing starts.
+When Malachite doesn't know a word or an option, it starts nothing and prints a line that ends with *is not a command or an option · malachite --help lists them*. So does `malachite export`: the command that exports a hub is `paperboat hub site`, or `malachite hub site`.
 
 [[guides/share/share-a-hub|Share a hub]] goes through the options for sharing.
 
@@ -85,7 +85,7 @@ An option that Malachite doesn't know is refused, and nothing starts.
 | `malachite template uninstall <name>` | Removes them |
 | `malachite template list` | Lists them |
 
-The commands `site`, `trust` and `untrust` for hubs are Malachite's as well. `paperboat hub` has them once Malachite is installed, and `malachite hub site` does the same as `paperboat hub site`.
+The commands `site`, `trust` and `untrust` for hubs are Malachite's as well. `paperboat hub` has them once Malachite is installed, and `malachite hub site` does the same as `paperboat hub site`. The other commands for hubs are only in `paperboat hub`. After `malachite hub` they are refused with *… is not one of Malachite's hub commands (site, trust, untrust) · paperboat help lists Paperboat's own*.
 
 ### Variables
 

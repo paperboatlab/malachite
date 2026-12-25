@@ -1,6 +1,6 @@
 # Search a hub
 
-One field finds a note by its title, a file by its name, and every command and setting. You don't need to know the folder or the menu it is in.
+One field finds a note by its title or the name of its file, any other file by its name, and every command and setting. You don't need to know the folder or the menu it is in.
 
 ## Find a note or a file
 
@@ -14,16 +14,18 @@ The beginning of a word is enough, the words can come in any order, and one wron
 
 | Heading | What it matches | What {kbd}`Enter` does |
 | --- | --- | --- |
-| Notes | The title | Opens the note |
-| Files | The name of the file | Opens the file |
+| Notes | The title, or the name of the file | Opens the note |
+| Files | The name of any other file | Opens the file |
 | Diagrams | The text in a shape, such as *Fill to the setpoint* | Opens the note that holds the diagram |
-| Tags | `#pump`, with the number of notes that have it | Opens **Views**, where you can [[guides/see-results/use-views\|filter by the tag]] |
+| Tags | `#pump`, with the number of notes that have it | Shows the notes that have the tag, in [[guides/see-results/use-views\|Views]] |
 | Commands | The name, or another word for it | Runs the command |
 | Insert | A kind of block, such as *table* | Puts it into the open note |
 | Settings | The name of a setting, such as *margin* | Opens the settings at this place |
 | Apps | Another Paperboat app | Opens it on the same hub |
 | Guide | The title or a heading of a page in this guide | Opens the page |
 | Not installed | What is in a package that you don't have yet | Asks, and then installs the package |
+
+A tag opens the view **All notes** with the tag as its filter. If you are making a view and haven't saved it yet, save it first, because this takes its place.
 
 The heading with the best match comes first. {kbd}`Tab` shows only the kind you have selected, for example the notes, and a second {kbd}`Tab` shows everything again.
 

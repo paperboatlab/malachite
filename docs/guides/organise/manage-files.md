@@ -24,6 +24,8 @@ Above the field you read what else happens, here *Rewrites 5 links across 4 note
 
 To move a file, drag it onto a folder. You can also change the folders in the path. A name with no folder before it moves the file to the top of the hub.
 
+A note keeps its ending `.md`, also when you type a new name without one: *Tank notes* becomes `Tank notes.md`. The dot in a name such as `controller v2.0` counts as part of the name. Any other ending that you type stays as you typed it, and the file is no note then.
+
 A folder moves with everything in it. For one with more than 100 files, Malachite asks first.
 
 ## Undo a step

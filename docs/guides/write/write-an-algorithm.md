@@ -96,7 +96,7 @@ In a [[guides/share/work-in-a-shared-hub|shared hub]], several people can write 
 
 The [[concepts/the-reader|reader]], an [[guides/share/export-a-site|exported website]] and a [[guides/share/export-a-note|note exported as HTML]] show the algorithm as the note does. The number counts the algorithms of the note, so the second one is *Algorithm 2*. For a screen reader it is a heading and a list of steps.
 
-In the file, the algorithm is a code block with a line for each step. Other programs show these lines as they are. To type them yourself, move the cursor into the algorithm with the arrow keys; [[reference/note-syntax#algorithms|Note syntax]] has their form.
+In the file, the algorithm is a code block with a line for each step. Other programs show these lines as they are. To type them yourself, begin with ```` ```algorithm ```` and {kbd}`Enter` on an empty line, or move the cursor into an algorithm with the arrow keys. [[reference/note-syntax#algorithms|Note syntax]] has their form.
 
 ## Troubleshooting
 
