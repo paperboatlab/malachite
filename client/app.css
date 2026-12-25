@@ -119,7 +119,7 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
    outlined. A link to something not written yet is muted and dashed, below. */
 .doc a, a.wl, .wl, .pm-doc .cm-lp-wiki, .note .edit.live .cm-live .cm-lp-link { color: var(--accent-text); font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent-text) 45%, transparent); text-underline-offset: 3px; cursor: pointer; transition: text-decoration-color var(--motion); }
 .doc a:hover, a.wl:hover, .wl:hover, .pm-doc .cm-lp-wiki:hover, .note .edit.live .cm-live .cm-lp-link:hover { text-decoration-color: var(--accent-text); }
-.doc a:focus-visible, a.wl:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.doc a:focus-visible, a.wl:focus-visible, button.wl:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
 a.wl.miss, .wl.miss, .pm-doc .miss, .pm-doc .miss a, .pm-doc a:has(.miss) { color: var(--text-muted); text-decoration-style: dashed; text-decoration-color: var(--line-strong); }
 a.wl.miss:hover, .wl.miss:hover, .pm-doc .miss:hover, .pm-doc .miss a:hover, .pm-doc a:has(.miss):hover { text-decoration-color: var(--text-muted); }
 /* a link's or embed's ⋯ (ActionKey), on hover: Open, Rename…, Copy link, Edit, Move to trash (editor/BlockEditor.tsx, embedBlock.ts) */
@@ -191,13 +191,15 @@ a.wl.miss:hover, .wl.miss:hover, .pm-doc .miss:hover, .pm-doc .miss a:hover, .pm
 .rsrc b { color: var(--text); font-weight: 500; }
 .rnever { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 8px 8px; padding: 18px; border: 1px dashed var(--line-strong, var(--line)); border-radius: var(--radius-md); text-align: center; }
 .rnever span { max-width: 52ch; color: var(--text-muted); font-size: var(--size-xs); }
-.runcard .nudge { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 8px 8px; padding: 6px 6px 6px 10px; border: 1px solid var(--line-strong, var(--line)); border-radius: var(--radius-md); background: var(--surface-panel, var(--surface)); font-size: var(--size-2xs); }
-.runcard .nudge code { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+.nudge { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 8px 8px; padding: 6px 6px 6px 10px; border: 1px solid var(--line-strong, var(--line)); border-radius: var(--radius-md); background: var(--surface-panel, var(--surface)); font-size: var(--size-2xs); }
+.nudge code { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+.crumb + .nudge { margin: 8px 16px; flex: none; }   /* the whole note's: under its head */
+button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-size: inherit; }   /* a link to a part of the window */
 .runcard .olabel { margin: 0 12px 4px; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 /* a linked .psf / .pst drawn read-only (FlowCard.tsx): the run card's frame round the kit's FlowPreview */
 .flowcard .chd { flex-wrap: nowrap; }
 .flowcard .rpath { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.flowcard .nudge > span { flex: 1; min-width: 0; }
+.flowcard .nudge > span, .crumb + .nudge > span { flex: 1; min-width: 0; }
 .fcrumb { display: inline-flex; gap: 6px; white-space: nowrap; color: var(--text-muted); }
 .fcrumb b { font: 600 var(--size-xs) var(--font-sans); color: var(--text); }
 .fcrumb b.gone { color: var(--text-muted); text-decoration: line-through var(--line-strong); }
@@ -367,6 +369,13 @@ table.t tbody tr:hover { background: var(--row-hover); }
 /* Files' body is the kit's `fill` (a flex column): the tree takes the room, the trash too */
 .mfiles .panel-body > .trash { flex: 1; min-height: 0; height: auto; }
 
+/* paper is light (scripts/build.ts, light-on-paper); the editor's dark code theme is classes with colours of their own
+   (CodeMirror), so its words are ink there */
+@media print {
+  :root[data-theme="dark"] .cm-editor .cm-content { color: var(--text); }
+  :root[data-theme="dark"] :is(.pm-code code, .cm-editor .cm-content) * { color: inherit; }
+}
+
 /* media (Media.tsx): a picture with its keys on hover, a video or a sound in the kit's player */
 .media { display: block; margin: 12px 0; }
 figure.media.img { position: relative; width: fit-content; max-width: 100%; margin: 12px auto; }
@@ -379,9 +388,11 @@ figure.media.img:fullscreen .mkeys { display: none; }
 figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color: var(--text-muted); text-align: center; }
 /* a light and dark picture pair (shared/reader/pairs.ts): only the theme's one shows; the theme is <html data-theme>
    where the page sets it, else the system's (an exported page read without script) */
-:root[data-theme="dark"] .pair-light, :root[data-theme="light"] .pair-dark { display: none; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme]) .pair-light { display: none; } }
+:root[data-theme="light"] .pair-dark { display: none; }
+@media screen { :root[data-theme="dark"] .pair-light { display: none; } }
+@media screen and (prefers-color-scheme: dark) { :root:not([data-theme]) .pair-light { display: none; } }
 @media not all and (prefers-color-scheme: dark) { :root:not([data-theme]) .pair-dark { display: none; } }
+@media print { .pair-dark { display: none; } }
 .embed-card.miss { border-style: dashed; cursor: default; }
 /* a picture from the web: one that can't load is a card with its address (webPictures.ts, Media.tsx WebPicture) */
 a.web-embed { text-decoration: none; }
@@ -678,6 +689,7 @@ a.web-embed { text-decoration: none; }
 .restore-diff-files button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .restore-diff-files .rd-path { overflow-wrap: anywhere; }
 .restore-diff-files .rd-status { color: var(--text-muted); }
+.restore-diff-files .rd-status:last-child { grid-column: 2 / -1; }   /* sealed: nothing of it changes */
 .restore-diff-files .rd-count .add { color: var(--diff-add-ink); }
 .restore-diff-files .rd-count .del { color: var(--diff-del-ink); }
 .restore-diff-file { margin: 0; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); overflow-wrap: anywhere; }

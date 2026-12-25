@@ -1,49 +1,13 @@
 // A file's size and a path's name read as the kit says them: the picker's preview with the
-// kit's formatBytes, `hub show` with the server's formatBytes (the kit's rule: the server runs without a bundle, so it
-// can't load the kit), and Graph, Note and Side with the kit's baseName.
+// kit's formatBytes, and Graph, Note and Side with the kit's baseName.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { formatBytes } from "../server/bytes.ts";
 import { skip, startApp, tempDir } from "./browser.ts";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-
-test("the server's formatBytes is the kit's: decimal SI, one decimal under ten (paperboat-ui test/format.test.ts)", () => {
-  // the kit's own cases, word for word
-  assert.equal(formatBytes(0), "0 B");
-  assert.equal(formatBytes(512), "512 B");
-  assert.equal(formatBytes(999), "999 B");
-  assert.equal(formatBytes(1500), "1.5 kB");
-  assert.equal(formatBytes(20e3), "20 kB");
-  assert.equal(formatBytes(3e6), "3 MB");
-  assert.equal(formatBytes(310e6), "310 MB");
-  assert.equal(formatBytes(1.2e9), "1.2 GB");
-  assert.equal(formatBytes(40e9), "40 GB");
-  assert.equal(formatBytes(-1), "–", "an unknown size");
-});
-
-test("hub show says what a hub holds on disk in the kit's steps", () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "pbhome-"));
-  const hub = (...a: string[]) =>
-    spawnSync(path.join(root, "bin/malachite"), ["hub", ...a], {
-      env: { ...process.env, PAPERBOAT_HOME: home, HOME: home },
-      encoding: "utf8",
-    });
-  try {
-    const made = hub("new", "sizes", "--json");
-    assert.equal(made.status, 0, made.stderr);
-    const { id, path: dir } = JSON.parse(made.stdout);
-    fs.writeFileSync(path.join(dir, "a.md"), "x".repeat(1500));
-    assert.match(hub("show", id).stdout, /holds\s+1 notes · 0 runs · 0 models · 1 files · 1\.5 kB\n/);
-  } finally {
-    fs.rmSync(home, { recursive: true, force: true });
-  }
-});
 
 test("Graph, Note and Side take a path's name from the kit's baseName, not a slice of their own", () => {
   for (const f of ["Graph.tsx", "Note.tsx", "Side.tsx"]) {

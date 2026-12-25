@@ -468,7 +468,7 @@ export function useFileActions(o: FileActionsOf) {
         title: `Seal ${p}?`,
         ok: "Seal",
         danger: true,
-        note: "Its body is frozen and hashed; afterwards it only takes annotations, and corrections go in a new note.",
+        note: "Its body is frozen and hashed; afterwards it can't be changed, and corrections go in a new note.",
         // never sealed without what is typed in it: a sealed note takes no later save
         run: () => savedFirst(p).then((ok) => (ok ? api.seal(p).then(() => load(p), fail) : undefined)),
       }),
