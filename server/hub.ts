@@ -10,7 +10,7 @@ import { patch } from "../shared/frontmatter.ts";
 import { bodyHash, diagramLinks, join, split } from "./note.ts";
 import { hiddenName, starter } from "../shared/starters.ts";
 import { moveCard } from "../shared/frontmatter.ts";
-import { packagesIn, withPackage, withoutPackage } from "./hubToml.ts";
+import { packagesIn, withoutPackage, withPackage, withSetting } from "./hubToml.ts";
 import { withLock } from "./fileLock.ts";
 import { viewsPlace, type ViewsPlace } from "./gitIgnore.ts";
 import { HubUnreadable, hubToml } from "@paperboatlab/ui/app-server";
@@ -527,12 +527,9 @@ export class Hub {
       throw new HubError(say("malachite.msg.hub-schema-newer", { schema: String(c.schema), reads: SCHEMA }));
     this.conf = {
       id: c.id || newId("h"),
-      name: c.name || path.basename(this.root),
       schema: SCHEMA,
-      author: c.author || os.userInfo().username,
       created: c.created || new Date().toISOString(),
-      keep: (KEEP as readonly string[]).includes(c.keep) ? (c.keep as HubConfig["keep"]) : "always",
-      ignore: c.ignore ?? ".paperboat/out/ out/ *.tmp", // out/: what apps export, made again from the hub; take it out to version it
+      ...this.settings(c),
     };
     if (fresh || upgraded || !c.id || Number(c.schema) !== SCHEMA) this.save();
     if (fresh) this.log("hub.created");
@@ -814,7 +811,34 @@ export class Hub {
     return this.example ? undefined : this.root;
   }
 
-  /** One setting changed (the Settings pane, `paperboat hub config`). */
+  /** The settings in hub.toml (`c`, as read), and what stands for one that isn't there. */
+  private settings(c: Partial<Record<HubKey, string>>): Pick<HubConfig, HubKey> {
+    return {
+      name: c.name || path.basename(this.root),
+      author: c.author || os.userInfo().username,
+      keep: (KEEP as readonly string[]).includes(c.keep as string) ? (c.keep as HubConfig["keep"]) : "always",
+      ignore: c.ignore ?? ".paperboat/out/ out/ *.tmp", // out/: what apps export, made again from the hub; take it out to version it
+    };
+  }
+  /** The settings as hub.toml has them now: `paperboat hub config` and the Launcher change them while the hub is open.
+   *  Its text; undefined when the file is gone (the settings stay). Refused when it can't be read. */
+  private reread(): string | undefined {
+    const text = ownToml(this.root);
+    if (text !== undefined) Object.assign(this.conf, this.settings(readToml(text)));
+    return text;
+  }
+  /** `reread`, for one who only looks: an example's settings are as they were, and so are those of a file that can't be
+   *  read. */
+  refresh() {
+    if (this.readOnly || this.example) return;
+    try {
+      this.reread();
+    } catch {
+      // as they were
+    }
+  }
+
+  /** One setting changed (the Settings pane). The others are as the file has them, whoever changed them. */
   set(key: HubKey, value: string) {
     this.writable();
     const v = value.trim();
@@ -824,11 +848,13 @@ export class Hub {
       throw new HubError(say("malachite.msg.setting-empty", { key }));
     if (!["name", "author", "keep", "ignore"].includes(key))
       throw new HubError(say("malachite.msg.not-a-hub-setting", { key }));
-    const from = this.conf[key];
+    const was = this.reread(),
+      from = this.conf[key];
     if (from === v) return;
     (this.conf as Record<HubKey, string>)[key] = v;
     try {
-      this.save();
+      if (was === undefined) this.save();
+      else writeWhole(configFile(this.root), withSetting(was, key, v), { within: this.root });
     } catch (e) {
       (this.conf as Record<HubKey, string>)[key] = from; // not saved: as it was
       throw e;
