@@ -654,12 +654,16 @@ a.web-embed { text-decoration: none; }
 .reader-hidden .well { flex: 1 1 100%; }
 .reader-hidden .chip { font-family: var(--font-mono); }
 .reader-hidden .chip:disabled { cursor: default; }
-.hub-packages { margin: 4px 0 10px; }
-.hub-packages td { white-space: normal; overflow-wrap: anywhere; }   /* a long hub folder wraps in the Settings column */
+/* words stay whole: a cell wraps at spaces and behind a path's slashes, and a window too narrow for that scrolls */
+.hub-packages-scroll { overflow-x: auto; margin: 4px 0 10px; }
+.hub-packages td { white-space: normal; }
+@media (max-width: 780px) { .hub-packages th, .hub-packages td { padding-inline: var(--space-2); } }   /* so the columns fit */
 .hub-packages .hp-name { font-family: var(--font-mono); }
 .hub-packages .hp-ok svg { margin-left: 4px; vertical-align: -2px; color: var(--accent); }
 .hub-packages .hp-not { color: var(--text-muted); }
 .hub-packages .hp-not .key { margin-left: 8px; }
+/* the People menu's right column takes a path cut in its middle (peopleRows.ts), wider than the kit's own */
+.menu[aria-label="People"] .menu-item .menu-meta { max-width: min(360px, 70vw); }
 .hub-packages-none { color: var(--text-muted); margin: 4px 0 10px; }
 .hub-packages-keys { display: flex; justify-content: flex-end; gap: 6px; margin: -4px 0 4px; }
 .hub-packages .hp-off { width: 1%; text-align: right; }
