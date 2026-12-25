@@ -61,8 +61,8 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .doc pre code { border: 0; padding: 0; background: none; }
 /* code in a page the reader shows, as an example (malachite#436): on the syntax palette's own ground, its tokens the kit's
    --syn-* (shared/reader/highlight.ts), light and dark */
-.reader-doc pre.example, .reader-doc > pre { margin: 0 0 12px; padding: 10px 12px; background: var(--syn-bg); color: var(--syn-text); border: 1px solid var(--line); border-radius: var(--radius-md); overflow-x: auto; }
-.reader-doc pre.example code, .reader-doc > pre code { font: calc(var(--size-xs) * var(--note-scale, 1))/1.55 var(--font-mono); background: none; border: 0; padding: 0; white-space: pre; }
+.reader-doc pre.example, .reader-doc pre:not([class]) { margin: 0 0 12px; padding: 10px 12px; background: var(--syn-bg); color: var(--syn-text); border: 1px solid var(--line); border-radius: var(--radius-md); overflow-x: auto; }
+.reader-doc pre.example code, .reader-doc pre:not([class]) code { font: calc(var(--size-xs) * var(--note-scale, 1))/1.55 var(--font-mono); background: none; border: 0; padding: 0; white-space: pre; }
 .doc .tok-k { color: var(--syn-keyword); } .doc .tok-s { color: var(--syn-string); } .doc .tok-n { color: var(--syn-number); }
 .doc .tok-f { color: var(--syn-function); } .doc .tok-t { color: var(--syn-type); } .doc .tok-c { color: var(--syn-comment); font-style: italic; }
 /* keys and menu paths as pills ({kbd} and {menu}, shared/reader/roles.ts; the reference tables' keys too): each key or
@@ -102,6 +102,8 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .doc details.callout[open] .callout-fold { transform: rotate(90deg); }
 /* a Markdown table in a note: a grid of hairlines; a data table in a card is the kit's .table */
 .doc table:not(.table) { border-collapse: collapse; margin: 0 0 12px; } .doc table:not(.table) :is(th, td) { border: 1px solid var(--line); padding: 4px 10px; text-align: left; }
+/* a column's alignment, from the delimiter row's colons (`:-:`, `--:`): the renderer's `align` */
+.doc table:not(.table) :is(th, td)[align="center"] { text-align: center; } .doc table:not(.table) :is(th, td)[align="right"] { text-align: right; }
 /* the reader's wide things stay in their column (malachite#447, #453): a table or a code block takes at most the column's
    width and scrolls inside itself when its content can't fit (never the page sideways), a long word breaks; inline code breaks anywhere when nothing else lets it.
    In a cell a word of code stays whole, and its column as wide as it; one too long for that has its places to break in the page (cellCode.ts),
@@ -110,6 +112,7 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .reader-doc :is(table:not(.table), pre) { display: block; max-width: 100%; overflow-x: auto; }
 .reader-doc :is(p, li, dd, dt, blockquote, summary) code { overflow-wrap: anywhere; }
 .reader-doc :is(th, td) code { overflow-wrap: break-word; }
+.reader-doc :is(th, td) code .nobreak { white-space: nowrap; }
 .doc img { max-width: 100%; border-radius: var(--radius-md); }
 /* a link in a note, whatever it points at ([[note]], [text](note.md), a file, a heading, a web address): the app's accent
    for the text (≥ 4.5:1 on the note, light and dark) and a softer accent underline, full on hover; a keyboard focus is
@@ -161,6 +164,8 @@ a.wl.miss:hover, .wl.miss:hover, .pm-doc .miss:hover, .pm-doc .miss a:hover, .pm
 .cell .code { margin: 0 8px 8px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--line); }
 /* a cell's editor is as tall as its code (the kit's editor fills its box; its theme says 100 %) */
 .cell .code .pb-editor, .cell .code .cm-editor, .cell .code .cm-scroller { height: auto !important; }
+/* a saved cell's or a run card's code is a `pre` in that one frame, where the app has its editor */
+.cell pre.code { padding: 8px 12px; }
 .out { margin: 0 8px 8px; display: flex; flex-direction: column; gap: 6px; }
 .out.prev { opacity: 0.5; }
 .out pre { margin: 0; font: var(--size-xs)/1.55 var(--font-mono); white-space: pre-wrap; padding: 2px 4px; }

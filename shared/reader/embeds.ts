@@ -182,7 +182,7 @@ export function cellHtml(hub: ReaderHub, lang: string, text: string): string {
   return (
     `<div class="cell static" role="group" aria-label="Cell ${i >= 0 ? i + 1 : ""}, ${esc(lang)}">` +
     `<div class="chd"><span class="tag">${esc(lang)}</span><span>[${i >= 0 ? i + 1 : "·"}]</span>${done?.ms !== undefined ? `<span>· ${done.ms < 1000 ? `${done.ms} ms` : `${(done.ms / 1000).toFixed(1)} s`}</span>` : ""}</div>` +
-    `<div class="code">${code(lang, text)}</div>${outputs(done)}${foot(done)}</div>`
+    `${code(lang, text)}${outputs(done)}${foot(done)}</div>`
   );
 }
 
