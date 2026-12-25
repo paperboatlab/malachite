@@ -138,7 +138,9 @@ test("in the page: a sealed note changed by another program says so, and Restore
       const key = panel.locator(".ver").nth(i).getByRole("button", { name: "Restore", exact: true });
       if (!(await key.count())) continue;
       await key.click();
-      await dialog.locator(".restore-diff-note", { hasText: "stays" }).waitFor();
+      // the note under the difference is there before the version's answer is: wait for the answer
+      await dialog.locator(".restore-diff-note").waitFor();
+      await dialog.getByText("Looking at what changed…").waitFor({ state: "detached" });
       if (await dialog.getByText("This is the text that was sealed.").count()) break;
       await page.keyboard.press("Escape");
     }

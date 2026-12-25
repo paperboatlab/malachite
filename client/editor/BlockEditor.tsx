@@ -1851,7 +1851,9 @@ export function BlockEditor({
           onClose={() => {
             const was = linkPop;
             setLinkPop(null);
-            setTimeout(() => {
+            // the list closes before it runs the row picked: a microtask comes after that run and before the next key,
+            // where a timer could come late and put the words and the caret in front of what was typed meanwhile
+            queueMicrotask(() => {
               if (!linked.current && !was.edit) restore(was);
               viewRef.current?.focus();
             });
