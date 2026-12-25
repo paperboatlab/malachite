@@ -131,6 +131,8 @@ test("in the page: a sealed note changed by another program says so, and Restore
     assert.equal(fs.readFileSync(path.join(hub.root, "run.md"), "utf8"), sealed.replace("178", "181"));
     // the text that was sealed: the dialog says what it is, and Restore brings it back
     await panel.getByRole("radio", { name: "This note" }).click();
+    // the panel draws nothing until this note's list is read: the switch stands on it once the rows are there
+    await panel.getByRole("radio", { name: "This note", checked: true }).waitFor();
     const more = panel.getByRole("button", { name: /rapid edits/ });
     if ((await more.count()) && (await more.getAttribute("aria-expanded")) === "false") await more.click();
     const count = await panel.locator(".ver").count();
