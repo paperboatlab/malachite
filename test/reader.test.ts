@@ -368,7 +368,10 @@ test("every embed's static form: the fixture hub's pages are their kept copies",
       /<span class="rd-video" data-pb-media><video class="rd-media" controls preload="metadata" src="\/api\/raw\?path=media%2Fclip\.mp4"><\/video><button type="button" class="pb-expand"/,
     );
     assert.match(html, /<audio class="rd-media" controls preload="metadata" src="\/api\/raw\?path=media%2Ftone\.ogg">/);
-    assert.match(html, /<img class="rd-media" src="\/api\/raw\?path=diagrams%2Floop\.diagram\.svg" alt="a diagram">/);
+    assert.match(
+      html,
+      /<img class="rd-media" src="\/api\/raw\?path=diagrams%2Floop\.diagram\.svg" alt="a diagram" data-unsized>/,
+    );
     // another app's file named; one not written yet said so (no Create in a page)
     assert.match(
       html,

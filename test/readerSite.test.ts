@@ -771,25 +771,32 @@ test("a drawing with a viewBox and no size of its own, alone on its page: as wid
   const drawing = (attrs: string) =>
     `<svg xmlns="http://www.w3.org/2000/svg" ${attrs}><rect width="200" height="100"/></svg>`;
   const hub = hubOf("drawn", "h_sitedrawn", {
-    "index.md": "# Rig\n\n![](rig.svg)\n\n![The arm](rig.svg)\n\n![[rig.svg]]\n\n![](sized.svg)\n",
+    // drawings that say no size, two that do (one in points), and a small one from the web, a badge
+    "index.md": `# Rig\n\n![](rig.svg)\n\n![The arm](rig.svg)\n\n![[rig.svg]]\n\n![](sized.svg)\n\n![](points.svg)\n\n![](${url}badge.svg)\n`,
     "rig.svg": drawing('viewBox="0 0 200 100"'),
     "sized.svg": drawing('viewBox="0 0 200 100" width="200" height="100"'),
+    "points.svg": drawing('viewBox="0 0 200 100" width="150pt" height="75pt"'),
   });
+  fs.writeFileSync(path.join(dir, "badge.svg"), drawing('viewBox="0 0 90 20" width="90" height="20"'));
+  fs.writeFileSync(path.join(dir, "web.svg"), drawing('viewBox="0 0 200 100"'));
   await exportSite(hub, path.join(dir, "drawn-export"), fileURLToPath(SITE));
   fs.writeFileSync(path.join(dir, "drawn.html"), (await noteHtml(hub, "index.md")).html);
-  /** Each picture's width (and height), "the column" where it is as wide as the text's. */
+  /** Each picture's width (and width to height), and its figure's: "the column" where as wide as the text's. A figure
+   *  as wide as its picture leaves nothing beside it, to press on or to put a key at. */
   const drawn = (page: Page) =>
     page.locator(".reader-doc").evaluate(async (doc) => {
       const all = [...doc.querySelectorAll("img")];
       await Promise.all(all.map((el) => el.decode()));
       const s = getComputedStyle(doc),
         column = doc.clientWidth - Number.parseFloat(s.paddingLeft) - Number.parseFloat(s.paddingRight);
+      const wide = (w: number) => (Math.abs(w - column) < 1 ? "the column" : Math.round(w));
       return all.map((el) => {
         const { width, height } = el.getBoundingClientRect();
-        return `${Math.abs(width - column) < 1 ? "the column" : Math.round(width)} ${Math.round((width / height) * 10) / 10}`;
+        return `${wide(width)} ${Math.round((width / height) * 10) / 10} in ${wide(el.closest("figure")!.getBoundingClientRect().width)}`;
       });
     });
-  const all = ["the column 2", "the column 2", "the column 2", "200 2"];
+  const column = "the column 2 in the column";
+  const all = [column, column, column, "200 2 in 200", "200 2 in 200", "90 4.5 in 90"];
   // as written, without script, and under reader.js
   const off = await (
     await browser.newContext({ viewport: { width: 1400, height: 900 }, javaScriptEnabled: false })
@@ -802,6 +809,12 @@ test("a drawing with a viewBox and no size of its own, alone on its page: as wid
   await page.goto(`${url}drawn-export/index.html`);
   await page.getByRole("navigation", { name: "Contents" }).waitFor({ timeout: 15_000 });
   assert.deepEqual(await drawn(page), all);
+  // one from the web says nothing to the renderer: the page finds it once it is there
+  const web = hubOf("drawnweb", "h_sitedrawnweb", { "index.md": `# Rig\n\n![](${url}web.svg)\n` });
+  await exportSite(web, path.join(dir, "drawnweb-export"), fileURLToPath(SITE));
+  await page.goto(`${url}drawnweb-export/index.html`);
+  await page.locator(".reader-doc img[data-unsized]").waitFor({ timeout: 15_000 });
+  assert.deepEqual(await drawn(page), [column]);
   assert.deepEqual(failures(page), []);
 });
 
