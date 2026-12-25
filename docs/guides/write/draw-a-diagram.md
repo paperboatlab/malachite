@@ -13,7 +13,7 @@ Draw boxes, decisions and arrows inside a note: the steps of a test, the parts o
 5. Choose **Decision** for a step that asks something, such as `Empty?`.
 6. Press **Done**.
 
-An arrow holds on to its two shapes: move one of them, and the arrow follows. An arrow that leads back to an earlier step goes round the shapes in between. Double-click an arrow to write a word on it.
+An arrow holds on to its two shapes: move one of them, and the arrow follows. An arrow that leads back to an earlier step goes round the shapes in between. Two shapes can have an arrow there and one back: the two lines run side by side, each with its words on the outer side. Double-click an arrow to write a word on it.
 
 An empty canvas offers **Three steps**, which puts three joined boxes on it to start from.
 
@@ -59,7 +59,7 @@ A drawing is a picture file, `diagrams/<note>-1.diagram.svg` in the folder of th
 | Problem | Cause and fix |
 | --- | --- |
 | The drawing can only be looked at | The note is [[guides/organise/seal-a-note\|sealed]], it belongs to an example, or the drawing has more than 5000 shapes. |
-| An arrow runs through a shape, or its words are half hidden | The drawing was last saved by an older Malachite. Press **Edit** and then **Done**: the arrow goes round the shape, and the words move away from it. Words that still have too little room get it when you drag the two shapes further apart. |
+| An arrow runs through a shape or along another arrow, or its words are half hidden | The drawing was last saved by an older Malachite. Press **Edit** and then **Done**: every arrow is drawn anew, round the shapes and beside the other arrows. Words that still have too little room get it when you drag the two shapes further apart. |
 | Malachite can't read the drawing | Another program changed the file. **Start over (keeps a backup)** begins an empty one and keeps the old file beside it. |
 
 ## See also
