@@ -1239,7 +1239,7 @@
       "level": "done",
       "from": "page",
       "title": "Converted to {path}",
-      "detail": "{shapes} shapes, {arrows} arrows · Ctrl Z brings the fence back",
+      "detail": "{shapes}, {arrows} · Ctrl Z brings the fence back",
       "params": {
         "path": "the drawing",
         "shapes": "how many shapes",
@@ -1262,7 +1262,7 @@
       "level": "done",
       "from": "page",
       "title": "Saved {path}",
-      "detail": "{shapes} shapes, {arrows} arrows · Edit on its picture changes it",
+      "detail": "{shapes}, {arrows} · Edit on its picture changes it",
       "params": {
         "path": "the drawing",
         "shapes": "how many shapes",
@@ -1286,7 +1286,7 @@
       "id": "malachite.msg.table-copied",
       "level": "done",
       "from": "page",
-      "title": "Copied {rows} rows as tab-separated",
+      "title": "Copied {rows} as tab-separated",
       "detail": "paste them into a spreadsheet",
       "params": {
         "rows": "how many rows"
@@ -1913,7 +1913,7 @@
       "level": "done",
       "from": "page",
       "title": "Exported the hub as a site",
-      "detail": "{pages} pages to {folder}",
+      "detail": "{pages} to {folder}",
       "params": {
         "pages": "how many pages",
         "folder": "the folder"

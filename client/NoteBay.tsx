@@ -54,7 +54,7 @@ import { NOTE_SIZES } from "./noteSize.ts";
 import { PointerMenu } from "./PointerMenu.tsx";
 import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
-import { statuses, valuesIn } from "./viewFiles.ts";
+import { count, statuses, valuesIn } from "./viewFiles.ts";
 
 /** The fence languages a cell runs in, as the server reads them (its short names too). */
 const CELL_LANGS = Object.keys(LANGS);
@@ -238,8 +238,8 @@ export function NoteBay(o: NoteBayProps) {
   const icon = fileIconFor(current ?? "", "file").icon;
   const typeLabel = note ? "Markdown" : t.toUpperCase();
   const words = note?.body.split(/\s+/).filter(Boolean).length ?? 0;
-  const info = note ? `${words} words · ${note.cells.length} cells` : `${lines} LOC`;
-  const counts = `${links?.backlinks.length ?? 0} backlinks · ${links?.links.length ?? 0} links`;
+  const info = note ? `${count(words, "word")} · ${count(note.cells.length, "cell")}` : `${lines} LOC`;
+  const counts = `${count(links?.backlinks.length ?? 0, "backlink")} · ${count(links?.links.length ?? 0, "link")}`;
   const status = session?.status();
   const sourceLock = session && (editing || status?.away || !status?.joined);
   const sourceModal = mode === "source" && !!note && prose.keymap !== "standard";
@@ -616,7 +616,7 @@ export function NoteBay(o: NoteBayProps) {
             drops={["links"]}
             label="Note controls"
             shortcut={null}
-            peek={{ icon, text: String(note ? words : lines), unit: note ? "words" : "LOC" }}
+            peek={{ icon, text: String(note ? words : lines), unit: note ? (words === 1 ? "word" : "words") : "LOC" }}
           >
             <div className="efoot">
               <Key
@@ -633,7 +633,7 @@ export function NoteBay(o: NoteBayProps) {
               <span
                 className="note-info"
                 data-notch-fit
-                title={note ? `Markdown · ${info} · ${counts}` : `${typeLabel} · ${lines} lines of code`}
+                title={note ? `Markdown · ${info} · ${counts}` : `${typeLabel} · ${count(lines, "line")} of code`}
               >
                 <Icon name={icon} label={typeLabel} /> {info}
                 {note && <span className="note-links"> · {counts}</span>}

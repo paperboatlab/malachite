@@ -12,6 +12,7 @@ import { baseName } from "@paperboatlab/ui/workspace";
 import type { Item } from "./api.ts";
 import { MENUS } from "./commands.ts";
 import { COMMAND_WORDS } from "./searchWords.ts";
+import { count } from "./viewFiles.ts";
 
 // the ways to begin, in the order Ctrl K shows them before anything is typed; with no hub open, the ways to one
 const FIRST = ["file.new", "note.jl", "reader.open", "help.docs"];
@@ -117,7 +118,7 @@ export function searchItems(o: {
       (t): SearchItem => ({
         id: `t:${t}`,
         label: `#${t}`,
-        detail: `${o.shown.filter((i) => i.tags.includes(t)).length} notes`,
+        detail: count(o.shown.filter((i) => i.tags.includes(t)).length, "note"),
         group: "Tags",
         icon: "tag",
         run: o.showViews,

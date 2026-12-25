@@ -103,3 +103,16 @@ test("a new table and a new script have the caret, under what they start with", 
     await t.close();
   }
 });
+
+test("one of something is said as one", { skip, timeout: 60_000 }, async () => {
+  const t = await setup({ "a.md": "# Pump test\n\nSee [[b]].\n\n```python\n1\n```\n", "b.md": "Words\n" });
+  try {
+    const page = await t.open("open=a.md");
+    await page.locator(".pm-doc h1").waitFor();
+    const info = page.locator(".note-info");
+    await until(async () => /· 1 cell\b.*0 backlinks · 1 link$/.test((await info.textContent()) ?? ""), "the counts");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});

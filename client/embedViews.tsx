@@ -13,6 +13,7 @@ import { FlowCard } from "./FlowCard.tsx";
 import { toast } from "./help.ts";
 import { MediaEmbed, WebPicture } from "./Media.tsx";
 import { RunCard, type CardActs, type CodeLook } from "./Note.tsx";
+import { count } from "./viewFiles.ts";
 import { isDiagram, toSvg } from "../shared/diagram.ts";
 import { twinOf } from "../shared/reader/pairs.ts";
 import { isWebAddress, webWords } from "../shared/wikilink.ts";
@@ -198,7 +199,13 @@ export function embedViews(env: EmbedEnv) {
             void api.save(p, toSvg(d)).then(() => {
               reload();
               e.set?.({ draft: false });
-              show(toast("malachite.msg.diagram-saved", { path: p, shapes: d.shapes.length, arrows: d.arrows.length }));
+              show(
+                toast("malachite.msg.diagram-saved", {
+                  path: p,
+                  shapes: count(d.shapes.length, "shape"),
+                  arrows: count(d.arrows.length, "arrow"),
+                }),
+              );
             }, fail);
           }}
         />

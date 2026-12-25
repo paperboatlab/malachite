@@ -785,7 +785,7 @@
     {
       "id": "malachite.msg.table-copied",
       "kind": "message",
-      "title": "Copied {rows} rows as tab-separated"
+      "title": "Copied {rows} as tab-separated"
     },
     {
       "id": "malachite.msg.table-not-copied",

@@ -15,6 +15,7 @@ import { linkActions } from "./fileActions.ts";
 import { linkText } from "./linkText.ts";
 import { mediaOf } from "./files.tsx";
 import { toast } from "./help.ts";
+import { count } from "./viewFiles.ts";
 
 export type BlockLinksEnv = {
   current: string | null;
@@ -340,7 +341,13 @@ export function blockLinks(env: BlockLinksEnv) {
       return null;
     }
     reload();
-    show(toast("malachite.msg.converted", { path: p, shapes: d.shapes.length, arrows: d.arrows.length }));
+    show(
+      toast("malachite.msg.converted", {
+        path: p,
+        shapes: count(d.shapes.length, "shape"),
+        arrows: count(d.arrows.length, "arrow"),
+      }),
+    );
     return linkPath(dir ? p.slice(dir.length + 1) : p);
   };
   return { embedTargets, dropBlocks, embedCreatable, embedCreate, linkLook, followLink, mermaidToDrawing };
