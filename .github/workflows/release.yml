@@ -63,6 +63,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run build
+      # what only a Mac answers: whose a connection is (a second user is made with sudo, which GitHub's Macs let)
+      - run: scripts/sandbox.sh -- node --test test/connection.test.ts
       - name: Pack
         run: |
           [ "$GITHUB_REF_TYPE" != tag ] || [ "${GITHUB_REF_NAME%%-*}" = "v$(node -p 'require("./package.json").version')" ] ||
