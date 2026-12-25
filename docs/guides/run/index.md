@@ -14,16 +14,21 @@ Cells and scripts run in a session, a running Julia or Python that remembers its
 
 ### Cells and scripts
 
-```toctree
+```toctree hidden
 [[guides/run/run-cells]]
 [[guides/run/run-a-script]]
 ```
 
+- [[guides/run/run-cells|Run cells]]: write Julia or Python in the note, and get the result below it
+- [[guides/run/run-a-script|Run a script from a note]]: keep longer code in a file of its own, and run it from the note
+
 ### Packages
 
-```toctree
+```toctree hidden
 [[guides/run/add-packages]]
 ```
+
+- [[guides/run/add-packages|Add Julia and Python packages]]: get plotting, tables and more for your cells
 
 ## Commands
 

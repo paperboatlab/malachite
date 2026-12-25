@@ -18,7 +18,7 @@ You can use Malachite without reading these pages. They help when something beha
 
 ## Topics
 
-```toctree
+```toctree hidden
 [[concepts/hubs-and-files]]
 [[concepts/links-and-contents]]
 [[concepts/cells-and-sessions]]
@@ -26,6 +26,13 @@ You can use Malachite without reading these pages. They help when something beha
 [[concepts/live-editing]]
 [[concepts/the-reader]]
 ```
+
+- [[concepts/hubs-and-files|Hubs and files]]: what is in the folder, and what you lose if you delete a part of it
+- [[concepts/links-and-contents|Links and contents]]: how a link finds its file, and where the order of the notes comes from
+- [[concepts/cells-and-sessions|Cells and sessions]]: where code runs, what it remembers, and what it can reach
+- [[concepts/history-and-sealing|History and sealing]]: what is kept of every file, and what a seal says about a note
+- [[concepts/live-editing|Live editing]]: what happens when two people write in the same line
+- [[concepts/the-reader|The reader]]: what the book shows of a hub, and what it leaves out
 
 ## Related information
 

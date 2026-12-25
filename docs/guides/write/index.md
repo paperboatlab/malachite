@@ -14,27 +14,39 @@ Above its text a note has properties, such as its kind, its status and its tags.
 
 ### Notes
 
-```toctree
+```toctree hidden
 [[guides/write/create-a-note]]
 [[guides/write/edit-a-note]]
 [[guides/write/write-lists-and-to-dos]]
 [[guides/write/add-properties]]
 ```
 
+- [[guides/write/create-a-note|Create a note]]: begin with an empty page, or with a template
+- [[guides/write/edit-a-note|Edit a note]]: shape lines as you type, move whole blocks, and find and replace words
+- [[guides/write/write-lists-and-to-dos|Write lists and to-dos]]: put items inside each other, and tick off what is done
+- [[guides/write/add-properties|Add properties]]: say what a note is and how far it has got, so that you can sort and find it
+
 ### Tables, equations and pictures
 
-```toctree
+```toctree hidden
 [[guides/write/make-a-table]]
 [[guides/write/write-equations]]
 [[guides/write/add-pictures-and-files]]
 [[guides/write/draw-a-diagram]]
 ```
 
+- [[guides/write/make-a-table|Make a table]]: fill it in the note, sort it, or paste the rows from a spreadsheet
+- [[guides/write/write-equations|Write equations]]: write a formula in a sentence or on a line of its own, and see it drawn as you type
+- [[guides/write/add-pictures-and-files|Add pictures and files]]: bring photos, videos and data into the note, and mark up a picture
+- [[guides/write/draw-a-diagram|Draw a diagram]]: draw boxes, decisions and arrows in the note
+
 ### Links
 
-```toctree
+```toctree hidden
 [[guides/write/link-notes]]
 ```
+
+- [[guides/write/link-notes|Link notes]]: join notes to each other, and see which notes mention this one
 
 ## Syntax
 

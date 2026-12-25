@@ -11,7 +11,7 @@ A tutorial takes you from the start to a result, with everything you type on the
 | **[[tutorials/lab-notebook\|Keep a lab notebook]]** | **[[tutorials/lab-report\|Write a lab report]]** | **[[tutorials/publish-a-book\|Publish a book]]** |
 | Plan a test, record it, and follow the project on a board. | Compute from a measurement, plot it, and send one file. | Give notes a reading order and make a website of them. |
 
-```toctree
+```toctree hidden
 [[tutorials/lab-notebook]]
 [[tutorials/lab-report]]
 [[tutorials/publish-a-book]]

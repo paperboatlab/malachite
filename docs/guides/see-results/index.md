@@ -14,17 +14,23 @@ Over the whole hub there are three ways to look. **Search** finds a note or a fi
 
 ### In a note
 
-```toctree
+```toctree hidden
 [[guides/see-results/show-results-in-a-note]]
 ```
 
+- [[guides/see-results/show-results-in-a-note|Show results in a note]]: have data, figures, flows and models drawn beside the words about them
+
 ### In the whole hub
 
-```toctree
+```toctree hidden
 [[guides/see-results/search-a-hub]]
 [[guides/see-results/use-views]]
 [[guides/see-results/explore-links]]
 ```
+
+- [[guides/see-results/search-a-hub|Search a hub]]: find a note, a file, a tag or a command by a word of its name
+- [[guides/see-results/use-views|Use views]]: put notes on a board, in a list or on a timeline, by their properties
+- [[guides/see-results/explore-links|Explore links]]: see which notes belong together, in a list, a graph or a tree
 
 ## Examples
 

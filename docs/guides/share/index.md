@@ -8,13 +8,13 @@ To write together, open the hub for others on your network. They work in their b
 
 ![A note with the cursor and the selection of a second person, Mei, in colour.](../../shots/malachite-share-note-light.webp)
 
-*Mei is in the same note, and her selection shows in her colour.*
+*Mei is in the same note. The blue selection and the cursor with the name are Mei's.*
 
 ## Topics
 
 ### Send and publish
 
-```toctree
+```toctree hidden
 [[guides/share/export-a-note]]
 [[guides/share/take-a-screenshot]]
 [[guides/share/read-a-hub]]
@@ -22,13 +22,23 @@ To write together, open the hub for others on your network. They work in their b
 [[guides/share/publish-on-a-website]]
 ```
 
+- [[guides/share/export-a-note|Export a note]]: get one file that opens in any browser
+- [[guides/share/take-a-screenshot|Take a screenshot]]: take a picture of the window, and put numbers and arrows on it
+- [[guides/share/read-a-hub|Read a hub as a book]]: read the notes in order, with contents and a search
+- [[guides/share/export-a-site|Export a hub as a website]]: write that book as a folder of web pages
+- [[guides/share/publish-on-a-website|Publish on a website]]: put the pages online, by themselves or inside a page of yours
+
 ### Work together
 
-```toctree
+```toctree hidden
 [[guides/share/share-a-hub]]
 [[guides/share/work-in-a-shared-hub]]
 [[guides/share/sync-with-a-cloud-folder]]
 ```
+
+- [[guides/share/share-a-hub|Share a hub]]: let the people on your network write in your notes
+- [[guides/share/work-in-a-shared-hub|Work in a shared hub]]: sign in, see who is there, and write in the same note
+- [[guides/share/sync-with-a-cloud-folder|Sync with a cloud folder]]: have the same hub on two computers
 
 ## Examples
 
