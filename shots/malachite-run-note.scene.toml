@@ -39,3 +39,6 @@ eval = "const c = document.querySelector('[aria-label=\"Run card projects/tank-l
 [[step]]
 sleep = 3
 
+
+[[step]]
+eval = "[...document.querySelectorAll('button, div, span')].filter(e => /^\\s*\\d+\\s*words\\s*$/.test(e.textContent)).forEach(e => e.style.visibility = 'hidden')"

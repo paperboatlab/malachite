@@ -25,4 +25,5 @@ kind = "number"
 n = 2
 on = { label = "Book the rig" }
 place = "bottom"
-dy = 14
+dy = 64
+dx = 0
