@@ -17,6 +17,7 @@ import { bookContents, type BookContents, type SearchPage } from "../../shared/r
 import type { Contents } from "../../shared/reader/contents.ts";
 import type { ReaderConf } from "../../shared/types.ts";
 import { HELP } from "../help.ts";
+import { linkTips } from "./linkTips.ts";
 import { useLocalTimes } from "./localTime.ts";
 import { OUTLINE_STORE } from "./outline.ts";
 import { inTextItems, searchItems } from "./search.ts";
@@ -61,6 +62,7 @@ function ReaderPage({ first }: { first: Look }) {
   const [page, setPage] = useState<Page | null>(null);
   const docBox = useRef<HTMLDivElement>(null);
   useLocalTimes(docBox, page?.html ?? ""); // a cell's ran time in the reader's zone
+  useEffect(() => (docBox.current ? linkTips(docBox.current) : undefined), [page?.html]);
   // a picture, or a video's expand key, fills the window (malachite#442); the doc comes after the first render, and the
   // kit's hook follows it
   const lightbox = useLightbox(docBox);

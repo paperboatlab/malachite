@@ -73,8 +73,9 @@ export function embedViews(env: EmbedEnv) {
     fail,
   } = env;
   /** A picture, a video or a sound, wherever a note embeds one and in the file view; `pair`: a picture with its
-   *  light or dark twin is drawn as the pair (a note's embed; the file view shows the file). */
-  const mediaFor = (path: string | null, alt: string, pair = false) => {
+   *  light or dark twin is drawn as the pair (a note's embed; the file view shows the file); `inline`: inside a
+   *  sentence, no caption. */
+  const mediaFor = (path: string | null, alt: string, pair = false, inline = false) => {
     const twin = pair && path ? twinOf(path) : null,
       t = twin ? items.find((i) => i.path === twin) : undefined;
     return (
@@ -85,6 +86,7 @@ export function embedViews(env: EmbedEnv) {
         twin={t && { path: t.path, version: t.mtime }}
         fail={fail}
         readOnly={ro}
+        inline={inline}
         onSaved={(p) => {
           reload();
           show(toast("malachite.msg.media-saved", { path: p }));
@@ -157,7 +159,8 @@ export function embedViews(env: EmbedEnv) {
     );
     // from the web: `![alt](…)` is a picture; `![[…]]` one where its address names a picture, else a link
     if (isWebAddress(e.target) && (!e.wiki || isWebPicture(e.target))) {
-      const picture = <WebPicture address={e.target.trim()} alt={e.alt} caption={field ? undefined : e.alt} />;
+      const caption = field || e.inline ? undefined : e.alt;
+      const picture = <WebPicture address={e.target.trim()} alt={e.alt} caption={caption} />;
       return field ? captioned(picture) : picture;
     }
     if (isWebAddress(e.target))
@@ -250,7 +253,7 @@ export function embedViews(env: EmbedEnv) {
     ) : field && p && mediaOf(p) ? (
       captioned(mediaFor(p, "", true))
     ) : (
-      mediaFor(p, e.alt || (p ? "" : e.target), true)
+      mediaFor(p, e.alt || (p ? "" : e.target), true, e.inline)
     );
   };
   return { mediaFor, embedFor, embedPath, renderEmbed };

@@ -372,6 +372,8 @@ figure.media.img .mkeys { position: absolute; top: 8px; right: 8px; display: fle
 figure.media.img:hover .mkeys, figure.media.img:focus-within .mkeys { opacity: 1; }
 figure.media.img:fullscreen .mkeys { display: none; }
 figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color: var(--text-muted); text-align: center; }
+/* in a page the reader shows, a picture keeps its own height (a screenshot's `width` would else squeeze it) */
+.reader-doc figure.media.img img, .notebody figure.media.img img { max-height: none; }
 /* a light and dark picture pair (shared/reader/pairs.ts): only the theme's one shows; the theme is <html data-theme>
    where the page sets it, else the system's (an exported page read without script) */
 :root[data-theme="dark"] .pair-light, :root[data-theme="light"] .pair-dark { display: none; }
@@ -487,8 +489,10 @@ a.web-embed { text-decoration: none; }
 .note .edit.blocks { overflow: auto; display: block; }
 .pm-doc.doc { padding: 0; max-width: none; outline: none; white-space: pre-wrap; word-wrap: break-word; min-height: 40vh; }
 .pm-doc .pm-embed-link { color: var(--text-muted); }
-.pm-doc .pm-check { margin: 0 6px 0 -20px; vertical-align: -1px; accent-color: var(--accent); }
-.pm-doc li:has(> p > .pm-check) { list-style: none; }
+/* a to-do: its box alone, no bullet, in the editing view and in a page the reader shows, where a click changes nothing */
+.doc .pm-check { margin: 0 6px 0 -20px; vertical-align: -1px; accent-color: var(--accent); }
+.doc li:has(> .pm-check, > p > .pm-check) { list-style: none; }
+.reader-doc .pm-check, .notebody .pm-check { pointer-events: none; }
 .pm-doc .pm-math-block { margin: 12px 0; text-align: center; overflow-x: auto; }
 .pm-doc .pm-raw { position: relative; margin: 0 0 10px; padding: 6px 10px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); color: var(--text-muted); }
 .pm-doc .pm-raw pre { margin: 0; font: var(--size-2xs)/1.5 var(--font-mono); white-space: pre-wrap; }
