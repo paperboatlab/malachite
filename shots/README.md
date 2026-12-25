@@ -59,6 +59,7 @@ its rounded corners clear.
 | `malachite-reader-settings-example` | a server | reference/reader-settings.md |
 | `malachite-restore-a-version-diff` | `versions/tank-lab` | guides/organise/restore-a-version.md |
 | `malachite-run-a-script-card` | `mei/my-hub` | guides/run/run-a-script.md |
+| `malachite-run-a-script-results` | `fill/tank-study` | guides/run/run-a-script.md |
 | `malachite-run-cells-output` | `cells/tank-study` | guides/run/run-cells.md |
 | `malachite-run-cells-runtimes` | `runtimes/tank-study` | guides/run/run-cells.md |
 | `malachite-run-note` | `tank/tank-lab` | guides/run/index.md |
