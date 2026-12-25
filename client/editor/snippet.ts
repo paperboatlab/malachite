@@ -1,14 +1,15 @@
 // A snippet in place: a fenced block's code edited where it is, its language in a small field above
-// it, and for a language the hub runs (the app's list) the cell below: Run (Ctrl Enter) and the
+// it, and for a cell in a language the hub runs (the app's list) the cell below: Run (Ctrl Enter) and the
 // output, as Malachite draws a cell today (the app portals it into `out`). On disk: the fence and its language.
+// Which blocks are cells is the server's rule (cellBlocks): one in a list or a quote is a code block like any other.
 import type { Node } from "prosemirror-model";
 import { closeHistory } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
-import { TextSelection } from "prosemirror-state";
-import type { Decoration, EditorView, NodeView } from "prosemirror-view";
+import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
+import { Decoration, DecorationSet, type EditorView, type NodeView } from "prosemirror-view";
 import { outsideText, registerBlock } from "./blocks.ts";
 import { isClosed, liveKey } from "./livePlugin.ts";
-import { schema } from "../../shared/noteDocument.ts";
+import { cellBlocks, schema } from "../../shared/noteDocument.ts";
 import { isAlgorithm } from "../../shared/algorithm.ts";
 import { toctreeInfo } from "../../shared/reader/contents.ts";
 import { languageOf } from "./highlight.ts";
@@ -23,6 +24,23 @@ export type CellSlots = {
   convert?: (src: string) => Promise<string | null>;
 };
 
+/** Marks the snippets that are cells, for their views: any edit of the note can make or unmake one. */
+const cellDecorations = (doc: Node) =>
+  DecorationSet.create(
+    doc,
+    cellBlocks(doc).map((at) => Decoration.node(at, at + doc.nodeAt(at)!.nodeSize, {}, { cell: true })),
+  );
+const cellKey = new PluginKey<DecorationSet>("snippetCells");
+export const snippetCells = new Plugin<DecorationSet>({
+  key: cellKey,
+  state: {
+    init: (_, state) => cellDecorations(state.doc),
+    apply: (tr, was) => (tr.docChanged ? cellDecorations(tr.doc) : was),
+  },
+  props: { decorations: (state) => cellKey.getState(state) },
+});
+const isCell = (decorations: readonly Decoration[]) => decorations.some((d) => d.spec.cell);
+
 export class SnippetView implements NodeView {
   dom: HTMLElement;
   contentDOM: HTMLElement;
@@ -34,6 +52,7 @@ export class SnippetView implements NodeView {
   getPos: () => number | undefined;
   cells?: CellSlots;
   closed = false;
+  cell = false;
   constructor(
     node: Node,
     view: EditorView,
@@ -45,6 +64,7 @@ export class SnippetView implements NodeView {
     this.view = view;
     this.getPos = getPos;
     this.cells = cells;
+    this.cell = isCell(decorations);
     this.closed = isClosed(decorations) || !!liveKey.getState(view.state)?.closed;
     this.dom = document.createElement("div");
     this.dom.className = "pm-code";
@@ -110,9 +130,10 @@ export class SnippetView implements NodeView {
     if (document.activeElement === document.body) this.view.focus();
   }
   runs() {
-    return !!this.cells && this.cells.langs.includes((this.node.attrs.params as string).split(/\s/)[0].toLowerCase());
+    const lang = (this.node.attrs.params as string).split(/\s/)[0].toLowerCase();
+    return this.cell && !!this.cells && this.cells.langs.includes(lang);
   }
-  /** The cell below the code, while the language is one the hub runs. */
+  /** The cell below the code, while it is one in a language the hub runs. */
   place() {
     if (this.runs() && !this.out) {
       this.out = document.createElement("div");
@@ -146,12 +167,15 @@ export class SnippetView implements NodeView {
   }
   update(node: Node, decorations: readonly Decoration[] = []) {
     if (!this.takes(node)) return false;
-    const was = this.node;
+    const was = this.node,
+      wasCell = this.cell;
     this.node = node;
+    this.cell = isCell(decorations);
     this.closed = isClosed(decorations);
     if (document.activeElement !== this.lang || this.closed) this.lang.value = node.attrs.params as string;
     this.lang.readOnly = !this.view.editable || this.closed;
-    if (node.attrs.params !== was.attrs.params || node.textContent !== was.textContent) this.place();
+    if (node.attrs.params !== was.attrs.params || node.textContent !== was.textContent || this.cell !== wasCell)
+      this.place();
     this.shown();
     return true;
   }
