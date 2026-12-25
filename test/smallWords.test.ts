@@ -165,6 +165,27 @@ test("a timeline's end is picked on the page and kept in the view", { skip, time
     );
     await menu.getByText("due", { exact: true }).click();
     await page.locator(".tl .bar2").waitFor();
+    // ten months of days, narrower than a name: the head's lines stand over the rows' and no name runs into another
+    const head = await page.locator(".tl .days").evaluate((days) => {
+      const box = days.getBoundingClientRect(),
+        all = [...days.children];
+      const names = all
+        .filter((e) => e.textContent)
+        .map((e) => {
+          const words = document.createRange();
+          words.selectNodeContents(e);
+          return words.getBoundingClientRect();
+        });
+      return {
+        beside: Math.max(
+          ...all.map((e, k) => Math.abs(e.getBoundingClientRect().left - box.left - (k * box.width) / all.length)),
+        ),
+        named: names.length,
+        over: names.filter((t, i) => i > 0 && t.left < names[i - 1].right).length,
+      };
+    });
+    assert.ok(head.beside < 1.5, `the head's lines stand ${head.beside} px beside the rows'`);
+    assert.ok(head.named > 3 && head.over === 0, `${head.named} names, ${head.over} of them over the one before`);
     await waitForFile(t.file(".paperboat/views/plan.toml"), (s) => /^until = "due"$/m.test(s));
     assert.deepEqual(t.errors, []);
   } finally {

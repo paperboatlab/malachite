@@ -379,6 +379,7 @@ table.t tbody tr:hover { background: var(--row-hover); }
 .tl .hd.nmh { padding: 0 var(--panel-pad) 6px; font: var(--size-2xs) var(--font-sans); color: var(--text-muted); }
 .days { display: grid; width: 100%; height: 100%; }
 .days span { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); border-left: 1px solid var(--line); padding: 0 0 6px 4px; display: flex; align-items: flex-end; white-space: nowrap; overflow: visible; }
+.days span:not(:empty) { position: relative; } /* a name wider than its day lies over the next days' shading */
 .days span.we { background: color-mix(in srgb, var(--surface-sunken) 70%, transparent); }
 .days span.mo { color: var(--text); }
 .tl .nm { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 var(--panel-pad); border-bottom: 1px solid var(--line); font-size: var(--size-sm); white-space: nowrap; overflow: hidden; cursor: pointer; }

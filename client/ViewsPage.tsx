@@ -3,7 +3,7 @@
 // another column sets that property on the note.
 import { Icon, Key, MenuKey, Panel, Segmented, type MenuEntry, type ToastNews } from "@paperboatlab/ui";
 import { FileIcon, type FileStep } from "@paperboatlab/ui/files";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, type Item } from "./api.ts";
 import { useViews } from "./state/context.tsx";
 import { useViewActions, nameTaken } from "./useViewActions.ts";
@@ -327,7 +327,35 @@ function List({ items, onOpen }: { items: Item[]; onOpen: (p: string) => void })
   );
 }
 
+/** The names in a timeline's head, by day, for columns `col` px wide that never stretch for one: the months' first
+ *  days first, then the first day, then every `every`th, and none runs into another (12 px mono, 7.2 px a character). */
+function dayNames(days: number[], every: number, col: number): Map<number, string> {
+  const out = new Map<number, string>(),
+    taken: [number, number][] = [];
+  const month = (k: number) => new Date(days[k]).getUTCDate() === 1;
+  const say = (k: number) => {
+    const text = k === 0 || month(k) ? short(days[k]) : String(new Date(days[k]).getUTCDate()),
+      from = k * col,
+      to = from + text.length * 7.2 + 6; // its padding and a little air
+    if (out.has(k) || taken.some(([a, b]) => from < b && a < to)) return;
+    taken.push([from, to]);
+    out.set(k, text);
+  };
+  for (let k = 0; k < days.length; k++) if (month(k)) say(k);
+  say(0);
+  for (let k = every; k < days.length; k += every) say(k);
+  return out;
+}
+
 function Timeline({ items, view, onOpen }: { items: Item[]; view: View; onOpen: (p: string) => void }) {
+  const [head, setHead] = useState<HTMLDivElement | null>(null),
+    [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!head) return;
+    const seen = new ResizeObserver(() => setWidth(head.clientWidth));
+    seen.observe(head);
+    return () => seen.disconnect();
+  }, [head]);
   const rows = items
     .map((i) => ({ i, s: dayOf(i, view.date), e: view.until ? dayOf(i, view.until) : null }))
     .filter((r): r is { i: Item; s: number; e: number | null } => r.s !== null);
@@ -344,19 +372,20 @@ function Timeline({ items, view, onOpen }: { items: Item[]; view: View; onOpen: 
     rows.map((r) => r.i),
     view,
   );
-  const lane = { backgroundSize: `calc(100% / ${n}) 100%` };
+  const lane = { backgroundSize: `calc(100% / ${n}) 100%` },
+    names = dayNames(days, every, width / n);
   return (
     <div className="tl">
       <div className="hd nmh">note</div>
       <div className="hd">
-        <div className="days" style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>
+        <div ref={setHead} className="days" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
           {days.map((d, k) => {
             const t = new Date(d),
               wd = t.getUTCDay(),
               first1 = t.getUTCDate() === 1 || k === 0;
             return (
               <span key={d} className={`${wd === 0 || wd === 6 ? "we" : ""}${first1 ? " mo" : ""}`}>
-                {k % every === 0 || first1 ? (first1 ? short(d) : t.getUTCDate()) : ""}
+                {names.get(k)}
               </span>
             );
           })}
