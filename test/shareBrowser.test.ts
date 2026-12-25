@@ -643,6 +643,61 @@ test("signed-in peers see independent pointers, carets and selections in their o
   }
 });
 
+test("the computer that shares the hub sees the others' cursors in its own window as they see its", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const own = await (await t.browser.newContext()).newPage();
+    own.on("pageerror", (e) => t.errors.push(String(e)));
+    await own.goto(`${t.url}?open=a.md`);
+    await shows(own, "beta line");
+    const ada = await t.person("Ada");
+    /** The caret `p` shows of the other one: at the end of `line`, and its colour. */
+    const caretAt = async (p: Page, line: string) => {
+      await p.waitForFunction((text) => {
+        const el = [...document.querySelectorAll(".pm-doc p")].find((e) => e.textContent === text),
+          caret = document.querySelector(".peer-caret")?.getBoundingClientRect();
+        if (!el || !caret) return false;
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const r = range.getBoundingClientRect();
+        return Math.abs(caret.left - r.right) < 3 && Math.abs(caret.top - r.top) < 4;
+      }, line);
+      return p.locator(".peer-caret").evaluate((el) => getComputedStyle(el).color);
+    };
+    await at(ada, "alpha line");
+    await at(own, "beta line");
+    const colors = [await caretAt(own, "alpha line"), await caretAt(ada, "beta line")];
+    assert.notEqual(colors[0], colors[1]);
+    for (const [from, to] of [
+      [ada, own],
+      [own, ada],
+    ]) {
+      await from.keyboard.press("Shift+ArrowLeft");
+      await to.locator(".peer-selection").first().waitFor();
+      await from.keyboard.press("ArrowRight");
+      await to.locator(".peer-selection").waitFor({ state: "detached" });
+    }
+    await ada.locator(".pm-doc").getByText("middle line").hover();
+    await own.locator('.peer-pointer[data-name="Ada"]').waitFor({ state: "attached" });
+    await own.locator(".pm-doc").getByText("middle line").hover();
+    await ada.locator(".peer-pointer").waitFor({ state: "attached" });
+    await type(own, " here");
+    await caretAt(ada, "beta line here");
+    await type(ada, " there");
+    await caretAt(own, "alpha line there");
+    await waitForFile(t.file, NOTE.replace("beta line", "beta line here").replace("alpha line", "alpha line there"));
+    // the caret goes with its window
+    await ada.context().close();
+    await own.locator(".peer-layer > *").first().waitFor({ state: "detached" });
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 test("two socket editors converge on prose, fenced code and an embedded card after a lost reply and reopen", {
   skip: here,
   timeout: 75000,
@@ -1314,6 +1369,8 @@ for (const restart of [true, false])
       const a = await t.browser.newPage();
       a.on("pageerror", (e) => t.errors.push(String(e)));
       await a.addInitScript(() => {
+        // the reply that is lost is a request's: without a socket, as in `setup`
+        Object.defineProperty(window, "WebSocket", { value: undefined });
         // A browser can leave the old stream open briefly after going offline. Start the
         // delayed join on the replacement stream so that it hears the next edit and save.
         let listening!: () => void;
