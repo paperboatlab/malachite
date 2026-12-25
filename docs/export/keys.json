@@ -193,7 +193,7 @@
       "mac": "F1",
       "command": "help.docs",
       "label": "Malachite docs",
-      "does": "On a panel, page or dialog: its page in the Interface reference. Elsewhere: Malachite's docs",
+      "does": "The app's docs at the page of the panel or dialog with the focus; elsewhere, shows or hides them",
       "menu": "Help",
       "where": "window"
     },
