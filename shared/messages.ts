@@ -1344,6 +1344,16 @@ export const MESSAGES = msg([
     fix: "Read its words; they say what is missing.",
   },
   {
+    id: "malachite.msg.trust-needs-paperboat",
+    level: "error",
+    from: "server",
+    title: "Trusting a hub needs Paperboat {needs} or newer",
+    params: { needs: "the first Paperboat that has the command" },
+    meaning:
+      "Paperboat keeps the list of the hubs you trust, and yours has no command for it yet. Nothing was changed.",
+    fix: "Update Paperboat, then try again.",
+  },
+  {
     id: "malachite.msg.no-cli",
     level: "error",
     from: "server",

@@ -7,8 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
-import { trustedHubs } from "../server/trust.ts";
-import { standInCli } from "./standIn.ts";
+import { standInCli, trustedHubs } from "./standIn.ts";
 
 const tmp = (p: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));
 const home = tmp("ws-pb-");
@@ -137,6 +136,31 @@ test("Make it a hub goes through `paperboat hub new`: what it had to leave in an
     fs.symlinkSync(elsewhere, path.join(plain, ".paperboat"));
     assert.match((await make(plain)).json.error, /\.paperboat is a link, not a folder/);
     assert.deepEqual(fs.readdirSync(elsewhere), []);
+
+    // a Paperboat before 0.17.0 has no `hub untrust`, and its `hub new` trusts too: `hub remove` takes the trust
+    const older = path.join(tmp("ws-older-"), "paperboat"),
+      words = path.join(path.dirname(older), "said"),
+      standIn = standInCli(path.dirname(older), [], home),
+      theirs = tmp("ws-theirs-");
+    fs.writeFileSync(
+      older,
+      `#!/bin/sh
+printf '%s\\n' "$*" >> "${words}"
+[ "$1 $2" = "hub untrust" ] && { echo '{"error":"no command","msg":"paperboat.msg.no-command-in-group"}'; exit 2; }
+exec "${standIn}" "$@"
+`,
+      { mode: 0o755 },
+    );
+    process.env.PAPERBOAT_BIN = older;
+    const kept = await make(theirs);
+    assert.equal(kept.json.workspace.root, theirs, JSON.stringify(kept.json));
+    assert.deepEqual(trustedHubs(), [], "nothing is trusted");
+    assert.ok(fs.readFileSync(words, "utf8").includes(`hub remove ${theirs} --json\n`));
+    const listed = await fetch(`${base}/api/hubs`).then((r) => r.json());
+    assert.ok(
+      listed.some((h: { path: string; trusted: boolean }) => h.path === theirs && !h.trusted),
+      "opened, it is on the list again",
+    );
   } finally {
     process.env.PAPERBOAT_BIN = was;
     server.close();

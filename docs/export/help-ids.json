@@ -903,6 +903,11 @@
       "title": "{error}"
     },
     {
+      "id": "malachite.msg.trust-needs-paperboat",
+      "kind": "message",
+      "title": "Trusting a hub needs Paperboat {needs} or newer"
+    },
+    {
       "id": "malachite.msg.no-cli",
       "kind": "message",
       "title": "this needs the paperboat CLI on PATH"

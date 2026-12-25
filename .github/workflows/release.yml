@@ -103,7 +103,7 @@ jobs:
           v=$(node -p 'require("./package.json").version')
           python3 .paperboat/scripts/index_entry.py index-entry \
             "linux-x86_64=archives/malachite-$v-app.tar.gz" "darwin-arm64=archives/malachite-$v-darwin-arm64-app.tar.gz" \
-            --repo "https://github.com/$GITHUB_REPOSITORY" --license GPL-3.0-only --requires ">=0.13.1" \
+            --repo "https://github.com/$GITHUB_REPOSITORY" --license GPL-3.0-only --requires ">=0.17.0" \
             --paperboat "$RUNNER_TEMP/pb/root/usr/bin/paperboat"
           tar -czf "index-entry-malachite-$v.tar.gz" -C index-entry "$(ls index-entry)"  # the folder the script writes: packages-2
       - uses: actions/upload-artifact@v4

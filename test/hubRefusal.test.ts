@@ -5,9 +5,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { trust } from "../server/trust.ts";
 import { makeHub, skip, startApp, tempDir } from "./browser.ts";
-import { standInCli } from "./standIn.ts";
+import { standInCli, trust } from "./standIn.ts";
 
 const LINES = `old-tools 0.1.0 was not installed: paperboat package install failed (exit 1):
 ERROR: The following 1 direct dependency failed to precompile:

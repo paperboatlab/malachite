@@ -1,17 +1,18 @@
-// Hubs you trust: a hub made on this computer, or one you marked trusted, is
-// yours: its own packages install silently when it opens. Trust is kept in your settings ($PAPERBOAT_HOME/
-// trusted-hubs.json), never in the hub, keyed on the hub's canonical folder together with its id: a hub.toml can claim
-// any id, and a copy of a trusted hub elsewhere is not trusted.
+// Hubs you trust: Paperboat keeps the list ($PAPERBOAT_HOME/trusted-hubs.json, by a hub's real folder together with its
+// id) and its `hub trust` is tested there. Here: what Malachite reads in it, and what it writes beside it, the versions
+// of a hub's own packages you were asked about.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { infos, remember } from "../server/knownHubs.ts";
-import { trust } from "../server/trust.ts";
-import { listHub, makeHub, tempDir } from "./browser.ts";
+import { askedBefore, markAsked } from "../server/trust.ts";
+import { makeHub, tempDir } from "./browser.ts";
+import { trust, trustedHubs } from "./standIn.ts";
 
-const home = tempDir("pbtrust-");
+const home = tempDir("pbtrust-"),
+  file = path.join(home, "trusted-hubs.json");
 const was = { ...process.env };
 before(() => {
   Object.assign(process.env, { PAPERBOAT_HOME: home, HOME: home });
@@ -20,36 +21,7 @@ after(() => {
   process.env = was;
   fs.rmSync(home, { recursive: true, force: true });
 });
-/** The command as `bin/malachite hub …` runs it. */
-const hub = (...a: string[]) => {
-  const r = spawnSync(path.join(import.meta.dirname, "..", "bin", "malachite"), ["hub", ...a], { encoding: "utf8" });
-  return { code: r.status, out: r.stdout, err: r.stderr };
-};
 const trusted = () => infos().map((h) => [h.name, h.trusted]);
-
-test("a hub isn't trusted until you trust it; untrust takes it back", () => {
-  const theirs = makeHub(path.join(home, "shared", "theirs"), { id: "their-hub-id", name: "theirs" });
-  listHub(home, "their-hub-id", theirs);
-  assert.deepEqual(trusted(), [["theirs", false]]);
-  const t = hub("trust", "theirs");
-  assert.equal(t.code, 0, t.err);
-  assert.equal(
-    t.out.trim(),
-    "trusted theirs: its own packages install when it opens, without asking, and its web pages can read the hub's files",
-  );
-  assert.deepEqual(trusted(), [["theirs", true]]);
-  const kept = JSON.parse(fs.readFileSync(path.join(home, "trusted-hubs.json"), "utf8"));
-  assert.deepEqual(
-    kept.hubs.map((h: { id: string; path: string }) => [h.id, h.path]),
-    [["their-hub-id", theirs]],
-  );
-  assert.equal(
-    hub("untrust", "theirs").out.trim(),
-    "theirs isn't trusted now: its own packages ask before they install, and its web pages can't read the hub's files",
-  );
-  assert.deepEqual(trusted(), [["theirs", false]]);
-  assert.equal(hub("trust").code, 2, "which hub?");
-});
 
 test("trust is the folder and the id together: a copy elsewhere, or another hub claiming the id, isn't trusted", () => {
   const rig = makeHub(path.join(home, "rig"), { id: "h_rig", name: "rig" });
@@ -69,11 +41,45 @@ test("trust is the folder and the id together: a copy elsewhere, or another hub 
   assert.deepEqual(of(), [["rig", true]]);
 });
 
-test("every other hub command is Paperboat's", () => {
-  for (const verb of ["list", "show", "new", "add", "rename", "config", "move", "history", "restore", "remove"]) {
-    const r = hub(verb, "theirs", path.join(home, "to"));
-    assert.equal(r.code, 2, verb);
-    assert.match(r.err, new RegExp(`paperboat hub: .*${verb}`), verb);
+test("what you were asked is kept beside the hubs you trust, which stay as Paperboat wrote them", () => {
+  const rig = path.join(home, "rig");
+  const kept = {
+    version: 1,
+    hubs: [{ id: "h_rig", path: rig, at: 7, by: "ada" }, { id: "h_odd" }],
+    asked: [],
+    more: 2,
+  };
+  fs.writeFileSync(file, JSON.stringify(kept));
+  markAsked("h_rig", rig, [{ name: "mytools", version: "0.1.0" }]);
+  assert.ok(askedBefore("h_rig", rig, "mytools", "0.1.0"));
+  assert.ok(!askedBefore("h_rig", rig, "mytools", "0.2.0"), "a new version asks");
+  assert.ok(!askedBefore("h_other", rig, "mytools", "0.1.0"));
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), {
+    ...kept,
+    asked: [{ id: "h_rig", path: rig, name: "mytools", version: "0.1.0" }],
+  });
+  assert.equal(trustedHubs().length, 2);
+
+  // a list that can't be read is no empty one: it is left as it is
+  for (const text of ['{"version": 1, "hubs": [', "[]", ""]) {
+    fs.writeFileSync(file, text);
+    markAsked("h_rig", rig, [{ name: "mytools", version: "0.2.0" }]);
+    assert.equal(fs.readFileSync(file, "utf8"), text);
+    assert.ok(!askedBefore("h_rig", rig, "mytools", "0.2.0"), "the question comes again");
+  }
+  fs.rmSync(file);
+  markAsked("h_rig", rig, [{ name: "mytools", version: "0.2.0" }]);
+  assert.ok(askedBefore("h_rig", rig, "mytools", "0.2.0"));
+  assert.deepEqual(trustedHubs(), []);
+});
+
+test("every hub command but hub site is Paperboat's", () => {
+  const bin = path.join(import.meta.dirname, "..", "bin", "malachite");
+  const verbs = ["list", "show", "new", "add", "rename", "config", "move", "history", "restore", "remove"];
+  for (const verb of [...verbs, "trust", "untrust"]) {
+    const r = spawnSync(bin, ["hub", verb, "rig", path.join(home, "to")], { encoding: "utf8" });
+    assert.equal(r.status, 2, verb);
+    assert.match(r.stderr, new RegExp(`paperboat hub: .*${verb}`), verb);
   }
   assert.ok(!fs.existsSync(path.join(home, "to")));
 });
