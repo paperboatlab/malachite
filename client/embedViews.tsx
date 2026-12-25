@@ -251,6 +251,7 @@ export function embedViews(env: EmbedEnv) {
         sealed={note.sealed}
         look={look}
         acts={{ ...card, run, stop: stopCell }}
+        results={(f) => embedFor(f, "")}
       />
     ) : p && (/\.(ps[fst]|md|csv|pbr|mo)$/i.test(p) || isMesh(p)) ? (
       embedFor(p, e.part)

@@ -74,7 +74,7 @@ session and streams the output back as events.
 | `history.ts` | `History`: versions with Git, its folder outside the hub (`$PAPERBOAT_HOME/hubs/<id>/git`); per-machine bundles in `.paperboat/history/` |
 | `git.ts` | how Git runs over a hub: the program, its environment and settings; none of a repository in or around the hub |
 | `kept.ts` | Whether a file as it is on disk is in a version, asked before it is written over, and why it can't be |
-| `sessions.ts` | `Sessions`: one session lease per language, the cell queue, Run all, interrupt and restart, outputs in `.paperboat/out/`, and what a cell may write (`sessionAccess`) |
+| `sessions.ts` | `Sessions`: one session lease per language, the cell queue, Run all, interrupt and restart, outputs in `.paperboat/out/`, the results files a run card's run wrote (paperboatd's `pbr.*` events of its lease), and what a cell may write (`sessionAccess`) |
 | `control.ts`, `runtime.ts` | `Control`: the connection to `paperboatd`, which owns the leases. `Runtime`: the framed client of one session's socket |
 | `juliaPackages.ts` | Installs the Julia packages a hub's `Manifest.toml` records before its first Julia session |
 | `changes.ts` | Turns `paperboatd`'s package changes into the page's toast |

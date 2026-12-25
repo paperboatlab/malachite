@@ -263,6 +263,7 @@ function fixture(dir: string) {
     ms: 20,
     runtime,
     outputs: [{ type: "error", error: { type: "UndefVarError", message: "<y> not defined", traceback: "at line 1" } }],
+    results: ["runs/step.pbr", "runs/gone.pbr"],
   });
   const hub = new Hub(dir),
     index = new Index(hub);
@@ -305,6 +306,12 @@ test("every embed's static form: the fixture hub's pages are their kept copies",
     assert.match(
       card("Run card fit.py"),
       /cached · <time class="ran" datetime="2026-12-09T10:21:00.000Z" data-clock="">10:21 UTC<\/time>[\s\S]*fit: k = 0\.42[\s\S]*ran <time class="ran" datetime="2026-12-09T10:21:00.000Z">2026-12-09 10:21 UTC<\/time>/,
+    );
+    // the results files it wrote are under its output, as in the note; one that is gone since says so
+    const wrote = html.slice(html.indexOf('aria-label="Results files of this run"'));
+    assert.match(
+      wrote,
+      /^[^>]*><div class="cell runcard embedcard static pbrcard" role="group" aria-label="Embed runs\/step\.pbr">[\s\S]*?<svg class="rd-plot"[\s\S]*?aria-label="Embed runs\/gone\.pbr">[\s\S]*?Can't draw <b>runs\/gone\.pbr<\/b>/,
     );
     assert.match(
       card("Run card models/old.jl"),

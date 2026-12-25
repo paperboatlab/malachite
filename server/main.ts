@@ -13,7 +13,7 @@ import { checkWritable, removeWithin, WriteError, writeWhole } from "@paperboatl
 import { SITE_ROUTE, serveSite } from "./site.ts";
 import { Control, ControlError } from "./control.ts";
 import { Index } from "./noteIndex.ts";
-import { NoSession, Sessions } from "./sessions.ts";
+import { isResultsEvent, NoSession, Sessions } from "./sessions.ts";
 import { Edits, FILES, LINES } from "./edits.ts";
 import { Live, type LiveTimes } from "./live.ts";
 import { kept, notKept as notWritten } from "./kept.ts";
@@ -99,7 +99,10 @@ export function serve(
     broadcast(clients, `data: ${JSON.stringify(e)}\n\n`);
     share?.emit(e);
   };
-  control.onEvent = (e) => emit({ type: "runtime", event: e }); // until a hub's sessions take them
+  // until a hub's sessions take them
+  control.onEvent = (e) => {
+    if (!isResultsEvent(e)) emit({ type: "runtime", event: e });
+  };
   // who this server is, first on each /events connection (the kit's ServerHello; ServerGone in the page, QA U2)
   const own = serverHello();
   // then that this is a new connection: the page reads again what it may not have heard since the last one
