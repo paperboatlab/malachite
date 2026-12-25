@@ -66,7 +66,7 @@ test("the renderer: a pair, a picture, a missing twin; in an embedded note too",
   );
   assert.equal(
     page("![[shots/lone-light.webp]]\n"),
-    figure('<img class="rd-media" src="/f/shots/lone-light.webp" alt="lone-light.webp">'),
+    figure('<img class="rd-media" src="/f/shots/lone-light.webp" alt="">'),
   );
   // a note embedded in the page: its picture is the pair too
   assert.match(

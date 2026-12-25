@@ -1,7 +1,8 @@
 // A note reads in the reader as it does in the editing view: a picture on its own line is a figure with its words as
-// the caption, every picture has alternative text (its words, else its file's name), a to-do is a box with no bullet,
-// an HTML comment shows nowhere, and an embedded note's headings are no part of the page's On this page. A link to a
-// note reads as its title unless it has words, and says where it leads. Needs the build; some tests a Chrome.
+// the caption, a picture's alternative text is its words, else the line in italics under it, else empty, a to-do is a
+// box with no bullet, an HTML comment shows nowhere, and an embedded note's headings are no part of the page's On this
+// page. A link to a note reads as its title unless it has words, and says where it leads. Needs the build; some tests
+// a Chrome.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -38,14 +39,14 @@ test("a picture on its own line is a figure with its caption, and every picture 
     assert.match(html, /^<figure class="media img"><img [^>]*alt="The rig"[^>]*><figcaption>The rig<\/figcaption>/);
     assert.doesNotMatch(html, /<p>/, body);
   }
-  // no words: no caption, and the file's name for a screen reader
-  const bare = render("![[rig.png]]\n");
-  assert.match(bare, /^<figure class="media img"><img [^>]*alt="rig\.png"[^>]*><\/figure>/);
+  // no words: no caption, and no alternative text (a file's name says nothing of a picture)
+  for (const body of ["![[rig.png]]\n", "![](rig.png)\n", "![[loop.diagram.svg]]\n"])
+    assert.match(render(body), /^<figure class="[^"]*"><img [^>]*alt=""[^>]*><\/figure>/, body);
   // among words it stays in its sentence
   const within = render("Press ![Stop](rig.png) to stop, or ![[rig.png]].\n");
   assert.doesNotMatch(within, /<figure|<figcaption/);
   assert.match(within, /alt="Stop"/);
-  assert.match(within, /alt="rig\.png"/);
+  assert.match(within, /alt=""/);
   // a diagram has the diagram's figure
   const diagram = render("![[loop.diagram.svg|The loop]]\n");
   assert.match(diagram, /^<figure class="dg-fig"><img [^>]*alt="The loop"[^>]*><figcaption><b>The loop<\/b>/);
@@ -63,6 +64,13 @@ test("the italic paragraph under a picture is its caption, and the words in the 
   // a blank line between, as the apps' guides write it, and the line right under the picture
   for (const body of [`![The rig](rig.png)\n\n${line}\n`, `![[rig.png|The rig]]\n${line}\n`])
     assert.match(render(body), written, body);
+  // a picture or a diagram with no words of its own: the line's words, plain, are its alternative text too
+  for (const body of [`![[rig.png]]\n\n${line}\n`, `![[loop.diagram.svg]]\n${line}\n`, `![](rig.png)\n\n${line}\n`])
+    assert.match(
+      render(body),
+      /<img [^>]*alt="The rig before a run, see the list\."[^>]*><figcaption class="written">/,
+      body,
+    );
   // italic only in part: the caption is the words in the brackets, the line stays a line
   assert.match(
     render("![The rig](rig.png)\n\n*Before* a run.\n"),
@@ -310,4 +318,51 @@ test("in the web pages a link to a note shows where it leads on hover and on foc
     server.close();
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("a character escaped for Markdown is its own self in a caption, alternative text and a link's words", {
+  skip: built,
+}, () => {
+  // a caption and the picture's alternative text, whichever way it is embedded
+  for (const body of ["![A run in gauss\\_newton](rig.png)\n", "![[rig.png|A run in gauss\\_newton]]\n"])
+    assert.match(
+      render(body),
+      /alt="A run in gauss_newton"[^>]*><figcaption>A run in gauss_newton<\/figcaption>/,
+      body,
+    );
+  // every character Markdown lets one escape
+  const all = [...`!"#$%&'()*+,-./:;<=>?@[\\]^_\`{|}~`],
+    html = render(`![x ${all.map((c) => `\\${c}`).join("")} y](rig.png)\n`),
+    said = /<figcaption>(.*)<\/figcaption>/.exec(html)![1];
+  assert.equal(
+    said
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, "&"),
+    `x ${all.join("")} y`,
+  );
+  // in code a backslash is itself; bold and italics are no words
+  assert.match(render("![**Two** runs of `a\\_b`](rig.png)\n"), /alt="Two runs of a\\_b"/);
+  // a link's own words, to a note and to one not written, and code among them
+  assert.match(render("[[safety|gauss\\_newton and `a\\_b`]]\n"), />gauss_newton and <code>a\\_b<\/code><\/a>/);
+  assert.match(renderer("[[nowhere|gauss\\_newton]]\n"), />gauss_newton<\/a>/);
+  assert.match(render("> [!tip] gauss\\_newton\n> x\n"), /<span>gauss_newton<\/span>/);
+  // an embedded note's card: its title, and its headings where it names one the note hasn't
+  const card = r!.renderNote(
+    { resolve: hub.resolve, file: () => ({ size: 40, text: "# gauss\\_newton\n\n## Step\\_two\n" }) },
+    "a.md",
+    "![[safety.md#Nope]]\n",
+  );
+  assert.match(card, />gauss_newton</);
+  assert.match(card, /<b>Step_two<\/b>/);
+});
+
+test("an escaped character in a heading is itself in the page's title and in a group's caption", async () => {
+  const { parse } = await import("../server/note.ts");
+  const { toctreeLines } = await import("../shared/reader/contents.ts");
+  assert.equal(parse("# Fitting with gauss\\_newton\n").title, "Fitting with gauss_newton");
+  const [line] = toctreeLines("## The \\_fast\\_ run, a\\*b\n\n```toctree\n[[a]]\n```\n");
+  assert.equal(line.group, "The _fast_ run, a*b");
 });

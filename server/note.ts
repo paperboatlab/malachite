@@ -7,7 +7,7 @@ import { isAlgorithm } from "../shared/algorithm.ts";
 import { cellHashInput, fenceAt } from "../shared/cells.ts";
 import { join, split, type Props } from "../shared/frontmatter.ts";
 import { LANGS, type Lang } from "../shared/langs.ts";
-import { isWebAddress, wikiLink } from "../shared/wikilink.ts";
+import { isWebAddress, unescaped, wikiLink } from "../shared/wikilink.ts";
 import { toctreeLines } from "../shared/reader/contents.ts";
 import { REFERENCE_KINDS, referenceOf } from "../shared/reader/reference.ts";
 import type { Cell } from "../shared/types.ts";
@@ -88,7 +88,7 @@ export function parse(text: string, name = ""): Note {
     const line = blank(lines[i], hidden).replace(/`[^`]*`/g, "");
     if (!title) {
       const h = /^#\s+(.+)$/.exec(line);
-      if (h) title = h[1].trim();
+      if (h) title = unescaped(h[1].trim());
     }
     for (const l of line.matchAll(wikiLink("g"))) {
       if (isWebAddress(l[2])) continue; // no hub file: no link of the note's, no run card

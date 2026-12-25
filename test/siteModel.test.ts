@@ -275,6 +275,7 @@ test("without the site's list, or not in it: the build's version alone, a next b
     version: "0.4.0",
     versionUrl: { "0.4.0": ROOT },
     guideUrl: {},
+    guideVersion: {},
   });
   const n = siteDocs({ version: "next", unreleased: true }, LIST, SITE, "https://elsewhere.org/rig/next/")!;
   assert.equal(n.guide, undefined, "not in the list");
@@ -346,4 +347,50 @@ test("search across guides: other guides' pages holding the words, this guide's 
     otherHits(pages, "wir", SEARCH, ROOT).map((h) => h.id),
     ["0.3.0:wire", "0.3.0:plots", ":x"],
   );
+});
+
+test("search over all guides: of each other guide only the version its heading names", () => {
+  const versions = (id: string, released: string) => ({
+    id,
+    name: id,
+    versions: [
+      { id: "next", unreleased: true, url: `${id}/next/` },
+      { id: released, label: "newest release", url: `${id}/${released}/` },
+      { id: "0.0.1", url: `${id}/0.0.1/` },
+    ],
+  });
+  const list = { ...LIST, guides: [LIST.guides[0], versions("julix", "0.3.0"), versions("files", "0.2.0")] };
+  const page = (guide: string, version?: string) => ({
+    guide,
+    ...(version ? { version } : {}),
+    page: "a",
+    title: "Breakpoint",
+    headings: [],
+    text: "",
+    url: `../${guide}/${version ?? "one"}/a.html`,
+  });
+  const pages = [
+    ...["next", "0.3.0"].map((v) => page("julix", v)),
+    ...["next", "0.2.0"].map((v) => page("files", v)),
+    page("files"), // a site with one version of a guide says none
+    ...["next", "1.0.0"].map((v) => page("elsewhere", v)), // a guide the site doesn't list stays as it is
+  ];
+  const found = (build: { version: string; unreleased?: boolean }, root: string) => {
+    const d = siteDocs(build, list, SITE, root)!;
+    return otherHits(
+      pages,
+      "breakpoint",
+      "https://docs.example.org/_hub/search.json",
+      root,
+      d.guide,
+      d.guideVersion,
+    ).map((h) => `${h.guide} ${h.id}`);
+  };
+  const unlisted = ["files :a", "elsewhere next:a", "elsewhere 1.0.0:a"];
+  assert.deepEqual(found({ version: "0.4.0" }, ROOT), ["julix 0.3.0:a", "files 0.2.0:a", ...unlisted]);
+  assert.deepEqual(found({ version: "next", unreleased: true }, "https://docs.example.org/simplicial/next/"), [
+    "julix next:a",
+    "files next:a",
+    ...unlisted,
+  ]);
 });
