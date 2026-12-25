@@ -3,7 +3,10 @@
 const { chromium } = await import(`${process.env.PBD_ENV}/shots/node_modules/playwright-core/index.mjs`);
 const scene = process.argv[2];
 const browser = await chromium.launch({ executablePath: process.env.SHOTS_CHROME, headless: true });
-process.on("SIGTERM", async () => { await browser.close(); process.exit(0); });
+process.on("SIGTERM", async () => {
+  await browser.close();
+  process.exit(0);
+});
 const wait = (s) => new Promise((ok) => setTimeout(ok, s * 1000));
 
 const page = async (url) => {
@@ -76,7 +79,10 @@ if (scene === "malachite-interface-log") {
   await mei.fill("[role=dialog] input", "Valve test");
   await mei.keyboard.press("Enter");
   await mei.getByRole("treeitem", { name: "valve-test.md" }).click({ button: "right" });
-  await mei.getByRole("menuitem", { name: /Rename/ }).first().click();
+  await mei
+    .getByRole("menuitem", { name: /Rename/ })
+    .first()
+    .click();
   await wait(1.5);
   const path = await mei.evaluate(() => document.activeElement.value);
   await mei.keyboard.press("Control+a");
