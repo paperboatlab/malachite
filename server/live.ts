@@ -122,6 +122,8 @@ export type LiveOf = {
   edits: () => Edits | undefined;
   /** A version now, of whatever was written since the last one. */
   commit: () => unknown;
+  /** A live note's file was renamed or moved by another Malachite (hostShare.ts: the sharing computer's own window). */
+  moved?: (from: string, to: string) => void;
   now?: () => number;
   /** How long after the last change the file is written. */
   writeMs?: number;
@@ -460,6 +462,7 @@ export class Live {
     // the window asks by the old name: it hears the new one, unless that is no note, which nobody types in live
     if (to?.toLowerCase().endsWith(".md")) throw new Moved(rel, to);
     hub.writable(rel);
+    if (!this.sessions.has(rel)) this.follow(hub); // asked by its new name before the watcher told of it
     return rel;
   }
   private session(w: Window, p: unknown): Session {
@@ -542,6 +545,9 @@ export class Live {
       this.tellWho();
       return { sealed: true };
     }
+    // what the window saved in the file a moment ago, before it joined, is in the note it joins
+    const open = this.sessions.get(rel);
+    if (open && !open.half && !bytes.equals(open.written)) this.outside(open, bytes);
     let s = this.sessions.get(rel);
     if (!s) {
       s = {
@@ -836,11 +842,21 @@ export class Live {
     }
     this.tellWho();
   }
+  /** The live notes whose files another Malachite renamed or moved go with them. */
+  private follow(hub: Hub) {
+    for (const { rel } of [...this.sessions.values()]) {
+      const to = asAuthor(() => hub.movedTo(rel));
+      if (!to) continue;
+      this.moved(rel, to);
+      this.o.moved?.(rel, to);
+    }
+  }
   /** What the watcher saw, or a route that wrote: every live note's file against what it was made on. `seen`: a
    *  route's change, made on what the file held. */
   settle(seen = false) {
     const hub = this.o.hub();
     if (!hub) return;
+    this.follow(hub);
     for (const s of [...this.sessions.values()]) {
       const now = this.read(hub, s.rel);
       // a file that is waited for stays so, whoever else wrote meanwhile
