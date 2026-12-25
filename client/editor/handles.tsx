@@ -225,8 +225,8 @@ export function Handles({
   readOnly: boolean;
   /** Add a block below: an empty line under `pos`'s block with the '/' menu open on it. */
   addBelow: (end: number) => void;
-  /** Turn into: the block made `k` (its words kept), as one step. */
-  turn: (pos: number, k: BlockKind) => void;
+  /** Turn into: the blocks made `k` (their words kept), as one step; where they end then. */
+  turn: (blocks: Range, k: BlockKind) => number;
 }) {
   const [shown, setShown] = useState<Shown | null>(null),
     [opened, setMenu] = useState<Shown | null>(null);
@@ -439,7 +439,13 @@ export function Handles({
                 label: k.label,
                 icon: k.icon,
                 checked: k.is?.(n!),
-                run: () => turn(at, k),
+                run: () => {
+                  const to = turn(sel, k),
+                    several = ({ doc }: EditorState, end: number) => indexOf(doc, end - 1) > indexOf(doc, sel.from);
+                  // several blocks stay chosen, the caret is in one alone
+                  if (several(s, sel.to) || several(view.state, to))
+                    view.dispatch(view.state.tr.setMeta(key, { from: sel.from, to }));
+                },
               })),
             },
           ]

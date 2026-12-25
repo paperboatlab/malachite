@@ -63,7 +63,7 @@ import {
   sliceText,
   textSlice,
 } from "../../shared/noteDocument.ts";
-import { plugins } from "./rules.ts";
+import { plugins, turnBlocks } from "./rules.ts";
 import { GapCursor, gapKeys, gapPlugins, PLACE } from "./gap.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 import { GridView, gridKeys, gridPaste, gridPlugins, setGridSay } from "./tableBlock.tsx";
@@ -1586,9 +1586,12 @@ export function BlockEditor({
               view.focus();
               setSlash({ at: end + 1, line: lineAt(view, end + 1) });
             }}
-            turn={(pos, k) => {
-              view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(pos + 1))));
-              oneStep(view, k.insert);
+            turn={(blocks, k) => {
+              let end = blocks.to;
+              oneStep(view, (v) => {
+                end = turnBlocks(v, blocks.from, blocks.to, k);
+              });
+              return end;
             }}
           />,
           host.current!,
