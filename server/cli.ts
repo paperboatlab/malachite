@@ -73,8 +73,8 @@ export function run(argv: string[]): number | Promise<number> {
   };
   const guidesFile = flag("--guides"); // hub site's, wherever it is on the line
   const [group, verb, ...rest] = args;
-  const need = (i: number, what: string) => {
-    if (!rest[i]) throw new HubError(say("malachite.msg.hub-which", { what, verb }));
+  const need = (i: number, what: string, said = verb) => {
+    if (!rest[i]) throw new HubError(say("malachite.msg.hub-which", { what, verb: said }));
     return rest[i];
   };
   const out = (data: unknown, words: () => void) => (json ? console.log(JSON.stringify(data, null, 2)) : words());
@@ -120,7 +120,8 @@ export function run(argv: string[]): number | Promise<number> {
       };
       rest.splice(0, rest.length, ...args.slice(2)); // the flags taken out, wherever they were
       const word = need(0, "hub"),
-        to = path.resolve(need(1, "folder"));
+        // the hint has the hub as it was typed, so the line can be taken as it stands
+        to = path.resolve(need(1, "folder", `site ${/\s/.test(word) ? `"${word}"` : word}`));
       let root: string, name: string;
       if (fs.statSync(word, { throwIfNoEntry: false })?.isDirectory())
         (root = path.resolve(word)), (name = peek(root)?.name || path.basename(root));
