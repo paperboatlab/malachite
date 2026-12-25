@@ -1,0 +1,181 @@
+{
+  "paperboat": 1,
+  "station": {
+    "name": "scratchpad"
+  },
+  "flow": {
+    "flow": "step",
+    "nodes": [
+      {
+        "id": "start",
+        "type": "start",
+        "params": {},
+        "pos": [
+          0,
+          0
+        ]
+      },
+      {
+        "id": "hello",
+        "type": "say",
+        "params": {
+          "text": "watering the balcony"
+        },
+        "pos": [
+          160,
+          0
+        ]
+      },
+      {
+        "id": "pots",
+        "type": "repeat",
+        "params": {
+          "times": 3
+        },
+        "pos": [
+          320,
+          0
+        ]
+      },
+      {
+        "id": "pot",
+        "type": "say",
+        "params": {
+          "text": "pot"
+        },
+        "pos": [
+          480,
+          0
+        ]
+      },
+      {
+        "id": "pour",
+        "type": "wait",
+        "params": {
+          "seconds": 0.1
+        },
+        "pos": [
+          640,
+          0
+        ]
+      },
+      {
+        "id": "done",
+        "type": "say",
+        "params": {
+          "text": "all watered"
+        },
+        "pos": [
+          480,
+          120
+        ]
+      },
+      {
+        "id": "stop",
+        "type": "stop",
+        "params": {},
+        "pos": [
+          640,
+          120
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "from": [
+          "start",
+          "next"
+        ],
+        "to": [
+          "hello",
+          "in"
+        ]
+      },
+      {
+        "from": [
+          "hello",
+          "next"
+        ],
+        "to": [
+          "pots",
+          "in"
+        ]
+      },
+      {
+        "from": [
+          "pots",
+          "loop"
+        ],
+        "to": [
+          "pot",
+          "in"
+        ]
+      },
+      {
+        "from": [
+          "pots",
+          "count"
+        ],
+        "to": [
+          "pot",
+          "value"
+        ]
+      },
+      {
+        "from": [
+          "pot",
+          "next"
+        ],
+        "to": [
+          "pour",
+          "in"
+        ]
+      },
+      {
+        "from": [
+          "pour",
+          "next"
+        ],
+        "to": [
+          "pots",
+          "in"
+        ]
+      },
+      {
+        "from": [
+          "pots",
+          "done"
+        ],
+        "to": [
+          "done",
+          "in"
+        ]
+      },
+      {
+        "from": [
+          "done",
+          "next"
+        ],
+        "to": [
+          "stop",
+          "in"
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "id": "each-pot",
+        "kind": "visual",
+        "label": "Each pot",
+        "nodes": [
+          "pots",
+          "pot",
+          "pour"
+        ]
+      }
+    ]
+  },
+  "run": {
+    "duration": 5
+  }
+}

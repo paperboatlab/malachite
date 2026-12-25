@@ -1,0 +1,34 @@
+version = 1
+app = "malachite"
+name = "malachite-link-notes-picker"
+size = [1440, 1100]
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=projects/tank-level/notes/pump-check.md"
+[shots.crop]
+on = [{ css = "[data-help='malachite.panel.note'] h1" }, { css = ".search-box" }, { text = "step-response-5cm", in = { help = "malachite.panel.note" }, pad = [90, 14] }]
+pad = 14
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 2
+
+[[step]]
+eval = "(() => { const l = [...document.querySelectorAll('[data-help=\"malachite.panel.note\"] p')].find(l => l.textContent.startsWith('The pump reaches')); const r = l.getBoundingClientRect(); window.scrollBy(0, 0); l.closest('[contenteditable=true]').focus(); const s = getSelection(); const t = document.createTreeWalker(l, NodeFilter.SHOW_TEXT); let last; while (t.nextNode()) last = t.currentNode; s.collapse(last, last.length); })()"
+
+[[step]]
+sleep = 1
+
+[[step]]
+press = "Enter Enter"
+
+[[step]]
+type = "See [[sensor"
+
+[[step]]
+sleep = 2

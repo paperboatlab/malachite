@@ -1,0 +1,24 @@
+version = 1
+app = "malachite"
+name = "malachite-make-a-table-bar"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=projects/tank-level/notes/tank-characterisation-v2.md"
+[shots.crop]
+on = [{ text = "Header" }, { css = "table" }, { text = "Step", nth = 1, in = { help = "malachite.panel.note" } }, { text = "4 × 5" }]
+pad = 64
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 3
+
+[[step]]
+click = { text = "5", nth = 1, in = { help = "malachite.panel.note" } }
+
+[[step]]
+sleep = 2

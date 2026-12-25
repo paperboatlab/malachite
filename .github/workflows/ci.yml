@@ -99,7 +99,7 @@ jobs:
           dpkg-deb -x "$RUNNER_TEMP"/pb/paperboat-cli_*_amd64.deb "$RUNNER_TEMP/pb/root"
           "$RUNNER_TEMP/pb/root/usr/bin/paperboat" app check .
 
-  # the docs action the apps' CI and releases run (.github/actions/hub-site, docs/malachite-reader.md In CI and releases), at
+  # the docs action the apps' CI and releases run (.github/actions/hub-site, docs/technical/docs-and-ci.md), at
   # this pull request's own build: the clean fixture hub exports, checked against the fixture platform guide's export
   # (its `pb:` link, through `guides`), and uploads; the broken one fails the step
   hub-site:
