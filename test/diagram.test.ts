@@ -3,6 +3,7 @@
 // distribute; a Mermaid flowchart converted; the next free name beside the note.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { chromium } from "playwright-core";
 import {
   GRID,
   SIZE,
@@ -17,6 +18,7 @@ import {
   wrap,
   type Diagram,
 } from "../shared/diagram.ts";
+import { chrome, skip } from "./browser.ts";
 
 // the heights are the ones the text needs: a decision with three lines is taller than one with one
 const D: Diagram = {
@@ -54,7 +56,7 @@ test("the file is a picture: SVG with its own light and dark style, its data one
   assert.match(svg, /&amp; &lt;ok&gt;\?/, "the text escaped in the picture");
   assert.match(
     svg,
-    /<path class="w" d="M120 22H160V128H200" marker-end="url\(#ah\)"\/><text class="wl" x="160" y="16">yes<\/text>/,
+    /<path class="w" d="M120 22H160V128H200" marker-end="url\(#ah\)"\/><text class="wl" x="166" y="79" style="text-anchor:start">yes<\/text>/,
   );
   assert.equal(fromSvg('<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>'), null, "a plain SVG has no diagram");
   assert.equal(fromSvg('<svg><metadata id="malachite-diagram">{oops</metadata></svg>'), null);
@@ -276,4 +278,61 @@ test("a file with too many shapes: the first 5000 read, marked to open view-only
     align(many(3), ["n0", "n1", "n2"], "top").shapes.map((n) => n.y),
     [-2, -2, -2],
   );
+});
+
+test("an arrow's words are on no line and on no other words", { skip, timeout: 60_000 }, async () => {
+  const box = (id: string, x: number, y: number) => ({ id, kind: "box" as const, x, y, w: 128, h: 44, text: id });
+  // one below another; two below one box; two beside one box, above and below; one a little to the side
+  const svg = toSvg({
+    shapes: [
+      ...[box("a", 0, 0), box("b", 0, 160)],
+      ...[box("c", 400, 0), box("d", 256, 160), box("e", 544, 160)],
+      ...[box("f", 0, 400), box("g", 300, 312), box("h", 300, 488)],
+      ...[box("i", 760, 0), box("j", 780, 160)],
+    ],
+    arrows: [
+      { from: "a", to: "b", text: "then" },
+      { from: "c", to: "d", text: "too high" },
+      { from: "c", to: "e", text: "settled" },
+      { from: "f", to: "g", text: "yes" },
+      { from: "f", to: "h", text: "no" },
+      { from: "i", to: "j", text: "retry" },
+    ],
+  });
+  const browser = await chromium.launch({ executablePath: chrome });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(svg);
+    const faults = await page.evaluate(() => {
+      const words = [...document.querySelectorAll<SVGTextElement>(".wl")].map((t) => ({
+        text: t.textContent,
+        box: t.getBBox(),
+      }));
+      const lines = [...document.querySelectorAll<SVGPathElement>("path.w")];
+      const out: string[] = [];
+      for (const { text, box } of words) {
+        for (const l of lines)
+          for (let at = 0, end = l.getTotalLength(); at <= end; at += 2) {
+            const p = l.getPointAtLength(at);
+            if (p.x > box.x && p.x < box.x + box.width && p.y > box.y + 2 && p.y < box.y + box.height - 2) {
+              out.push(`${text}: on a line`);
+              break;
+            }
+          }
+        for (const o of words)
+          if (
+            o.text !== text &&
+            o.box.x < box.x + box.width &&
+            box.x < o.box.x + o.box.width &&
+            o.box.y < box.y + box.height &&
+            box.y < o.box.y + o.box.height
+          )
+            out.push(`${text}: on ${o.text}`);
+      }
+      return [...new Set(out)];
+    });
+    assert.deepEqual(faults, []);
+  } finally {
+    await browser.close();
+  }
 });

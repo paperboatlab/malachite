@@ -238,8 +238,8 @@ function ArrowEdge({ id, source, target, data, selected }: EdgeProps<AE>) {
     x: n.internals.positionAbsolute.x,
     y: n.internals.positionAbsolute.y,
   });
-  const r = route(box(a), box(b)),
-    t = data?.text ?? "";
+  const t = data?.text ?? "",
+    r = route(box(a), box(b), t);
   return (
     <>
       <BaseEdge
