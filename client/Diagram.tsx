@@ -250,12 +250,13 @@ function ShapeNode({ id, data, width = 120, height = 44, selected }: NodeProps<S
   );
 }
 
-/** Where an arrow's words stand from their point, by the side they are on. */
+/** Where an arrow's words stand from their point, by the side they are on: beside it, 6 px from the line as in the
+ *  saved picture, of which the label's own padding is 3. */
 const BY: Record<Route["at"], string> = {
   over: "-50%, calc(-100% - 4px)",
   under: "-50%, 4px",
-  left: "calc(-100% - 6px), -50%",
-  right: "6px, -50%",
+  left: "calc(-100% - 3px), -50%",
+  right: "3px, -50%",
 };
 function ArrowEdge({ id, data, selected }: EdgeProps<AE>) {
   const { editing, set } = useContext(Edit),

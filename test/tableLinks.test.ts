@@ -85,8 +85,8 @@ test("Links, Backlinks and their context, the graph and the missing links read i
   assert.deepEqual(index.backlinks("notes/other.md"), ["notes/t.md"]);
   assert.deepEqual(index.backlinkCounts("notes/other.md"), [{ path: "notes/t.md", count: 5 }]);
   assert.deepEqual(index.backlinks("notes/t.md"), ["notes/back.md"]);
-  assert.equal(index.context("notes/back.md", "notes/t.md"), "| see [[t\\|the table]] |");
-  assert.match(index.context("notes/t.md", "notes/other.md"), /\[\[other\\\|label\]\]/);
+  assert.equal(index.context("notes/back.md", "notes/t.md"), "see [[t|the table]]");
+  assert.match(index.context("notes/t.md", "notes/other.md"), /\[\[other\|label\]\]/); // a cell's `\|` is a bar
   // the graph's edges
   const edges = hubLinks(index.list(), (l) => index.resolve(l, "notes/t.md")).filter((e) => e.from === "notes/t.md");
   assert.deepEqual(edges.map((e) => [e.to, e.count ?? 1]).sort(), [

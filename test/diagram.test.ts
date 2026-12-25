@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright-core";
+import { chromium, type Page } from "playwright-core";
 import {
   GRID,
   SIZE,
@@ -304,6 +304,9 @@ test("an arrow's words are on no line, on no other words and under no shape", { 
       ...[box("q", 0, 640), box("s", 220, 640), box("t", 420, 640), box("u", 420, 800)],
       ...[box("v", 640, 640), box("w", 860, 740), box("x", 1100, 640), box("y", 1250, 640)],
       ...[box("a2", 0, 900), box("b2", 260, 900), box("c2", 520, 900), box("d2", 520, 1060)],
+      // a decision with two boxes just far enough to its right for three letters at 6 px each, not for "now"
+      { id: "q2", kind: "dec" as const, x: 1400, y: 0, w: 128, h: 128, text: "Overshoot under 10 %?" },
+      ...[box("r2", 1576, 14), box("s2", 1576, 126)],
     ],
     arrows: [
       { from: "a", to: "b", text: "then" },
@@ -321,6 +324,7 @@ test("an arrow's words are on no line, on no other words and under no shape", { 
       ...[arrow("x", "y", "measured value"), arrow("y", "x", "set point")],
       ...[arrow("a2", "b2", "one"), arrow("b2", "a2", "back"), arrow("a2", "b2", "two")],
       ...[arrow("c2", "d2", "one"), arrow("d2", "c2", "back"), arrow("c2", "d2", "two")],
+      ...[arrow("q2", "r2", "now"), arrow("q2", "s2", "no")],
     ],
   });
   const browser = await chromium.launch({ executablePath: chrome });
@@ -397,7 +401,7 @@ const ways = (d: Diagram) => routes(d.shapes, d.arrows).map((w) => w?.d);
 test("an arrow goes another way where its first would run through a shape or along another arrow", () => {
   assert.deepEqual(ways(LOOP), LOOP_WAYS);
   const svg = toSvg(LOOP);
-  assert.match(svg, /<text class="wl" x="686" y="54" style="text-anchor:start">yes<\/text>/);
+  assert.match(svg, /<text class="wl" x="680" y="30">yes<\/text>/); // too near the next step to stand beside its line
   assert.match(svg, /<text class="wl" x="686" y="117" style="text-anchor:start">no<\/text>/);
   const [, top, , height] = /viewBox="(-?\d+) (-?\d+) (\d+) (\d+)"/.exec(svg)!.slice(1).map(Number);
   assert.ok(top + height >= 214, "the picture holds the arrow that passes below every shape");
@@ -499,6 +503,29 @@ test("on a side too short for two lines they stand closer; with no room for both
   assert.deepEqual(ways(stacked(16)), ["M8 44V140", "M16 162H32V22H16"]); // the way back goes round, as it did
 });
 
+/** The canvas's words stand across where the saved picture has them: beside a line, 6 px from it. */
+async function asPictured(page: Page, d: Diagram) {
+  const pictured = [...toSvg(d).matchAll(/<text class="wl" x="(-?\d+)"[^>]*?(?:anchor:(start|end)")?>([^<]*)</g)];
+  const drawn = await page.evaluate(() => {
+    const view = document.querySelector(".react-flow__viewport")!,
+      zoom = new DOMMatrix(getComputedStyle(view).transform).a,
+      left = view.getBoundingClientRect().left;
+    return [...document.querySelectorAll(".dg-el")].map((e) => {
+      const r = e.getBoundingClientRect(),
+        pad = parseFloat(getComputedStyle(e).paddingLeft);
+      return { text: e.textContent, start: (r.left - left) / zoom + pad, end: (r.right - left) / zoom - pad };
+    });
+  });
+  assert.equal(drawn.length, pictured.length);
+  for (const [, x, anchor, text] of pictured) {
+    const at = drawn.filter((w) => w.text === text).map((w) => w[anchor as "start" | "end"] ?? (w.start + w.end) / 2);
+    assert.ok(
+      at.some((is) => Math.abs(is - Number(x)) < 1),
+      `${text}: at ${at.join(", ")} on the canvas, ${x} in the picture`,
+    );
+  }
+}
+
 test("the editor draws the arrows as the saved picture does", { skip, timeout: 60_000 }, async () => {
   const tmp = tempDir("mlc-arrows-"),
     hub = makeHub(path.join(tmp, "hub"), { id: "h_arrows", name: "Furuta Lab" });
@@ -511,6 +538,8 @@ test("the editor draws the arrows as the saved picture does", { skip, timeout: 6
     const paths = page.locator(".react-flow__edge-path");
     await paths.nth(3).waitFor({ state: "attached" });
     assert.deepEqual(await paths.evaluateAll((l) => l.map((e) => e.getAttribute("d"))), LOOP_WAYS);
+    await page.locator(".dg-el").nth(1).waitFor();
+    await asPictured(page, LOOP);
   } finally {
     await app.close();
   }
@@ -548,6 +577,7 @@ test("the editor draws arrows side by side as the saved picture does, their word
       .nth(pairs.arrows.length - 1)
       .waitFor();
     assert.deepEqual(await paths.evaluateAll((l) => l.map((e) => e.getAttribute("d"))), ways(pairs));
+    await asPictured(page, pairs);
     const faults = await page.evaluate(() => {
       type R = { left: number; right: number; top: number; bottom: number };
       const on = (a: R, b: R) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;

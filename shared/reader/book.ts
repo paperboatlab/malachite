@@ -4,10 +4,11 @@
 // server's routes use it for Read mode, and the site export for its files.
 import type { ReaderAccent, ReaderEntry, ReaderHeading, ReaderLink } from "@paperboatlab/ui/reader";
 import { fenceAt } from "../cells.ts";
+import { cells, findTables } from "../pipeTable.ts";
 import { uncommented } from "./content.ts";
 import { type Contents, type Entry, toctreeFence } from "./contents.ts";
 import { keepingEscapes, wikiLink, wikiWords } from "../wikilink.ts";
-import { ROLE } from "./roles.ts";
+import { itemsOf, ROLE } from "./roles.ts";
 import { anchorIds, githubSlug, slug } from "./slug.ts";
 
 export const CONTENTS_SCHEMA = "malachite-reader-contents/1";
@@ -184,12 +185,16 @@ export type SearchPage = {
  *  typed: no page of this book. */
 type TitleOf = (target: string) => string | undefined;
 
-/** Wiki links as the words the page shows for them. */
-const linked = (s: string, titleOf: TitleOf) =>
-  s.replace(wikiLink("g", { empty: true }), (m, bang, target: string, part?: string, label?: string) => {
+/** What stands for one wiki link, given the link's parts. */
+type Linked = (m: string, bang: string, target: string, part?: string, label?: string) => string;
+const linkWords =
+  (titleOf: TitleOf): Linked =>
+  (m, bang, target, part, label) => {
     const title = !bang && !label && target ? titleOf(target) : undefined;
     return title ? (part ? `${title} › ${part.slice(1)}` : title) : wikiWords(m, bang, target, part, label);
-  });
+  };
+/** Wiki links as the words the page shows for them. */
+const linked = (s: string, titleOf: TitleOf) => s.replace(wikiLink("g", { empty: true }), linkWords(titleOf));
 
 /** A heading's words as the page shows them: a link or a wiki link as its text, no code or emphasis marks. */
 const headingWords = (raw: string, titleOf: TitleOf) =>
@@ -202,39 +207,139 @@ const headingWords = (raw: string, titleOf: TitleOf) =>
   );
 
 /** A table's second row, or a rule: marks only, no words. */
-const RULE = /^[\s>|:-]*-[\s>|:-]*$/;
-/** A list's mark at a line's start, and a to-do's box: the page draws them. */
-const MARK = /^((?:\s*>)*\s*)(?:[-+*]|(\d+[.)]))\s+(?:\[[ xX]\](?:\s+|$))?/;
+const RULE = /^[\s>|:-]*-[\s>|:-]*$|^ {0,3}([*_])(?:[ \t]*\1){2,}[ \t]*$/;
+/** The marks a line starts with: a quote's, with a callout's type; a list's, with a to-do's box (a number stays, the
+ *  page shows it); a heading's. */
+const QUOTE = /^(?:[ \t]*>)+[ \t]?(?:\[![\w-]+\][+-]?[ \t]*)?/;
+const ITEM = /^([ \t]*)(?:[-+*]|(\d+[.)]))[ \t]+(?:\[[ xX]\](?:[ \t]+|$))?/;
+const HEAD = /^ {0,3}#{1,6}(?=\s|$)/;
 
-/** search.json's entry for a note: its words without the Markdown's marks (fences, links' brackets, emphasis). */
-export function searchPage(path: string, title: string, body: string, titleOf: TitleOf = () => undefined): SearchPage {
-  const headings: string[] = [];
-  const lines = uncommented(body).split("\n"), // a comment's words are not the page's
-    flat = lines.map((l) => l.replace(/^ {1,3}(?=`{3}|~{3})/, "")), // a fence may be indented by up to three spaces
-    words: string[] = [];
+/** A line without the marks of its block. */
+function unmarkedStart(line: string): string {
+  const s = line
+    .replace(QUOTE, "")
+    .replace(ITEM, (_, space, number = "") => `${space}${number} `)
+    .replace(QUOTE, "");
+  return HEAD.test(s) ? s.replace(HEAD, "").replace(/\s+#+\s*$/, "") : s;
+}
+
+/** A run of a note's lines that the page draws together, each without its block's marks: a paragraph, a list's item, a
+ *  heading, a table's row (its cells' words), or a fence's lines, which are code and stay as written. */
+type Block = { at: number; lines: string[]; code?: boolean };
+
+function blocks(lines: readonly string[]): Block[] {
+  const flat = lines.map((l) => l.replace(/^ {1,3}(?=`{3}|~{3})/, "")), // a fence may be indented by up to three spaces
+    tables = findTables(lines),
+    out: Block[] = [];
+  let open: Block | undefined; // the block the next plain line goes on
   for (let i = 0; i < lines.length; i++) {
     const fence = fenceAt(flat, i);
     if (fence) {
-      // its lines are code words, but no heading; a toctree block's are the contents' words, not the page's
-      if (!toctreeFence(flat[i])) for (const l of lines.slice(i + 1, fence.close)) words.push(l);
+      // a toctree block's lines are the contents' words, not the page's
+      if (!toctreeFence(flat[i])) out.push({ at: i + 1, lines: lines.slice(i + 1, fence.close), code: true });
       i = fence.close;
+      open = undefined;
       continue;
     }
-    const h = /^#{2,6}\s+(.*?)(?:\s+#+)?\s*$/.exec(lines[i]);
-    if (h) headings.push(headingWords(h[1], titleOf));
-    if (!/^#\s/.test(lines[i]) && !RULE.test(lines[i]))
-      words.push(lines[i].replace(MARK, (_, before, number = "") => `${before}${number} `));
+    const quoted = lines[i].replace(QUOTE, "");
+    if (RULE.test(lines[i]) || !quoted.trim()) {
+      open = undefined;
+      continue;
+    }
+    // a `|` is a table's bar only in a table's row
+    const row = quoted.trimStart().startsWith("|") || tables.some((t) => i >= t.from && i <= t.to);
+    if (!open || row || ITEM.test(quoted) || HEAD.test(quoted)) out.push((open = { at: i, lines: [] }));
+    open.lines.push(row ? cells(unmarkedStart(lines[i])).join(" ") : unmarkedStart(lines[i]));
+    if (row || HEAD.test(quoted)) open = undefined;
   }
-  const joined = linked(words.join(" ").replace(ROLE, ""), titleOf); // a role's markup is no word of the page: its keys are
-  const text = keepingEscapes(joined, (s) =>
-    s
-      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-      // marks of emphasis and code close up to their words ("**bold**." reads "bold."), but not those inside a word
-      // (my_var); the others stand between words
-      .replace(/`+|~~|\*\*+|__+|(?<![\p{L}\p{N}])[*_]|[*_](?![\p{L}\p{N}])/gu, "")
-      .replace(/[#>|$]+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim(),
-  );
+  return out;
+}
+
+/** What Markdown reads as it is written: a code span (its words), a formula (its TeX), a web address. An escape is
+ *  matched only so that what it escapes opens none of these. */
+const AS_WRITTEN = new RegExp(
+  [
+    /\\[!-/:-@[-`{-~]/, // an escape
+    /(?:\{(kbd|menu)\})?(`+)(?!`)([\s\S]*?[^`])\2(?!`)/, // 1-3: a code span, with the role that draws it
+    /\$\$([\s\S]+?)\$\$/, // 4: a formula on its own
+    /(?<![\\$])\$(?![\s$])((?:\\.|[^$\\\n])+?)(?<!\s)\$(?![\d$])/, // 5: one in a line (the kit's INLINE_MATH)
+    /<?(\bhttps?:\/\/[^\s<>()]*[^\s<>()?!.,:;*_~'"])>?/, // 6: a web address
+  ]
+    .map((r) => r.source)
+    .join("|"),
+  "g",
+);
+/** Marks that are Markdown's only as a pair round words: `2 * 3` and `my_var` keep theirs. The longer runs first, so
+ *  italics round bold words are read. */
+const EMPHASIS = [
+  /\*\*\*(?![\s*])([\s\S]*?\S)\*\*\*/g,
+  /\*\*(?![\s*])([\s\S]*?\S)\*\*/g,
+  /(?<!\*)\*(?![\s*])([\s\S]*?[^\s*])\*(?!\*)/g,
+  /(?<![\p{L}\p{N}_])_{1,3}(?![\s_])([\s\S]*?[^\s_])_{1,3}(?![\p{L}\p{N}_])/gu,
+  /~~(?!\s)([\s\S]*?\S)~~/g,
+];
+
+/** Markdown inside a block as the words the page shows: a link as its text (a wiki link as `link` says), emphasis
+ *  without its marks; code, formulas and web addresses as written; a sign that marks nothing stays. A menu path's `>`
+ *  is its role's, so its items are joined by `between`. */
+function inline(source: string, link: Linked, between: string): string {
+  const held: string[] = [];
+  const hold = (words: string) => `\ue100${held.push(words) - 1}\ue101`;
+  const aside = source
+    .replace(AS_WRITTEN, (m, role, ticks, code, block, tex, url) => {
+      if (ticks) {
+        const span = code.replace(/^[ \n]([\s\S]*)[ \n]$/, "$1");
+        return hold(role === "menu" ? itemsOf(span).join(between) : span);
+      }
+      const words = block ?? tex ?? url;
+      return words === undefined ? m : hold(words);
+    })
+    .replace(wikiLink("g", { empty: true }), (m, bang, target, part, label) =>
+      hold(link(m, bang, target, part, label)),
+    );
+  let words = keepingEscapes(aside, (s) => {
+    let out = s.replace(/!?\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, "$1");
+    for (let before = ""; before !== out; ) {
+      before = out;
+      for (const marks of EMPHASIS) out = out.replace(marks, "$1");
+    }
+    return out;
+  });
+  // what was held may hold a held part in turn (code in a link's words)
+  for (let before = ""; before !== words; ) {
+    before = words;
+    words = words.replace(/\ue100(\d+)\ue101/g, (_, i) => held[Number(i)]);
+  }
+  return words;
+}
+
+const spaced = (s: string) => s.replace(/\s+/g, " ").trim();
+
+/** The line `at` of a note's lines as the page reads it, for a backlink: its wiki links stay links (an embed without
+ *  its `!`), for what shows them. */
+export function plainLine(lines: readonly string[], at: number): string {
+  const block = blocks(lines).find((b) => at >= b.at && at < b.at + b.lines.length);
+  if (!block || block.code) return spaced(lines[at]);
+  // the whole block is read, as emphasis may close on another line, and the line is cut out of it
+  const marked = block.lines.map((l, k) => (block.at + k === at ? `\ue102${l}\ue103` : l));
+  const words = inline(marked.join("\n"), (m, bang) => m.slice(bang.length), " › "); // › as the page draws it
+  return spaced(words.slice(words.indexOf("\ue102") + 1, words.indexOf("\ue103")));
+}
+
+/** search.json's entry for a note: its words without the Markdown's marks (fences, links' brackets, emphasis). */
+export function searchPage(path: string, title: string, body: string, titleOf: TitleOf = () => undefined): SearchPage {
+  const headings: string[] = [],
+    lines = uncommented(body).split("\n"), // a comment's words are not the page's
+    words: string[] = [];
+  for (const block of blocks(lines)) {
+    // a fence's lines are code words, but no heading
+    if (block.code) words.push(...block.lines);
+    else {
+      const h = /^#{2,6}\s+(.*?)(?:\s+#+)?\s*$/.exec(lines[block.at]);
+      if (h) headings.push(headingWords(h[1], titleOf));
+      if (!/^#\s/.test(lines[block.at])) words.push(inline(block.lines.join("\n"), linkWords(titleOf), " "));
+    }
+  }
+  const text = spaced(words.join(" "));
   return { page: pageId(path), title, headings, ids: anchorIds(headings.map((text) => ({ text }))).ids, text };
 }

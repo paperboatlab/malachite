@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { isAlgorithm } from "../shared/algorithm.ts";
 import { fenceAt } from "../shared/cells.ts";
+import { plainLine } from "../shared/reader/book.ts";
 import { headings } from "../shared/reader/content.ts";
 import { split } from "../shared/frontmatter.ts";
 import { destText, diagramLinks, mdDests, parse, unread } from "./note.ts";
@@ -300,17 +301,18 @@ export class Index {
       .map(({ path, count }) => ({ path, count }));
   }
 
-  /** A line of the note that names the target: the context a backlink shows. */
+  /** A line of the note that names the target, as words (plainLine): the context a backlink shows. */
   context(from: string, to: string): string {
     const it = this.items.get(from);
     if (!it || it.type !== "md") return "";
-    const text = this.hub.read(from);
-    for (const line of text.split("\n")) {
+    const lines = this.hub.read(from).split("\n");
+    for (const [at, line] of lines.entries()) {
       for (const m of line.matchAll(wikiLink("g"))) {
-        if (this.resolve(m[2].trim(), from) === to) return line.trim().slice(0, 240);
+        if (this.resolve(m[2].trim(), from) === to) return plainLine(lines, at).slice(0, 240);
       }
       if (it.mdLinks && line.includes("]("))
-        for (const d of mdDests(line)) if (this.resolveMd(d.path, from) === to) return line.trim().slice(0, 240);
+        for (const d of mdDests(line))
+          if (this.resolveMd(d.path, from) === to) return plainLine(lines, at).slice(0, 240);
     }
     return "";
   }

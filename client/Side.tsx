@@ -25,14 +25,14 @@ import { HELP } from "./help.ts";
 import { groupBursts } from "./versionBursts.ts";
 import { count } from "./viewFiles.ts";
 
-/** A backlink's line, its wikilinks shown as their text, the ones naming this note highlighted. */
+/** A backlink's line (words but for its wikilinks), those shown as their text, the ones naming this note highlighted. */
 function Context({ text, self }: { text: string; self: string }) {
   const me = baseName(self).replace(/\.md$/i, "").toLowerCase();
   return (
     <p>
       {text.split(/(\[\[[^\]]+\]\])/).map((part, i) => {
         const m = wikiLink("", { bang: "", start: true, end: true }).exec(part);
-        if (!m) return part.replace(/(\*\*|__|\*|`)(.+?)\1/g, "$2"); // the line as read, not its Markdown marks
+        if (!m) return part;
         const words = m[4] || m[2],
           target = baseName(m[2]).replace(/\.md$/i, "").trim().toLowerCase();
         return target === me && !isWebAddress(m[2]) ? (
