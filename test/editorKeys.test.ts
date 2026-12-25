@@ -100,6 +100,34 @@ test("]] ends a link in the list, and Esc leaves the words as typed", { skip, ti
   }
 });
 
+test("what is typed right behind Esc in the link list goes in after the words", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const page = await t.open("a.md", "# Links\n\nsee\n");
+    await at(page, "see");
+    await type(page, " [[");
+    await list(page).waitFor();
+    await type(page, "Tar");
+    // a slow computer: whatever waits on a timer comes late, behind the next letter
+    await page.evaluate(() => {
+      const soon = window.setTimeout.bind(window);
+      window.setTimeout = ((run: TimerHandler, ms = 0, ...args: unknown[]) =>
+        soon(run, ms + 500, ...args)) as typeof window.setTimeout;
+    });
+    await page.keyboard.press("Escape");
+    await type(page, "r");
+    await page.locator(".pm-doc p", { hasText: "[[Tar" }).waitFor();
+    await type(page, "agona.");
+    await waitForFile(t.file("a.md"), "# Links\n\nsee [[Tarragona.\n");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 test("a callout typed by hand is one at once", { skip, timeout: 60_000 }, async () => {
   const t = await setup();
   try {
