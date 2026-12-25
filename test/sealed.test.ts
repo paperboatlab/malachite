@@ -55,7 +55,7 @@ test("Restore leaves a sealed note as it is, and brings back only the text that 
     (await history.diffSummary(before)).map((f) => [f.path, f.sealed]),
     [
       ["log.md", undefined],
-      ["run.md", true],
+      ["run.md", "stays"],
     ],
   );
   assert.throws(() => history.restore(before, "run.md"), { id: "malachite.msg.note-sealed" });
@@ -64,7 +64,7 @@ test("Restore leaves a sealed note as it is, and brings back only the text that 
   history.restore(before);
   assert.deepEqual([hub.read("log.md"), hub.read("run.md")], ["one\n", changed]);
   // what was sealed, over the change; then no older one over that either
-  assert.equal((await history.diffSummary(after, "run.md"))[0].sealed, undefined);
+  assert.equal((await history.diffSummary(after, "run.md"))[0].sealed, "back");
   history.restore(after, "run.md");
   assert.equal(hub.read("run.md"), sealed);
   assert.throws(() => history.restore(before, "run.md"), { id: "malachite.msg.note-sealed" });
@@ -86,9 +86,18 @@ test("in the page: a sealed note changed by another program says so, and Restore
     await notice.waitFor({ state: "detached" });
     put("run.md", sealed.replace("178", "181"));
     await notice.waitFor();
+    const panel = page.locator('.panel[aria-label="Links"]');
+    // its link shows the versions of this note, in a window too narrow for the panel beside the note as well
+    await panel.getByRole("radio", { name: "Whole hub" }).click();
+    await page.setViewportSize({ width: 640, height: 900 });
+    await page.locator('.panel.hidden[aria-label="Links"]').waitFor();
+    await page.getByRole("button", { name: "Versions", exact: true }).click();
+    await page.locator('.panel.overlay[aria-label="Links"]').waitFor();
+    await panel.getByText("Versions", { exact: true }).waitFor();
+    assert.equal(await panel.getByRole("radio", { name: "This note" }).isChecked(), true);
+    await page.setViewportSize({ width: 1300, height: 900 });
     // the version from before the seal: this note alone, then the hub
-    const panel = page.locator('.panel[aria-label="Links"]'),
-      dialog = page.getByRole("dialog"),
+    const dialog = page.getByRole("dialog"),
       restore = dialog.getByRole("button", { name: "Restore this version" }),
       oldest = async () => {
         const more = panel.getByRole("button", { name: /rapid edits/ });
@@ -106,11 +115,58 @@ test("in the page: a sealed note changed by another program says so, and Restore
     await panel.getByRole("radio", { name: "Whole hub" }).click();
     await oldest();
     await dialog.getByText("1 sealed note stays as it is.").waitFor();
-    assert.match(await dialog.getByRole("listitem").filter({ hasText: "run.md" }).innerText(), /sealed/);
+    const rows = dialog.getByRole("listitem");
+    assert.deepEqual(
+      (await rows.allInnerTexts()).map((t) => t.split(/\s+/)),
+      [
+        ["log.md", "modified", "+1", "-1"],
+        ["run.md", "sealed"],
+      ],
+    );
+    await rows.filter({ hasText: "run.md" }).click(); // its difference is still there to read
+    await dialog.locator(".restore-diff").getByText("181").waitFor();
     await restore.click();
     await dialog.waitFor({ state: "detached" });
     assert.equal(fs.readFileSync(path.join(hub.root, "log.md"), "utf8"), "one\n");
     assert.equal(fs.readFileSync(path.join(hub.root, "run.md"), "utf8"), sealed.replace("178", "181"));
+    // the text that was sealed: the dialog says what it is, and Restore brings it back
+    await panel.getByRole("radio", { name: "This note" }).click();
+    const more = panel.getByRole("button", { name: /rapid edits/ });
+    if ((await more.count()) && (await more.getAttribute("aria-expanded")) === "false") await more.click();
+    const count = await panel.locator(".ver").count();
+    for (let i = 0; i < count; i++) {
+      const key = panel.locator(".ver").nth(i).getByRole("button", { name: "Restore", exact: true });
+      if (!(await key.count())) continue;
+      await key.click();
+      await dialog.locator(".restore-diff-note", { hasText: "stays" }).waitFor();
+      if (await dialog.getByText("This is the text that was sealed.").count()) break;
+      await page.keyboard.press("Escape");
+    }
+    await restore.click();
+    await notice.waitFor({ state: "detached" });
+    assert.equal(fs.readFileSync(path.join(hub.root, "run.md"), "utf8"), sealed);
+  } finally {
+    await close();
+  }
+});
+
+test("in the page: a hub without history says that the note changed, and names no versions", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const tmp = tempDir("mlc-sealednogit-"),
+    { hub } = sealedHub(tmp),
+    PATH = process.env.PATH;
+  process.env.PATH = tmp; // no Git here
+  const { browser, url, close } = await startApp(hub.root, { tmp }).finally(() => {
+    process.env.PATH = PATH;
+  });
+  try {
+    const page = await browser.newPage();
+    await page.goto(`${url}?open=run.md`);
+    const notice = page.getByRole("status").filter({ hasText: "changed after" });
+    await notice.waitFor();
+    assert.equal((await notice.innerText()).trim(), "This note changed after it was sealed.");
   } finally {
     await close();
   }

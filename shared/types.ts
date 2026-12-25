@@ -167,8 +167,8 @@ export type VersionDiffFile = {
   status: "added" | "modified" | "deleted";
   added: number;
   removed: number;
-  /** A sealed note: Restore leaves it as it is. */
-  sealed?: boolean;
+  /** A sealed note: Restore leaves it as it is ("stays"), or brings back the text that was sealed ("back"). */
+  sealed?: "stays" | "back";
 };
 /** `GET /api/version-diff`: what changed since a version, and the text of one changed file on both sides (null:
  *  not there, or not text). With a folder or no path, the first changed file that is text. */

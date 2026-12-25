@@ -358,7 +358,7 @@ export const fileRoutes: Routes<HubCtx> = {
   // a folder's Set icon… or Reset icon (no icon) in Files: its line of .paperboat/icons.toml (paperboat-ui#358)
   "POST /api/icon": async ({ body, hub }) => ({ icons: setIcon(hub, String(body.path), body.icon) }),
   "GET /api/index": async ({ index }) => index.list(),
-  "GET /api/note": async ({ q, hub, sessions }) => {
+  "GET /api/note": async ({ q, hub, history, sessions }) => {
     const p = q("path"),
       text = hub.read(p),
       n = parse(text, path.basename(p, ".md"));
@@ -372,6 +372,7 @@ export const fileRoutes: Routes<HubCtx> = {
       cells: sessions.cells(p, n),
       sealed: !!n.props.sealed,
       intact: intact(n),
+      versions: history.ok,
       outputs: sessions.outputs(id),
     };
   },

@@ -423,8 +423,9 @@ export function RestoreDialog({
     );
   };
   const text = !!shown && (shown.before !== null || shown.after !== null);
-  const sealed = sum?.files.filter((f) => f.sealed).length ?? 0,
-    fixed = sealed > 0 && sealed === sum?.files.length; // nothing here that Restore changes
+  const sealed = sum?.files.filter((f) => f.sealed === "stays").length ?? 0,
+    fixed = sealed > 0 && sealed === sum?.files.length, // nothing here that Restore changes
+    back = sum?.files.length === 1 && sum.files[0].sealed === "back";
   return (
     <Dialog
       help={HELP["restore-version"]}
@@ -454,10 +455,16 @@ export function RestoreDialog({
                 onClick={() => pick(f)}
               >
                 <span className="rd-path">{f.path}</span>
-                <span className="rd-status">{f.sealed ? "sealed" : f.status}</span>
-                <span className="rd-count">
-                  <span className="add">+{f.added}</span> <span className="del">-{f.removed}</span>
-                </span>
+                {f.sealed === "stays" ? (
+                  <span className="rd-status">sealed</span>
+                ) : (
+                  <>
+                    <span className="rd-status">{f.status}</span>
+                    <span className="rd-count">
+                      <span className="add">+{f.added}</span> <span className="del">-{f.removed}</span>
+                    </span>
+                  </>
+                )}
               </button>
             </li>
           ))}
@@ -484,6 +491,7 @@ export function RestoreDialog({
         </p>
       )}
       <p className="restore-diff-note">
+        {back && "This is the text that was sealed. "}
         {fixed && sealed === 1
           ? "This note is sealed. It stays as it is."
           : sealed > 0 &&
