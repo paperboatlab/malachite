@@ -1,9 +1,12 @@
 // A plot is drawn twice: wide for a page's column and for paper, and again for a card as narrow as a phone's, where the
 // wide one scaled down would have text of 4 px. app.css shows the one or the other by the card's width; the other is not
 // shown at all, so it is neither read aloud, found nor copied. The narrow one is drawn `NARROW` wide, keeps its 10 px
-// text, is thinned for that width, and has its names as the page's text, in as many rows as they need. Pure, no DOM.
+// text and is thinned for that width. A plot's names are the page's text, once for both, in as many rows as they need
+// (a results file's title too): the kit draws them in one line, which runs off the picture's edge. Pure, no DOM.
 
 export const NARROW = 360;
+/** How large the kit draws the wide one of a results file (its own default, said so that the two agree). */
+export const WIDE = { width: 720, height: 360 };
 /** How high the kit draws the narrow one of a results file with one or two axes. */
 const HIGH = 300;
 /** The kit's room for its row of names under a drawing (its `LEGEND_H`), given back when they are taken out. */
@@ -73,16 +76,22 @@ export function narrowSize(wide: string): { width: number; height: number; layou
   return axes > 3 ? { width: NARROW, height: 66 + axes * 150, layout: "lanes" } : { width: NARROW, height: HIGH };
 }
 
-/** The kit's drawing made for `narrowSize`, as it stands on a narrow card: its names under it as the page's text, its
- *  lines thinned. */
-export function narrowStill(svg: string, { width, height }: { width: number; height: number }): string {
+/** The kit's drawing, made `width` by `height`, without its row of names and the room that had; the names apart, to
+ *  stand as the page's text (`namesHtml`). */
+export function takeNames(svg: string, { width, height }: { width: number; height: number }) {
   const names = [...svg.matchAll(KIT_NAME)].map(([, colour, attrs, label]) => ({ colour, attrs, label }));
-  const drawing = svg
-    .replace(KIT_NAME, "")
-    .replace(
-      `height="${height}" viewBox="0 0 ${width} ${height}"`,
-      `height="${height - (names.length ? NAMES_H : 0)}" viewBox="0 0 ${width} ${height - (names.length ? NAMES_H : 0)}"`,
-    )
-    .replace(/<path d="([^"]*)"/g, (_, d: string) => `<path d="${thinPath(d)}"`);
-  return drawing + (names.length ? namesHtml(names) : "");
+  const high = names.length ? height - NAMES_H : height;
+  return {
+    names,
+    svg: svg
+      .replace(KIT_NAME, "")
+      .replace(
+        `height="${height}" viewBox="0 0 ${width} ${height}"`,
+        `height="${high}" viewBox="0 0 ${width} ${high}"`,
+      ),
+  };
 }
+
+/** A drawing's lines thinned for its width. */
+export const thinDrawing = (svg: string) =>
+  svg.replace(/<path d="([^"]*)"/g, (_, d: string) => `<path d="${thinPath(d)}"`);

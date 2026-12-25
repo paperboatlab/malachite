@@ -21,7 +21,6 @@ import { findPart, trail, type SubsystemFile } from "./flow.ts";
 import { pairOf } from "./pairs.ts";
 import type { Guides } from "./guides.ts";
 import { highlight, highlightLang } from "./highlight.ts";
-import { twice } from "./plotNarrow.ts";
 import { csvPlotHtml, plotOf } from "./plotSvg.ts";
 import { ranTime } from "./ranTime.ts";
 import { endState, madeBy, type ResultsState, sourceState, type StillResults } from "./results.ts";
@@ -409,7 +408,7 @@ function resultsHtml(hub: ReaderHub, p: string, part: string): string {
           : ""),
     );
   if (!r.svg) return frame(hub, { ...card, bad: true }, nudge(`Can't draw <b>${esc(p)}</b>: ${esc(r.why ?? "")}.`));
-  return frame(hub, card, `<div class="csvplot">${twice(r.svg, r.narrow!)}</div>`); // the two are drawn together
+  return frame(hub, card, `<div class="csvplot">${r.svg}</div>`);
 }
 
 /** A Modelica file: the class it declares, its description, the classes inside. */

@@ -37,6 +37,7 @@ export async function resultsFile(
     app?: string;
     signals?: { id: string; name: string; unit: string }[];
     steps?: number;
+    title?: string;
   } = {},
 ): Promise<Buffer> {
   const signals = o.signals ?? [
@@ -47,7 +48,7 @@ export async function resultsFile(
     store: memoryStore(),
     manifest: {
       created: new Date("2026-12-09T14:42:09Z"),
-      title: "Motor step",
+      title: o.title ?? "Motor step",
       origin: { app: o.app ?? "simplicial", app_version: "0.17.0" },
       ...(o.source && {
         source: [

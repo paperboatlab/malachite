@@ -5,7 +5,7 @@
 // (render.server.ts).
 import { PbrError, type PbrBytes, readResults, resultsSvg, type SvgInks } from "@paperboatlab/ui/pbr/node";
 import { esc } from "./embeds.ts";
-import { narrowSize, narrowStill } from "./plotNarrow.ts";
+import { namesHtml, narrowSize, takeNames, thinDrawing, twice, WIDE } from "./plotNarrow.ts";
 import { type ReaderHub, renderNote } from "./render.ts";
 import { resultsFacts, type ResultsFacts, type StillResults, viewNamed } from "./results.ts";
 
@@ -94,17 +94,20 @@ async function draw(at: PbrBytes, path: string, part: string, most: number): Pro
         .replace("<svg ", () => `<svg class="${cls}" role="img" aria-label="Plot of ${label}" `)
         .replaceAll('<clipPath id="', `<clipPath id="${ids}-`)
         .replaceAll('clip-path="url(#', `clip-path="url(#${ids}-`);
-    const wide = await resultsSvg(r, { view, inks: INKS });
-    left = most; // the tables are read again
-    const size = narrowSize(wide),
-      narrow = await resultsSvg(r, { view, inks: INKS, title: false, ...size });
+    // the kit's picture at a size, its title and names left to the page's text
+    const drawing = async (size: ReturnType<typeof narrowSize>) => {
+      left = most; // the tables are read again
+      return takeNames(await resultsSvg(r, { view, inks: INKS, title: false, ...size }), size);
+    };
+    const wide = await drawing(WIDE),
+      narrow = await drawing(narrowSize(wide.svg));
     const title = r.manifest.title;
     return {
       ...known,
-      svg: marked(wide, "rd-plot", id),
-      narrow:
+      svg:
         (typeof title === "string" && title ? `<div class="rd-plot-title">${esc(title)}</div>` : "") +
-        narrowStill(marked(narrow, "rd-plot-small", `${id}-small`), size),
+        twice(marked(wide.svg, "rd-plot", id), thinDrawing(marked(narrow.svg, "rd-plot-small", `${id}-small`))) +
+        (wide.names.length ? namesHtml(wide.names) : ""),
     };
   } catch (e) {
     const none = e instanceof PbrError && (e.reason === "zip" || e.reason === "not-container");

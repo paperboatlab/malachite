@@ -1,7 +1,7 @@
 // A plot on a card as narrow as a phone's is drawn again for it, not the wide one scaled down: its text stays its own
-// size, its names break into rows, and the drawing that isn't shown is not read aloud, found or copied. On paper the
-// wide one is taken. Read from an exported site without its script, so it is the drawings and the stylesheet alone.
-// Needs the build and a Chrome.
+// size, and the drawing that isn't shown is not read aloud, found or copied. On paper the wide one is taken. Under
+// either drawing the names are the page's text, in rows, and nothing runs past the edge. Read from an exported site
+// without its script, so it is the drawings and the stylesheet alone. Needs the build and a Chrome.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -26,6 +26,8 @@ const SIX = [
   { id: "e", name: "Motor voltage command before the limit", unit: "V" },
   { id: "f", name: "Motor voltage command after the limit", unit: "V" },
 ];
+const LONG_TITLE =
+  "Swing-up with the energy method, the gains retuned after the new encoder was mounted on the arm of the rig";
 const COLUMNS = ["Tank level in metres above the drain", "Pump command in per cent of full speed"];
 const csv = (rows: number) =>
   `t,${COLUMNS.join(",")}\n${Array.from({ length: rows }, (_, i) => `${i},${Math.sin(i / 9)},${(i % 40) / 40}`).join("\n")}\n`;
@@ -53,7 +55,7 @@ before(async () => {
   if (skip) return;
   site = await exported({
     "two.pbr": await resultsFile({ signals: TWO }),
-    "six.pbr": await resultsFile({ signals: SIX }),
+    "six.pbr": await resultsFile({ signals: SIX, title: LONG_TITLE }),
     "run.csv": csv(40),
   });
   browser = await chromium.launch({ executablePath: chrome });
@@ -73,7 +75,8 @@ const cards = (page: Page) =>
       const svg = (seen(small) ? small : wide) as SVGSVGElement,
         box = svg.getBoundingClientRect(),
         inside = card.getBoundingClientRect();
-      const names = [...card.querySelectorAll(".rd-plot-legend > span")].filter(seen);
+      const names = [...card.querySelectorAll(".rd-plot-legend > span")].filter(seen),
+        titles = [...card.querySelectorAll(".rd-plot-title")].filter(seen);
       const selection = getSelection()!;
       selection.selectAllChildren(card);
       const copied = selection.toString();
@@ -89,9 +92,9 @@ const cards = (page: Page) =>
           })
           .map((t) => t.textContent),
         names: names.map((n) => n.textContent),
-        cut: names.filter(
-          (n) => n.scrollWidth > n.clientWidth + 1 || n.getBoundingClientRect().right > inside.right + 1,
-        ).length,
+        cut: [...names, ...titles]
+          .filter((n) => n.scrollWidth > n.clientWidth + 1 || n.getBoundingClientRect().right > inside.right + 1)
+          .map((n) => n.textContent),
         rows: new Set(names.map((n) => Math.round(n.getBoundingClientRect().top))).size,
         // the numbers of the y axes: those of the left one end at it, of the right ones start there
         ticks: svg.querySelectorAll('text[text-anchor="end"], text[text-anchor="start"]').length,
@@ -123,11 +126,10 @@ test("at 390 px the narrow drawing shows and at 1280 px the wide one, light and 
         const of = `${PLOTS[i].file} at ${at}`;
         assert.deepEqual(c.shown, [!phone, phone], of);
         assert.ok(c.text >= 8.5, `${of}: text of ${c.text} px`);
-        // (the kit's wide drawing keeps a results file's names in one row of the picture, long ones past its edge)
-        assert.deepEqual(phone ? c.outside : c.outside.filter((t) => !PLOTS[i].names.includes(t!)), [], of);
-        assert.equal(c.cut, 0, `${of}: a name is cut`);
-        // the names as the page's text: a CSV's always, a results file's under its narrow drawing
-        if (phone || PLOTS[i].file === "run.csv") assert.deepEqual(c.names, PLOTS[i].names, of);
+        assert.deepEqual(c.outside, [], of);
+        assert.deepEqual(c.cut, [], `${of}: cut`);
+        // the names as the page's text, under either drawing
+        assert.deepEqual(c.names, PLOTS[i].names, of);
         // copied once: not the drawing that isn't shown as well
         for (const name of PLOTS[i].names) assert.equal(times(c.copied, name), 1, `${of}: ${name}\n${c.copied}`);
         // read aloud once
@@ -140,8 +142,8 @@ test("at 390 px the narrow drawing shows and at 1280 px the wide one, light and 
           of,
         );
       }
+      assert.ok(found[1].rows >= (phone ? SIX.length : 2), `six long names stand in rows: ${found[1].rows}`);
       if (phone) {
-        assert.ok(found[1].rows >= SIX.length, `six long names stand in rows: ${found[1].rows}`);
         // three units, and on each axis a scale: more than one number
         assert.ok(found[1].ticks >= 3 * 2, `${at}: ${found[1].ticks} numbers on three axes`);
       }
@@ -150,13 +152,22 @@ test("at 390 px the narrow drawing shows and at 1280 px the wide one, light and 
     }
 });
 
-test("on paper the wide one is taken, however narrow the page", { skip, timeout: 60_000 }, async () => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 900 }, javaScriptEnabled: false });
-  const page = await context.newPage();
-  await page.goto(pathToFileURL(site).href);
-  await page.emulateMedia({ media: "print" });
-  for (const c of await cards(page)) assert.deepEqual(c.shown, [true, false]);
-  await context.close();
+test("on paper the wide one is taken, however narrow the page, its names all there", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  for (const width of [390, 1280]) {
+    const context = await browser.newContext({ viewport: { width, height: 900 }, javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto(pathToFileURL(site).href);
+    await page.emulateMedia({ media: "print" });
+    for (const [i, c] of (await cards(page)).entries()) {
+      assert.deepEqual(c.shown, [true, false]);
+      assert.deepEqual(c.names, PLOTS[i].names);
+      assert.deepEqual([c.outside, c.cut], [[], []], `${PLOTS[i].file} on paper from ${width}`);
+    }
+    await context.close();
+  }
 });
 
 test("the narrow drawing is thinned for its width: a long run makes it far lighter than the wide one", {

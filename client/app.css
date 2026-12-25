@@ -231,12 +231,14 @@ button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-
    on a phone's. The other is not shown at all, so it is neither read aloud, found nor copied */
 .csvplot:has(> .rd-narrow) { container: plot / inline-size; }
 .rd-narrow { display: none; }
-.rd-plot-title { padding: 4px 12px 0 min(52px, 14%); font-size: var(--size-xs); overflow-wrap: anywhere; }
+/* a results file's title over its drawings and its names under them, as wide as the kit's 720 */
+.pbrcard .rd-plot-legend { max-width: 720px; }
+.rd-plot-title { padding: 4px 12px 0 min(52px, 7.2%); font-size: var(--size-xs); overflow-wrap: anywhere; }
 @container plot (max-width: 499px) {
   .rd-wide { display: none; }
   .rd-narrow { display: block; }
   .rd-plot-small { width: 100%; }
-  .rd-plot-legend { padding-left: min(52px, 14%); }
+  .rd-plot-legend, .rd-plot-title { padding-left: min(52px, 14%); }
 }
 @media print {
   .csvplot > .rd-wide { display: block; }
