@@ -78,6 +78,12 @@ function follow(ts: Tokens.Generic[]) {
     if (t.type === "blockquote") follow(t.tokens ?? []);
   }
 }
+/** Italics round bold words that end in a mark and have a mark behind them (`*Press **Save…**.*`): marked leaves the
+ *  outer asterisks in the text, though CommonMark reads them as italics. Read here on the line with its code and links
+ *  masked, so an asterisk in those ends nothing. */
+const ITALIC_ROUND_BOLD =
+  /^\*(?![\s*])(?:[^*]|\*\*(?![\s*])[^*]*?[^\s*]\*\*)*?\*\*(?![\s*])[^*]*?\p{P}\*\*(?=(?!\*)\p{P})(?:[^*]|\*\*(?![\s*])[^*]*?[^\s*]\*\*)*?(?<!\s)\*(?!\*)/u;
+
 /** The renderer for the note at hub path `here`, with what the page knows of the hub (only `resolve` is needed). */
 export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: RenderOptions = {}) {
   const hub: ReaderHub = typeof hubOrResolve === "function" ? { resolve: hubOrResolve } : hubOrResolve;
@@ -217,6 +223,16 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       processAllTokens(tokens) {
         follow(tokens);
         return tokens;
+      },
+    },
+    tokenizer: {
+      emStrong(src, maskedSrc, prevChar) {
+        const x = ITALIC_ROUND_BOLD.exec(maskedSrc.slice(-src.length));
+        // an asterisk after a letter opens nothing before a mark
+        if (!x || (/[\p{L}\p{N}]/u.test(prevChar ?? "") && /^\*\p{P}/u.test(src))) return false;
+        const raw = src.slice(0, x[0].length),
+          text = raw.slice(1, -1);
+        return { type: "em", raw, text, tokens: this.lexer.inlineTokens(text) };
       },
     },
     walkTokens(t) {

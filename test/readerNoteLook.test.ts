@@ -88,6 +88,17 @@ test("the italic paragraph under a picture is its caption, and the words in the 
   assert.match(render("> ![The rig](rig.png)\n>\n> *Quoted.*\n"), /<figcaption class="written">Quoted\.<\/figcaption>/);
 });
 
+test("italics round bold words that end in a mark before a full stop show no asterisks", { skip: built }, () => {
+  assert.match(render("*Press … **Save…**.*\n"), /^<p><em>Press … <strong>Save…<\/strong>\.<\/em><\/p>/);
+  assert.match(
+    render("![The rig](rig.png)\n\n*Choose **Other…**.*\n"),
+    /<figcaption class="written">Choose <strong>Other…<\/strong>\.<\/figcaption>/,
+  );
+  // outside italics, and where CommonMark opens none, the line reads as before
+  assert.match(render("Press **Save…**.\n"), /^<p>Press <strong>Save…<\/strong>\.<\/p>/);
+  assert.match(render("word*… **Save…**.* x\n"), /^<p>word\*… <strong>Save…<\/strong>\.\* x<\/p>/);
+});
+
 test("in the exported site a drawing's written caption is in its figure, no wider than the drawing", {
   skip: built || skip,
   timeout: 60_000,
