@@ -812,8 +812,11 @@ export function addHead(src: string, part: HeadPart, value: string): Edit {
     at = before < 0 ? 0 : rows[before].to,
     under = a.head.length || !a.steps.length || a.steps[0].before ? "" : "\n",
     text = `${NAMES[part]}: ${value}`,
-    insert = at && !/[\r\n]/.test(src[at - 1]) ? `\n${text}` : src ? `${text}\n${under}` : text;
-  return { changes: [{ from: at, to: at, insert }], row, field: 0, caret: value.length };
+    insert = at && !/[\r\n]/.test(src[at - 1]) ? `\n${text}` : src ? `${text}\n${under}` : text,
+    changes = [{ from: at, to: at, insert }],
+    { mark, remark } = rowsOf(parse(applied(src, changes)))[row].line;
+  // a `//` that came with it (pasted) makes a remark: the caret goes on at its end
+  return mark ? { changes, row, field: 1, caret: remark.length } : { changes, row, field: 0, caret: value.length };
 }
 
 /** A field that holds `mine`, typed on what the text said (`was`), when somebody else makes that `now`: what it holds then,

@@ -193,6 +193,84 @@ test("an exported note's algorithm: a heading and lists, narrow without sideways
   }
 });
 
+test("on paper an algorithm is its drawing alone, also with the caret in it or its card open, and a formula the formula", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const tmp = tempDir("malachite-algorithm-"),
+    hub = path.join(tmp, "hub");
+  makeHub(hub, { id: "h_algorithm", name: "Furuta Lab" });
+  fs.writeFileSync(path.join(hub, "Algorithms.md"), `${NOTE}\n$$\nE = m c^2\n$$\n\nAfter it.\n`);
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`${url}?open=Algorithms.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"),
+      block = doc.locator(".pm-algo");
+    await block.locator(".pm-algo-paper .algo").waitFor();
+    await doc.locator(".pm-math .katex").waitFor();
+    /** The parts of the two blocks that put something on paper, their frames, and the drawing's title. */
+    const onPaper = async () => {
+      await page.emulateMedia({ media: "print" });
+      const seen = await page.evaluate(() => {
+        const painted = (selector: string) => {
+          const el = document.querySelector(selector);
+          if (!el) return false;
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return [...range.getClientRects()].some((r) => r.width && r.height);
+        };
+        return {
+          parts: [
+            ".pm-algo-paper",
+            ".pm-algo .pm-code-head",
+            ".pm-algo .pm-code-src",
+            ".pm-ac",
+            ".pm-algo-edit",
+            ".pm-math-block",
+            ".pm-math-src",
+          ].filter(painted),
+          frames: [".pm-algo", ".pm-math"].map((s) => getComputedStyle(document.querySelector(s)!).borderTopWidth),
+          title: document.querySelector<HTMLElement>(".pm-algo-paper .algo-title")!.innerText.replace(/\s+/g, " "),
+        };
+      });
+      await page.emulateMedia({ media: "screen" });
+      return seen;
+    };
+    const paper = (title: string) => ({
+      parts: [".pm-algo-paper", ".pm-math-block"],
+      frames: ["0px", "0px"],
+      title,
+    });
+    await doc.getByText("The end.").click();
+    assert.deepEqual(await onPaper(), paper("Algorithm 1 Bisection"), "the caret elsewhere");
+
+    // as it is written, and typed in: paper has the drawing of the lines as they then are
+    await doc.getByText("Halving finds a zero.").click();
+    await page.keyboard.press(END);
+    await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(() => document.querySelector(".pm-algo")?.classList.contains("pm-editing"));
+    await page.keyboard.press(END);
+    await page.keyboard.type(" again");
+    assert.deepEqual(await onPaper(), paper("Algorithm 1 Bisection again"), "the caret in it");
+
+    await doc.getByText("The end.").click();
+    await block.locator(".pm-algo-paper .algo").click();
+    await page.locator(".pm-ac").waitFor();
+    assert.deepEqual(await onPaper(), paper("Algorithm 1 Bisection again"), "its card open");
+
+    await doc.getByText("After it.").click();
+    await doc.locator(".pm-math .pm-math-block").click();
+    await page.waitForFunction(() => document.querySelector(".pm-math")?.classList.contains("pm-editing"));
+    assert.deepEqual(await onPaper(), paper("Algorithm 1 Bisection again"), "the caret in the formula");
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
 test("the / menu signs Algorithm with what makes one when typed", { skip, timeout: 60_000 }, async () => {
   const tmp = tempDir("malachite-algorithm-"),
     hub = path.join(tmp, "hub"),

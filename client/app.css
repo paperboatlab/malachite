@@ -629,8 +629,12 @@ a.web-embed { text-decoration: none; }
 .pm-ac:focus { outline: 2px solid var(--focus); outline-offset: 0; }   /* the step one was in is gone, by somebody else */
 .pm-ac-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
 .pm-ac-head b { flex: none; font-weight: 600; }
-.pm-ac-head .pm-ac-f { flex: 1 1 120px; }
 .pm-ac-io { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; align-items: center; padding: 10px 12px 4px; font-weight: 600; }
+/* a head line's field, and its remark at its end or under it; what names it stays by the field */
+.pm-ac-hl { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-width: 0; font-weight: 400; }
+.pm-ac-hl > .pm-ac-f, .pm-ac-head > .pm-ac-hl { flex: 1 1 120px; }
+.pm-ac-head > :not(.pm-ac-hl), .pm-ac-io > :not(.pm-ac-hl) { align-self: start; }
+.pm-ac-head > b, .pm-ac-io > :not(.pm-ac-hl) { padding: 2px 0; }
 .pm-ac-f { box-sizing: border-box; min-width: 34px; max-width: 100%; margin: 0; padding: 2px 7px; border: 0; border-radius: var(--radius-sm); background: var(--surface-sunken); color: var(--text); font: inherit; font-weight: 400; cursor: text; }
 .pm-ac-f:focus { outline: 2px solid var(--focus); outline-offset: 0; }
 .pm-ac-f:read-only { cursor: default; }
@@ -670,7 +674,16 @@ a.web-embed { text-decoration: none; }
   .pm-ac-in { margin-left: 14px; }
 }
 @media (hover: none) { .pm-ac-x, .pm-ac-in > .pm-ac-add, .pm-doc .pm-algo > .pm-algo-edit { opacity: 1; } }
-@media print { .pm-ac, .pm-doc .pm-algo-edit { display: none; } .pm-doc .pm-carded > .pm-algo-paper { display: block; } }
+/* on paper an algorithm is its drawing and nothing else, also the one with the caret in it or its card open; a formula
+   with the caret in it is the formula */
+@media print {
+  .pm-doc .pm-algo { margin: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
+  .pm-doc .pm-algo > :is(.pm-code-head, .pm-code-src, .pm-ac, .pm-algo-edit) { display: none; }
+  .pm-doc .pm-algo.pm-algo > .pm-algo-paper { display: block; }
+  .pm-doc .pm-math.pm-math { border: 0; background: none; box-shadow: none; overflow: visible; }
+  .pm-doc .pm-math.pm-math > .pm-math-src { display: none; }
+  .pm-doc .pm-math.pm-math > .pm-math-block { padding: 0; }
+}
 /* a toctree block: the Contents card while the caret is elsewhere, its fence and lines as text with the caret in it;
    under the note's last one, each note of the folder in no toctree, with Add here (mockup malachite-reader-4ed7 §4) */
 .pm-doc .pm-toc { margin: 10px 0; }
