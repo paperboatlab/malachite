@@ -44,7 +44,7 @@ export function fileMenu(e: FileEntry | undefined, a: FileActions, tab = false):
   const ro = a.locked ? { disabled: true, why: a.locked } : {}; // a change greyed with why
   if (!e)
     return [
-      { id: "new", label: "New file…", shortcut: "Ctrl N", icon: "new-file", run: () => a.newNote(""), ...ro },
+      { id: "new", label: "New file…", icon: "new-file", run: () => a.newNote(""), ...ro },
       { id: "folder", label: "New folder", icon: "new-folder", run: () => a.newFolder(""), ...ro },
     ];
   const dir = e.kind === "folder",
@@ -54,7 +54,7 @@ export function fileMenu(e: FileEntry | undefined, a: FileActions, tab = false):
   const items: MenuEntry[] = [];
   if (!dir && !tab) {
     items.push({ id: "open", label: "Open", shortcut: "Enter", run: () => a.open(e.path) });
-    items.push({ id: "side", label: "Open to the side", shortcut: "Ctrl Enter", run: () => a.open(e.path, true) });
+    items.push({ id: "side", label: "Open to the side", run: () => a.open(e.path, true) });
     const there = a.openIn(e.path); // its app, installed; an app the manifests name but isn't here says so
     const page = guest ? null : webPageItem(e.path); // a web page: Malachite shows its source, the browser the page
     if (page) items.push(page);
@@ -69,7 +69,7 @@ export function fileMenu(e: FileEntry | undefined, a: FileActions, tab = false):
         run: () => {},
       });
   } else if (dir) {
-    items.push({ id: "new", label: "New file here…", shortcut: "Ctrl N", run: () => a.newNote(e.path), ...ro });
+    items.push({ id: "new", label: "New file here…", run: () => a.newNote(e.path), ...ro });
     items.push({ id: "folder", label: "New folder here", run: () => a.newFolder(e.path), ...ro });
   }
   if (t === "md") {
