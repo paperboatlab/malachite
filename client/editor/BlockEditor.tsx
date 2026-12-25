@@ -969,8 +969,19 @@ export function BlockEditor({
   // the backticks typed one after another at the caret: '```' at the start of an empty paragraph is a code block
   const ticks = useRef(0);
   const fence = useRef(false); // the caret is still behind the three that made one: a language's name may follow
+  const drawing = useRef(false); // a new diagram asked for here: the keyboard goes to its drawing once that is there
   const choosing = useRef(false); // a Create on its way: the picker has closed, the block waits for the file
   const [embedSlots, setEmbedSlots] = useState<{ el: HTMLElement; e: EmbedSlot }[]>([]);
+  // the new diagram stands above the line the caret was put on; its keys draw, they aren't the note's text
+  useEffect(() => {
+    const v = viewRef.current;
+    if (!drawing.current || !v) return;
+    const above = v.nodeDOM(v.state.selection.$from.before(1) - 1) as HTMLElement | null,
+      surface = above?.querySelector<HTMLElement>(".dg-surf");
+    if (!surface) return;
+    drawing.current = false;
+    surface.focus({ preventScroll: true });
+  }, [embedSlots]);
   // the ⋯ on each link and embed, drawn by this tree in the element its node view made (malachite#327), and the
   // menu a right-click opened at the pointer
   const [linkSlots, setLinkSlots] = useState<
@@ -1422,7 +1433,10 @@ export function BlockEditor({
           group: "Insert",
           icon: "edit",
           alias: ["draw", "flowchart", "sketch", "boxes and arrows", "svg"],
-          insert: (v) => insertEmbed(v, { wiki: false, target: embeds.newDiagram!(), alt: "Diagram", draft: true }),
+          insert: (v) => {
+            insertEmbed(v, { wiki: false, target: embeds.newDiagram!(), alt: "Diagram", draft: true });
+            drawing.current = true;
+          },
         },
       ]
     : [];

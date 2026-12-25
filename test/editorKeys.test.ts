@@ -154,3 +154,31 @@ test("a language typed right behind the three backticks is the block's", { skip,
     await t.close();
   }
 });
+
+test("a new diagram has the keyboard, and has it back after a shape's text", { skip, timeout: 60_000 }, async () => {
+  const t = await setup();
+  try {
+    const page = await t.open("a.md", "# Figure\n\nstart\n"),
+      surface = page.locator(".dg-surf"),
+      drawn = () => surface.evaluate((el) => el === document.activeElement);
+    await at(page, "start");
+    await page.keyboard.press("Enter");
+    await type(page, "/diagram");
+    await page.keyboard.press("Enter");
+    await surface.waitFor();
+    await page.waitForFunction(() => document.activeElement?.classList.contains("dg-surf"));
+    await page.keyboard.press("r");
+    assert.equal(await surface.locator('.dg-tools [aria-pressed="true"]').innerText(), "Box");
+    const box = (await surface.locator(".react-flow__pane").boundingBox())!;
+    await page.mouse.click(box.x + 200, box.y + 60);
+    await surface.locator("textarea").waitFor();
+    await type(page, "Pump");
+    await page.keyboard.press(`${MOD}+Enter`);
+    await surface.locator("textarea").waitFor({ state: "detached" });
+    assert.ok(await drawn(), "after the shape's text the keys are the drawing's");
+    assert.equal(fs.readFileSync(t.file("a.md"), "utf8"), "# Figure\n\nstart\n", "nothing was typed into the note");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
