@@ -1,6 +1,6 @@
 // Builds the page into dist/: the bundle (esbuild), Malachite reader's (dist/reader/) and a site export's script
 // (dist/site/reader.js), its fonts, the app mark's frames (AppMark loads them
-// beside the bundle) and index.html; and the note renderer (shared/reader/render.ts) for Node, dist/render.js, which
+// beside the bundle) and index.html; and the note renderer (shared/reader/render.server.ts) for Node, dist/render.js, which
 // the server imports: it keeps no runtime dependency, the kit, marked and KaTeX are in the bundle; and a note's
 // styles with their fonts inside, dist/note.css, for Export note as HTML; and the kit's icons, dist/icons.json, for the
 // server (server/icons.ts); and what draws a 3D file (mesh.js, its reader mesh-worker.js; both again in dist/site/, and
@@ -114,7 +114,7 @@ const options: esbuild.BuildOptions = {
 };
 // the renderer as the server runs it: one ES module with everything in it, nothing of the page's (no DOM, no CSS)
 const render: esbuild.BuildOptions = {
-  entryPoints: [path.join(root, "shared/reader/render.ts")],
+  entryPoints: [path.join(root, "shared/reader/render.server.ts")],
   bundle: true,
   format: "esm",
   platform: "neutral",

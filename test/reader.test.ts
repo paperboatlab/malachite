@@ -16,6 +16,7 @@ import { RENDER_JS, readerHub, readerPage, renderModule } from "../server/reader
 import { Sessions } from "../server/sessions.ts";
 import { chrome, tempDir } from "./browser.ts";
 import { zip } from "./fakes.ts";
+import { resultsFile } from "./pbr.ts";
 
 const built = fs.existsSync(RENDER_JS) ? false : "no dist/render.js (npm run build)";
 const KEPT = path.join(import.meta.dirname, "reader");
@@ -129,6 +130,12 @@ ${CELL}
 
 ![[runs/big.csv]]
 
+![[runs/step.pbr]]
+
+![[runs/step.pbr#command]]
+
+![[runs/step.pbr#Torque]]
+
 ![[model/Rig.mo]]
 
 ![[flows/spin.psf]]
@@ -180,6 +187,10 @@ print("<i>hi</i>")
   "runs/run.csv": "t,theta,alpha\n0,0,0\n0.1,1.5,0.2\n0.2,2.8,0.1\n0.3,3.2,-0.1\n",
   "runs/names.csv": "name,role\nada,bench\nbo,model\n",
   "runs/big.csv": `t,x\n${"0.1,2.5\n".repeat(150_000)}`,
+  "runs/step.pbr": await resultsFile({
+    source: { path: "flows/spin.psf", text: JSON.stringify(FLOW) },
+    guaranteed: true,
+  }),
   "model/Rig.mo": 'within Furuta;\nmodel Rig "The rig as the lab has it"\n  model Arm end Arm;\nend Rig;\n',
   "model/Plant.fmu": "PK",
   "flows/spin.psf": JSON.stringify(FLOW),
@@ -317,6 +328,19 @@ test("every embed's static form: the fixture hub's pages are their kept copies",
     assert.match(card("Embed runs/run.csv"), /4 rows · 3 columns[\s\S]*theta[\s\S]*<svg class="rd-plot"/);
     assert.match(card("Embed runs/names.csv"), /<td>ada<\/td><td>bench<\/td>/);
     assert.match(card("Embed runs/big.csv"), /is 1\.\d MB; an embed reads files up to 1 MB/);
+    // a results file: its first view as SVG, or the one named in any case, with what it was made of and when
+    const step = card("Embed runs/step.pbr");
+    assert.match(
+      step,
+      /flows\/spin\.psf · Simplicial 0\.17\.0 · <time class="ran" datetime="2026-12-09T14:42:09.000Z">2026-12-09 14:42 UTC<\/time>/,
+    );
+    assert.match(step, />guaranteed<[\s\S]*<svg class="rd-plot" role="img"[\s\S]*Motor speed · rad\/s/);
+    assert.doesNotMatch(step, /stale|source not here|Command · V/);
+    assert.match(card("Embed runs/step.pbr#command"), /<svg class="rd-plot"[\s\S]*Command · V/);
+    assert.match(
+      card("Embed runs/step.pbr#Torque"),
+      /has no view “Torque”\. It has:[\s\S]*<b>Speed<\/b>[\s\S]*<b>Command<\/b>/,
+    );
     // a Modelica card; flows as the kit's FlowPreview in SVG, a part with its crumb; a subsystem; a station's starter
     assert.match(
       card("Embed model/Rig.mo"),
