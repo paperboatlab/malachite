@@ -14,6 +14,7 @@ import { RENDER_JS } from "../server/reader.ts";
 import { MARK, siteOf } from "../server/site.ts";
 import type { SiteProblem } from "../server/siteCheck.ts";
 import { tempDir } from "./browser.ts";
+import { resultsFile } from "./pbr.ts";
 
 const skip = fs.existsSync(RENDER_JS) ? false : "no dist/render.js (npm run build)";
 const PNG = Buffer.from(
@@ -39,6 +40,20 @@ const DOCS: Record<string, string | Buffer> = {
   "export/help-ids.json": helpIds("rig.page.start", "rig.dialog.run", "rig.panel.wires"),
 };
 const PAGES = ["index.html", "getting-started.html", "stations/index.html", "stations/wiring.html"];
+
+/** The wiring page with `body` under its heading (the body's first line is the file's sixth). */
+const wiring = (body: string) => `---\nhelp: rig.panel.wires\n---\n# Wiring a station\n\n${body}\n`;
+/** A flow with one group "Spin" and two called "Twin". */
+const FLOW = JSON.stringify({
+  paperboat: 1,
+  station: { name: "motor", version: "0.1.0" },
+  flow: {
+    nodes: [{ id: "k", type: "gain", pos: [0, 0] }],
+    edges: [],
+    groups: ["Spin", "Twin", "Twin"].map((label, i) => ({ id: `g${i}`, kind: "visual", label, nodes: ["k"] })),
+  },
+});
+const PBR = await resultsFile();
 
 function write(dir: string, files: Record<string, string | Buffer | null>) {
   for (const [f, t] of Object.entries(files)) {
@@ -197,6 +212,35 @@ const FIXTURES: {
     change: { "stations/index.md": "# Stations\n\n```toctree\n[[wiring]]\n[[index]]\n```\n" },
     kind: "lists-a-parent",
     says: /^error: stations\/index\.md:5: index\.md contains this note: listing it would loop/,
+  },
+  {
+    name: "an embed of a heading a note hasn't; in code it is none, and one of a heading it has is none",
+    change: {
+      "stations/wiring.md": wiring(
+        "```\n![[getting-started#nope]]\n```\n\n`![[getting-started#nope]]` ![[getting-started#First run]]\n\n![[getting-started#nope|again]]",
+      ),
+    },
+    kind: "embed-part",
+    says: /^error: stations\/wiring\.md:12: getting-started#nope: getting-started\.md has no heading “nope”$/,
+  },
+  {
+    name: "an embed of a flow's part it hasn't, and of a name two parts have",
+    change: {
+      "flows/spin.psf": FLOW,
+      "stations/wiring.md": wiring("![[flows/spin.psf#Spin]]\n\n![[flows/spin.psf#Nope]]\n\n![[flows/spin.psf#Twin]]"),
+    },
+    kind: "embed-part",
+    says: /^error: stations\/wiring\.md:8: flows\/spin\.psf#Nope: flows\/spin\.psf has no group, subsystem or story “Nope”$/,
+    also: ["error", "embed-part"],
+  },
+  {
+    name: "an embed of a view a results file hasn't",
+    change: {
+      "runs/x.pbr": PBR,
+      "stations/wiring.md": wiring("![[runs/x.pbr#speed]]\n\n![[runs/x.pbr#Nope]]"),
+    },
+    kind: "embed-part",
+    says: /^error: stations\/wiring\.md:8: runs\/x\.pbr#Nope: runs\/x\.pbr has no view “Nope”$/,
   },
   {
     name: "a note of a folder in no toctree",

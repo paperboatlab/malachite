@@ -1,6 +1,7 @@
 // The site export's check (`paperboat hub site … --check`): the docs' warnings-as-errors, what Sphinx's -W,
 // pbcheck.py and --check-links failed before the docs moved to hubs. Every problem is listed, an error or a warning:
-// - a link or an embed in a page that names no file of the hub (the renderer says which, as it draws the page);
+// - a link or an embed in a page that names no file of the hub (the renderer says which, as it draws the page), and an
+//   embed whose card says the file has no such heading, flow part or results view, at its line;
 // - the contents' checks (shared/reader/contents.ts): a toctree line naming no note, a note in two toctrees, a cycle,
 //   no start note; a note of a folder in no toctree only warns (it is an Other page, which the owner allows);
 // - the help ids: one of the hub's `export/help-ids.json` (the app's committed docs/export/) that no page documents
@@ -30,11 +31,13 @@ import { pageId, slug } from "../shared/reader/book.ts";
 import { problemText, type Contents } from "../shared/reader/contents.ts";
 import { hiddenUnused } from "../shared/reader/hidden.ts";
 import { twinOf } from "../shared/reader/pairs.ts";
+import { fenceAt } from "../shared/cells.ts";
 import { cells, findTables } from "../shared/pipeTable.ts";
+import { wikiLink, wikiParts } from "../shared/wikilink.ts";
 import { guideBase, guideLink, knownGuide } from "../shared/reader/guides.ts";
 import { readExport, type GuideExport, type SiteGuides } from "./guides.ts";
 import type { Hub } from "./hub.ts";
-import { parse } from "./note.ts";
+import { parse, unread } from "./note.ts";
 import { TYPES } from "./responses.ts";
 import type { Said } from "../shared/messages.ts";
 
@@ -51,7 +54,12 @@ export type SiteProblem = {
 /** What the renderer said of a page's links (`ReaderHub.miss`). */
 /** A link from the page `from` to a heading of the exported page `page` (`target` as the note wrote it). */
 export type HeadingLink = { from: string; page: string; heading: string; target: string };
-export type Miss = { from: string; target: string; kind: "link" | "embed" | "guide" | "reference"; why?: string };
+export type Miss = {
+  from: string;
+  target: string;
+  kind: "link" | "embed" | "part" | "guide" | "reference";
+  why?: string;
+};
 
 /** A help id a `reference messages` block gives a section of the note (its heading's id). */
 export type Section = { id: string; note: string };
@@ -238,7 +246,17 @@ export function checkSite(o: {
       });
   };
 
-  // links and embeds to nothing; links into other guides
+  /** The lines of the file above a note's body: a line of the body plus these is the file's. */
+  const above = (note: string) => {
+    try {
+      const text = o.hub.read(note);
+      return text.slice(0, text.length - parse(text).body.length).split("\n").length - 1;
+    } catch {
+      return 0;
+    }
+  };
+
+  // links and embeds to nothing, or to a part a file hasn't; links into other guides
   const said = new Set<string>();
   for (const m of o.misses) {
     const key = `${m.kind}\0${m.from}\0${m.target}`;
@@ -246,7 +264,15 @@ export function checkSite(o: {
     said.add(key);
     if (m.kind === "reference") err({ kind: "reference", note: m.from, message: `${m.target}: ${m.why}` });
     else if (m.kind === "guide") guide(m);
-    else
+    else if (m.kind === "part") {
+      const line = embedLine(parse(o.hub.read(m.from)).body, m.target);
+      err({
+        kind: "embed-part",
+        note: m.from,
+        ...(line === undefined ? {} : { line: line + above(m.from) }),
+        message: `${m.target}: ${m.why}`,
+      });
+    } else
       err({
         kind: m.kind === "embed" ? "embed-to-nothing" : "link-to-nothing",
         note: m.from,
@@ -299,14 +325,6 @@ export function checkSite(o: {
   }
 
   // the contents (a problem's line is in the note's body: made the file's)
-  const above = (note: string) => {
-    try {
-      const text = o.hub.read(note);
-      return text.slice(0, text.length - parse(text).body.length).split("\n").length - 1;
-    } catch {
-      return 0;
-    }
-  };
   for (const p of o.contents.problems)
     (p.kind === "not-listed" || p.kind === "lists-hidden" ? warn : err)({
       kind: p.kind,
@@ -365,6 +383,29 @@ export function checkSite(o: {
       (f.startsWith("shots/") ? err : warn)({ kind: "shot-not-shown", note: f, message: "a screenshot no page shows" });
   }
   return [...out.filter((p) => p.level === "error"), ...out.filter((p) => p.level === "warning")];
+}
+
+/** The line (from 0) of a note's body that first writes the embed of `target` (`file#part`), outside code and
+ *  comments. */
+function embedLine(body: string, target: string): number | undefined {
+  const lines = body.split(/\r?\n/),
+    flat = lines.map((l) => l.trimStart()), // a list item's code is indented
+    shown = unread(lines);
+  for (let i = 0; i < lines.length; i++) {
+    const fence = fenceAt(flat, i);
+    if (fence) {
+      shown.fence();
+      i = fence.close;
+      continue;
+    }
+    const hidden = shown.line(i);
+    if (hidden === true) continue;
+    const code = [...hidden, ...[...lines[i].matchAll(/`[^`]*`/g)].map((m) => [m.index, m.index + m[0].length])];
+    for (const m of lines[i].matchAll(wikiLink("g", { bang: "!" }))) {
+      const w = wikiParts(m);
+      if (w && `${w.target}#${w.part}` === target && !code.some(([a, b]) => m.index >= a && m.index < b)) return i;
+    }
+  }
 }
 
 /** A problem as the CLI says it: `error: stations/index.md:7: …`. */
