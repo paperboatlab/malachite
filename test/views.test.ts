@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Item } from "../client/api.ts";
+import { nameIn } from "../client/create.ts";
 import { DEFAULT, columnsOf, dayOf, itemsOf, readView, statuses, viewPath, viewToml } from "../client/viewFiles.ts";
 
 const item = (name: string, props: Record<string, string | string[]>, tags: string[] = []): Item => ({
@@ -57,6 +58,15 @@ test("the status menu: three in every hub, the notes' own in the board's order, 
   ]);
   assert.deepEqual(statuses(["in-progress", "open"]), ["open", "in-progress", "done"]);
   assert.deepEqual(statuses(["in-progress", "in progress"]), ["open", "in progress", "in-progress", "done"]);
+});
+
+test("Rename… chooses a file's name without its type, a folder's whole", () => {
+  const chosen = (path: string, folder?: boolean) => path.slice(...nameIn(path, folder));
+  assert.equal(chosen("runs/2026/pump.md"), "pump");
+  assert.equal(chosen("tank.diagram.svg"), "tank");
+  assert.equal(chosen("runs/v1.2.csv"), "v1.2");
+  assert.equal(chosen("runs/v1.2", true), "v1.2");
+  assert.equal(chosen("runs/README"), "README");
 });
 
 test("filters match a property's value, a list's member, or a tag", () => {

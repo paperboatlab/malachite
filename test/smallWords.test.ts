@@ -25,6 +25,10 @@ async function setup(files: Record<string, string>) {
   };
   return { ...app, errors, file, open };
 }
+const until = async (ok: () => Promise<boolean>, what: string) => {
+  for (const end = Date.now() + 8000; !(await ok()); await new Promise((r) => setTimeout(r, 100)))
+    if (Date.now() > end) throw new Error(`timed out: ${what}`);
+};
 
 test("a new hub's status menu has open, in progress and done; Add property starts with open", {
   skip,
@@ -44,6 +48,27 @@ test("a new hub's status menu has open, in progress and done; Add property start
     );
     await menu.getByText("done", { exact: true }).click();
     await waitForFile(t.file("a.md"), (s) => /^status: done$/m.test(s));
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("Rename… has the name alone chosen, so what is typed leaves the file in its folder", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const t = await setup({ "runs/pump.md": "# Pump\n" });
+  try {
+    const page = await t.open("open=runs/pump.md");
+    await page.locator(".pm-doc h1").waitFor();
+    await page.getByRole("menuitem", { name: "Edit" }).click();
+    await page.getByRole("menuitem", { name: "Rename…" }).click();
+    await page.getByRole("dialog", { name: "Rename" }).waitFor();
+    await page.keyboard.type("valve");
+    await page.keyboard.press("Enter");
+    await until(async () => fs.existsSync(t.file("runs/valve.md")), "the note renamed in its folder");
+    assert.ok(!fs.existsSync(t.file("valve.md")) && !fs.existsSync(t.file("runs/pump.md")));
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();

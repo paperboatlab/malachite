@@ -25,7 +25,7 @@ import { flushSync } from "react-dom";
 import { api, type Entry, fileOps, type Item, type StaleLinks, type Workspace } from "./api.ts";
 import { guest } from "./guest.ts";
 import type { Mode } from "./commands.ts";
-import { newFilePath, newFileTypes } from "./create.ts";
+import { nameIn, newFilePath, newFileTypes } from "./create.ts";
 import { type FileActions, fileMenu } from "./fileMenu.ts";
 import type { RegistryApp } from "./files.tsx";
 import { backlinksOf, type Link } from "./graphLinks.ts";
@@ -442,6 +442,10 @@ export function useFileActions(o: FileActionsOf) {
         title: "Rename",
         label: "Path in the hub",
         value: p,
+        chosen: nameIn(
+          p,
+          entries.some((e) => e.path === p && e.kind === "folder"),
+        ),
         ok: "Rename",
         note: createElement(LinkImpact, { path: p, files: items }), // what the rename would rewrite, under the field
         run: (to) => {
