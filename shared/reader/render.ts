@@ -138,10 +138,11 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
     const [cls, caption] = isDiagram(image ? (t as Tokens.Image).href : (t as Wiki).target)
       ? ["dg-fig", `<b>${words}</b>`]
       : ["media img", words];
+    // "Diagram" is what `/` › Diagram names a drawing: its alternative text, never a caption
     const under =
       written !== undefined
         ? `<figcaption class="written">${written.html}</figcaption>`
-        : words
+        : words && !(cls === "dg-fig" && words === "Diagram")
           ? `<figcaption>${caption}</figcaption>`
           : "";
     const said = written && !words ? html.replace(/ alt=""/g, () => ` alt="${esc(written.words)}"`) : html;
