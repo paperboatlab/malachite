@@ -759,6 +759,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
     );
     process.exit(0);
   }
+  // one hub folder, and the options taken out above. Anything else is said, never served: `malachite export <hub> <folder>`
+  // made a folder named export and ran until it was ended (malachite#772)
+  if (args.length > 1 || dir?.startsWith("-")) {
+    console.error(say("malachite.msg.cli-not-a-command", { group: args.join(" ") }).title);
+    process.exit(2);
+  }
   if (dir) fs.mkdirSync(dir, { recursive: true });
   // the package changes Malachite makes through paperboat say so in the Launcher's bell; `app open` sets it
   process.env.PAPERBOAT_FROM ||= "malachite";
