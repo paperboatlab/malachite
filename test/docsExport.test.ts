@@ -30,8 +30,14 @@ test("every panel, page and dialog id is used by the page, and every one the pag
   for (const { file, text } of client) {
     if (file === "client/help.ts") continue;
     for (const m of text.matchAll(/HELP(?:\.([a-z]+)|\["([a-z-]+)"\])/g)) used.add(m[1] ?? m[2]);
-    // an id is always HELP.<name>, never typed out
-    assert.doesNotMatch(text, /"malachite\.(panel|page|dialog)\./, `${file} types an id out: use HELP`);
+    // an id is HELP.<name>; where help.ts may not be loaded, one that its type is held against; never one typed out
+    const held = /: \(typeof INTERFACE\)\[number\]\["id"\] = "malachite\.(?:panel|page|dialog)\.([a-z0-9-]+)"/g;
+    for (const m of text.matchAll(held)) used.add(m[1]);
+    assert.doesNotMatch(
+      text.replace(held, ""),
+      /"malachite\.(panel|page|dialog)\./,
+      `${file} types an id out: use HELP`,
+    );
   }
   const names = new Set(iface.map((e) => e.id.split(".")[2]));
   assert.deepEqual(

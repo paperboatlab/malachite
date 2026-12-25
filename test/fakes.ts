@@ -85,14 +85,22 @@ export function fakeDaemon(
     execLog?: string | string[];
     execError?: string;
     keeps?: boolean;
+    /** Set here: sends an event to who is connected. */
+    tell?: (e: Record<string, unknown>) => void;
   },
 ) {
-  const leases = new Map<string, any>();
+  const leases = new Map<string, any>(),
+    clients = new Set<net.Socket>();
   let n = 0,
     execs = 0;
+  o.tell = (e) => {
+    for (const c of clients) c.write(`${JSON.stringify(e)}\n`);
+  };
   return net
     .createServer((c) => {
       let buf = "";
+      clients.add(c);
+      c.on("close", () => clients.delete(c));
       c.setEncoding("utf8");
       c.on("data", (d: string) => {
         buf += d;

@@ -42,9 +42,9 @@ export { EMBED_MAX, icon, type ReaderHub, type Resolve } from "./embeds.ts";
 /** KaTeX, loaded: until it resolves, math is drawn as its TeX. Await it once before the first page in Node. */
 export const ready = (): Promise<unknown> => loadMath();
 
-/** The files an embed draws as a card of its own (a flow, a note, a CSV, a Modelica file, a run card), from
+/** The files an embed draws as a card of its own (a flow, a note, a CSV, a results file, a Modelica file, a run card), from
  *  `![[x]]` or `![](x)` alike. */
-const CARD = /\.(ps[fst]|md|csv|mo|jl|py)$/i;
+const CARD = /\.(ps[fst]|md|csv|pbr|mo|jl|py)$/i;
 type Wiki = Tokens.Generic & { embed: boolean; target: string; part: string; label: string; words: string };
 type Math = Tokens.Generic & { tex: string };
 const INLINE = new RegExp(`^${INLINE_MATH.source}`);

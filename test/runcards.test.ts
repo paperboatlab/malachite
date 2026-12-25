@@ -10,6 +10,7 @@ import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { fakeDaemon, fakeRuntime } from "./fakes.ts";
 import { skip, startApp, tempDir } from "./browser.ts";
+import { pbrService, resultsFile } from "./pbr.ts";
 
 const write = (root: string, files: Record<string, string>) => {
   for (const [f, text] of Object.entries(files)) {
@@ -227,6 +228,66 @@ test("run cards: never run, Run and Ctrl Enter, cached, stale, Run all, Clear, s
     throw e;
   } finally {
     await close();
+    rsrv.close();
+    dsrv.close();
+  }
+});
+
+test("the results files a run wrote are under its output, as in a note, and stay with it", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const tmp = tempDir("mlc-cardfiles-");
+  const hub = path.join(tmp, "hub"),
+    ipc = path.join(tmp, "ipc"),
+    bin = path.join(tmp, "paperboat"),
+    shots = process.env.PB_SHOTS,
+    evals: string[] = [];
+  write(hub, {
+    ".paperboat/hub.toml": 'id = "h_cardfiles"\nname = "cards"\nschema = 3\n',
+    "a.md": "# Step\n\n![[fit.py]]\n",
+    "fit.py": "slow",
+  });
+  fs.writeFileSync(bin, "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
+  fs.mkdirSync(ipc);
+  const daemon: Parameters<typeof fakeDaemon>[2] = { calls: [] };
+  const rsrv = fakeRuntime(path.join(ipc, "runtime.sock"), evals),
+    dsrv = fakeDaemon(path.join(tmp, "control.sock"), ipc, daemon),
+    service = await pbrService(path.join(tmp, "pbr.sock"));
+  const { browser, url, close } = await startApp(hub, { tmp, bin, sock: path.join(tmp, "control.sock") });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
+    await page.goto(url);
+    await page.getByRole("treeitem", { name: /^a\.md/ }).click();
+    const card = page.getByRole("group", { name: "Run card fit.py" }),
+      files = card.getByRole("group", { name: "Results files of this run" });
+    await card.getByRole("button", { name: /^Run/ }).first().click();
+    await waitFor(() => evals.length === 1);
+    fs.mkdirSync(path.join(hub, "runs"));
+    for (let i = 1; i <= 5; i++) {
+      fs.writeFileSync(path.join(hub, `runs/${i}.pbr`), await resultsFile({ app: "script" }));
+      daemon.tell!({ event: "pbr.finished", lease: "l-1", root: "project", path: `runs/${i}.pbr`, kind: "results" });
+    }
+    const plot = files.getByRole("group", { name: "Embed runs/1.pbr", exact: true });
+    await plot.locator(".pbrplot canvas").first().waitFor();
+    assert.match(await plot.innerText(), /Motor speed/);
+    // the first four are drawn, the others named: a click opens one
+    assert.equal(await files.getByRole("group", { name: /^Embed runs/ }).count(), 4);
+    assert.match(await files.locator(".olabel").innerText(), /^and runs\/5\.pbr$/);
+    for (const scheme of shots ? (["light", "dark"] as const) : []) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForTimeout(400);
+      await card.screenshot({ path: path.join(shots!, `runcards-files-${scheme}.png`) });
+    }
+    // the note opened again has them, with nothing run
+    await page.reload();
+    await plot.locator(".pbrplot canvas").first().waitFor();
+    assert.equal(evals.length, 1);
+    await files.getByRole("button", { name: "runs/5.pbr" }).click();
+    await page.locator(".fileview .pbrplot canvas").first().waitFor();
+  } finally {
+    await close();
+    await service.close();
     rsrv.close();
     dsrv.close();
   }

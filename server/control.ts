@@ -109,6 +109,13 @@ export class Control {
     return !!this.sock;
   }
 
+  /** Where paperboatd's pbr service listens, beside its own socket, and the environment to start paperboatd with when it
+   *  isn't there: one that finds none when this one starts none. */
+  get pbr(): { socket: string; env: NodeJS.ProcessEnv } {
+    const { PATH, PAPERBOATD, ...rest } = process.env;
+    return { socket: path.join(path.dirname(this.path), "pbr.sock"), env: this.autostart ? process.env : rest };
+  }
+
   private async open() {
     let s: net.Socket;
     try {

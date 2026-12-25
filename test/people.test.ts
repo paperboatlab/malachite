@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
 import type { Presence } from "../shared/types.ts";
 import { peopleRows } from "../client/peopleRows.ts";
+import { readCode, spoken } from "../server/shareCode.ts";
+import { makeHub, skip, startApp, tempDir } from "./browser.ts";
 
 test("desktop people rows keep actor identity, every window location, lost time, and disabled paths", () => {
   const rows = peopleRows([
@@ -25,4 +29,60 @@ test("desktop people rows keep actor identity, every window location, lost time,
   );
   assert.match(rows[3].place, /^Disconnected since .+ · In the hub$/);
   assert.equal(rows[3].disc.label, "Grace · " + rows[3].place);
+});
+
+test("a long path in the People menu is cut in its middle: the note's name shows, and the disc says it whole", () => {
+  const note = "experiments/2026/december/pump-study/repeated-runs/tank-levels.md";
+  const [here, lost] = peopleRows([
+    { name: "Grace", color: 2, state: "here", note },
+    { name: "Ada", color: 3, state: "lost", since: 1_767_000_000_000, note },
+  ] satisfies Presence[]);
+  assert.equal(here.place.length, 52);
+  assert.match(here.place, /^experiments\/2026\/.*…\/tank-levels\.md$/);
+  assert.match(lost.place, /^Disconnected since .+ · exp.*…\/tank-levels\.md$/);
+  assert.ok(lost.place.length <= 52);
+  assert.equal(here.disc.label, "Grace · " + note);
+  assert.equal(here.path, note, "it opens the whole path");
+  // a name too long for the column keeps its end
+  const [long] = peopleRows([{ name: "Bo", color: 1, state: "here", note: `notes/${"x".repeat(60)}-v2.md` }]);
+  assert.equal(long.place.length, 52);
+  assert.ok(long.place.endsWith("-v2.md"));
+});
+
+test("in the page: the People menu's column is wide enough for a path cut to it", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const tmp = tempDir("mlc-peoplepath-"),
+    hub = makeHub(path.join(tmp, "hub"), { id: "h_peoplepath", name: "Furuta Lab" }),
+    note = "experiments/2026/december/pump-study/repeated-runs/tank-levels.md";
+  fs.mkdirSync(path.join(hub, path.dirname(note)), { recursive: true });
+  fs.writeFileSync(path.join(hub, note), "# Tank levels\n");
+  const app = await startApp(hub, {
+    tmp,
+    share: { at: [{ ip: "127.0.0.2", name: "hub.test" }], cells: false },
+    args: ["--host-resolver-rules=MAP hub.test 127.0.0.2"],
+  });
+  try {
+    const own = await (await app.browser.newContext({ viewport: { width: 1200, height: 800 } })).newPage(),
+      ada = await (await app.browser.newContext()).newPage(),
+      url = app.share!.urls()[0];
+    await own.goto(app.url);
+    await ada.goto(url);
+    await ada.getByLabel("Your name").fill("Ada");
+    await ada.getByLabel("Code").fill(spoken(readCode(hub)!));
+    await ada.getByRole("button", { name: "Open the hub" }).click();
+    await ada.locator("header.bar").waitFor();
+    await ada.goto(`${url}?open=${note}`);
+    await ada.locator(".pm-doc h1").waitFor();
+    await own.locator(".bar .pb-person", { hasText: "A" }).waitFor();
+    await own.getByRole("button", { name: "People" }).click();
+    const place = own.getByRole("menu", { name: "People" }).locator(".menu-meta", { hasText: "tank-levels.md" });
+    await place.waitFor();
+    assert.match(await place.innerText(), /^experiments\/2026\/.*…\/tank-levels\.md$/);
+    const hidden = await place.evaluate((e) => e.scrollWidth - e.clientWidth);
+    assert.ok(hidden <= 0, `the column cuts ${hidden} px off the path`);
+  } finally {
+    await app.close();
+  }
 });

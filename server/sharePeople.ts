@@ -21,6 +21,8 @@ export type Person = {
   code: string;
   /** The event streams (`/events`) of their open pages; none: not connected now. */
   streams: Set<http.ServerResponse>;
+  /** The results files being written that their pages follow: each ends when they leave. */
+  follows: Set<http.ServerResponse>;
 };
 
 /** A name as typed, on one line and not endless, without what doesn't show or turns text around, nor the < and > that
@@ -69,6 +71,7 @@ export class People {
       until: this.now() + SESSION_MS,
       code,
       streams: new Set(),
+      follows: new Set(),
     });
     return token;
   }
@@ -81,7 +84,7 @@ export class People {
 
   /** Who has the hub open now. */
   connected(): Person[] {
-    return [...this.by.values(), ...this.gateway.values()].filter((p) => p.streams.size);
+    return [...this.by.values(), ...this.gateway.values()].filter((p) => p.streams.size || p.follows.size);
   }
 
   /** The sign-ins that are over (their time, or another code than `code`), taken out. */

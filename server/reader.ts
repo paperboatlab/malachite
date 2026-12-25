@@ -2,12 +2,13 @@
 // hub, read from its files: a file's size and text, a station package, the note's cells and their saved outputs, its
 // links resolved as the index resolves them. The renderer itself is the build's bundle of it (dist/render.js): the
 // server keeps no runtime dependency, and the kit, marked and KaTeX are in that bundle.
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { SEARCH_SCHEMA, searchPage, type SearchPage } from "../shared/reader/book.ts";
 import { contents, type Contents } from "../shared/reader/contents.ts";
-import type { ReaderHub } from "../shared/reader/render.ts";
+import type { ReaderHub, ResultsFiles } from "../shared/reader/render.server.ts";
 import type { Hub } from "./hub.ts";
 import { ownGuide, pictureSizeOf, platformIn, readerFile, shotsScale } from "./readerConf.ts";
 import type { Index } from "./noteIndex.ts";
@@ -16,7 +17,7 @@ import type { Sessions } from "./sessions.ts";
 import { isShot } from "./siteCheck.ts";
 import { stationInfo } from "./station.ts";
 
-type Render = typeof import("../shared/reader/render.ts");
+type Render = typeof import("../shared/reader/render.server.ts");
 export const RENDER_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "render.js");
 let loaded: Promise<Render> | null = null;
 
@@ -118,6 +119,46 @@ export const showableBytes = (hub: Hub) => (p: string) => {
   }
 };
 
+/** The most a file that a run was made of is read for, to say whether it changed since. */
+const SOURCE_MAX = 64 << 20;
+
+/** The results files of `hub` as the renderer reads them, and what they were made of. */
+const resultsFiles = (hub: Hub): ResultsFiles => ({
+  open: (p) => {
+    if (!hub.showable(p)) return null;
+    try {
+      const fd = hub.open(p, hub.asNamed(p)),
+        st = fs.fstatSync(fd, { bigint: true });
+      return {
+        size: Number(st.size),
+        version: [st.dev, st.ino, st.size, st.mtimeNs, st.ctimeNs].join(":"),
+        read: async (start, end) => {
+          const into = new Uint8Array(end - start);
+          return into.subarray(0, fs.readSync(fd, into, 0, into.length, start));
+        },
+        close: () => fs.closeSync(fd),
+      };
+    } catch {
+      return null;
+    }
+  },
+  hash: (p) => {
+    if (!hub.showable(p)) return null;
+    try {
+      return hub.opened(
+        p,
+        (fd) =>
+          fs.fstatSync(fd).size > SOURCE_MAX
+            ? undefined
+            : `sha256:${createHash("sha256").update(fs.readFileSync(fd)).digest("hex")}`,
+        hub.asNamed(p),
+      );
+    } catch {
+      return null;
+    }
+  },
+});
+
 /** The note `rel` as the reader shows it: its title and its body's HTML. `links`: what the renderer is told of where
  *  a link goes and where a file's bytes are (Read mode's `?page=`, the export's pages), where other guides are (the
  *  export's `--guides`), and who hears of a link to
@@ -129,7 +170,7 @@ export async function readerPage(
 ): Promise<{ title: string; html: string }> {
   const r = await renderModule(),
     { hub, title, body } = readerHub(o, rel);
-  return { title, html: r.renderNote({ ...hub, ...links }, rel, body) };
+  return { title, html: await r.renderResults({ ...hub, ...links }, rel, body, resultsFiles(o.hub)) };
 }
 
 /** The hub's contents from its toctree blocks, from `start` (the root note, `index.md` unless the hub says); without

@@ -74,7 +74,7 @@ session and streams the output back as events.
 | `history.ts` | `History`: versions with Git, its folder outside the hub (`$PAPERBOAT_HOME/hubs/<id>/git`); per-machine bundles in `.paperboat/history/` |
 | `git.ts` | how Git runs over a hub: the program, its environment and settings; none of a repository in or around the hub |
 | `kept.ts` | Whether a file as it is on disk is in a version, asked before it is written over, and why it can't be |
-| `sessions.ts` | `Sessions`: one session lease per language, the cell queue, Run all, interrupt and restart, outputs in `.paperboat/out/`, and what a cell may write (`sessionAccess`) |
+| `sessions.ts` | `Sessions`: one session lease per language, the cell queue, Run all, interrupt and restart, outputs in `.paperboat/out/`, the results files a run card's run wrote (paperboatd's `pbr.*` events of its lease), and what a cell may write (`sessionAccess`) |
 | `control.ts`, `runtime.ts` | `Control`: the connection to `paperboatd`, which owns the leases. `Runtime`: the framed client of one session's socket |
 | `juliaPackages.ts` | Installs the Julia packages a hub's `Manifest.toml` records before its first Julia session |
 | `changes.ts` | Turns `paperboatd`'s package changes into the page's toast |
@@ -115,7 +115,10 @@ in Node and in the page (`test/reader.test.ts`).
 | --- | --- |
 | `render.ts` | Markdown to HTML with `marked`: wikilinks, embeds, math (the kit's KaTeX), callouts, cells, `reference` blocks; raw HTML as text, links only to http(s), mailto, the hub or another guide (`pb:`) |
 | `guides.ts` | Links between guides: `pb:<guide>/<page>#<heading>` read, and made the https address of that page for this build (the export's `--guides`, else the guide's newest release on paperboatlab.org, or its `next/` with `--unreleased`) |
-| `embeds.ts` | Every embed's static form, from what the hub gives (`ReaderHub`): a cell's code and saved output (no Run), a run card fresh, stale or never run, pictures, video and sound, a flow as the kit's `flowPreviewSvg`, a CSV's plot, a Modelica card, a 3D model's card (its view is the page's; without script, a link to the file), a note or its section, a quick diagram; a `.pbr` gets its form here later |
+| `embeds.ts` | Every embed's static form, from what the hub gives (`ReaderHub`): a cell's code and saved output (no Run), a run card fresh, stale or never run, pictures, video and sound, a flow as the kit's `flowPreviewSvg`, a CSV's plot, a Modelica card, a 3D model's card (its view is the page's; without script, a link to the file), a note or its section, a quick diagram, a results file (`.pbr`) as `resultsStill.ts` read it |
+| `results.ts` | What a results file says beside its plot, in the page and in the still form: its source, who made it and when, how the run ended, Edited, stale; a view found by its name |
+| `resultsStill.ts` | A results file's still form, for the server alone: read by the kit's own reader with no service, at any offset, its view drawn as SVG by `resultsSvg` from at most 32 MB of text; the last 64 are kept until their file changes. `renderResults` draws a note that has them |
+| `render.server.ts` | What `dist/render.js` holds: `render.ts` and `renderResults` |
 | `plotSvg.ts` | A CSV's numeric columns as one SVG plot |
 | `pairs.ts` | Light and dark pictures: a `-light` picture's `-dark` twin and back, by name; the pair is drawn as two pictures that `app.css` shows one of by the theme (`.pair-light`, `.pair-dark`), in the renderer and Blocks' `Media.tsx` |
 | `contents.ts` | The hub's contents from its `toctree` blocks: the lines, the walk from `start` (chapters, sections, numbers), previous and next, Other pages, and the checks the editor, the reader and the export show |
@@ -166,6 +169,7 @@ in Node and in the page (`test/reader.test.ts`).
 | `PointerMenu.tsx` | The kit's menu at the pointer: a right-click in a note, in its source or on the Graph page |
 | `files.tsx`, `fileMenu.ts`, `filesShown.ts`, `create.ts` | File types, icons and owning apps; the Files menu; Important or All files; where a link's new file goes |
 | `EmbedCards.tsx` | Embeds of a note's section (drawn by `shared/reader/render.ts`), a CSV, a Modelica file and a 3D model |
+| `ResultsEmbed.tsx` | A results file (`.pbr`) in a note and in its own tab, drawn by the kit's `ResultsPlot`; Paperboat's pbr service reads it, through the relay in `server/main.ts` |
 | `meshSlot.ts` | Where a 3D model's view goes, in an embed, a file's tab, the reader and a site: a box of the view's height that loads `mesh.js` as it comes near the window |
 | `meshScript.tsx`, `noteMesh.ts` | `dist/mesh.js`: the kit's `MeshView` with React and three.js, an entry of its own, so the page without a model loads none of it; its reading happens in the kit's `mesh-worker.js`. `dist/note-mesh.js` is the same for Export note as HTML, with the worker started from the page's own text |
 | `FlowCard.tsx` | Embeds of Simplicial flows, stations and subsystems, read-only |
@@ -230,8 +234,8 @@ the same file (`test/roundtrip.test.ts`).
 5. **Paths stay in the hub.** Every path from the page goes through `Hub.resolve`. Dot folders never show in the tree.
 6. **Malachite runs no code itself.** Cells run in runtimes leased from `paperboatd`; the server only speaks the
    protocols.
-7. **Other apps' files are shown, not changed.** An embed of a flow, a station or a Modelica file reads it to draw
-   it; Malachite writes such a file only as a new file's starter (`shared/starters.ts`). Opening one goes to its app.
+7. **Other apps' files are shown, not changed.** An embed of a flow, a station, a Modelica file or a results
+   file reads it to draw it; Malachite writes such a file only as a new file's starter (`shared/starters.ts`). Opening one goes to its app.
 8. **Local only.** The server listens on 127.0.0.1 and answers only its own Host and Origin. `--share`, a developer
    option, is the one exception: who is let in is in `server/share.ts` (how many connections a
    computer may have in `server/shareDoors.ts`), and what they may do in `server/shareRoutes.ts`.
@@ -251,7 +255,7 @@ the same file (`test/roundtrip.test.ts`).
 | A new panel or dialog | Give it a help id in `client/help.ts` (`INTERFACE`), then `npm run docs:export`, and put the id in the `help:` front matter of the docs page about it (`id#heading` for a section); the docs check fails without it |
 | How a note's Markdown is read or written | `shared/noteDocument.ts`; add a case to `test/roundtrip/` |
 | A block kind in the editor | Its own module in `client/editor/`, registered in `blocks.ts` |
-| What an embed draws | `client/editor/embedBlock.ts` (where it sits), then `EmbedCards.tsx`, `FlowCard.tsx`, `Diagram.tsx` or `Media.tsx` (the page; a 3D model's view is `meshSlot.ts`), and its static form in `shared/reader/embeds.ts` (the reader) |
+| What an embed draws | `client/editor/embedBlock.ts` (where it sits), then `EmbedCards.tsx`, `ResultsEmbed.tsx`, `FlowCard.tsx`, `Diagram.tsx` or `Media.tsx` (the page; a 3D model's view is `meshSlot.ts`), and its static form in `shared/reader/embeds.ts` (the reader) |
 | Front matter, links, tags, cells of a note | `server/note.ts`, `shared/frontmatter.ts`; the index in `server/noteIndex.ts` |
 | Hub settings (`hub.toml`) | `server/hub.ts`, and Settings › Hub in `SettingsDialog.tsx` and `hubPageActs.ts` |
 | The reader's settings (`reader.toml`) | `server/readerConf.ts`, Settings › Hub › Reader in `ReaderSettings.tsx` |

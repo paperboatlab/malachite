@@ -12,6 +12,7 @@ import { linkResolver, mdResolver, mdTarget } from "../../shared/reader/paths.ts
 import { copyFolder, paperboat, registryApps } from "../paperboatCli.ts";
 import { reveal } from "@paperboatlab/ui/app-server";
 import { split } from "../../shared/frontmatter.ts";
+import { keptEnding } from "../../shared/noteName.ts";
 import { say } from "../../shared/messages.ts";
 import { tilde } from "../knownHubs.ts";
 import { mayWrite } from "../who.ts";
@@ -358,10 +359,14 @@ export const fileRoutes: Routes<HubCtx> = {
   // a folder's Set icon… or Reset icon (no icon) in Files: its line of .paperboat/icons.toml (paperboat-ui#358)
   "POST /api/icon": async ({ body, hub }) => ({ icons: setIcon(hub, String(body.path), body.icon) }),
   "GET /api/index": async ({ index }) => index.list(),
-  "GET /api/note": async ({ q, hub, history, sessions }) => {
+  "GET /api/note": async ({ q, hub, history, sessions, saveSoon }) => {
     const p = q("path"),
       text = hub.read(p),
-      n = parse(text, path.basename(p, ".md"));
+      n = parse(text, path.basename(p, ".md")),
+      whole = intact(n);
+    // another program changed a sealed note: its page sends the reader to Versions, so the change is a version now,
+    // and the one before it has the text that was sealed
+    if (n.props.sealed && whole === false) saveSoon(0);
     const id = typeof n.props.id === "string" ? n.props.id : p;
     return {
       path: p,
@@ -371,7 +376,7 @@ export const fileRoutes: Routes<HubCtx> = {
       title: n.title,
       cells: sessions.cells(p, n),
       sealed: !!n.props.sealed,
-      intact: intact(n),
+      intact: whole,
       versions: history.ok,
       outputs: sessions.outputs(id),
     };
@@ -424,8 +429,11 @@ export const fileRoutes: Routes<HubCtx> = {
   // the move as it is, and is named in the answer. `path` in it: the one the file has now.
   "POST /api/move": async ({ body, hub, index, live, emit }) => {
     const from = String(body.from),
-      to = hub.inFolders(String(body.to)), // a folder typed in another case: the links and the tabs take its own name
       undone = body.undone === true,
+      // a note stays one; not in an undo or redo, which names what was there
+      isFile = fs.statSync(hub.resolve(from), { throwIfNoEntry: false })?.isFile(),
+      typed = !undone && isFile ? keptEnding(from, String(body.to)) : String(body.to),
+      to = hub.inFolders(typed), // a folder typed in another case: the links and the tabs take its own name
       back = undone ? kept.get(hub)?.get(`${to}\n${from}`) : undefined; // what the move this takes back wrote
     let ahead = planLinks(hub, index, from, to, true);
     const r = hub.rename(from, to, body.expect, undone);
