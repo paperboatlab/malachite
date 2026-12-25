@@ -57,6 +57,7 @@ import {
   mathSrc,
   parse,
   pastedMarkdown,
+  quoteKept,
   schema,
   serialize,
   sliceText,
@@ -1250,7 +1251,7 @@ export function BlockEditor({
           return true;
         },
       },
-      handlePaste: (v, e) => {
+      handlePaste: (v, e, slice) => {
         if (drop(v, [...(e.clipboardData?.files ?? [])], null)) return true;
         // a Malachite copy: its Markdown. This page's own (by its nonce) comes back byte for byte; another tab's (or one
         // only claiming to be) is read as anyone's text, written afresh, so its [[links]] survive and nothing unsafe
@@ -1271,8 +1272,9 @@ export function BlockEditor({
         } catch {
           /* not VS Code's, or not JSON: no language said */
         }
-        if (!pastedMarkdown(html, text, mode)) return false;
-        v.dispatch(v.state.tr.replaceSelection(textSlice(text)).scrollIntoView());
+        const read = pastedMarkdown(html, text, mode) ? textSlice(text) : quoteKept(slice, v.state.selection);
+        if (read === slice) return false;
+        v.dispatch(v.state.tr.replaceSelection(read).scrollIntoView());
         return true;
       },
       handleDrop: (v, e) =>
