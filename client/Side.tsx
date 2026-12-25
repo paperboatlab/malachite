@@ -423,6 +423,8 @@ export function RestoreDialog({
     );
   };
   const text = !!shown && (shown.before !== null || shown.after !== null);
+  const sealed = sum?.files.filter((f) => f.sealed).length ?? 0,
+    fixed = sealed > 0 && sealed === sum?.files.length; // nothing here that Restore changes
   return (
     <Dialog
       help={HELP["restore-version"]}
@@ -432,7 +434,7 @@ export function RestoreDialog({
       onClose={onClose}
       actions={
         <>
-          <Key kind="primary" busy={busy} onClick={restore}>
+          <Key kind="primary" busy={busy} onClick={restore} disabled={fixed} title={fixed ? "It is sealed" : undefined}>
             Restore this version
           </Key>
           <Key shortcut="Esc" onClick={onClose}>
@@ -452,7 +454,7 @@ export function RestoreDialog({
                 onClick={() => pick(f)}
               >
                 <span className="rd-path">{f.path}</span>
-                <span className="rd-status">{f.status}</span>
+                <span className="rd-status">{f.sealed ? "sealed" : f.status}</span>
                 <span className="rd-count">
                   <span className="add">+{f.added}</span> <span className="del">-{f.removed}</span>
                 </span>
@@ -481,7 +483,13 @@ export function RestoreDialog({
           {sum?.files.length ? "Binary or non-text file — no text diff" : "No changes from current copy"}
         </p>
       )}
-      <p className="restore-diff-note">The current version stays in its versions; you can come back to it.</p>
+      <p className="restore-diff-note">
+        {fixed && sealed === 1
+          ? "This note is sealed. It stays as it is."
+          : sealed > 0 &&
+            `${sealed === 1 ? "1 sealed note stays as it is." : `${sealed} sealed notes stay as they are.`} `}
+        {!fixed && "The current version stays in its versions; you can come back to it."}
+      </p>
     </Dialog>
   );
 }

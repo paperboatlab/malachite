@@ -6,7 +6,7 @@ import * as templates from "../templates.ts";
 import { HubError, MovedOn, type Hub } from "../hub.ts";
 import { type StationInfo, flowStation, stationInfo } from "../station.ts";
 import { TYPES, stream } from "../responses.ts";
-import { bodyHash, parse } from "../note.ts";
+import { intact, parse } from "../note.ts";
 import { type Index, rewriteLinks } from "../noteIndex.ts";
 import { linkResolver, mdResolver, mdTarget } from "../../shared/reader/paths.ts";
 import { copyFolder, paperboat, registryApps } from "../paperboatCli.ts";
@@ -363,7 +363,6 @@ export const fileRoutes: Routes<HubCtx> = {
       text = hub.read(p),
       n = parse(text, path.basename(p, ".md"));
     const id = typeof n.props.id === "string" ? n.props.id : p;
-    const intact = n.props.hash ? `sha256:${bodyHash(n.body)}` === n.props.hash : undefined;
     return {
       path: p,
       text,
@@ -372,7 +371,7 @@ export const fileRoutes: Routes<HubCtx> = {
       title: n.title,
       cells: sessions.cells(p, n),
       sealed: !!n.props.sealed,
-      intact,
+      intact: intact(n),
       outputs: sessions.outputs(id),
     };
   },

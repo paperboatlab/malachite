@@ -15,6 +15,7 @@ import { LONG_MS, withLock } from "./fileLock.ts";
 import { gitProgram, ownEnv, ownSettings, programEnv, userSettings } from "./git.ts";
 import { gitIgnore, HubError, machine, type Hub } from "./hub.ts";
 import { paperboatHome } from "./knownHubs.ts";
+import { intact, split } from "./note.ts";
 import { checkWho, mayWrite, type Who, whoActs } from "./who.ts";
 import { say } from "../shared/messages.ts";
 import type { VersionDiffFile } from "../shared/types.ts";
@@ -657,6 +658,7 @@ export class History {
             status: s === "A" ? "added" : s === "D" ? "deleted" : "modified",
             added: Number(added) || 0,
             removed: Number(removed) || 0,
+            ...(s === "M" && this.sealed(id, p) && { sealed: true }),
           };
         })
         .filter((f) => !unread(f.path));
@@ -755,6 +757,17 @@ export class History {
     }
   }
 
+  /** Whether `rel` is a sealed note that Restore leaves as it is. Only the text that was sealed may come back, over what
+   *  another program made of it. */
+  private sealed(id: string, rel: string): boolean {
+    const own = rel.endsWith(".md") && plainFile(this.hub.root, rel);
+    if (!own) return false;
+    const { props } = split(fs.readFileSync(own, "utf8"));
+    if (!props.sealed) return false;
+    const was = split(this.git("cat-file", "blob", `${id}:${rel}`));
+    return was.props.hash !== props.hash || !intact(was);
+  }
+
   /** `git checkout <id> -- <under>` by hand: Git writes in place, so a full disk would cut a file short (malachite#534).
    *  The files that differ from now (just saved as a version) are written as the version has them; one added since
    *  stays. */
@@ -788,7 +801,10 @@ export class History {
       const own = plainFile(this.hub.root, rel);
       if (own) checkWritable(own);
     }
-    for (const file of this.contents(files)) {
+    // nor is a sealed note: asked for by its name it is refused, as any change of it; of a folder or the hub it stays
+    const sealed = new Set(files.filter(({ rel }) => this.sealed(id, rel)).map(({ rel }) => rel));
+    if (sealed.has(under)) throw new HubError(say("malachite.msg.note-sealed", { path: under }), 409);
+    for (const file of this.contents(files.filter(({ rel }) => !sealed.has(rel)))) {
       const { mode, rel } = file,
         abs = path.join(this.hub.root, rel),
         link = mode === "120000",

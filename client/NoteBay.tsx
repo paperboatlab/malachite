@@ -370,6 +370,14 @@ export function NoteBay(o: NoteBayProps) {
             </span>
           </div>
         )}
+        {note?.sealed && note.intact === false && (
+          <div className="nudge" role="status">
+            <Icon name="warning" />
+            <span>
+              <b>This note changed after it was sealed.</b> Versions shows what changed.
+            </span>
+          </div>
+        )}
         <div className="body">
           {!current && (
             <div className="empty">
