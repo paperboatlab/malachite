@@ -1,14 +1,22 @@
 // The Malachite app server: `malachite [<hub>] [--port N]`. Serves the page (dist/), a JSON API over the
 // hub it works in (switched at runtime: open, new, close; none is the Start page), the shared store
 // (`recent.json`, `settings.json`), and Server-Sent Events for what changes (files, cells, runtimes). It listens on 127.0.0.1 only
-// and answers only requests addressed to it (Host) from its own page (Origin), so a web page elsewhere
-// can't drive it.
+// and answers only the programs of the user it runs as, and of these only requests addressed to it (Host) from its own
+// page (Origin), so a web page elsewhere can't drive it.
 import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isTrustedHub, PAGE_ROUTE, PBR_ROUTE, pbrRelay, serverHello, servePage } from "@paperboatlab/ui/app-server";
+import {
+  isTrustedHub,
+  ownUserOnly,
+  PAGE_ROUTE,
+  PBR_ROUTE,
+  pbrRelay,
+  serverHello,
+  servePage,
+} from "@paperboatlab/ui/app-server";
 import { checkWritable, removeWithin, WriteError, writeWhole } from "@paperboatlab/ui/write-server";
 import { SITE_ROUTE, serveSite } from "./site.ts";
 import { Control, ControlError } from "./control.ts";
@@ -584,6 +592,7 @@ export function serve(
     else if (gateway) void shared!.gateway(req, res, gateway);
     else void answer(req, res);
   });
+  ownUserOnly(server, "Malachite");
   // the open hub's results files, to read: nothing of the page's or of others' writes one here
   const pbr = pbrRelay(server, {
     folder: () => cur?.hub.root,
