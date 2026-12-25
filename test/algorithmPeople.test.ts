@@ -96,6 +96,28 @@ async function asWritten(page: Page) {
   await page.locator(".pm-algo.pm-editing").waitFor();
   await page.keyboard.press(END);
 }
+/** The caret in the block as it is written, taken by the arrows to the place before `words`. An arrow pressed just as the
+ *  other's caret comes can do nothing, so where it is is looked at after each. */
+async function goTo(page: Page, words: string) {
+  const before = () =>
+      page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+        const { focusNode, focusOffset } = getSelection()!,
+          range = document.createRange();
+        range.setStart(document.querySelector(".pm-algo code")!, 0);
+        range.setEnd(focusNode!, focusOffset);
+        return range.toString().split("\n");
+      }),
+    text = (await page.locator(".pm-algo code").textContent())!,
+    to = text.slice(0, text.indexOf(words)).split("\n");
+  for (let i = 0; i < 60; i++) {
+    const at = await before(),
+      [line, column] = [at.length - to.length, at.at(-1)!.length - to.at(-1)!.length];
+    if (!line && !column) return;
+    await page.keyboard.press(line ? (line > 0 ? "ArrowUp" : "ArrowDown") : column > 0 ? "ArrowLeft" : "ArrowRight");
+  }
+  assert.fail(`the caret does not come to ${words}`);
+}
 
 test("two people in one field: both see what both type, and each undoes their own", {
   skip: here,
@@ -147,14 +169,11 @@ test("one in the card and one in the text: each goes on where they are, and undo
     assert.deepEqual(await at(ada), ["Step 3: condition", "f(a) * f(c) < 0 and n < 9", 25]);
     await holds(ada, "Step 6: what happens", "print the number of steps");
     // a line above it, and her line made another kind: she is still in its condition
-    for (let i = 0; i < 5; i++) await grace.keyboard.press("ArrowUp"); // the first step's line
-    await grace.keyboard.press("Home");
+    await goTo(grace, "while");
     await grace.keyboard.type("n <- 0\n");
     await holds(ada, "Step 1: value", "0");
     assert.deepEqual(await at(ada), ["Step 4: condition", "f(a) * f(c) < 0 and n < 9", 25]);
-    for (let i = 0; i < 2; i++) await grace.keyboard.press("ArrowDown");
-    await grace.keyboard.press("Home");
-    for (let i = 0; i < 2; i++) await grace.keyboard.press("ArrowRight");
+    await goTo(grace, "if");
     await grace.keyboard.type("else ");
     await ada.locator(".pm-ac-kind", { hasText: "else if" }).waitFor();
     await ada.keyboard.type("0");
