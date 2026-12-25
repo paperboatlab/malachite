@@ -34,7 +34,7 @@ test("a $PAPERBOATD that isn't there fails at once and says so, and the process 
   }
 });
 
-test("follow hears a paperboatd that runs, and one that starts later, and starts none", {
+test("follow hears a paperboatd that starts later or again, says that the list may have changed, and starts none", {
   skip: process.platform === "win32" && "a Unix socket",
 }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "malachite-follow-")),
@@ -53,17 +53,23 @@ test("follow hears a paperboatd that runs, and one that starts later, and starts
     c.on("data", (d) => {
       const { id, op } = JSON.parse(String(d));
       c.write(`${JSON.stringify({ id, ok: true, result: {} })}\n`);
-      if (op === "subscribe") c.write(`${JSON.stringify({ event: "list.changed" })}\n`);
+      if (op === "subscribe") c.write(`${JSON.stringify({ event: "packages.changed" })}\n`);
     });
   });
   try {
     await control.follow(20); // none runs: no error
     assert.equal(control.connected, false);
     await new Promise<void>((up) => server.listen(sock, up));
-    for (let i = 0; i < 100 && !heard.length; i++) await new Promise((r) => setTimeout(r, 20));
-    assert.deepEqual(heard, ["list.changed"]);
+    const until = async (n: number) => {
+      for (let i = 0; i < 100 && heard.length < n; i++) await new Promise((r) => setTimeout(r, 20));
+      return heard.toSorted();
+    };
+    assert.deepEqual(await until(2), ["list.changed", "packages.changed"]);
     await control.follow(20);
     assert.equal(conns.size, 1, "one connection");
+    for (const c of conns) c.destroy(); // paperboatd went, and another runs
+    assert.deepEqual(await until(4), ["list.changed", "list.changed", "packages.changed", "packages.changed"]);
+    assert.equal(conns.size, 2);
     assert.equal(fs.existsSync(started), false, "follow starts no paperboatd");
   } finally {
     control.close();

@@ -93,6 +93,8 @@ export class Control {
   private wait = new Map<number, { resolve: (r: any) => void; reject: (e: Error) => void }>();
   private opening?: Promise<void>;
   private following?: NodeJS.Timeout;
+  /** There was no paperboatd for a while: Paperboat's list may have changed unheard. */
+  private missed = false;
   onEvent: (e: Record<string, unknown>) => void = () => {};
   onClose: () => void = () => {};
 
@@ -154,6 +156,7 @@ export class Control {
     s.on("data", (d: string) => this.data(d));
     s.on("close", () => {
       this.sock = undefined;
+      this.missed = true;
       for (const w of this.wait.values()) w.reject(new ControlError(say("malachite.msg.paperboatd-went-away")));
       this.wait.clear();
       this.onClose();
@@ -161,6 +164,8 @@ export class Control {
     s.on("error", () => {});
     this.sock = s;
     await this.call("subscribe");
+    if (this.missed) this.onEvent({ event: "list.changed" });
+    this.missed = false;
   }
 
   private data(d: string) {
@@ -202,6 +207,7 @@ export class Control {
     this.following ??= setInterval(() => void this.follow(), everyMs).unref();
     if (this.sock || this.opening) return;
     const s = await connect(this.path).catch(() => undefined);
+    if (!s) this.missed = true;
     if (this.sock || this.opening || !this.following)
       s?.destroy(); // a call connected meanwhile, or the server ends
     else if (s) await this.take(s).catch(() => {});
