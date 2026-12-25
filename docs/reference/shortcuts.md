@@ -114,7 +114,7 @@ With the [[reference/settings#editor|keys of Vim or Helix]] this editor takes th
 | {kbd}`Del` | Moves it to the trash. On a Mac, press {kbd}`⌘ Backspace` |
 | {kbd}`Ctrl Z`, {kbd}`Ctrl Shift Z` | Takes back the last step in the tree, or makes it again |
 
-## In the reader
+## In the reader, and in the window of this guide
 
 | Keys | What they do |
 | --- | --- |
@@ -131,8 +131,9 @@ With the [[reference/settings#editor|keys of Vim or Helix]] this editor takes th
 | | In the reader | Shows or hides the contents |
 | {kbd}`Ctrl /` | In the source and in scripts | Makes the line a comment |
 | | Elsewhere | Shows the keyboard shortcuts |
-| {kbd}`F1` | In a panel or a dialog | Opens its section in [[reference/interface\|Interface]] |
-| | Elsewhere | Opens this guide |
+| {kbd}`F1` | In a panel or a dialog | Opens this guide at the section about it, in a [[reference/interface#help\|window over your work]] |
+| | In that window | Closes it |
+| | Elsewhere | Opens the window where you left it, or closes it |
 
 ## Tips
 
