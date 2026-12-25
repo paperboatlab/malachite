@@ -29,10 +29,10 @@ import { f1Key, HELP, openDocs, toast } from "./help.ts";
 import { captureCommands } from "./plainHttp.ts";
 import { screenshotSave } from "./screenshot.ts";
 import { searchItems } from "./searchItems.ts";
-import { useDialogs, useLayout, useTabs } from "./state/context.tsx";
+import { useDialogs, useLayout, useTabs, useViews } from "./state/context.tsx";
 import type { PackageOffer } from "./state/dialogs.ts";
 import { NO_TEMPLATES, type TemplateShelf } from "./templateWords.ts";
-import { count } from "./viewFiles.ts";
+import { count, DEFAULT } from "./viewFiles.ts";
 
 export type WindowCommandsOf = {
   actions: FileActions;
@@ -143,6 +143,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
   } = o;
   const { current, preview } = useTabs();
   const { page, setPage, setHideL } = useLayout();
+  const { pick } = useViews();
   const { setSettings, setSearch, setTrashOpen, setDlg, setAsk, setMaking } = useDialogs();
   // Screenshot and annotate (the kit's): Save puts the files into the hub's screenshots/, over the ones
   // there (they go to the trash); none in an example
@@ -368,7 +369,17 @@ export function useWindowCommands(o: WindowCommandsOf) {
   }, []);
   // what Search offers: built when it opens (every note and file: not on every redraw)
   const listed = (): SearchItem[] =>
-    searchItems({ commands, shown: shownItems, items, open: glance, showViews: () => setPage("views") });
+    searchItems({
+      commands,
+      shown: shownItems,
+      items,
+      open: glance,
+      // All notes with the tag as its filter, unsaved: no view's file changes
+      showViews: (tag) => {
+        pick(null, { ...DEFAULT, filter: { tags: tag } });
+        setPage("views");
+      },
+    });
 
   /** Our picker's preview of a note: its title, when it changed, its size. */
   return { commands, searchItems: listed, shot };
