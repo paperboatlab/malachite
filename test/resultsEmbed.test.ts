@@ -91,7 +91,10 @@ test("results files in a note: the first view and a named one, stale once the so
     await card("runs/stopped.pbr").getByRole("button", { name: "Open the file" }).waitFor();
     // one that is no results file says so, and one that isn't there is named
     await card("runs/broken.pbr").locator(".nudge").waitFor();
-    assert.match(await card("runs/broken.pbr").innerText(), /Can't show runs\/broken\.pbr: /);
+    assert.match(
+      await card("runs/broken.pbr").innerText(),
+      /Can't show runs\/broken\.pbr: it isn't a results file, or it is damaged\./,
+    );
     await page.locator(".pm-doc").getByText("runs/none.pbr").first().waitFor();
     await shoot("runs/edited.pbr", "edited");
 

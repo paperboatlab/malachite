@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { createPath, createIn, decoded, missingIn, newFilePath, newFileTypes } from "../client/create.ts";
+import { createPath, createIn, decoded, missingIn, newFilePath, newFileType, newFileTypes } from "../client/create.ts";
 import { fromSvg, toSvg } from "../shared/diagram.ts";
 import { Control } from "../server/control.ts";
 import { Hub } from "../server/hub.ts";
@@ -365,6 +365,14 @@ test("New file offers Malachite's types and the installed apps', never Simplicia
   assert.equal(newFilePath("", "Data.CSV", ".csv"), "Data.CSV");
   assert.equal(newFilePath("a", "flow.diagram.svg", ".diagram.svg"), "a/flow.diagram.svg");
   assert.equal(newFilePath("", "x/y", ".py"), "x-y.py");
+  // Note left as it was, a name that ends as a type does is that type; a chosen type stays
+  assert.equal(newFileType("sizes.CSV", ".md", []), ".csv");
+  assert.equal(newFileType("loop.diagram.svg", ".md", []), ".diagram.svg");
+  assert.equal(newFileType("fit.jl", ".md", []), ".md", "no Julix, no .jl to offer");
+  assert.equal(newFileType("fit.jl", ".md", [{ name: "julix" }]), ".jl");
+  assert.equal(newFileType("sizes.csv", ".py", []), ".py");
+  for (const name of ["Version 0.2", ".csv", "sizes of the tank"])
+    assert.equal(newFileType(name, ".md", []), ".md", name);
 });
 
 test("in the page: New file lets you pick a type, Malachite's or an installed app's; none of Simplicial's", {
@@ -417,6 +425,9 @@ test("in the page: New file lets you pick a type, Malachite's or an installed ap
     assert.match(fs.readFileSync(path.join(hub, "tank.jl"), "utf8"), /module Tank/);
     await make("runs", "Table (.csv)");
     await waitFor(() => fs.existsSync(path.join(hub, "runs.csv")));
+    await make("sizes.csv", "Note"); // Note left as it was: the name says what it is
+    await waitFor(() => fs.existsSync(path.join(hub, "sizes.csv")));
+    assert.equal(fs.existsSync(path.join(hub, "sizes-csv.md")), false);
     await make("Pump check", "Note"); // a note: its title, id and author, as New note made them
     await waitFor(() => fs.existsSync(path.join(hub, "pump-check.md")));
     assert.match(fs.readFileSync(path.join(hub, "pump-check.md"), "utf8"), /# Pump check/);

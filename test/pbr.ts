@@ -19,7 +19,7 @@ const bundled = await build({
 const kit: typeof import("@paperboatlab/ui/pbr/node") = await import(
   `data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].contents).toString("base64")}`
 );
-const { memoryStore, readResults, ResultsWriter, writeFrame } = kit;
+const { memoryStore, PbrError, readResults, ResultsWriter, writeFrame } = kit;
 type Results = Awaited<ReturnType<typeof readResults>>;
 
 export const sha256 = (b: string | Uint8Array) => `sha256:${createHash("sha256").update(b).digest("hex")}`;
@@ -212,7 +212,10 @@ export async function pbrService(socket: string): Promise<{ asked: string[]; clo
     try {
       send(...(await answer(dir, route, url.searchParams)));
     } catch (e) {
-      send(422, "application/json", { error: { code: "invalid", message: (e as Error).message } });
+      // as the service words it: the code in the message (`not-container: x.pbr: not a zip: …`)
+      const message =
+        e instanceof PbrError ? `${e.reason}: ${url.searchParams.get("path")}: ${e.message}` : (e as Error).message;
+      send(422, "application/json", { error: { code: "invalid", message } });
     }
   });
   await new Promise<void>((r) => server.listen(socket, r));

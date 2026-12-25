@@ -229,7 +229,7 @@ export function withRenames(c: Contents, renames: ReadonlyMap<string, string>, h
 
 /** search.json's pages: each of `pages` (hub paths) with its title, headings and words. */
 export function readerSearch(
-  o: { hub: Hub; index: Pick<Index, "items"> },
+  o: { hub: Hub; index: Pick<Index, "resolve" | "items"> },
   pages: string[],
 ): {
   schema: typeof SEARCH_SCHEMA;
@@ -240,7 +240,12 @@ export function readerSearch(
     pages: pages.flatMap((rel) => {
       try {
         const n = parse(o.hub.read(rel));
-        return [searchPage(rel, o.index.items.get(rel)?.title ?? n.title, n.body)];
+        // a link to a page of this book reads as that page's title, as on the page
+        const titleOf = (target: string) => {
+          const p = o.index.resolve(target, rel);
+          return p && pages.includes(p) ? o.index.items.get(p)?.title : undefined;
+        };
+        return [searchPage(rel, o.index.items.get(rel)?.title ?? n.title, n.body, titleOf)];
       } catch {
         return [];
       }
