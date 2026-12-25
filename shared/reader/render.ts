@@ -58,6 +58,26 @@ export type RenderOptions = {
   flat?: boolean;
 };
 
+/** A line's tokens without the blanks between them: what it says. */
+const said = (ts: readonly Tokens.Generic[]) => ts.filter((x) => !(x.type === "text" && !x.raw.trim()));
+/** The words of a line that is in italics from start to end; null for any other. */
+const italic = (ts: readonly Tokens.Generic[]) => {
+  const s = said(ts);
+  return s.length === 1 && s[0].type === "em" ? (s[0].tokens ?? []) : null;
+};
+/** A paragraph, and the one after it: a picture's caption may stand there (`taken` once it was drawn as one). */
+type Paragraph = Tokens.Paragraph & { after?: Paragraph; taken?: boolean };
+/** Every paragraph told the one right after it, in the note and in its quotes (a list item's lines are no paragraphs
+ *  to marked, and its pictures no figures). */
+function follow(ts: Tokens.Generic[]) {
+  let before: Paragraph | undefined;
+  for (const t of ts) {
+    if (t.type === "space") continue;
+    if (before && t.type === "paragraph") before.after = t as Paragraph;
+    before = t.type === "paragraph" ? (t as Paragraph) : undefined;
+    if (t.type === "blockquote") follow(t.tokens ?? []);
+  }
+}
 /** The renderer for the note at hub path `here`, with what the page knows of the hub (only `resolve` is needed). */
 export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: RenderOptions = {}) {
   const hub: ReaderHub = typeof hubOrResolve === "function" ? { resolve: hubOrResolve } : hubOrResolve;
@@ -85,16 +105,25 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
     codeParts(words)
       .map((p, i) => (i % 2 ? `<code>${inCell ? cellCode(p) : esc(p)}</code>` : esc(p)))
       .join("");
+  /** An embed or an image: what can be a picture. */
+  const shows = (t: Tokens.Generic) => t.type === "image" || (t.type === "wiki" && !!t.embed);
   /** A picture on a line of its own as the editing view draws one (noteDocument.ts `asEmbed`): a figure, its words the
-   *  caption; a diagram in its own figure (Diagram.tsx). "" when `t`, drawn as `html`, is no picture. */
-  const figure = (t: Tokens.Generic, html: string) => {
+   *  caption; a diagram in its own figure (Diagram.tsx). `written`, the line in italics under it, is the caption where
+   *  there is one, and the words stay the picture's alternative text. "" when `t`, drawn as `html`, is no picture. */
+  const figure = (t: Tokens.Generic, html: string, written?: string) => {
     const image = t.type === "image";
-    if (!(image || (t.type === "wiki" && t.embed)) || !/^(<a [^>]*>)?<img\b/.test(html)) return "";
+    if (!shows(t) || !/^(<a [^>]*>)?<img\b/.test(html)) return "";
     const words = esc(image ? (t as Tokens.Image).text : (t as Wiki).words);
     const [cls, caption] = isDiagram(image ? (t as Tokens.Image).href : (t as Wiki).target)
       ? ["dg-fig", `<b>${words}</b>`]
       : ["media img", words];
-    return `<figure class="${cls}">${html}${words ? `<figcaption>${caption}</figcaption>` : ""}</figure>`;
+    const under =
+      written !== undefined
+        ? `<figcaption class="written">${written}</figcaption>`
+        : words
+          ? `<figcaption>${caption}</figcaption>`
+          : "";
+    return `<figure class="${cls}">${html}${under}</figure>`;
   };
   // an embedded note's text: its own embeds are links (no note in a note in a note)
   const nested = (md: string, at: string) => renderer(hub, at, { flat: true })(md);
@@ -184,6 +213,12 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
   let under = 1;
   const underOf = new WeakMap<object, number>();
   m.use({
+    hooks: {
+      processAllTokens(tokens) {
+        follow(tokens);
+        return tokens;
+      },
+    },
     walkTokens(t) {
       if (t.type === "heading") under = t.depth;
       else if (t.type === "code" && referenceOf(t.lang)) underOf.set(t, under);
@@ -252,13 +287,26 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       },
       // an embed's card is a block: a line that is only an embed is the card, not a paragraph round it, and a line
       // with one among its words is a block too (a <div> can't sit in a <p>: a browser would cut the <p> there)
-      paragraph(t: Tokens.Paragraph) {
-        const inner = this.parser.parseInline(t.tokens);
-        const said = t.tokens.filter((x) => !(x.type === "text" && !x.raw.trim()));
-        const fig = said.length === 1 ? figure(said[0], inner.trim()) : "";
-        if (fig) return `${fig}\n`;
+      paragraph(t: Paragraph) {
+        if (t.taken) return ""; // drawn above, as the caption of its picture
+        // each token drawn once: a missing file is told once
+        const drawn = t.tokens.map((x) => this.parser.parseInline([x]));
+        const inner = drawn.join("");
+        const [first, line, more] = said(t.tokens);
+        // a picture alone, its caption the paragraph after it; or the italic line right under it, in the same paragraph
+        const joined =
+          !!line && !more && line.type === "em" && t.tokens.some((x) => x.type !== "em" && x.raw.includes("\n"));
+        if (first && shows(first) && (!line || joined)) {
+          const next = !line && t.after ? italic(t.after.tokens) : null,
+            words = joined ? (line.tokens ?? []) : next,
+            fig = figure(first, drawn[t.tokens.indexOf(first)], words ? this.parser.parseInline(words) : undefined);
+          if (fig) {
+            if (next) t.after!.taken = true;
+            return `${fig}\n`;
+          }
+        }
         if (!inner.includes("<div")) return false;
-        return said.length === 1 ? `${inner}\n` : `<div class="para">${inner}</div>\n`;
+        return said(t.tokens).length === 1 ? `${inner}\n` : `<div class="para">${inner}</div>\n`;
       },
       // a cell (a fenced block in a runtime's language): its code and its saved output, no Run; a `reference` block:
       // the app's keys, commands, settings or messages from its export file (reference.ts), where the hub gives files (not
