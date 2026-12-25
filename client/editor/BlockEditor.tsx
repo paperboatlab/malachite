@@ -48,7 +48,7 @@ import { roles } from "./roles.ts";
 import type { DocStates, EditorPalette } from "@paperboatlab/ui/editor";
 import { calloutKind } from "../../shared/reader/callouts.ts";
 import { isWebPicture } from "../../shared/reader/embeds.ts";
-import { isWebAddress, wikiLink } from "../../shared/wikilink.ts";
+import { codeParts, isWebAddress, wikiLink } from "../../shared/wikilink.ts";
 import { icon } from "../../shared/reader/render.ts";
 import {
   COPY_NONCE,
@@ -738,7 +738,12 @@ function litView(
       return inlineMedia(embeds, { wiki: true, target: m[2].trim(), alt: (m[4] ?? "").trim() }, acts, view.editable);
     // any other web address embedded in a line is a web link there, followed by a click as any
     el.className = m?.[1] && !web ? "pm-embed-link" : "cm-lp-link cm-lp-wiki";
-    el.textContent = litWords(src, kind);
+    // what stands between backticks in a link's words is code, as the reader draws it
+    el.replaceChildren(
+      ...codeParts(litWords(src, kind)).map((p, i) =>
+        i % 2 ? Object.assign(document.createElement("code"), { textContent: p }) : p,
+      ),
+    );
     if (!m || !act) return { dom: el };
     const embed = !!m[1],
       target = m[2].trim();

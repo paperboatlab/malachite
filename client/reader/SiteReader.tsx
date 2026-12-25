@@ -21,6 +21,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { BookContents, SearchPage, SiteVersions } from "../../shared/reader/book.ts";
 import { HELP } from "../help.ts";
+import { linkTips } from "./linkTips.ts";
 import { useLocalTimes } from "./localTime.ts";
 import { useMeshes } from "./meshes.ts";
 import { OUTLINE_STORE } from "./outline.ts";
@@ -84,7 +85,9 @@ export function readPage(doc: Document, url: string, root: string, id: string): 
   }
   for (const attr of ["src", "poster"])
     for (const el of article.querySelectorAll(`[${attr}]`)) el.setAttribute(attr, whole(el.getAttribute(attr) ?? ""));
-  const headings = [...article.querySelectorAll<HTMLElement>("h2[id], h3[id]")].map((h) => ({
+  // an embedded note's headings are no part of this page's (render.ts)
+  const own = "h2[id]:not([data-embedded]), h3[id]:not([data-embedded])";
+  const headings = [...article.querySelectorAll<HTMLElement>(own)].map((h) => ({
     id: h.id,
     text: h.textContent?.trim() ?? "",
     level: h.tagName === "H2" ? 2 : 3,
@@ -145,6 +148,7 @@ export function SiteReader({
   const docBox = useRef<HTMLDivElement>(null);
   useLocalTimes(docBox, page?.html ?? ""); // a cell's ran time in the reader's zone
   useMeshes(docBox, page?.html ?? "", MESH_JS);
+  useEffect(() => (docBox.current ? linkTips(docBox.current) : undefined), [page?.html]);
   const [failed, setFailed] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [words, setWords] = useState<SearchPage[] | null>(null);

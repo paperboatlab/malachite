@@ -18,6 +18,7 @@ import type { Contents } from "../../shared/reader/contents.ts";
 import type { ReaderConf } from "../../shared/types.ts";
 import { HELP } from "../help.ts";
 import { rawSrc } from "../../shared/reader/embeds.ts";
+import { linkTips } from "./linkTips.ts";
 import { useLocalTimes } from "./localTime.ts";
 import { useMeshes } from "./meshes.ts";
 import { OUTLINE_STORE } from "./outline.ts";
@@ -66,6 +67,7 @@ function ReaderPage({ first }: { first: Look }) {
   const docBox = useRef<HTMLDivElement>(null);
   useLocalTimes(docBox, page?.html ?? ""); // a cell's ran time in the reader's zone
   useMeshes(docBox, page?.html ?? "", MESH_JS, rawSrc);
+  useEffect(() => (docBox.current ? linkTips(docBox.current) : undefined), [page?.html]);
   // a picture, or a video's expand key, fills the window (malachite#442); the doc comes after the first render, and the
   // kit's hook follows it
   const lightbox = useLightbox(docBox);

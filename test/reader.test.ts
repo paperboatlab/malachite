@@ -311,7 +311,7 @@ test("every embed's static form: the fixture hub's pages are their kept copies",
       card("Embed e1.md#Result"),
       /E1 on the rig[\s\S]*It <strong>held<\/strong>[\s\S]*data-wl="fit.py">fit.py<\/a>/,
     );
-    assert.match(card("Embed e1.md"), /<img src="\/api\/raw\?path=pictures%2Fdot\.png" alt="">/);
+    assert.match(card("Embed e1.md"), /<img src="\/api\/raw\?path=pictures%2Fdot\.png" alt="dot\.png">/);
     assert.match(card("Embed e1.md#Nope"), /has no heading “Nope”\. It has:[\s\S]*Result/);
     // a CSV's plot as SVG, names as rows, over 1 MB named
     assert.match(card("Embed runs/run.csv"), /4 rows · 3 columns[\s\S]*theta[\s\S]*<svg class="rd-plot"/);
@@ -345,7 +345,7 @@ test("every embed's static form: the fixture hub's pages are their kept copies",
     assert.match(html, /<span class="katex">/);
     assert.match(html, /<div class="math-block"><span class="katex-display">/);
     assert.match(html, /class="callout accent" data-callout="tip"/);
-    assert.match(html, /<td><a class="wl" data-wl="e1.md">e1<\/a><\/td>/);
+    assert.match(html, /<td><a class="wl" data-wl="e1.md" data-tip="e1" data-titled>E1 on the rig<\/a><\/td>/);
     assert.doesNotMatch(html, /<p>\s*<div/, "a card is never inside a paragraph");
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -472,7 +472,7 @@ test("a toctree block is the list of its notes' titles, a link each, never code"
   assert.ok(!html.includes("[["), "no wiki text");
   assert.match(
     html,
-    /<h2>Write<\/h2>\s*<ul class="toctree">\s*<li><a class="wl" data-wl="guides\/new-script\.md">New script<\/a><\/li>\s*<li><a class="wl" data-wl="guides\/split-into-cells\.md">Cells<\/a><\/li>\s*<\/ul>\s*<h2>Run<\/h2>\s*<ul class="toctree">\s*<li><a class="wl" data-wl="guides\/run-code\.md">Run code<\/a><\/li>/,
+    /<h2>Write<\/h2>\s*<ul class="toctree">\s*<li><a class="wl" data-wl="guides\/new-script\.md" data-tip="guides\/new-script">New script<\/a><\/li>\s*<li><a class="wl" data-wl="guides\/split-into-cells\.md" data-tip="guides\/split-into-cells">Cells<\/a><\/li>\s*<\/ul>\s*<h2>Run<\/h2>\s*<ul class="toctree">\s*<li><a class="wl" data-wl="guides\/run-code\.md" data-tip="guides\/run-code">Run code<\/a><\/li>/,
   );
 });
 

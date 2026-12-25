@@ -371,6 +371,8 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
       help: (id) => sections.push({ id, note: rel }),
       guides: pageGuides(so.guides, out),
       hidden: isHidden,
+      // only a page of the export gives its title to a link: a note left out keeps the words written
+      title: (p) => (pages.includes(p) ? index.items.get(p)?.title : undefined),
     });
     const body = withHeadingIds(page.html);
     meshes ||= hasMesh(page.html);

@@ -87,13 +87,18 @@ export const icon = (name: IconName, cls = "") => {
 const sizeOf = (b: number) =>
   b < 1e3 ? `${b} B` : b < 1e6 ? `${Math.round(b / 1e3)} kB` : `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`;
 
+/** Where a link to a note leads, in the words the note wrote, said on hover (client/reader/linkTips.ts); `titled`: the
+ *  link's own words are the note's title instead (the heading ids keep the written ones: book.ts). */
+export type LinkTip = { words: string; titled?: boolean };
+const tipAttrs = (t: LinkTip | undefined) => (t ? ` data-tip="${esc(t.words)}"${t.titled ? " data-titled" : ""}` : "");
+
 /** A link to a hub file: `data-wl` for the page, `href` where the hub gives one, at `heading` when one is given (the
  *  file stays in `data-wl`, which the editor opens as a path). */
-export const fileLink = (hub: ReaderHub, p: string, text: string, cls = "wl", heading?: string) => {
+export const fileLink = (hub: ReaderHub, p: string, text: string, cls = "wl", heading?: string, tip?: LinkTip) => {
   const h = hub.href?.(heading ? `${p}#${heading}` : p);
   // a file the hub hides is no page and no link: its words alone, without its path (an embed's head keeps its place)
   if (hub.hidden?.(p.split("#")[0])) return cls === "rpath" ? `<span class="rpath">${text}</span>` : text;
-  return `<a class="${cls}" data-wl="${esc(p)}"${h ? ` href="${esc(h)}"` : ""}>${text}</a>`;
+  return `<a class="${cls}" data-wl="${esc(p)}"${h ? ` href="${esc(h)}"` : ""}${tipAttrs(tip)}>${text}</a>`;
 };
 
 /** A link to a web address (`words` already HTML), opened outside the hub. */
@@ -129,9 +134,11 @@ function frame(
   body: string,
 ) {
   const name = o.crumb?.length ? `${o.path}#${o.crumb.at(-1)}` : o.path;
+  // a note's head is a link to it, by its title: where it leads on hover, as any link to a note
+  const tip = hub.title && /\.md$/i.test(o.path) ? { words: o.path.replace(/\.md$/i, "") } : undefined;
   return (
     `<div class="cell runcard embedcard static ${o.kind}${o.bad ? " bad" : ""}" role="group" aria-label="Embed ${esc(name)}">` +
-    `<div class="chd">${icon(fileIconFor(o.path, "file").icon, "rd-glyph")}${fileLink(hub, o.path, esc(o.title ?? o.path), "rpath")}` +
+    `<div class="chd">${icon(fileIconFor(o.path, "file").icon, "rd-glyph")}${fileLink(hub, o.path, esc(o.title ?? o.path), "rpath", undefined, tip)}` +
     (o.crumb ?? [])
       .map((c) => `<span class="fcrumb"><span aria-hidden="true">›</span><b>${esc(c)}</b></span>`)
       .join("") +
@@ -242,10 +249,11 @@ export function mediaHtml(hub: ReaderHub, p: string, alt: string): string {
 
 /** A picture: the file, or the light and dark pair it is one of (pairs.ts), each shown in its theme by app.css. */
 export function pictureHtml(hub: ReaderHub, p: string, alt: string, cls = ""): string {
+  const words = alt || baseName(p); // as the editing view: a picture with no words is named by its file
   const img = (f: string, side?: "light" | "dark") => {
     const c = [cls, side && `pair-${side}`].filter(Boolean).join(" "),
       w = hub.width?.(f);
-    return `<img${c ? ` class="${c}"` : ""} src="${esc((hub.src ?? rawSrc)(f))}" alt="${esc(alt)}"${w ? ` width="${w}"` : ""}>`;
+    return `<img${c ? ` class="${c}"` : ""} src="${esc((hub.src ?? rawSrc)(f))}" alt="${esc(words)}"${w ? ` width="${w}"` : ""}>`;
   };
   const pair = pairOf(p, (t) => hub.resolve(t) === t);
   return pair ? img(pair.light, "light") + img(pair.dark, "dark") : img(p);

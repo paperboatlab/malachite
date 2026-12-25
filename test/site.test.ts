@@ -152,7 +152,7 @@ test("the export: its files, links that resolve, pages that read without script"
   assert.match(wiring, /<h2 id="ports">Ports<\/h2>/, "headings carry ids");
   assert.match(wiring, /<a rel="prev" href="placing.html"><small>Previous<\/small> Placing blocks<\/a>/);
   assert.ok(!/rel="next"/.test(wiring), "the last page has no next");
-  assert.match(wiring, /href="\.\.\/index.html">the start<\/a>/);
+  assert.match(wiring, /href="\.\.\/index.html" data-tip="index">the start<\/a>/);
   assert.match(wiring, /<a class="wl" data-wl="data\/raw.csv">raw data<\/a>/, "a file no page shows: no link out");
   assert.match(wiring, /page 5 of 5/);
   assert.match(wiring, /<title>Wiring a station · Rig guide<\/title>/);
@@ -248,10 +248,10 @@ test("Other pages hidden by the hub are left out", { skip }, async () => {
   const search = JSON.parse(fs.readFileSync(path.join(out, "reader/search.json"), "utf8"));
   assert.ok(!search.pages.some((p: { page: string }) => p.page === "glossary"));
   assert.ok(!/Other pages/.test(fs.readFileSync(path.join(out, "index.html"), "utf8")));
-  // a link to a hidden page is no link out
+  // a link to a hidden page is no link out, and says nothing of it but what was written
   assert.match(
     fs.readFileSync(path.join(out, "getting-started.html"), "utf8"),
-    /<a class="wl" data-wl="glossary.md">glossary<\/a>/,
+    /<a class="wl" data-wl="glossary.md" data-tip="glossary">glossary<\/a>/,
   );
   // no reader.toml title: the hub's name, Malachite's mark (no icon)
   const contents = JSON.parse(fs.readFileSync(path.join(out, "reader/contents.json"), "utf8"));
@@ -302,7 +302,10 @@ test("a link to another page's heading: an href with its #heading; the check fai
   const out = path.join(tmp, "site");
   const r = await exportSite(open(root), out, dist(path.join(tmp, "dist")));
   const html = fs.readFileSync(path.join(out, "glossary.html"), "utf8");
-  assert.match(html, /<a class="wl" data-wl="stations\/wiring.md#ports" href="stations\/wiring.html#ports">ports<\/a>/);
+  assert.match(
+    html,
+    /<a class="wl" data-wl="stations\/wiring.md#ports" href="stations\/wiring.html#ports" data-tip="stations\/wiring › ports">ports<\/a>/,
+  );
   const said = r.problems.filter((p) => p.level === "error").map((p) => `${p.kind} ${p.note}: ${p.message}`);
   assert.ok(
     said.some((s) => s.startsWith("link-to-heading glossary.md: stations/wiring.md#nowhere")),

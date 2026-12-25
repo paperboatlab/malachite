@@ -52,19 +52,21 @@ test("the renderer: a pair, a picture, a missing twin; in an embedded note too",
   const PAIR =
     '<img class="rd-media pair-light" src="/f/shots/run-light.webp" alt="Run">' +
     '<img class="rd-media pair-dark" src="/f/shots/run-dark.webp" alt="Run">';
+  const figure = (img: string, words = "") =>
+    `<figure class="media img">${img}${words ? `<figcaption>${words}</figcaption>` : ""}</figure>\n`;
   // either name draws the pair, the light one first; both files are asked for (the export copies both)
-  assert.equal(page("![[shots/run-light.webp|Run]]\n"), `<p>${PAIR}</p>\n`);
-  assert.equal(page("![[shots/run-dark.webp|Run]]\n"), `<p>${PAIR}</p>\n`);
-  assert.equal(page("![Run](../shots/run-light.webp)\n"), `<p>${PAIR}</p>\n`);
+  assert.equal(page("![[shots/run-light.webp|Run]]\n"), figure(PAIR, "Run"));
+  assert.equal(page("![[shots/run-dark.webp|Run]]\n"), figure(PAIR, "Run"));
+  assert.equal(page("![Run](../shots/run-light.webp)\n"), figure(PAIR, "Run"));
   assert.deepEqual(new Set(srcs), new Set(["shots/run-light.webp", "shots/run-dark.webp"]));
   // a picture alone, and one whose twin is missing: the picture
   assert.equal(
     page("![[pictures/dot.png|A dot]]\n"),
-    '<p><img class="rd-media" src="/f/pictures/dot.png" alt="A dot"></p>\n',
+    figure('<img class="rd-media" src="/f/pictures/dot.png" alt="A dot">', "A dot"),
   );
   assert.equal(
     page("![[shots/lone-light.webp]]\n"),
-    '<p><img class="rd-media" src="/f/shots/lone-light.webp" alt=""></p>\n',
+    figure('<img class="rd-media" src="/f/shots/lone-light.webp" alt="lone-light.webp">'),
   );
   // a note embedded in the page: its picture is the pair too
   assert.match(

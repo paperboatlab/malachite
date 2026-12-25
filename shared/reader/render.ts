@@ -11,8 +11,9 @@ import { isAlgorithm } from "../algorithm.ts";
 import { LANGS } from "../langs.ts";
 import { highlight, highlightLang } from "./highlight.ts";
 import { roleHtml, type Role } from "./roles.ts";
+import { isDiagram } from "../diagram.ts";
 import { startable, startKind } from "../starters.ts";
-import { isWebAddress, webWords, wikiLink, wikiParts } from "../wikilink.ts";
+import { codeParts, isWebAddress, webWords, wikiLink, wikiParts } from "../wikilink.ts";
 import { algorithmHtml } from "./algorithm.ts";
 import { calloutKind } from "./callouts.ts";
 import { cellCode } from "./cellCode.ts";
@@ -44,9 +45,10 @@ export const ready = (): Promise<unknown> => loadMath();
 /** The files an embed draws as a card of its own (a flow, a note, a CSV, a Modelica file, a run card), from
  *  `![[x]]` or `![](x)` alike. */
 const CARD = /\.(ps[fst]|md|csv|mo|jl|py)$/i;
-type Wiki = Tokens.Generic & { embed: boolean; target: string; part: string; label: string };
+type Wiki = Tokens.Generic & { embed: boolean; target: string; part: string; label: string; words: string };
 type Math = Tokens.Generic & { tex: string };
 const INLINE = new RegExp(`^${INLINE_MATH.source}`);
+const COMMENT = /<!--[\s\S]*?-->/g;
 
 export type RenderOptions = {
   /** A link to a file not written yet offers to create it (`data-wl` to where Create makes it); never in an example
@@ -78,14 +80,40 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
   // where the text being drawn stands: the algorithms counted so far, and the last heading's level
   let algorithms = 0,
     heading = 1;
+  /** A wikilink's words as HTML: what stands between backticks is code, as the editing view draws it. */
+  const linkWords = (words: string) =>
+    codeParts(words)
+      .map((p, i) => (i % 2 ? `<code>${inCell ? cellCode(p) : esc(p)}</code>` : esc(p)))
+      .join("");
+  /** A picture on a line of its own as the editing view draws one (noteDocument.ts `asEmbed`): a figure, its words the
+   *  caption; a diagram in its own figure (Diagram.tsx). "" when `t`, drawn as `html`, is no picture. */
+  const figure = (t: Tokens.Generic, html: string) => {
+    const image = t.type === "image";
+    if (!(image || (t.type === "wiki" && t.embed)) || !/^(<a [^>]*>)?<img\b/.test(html)) return "";
+    const words = esc(image ? (t as Tokens.Image).text : (t as Wiki).words);
+    const [cls, caption] = isDiagram(image ? (t as Tokens.Image).href : (t as Wiki).target)
+      ? ["dg-fig", `<b>${words}</b>`]
+      : ["media img", words];
+    return `<figure class="${cls}">${html}${words ? `<figcaption>${caption}</figcaption>` : ""}</figure>`;
+  };
   // an embedded note's text: its own embeds are links (no note in a note in a note)
   const nested = (md: string, at: string) => renderer(hub, at, { flat: true })(md);
+  /** A wikilink to hub file `p`. To a note, in a page the reader shows (`hub.title`): on hover, where it leads as the
+   *  note wrote it, and with no words of its own the note's title for words. The editing view keeps what was typed. */
+  const wikiFileLink = (p: string, target: string, part: string, words: string, label: string) => {
+    const note = !!hub.title && /\.md$/i.test(p);
+    const title = note && !words && !hub.hidden?.(p) ? hub.title?.(p) : undefined;
+    const said = title ? (part ? `${title} › ${part}` : title) : label;
+    const tip = note ? { words: part ? `${target} › ${part}` : target, titled: !!title } : undefined;
+    // a note's heading (`[[page#Heading]]`, or its id): the page at that heading, and the export checks it
+    return fileLink(hub, p, linkWords(said), "wl", part && /\.md$/i.test(p) ? slug(part) : undefined, tip);
+  };
   /** An embed of hub file `p`: in a flat note, a picture or a link; else its static form. */
-  const embed = (p: string, part: string, alt: string, label: string) =>
+  const embed = (p: string, target: string, part: string, alt: string, label: string) =>
     flat
       ? mediaOf(p) === "image"
         ? pictureHtml(hub, p, alt)
-        : fileLink(hub, p, esc(label))
+        : wikiFileLink(p, target, "", alt, label)
       : embedHtml(hub, p, part, alt, nested);
   /** The platform guide's page `id` ("" its start) for a reference block's line on the shared entries: this hub's own
    *  page when it is the platform's, else the guide's address in this build; null when there is none (text). */
@@ -126,26 +154,25 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       const p = w && resolve(w[2].trim());
       if (!w || !p || hiddenLine(raw)) return [];
       const label = (w[4] ?? "").trim() || hub.title?.(p) || p.replace(/\.md$/i, "");
-      return [`<li>${fileLink(hub, p, esc(label))}</li>`];
+      return [`<li>${fileLink(hub, p, linkWords(label), "wl", undefined, { words: w[2].trim() })}</li>`];
     });
     return items.length ? `<ul class="toctree">\n${items.join("\n")}\n</ul>\n` : "";
   };
-  const wikiHtml = ({ embed: isEmbed, target, part, label }: Omit<Wiki, "type" | "raw">): string => {
-    if (!target) return fileLink(hub, here, esc(label), "wl", slug(part));
+  const wikiHtml = ({ embed: isEmbed, target, part, label, words }: Omit<Wiki, "type" | "raw">): string => {
+    if (!target) return fileLink(hub, here, linkWords(label), "wl", slug(part));
     if (isWebAddress(target))
       return isEmbed && isWebPicture(target)
         ? webPicture(target, label, flat ? "" : "rd-media", !linked)
-        : webLink(target, esc(label));
+        : webLink(target, linkWords(label));
     const p = resolve(target);
     if (!p) {
       miss(target, isEmbed ? "embed" : "link");
       const to = createPath(target, true, here);
       if (isEmbed) return missCard(to, target);
-      return missLink(can(to) ? to : target, esc(label));
+      return missLink(can(to) ? to : target, linkWords(label));
     }
-    if (isEmbed) return embed(p, part, label === target ? "" : label, label);
-    // a note's heading (`[[page#Heading]]`, or its id): the page at that heading, and the export checks it
-    return fileLink(hub, p, esc(label), "wl", part && /\.md$/i.test(p) ? slug(part) : undefined);
+    if (isEmbed) return embed(p, target, part, words, label);
+    return wikiFileLink(p, target, part, words, label);
   };
   /** A link in an algorithm's step: a link, an embed there too (a line holds no card). */
   const stepLink = (x: RegExpExecArray) => {
@@ -207,16 +234,31 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       },
     ],
     renderer: {
-      // a table's widths comment (pipeTable.ts) is not shown; any other HTML shows as text
-      html: (t: Tokens.HTML | Tokens.Tag) => (/^<!-- table widths: [\w ]+ -->\s*$/.test(t.text) ? "" : esc(t.text)),
+      // a comment is not shown, as a browser shows none (a table's widths comment is one, pipeTable.ts); any other
+      // HTML shows as text
+      html: (t: Tokens.HTML | Tokens.Tag) => {
+        const rest = t.text.replace(COMMENT, "");
+        return rest.trim() ? esc(rest) : "";
+      },
+      // a to-do's box, as the editing view draws it (BlockEditor.tsx); not `disabled`, which would grey it
+      checkbox: (t: Tokens.Checkbox) =>
+        `<input type="checkbox" class="pm-check"${t.checked ? " checked" : ""} tabindex="-1" aria-disabled="true" aria-label="Done"> `,
+      // the heading above an algorithm says its title's level; an embedded note's heading is marked: it is no part of
+      // this page's On this page (book.ts, SiteReader.tsx)
+      heading(t: Tokens.Heading) {
+        heading = t.depth;
+        if (!flat) return false;
+        return `<h${t.depth} data-embedded>${this.parser.parseInline(t.tokens)}</h${t.depth}>\n`;
+      },
       // an embed's card is a block: a line that is only an embed is the card, not a paragraph round it, and a line
       // with one among its words is a block too (a <div> can't sit in a <p>: a browser would cut the <p> there)
       paragraph(t: Tokens.Paragraph) {
         const inner = this.parser.parseInline(t.tokens);
+        const said = t.tokens.filter((x) => !(x.type === "text" && !x.raw.trim()));
+        const fig = said.length === 1 ? figure(said[0], inner.trim()) : "";
+        if (fig) return `${fig}\n`;
         if (!inner.includes("<div")) return false;
-        return t.tokens.filter((x) => !(x.type === "text" && !x.raw.trim())).length === 1
-          ? `${inner}\n`
-          : `<div class="para">${inner}</div>\n`;
+        return said.length === 1 ? `${inner}\n` : `<div class="para">${inner}</div>\n`;
       },
       // a cell (a fenced block in a runtime's language): its code and its saved output, no Run; a `reference` block:
       // the app's keys, commands, settings or messages from its export file (reference.ts), where the hub gives files (not
@@ -246,11 +288,6 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         const known = highlightLang(t.lang);
         if (!known) return false;
         return `<pre class="code example"><code class="language-${esc(known)}">${highlight(known, t.text)}</code></pre>\n`;
-      },
-      // the heading above an algorithm says its title's level
-      heading(t: Tokens.Heading) {
-        heading = t.depth;
-        return false;
       },
       tablecell(t: Tokens.TableCell) {
         inCell = true;
@@ -282,6 +319,9 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         linked++;
         const text = this.parser.parseInline(t.tokens);
         linked--;
+        // bare `name@1.11` in running text is a package and its version, not an address: one ends in letters
+        if (t.raw === t.text && t.href === `mailto:${t.text}` && !/\.([a-z]+|xn--[a-z0-9-]+)$/i.test(t.text))
+          return text;
         if (/^(https?:|mailto:)/i.test(t.href)) return webLink(t.href, text);
         if (isGuideHref(t.href)) {
           // the hub's own guide: a link to its page here (the export's check looks at it as at any link)
@@ -309,7 +349,10 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
         if (file && !at) miss(t.href, "link");
         if (startKind(to) && !resolve(to)) return missLink(to, text);
         // the file resolved, with its #heading (or query) kept after it
-        return fileLink(hub, resolve(to) ?? (at ? at + t.href.slice(file.length) : decoded(dir + t.href)), text);
+        const dest = resolve(to) ?? (at ? at + t.href.slice(file.length) : decoded(dir + t.href));
+        const note = hub.title ? /^([^#?]+)\.md(?:#(.+))?$/i.exec(dest) : null;
+        const tip = note ? { words: note[2] ? `${note[1]} › ${decoded(note[2])}` : note[1] } : undefined;
+        return fileLink(hub, dest, text, "wl", undefined, tip);
       },
       image(t: Tokens.Image) {
         if (isWebAddress(t.href)) return webPicture(t.href, t.text, flat ? "" : "rd-media", !linked);

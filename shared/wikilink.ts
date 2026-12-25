@@ -23,6 +23,9 @@ export const linkAddress = (typed: string) =>
   isWebAddress(typed) ? typed.trim().replace(/\]/g, "%5D").replace(/\|/g, "%7C") : null;
 /** A web link's words: its label, else the address. */
 export const webWords = (address: string, label?: string) => label?.trim() || address.trim();
+/** A link's words in turn: plain, what stood between backticks (code), plain… The reader and the editing view draw
+ *  every second one as code. */
+export const codeParts = (words: string) => words.split(/`([^`]+)`/);
 
 /** The pattern of one link, its groups: 1 the `!` of an embed (or none), 2 the target (a web address whole), 3 the
  *  `#part` (with its `#`), 4 the label. `bang`: the first group's pattern (`!?`, or `!` for an embed only); `empty`: a
@@ -48,6 +51,7 @@ export function wikiParts(x: RegExpExecArray) {
     embed: x[1] === "!",
     target,
     part,
+    words: (x[4] ?? "").trim(), // what an embed says of itself: a picture's caption and alternative text
     label: isWebAddress(x[2])
       ? webWords(x[2], x[4])
       : (x[4] ?? (part ? (target ? `${target} › ${part}` : part) : x[2])).trim(),
