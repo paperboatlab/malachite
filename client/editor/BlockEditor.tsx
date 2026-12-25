@@ -40,6 +40,7 @@ import { blockKinds, type BlockKind } from "./blocks.ts";
 import { MARKER, calloutOf, callouts, toggleFold } from "./calloutBlock.ts";
 import { codeHighlight, highlightKey } from "./highlight.ts";
 import { FindBar, findMarks } from "./find.tsx";
+import { bring } from "./livePlugin.ts";
 import { mergeStep } from "./mergeDoc.ts";
 import { redo, undo } from "./ownUndo.ts";
 import { attachRichTextPresence } from "@paperboatlab/collab/rich-text/presence";
@@ -1048,11 +1049,10 @@ export function BlockEditor({
     );
     return true;
   };
-  // live editing ended while the note shows: the editor goes on as any other's, with its caret and its history
-  const alone = useRef(() => {});
-  useEffect(() => {
-    if (!session) alone.current();
-  }, [session]);
+  // live editing began or ended while the note shows: the editor goes on, with its caret; its history is the
+  // session's from there on, and stays when that ends
+  const goesOn = useRef((_: LiveSession | undefined) => {});
+  useEffect(() => goesOn.current(session), [session]);
   useEffect(() => {
     let live = session;
     const kept = !session && path && states ? states.take<KeptBlocks>(`${path}#blocks`, text) : undefined;
@@ -1336,7 +1336,8 @@ export function BlockEditor({
       },
     });
     session?.attach(view);
-    const hidePeers = session?.socket && attachRichTextPresence(view, session, session.socket, notePresence);
+    const showPeers = (s?: LiveSession) => s?.socket && attachRichTextPresence(view, s, s.socket, notePresence);
+    let hidePeers = showPeers(session);
     viewRef.current = view;
     setView(view);
     onReady?.({
@@ -1425,11 +1426,28 @@ export function BlockEditor({
       live?.detach();
       live = undefined;
     };
-    alone.current = () => {
-      if (!live) return;
-      leave();
-      view.updateState(view.state.reconfigure({ plugins: [...own, ...plugins()] }));
-      detach = attach();
+    goesOn.current = (next) => {
+      if (next === live) return;
+      // a letter that is on the page and that the browser hasn't told of yet would go with the old state
+      (view as EditorView & { domObserver: { forceFlush(always: boolean): void } }).domObserver.forceFlush(true);
+      if (live) leave();
+      if (!next) {
+        view.updateState(view.state.reconfigure({ plugins: [...own, ...plugins()] }));
+        detach = attach();
+        return;
+      }
+      detach?.();
+      detach = undefined;
+      // the note begins as its text says; what no file holds (the space before the next word, an empty line), and what
+      // was typed since that text was taken, others see from here on too
+      const { doc, selection } = view.state,
+        tr = next.mounted([...own, ...plugins(true)]).tr.setMeta("addToHistory", false);
+      bring(tr, doc);
+      next.apply(tr.setSelection(Selection.fromJSON(tr.doc, selection.toJSON())));
+      live = next;
+      view.updateState(next.state);
+      next.attach(view);
+      hidePeers = showPeers(next);
     };
     return () => {
       if (live) leave();

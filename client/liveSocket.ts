@@ -9,7 +9,7 @@ export function liveSocket(fallback: Ask, recover: () => void) {
     onEvent: tell,
     online: () => wayNow() === "here",
     connect() {
-      if (!sharedHub || typeof WebSocket === "undefined") return;
+      if (!sharedHub() || typeof WebSocket === "undefined") return;
       const url = new URL(appBase + "/api/live/socket", location.href);
       url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
       url.searchParams.set("window", windowId);

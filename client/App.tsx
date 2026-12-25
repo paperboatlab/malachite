@@ -22,7 +22,7 @@ import {
   useToasts,
   writeStored,
 } from "@paperboatlab/ui";
-import { DocStates, editorOf, editorPatch, type EditorSettings, orderTabs } from "@paperboatlab/ui/editor";
+import { editorOf, editorPatch, type EditorSettings, orderTabs } from "@paperboatlab/ui/editor";
 import { DocsWindow, normalizeReaderMargin, READER_MARGINS } from "@paperboatlab/ui/reader";
 import type { FileEntry, FileTreeHandle } from "@paperboatlab/ui/files";
 import {
@@ -307,7 +307,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     },
     // another window's or program's changes, in other lines than what is typed: into the editor that shows the file
     onMerged: (path, mine, merged, step) => {
-      if (step && path !== currentRef.current && docStates instanceof SharedStates) docStates.loaded(path, merged);
+      if (step && path !== currentRef.current && sharedHub()) docStates.loaded(path, merged);
       if (extOf(path) !== "md") {
         if (path === currentRef.current && plainView.current) mergeView(plainView.current, merged, step);
       } else if (path === currentRef.current && noteRef.current?.path === path) {
@@ -342,7 +342,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   }, []);
   // each file's undo, kept while other files show: the shown, a pinned or an unsaved one never
   // dropped for room
-  const [docStates] = useState(() => (sharedHub ? new SharedStates() : new DocStates()));
+  const [docStates] = useState(() => new SharedStates());
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const plainView = useRef<EditorView | null>(null);
@@ -365,7 +365,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   lockedRef.current = locked;
   const {
     session,
-    began,
     sessions,
     people,
     moved: liveMoved,
@@ -373,6 +372,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     onMoved: (from, to) => movedToRef.current(from, to),
     hub: wsId,
     note: !ro && note?.path === current ? note : null,
+    file: current,
     changed: (p, text) => {
       liveText(p, text);
       if (currentRef.current !== p) return;
@@ -389,10 +389,16 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       }
     },
     reload: (p) => load(p, true),
-    ended: (p, text, confirmed, tooLarge) => {
+    typed: (p) => ({ text: textOf(p), on: onDisk(p) }),
+    settle: async () => {
+      await saveAll();
+      // a file that waits for an answer (changed on disk in the lines typed here) is alone until it has it
+      while (unsavedFiles().some(clashed)) await new Promise((r) => setTimeout(r, 500));
+    },
+    ended: (p, text, file, sent, tooLarge) => {
       const shown = currentRef.current === p;
       if (tooLarge) show(toast("malachite.msg.live-too-large", { name: baseName(p) }));
-      if (!liveEnded(p, text, confirmed, shown) && shown) load(p, true);
+      if (!liveEnded(p, text, file, sent, shown) && shown) load(p, true);
     },
     lost: wordsKept,
   });
@@ -1098,7 +1104,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       <div
         className={`win frame${ws ? "" : " start"}`}
         data-save-notice={
-          (sharedHub &&
+          (sharedHub() &&
             toasts.some(
               (t) =>
                 t.msg === "malachite.msg.save-failed" ||
@@ -1205,7 +1211,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     links,
                     toc,
                     session,
-                    began,
                     editing: people
                       .filter((p) => p.note === current && p.state !== "lost")
                       .map((p) => p.name)

@@ -2529,6 +2529,37 @@ for (const reason of ["delete", "seal", "stream"] as const)
     }
   });
 
+test("another server's change that comes right before a live note is written stays, and so does what was typed", async () => {
+  const root = makeHub(path.join(tmp, "two"), { id: "h_two", name: "two" }),
+    file = path.join(root, "a.md");
+  fs.writeFileSync(file, NOTE);
+  const hub = new Hub(root),
+    theirs = new Hub(root),
+    edits = new Edits(hub, new History(hub)),
+    live = new Live({ hub: () => hub, edits: () => edits, commit: () => edits.version(), writeMs: 10 }),
+    res = { write: () => {}, end: () => {} } as unknown as http.ServerResponse,
+    write = hub.write.bind(hub);
+  let first = true;
+  hub.write = (...of) => {
+    if (first) theirs.setProp("a.md", "status", "done"); // a card dragged in the window of the other server
+    first = false;
+    write(...of);
+  };
+  try {
+    live.open(res, "own-window-1", null);
+    live.join({ window: "own-window-1", path: "a.md" }, null);
+    live.steps(
+      { window: "own-window-1", path: "a.md", epoch: 1, version: 0, steps: [type(NOTE, "one", " typed")] },
+      null,
+    );
+    await until(() => fs.readFileSync(file, "utf8").includes("\none typed\n"));
+    assert.match(fs.readFileSync(file, "utf8"), /^status: done$/m);
+  } finally {
+    live.close();
+    live.stop();
+  }
+});
+
 test("a note that can't be written: nothing is lost, the windows are told, and it is written when it can", async () => {
   const root = makeHub(path.join(tmp, "held"), { id: "h_held", name: "held" });
   fs.writeFileSync(path.join(root, "a.md"), NOTE);
