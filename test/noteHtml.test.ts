@@ -88,7 +88,11 @@ test("one page, everything inside, no script", { skip }, async () => {
   assert.match(html, /src="data:image\/png;base64,/, "the picture inside");
   assert.match(html, /src="data:image\/svg\+xml;base64,/, "the diagram inside");
   assert.match(html, /<svg[^>]*class="[^"]*plot/, "the CSV's plot as SVG");
-  assert.match(html, /<a class="wl" data-wl="notes\/method.md">the method<\/a>/, "a link to a note: its text");
+  assert.match(
+    html,
+    /<a class="wl" data-wl="notes\/method.md" data-tip="notes\/method">the method<\/a>/,
+    "a link to a note: its text",
+  );
   assert.match(html, /href="https:\/\/paperboatlab.org"/);
   assert.match(html, /Pull the arm, then let go\./, "an embedded section, inline");
   assert.match(html, /class="katex/, "math drawn");
