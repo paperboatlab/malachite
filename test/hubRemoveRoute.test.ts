@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { Control } from "../server/control.ts";
 import { known } from "../server/knownHubs.ts";
 import { serve } from "../server/main.ts";
-import { trust, trustedHubs } from "../server/trust.ts";
+import { HUB, trust, trustedHubs } from "./standIn.ts";
 
 const tmp = (p: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));
 const bin = path.join(tmp("hubrm-bin-"), "paperboat"),
@@ -22,6 +22,7 @@ case "$1 $2" in
   "package status") printf '{"packages":[{"name":"mytools","version":"0.3.0","hub":{"id":"h_rm","name":"Pump study","path":"x"},"dependencies":{},"pinned_by":null}]}' ;;
   "package check") echo '[]' ;;
   "package remove") echo '{"removed":true}' ;;
+  "hub new" | "hub remove") exec node "${HUB}" "$@" ;;
   *) echo '[]' ;;
 esac
 `,
@@ -67,7 +68,7 @@ test("remove a hub: what only it brought is offered; the removal forgets it, unt
     assert.equal(r.status, 200, JSON.stringify(r.json));
     assert.deepEqual(r.json.removed, ["mytools"]);
     assert.ok(!known().some((k) => k.id === "h_rm"), "forgotten");
-    assert.deepEqual(trustedHubs(), [], "its trust goes with it, as `malachite hub remove`");
+    assert.deepEqual(trustedHubs(), [], "its trust goes with it");
     assert.ok(fs.readFileSync(said, "utf8").includes("package remove mytools"));
     assert.ok(!fs.readFileSync(said, "utf8").includes("package remove copied"), "the copy's package stays");
   } finally {

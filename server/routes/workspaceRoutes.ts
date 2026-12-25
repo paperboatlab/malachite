@@ -8,7 +8,6 @@ import {
   addRecent,
   defaultFolder,
   dropRecent,
-  forget,
   hubAbove,
   infos,
   known,
@@ -22,7 +21,6 @@ import { paperboat, registryApps } from "../paperboatCli.ts";
 import { paperboatVersion } from "../control.ts";
 import { say } from "../../shared/messages.ts";
 import { HUB_HEADER, hubTag } from "../../shared/hubTag.ts";
-import { trust, untrust } from "../trust.ts";
 import { type Ctx, type Routes, Reply, refusal } from "./context.ts";
 
 /** The hub `folder` is in, or null. The one that is open (`open`) stays the one while its hub.toml can't be read. */
@@ -110,19 +108,18 @@ export const workspaceRoutes: Routes<Ctx> = {
       k && names.length
         ? await removeBrought(id, k.path, (a) => paperboat(a, undefined, 30 * 60_000), names)
         : { removed: [], failed: [] };
-    forget(id);
-    if (k) untrust(k.path, id);
+    if (k) await paperboat(["hub", "remove", k.path], undefined, 60_000); // off the list, and trusted no more
     return done;
   },
-  "POST /api/hubs/new": async ({ body, workspace, switchTo, need }) => {
-    // New hub…: in ~/Documents/paperboat/<name>, and Malachite works in it; trusted, as `hub new` makes it
+  "POST /api/hubs/new": async ({ body, workspace, switchTo }) => {
+    // New hub…: Paperboat makes it (`hub new`: one made here is trusted), in ~/Documents/paperboat/<name>, and Malachite
+    // works in it
     const name = String(body.name ?? "").trim();
     const dir = defaultFolder(name);
     if (fs.existsSync(dir)) throw new HubError(say("malachite.msg.hub-folder-exists", { path: dir }), 409);
-    fs.mkdirSync(dir, { recursive: true });
+    if (name.startsWith("-")) throw new HubError(say("malachite.msg.bad-request", { why: "a name, not an option" }));
+    await paperboat(["hub", "new", name, "--in", dir], undefined, 60_000);
     await switchTo(dir);
-    const { hub } = need();
-    trust(hub.id, hub.root);
     return { workspace: workspace() };
   },
   "GET /api/recent": async () => ({ version: 1, recent: recent() }),

@@ -57,7 +57,7 @@ session and streams the output back as events.
 | `scripts/` | Build, packaging, the docs export and the test sandbox ([scripts/README.md](scripts/README.md)) |
 | `test/` | `node --test` tests, one file per area; `test/roundtrip/` holds Markdown that must save byte for byte, `test/hubs/` the fixture docs hubs CI exports with the docs action |
 | `docs/` | The user docs: a Malachite hub (Markdown notes, `toctree` blocks for the contents, help ids in their front matter), exported by `malachite hub site` for the [site](https://github.com/paperboatlab/paperboatlab.github.io) and read in Malachite reader; `docs/export/` is generated from the code |
-| `commands.toml`, `addons.toml` | `cli` entry (`bin/malachite`): the three hub commands Malachite registers, `hub site`, `hub trust` and `hub untrust` (the other `paperboat hub …` commands ship with `paperboat`), and the add-on kind `template` |
+| `commands.toml`, `addons.toml` | `cli` entry (`bin/malachite`): the one hub command Malachite registers, `hub site` (the other `paperboat hub …` commands ship with `paperboat`), and the add-on kind `template` |
 
 ## Server modules
 
@@ -83,7 +83,7 @@ session and streams the output back as events.
 | `trust.ts`, `hubPackages.ts`, `hubToml.ts` | Trusted hubs (their own packages install without asking, their web pages and site export read their files); a hub's packages as it opens; `hub.toml [packages]` edited as text |
 | `readerConf.ts` | How Malachite reader shows the hub, `.paperboat/reader.toml`: its four keys read with their defaults and why one is wrong (a picture's size for the icon), a key changed in its place |
 | `make.ts`, `templates.ts` | Make a package from hub files; note templates (the `template` add-on kind) |
-| `cli.ts` | `malachite hub site`, `trust` and `untrust`, which `paperboat hub …` runs for those three words (every other hub command is Paperboat's own), and `malachite template …` (`addons.toml`) |
+| `cli.ts` | `malachite hub site`, which `paperboat hub site` runs (every other hub command is Paperboat's own), and `malachite template …` (`addons.toml`) |
 | `site.ts` | The site export (`paperboat hub site`, Ctrl K › Export hub as a site…): one page per note the reader shows, whole HTML that reads without script, the files they show, `reader/contents.json` (with a docs build's version, unreleased, and the site's versions and search: `--version`, `--unreleased`, `--site`, `--search`; a next build's pages show the Unreleased banner without script), `search.json` (each page's `url`) and `help.json`, `help/<id>.html` for each help id (the address released apps open for F1, going on to its page and heading; a `kit.msg.*` id no page documents to the platform's guide), the build's `dist/site/` (the reader's script) copied in, and `.malachite-site`, which lets the next export replace it; the folder last exported to, kept in `$PAPERBOAT_HOME/hubs/<id>/site.json`; `/site/`; `paperboat hub site` opens the hub read-only (`Hub`'s `readOnly`: nothing written in it or in `$PAPERBOAT_HOME`), so a checkout this machine doesn't know exports as it is |
 | `guides.ts` | The export's `--guides <file>` (each guide's base URL for this build, which the website writes, and its exported folder for `--check`) read for `pb:` links, with `--unreleased`; a guide's export read for its pages and headings |
 | `siteCheck.ts` | The export's `--check`: a link or an embed to no file (the renderer's `miss`), the contents' problems, the help ids against the hub's `export/help-ids.json` and their shape, a `reference` block it can't draw, a root `help` or `reader`, a `pb:` link to an unknown guide or to a page or heading its given export hasn't, a picture without its light or dark twin, a screenshot in `shots/` no page shows; each an error or a warning |
@@ -254,7 +254,7 @@ the same file (`test/roundtrip.test.ts`).
 | The reader's settings (`reader.toml`) | `server/readerConf.ts`, Settings › Hub › Reader in `ReaderSettings.tsx` |
 | How cells run | `server/sessions.ts`; the daemon side in `control.ts` and `runtime.ts` |
 | Versions and Restore | `server/history.ts` |
-| A `paperboat` add-on command | `server/cli.ts`, and `addons.toml`; a hub command Malachite keeps (`hub site`, `hub trust`, `hub untrust`): `commands.toml` |
+| A `paperboat` add-on command | `server/cli.ts`, and `addons.toml`; the hub command Malachite keeps (`hub site`): `commands.toml` |
 | The user docs | `docs/*.md`, a Malachite hub (how one is checked and exported: `docs/malachite-reader.md`); `docs/export/` is generated, never edited by hand |
 
 ## Making a change

@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { isTrustedHub } from "@paperboatlab/ui/app-server";
 import { peek } from "./hub.ts";
-import { askedBefore, canonical, markAsked, trust } from "./trust.ts";
+import { askedBefore, canonical, markAsked, setTrusted } from "./trust.ts";
 
 /** The paperboat CLI with --json (main.ts's `paperboat`): its answer, or its words thrown. */
 export type Run = (args: string[]) => Promise<any>;
@@ -221,8 +221,8 @@ export async function answer(
   a: { install: string[]; trust: boolean; asked: { name: string; version: string }[] },
 ) {
   const id = peek(root)?.id ?? "";
+  if (a.trust && id) await setTrusted(root, true, run); // first: when it can't be, nothing installs and the question stays
   if (id) markAsked(id, root, a.asked);
-  if (a.trust && id) trust(id, root);
   const rows: HubRow[] = await run(["package", "check", root]);
   const done = await installAll(
     root,

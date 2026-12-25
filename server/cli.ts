@@ -1,10 +1,9 @@
-// `malachite hub site|trust|untrust` (commands.toml registers them, so `paperboat hub site …` runs here) and `malachite
-// template …` (addons.toml's commands for the kind `template`). Every other hub command is Paperboat's.
+// `malachite hub site` (commands.toml registers it, so `paperboat hub site …` runs here) and `malachite template …`
+// (addons.toml's commands for the kind `template`). Every other hub command is Paperboat's.
 import fs from "node:fs";
 import path from "node:path";
 import { HubError, peek } from "./hub.ts";
 import { find, tilde } from "./knownHubs.ts";
-import { trust, untrust } from "./trust.ts";
 import { say } from "../shared/messages.ts";
 import * as templates from "./templates.ts";
 import { siteOf } from "./site.ts";
@@ -82,22 +81,6 @@ export function run(argv: string[]): number | Promise<number> {
   if (group !== "hub") throw new HubError(say("malachite.msg.cli-not-a-command", { group }));
 
   switch (verb) {
-    case "trust":
-    case "untrust": {
-      const h = find(need(0, "hub"));
-      if (h.missing) throw new HubError(say("malachite.msg.hub-folder-missing", { name: h.name, path: tilde(h.path) }));
-      const id = peek(h.path)?.id || h.id;
-      if (verb === "trust") trust(id, h.path);
-      else untrust(h.path, id);
-      out({ ...h, trusted: verb === "trust" }, () =>
-        console.log(
-          verb === "trust"
-            ? `trusted ${h.name}: its own packages install when it opens, without asking, and its web pages can read the hub's files`
-            : `${h.name} isn't trusted now: its own packages ask before they install, and its web pages can't read the hub's files`,
-        ),
-      );
-      return 0;
-    }
     case "site": {
       // the hub as a folder of pages (server/site.ts), as Ctrl K › Export hub as a site… writes it. The hub is a
       // folder (a checkout's docs/, known here or not) or a hub this machine knows, by its name or id; `--check`

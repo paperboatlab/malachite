@@ -6,9 +6,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { trust } from "../server/trust.ts";
 import { makeHub, skip, startApp, tempDir } from "./browser.ts";
 import { shoot } from "./shots.ts";
+import { trust } from "./standIn.ts";
 
 test("Read mode: a CSV's plot fits its card, 480 px and wide", { skip, timeout: 90_000 }, async () => {
   const tmp = tempDir("malachite-plot-");

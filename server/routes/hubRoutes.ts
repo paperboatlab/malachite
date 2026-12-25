@@ -3,7 +3,7 @@ import { isTrustedHub } from "@paperboatlab/ui/app-server";
 import { type Hub, HubError, type HubKey } from "../hub.ts";
 import { answer, askAgain, needsOf, openHub, ownFolder } from "../hubPackages.ts";
 import { conflictsIn, placeOf, tilde } from "../knownHubs.ts";
-import { trust, untrust } from "../trust.ts";
+import { setTrusted } from "../trust.ts";
 import { paperboat } from "../paperboatCli.ts";
 import { readerConf, setReader } from "../readerConf.ts";
 import { say } from "../../shared/messages.ts";
@@ -70,8 +70,7 @@ export const hubRoutes: Routes<HubCtx> = {
     hub.writable();
     const id = hub.conf.id;
     if (!id) throw new HubError(say("malachite.msg.hub-no-id", { hub: hub.name }), 409);
-    if (body.trusted === true) trust(id, hub.root);
-    else untrust(hub.root, id);
+    await setTrusted(hub.root, body.trusted === true, (a) => paperboat(a, undefined, 60_000));
     return { trusted: isTrustedHub(id, hub.root) };
   },
   "POST /api/hub/packages/answer": async ({ body, hub }) => {

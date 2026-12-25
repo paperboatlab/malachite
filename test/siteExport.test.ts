@@ -12,8 +12,8 @@ import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 import { RENDER_JS } from "../server/reader.ts";
 import { MARK } from "../server/site.ts";
-import { trust, untrust } from "../server/trust.ts";
 import { makeHub, skip, startApp, tempDir } from "./browser.ts";
+import { trust, untrust } from "./standIn.ts";
 
 const GUIDE: Record<string, string> = {
   "index.md": "# Rig guide\n\nRead this first.\n\n```toctree\n[[getting-started]]\n[[stations/index]]\n```\n",

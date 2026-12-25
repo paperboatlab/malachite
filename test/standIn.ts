@@ -1,9 +1,26 @@
 // A stand-in paperboat CLI for the browser tests: `settings set <json>` merges into settings.json (in `home`, `tmp/home`
-// unless given) as the CLI does (without its lock), any other command answers `other`. startApp runs it when a test
+// unless given) as the CLI does (without its lock), `hub trust` and the like keep the list of trusted hubs (standInHub.mjs),
+// any other command answers `other`. startApp runs it when a test
 // names no CLI of its own, so no test runs the paperboat on the machine's PATH (it writes its cache, and asks the net).
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+
+/** Paperboat's hub commands for a stand-in CLI: `node <HUB> hub trust <folder>`. */
+export const HUB = path.join(import.meta.dirname, "standInHub.mjs");
+const trustFile = () => path.join(process.env.PAPERBOAT_HOME!, "trusted-hubs.json");
+/** The hubs trusted, as Paperboat's list has them. */
+export const trustedHubs = (): { id: string; path: string }[] =>
+  fs.existsSync(trustFile()) ? JSON.parse(fs.readFileSync(trustFile(), "utf8")).hubs : [];
+const real = (p: string) => (fs.existsSync(p) ? fs.realpathSync(p) : path.resolve(p));
+function keep(hubs: { id: string; path: string }[]) {
+  fs.mkdirSync(path.dirname(trustFile()), { recursive: true });
+  const was = fs.existsSync(trustFile()) ? JSON.parse(fs.readFileSync(trustFile(), "utf8")) : { version: 1 };
+  fs.writeFileSync(trustFile(), JSON.stringify({ ...was, hubs }));
+}
+/** The hub in `root` claiming `id` trusted, and trusted no more, as `paperboat hub trust` and `untrust` leave the list. */
+export const trust = (id: string, root: string) => keep([...trustedHubs(), { id, path: real(root) }]);
+export const untrust = (root: string) => keep(trustedHubs().filter((h) => h.path !== real(root)));
 
 export function standInCli(tmp: string, other: unknown = [], home = path.join(tmp, "home")): string {
   const cli = path.join(tmp, "paperboat-standin"),
@@ -12,6 +29,7 @@ export function standInCli(tmp: string, other: unknown = [], home = path.join(tm
     cli,
     `#!/usr/bin/env node
 const fs = require("node:fs"), f = ${JSON.stringify(file)};
+if (process.argv[2] === "hub") process.exit(require("node:child_process").spawnSync(process.execPath, [${JSON.stringify(HUB)}, ...process.argv.slice(2)], { stdio: "inherit" }).status);
 if (process.argv[2] !== "settings") { console.log(${JSON.stringify(JSON.stringify(other))}); process.exit(0); }
 let s = {}; try { s = JSON.parse(fs.readFileSync(f, "utf8")); } catch {}
 const p = JSON.parse(require("node:fs").readFileSync(0, "utf8") || "{}"), fill = p.$fill; delete p.$fill;
