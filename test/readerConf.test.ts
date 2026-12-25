@@ -165,7 +165,11 @@ test("margin: Zen, Normal or Fill; anything else reads and is written as Normal"
     const c = readerConf(hub, notesOf(hub));
     assert.equal(c.margin, margin, written);
     assert.equal(c.written.margin, written, "the file's own text, for the pane");
-    assert.deepEqual(c.wrong, {});
+    assert.equal(
+      c.wrong.margin?.title,
+      written === "wide" ? 'margin is "zen", "normal" or "fill", not "wide"' : undefined,
+      "a margin there isn't is said",
+    );
   }
   fs.writeFileSync(readerFile(hub.root), "margin = 3\n");
   const notText = readerConf(hub, notesOf(hub));
@@ -235,6 +239,10 @@ test("a key is changed in its place: the rest of the file stays as written; one 
   const made = withReaderKey("", "title", "Guide")!;
   assert.match(made, /^# How Malachite reader shows this hub/);
   assert.equal(withReaderKey(made, "title", ""), null);
+  // one that an earlier Malachite made too: its first comment named another way to set the keys
+  const older = made.replace("› Reader.", "› Reader or `paperboat hub config`.");
+  assert.notEqual(older, made);
+  assert.equal(withReaderKey(older, "title", ""), null);
 });
 
 test("setReader: checked, written, logged; the file goes when all are defaults", () => {
@@ -345,6 +353,13 @@ test("[[links]]: those that can be drawn, three at most; each of the others says
     assert.deepEqual(readerLinks(text).links, [], text);
     assert.deepEqual(ids(text), [id], text);
   }
+  // a setting of the reader under a link is the link's, so it does nothing: said, and the link is drawn all the same
+  const below = readerLinks(`margin = "zen"\n${LINK("A")}shots_scale = 2\nmargin = "fill"\nnote = "ours"\n`);
+  assert.equal(below.links.length, 1);
+  assert.deepEqual(
+    below.wrongLinks.map((w) => w.title),
+    ["margin", "shots_scale"].map((k) => `${k} stands below a [[links]] line in reader.toml`),
+  );
   const many = readerLinks(["A", "B", "C", "D", "E"].map((t) => LINK(t)).join("\n") + LINK("F", "nothing"));
   assert.deepEqual(
     many.links.map((l) => l.title),

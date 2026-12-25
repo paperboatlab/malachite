@@ -993,6 +993,11 @@
       "title": "The link {title} is one too many"
     },
     {
+      "id": "malachite.msg.reader-key-below-links",
+      "kind": "message",
+      "title": "{key} stands below a [[links]] line in reader.toml"
+    },
+    {
       "id": "malachite.msg.reader-start-missing",
       "kind": "message",
       "title": "The start note {start} isn't in the hub"
@@ -1006,6 +1011,11 @@
       "id": "malachite.msg.reader-on-this-page",
       "kind": "message",
       "title": "on_this_page is \"shown\" or \"hidden\", not \"{value}\""
+    },
+    {
+      "id": "malachite.msg.reader-margin",
+      "kind": "message",
+      "title": "margin is \"zen\", \"normal\" or \"fill\", not \"{value}\""
     },
     {
       "id": "malachite.msg.reader-hidden",

@@ -121,7 +121,7 @@ test("setReader hidden: a list or comma-separated paths, written as a list, back
   setReader(hub, "hidden", "assets, ./shots/ , assets");
   assert.equal(
     fs.readFileSync(file, "utf8"),
-    '# How Malachite reader shows this hub. Set from Settings › Hub › Reader or `paperboat hub config`.\nhidden = ["assets", "shots"]\n',
+    '# How Malachite reader shows this hub. Set from Settings › Hub › Reader.\nhidden = ["assets", "shots"]\n',
   );
   assert.deepEqual(readerConf(hub, ["index.md"]).hidden, ["assets", "shots"]);
   assert.equal(readerConf(hub, []).written.hidden, '["assets","shots"]');
@@ -140,7 +140,7 @@ test("setReader hidden: a list or comma-separated paths, written as a list, back
   fs.writeFileSync(file, 'hidden = "assets"\n');
   const wrong = readerConf(hub, []);
   assert.deepEqual(wrong.hidden, []);
-  assert.equal(wrong.wrong.hidden?.id, "malachite.msg.reader-hidden");
+  assert.equal(wrong.wrong.hidden?.title, 'hidden is a list of paths, not "assets"');
   fs.writeFileSync(file, 'hidden = ["assets", "../out", "shots/"]\n');
   const mixed = readerConf(hub, []);
   assert.deepEqual(mixed.hidden, ["assets", "shots"], "the entry that is no path is left out");
