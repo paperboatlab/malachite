@@ -38,7 +38,7 @@ How long a deleted file stays in the [[guides/organise/manage-files#get-back-a-d
 
 ## Leave out
 
-Files that aren't part of the work, such as what a program can make again. They get no versions, **Files** doesn't list them, and the search doesn't find them. The files themselves stay in the folder.
+Files that aren't part of the work, such as what a program can make again. They get no versions, and Malachite passes over them everywhere: **Files** doesn't list them, also with **All files** on, the search doesn't find them, and a note can't show one or link to it. The files themselves stay in the folder.
 
 The patterns are those of Git:
 

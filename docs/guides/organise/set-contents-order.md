@@ -48,6 +48,8 @@ Rig guide
 3    Run a step test
 ```
 
+A page that isn't an `index.md` can have such a list too. Its pages then stand below it in the same way, wherever they are in the hub.
+
 In a long list, put a heading above each group of pages and give every group a block of its own. The headings then show in the contents too, as *Topics* and *Reference* do in this guide.
 
 ## Describe the pages in a table

@@ -55,6 +55,8 @@ The file goes back to its folder. If another file has the name by now, the old o
 
 **Files** leaves out what you rarely open: settings, environments and what programs produce. **All files** in the menu **⋮** shows them.
 
+What stands under **Leave out** in the [[reference/hub-settings#leave-out|hub's settings]] never shows, such as a folder `out`. For Malachite these files aren't there: a note can't show one or link to it, and the search doesn't find it.
+
 **Order**, in the same menu, sorts the files **By name** or in **Contents order**, the order in which a book lists its chapters. [[guides/organise/set-contents-order|Set the contents order]] explains it.
 
 **Set icon…** in the menu of a folder gives it an emoji instead of the folder sign, so that you find it at a glance. The icon belongs to the hub, and others who open the hub see it too. **Reset icon** takes it away.
@@ -71,7 +73,7 @@ The file goes back to its folder. If another file has the name by now, the old o
 | --- | --- |
 | An undo is refused | Something is in the way, such as a newer file with the old name. Rename that one and undo again. |
 | The menu greys **Rename…** and **Move to trash** | The hub is an example. [[guides/organise/open-an-example\|Copy it]] to change it. |
-| A file of the hub isn't in **Files** | Choose **All files**. Files in a folder `out` never show, because the hub's settings leave that folder out. |
+| A file of the hub isn't in **Files** | Choose **All files**. If it isn't there either, the hub's settings [[reference/hub-settings#leave-out\|leave it out]]. |
 
 ## See also
 

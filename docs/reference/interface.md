@@ -4,7 +4,7 @@ help: ["malachite.page.start#start-page", "malachite.panel.rail#rail", "malachit
 
 # Interface
 
-The window of Malachite, part by part, then its dialogs. {kbd}`F1` opens the section for the panel or dialog you are in, and {menu}`Help > Malachite docs` the first page of this guide. The picture in [[getting-started|Getting started]] shows where the parts are.
+The window of Malachite, part by part, then its dialogs. Press {kbd}`F1` in a panel or a dialog, and its section opens in [a window over your work](#help). The picture in [[getting-started|Getting started]] shows where the parts are.
 
 Much of the window is the same in every Paperboat app. The [Paperboat guide](pb:paperboat/reference/interface) describes those parts in full; here they are short, with what Malachite adds.
 
@@ -193,6 +193,7 @@ The notes of the hub by their properties.
 | The chips | The filters of the view. Click one to change its value or remove it. |
 | **Filter** | Adds a filter |
 | **group by** | The property that makes the columns |
+| **until** | On a timeline: the date at which the bars end |
 | **Board**, **List**, **Timeline** | How the notes show |
 | **Save view** | Keeps a view you began under a name |
 
@@ -242,6 +243,7 @@ The hub as a book, in a window of its own that only reads.
 | **On this page** | The headings of the page. The one you are reading stands out, and a click goes to another. The arrow hides the list. |
 | **Previous**, **Next** | The pages before and after this one |
 | The foot | The file, and the place in the book: *page 5 of 6* |
+| {kbd}`F1` | Opens [this guide](#help) over the page |
 
 In a narrow window **On this page** goes first. In a narrower one the contents fold to a slim bar, and **Contents** lays them over the page. [[guides/share/read-a-hub|Read a hub as a book]] is the page on using it.
 
@@ -264,6 +266,26 @@ The line below the list says what the selected row does, or why it can't run now
 ## Switch app
 
 {kbd}`Alt A` lists the other Paperboat apps that work on this hub, and the files you used in it last. An app takes the place of Malachite in this window; {kbd}`Alt Left` comes back. [Switch to another app](pb:paperboat/guides/organise/switch-app) is in the Paperboat guide.
+
+## Help
+
+{kbd}`F1` opens this guide in a window over your work. In a panel or a dialog it opens the section about that part. {kbd}`F1` again closes the window, and so does {kbd}`Esc`. The guide is the one for the Malachite you have, and you can read it without a connection.
+
+| Control | What it does |
+| --- | --- |
+| The bar | Moves the window when you drag it. An edge or a corner of the window sizes it. Malachite remembers both. |
+| **Search** {kbd}`Ctrl K` | Finds titles, headings and words in this guide |
+| **On this page** | The headings of the page, when the window is wide enough |
+| **Contents** {kbd}`Ctrl B` | Shows the pages of this guide |
+| **×** | Closes the window |
+
+There are more ways to the same window:
+
+- {menu}`Help > Malachite docs` opens it at the page you left, the first time at [[getting-started|Getting started]].
+- The [search](#search) of Malachite finds the pages of this guide by their titles and headings.
+- **Learn more** on a [[reference/messages|message]] opens what the guide says about it.
+
+{kbd}`F1` works in [Malachite reader](#malachite-reader-window) as well. Only this guide comes with Malachite, so a link to another one, such as Paperboat's, is plain text in this window. All of them are at [paperboatlab.org](https://paperboatlab.org/).
 
 ## About Malachite
 
@@ -346,7 +368,7 @@ Another program wrote to a line in which you have typed as well.
 
 ### New file
 
-{kbd}`Ctrl N` asks for a name and a type: a note, a diagram, a table, a Python script, or a file of another Paperboat app you have. See [[guides/write/create-a-note|Create a note]].
+{kbd}`Ctrl N` asks for a name and a type: a note, a diagram, a table, a Python script, or a file of another Paperboat app you have. An ending in the name, as in `sizes.csv`, chooses the type too. See [[guides/write/create-a-note|Create a note]].
 
 ### New folder
 

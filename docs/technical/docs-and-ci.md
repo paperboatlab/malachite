@@ -1,6 +1,6 @@
 # Build an app's guide
 
-Every Paperboat app keeps its guide in its repository, in the folder `docs`. That folder is a hub: people write it in Malachite or any other editor, and Malachite makes the website and the pages behind {kbd}`F1` from it. This page is about what such a guide has beyond an ordinary hub: lists that come from the code of the app, help for its dialogs and messages, and a check that runs with every change. How to write and correct a page is the same for all apps, and is in [Write docs](pb:paperboat/develop/writing-docs).
+Every Paperboat app keeps its guide in its repository, in the folder `docs`. That folder is a hub: people write it in Malachite or any other editor. Malachite makes the website from it, and the pages that {kbd}`F1` opens in the app. This page is about what such a guide has beyond an ordinary hub: lists that come from the code of the app, help for its dialogs and messages, and a check that runs with every change. How to write and correct a page is the same for all apps, and is in [Write docs](pb:paperboat/develop/writing-docs).
 
 The example is the guide of a made-up app, Bench:
 
@@ -72,11 +72,23 @@ help: ["bench.panel.gauge#read-the-gauge"]
 ---
 ```
 
-The export makes a small page for each id, here `help/bench.panel.gauge.html`, which leads on to that heading. The app knows only the id, so you can rename and move pages without a change to the app.
+The export makes a small page for each id, here `help/bench.panel.gauge.html`, which leads on to that heading. The list of all ids with their pages is in `reader/help.json`. The app knows only the id, so you can rename and move pages without a change to the app.
 
 - A section that `reference messages` draws counts as the page of its message. It needs no line at the top.
 - The messages that all apps share have ids beginning with `kit.msg.`. The export makes a page for each from `export/messages.json`, so they need none in your guide.
 - A guide can have more than one list, for example `export/launcher/help-ids.json`. All of them count.
+
+## Bring the guide along with the app
+
+{kbd}`F1` shows the guide in a window of the app. It needs no connection, and it is always the guide for the version that runs, because the app brings the pages along. Export them when you build the app:
+
+```sh
+paperboat hub site docs dist/docs --check
+```
+
+The server of the app then gives out this folder as `docs/`, beside its page. The window is part of paperboat-ui and finds the pages there; [export.md](https://github.com/paperboatlab/paperboat-ui/blob/main/docs/export.md) describes the files that it reads. When the guide has a mistake, the command ends with exit code 1, and the build can stop. `npm run build` of Malachite works in this way.
+
+Links to other guides are plain text in these pages, because the command has no address for them.
 
 ## Check the guide
 
