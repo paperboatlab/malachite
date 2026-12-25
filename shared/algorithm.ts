@@ -404,8 +404,9 @@ export function typed(src: string, k: number, i: number, value: string, caret: n
   return field < 0 ? null : go(changes, field, here - spans[field].from);
 }
 
-/** Where a new step goes: after a row and all that is inside it, or in it, as its last (-1: as the last of all). */
-export type Place = { after: number } | { in: number };
+/** Where a new step goes: after a row and all that is inside it, or in it (-1: in none), as the last there or before one of
+ *  the steps there. */
+export type Place = { after: number } | { in: number; before?: number };
 
 /** Where a step of this kind goes when it is asked for at row `k`: into a loop or a choice that is still empty, else after
  *  the row, and never between a choice and its `else`. An `else` goes after the choice it belongs to. */
@@ -432,12 +433,15 @@ export function placeFor(src: string, k: number, kind: Kind): Place {
 export function addStep(src: string, place: Place, kind: Kind): Edit {
   const a = parse(src),
     rows = rowsOf(a),
-    inside = "in" in place ? place.in : -1,
-    before = "after" in place ? place.after : rows.findLastIndex((r) => isStep(r.line) && r.parent === inside);
+    [inside, next] = "in" in place ? [place.in, place.before ?? -1] : [-1, -1],
+    before = "after" in place ? place.after : (stepsIn(rows, inside).at(-1) ?? -1);
   let at: number,
     indent = "",
     blank = "";
-  if (before >= 0) {
+  if (next >= 0) {
+    at = rows[next].from;
+    indent = rows[next].line.indent;
+  } else if (before >= 0) {
     at = rows[before].end;
     indent = rows[before].line.indent;
   } else if (inside >= 0) {
@@ -475,36 +479,97 @@ export function removeStep(src: string, k: number): Edit {
   return { changes, row, field, caret: unwritten(last) ? 0 : last.length };
 }
 
-/** Where a step is moved to: in a row (-1: in none), before one of the steps there (-1: as the last). */
-export type Spot = { in: number; before: number };
+/** The steps that are in a row (-1: in none), not those in them. */
+const stepsIn = (rows: readonly Row[], k: number) =>
+  rows.flatMap((r, i) => (isStep(r.line) && r.parent === k ? [i] : []));
+const kindAt = (rows: readonly Row[], k: number) => {
+  const line = rows[k]?.line;
+  return line && isStep(line) ? line.kind : undefined;
+};
+const chooses = (kind?: Kind) => kind === "if" || kind === "elif",
+  goesOn = (kind?: Kind) => kind === "elif" || kind === "else";
+/** Step `k` and those that are moved with it: an `if` takes its `else if` and its `else` along. */
+export function together(rows: readonly Row[], k: number): number[] {
+  const beside = stepsIn(rows, rows[k].parent),
+    at = beside.indexOf(k),
+    kind = (i: number) => kindAt(rows, beside[i]);
+  let end = at + 1;
+  if (kind(at) === "if") while (chooses(kind(end - 1)) && goesOn(kind(end))) end++;
+  return beside.slice(at, end);
+}
+
+/** A place between the steps in a row (-1: in none): before one of them, or behind the last (-1). */
+export type Gap = { in: number; before: number };
+
+/** Where step `k`, or a new one of a kind, can be put, in the order of the lines. Every `else` stays behind its choice, so
+ *  there is no gap between the two; one that is moved goes to another choice. For a step, where it is now is a gap too. */
+export function gapsFor(src: string, what: number | Kind): Gap[] {
+  const rows = read(src),
+    isNew = typeof what === "string",
+    kind = isNew ? what : kindAt(rows, what),
+    moved = isNew ? [] : together(rows, what),
+    within = (k: number): boolean => k >= 0 && (moved.includes(k) || within(rows[k].parent)),
+    holds = (k: number) => k < 0 || HOLDS.has(kindAt(rows, k) ?? "do") || stepsIn(rows, k).length > 0;
+  return [-1, ...rows.keys()].flatMap((k) => {
+    if (within(k) || !holds(k)) return [];
+    const beside = stepsIn(rows, k);
+    return [...beside, -1].flatMap((before, i) => {
+      const [last, next] = [beside[i - 1], beside[i]],
+        here = [last, next].filter((j) => moved.includes(j)).length,
+        fits = (!goesOn(kindAt(rows, next)) || kind === "elif") && (!goesOn(kind) || chooses(kindAt(rows, last)));
+      return here === 1 || (!here && fits) ? [{ in: k, before }] : [];
+    });
+  });
+}
+
+/** Where an arrow key takes step `k`: up or down past the one beside it, left out of the step it is in, right into the one
+ *  above it, as its last. */
+export function gapBy(src: string, k: number, key: string): Gap | null {
+  const rows = read(src),
+    { parent } = rows[k],
+    gaps = gapsFor(src, k),
+    here = gaps.filter((g) => g.in === parent),
+    at = here.findIndex((g) => g.before === k),
+    above = stepsIn(rows, parent).findLast((i) => i < k),
+    out = rows[parent]?.parent,
+    to: Record<string, () => Gap | undefined> = {
+      ArrowUp: () => here[at - 1],
+      ArrowDown: () => here[at + 2], // the next one is where it is
+      ArrowLeft: () => gaps.find((g) => g.in === out && (g.before < 0 || g.before > parent)),
+      ArrowRight: () => gaps.findLast((g) => g.in === above),
+    };
+  return to[key]?.() ?? null;
+}
 
 /** Step `k`, with all that is inside it, moved to another place. Another level changes only the spaces before its lines, so
  *  nobody's typing is touched. To take it past other lines comes to the same as taking those past it: where somebody else
  *  writes in the step (`others`, places in the text) and nobody in the lines between, those are the ones that go. Null:
  *  it is there already, or would be inside itself. */
-export function moveStep(src: string, k: number, spot: Spot, others: readonly number[] = []): Edit | null {
+export function moveStep(src: string, k: number, gap: Gap, others: readonly number[] = []): Edit | null {
   const rows = read(src),
+    moved = together(rows, k),
     lastIn = (i: number) => rows.findLastIndex((r) => r.from < rows[i].end),
-    last = lastIn(k),
+    last = lastIn(moved[moved.length - 1]),
     inside = (i: number) => i >= k && i <= last;
-  if (inside(spot.in) || inside(spot.before)) return null;
+  if (inside(gap.in) || inside(gap.before)) return null;
   // the level: that of the steps there
-  const beside = rows.findLastIndex((r, i) => isStep(r.line) && r.parent === spot.in && i !== k),
-    out = rows[spot.in]?.line.indent ?? "",
+  const beside = stepsIn(rows, gap.in).findLast((i) => !inside(i)) ?? -1,
+    out = rows[gap.in]?.line.indent ?? "",
     indent =
-      rows[spot.before < 0 ? beside : spot.before]?.line.indent ??
-      (spot.in < 0 ? "" : out + (out.endsWith("\t") ? "\t" : "  ")),
+      rows[gap.before < 0 ? beside : gap.before]?.line.indent ??
+      (gap.in === rows[k].parent ? rows[k].line.indent : gap.in < 0 ? "" : out + (out.endsWith("\t") ? "\t" : "  ")),
     changes: Change[] = [];
   for (let i = last; i >= k; i--) {
-    const { from, line } = rows[i];
-    changes.push(...smallest(line.indent, indent + line.indent.slice(rows[k].line.indent.length), from));
+    const { from, line } = rows[i],
+      of = rows[moved.findLast((m) => m <= i) ?? k].line.indent.length;
+    changes.push(...smallest(line.indent, indent + line.indent.slice(of), from));
   }
   // its place: the whole lines from `a` to `m` and from `m` to `b` change places; one of the two is the step
   const text = applied(src, changes),
     now = read(text),
     [from, end] = [now[k].from, now[last].to],
-    above = beside < 0 ? spot.in : lastIn(beside),
-    to = spot.before >= 0 ? now[spot.before].from : above < 0 ? from : now[above].to,
+    above = beside < 0 ? gap.in : lastIn(beside),
+    to = gap.before >= 0 ? now[gap.before].from : above < 0 ? from : now[above].to,
     down = to >= end,
     [a, m, b] = down ? [from, end, to] : [to, from, end],
     count = (x: number, y: number) => now.filter((r) => r.from >= x && r.from < y).length,
@@ -527,6 +592,118 @@ export function moveStep(src: string, k: number, spot: Spot, others: readonly nu
     }
   }
   return changes.length ? { changes, row: down ? k + past : k - past, field: 0, caret: 0 } : null;
+}
+
+type Written = { from: number; text: string; says: string };
+/** The lines that are not empty; `says`: without the spaces round it. */
+const linesOf = (src: string): Written[] =>
+  [...src.matchAll(/[^\r\n]*\S[^\r\n]*/g)].map((m) => ({ from: m.index, text: m[0], says: m[0].trim() }));
+
+/** Whether `line` is made of all of `typed` and of letters of `old`, both in their order. */
+function woven(line: string, typed: string, old: string): boolean {
+  /** For each length of `typed` that is used up: how much of `old` is, at the least. */
+  let least: number[] = [0];
+  for (const c of line) {
+    const next: number[] = [];
+    const reach = (n: number, used: number) => {
+      next[n] = Math.min(next[n] ?? used, used);
+    };
+    least.forEach((used, n) => {
+      const at = old.indexOf(c, used);
+      if (at >= 0) reach(n, at + c.length);
+      if (typed.startsWith(c, n)) reach(n + c.length, used);
+    });
+    least = next;
+  }
+  return least[typed.length] !== undefined;
+}
+
+/** A step goes to another place by being taken out there and put in here (moveStep, and its undo), as it was when it was
+ *  moved. What somebody typed in it meanwhile is then on the wrong line: at an end of the one beside the place it left.
+ *  The changes that put it back in its step, and the caret there (-1: it stays where it is). Null: no step went past
+ *  another line, or nothing is out of place.
+ *
+ *  Without a caret: one's own undo of a move, with letters of anybody. With one (`caret`: where one writes, in `was`;
+ *  `at`: where that has come to in `now`): somebody else's move, and one's own last letters. Those can be gone too. */
+export function gathered(was: string, now: string, caret = -1, at = -1): { changes: Change[]; caret: number } | null {
+  const [before, after] = [linesOf(was), linesOf(now)],
+    less = (a: Written[], b: Written[]) => {
+      const n = new Map<string, number>();
+      for (const { says } of b) n.set(says, (n.get(says) ?? 0) + 1);
+      return a.filter(({ says }) => {
+        const left = n.get(says) ?? 0;
+        n.set(says, left - 1);
+        return left <= 0;
+      });
+    },
+    // the lines that say something else now; one with other spaces before it is the same
+    [gone, came] = [less(before, after), less(after, before)],
+    begins = (l: Written) => l.from + l.text.indexOf(l.says),
+    on = (lines: Written[], place: number) =>
+      place < 0 ? undefined : lines.find((l) => l.from <= place && place <= l.from + l.text.length),
+    mine = on(before, caret),
+    /** Whether `line`, now `old`, is before or behind other lines than it was. `other` is the line `text`, with letters. */
+    moved = (line: Written, old: Written, other?: Written, text = "") => {
+      const lines = [before.map((l) => l.says), after.map((l) => (l === other ? text.trim() : l.says))],
+        [i, k] = [before.indexOf(line), after.indexOf(old)],
+        count = (all: string[], says: string) => all.filter((s) => s === says).length;
+      return lines[0].some(
+        (s) =>
+          count(lines[0], s) === count(lines[1], s) &&
+          count(lines[0].slice(0, i), s) !== count(lines[1].slice(0, k), s),
+      );
+    },
+    /** `line` as it was typed, in place of `old`. `cut`: the letters on another line, which are taken out before that. */
+    restored = (line: Written, old: Written, cut?: Change) => {
+      const start = begins(old) - (cut && cut.from < old.from ? cut.to - cut.from : 0),
+        into = line === mine ? Math.max(0, Math.min(caret - begins(line), line.says.length)) : -1;
+      return {
+        changes: [...(cut ? [cut] : []), ...smallest(old.says, line.says, start, into < 0 ? undefined : into)],
+        caret: into < 0 ? -1 : start + into,
+      };
+    },
+    many = (s: string) => s.split(/\r\n|\r|\n/).length,
+    whole = many(was) === many(now); // a move makes no line and takes none away
+  // letters on another line, which they are the start or the end of, or alone on one: the fewest that explain it
+  const out: { off: number; step: Written; old: Written; cut: Change }[] = [],
+    steps = caret < 0 ? gone : gone.filter((l) => l === mine),
+    beside = new Set(before.filter((l) => gone.some((g) => g.says === l.says)).map((l) => l.text));
+  if (steps.length && gone.length + came.length < 40 && whole)
+    for (const other of came)
+      for (const text of came.length > gone.length ? ["", ...beside] : beside) {
+        const first = other.text.endsWith(text),
+          from = other.from + (first ? 0 : text.length),
+          to = from + other.text.length - text.length,
+          typed = now.slice(from, to),
+          letters = [typed, typed.trimEnd(), typed.trim()]; // a line's own end has no spaces here
+        if (!typed.trim() || !(first || other.text.startsWith(text)) || (caret >= 0 && (at < from || at > to)))
+          continue;
+        for (const step of steps)
+          for (const old of came) {
+            const rest = step.says.length - typed.length, // what is not typed is from the step as it was, most of it
+              was = old.says.replaceAll(UNWRITTEN, "").length,
+              found = letters.some((l) => woven(step.says, l, old.says));
+            if (step.says !== text.trim() && old !== other && found && 2 * rest >= was && moved(step, old, other, text))
+              out.push({ off: typed.length + Math.abs(rest - was), step, old, cut: { from, to, insert: "" } });
+          }
+      }
+  if (out.length) {
+    const { step, old, cut } = out.reduce((a, b) => (b.off < a.off ? b : a));
+    return restored(step, old, cut);
+  }
+  // one's own line, with the caret no longer in it
+  if (!mine || on(after, at)?.says === mine.says) return null;
+  const same = (l: Written) => l.says === mine.says,
+    into = caret - begins(mine),
+    /** Whether `l` is one's line without the last letters that one typed. */
+    lacks = ({ says }: Written) =>
+      [says, ...[...says.matchAll(/…/g)].map((m) => says.slice(0, m.index) + says.slice(m.index + 1))].some((s) => {
+        const n = mine.says.length - s.length;
+        return n > 0 && n <= into && mine.says.slice(0, into - n) + mine.says.slice(into) === s;
+      }),
+    still = after.filter(same).length >= before.filter(same).length,
+    old = after.find((l) => (still ? same(l) : whole && came.includes(l) && lacks(l)) && moved(mine, l));
+  return old ? restored(mine, old) : null;
 }
 
 /** What was being typed at an end of row `k` as somebody else took the step away, or the one it is in: those letters were
