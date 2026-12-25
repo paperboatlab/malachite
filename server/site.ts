@@ -298,9 +298,6 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
   folder = path.resolve(folder);
   const no = refusal(hub, folder);
   if (no) throw new HubError(no, 409);
-  fs.mkdirSync(folder, { recursive: true });
-  clear(folder);
-
   const conf = readerConf(
     hub,
     index.list().map((i) => i.path),
@@ -310,6 +307,10 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
   const c = readerContents({ hub, index }, conf.start || undefined, isHidden);
   const other = conf.other_pages === "listed" ? c.other : [];
   const pages = [...c.order, ...other.map((n) => n.path)];
+  // a page that can't be read stops the export with its name, before the folder's old one goes: never a site short of it
+  for (const p of pages) fs.closeSync(hub.open(p));
+  fs.mkdirSync(folder, { recursive: true });
+  clear(folder);
   const titles = new Map<string, string>(other.map((n) => [n.path, n.title]));
   const walk = (es: Entry[]) => es.forEach((e) => (titles.set(e.path, e.title), walk(e.children)));
   if (c.start) titles.set(c.start.path, c.start.title);
