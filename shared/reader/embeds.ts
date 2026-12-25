@@ -5,7 +5,7 @@
 // file its place, which the page's script draws in; a note or its section its text; a quick diagram its .diagram.svg.
 // Nothing here trusts the file: every name and text is escaped, and a runtime's HTML output shows as its text
 // (ARCHITECTURE.md rule 10). The page's own cards (EmbedCards.tsx, FlowCard.tsx, Note.tsx) draw the same with their keys.
-import { ICONS, type IconName } from "@paperboatlab/ui";
+import { formatBytes, ICONS, type IconName } from "@paperboatlab/ui";
 import { fileIconFor, MESH_EXTS, mediaOf } from "@paperboatlab/ui/files";
 import { besideMesh } from "@paperboatlab/ui/stage/beside";
 import { isWebAddress } from "../wikilink.ts";
@@ -88,9 +88,6 @@ export const icon = (name: IconName, cls = "") => {
   return `<svg class="pb-icon${line ? " line" : ""}${cls ? ` ${cls}` : ""}" viewBox="${box}" width="16" height="16" aria-hidden="true">${body}</svg>`;
 };
 
-const sizeOf = (b: number) =>
-  b < 1e3 ? `${b} B` : b < 1e6 ? `${Math.round(b / 1e3)} kB` : `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`;
-
 /** Where a link to a note leads, in the words the note wrote, said on hover (client/reader/linkTips.ts); `titled`: the
  *  link's own words are the note's title instead (the heading ids keep the written ones: book.ts). */
 export type LinkTip = { words: string; titled?: boolean };
@@ -153,7 +150,7 @@ function frame(
 }
 const nudge = (html: string) => `<div class="nudge" role="status">${icon("warning")}<span>${html}</span></div>`;
 const tooBig = (p: string, size: number) =>
-  nudge(`<b>${esc(p)}</b> is ${sizeOf(size)}; an embed reads files up to 1 MB. Open it to read it.`);
+  nudge(`<b>${esc(p)}</b> is ${formatBytes(size)}; an embed reads files up to 1 MB. Open it to read it.`);
 /** The text of `p`, or the nudge that says why there is none. */
 function textOf(hub: ReaderHub, p: string): { text: string } | { why: string } {
   const f = hub.file?.(p);
@@ -210,7 +207,7 @@ function runCardHtml(hub: ReaderHub, p: string): string {
     head = (state: string) =>
       `<div class="chd">${icon("file-code")}${fileLink(hub, p, esc(p), "rpath")}<span class="tag">${icon(lang === "julia" ? "lang-julia" : "lang-python")} ${esc(lang)}</span>${state}</div>`;
   if (cell.big)
-    return `<div class="cell runcard static big" role="group" aria-label="Run card ${esc(p)}">${head('<span class="rstate big">too big</span>')}<div class="rnever"><b>Too big to show in a note</b><span>${esc(baseName(p))} is ${sizeOf(cell.big)}; a run card reads files up to 1 MB.</span></div></div>`;
+    return `<div class="cell runcard static big" role="group" aria-label="Run card ${esc(p)}">${head('<span class="rstate big">too big</span>')}<div class="rnever"><b>Too big to show in a note</b><span>${esc(baseName(p))} is ${formatBytes(cell.big)}; a run card reads files up to 1 MB.</span></div></div>`;
   const { run, good, state } = cardState(cell, {}, (hub.outputs ?? {}) as Record<string, Run>);
   const pill = {
     fresh: `<span class="rstate fresh"><span>cached · ${ranTime(run?.ran, true, esc(run?.ran?.slice(11, 16) ?? ""))}</span></span>`,
@@ -444,7 +441,7 @@ function meshHtml(hub: ReaderHub, p: string): string {
     card = { path: p, kind: "meshcard", tag: "mesh" };
   if (!at) {
     const size = hub.file?.(p)?.size;
-    const why = size === undefined ? "it can't be read" : `it is ${sizeOf(size)}, too large to go in this page`;
+    const why = size === undefined ? "it can't be read" : `it is ${formatBytes(size)}, too large to go in this page`;
     return frame(hub, { ...card, bad: true }, nudge(`Can't show <b>${esc(p)}</b>: ${why}.`));
   }
   const link = (f: string, to: string, attr: string, text = "") =>

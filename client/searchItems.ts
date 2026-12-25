@@ -21,7 +21,8 @@ export function searchItems(o: {
   shown: Item[];
   items: Item[];
   open: (path: string) => void;
-  showViews: () => void;
+  /** The Views page with this tag's notes. */
+  showViews: (tag: string) => void;
 }): SearchItem[] {
   const notes = o.shown.filter((i) => i.type === "md");
   return [
@@ -33,6 +34,7 @@ export function searchItems(o: {
       (i): SearchItem => ({
         id: `n:${i.path}`,
         label: i.title,
+        alias: [baseName(i.path)], // found by its file's name too
         detail: i.path,
         group: "Notes",
         icon: "markdown",
@@ -73,7 +75,7 @@ export function searchItems(o: {
         detail: count(o.shown.filter((i) => i.tags.includes(t)).length, "note"),
         group: "Tags",
         icon: "tag",
-        run: o.showViews,
+        run: () => o.showViews(t),
       }),
     ),
   ];

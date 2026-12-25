@@ -1474,7 +1474,7 @@ test("Blocks: a block's kind glyph is its handle: its menu, a drag moves it, Esc
     await page.mouse.down();
     await page.mouse.move(h.x + 5, from.y + 40, { steps: 4 });
     await page.mouse.move(h.x + 5, list.y + 3, { steps: 6 });
-    await page.locator(".pm-dropline").waitFor();
+    await page.locator(".drop-line").waitFor();
     if (shots) await page.locator(".note").screenshot({ path: path.join(shots, "handle-drag.png") });
     await page.mouse.up();
     await saved("# Tank\n\nFirst.\n\n$$\nx^2\n$$\n\nSecond.\n\n- a\n- b\n");
@@ -1515,6 +1515,95 @@ test("Blocks: a block's kind glyph is its handle: its menu, a drag moves it, Esc
     await page.mouse.up();
     assert.equal(await doc.locator(".pm-bsel").count(), 3, "Tank, First and Second");
     assert.equal(await doc.locator("h1.pm-bsel").count(), 1, "from Tank (not the Shift click's three)");
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+test("Blocks: a block held by its handle: the note scrolls at its edge down to the last gap, the selected blocks go along, Escape gives the drag up", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const tmp = tempDir("malachite-bdrag-");
+  const hub = path.join(tmp, "hub"),
+    file = path.join(hub, "notes", "long.md");
+  makeHub(hub, { id: "h_bdragtest", name: "bdrag" });
+  fs.mkdirSync(path.join(hub, "notes"));
+  const note = (ks: number[]) => `${ks.map((k) => `Line ${k}.`).join("\n\n")}\n`;
+  let order = Array.from({ length: 60 }, (_, i) => i + 1);
+  fs.writeFileSync(file, note(order));
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 700 } })).newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(`${url}?open=notes/long.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"),
+      text = (k: number) => doc.getByText(`Line ${k}.`, { exact: true }),
+      line = page.locator(".drop-line"),
+      copy = page.locator(".drag-copy");
+    /** The pointer down on block `k`'s handle; where the handle is. */
+    const take = async (k: number) => {
+      const b = (await text(k).boundingBox())!;
+      await page.mouse.move(b.x + 30, b.y + 6);
+      await page.waitForFunction((y) => {
+        const h = document.querySelector(".pm-handle");
+        return !!h && Math.abs(h.getBoundingClientRect().top - y) < 12;
+      }, b.y);
+      const h = (await page.locator(".pm-handle").boundingBox())!;
+      await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+      await page.mouse.down();
+      return h;
+    };
+    // the first line to the end of the note, which is far below the screen when it is lifted
+    await text(1).waitFor();
+    const pane = (await page.locator(".note .edit.blocks").boundingBox())!;
+    assert.ok((await text(60).boundingBox())!.y > pane.y + 2 * pane.height, "the note's end is far below");
+    let h = await take(1);
+    await page.mouse.move(h.x + 5, pane.y + pane.height - 8, { steps: 6 });
+    await page.waitForFunction(() => {
+      const s = document.querySelector(".note .edit.blocks")!;
+      return s.scrollTop + s.clientHeight >= s.scrollHeight - 1;
+    });
+    const last = (await text(60).boundingBox())!;
+    await page.mouse.move(h.x + 5, last.y + last.height + 6);
+    await line.waitFor();
+    assert.ok((await line.boundingBox())!.y > last.y + last.height - 2, "the line is under the last block");
+    assert.equal(await copy.innerText(), "Line 1.");
+    await page.mouse.up();
+    order = [...order.slice(1), 1];
+    await waitForFile(file, note(order));
+    // two selected blocks go along with the handle of one of them
+    await text(50).click();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Shift+ArrowDown");
+    h = await take(51);
+    const to = (await text(56).boundingBox())!;
+    await page.mouse.move(h.x + 5, to.y - 4, { steps: 6 });
+    await line.waitFor();
+    assert.equal(await copy.innerText(), "Line 50. …");
+    assert.equal(await doc.locator(".pm-bsel").count(), 2, "both outlined while held");
+    await page.mouse.up();
+    order = order.filter((k) => k !== 50 && k !== 51);
+    order.splice(order.indexOf(56), 0, 50, 51);
+    await waitForFile(file, note(order));
+    // Escape: the drag is given up, and the key is its alone (no block selected)
+    await text(55).click();
+    h = await take(55);
+    await page.mouse.move(h.x + 5, h.y - 100, { steps: 6 });
+    await line.waitFor();
+    await page.keyboard.press("Escape");
+    assert.equal((await line.count()) + (await copy.count()), 0, "no line, nothing with the pointer");
+    await page.mouse.move(h.x + 5, h.y - 140, { steps: 3 });
+    await page.mouse.up();
+    await page.waitForTimeout(1200);
+    assert.equal(fs.readFileSync(file, "utf8"), note(order), "nothing moved");
+    assert.equal(await doc.locator(".pm-bsel").count(), 0);
+    // and the caret is still where it was
+    await page.keyboard.press(END);
+    await page.keyboard.type(" Here.");
+    await waitForFile(file, note(order).replace("Line 55.", "Line 55. Here."));
     assert.deepEqual(errors, []);
   } finally {
     await close();

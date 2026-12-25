@@ -229,3 +229,25 @@ for (const access of ["edit", "look"] as const)
       await t.close();
     }
   });
+
+test("a tag opens Views with its notes, and a note is found by its file's name", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const s = stage("");
+  fs.writeFileSync(path.join(s.hub, "run-4.md"), "---\ntitle: Balance test\ntags: [rig]\n---\n\nUpright for 40 s.\n");
+  const t = await startApp(s.hub, { tmp: s.tmp, bin: s.bin });
+  try {
+    const page = await (await t.browser.newContext()).newPage();
+    await page.goto(`${t.url}?open=a.md`);
+    await page.getByText("The tank empties.").waitFor();
+    for (const name of ["run-4", "run-4.md"]) assert.match((await search(page, name))[0], /^Balance test/, name);
+    await search(page, "#rig");
+    await page.keyboard.press("Enter");
+    await page.locator(".chip.set", { hasText: "rig" }).waitFor();
+    assert.deepEqual(await page.locator(".ic2 b").allTextContents(), ["Balance test"]);
+    assert.equal(fs.existsSync(path.join(s.hub, ".paperboat", "views")), false, "no view is written");
+  } finally {
+    await t.close();
+  }
+});

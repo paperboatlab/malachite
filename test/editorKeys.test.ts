@@ -43,6 +43,18 @@ async function at(page: Page, words: string) {
 }
 const type = (page: Page, text: string) => page.keyboard.type(text, { delay: 15 });
 const list = (page: Page) => page.getByPlaceholder("Link to a note or a section…");
+/** A slow computer from here on: whatever waits for a timer, or for React's own turn to draw (it takes it by a
+ *  MessagePort), comes late, behind the keys that follow. */
+const slow = (page: Page) =>
+  page.evaluate(() => {
+    const soon = window.setTimeout.bind(window),
+      post = MessagePort.prototype.postMessage;
+    window.setTimeout = ((run: TimerHandler, ms = 0, ...args: unknown[]) =>
+      soon(run, ms + 500, ...args)) as typeof window.setTimeout;
+    MessagePort.prototype.postMessage = function (this: MessagePort, ...args: [unknown]) {
+      soon(() => post.apply(this, args), 500);
+    };
+  });
 
 test("Turn into changes every chosen block, in one step", { skip, timeout: 60_000 }, async () => {
   const t = await setup();
@@ -111,17 +123,43 @@ test("what is typed right behind Esc in the link list goes in after the words", 
     await type(page, " [[");
     await list(page).waitFor();
     await type(page, "Tar");
-    // a slow computer: whatever waits on a timer comes late, behind the next letter
-    await page.evaluate(() => {
-      const soon = window.setTimeout.bind(window);
-      window.setTimeout = ((run: TimerHandler, ms = 0, ...args: unknown[]) =>
-        soon(run, ms + 500, ...args)) as typeof window.setTimeout;
-    });
+    await slow(page);
     await page.keyboard.press("Escape");
     await type(page, "r");
     await page.locator(".pm-doc p", { hasText: "[[Tar" }).waitFor();
     await type(page, "agona.");
     await waitForFile(t.file("a.md"), "# Links\n\nsee [[Tarragona.\n");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("what is typed without a pause behind /, [[ and $ goes into what they open", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const t = await setup();
+  try {
+    fs.writeFileSync(t.file("Target.md"), "# Target\n");
+    const page = await t.open("a.md", "# Menus\n\nsee\n");
+    await at(page, "see");
+    await slow(page);
+    // no pause between the keys
+    await page.keyboard.type(" [[Target]] and $x^2");
+    const latex = page.getByRole("textbox", { name: "LaTeX" });
+    await latex.waitFor();
+    assert.equal(await latex.inputValue(), "x^2");
+    await page.keyboard.press("Enter");
+    await latex.waitFor({ state: "detached" });
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/diagram");
+    const filter = page.getByPlaceholder("Type to filter blocks");
+    await filter.waitFor();
+    assert.equal(await filter.inputValue(), "diagram");
+    await page.keyboard.press("Escape");
+    await filter.waitFor({ state: "detached" });
+    await waitForFile(t.file("a.md"), "# Menus\n\nsee [[Target]] and $x^2$\n\n/\n");
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();

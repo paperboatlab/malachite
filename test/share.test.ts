@@ -606,10 +606,15 @@ test("--share-cells opens the cells' routes, and no other", { skip }, async () =
 });
 
 test("a path out of the hub, a hidden one, or one in the hub's own packages is refused", { skip }, async () => {
-  const t = await shared();
+  // the hub in a folder of its own, where what a request does outside the hub shows. Straight in /tmp: the whole path of
+  // a file there has no dot folder in it, so it gets past the check for hidden paths wherever the temp folder is
+  const around = fs.mkdtempSync("/tmp/mlc-around-"),
+    t = await shared({ hub: makeHub(path.join(around, "hub"), { id: "h_around", name: "lab" }) });
   try {
     const at = (p: string) => path.join(t.root, p);
-    fs.writeFileSync(path.join(tmp, "outside.md"), "# Outside secret\n");
+    fs.writeFileSync(path.join(around, "outside.md"), "# Outside secret\n");
+    const beside = () => [fs.readdirSync(around).sort(), fs.readFileSync(path.join(around, "outside.md"), "utf8")],
+      untouched = [["hub", "outside.md"], "# Outside secret\n"];
     fs.mkdirSync(at(".git/hooks"), { recursive: true });
     fs.writeFileSync(at(".git/config"), "token = hidden-secret\n");
     fs.writeFileSync(at(".env"), "KEY=hidden-secret\n");
@@ -621,12 +626,18 @@ test("a path out of the hub, a hidden one, or one in the hub's own packages is r
     fs.writeFileSync(at("packages/mine/package.toml"), 'name = "mine"\n');
     fs.mkdirSync(at("tools/own"), { recursive: true });
     fs.appendFileSync(at(".paperboat/hub.toml"), '\n[packages]\nown = { path = "tools/own" }\n');
-    fs.symlinkSync(tmp, at("out"));
+    fs.symlinkSync(around, at("out"));
     fs.symlinkSync(at(".git"), at("git"));
     const ask = await t.inside();
-    const outside = ["../outside.md", path.join(tmp, "outside.md"), "out/outside.md", "x/../../outside.md"],
+    // a path that begins with "/" is taken from the hub's top
+    assert.equal((await ask("/api/note?path=/top.md", { method: "PUT", body: { text: "x\n" } })).status, 200);
+    assert.equal(fs.readFileSync(at("top.md"), "utf8"), "x\n");
+    // so a file's whole path on the computer names a place in the hub, and is answered as one; whatever the answer,
+    // nothing outside the hub changes
+    const whole = path.join(around, "outside.md"),
+      climbs = ["../outside.md", "x/../../outside.md", "/../outside.md", "out/outside.md"],
       hidden = [".git/config", ".env", "git/config", "./.git/config", "notes/../.env", ".paperboat/log.jsonl"];
-    for (const p of [...outside, ...hidden]) {
+    for (const p of [whole, ...climbs, ...hidden]) {
       for (const [route, f] of Object.entries(OPEN))
         for (const k of [...(f.read ?? []), ...(f.write ?? []), ...(f.move ?? [])]) {
           const [method, url] = route.split(" ");
@@ -642,15 +653,15 @@ test("a path out of the hub, a hidden one, or one in the hub's own packages is r
           ];
           if (method !== "GET") tries.push(await ask(`${url}?path=ok.md&path=${p}`, { method, body }));
           for (const r of tries) {
-            assert.ok(r.status >= 400 && r.status < 500, `${route} ${k}=${p}: ${r.status}`);
+            if (p !== whole) assert.ok(r.status >= 400 && r.status < 500, `${route} ${k}=${p}: ${r.status}`);
             assert.doesNotMatch(r.text, /hidden-secret|Outside secret/);
           }
+          assert.deepEqual(beside(), untouched, `${route} ${k}=${p}`);
         }
     }
     // written nowhere, whatever was said
     assert.equal(fs.readFileSync(at(".env"), "utf8"), "KEY=hidden-secret\n");
     assert.deepEqual(fs.readdirSync(at(".git/hooks")), []);
-    assert.equal(fs.readFileSync(path.join(tmp, "outside.md"), "utf8"), "# Outside secret\n");
     // fields that aren't a path's text
     for (const p of [{ a: 1 }, ["a.md"], 7, true])
       assert.equal((await ask("/api/trash", { method: "POST", body: { path: p } })).status, 400);
@@ -734,6 +745,7 @@ test("a path out of the hub, a hidden one, or one in the hub's own packages is r
         assert.deepEqual(await embeds(`${dir}/${f}`), none, `${dir}/${f}`);
   } finally {
     await t.close();
+    fs.rmSync(around, { recursive: true, force: true });
   }
 });
 
