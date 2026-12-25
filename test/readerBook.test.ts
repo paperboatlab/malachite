@@ -7,9 +7,10 @@ import path from "node:path";
 import { test } from "node:test";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
-import { RENDER_JS } from "../server/reader.ts";
+import { RENDER_JS, renderModule } from "../server/reader.ts";
 import { readerRoutes } from "../server/routes/readerRoutes.ts";
-import { bookContents, githubSlug, searchPage, slug, withHeadingIds } from "../shared/reader/book.ts";
+import { inTextItems } from "../client/reader/search.ts";
+import { bookContents, githubSlug, plainLine, searchPage, slug, withHeadingIds } from "../shared/reader/book.ts";
 
 const tmp = (p: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));
 process.env.PAPERBOAT_HOME = tmp("book-pb-");
@@ -70,6 +71,40 @@ test("search's words are the page's: no marks of tables or to-dos, none left bef
     sp.text,
     "Part Count pump 2 Fill the tank. Read my_var, twice. 1. Then see Wiring a station, Wiring a station › Ports, gone and the wires.",
   );
+});
+
+test("search finds a sign that is no Markdown: C#, more than 60, a code span's bars", () => {
+  const page = searchPage("s.md", "S", "# S\n\nWritten in C# for a level > 60 %.\n\n`a || b` and $x > 1$, 2 * 3.\n");
+  assert.equal(page.text, "Written in C# for a level > 60 %. a || b and x > 1, 2 * 3.");
+  for (const q of ["C#", "> 60", "a || b", "2 * 3"]) assert.equal(inTextItems([page], q, () => {}).length, 1, q);
+});
+
+// what the page shows is the measure of a line's words
+test("a line's words are the page's, mark for mark", { skip: built }, async () => {
+  const { renderNote } = await renderModule();
+  const page = (line: string) =>
+    renderNote({ resolve: () => null }, "a.md", line)
+      .replace(/<[^>]*>/g, "")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, "&")
+      .replace(/\s+/g, " ")
+      .trim();
+  for (const line of [
+    "**bold**, *it*, ***both***, __strong__ and _em_, ~~gone~~",
+    "*Press **Save…**.* and **a *b***",
+    "f(*args, **kwargs), my_var, snake_case_ and __init__",
+    "5*3 and 4*2, then 2 * 3 * 4, a ** b",
+    "Written in C# > 60, a || b, costs $5 and $6",
+    "`a || b`, `**x**` and \\*not\\* bold",
+    "[a link](u(1).md), <https://x.org/a> and https://x.org/__init__.py",
+    "> ## Head ##",
+    "- [ ] *to do*",
+    "| a \\| b | **c** |\n|---|---|",
+  ])
+    assert.equal(plainLine(line.split("\n"), 0), page(line).replace(/^Done /, ""), line);
 });
 
 test("a fence closes at a fence as long as its opening and nothing after it: a longer one holds a shorter example", () => {

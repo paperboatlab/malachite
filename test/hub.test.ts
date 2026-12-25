@@ -283,7 +283,7 @@ test("a backlink's line is words: no address, table bar, list mark or backtick; 
     return ix.context("from.md", "pump-check.md");
   };
   assert.equal(seen("Start at [pump-check.md](pump-check.md)."), "Start at pump-check.md.");
-  assert.equal(seen("| 1 | [[pump-check\\|the check]] | 60 % |"), "1 [[pump-check\\|the check]] 60 %");
+  assert.equal(seen("| 1 | [[pump-check\\|the check]] | 60 % |"), "1 [[pump-check|the check]] 60 %");
   assert.equal(seen("- [ ] **Run** the ![[pump-check]] _today_"), "Run the [[pump-check]] today");
   assert.equal(seen("> Written as `[[pump-check]]`, in code."), "Written as [[pump-check]], in code.");
   // cut after the marks are gone, so a long address leaves no half of itself
@@ -291,6 +291,34 @@ test("a backlink's line is words: no address, table bar, list mark or backtick; 
     seen(`${"word ".repeat(40)}[the check](pump-check.md?${"x".repeat(60)})`),
     `${"word ".repeat(40)}the check`,
   );
+});
+
+test("a backlink's line keeps the signs that are no Markdown, and reads a table, a formula and bold as the page does", () => {
+  const v = new Hub(tmp());
+  fs.writeFileSync(path.join(v.root, "pump-check.md"), "# Pump check\n");
+  const ix = new Index(v);
+  const seen = (...lines: string[]) => {
+    fs.writeFileSync(path.join(v.root, "from.md"), `# From\n\n${lines.join("\n")}\n`);
+    ix.build();
+    return ix.context("from.md", "pump-check.md");
+  };
+  // as written: each sign stands in words
+  for (const line of [
+    "Stop when the level > 60 % in [[pump-check]]",
+    "Written in C# for [[pump-check]]",
+    "2 * 3 * 4 and 1 | 2 in [[pump-check]]",
+    "Costs $5, then $6, per [[pump-check]] with my_var and #3",
+  ])
+    assert.equal(seen(line), line);
+  assert.equal(seen("Set $k_p > 5$ as in [[pump-check]]"), "Set k_p > 5 as in [[pump-check]]");
+  assert.equal(seen("`a || b` in [[pump-check]]"), "a || b in [[pump-check]]");
+  assert.equal(seen("`**x** #1` and \\*not\\* bold, [[pump-check]]"), "**x** #1 and *not* bold, [[pump-check]]");
+  assert.equal(seen("{menu}`File > Export` in [[pump-check]]"), "File › Export in [[pump-check]]");
+  // a callout's and a heading's marks at the line's start, a table's row with no bar at its ends
+  assert.equal(seen("> [!note] ## [[pump-check]] ##"), "[[pump-check]]");
+  assert.equal(seen("run | note", "--|--", "4 | see [[pump-check]] \\| twice"), "4 see [[pump-check]] | twice");
+  // emphasis that closes on another line
+  assert.equal(seen("**Stop the pump", "of [[pump-check]]** first."), "of [[pump-check]] first.");
 });
 
 test("a hidden file is in no backlink count, row or graph line, also once a note moves into a hidden folder", () => {

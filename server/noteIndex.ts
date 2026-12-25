@@ -305,13 +305,14 @@ export class Index {
   context(from: string, to: string): string {
     const it = this.items.get(from);
     if (!it || it.type !== "md") return "";
-    const text = this.hub.read(from);
-    for (const line of text.split("\n")) {
+    const lines = this.hub.read(from).split("\n");
+    for (const [at, line] of lines.entries()) {
       for (const m of line.matchAll(wikiLink("g"))) {
-        if (this.resolve(m[2].trim(), from) === to) return plainLine(line).slice(0, 240);
+        if (this.resolve(m[2].trim(), from) === to) return plainLine(lines, at).slice(0, 240);
       }
       if (it.mdLinks && line.includes("]("))
-        for (const d of mdDests(line)) if (this.resolveMd(d.path, from) === to) return plainLine(line).slice(0, 240);
+        for (const d of mdDests(line))
+          if (this.resolveMd(d.path, from) === to) return plainLine(lines, at).slice(0, 240);
     }
     return "";
   }
