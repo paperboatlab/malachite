@@ -3,13 +3,15 @@
 // beside the bundle) and index.html; and the note renderer (shared/reader/render.ts) for Node, dist/render.js, which
 // the server imports: it keeps no runtime dependency, the kit, marked and KaTeX are in the bundle; and a note's
 // styles with their fonts inside, dist/note.css, for Export note as HTML; and the kit's icons, dist/icons.json, for the
-// server (server/icons.ts). `--watch` rebuilds on change.
+// server (server/icons.ts); and what draws a 3D file (mesh.js, its reader mesh-worker.js; both again in dist/site/, and
+// note-mesh.js for Export note as HTML). `--watch` rebuilds on change.
 import * as esbuild from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { docsVersion } from "@paperboatlab/ui/export/files";
+import { meshWorker } from "@paperboatlab/ui/stage/build";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
@@ -146,15 +148,29 @@ const site: esbuild.BuildOptions = {
   assetNames: "reader/fonts/[name]-[hash]",
   sourcemap: false,
 };
+// what draws a 3D file (client/meshScript.tsx): no part of the page's script, which loads it when one is on the screen;
+// for a site export too, and once more as the script inside a note exported as one file
+const mesh: esbuild.BuildOptions = {
+  ...options,
+  entryPoints: {
+    mesh: path.join(root, "client/meshScript.tsx"),
+    "site/mesh": path.join(root, "client/meshScript.tsx"),
+    "note-mesh": path.join(root, "client/noteMesh.ts"),
+  },
+  sourcemap: false,
+};
+for (const at of ["", "site"]) await meshWorker({ esbuild, outfile: path.join(dist, at, "mesh-worker.js") });
 if (process.argv.includes("--watch")) {
   await (await esbuild.context(options)).watch();
   await (await esbuild.context(render)).watch();
   await (await esbuild.context(note)).watch();
   await (await esbuild.context(site)).watch();
+  await (await esbuild.context(mesh)).watch();
   console.log("watching client/ and shared/ → dist/");
 } else {
   await esbuild.build(options);
   await esbuild.build(render);
   await esbuild.build(note);
   await esbuild.build(site);
+  await esbuild.build(mesh);
 }

@@ -1,11 +1,13 @@
 // Every embed's static form: what `![[file]]` shows in a page made without the browser's cards (Malachite reader, the
 // site export), from what the hub gives (`ReaderHub`). A cell is its code and its saved output, with no Run; a picture,
 // a video or a sound is the file; a flow is the kit's FlowPreview as SVG; a CSV its plot as SVG under its lines' names (else its first rows);
-// a Modelica file what it declares; a note or its section its text; a quick diagram its .diagram.svg. Nothing here
+// a Modelica file what it declares; a 3D file its place, which the page's script draws in; a note or its section its text;
+// a quick diagram its .diagram.svg. Nothing here
 // trusts the file: every name and text is escaped, and a runtime's HTML output shows as its text (ARCHITECTURE.md
 // rule 10). The page's own cards (EmbedCards.tsx, FlowCard.tsx, Note.tsx) draw the same with their keys.
 import { ICONS, type IconName } from "@paperboatlab/ui";
-import { fileIconFor, mediaOf } from "@paperboatlab/ui/files";
+import { fileIconFor, MESH_EXTS, mediaOf } from "@paperboatlab/ui/files";
+import { besideMesh } from "@paperboatlab/ui/stage/beside";
 import { isWebAddress } from "../wikilink.ts";
 import { expandKey } from "@paperboatlab/ui/reader";
 import { flowPreviewSvg } from "@paperboatlab/ui/flowpreview";
@@ -38,6 +40,9 @@ export type ReaderHub = {
   outputs?: Readonly<Record<string, Run>>;
   /** Where a file's bytes are, for a picture, a video or a sound: the server's /api/raw unless given. */
   src?: (path: string) => string;
+  /** A file's bytes, or null, for a page that takes its files along (an export): the files a mesh names beside itself
+   *  are found in them and go along too. */
+  bytes?: (path: string) => Uint8Array | null;
   /** How wide a picture is drawn (never wider than the column), where that isn't its size in pixels: a screenshot taken at
    *  a higher density (reader.toml's `shots_scale`). */
   width?: (path: string) => number | undefined;
@@ -370,6 +375,30 @@ function modelicaHtml(hub: ReaderHub, p: string): string {
   );
 }
 
+/** A 3D file: its place in the page, where the page's script draws it (client/meshSlot.ts). Without a script, the file
+ *  to download; its links are also where the script finds it and the files beside it. */
+function meshHtml(hub: ReaderHub, p: string): string {
+  const src = hub.src ?? rawSrc,
+    at = src(p),
+    card = { path: p, kind: "meshcard", tag: "mesh" };
+  if (!at) {
+    const size = hub.file?.(p)?.size;
+    const why = size === undefined ? "it can't be read" : `it is ${sizeOf(size)}, too large to go in this page`;
+    return frame(hub, { ...card, bad: true }, nudge(`Can't show <b>${esc(p)}</b>: ${why}.`));
+  }
+  const link = (f: string, to: string, attr: string, text = "") =>
+    `<a data-mesh-file="${esc(f)}" href="${esc(to)}" ${attr}>${text}</a>`;
+  const beside = (hub.bytes ? besideMesh(p, hub.bytes) : []).map((f) => (src(f) ? link(f, src(f), "hidden") : ""));
+  const name = esc(baseName(p));
+  return frame(
+    hub,
+    card,
+    `<div class="mesh-slot" data-mesh="${esc(p)}"><figure class="mesh-view"><div><p class="empty-state mesh-view-wait">` +
+      `<span>3D model · ${link(p, at, `download="${name}"`, `Download ${name}`)}</span></p></div>` +
+      `<figcaption>\u00a0</figcaption></figure>${beside.join("")}</div>`,
+  );
+}
+
 /** A note, or its section under `part`, read-only: its text drawn by `draw` (the renderer, its own embeds links). */
 function noteHtml(hub: ReaderHub, p: string, part: string, draw: (md: string, here: string) => string): string {
   const r = textOf(hub, p);
@@ -418,6 +447,7 @@ const FORMS: Record<
   csv: (hub, p) => csvHtml(hub, p),
   mo: (hub, p) => modelicaHtml(hub, p),
   md: noteHtml,
+  ...Object.fromEntries([...MESH_EXTS].map((t) => [t, meshHtml])),
   // pbr: a results file (hub "Platform and packages/Results format.md", stage 14) is drawn here by the kit's
   // `resultsSvg`, its head the source, the time it ran, its status and *stale*; until then it is a name card.
 };

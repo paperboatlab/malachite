@@ -1,5 +1,5 @@
 // How an embed in a note is drawn: a picture, a video or a sound; another kind of file (a flow, a note or its section,
-// a CSV, a Modelica class); a cell's run card; a diagram, or the drawing surface for a new one; a card that creates a
+// a CSV, a Modelica class, a 3D file); a cell's run card; a diagram, or the drawing surface for a new one; a card that creates a
 // file not written yet. What it needs from the page comes in `EmbedEnv`.
 import type { ReactNode } from "react";
 import { folderOf } from "@paperboatlab/ui/hub";
@@ -7,8 +7,8 @@ import type { Toast } from "@paperboatlab/ui";
 import { api, type Cell, type Item, type NoteData, type Run } from "./api.ts";
 import { createPath, decoded, startable } from "./create.ts";
 import { DiagramEmbed, DiagramSurface } from "./Diagram.tsx";
-import { CsvEmbed, ModelicaEmbed, NoteEmbed } from "./EmbedCards.tsx";
-import { extOf, mediaOf, type RegistryApp } from "./files.tsx";
+import { CsvEmbed, MeshEmbed, ModelicaEmbed, NoteEmbed } from "./EmbedCards.tsx";
+import { extOf, isMesh, mediaOf, type RegistryApp } from "./files.tsx";
 import { FlowCard } from "./FlowCard.tsx";
 import { toast } from "./help.ts";
 import { MediaEmbed, WebPicture } from "./Media.tsx";
@@ -93,7 +93,7 @@ export function embedViews(env: EmbedEnv) {
     );
   };
   /** A file of another kind a note embeds, drawn read-only: a flow (FlowCard), a note or its section, a CSV, a
-   *  Modelica class (Embeds); its app's Open when it is installed (Copy in an example), else it opens here. */
+   *  Modelica class, a 3D file (EmbedCards); its app's Open when it is installed (Copy in an example), else it opens here. */
   const embedFor = (p: string, part?: string) => {
     const app = appFor(p),
       item = items.find((i) => i.path === p);
@@ -112,6 +112,8 @@ export function embedViews(env: EmbedEnv) {
       <NoteEmbed {...common} part={part} resolve={resolve} />
     ) : t === "csv" ? (
       <CsvEmbed {...common} />
+    ) : isMesh(p) ? (
+      <MeshEmbed {...common} />
     ) : (
       <ModelicaEmbed {...common} />
     );
@@ -223,7 +225,7 @@ export function embedViews(env: EmbedEnv) {
         look={look}
         acts={{ ...card, run, stop: stopCell }}
       />
-    ) : p && /\.(ps[fst]|md|csv|mo)$/i.test(p) ? (
+    ) : p && (/\.(ps[fst]|md|csv|mo)$/i.test(p) || isMesh(p)) ? (
       embedFor(p, e.part)
     ) : p && isDiagram(p) ? (
       <DiagramEmbed

@@ -22,6 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 import type { BookContents, SearchPage, SiteVersions } from "../../shared/reader/book.ts";
 import { HELP } from "../help.ts";
 import { useLocalTimes } from "./localTime.ts";
+import { useMeshes } from "./meshes.ts";
 import { OUTLINE_STORE } from "./outline.ts";
 import { inTextItems, searchItems } from "./search.ts";
 import {
@@ -38,6 +39,9 @@ import {
 
 /** The message an embedded page posts to the window around it on every page it shows (the kit's READER_PAGE). */
 export const READER_PAGE = "malachite-reader:page";
+
+/** mesh.js, in the export beside reader.js when a page shows a 3D file. */
+const MESH_JS = new URL("mesh.js", import.meta.url).href;
 
 export type SitePage = { id: string; title: string; html: string; headings: ReaderHeading[] };
 export type Place = { page: string | null; hash: string };
@@ -140,6 +144,7 @@ export function SiteReader({
   const [page, setPage] = useState<SitePage | null>(initial && initial.id === shown ? initial : null);
   const docBox = useRef<HTMLDivElement>(null);
   useLocalTimes(docBox, page?.html ?? ""); // a cell's ran time in the reader's zone
+  useMeshes(docBox, page?.html ?? "", MESH_JS);
   const [failed, setFailed] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [words, setWords] = useState<SearchPage[] | null>(null);

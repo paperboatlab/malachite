@@ -25,7 +25,7 @@ import { referenceHtml } from "../shared/reader/reference.ts";
 import { Control } from "./control.ts";
 import { Hub, HubError, paperboatHome } from "./hub.ts";
 import { Index } from "./noteIndex.ts";
-import { readerContents, readerPage, readerSearch } from "./reader.ts";
+import { hasMesh, readerContents, readerPage, readerSearch, showableBytes } from "./reader.ts";
 import { iconSvg } from "./icons.ts";
 import { READER_MARGINS, readerConf } from "./readerConf.ts";
 import { Sessions } from "./sessions.ts";
@@ -329,6 +329,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
     written.add(rel);
   };
   const shown = new Set<string>(); // the hub files the pages show
+  let meshes = false; // whether a page shows a 3D file
   const sections: Section[] = []; // the help ids of reference blocks' message sections
   const misses: Miss[] = [],
     headings = new Map<string, Set<string>>();
@@ -364,12 +365,14 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
         if (hub.showable(p)) shown.add(p); // never a dot folder's file
         return relUrl(out, p);
       },
+      bytes: showableBytes(hub),
       miss: (m) => misses.push(m),
       help: (id) => sections.push({ id, note: rel }),
       guides: pageGuides(so.guides, out),
       hidden: isHidden,
     });
     const body = withHeadingIds(page.html);
+    meshes ||= hasMesh(page.html);
     headings.set(rel, new Set([...body.anchors.map((h) => h.id), ...body.aliases]));
     for (const h of body.anchors) headingText.set(`${pageId(rel)}#${h.id}`, h.text);
     const { prev, next } = neighbours(c, rel),
@@ -449,6 +452,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
     for (const f of fs.readdirSync(dist, { recursive: true, encoding: "utf8" })) {
       const abs = path.join(dist, f),
         rel = f.split(path.sep).join("/");
+      if (!meshes && /^mesh(-worker)?\.js$/.test(rel)) continue; // what draws a 3D file, larger than all the rest
       if (fs.statSync(abs).isFile() && !rel.endsWith(".map")) write(rel, fs.readFileSync(abs), true);
     }
   write("README.txt", README, true);

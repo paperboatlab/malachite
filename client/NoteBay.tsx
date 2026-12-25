@@ -601,6 +601,7 @@ export function NoteBay(o: NoteBayProps) {
               apps={apps}
               onApp={(app, copy) => openApp(app, current, copy)}
               example={ro}
+              version={items.find((i) => i.path === current)?.mtime}
             />
           )}
         </div>
