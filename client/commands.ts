@@ -377,7 +377,7 @@ export function malachiteCommands(c: CommandsOf): Command[] {
         menu: "note",
         group: "run",
         shortcut: "Ctrl Shift Enter",
-        where: "editor",
+        chord: { key: "enter", ctrl: true, shift: true },
         when: "a note with cells is open",
         ...needNote(sealed ?? (c.note?.cells ? undefined : "the note has no cells")),
         run: c.on.runAll,

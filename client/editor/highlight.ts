@@ -8,7 +8,7 @@ import { Decoration, DecorationSet } from "prosemirror-view";
 import { schema } from "../../shared/noteDocument.ts";
 
 /** A fence's language by its name, a file ending or a whole name (julia, jl, py, toml, …), or none. */
-const languageOf = (params: string) => {
+export const languageOf = (params: string) => {
   const id = params.split(/\s/)[0].toLowerCase();
   return id ? LANGUAGES.find((l) => l.id === id || l.extensions.includes(id) || l.names?.includes(id)) : undefined;
 };

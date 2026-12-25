@@ -30,12 +30,12 @@ import {
   TextSelection,
   type Transaction,
 } from "prosemirror-state";
-import { keydownHandler, keymap } from "prosemirror-keymap";
+import { keymap } from "prosemirror-keymap";
 import { Decoration, DecorationSet, EditorView, type NodeView } from "prosemirror-view";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ICONS, type IconName } from "@paperboatlab/ui";
-import { SnippetView, insertSnippet, snippetKeys, type CellSlots } from "./snippet.ts";
+import { SnippetView, insertSnippet, nameFence, snippetKeys, type CellSlots } from "./snippet.ts";
 import { blockKinds, type BlockKind } from "./blocks.ts";
 import { MARKER, calloutOf, callouts, toggleFold } from "./calloutBlock.ts";
 import { codeHighlight, highlightKey } from "./highlight.ts";
@@ -63,7 +63,7 @@ import {
   sliceText,
   textSlice,
 } from "../../shared/noteDocument.ts";
-import { plugins } from "./rules.ts";
+import { plugins, turnBlocks } from "./rules.ts";
 import { GapCursor, gapKeys, gapPlugins, PLACE } from "./gap.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 import { GridView, gridKeys, gridPaste, gridPlugins, setGridSay } from "./tableBlock.tsx";
@@ -860,7 +860,6 @@ export function BlockEditor({
   onReady,
   say,
   palette,
-  onRunAll,
   path,
   states,
 }: {
@@ -891,8 +890,6 @@ export function BlockEditor({
   /** The editor's own changes from outside it: the properties table's (the front matter), a step that undoes. */
   /** The editor theme's colours (Settings › Editor › Theme, light or dark as the app): a snippet's code in them. */
   palette?: EditorPalette;
-  /** Ctrl Shift Enter in the note: every cell runs (the Note menu's Run all cells, as the source's keys have it). */
-  onRunAll?: () => void;
   /** A toast from a part of the note (a table's copy or delete). */
   say?: TableOptions["say"];
   onReady?: (api: BlockApi) => void;
@@ -925,6 +922,7 @@ export function BlockEditor({
     targets: EmbedTarget[];
   } | null>(null);
   const linked = useRef(false),
+    linkWords = useRef(""), // what is typed in the link list
     linksRef = useRef(links),
     tocRef = useRef(toc);
   linksRef.current = links;
@@ -939,6 +937,7 @@ export function BlockEditor({
     alias?: string,
   ) => {
     linked.current = false;
+    linkWords.current = "";
     void (linksRef.current?.targets() ?? Promise.resolve([])).then((targets) =>
       setLinkPop({ from, to, edit, embed, typed, alias, targets, at: caretAt(v, from) }),
     );
@@ -965,8 +964,6 @@ export function BlockEditor({
   embedsRef.current = embeds;
   const cellsRef = useRef(cells);
   cellsRef.current = cells;
-  const runAllRef = useRef(onRunAll);
-  runAllRef.current = onRunAll;
   const [finding, setFinding] = useState(false); // Ctrl F's bar
   // the theme changed (Settings, or the app's light and dark): the code coloured again
   const paletteRef = useRef(palette);
@@ -981,8 +978,20 @@ export function BlockEditor({
   const kindsRef = useRef<BlockKind[]>([]); // what '/' offers now: the Note menu's Insert … makes one by its id
   // the backticks typed one after another at the caret: '```' at the start of an empty paragraph is a code block
   const ticks = useRef(0);
+  const fence = useRef(false); // the caret is still behind the three that made one: a language's name may follow
+  const drawing = useRef(false); // a new diagram asked for here: the keyboard goes to its drawing once that is there
   const choosing = useRef(false); // a Create on its way: the picker has closed, the block waits for the file
   const [embedSlots, setEmbedSlots] = useState<{ el: HTMLElement; e: EmbedSlot }[]>([]);
+  // the new diagram stands above the line the caret was put on; its keys draw, they aren't the note's text
+  useEffect(() => {
+    const v = viewRef.current;
+    if (!drawing.current || !v) return;
+    const above = v.nodeDOM(v.state.selection.$from.before(1) - 1) as HTMLElement | null,
+      surface = above?.querySelector<HTMLElement>(".dg-surf");
+    if (!surface) return;
+    drawing.current = false;
+    surface.focus({ preventScroll: true });
+  }, [embedSlots]);
   // the ⋯ on each link and embed, drawn by this tree in the element its node view made (malachite#327), and the
   // menu a right-click opened at the pointer
   const [linkSlots, setLinkSlots] = useState<
@@ -1024,12 +1033,6 @@ export function BlockEditor({
   useEffect(() => {
     let live = session;
     const kept = !session && path && states ? states.take<KeptBlocks>(`${path}#blocks`, text) : undefined;
-    const runAllKeys = {
-      "Mod-Shift-Enter": () => {
-        runAllRef.current?.();
-        return !!runAllRef.current;
-      },
-    };
     const cursorSyncPlugin = new Plugin({
       props: {
         handleDOMEvents: {
@@ -1073,7 +1076,6 @@ export function BlockEditor({
     });
     const own = [
       overlayEscape,
-      keymap(runAllKeys),
       findMarks,
       codeHighlight(() => paletteRef.current),
       callouts,
@@ -1159,14 +1161,16 @@ export function BlockEditor({
         "aria-label": ariaLabel,
         role: "textbox",
         "aria-multiline": "true",
-        // a note that can't be edited (an example, a sealed note) still takes the focus on a click, so its keys (Run all
-        // cells) are heard; a note that can be edited is focusable already
+        // a note that can't be edited (an example, a sealed note) still takes the focus on a click, as one that can does
         ...(readOnly ? { tabindex: "-1", "aria-readonly": "true" } : {}),
       }),
       // a key that isn't a character ends a run of backticks (a fence is typed one after another)
-      handleKeyDown(_v, e) {
+      handleKeyDown(v, e) {
         if (e.key.length !== 1) ticks.current = 0;
-        return false;
+        const typing = e.key.length === 1 || ["Backspace", "Shift", "AltGraph", "Dead"].includes(e.key),
+          named = fence.current && e.key === "Enter" && !e.isComposing && nameFence(v);
+        if (!typing) fence.current = false;
+        return named;
       },
       handleTextInput(v, from, to, text) {
         if (readOnly) return false;
@@ -1210,6 +1214,7 @@ export function BlockEditor({
           if (!$from.parent.content.size && ticks.current === 2) {
             ticks.current = 0;
             insertSnippet(v, "");
+            fence.current = true;
             return true;
           }
           if (inCode) {
@@ -1257,10 +1262,8 @@ export function BlockEditor({
       // files pasted or dropped anywhere in the note: copied in beside it, each a block under the line where they fell
       // a click on a Markdown link follows it, as on a [[link]] (its text is edited by the keys)
       handleDOMEvents: {
-        // ProseMirror hands no key to a note that can't be edited (an example, a sealed note), but Run all cells isn't
-        // an edit: that key is heard there too
-        ...(readOnly ? { keydown: keydownHandler(runAllKeys) } : {}),
         mousedown: (v, e) => {
+          fence.current = false;
           const a = (e.target as Element).closest?.("a[href]");
           if (!a || e.button !== 0 || !v.dom.contains(a) || a.closest('[contenteditable="false"]')) return false;
           e.preventDefault();
@@ -1432,7 +1435,10 @@ export function BlockEditor({
           group: "Insert",
           icon: "edit",
           alias: ["draw", "flowchart", "sketch", "boxes and arrows", "svg"],
-          insert: (v) => insertEmbed(v, { wiki: false, target: embeds.newDiagram!(), alt: "Diagram", draft: true }),
+          insert: (v) => {
+            insertEmbed(v, { wiki: false, target: embeds.newDiagram!(), alt: "Diagram", draft: true });
+            drawing.current = true;
+          },
         },
       ]
     : [];
@@ -1570,14 +1576,30 @@ export function BlockEditor({
     v.dispatch(tr.setSelection(TextSelection.create(tr.doc, l.from + (node?.nodeSize ?? 0))));
     v.focus();
   };
-  /** Nothing picked: the '[[' as typed. */
+  /** Nothing picked: the '[[' as typed, and the words after it. */
   const restore = (l = linkPop) => {
     const v = viewRef.current;
     if (v && l && !l.edit && l.typed) {
-      const tr = v.state.tr.insertText("[", l.to);
-      v.dispatch(tr.setSelection(TextSelection.create(tr.doc, l.to + 1)));
+      const as = `[${linkWords.current}`,
+        tr = v.state.tr.insertText(as, l.to);
+      v.dispatch(tr.setSelection(TextSelection.create(tr.doc, l.to + as.length)));
     }
   };
+  // the link list's field: ']]' ends the link there as in the file, to what is typed, whether or not a note has the name
+  useEffect(() => {
+    if (!linkPop) return;
+    const typed = ({ target }: Event) => {
+      if (!(target instanceof HTMLInputElement)) return; // the second '[' is the note's own
+      const words = target.value,
+        to = words.endsWith("]]") ? words.slice(0, -2).trim() : "";
+      linkWords.current = words;
+      if (!to || !wikiLink("", { start: true, end: true }).test(`[[${to}]]`)) return;
+      setLinkPop(null);
+      linkTo(to);
+    };
+    window.addEventListener("input", typed);
+    return () => window.removeEventListener("input", typed);
+  }, [linkPop]);
   const popoverOpen = Boolean(slash || linkPop || pick || mathPop || ctx || finding);
   return (
     <>
@@ -1604,9 +1626,12 @@ export function BlockEditor({
               view.focus();
               setSlash({ at: end + 1, line: lineAt(view, end + 1) });
             }}
-            turn={(pos, k) => {
-              view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(pos + 1))));
-              oneStep(view, k.insert);
+            turn={(blocks, k) => {
+              let end = blocks.to;
+              oneStep(view, (v) => {
+                end = turnBlocks(v, blocks.from, blocks.to, k);
+              });
+              return end;
             }}
           />,
           host.current!,
