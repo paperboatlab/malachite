@@ -1,13 +1,15 @@
 // The reader's contents, from the hub's toctree blocks: a fenced block whose info string is `toctree`, one `[[link]]`
 // a line in reading order, by convention at the end of each folder's index.md. `toctree hidden` is one its page doesn't
 // draw, for a page that lists its notes itself (a table with a line on each). The reader walks them from `start`,
-// depth first: a line naming a folder's index note nests that folder (a chapter from the root's toctree, a section
-// deeper), ordered by its own toctree. From that walk come the contents, their numbers, previous and next; the notes
-// in no toctree are the Other pages. One module for the editor's Contents card, the reader and the site export, with
-// the checks they all show. A line is an ordinary Malachite link, found by its path or file name as every link is
-// (the PM, 2026-12-09); each row is the note's title, never its file name. A line naming no note keeps its place in the
-// walk (`at`), so Files in contents order draws it where it stands; a line naming a folder (`[[reference]]` where
-// reference/ is a folder) is flagged as such, its fix `[[reference/index]]`: a link always names a note.
+// depth first: a note a line names nests the notes of its own toctree, wherever it stands, as in Sphinx (a folder's
+// index note is a chapter from the root's toctree, a section deeper). A note two toctrees list stands where the walk
+// first meets it, and a line naming a note above it is left out. From that walk come the contents, their numbers,
+// previous and next; the notes in no toctree are the Other pages. One module for the editor's Contents card, the
+// reader and the site export, with the checks they all show. A line is an ordinary Malachite link, found by its path
+// or file name as every link is (the PM, 2026-12-09); each row is the note's title, never its file name. A line
+// naming no note keeps its place in the walk (`at`), so Files in contents order draws it where it stands; a line
+// naming a folder (`[[reference]]` where reference/ is a folder) is flagged as such, its fix `[[reference/index]]`: a
+// link always names a note.
 import { fenceAt } from "../cells.ts";
 import { isWebAddress, keepingEscapes, webWords, wikiLink, wikiWords } from "../wikilink.ts";
 
@@ -137,8 +139,7 @@ export function folderNamed(notes: readonly { path: string }[], target: string, 
 }
 
 const INDEX = "index.md";
-/** `notes`: every note, with its title; `body`: a note's body, read only for the start and the index notes the walk
- *  reaches; `resolve`: a link from a note to its hub path, as the index resolves it. `hidden`: the notes the reader
+/** `notes`: every note, with its title; `body`: a note's body, read only for the notes the walk reaches; `resolve`: a link from a note to its hub path, as the index resolves it. `hidden`: the notes the reader
  *  leaves out (reader.toml's `hidden`): never a row, never listed under Other pages, their toctree never read; a line
  *  naming one is passed over, not a problem. The start note is never hidden. */
 type HubNotes = {
@@ -180,7 +181,7 @@ function contentsFrom(o: HubNotes): Contents {
     };
   order.push(start);
   placed.set(start, "");
-  // depth first: a note's rows, each nesting its own when it is a folder's index note
+  // depth first: a note's rows, each nesting the rows of its own toctree
   const walk = (note: string, up: string[], number: number[]): Entry[] => {
     const rows: Entry[] = [];
     let group: string | undefined; // the caption a block's heading gives, on the first row that block puts in
@@ -230,7 +231,7 @@ function contentsFrom(o: HubNotes): Contents {
         path: p,
         title: titles.get(p)!,
         number: at,
-        children: isIndex(p) ? walk(p, [...up, note], at) : [],
+        children: walk(p, [...up, note], at),
         ...(group ? { group } : {}),
       });
       group = undefined;

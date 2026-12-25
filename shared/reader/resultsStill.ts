@@ -125,7 +125,15 @@ export async function renderResults(
   const drawn = new Map<string, StillResults>();
   // one after the other: a page of many large files holds one at a time
   for (const [k, [path, part]] of asked) drawn.set(k, await still(files, path, part, most));
-  // told already of the links to nothing and of the help ids
-  const { miss: _miss, help: _help, ...rest } = hub;
-  return renderNote({ ...rest, results: (path, part) => drawn.get(key(path, part)) }, here, body);
+  // told already of the links to nothing and of the help ids; that a file has no view of a name is known only now
+  const { miss, help: _help, ...rest } = hub;
+  return renderNote(
+    {
+      ...rest,
+      miss: (m) => void (m.kind === "part" && miss?.(m)),
+      results: (path, part) => drawn.get(key(path, part)),
+    },
+    here,
+    body,
+  );
 }

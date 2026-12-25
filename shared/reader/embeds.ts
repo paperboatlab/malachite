@@ -68,12 +68,22 @@ export type ReaderHub = {
    *  messages too, as the page every app's `kit.msg.*` help id lands on. */
   platform?: boolean;
   /** Told of each link or embed in the note `from` that names no file of the hub (`kind` "link" or "embed"), of
-   *  each link into another guide (`pb:`, "guide"), and of each `reference` block whose file can't be drawn (no kind,
-   *  no file, another schema: "reference", `why` says which): the site export's `--check`. */
-  miss?: (m: { from: string; target: string; kind: "link" | "embed" | "guide" | "reference"; why?: string }) => void;
+   *  each embed whose card says its file has no such heading, flow part or results view ("part"), of each link into
+   *  another guide (`pb:`, "guide"), and of each `reference` block whose file can't be drawn (no kind, no file,
+   *  another schema: "reference"); `why` says what is wrong, of the last two kinds and "part": the site export's
+   *  `--check`. */
+  miss?: (m: {
+    from: string;
+    target: string;
+    kind: "link" | "embed" | "part" | "guide" | "reference";
+    why?: string;
+  }) => void;
   /** Told of each help id a `reference messages` block gives a section (its heading's id): the export's help.json. */
   help?: (id: string) => void;
 };
+
+/** Told why, by a card that says its file has no part of the name the embed gives. */
+type Lacks = (why: string) => void;
 
 /** What an embed reads: as the page's cards, a bigger file is named, never read into the note. */
 export const EMBED_MAX = 1 << 20;
@@ -274,7 +284,7 @@ export function pictureHtml(hub: ReaderHub, p: string, alt: string, cls = ""): s
 }
 
 /** A flow (.psf), a subsystem or story (.pss), a station package's starter flow (.pst), or one part of any. */
-function flowHtml(hub: ReaderHub, p: string, part: string): string {
+function flowHtml(hub: ReaderHub, p: string, part: string, lacks: Lacks): string {
   const t = p.toLowerCase().slice(p.lastIndexOf(".") + 1);
   let graph: FlowFileGraph | undefined,
     tag = t === "pst" ? "station" : t === "pss" ? "subsystem" : "flow",
@@ -319,16 +329,23 @@ function flowHtml(hub: ReaderHub, p: string, part: string): string {
     }
   }
   const found = part && graph ? findPart(graph, part) : null;
-  if (part && (!found || Array.isArray(found)))
+  if (part && (!found || Array.isArray(found))) {
+    const several = Array.isArray(found);
+    lacks(
+      several
+        ? `several parts of ${p} are called “${part}”: name one by its id`
+        : `${p} has no group, subsystem or story “${part}”`,
+    );
     return frame(
       hub,
       { path: p, kind: "flowcard", tag, crumb: [part], bad: true },
       nudge(
-        Array.isArray(found)
+        several
           ? `Several parts of <b>${esc(p)}</b> are called “${esc(part)}”: the link must name one by its id.`
           : `<b>${esc(p)}</b> has no group, subsystem or story “${esc(part)}”.`,
       ),
     );
+  }
   const scope = found && !Array.isArray(found) ? found : undefined;
   const svg = graph ? flowPreviewSvg(graph, { scope, label: part ? `${p}#${part}` : p }) : "";
   return frame(
@@ -376,7 +393,7 @@ function csvHtml(hub: ReaderHub, p: string): string {
 
 /** A results file: the plot of its first saved view, or of the one `part` names; what it was made of, by whom and when;
  *  how the run ended, and whether that source changed since. */
-function resultsHtml(hub: ReaderHub, p: string, part: string): string {
+function resultsHtml(hub: ReaderHub, p: string, part: string, lacks?: Lacks): string {
   const r = hub.results?.(p, part);
   if (!r) return nameCard(hub, p);
   const pill = (s: ResultsState | null) =>
@@ -398,7 +415,8 @@ function resultsHtml(hub: ReaderHub, p: string, part: string): string {
         pill(source === undefined ? null : sourceState(r.source, source))
       : "",
   };
-  if (r.views)
+  if (r.views) {
+    lacks?.(`${p} has no view “${part}”`);
     return frame(
       hub,
       { ...card, bad: true },
@@ -407,6 +425,7 @@ function resultsHtml(hub: ReaderHub, p: string, part: string): string {
           ? `<ul class="fnames" aria-label="Views of ${esc(p)}">${r.views.map((v) => `<li><b>${esc(v)}</b></li>`).join("")}</ul>`
           : ""),
     );
+  }
   if (!r.svg) return frame(hub, { ...card, bad: true }, nudge(`Can't draw <b>${esc(p)}</b>: ${esc(r.why ?? "")}.`));
   return frame(hub, card, `<div class="csvplot">${r.svg}</div>`);
 }
@@ -459,7 +478,13 @@ function meshHtml(hub: ReaderHub, p: string): string {
 }
 
 /** A note, or its section under `part`, read-only: its text drawn by `draw` (the renderer, its own embeds links). */
-function noteHtml(hub: ReaderHub, p: string, part: string, draw: (md: string, here: string) => string): string {
+function noteHtml(
+  hub: ReaderHub,
+  p: string,
+  part: string,
+  draw: (md: string, here: string) => string,
+  lacks: Lacks,
+): string {
   const r = textOf(hub, p);
   if ("why" in r)
     return frame(hub, { path: p, kind: "notecard", tag: "note", crumb: part ? [part] : undefined, bad: true }, r.why);
@@ -470,6 +495,7 @@ function noteHtml(hub: ReaderHub, p: string, part: string, draw: (md: string, he
       : unescaped(/^#\s+(.+)$/m.exec(body)?.[1].trim() ?? baseName(p).replace(/\.md$/i, ""));
   const text = part ? section(body, part) : body;
   if (text === null) {
+    lacks(`${p} has no heading “${part}”`);
     const hs = headings(body);
     return frame(
       hub,
@@ -496,16 +522,16 @@ function nameCard(hub: ReaderHub, p: string): string {
 /** How each type an embed names is drawn without the page. A type not here is a name card. */
 const FORMS: Record<
   string,
-  (hub: ReaderHub, p: string, part: string, draw: (md: string, here: string) => string) => string
+  (hub: ReaderHub, p: string, part: string, draw: (md: string, here: string) => string, lacks: Lacks) => string
 > = {
   jl: (hub, p) => runCardHtml(hub, p),
   py: (hub, p) => runCardHtml(hub, p),
-  psf: (hub, p, part) => flowHtml(hub, p, part),
-  pss: (hub, p, part) => flowHtml(hub, p, part),
-  pst: (hub, p, part) => flowHtml(hub, p, part),
+  psf: (hub, p, part, _draw, lacks) => flowHtml(hub, p, part, lacks),
+  pss: (hub, p, part, _draw, lacks) => flowHtml(hub, p, part, lacks),
+  pst: (hub, p, part, _draw, lacks) => flowHtml(hub, p, part, lacks),
   csv: (hub, p) => csvHtml(hub, p),
   mo: (hub, p) => modelicaHtml(hub, p),
-  pbr: (hub, p, part) => resultsHtml(hub, p, part),
+  pbr: (hub, p, part, _draw, lacks) => resultsHtml(hub, p, part, lacks),
   md: noteHtml,
   ...Object.fromEntries([...MESH_EXTS].map((t) => [t, meshHtml])),
 };
@@ -517,8 +543,9 @@ export function embedHtml(
   part: string,
   alt: string,
   draw: (md: string, here: string) => string,
+  lacks: Lacks = () => {},
 ): string {
   if (mediaOf(p)) return mediaHtml(hub, p, alt); // a quick diagram's .diagram.svg is a picture too
   const form = FORMS[p.toLowerCase().slice(p.lastIndexOf(".") + 1)];
-  return form ? form(hub, p, part, draw) : nameCard(hub, p);
+  return form ? form(hub, p, part, draw, lacks) : nameCard(hub, p);
 }
