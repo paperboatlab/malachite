@@ -198,6 +198,8 @@ type CursorUiState = {
   selection: CursorRect | null;
   marks: { bold: boolean; italic: boolean; strike: boolean; code: boolean };
   sameParent: boolean;
+  /** The format bar stands below the selection: above, it would cover the note's title. */
+  under: boolean;
   selectionKey: string;
 };
 
@@ -208,6 +210,7 @@ const EMPTY_CURSOR_UI: CursorUiState = {
   selection: null,
   marks: { bold: false, italic: false, strike: false, code: false },
   sameParent: false,
+  under: false,
   selectionKey: "",
 };
 
@@ -239,6 +242,7 @@ const sameCursorUi = (a: CursorUiState, b: CursorUiState): boolean =>
   a.marks.strike === b.marks.strike &&
   a.marks.code === b.marks.code &&
   a.sameParent === b.sameParent &&
+  a.under === b.under &&
   a.selectionKey === b.selectionKey;
 
 const isOutside = (rect: CursorRect, bounds: CursorRect | null): boolean =>
@@ -268,6 +272,9 @@ function measureSelection(v: EditorView, from: number, to: number): CursorRect |
     return null;
   }
 }
+
+/** The height the kit's format bar takes above a selection, its gap included, at 100 %. */
+const FORMAT_BAR_ROOM = 40;
 
 /** Snapshot of caret/selection geometry and active formatting state for CursorIndicator and FormatBar. */
 function readCursorUi(v: EditorView): CursorUiState {
@@ -310,11 +317,16 @@ function readCursorUi(v: EditorView): CursorUiState {
   const measured = measureSelection(v, from, to);
   const selRect = measured && !isOutside(measured, bounds) ? measured : null;
   if (!selRect) return EMPTY_CURSOR_UI;
+  // the bar stands above the selection; where that would be on the note's title, below it
+  const title = v.dom.querySelector(":scope > h1:first-child")?.getBoundingClientRect(),
+    zoom = (v.dom as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1;
+  const under = !!title && selRect.top >= title.bottom && selRect.top - title.bottom < FORMAT_BAR_ROOM * zoom;
   return {
     caret: null,
     bounds,
     info: null,
     selection: selRect,
+    under,
     marks: selectionInlineMarks(state),
     sameParent: $from.sameParent($to),
     selectionKey: `${from}:${to}`,
@@ -455,7 +467,13 @@ function CursorOverlays({
         placement={ui.bounds ? { bounds: ui.bounds } : undefined}
         announce={!readOnly && !popoverOpen && !formatBarOpen && ui.info ? ui.info.announce : undefined}
       />
-      <FormatBar anchor={ui.selection} items={formatItems} visible={formatBarOpen} onClose={() => setDismissed(true)} />
+      <FormatBar
+        anchor={ui.selection}
+        side={ui.under ? "below" : "above"}
+        items={formatItems}
+        visible={formatBarOpen}
+        onClose={() => setDismissed(true)}
+      />
     </>
   );
 }
