@@ -746,6 +746,19 @@ test("a path out of the hub, a hidden one, or one in the hub's own packages is r
     // written nowhere, whatever was said
     assert.equal(fs.readFileSync(at(".env"), "utf8"), "KEY=hidden-secret\n");
     assert.deepEqual(fs.readdirSync(at(".git/hooks")), []);
+    // the tag of a kept copy asks no less: what may not be read is refused as without it, never "not changed"
+    for (const p of [whole, ...climbs, ...hidden, ".secret/a.csv"]) {
+      const url = `/api/raw?${new URLSearchParams({ path: p })}`;
+      const plain = await ask(url),
+        tagged = await ask(url, { headers: { "if-none-match": "*" } });
+      assert.deepEqual([tagged.status, tagged.text], [plain.status, plain.text], p);
+      assert.ok(plain.status >= 400 && plain.status < 500, `${p}: ${plain.status}`);
+    }
+    const own = await ask("/api/raw?path=top.md");
+    assert.equal(
+      (await ask("/api/raw?path=top.md", { headers: { "if-none-match": String(own.headers.etag) } })).status,
+      304,
+    );
     // fields that aren't a path's text
     for (const p of [{ a: 1 }, ["a.md"], 7, true])
       assert.equal((await ask("/api/trash", { method: "POST", body: { path: p } })).status, 400);

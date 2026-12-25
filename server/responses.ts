@@ -58,9 +58,30 @@ export const TYPES: Record<string, string> = {
 export const fileNameField = (p: string) =>
   `filename*=UTF-8''${encodeURIComponent(path.posix.basename(p)).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
 
-/** The open file `fd`, whole or (a video seeking) the byte range asked for; it is closed once it is sent. */
-export function stream(res: http.ServerResponse, fd: number, headers: http.OutgoingHttpHeaders, range?: string) {
-  const { size } = fs.fstatSync(fd);
+/** The open file `fd`; it is closed once it is sent. `asked`, of a hub's file (opened, so the right to read it is
+ *  checked already): what the request said. The file then goes with a tag made of its size, the time its bytes last
+ *  changed and the time anything about it did (a file copied over with the older one's time still differs in the last).
+ *  Whoever keeps a copy asks with the tag and is answered 304 while all three are the same. A byte range (a video
+ *  seeking) is answered only of the file the asker has the rest of (`If-Range`); of another one, the whole file. */
+export function stream(
+  res: http.ServerResponse,
+  fd: number,
+  headers: http.OutgoingHttpHeaders,
+  asked?: http.IncomingHttpHeaders,
+) {
+  const at = fs.fstatSync(fd, { bigint: true }),
+    size = Number(at.size);
+  let range: string | undefined;
+  if (asked) {
+    const etag = `"${[at.size, at.mtimeNs, at.ctimeNs].map((n) => n.toString(36)).join("-")}"`;
+    headers = { ...headers, etag };
+    if (asked["if-none-match"]?.split(",").some((t) => ["*", etag].includes(t.trim().replace(/^W\//, "")))) {
+      fs.closeSync(fd);
+      res.writeHead(304, headers);
+      return res.end();
+    }
+    if ([undefined, etag].includes(asked["if-range"] as string | undefined)) range = asked.range;
+  }
   const m = range ? /^bytes=(\d*)-(\d*)$/.exec(range.trim()) : null;
   let start = 0,
     end = size - 1,

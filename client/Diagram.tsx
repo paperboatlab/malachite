@@ -52,6 +52,7 @@ import {
   type Route,
   textWidth,
   wrap,
+  type Arrow,
   type Diagram,
   type Kind,
   type Shape,
@@ -68,6 +69,22 @@ const TOOLS: [Tool, string, string][] = [
   ["label", "Label", "T"],
 ];
 
+/** The canvas's arrows, each with an id of its own: several may go from one shape to another. */
+function edgesOf(arrows: readonly Arrow[]): AE[] {
+  const count = new Map<string, number>();
+  return arrows.map((a) => {
+    const way = `${a.from}>${a.to}`,
+      n = (count.get(way) ?? 0) + 1;
+    count.set(way, n);
+    return {
+      id: n > 1 ? `${way}>${n}` : way,
+      type: "arrow",
+      source: a.from,
+      target: a.to,
+      data: { text: a.text },
+    };
+  });
+}
 const toFlow = (d: Diagram): [SN[], AE[]] => [
   d.shapes.map((s) => ({
     id: s.id,
@@ -77,13 +94,7 @@ const toFlow = (d: Diagram): [SN[], AE[]] => [
     height: s.h,
     data: { kind: s.kind, text: s.text },
   })),
-  d.arrows.map((a) => ({
-    id: `${a.from}>${a.to}`,
-    type: "arrow",
-    source: a.from,
-    target: a.to,
-    data: { text: a.text },
-  })),
+  edgesOf(d.arrows),
 ];
 const shapeOf = (n: SN): Shape => ({
   id: n.id,
@@ -239,6 +250,13 @@ function ShapeNode({ id, data, width = 120, height = 44, selected }: NodeProps<S
   );
 }
 
+/** Where an arrow's words stand from their point, by the side they are on. */
+const BY: Record<Route["at"], string> = {
+  over: "-50%, calc(-100% - 4px)",
+  under: "-50%, 4px",
+  left: "calc(-100% - 6px), -50%",
+  right: "6px, -50%",
+};
 function ArrowEdge({ id, data, selected }: EdgeProps<AE>) {
   const { editing, set } = useContext(Edit),
     r = useContext(Ways).get(id),
@@ -256,10 +274,8 @@ function ArrowEdge({ id, data, selected }: EdgeProps<AE>) {
       {(t || editing === id) && (
         <EdgeLabelRenderer>
           <div
-            className="dg-el nodrag nopan"
-            style={{
-              transform: `translate(${r.across ? "-50%" : "6px"}, ${r.across ? "-100%" : "-50%"}) translate(${r.mid[0]}px, ${r.mid[1] - (r.across ? 4 : 0)}px)`,
-            }}
+            className={`dg-el nodrag nopan${r.paired ? " paired" : ""}`}
+            style={{ transform: `translate(${BY[r.at]}) translate(${r.mid[0]}px, ${r.mid[1]}px)` }}
           >
             {editing === id ? <TextInput value={t} onDone={(v) => set(id, v)} /> : t}
           </div>

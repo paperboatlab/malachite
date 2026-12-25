@@ -61,6 +61,8 @@ bin/malachite ~/my-hub
 
 The last line prints an address to open in a browser. To run cells, it also needs `paperboatd`, which comes with Paperboat.
 
+`npm run build` makes this guide too, for {kbd}`F1`, and stops when a page has a mistake. `npm run dev`, which builds again after each change, leaves the guide out. If a copy has none, {kbd}`F1` says *This copy has no docs*.
+
 `npm run check` checks the form and the types of your change in a few seconds. `npm test` runs all the tests, in a sandbox: they get a Paperboat of their own, and touch none of your hubs. To run one file of tests, name it:
 
 ```sh

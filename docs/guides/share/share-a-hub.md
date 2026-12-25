@@ -9,6 +9,8 @@ There are two ways:
 | The notes, with people on your network | `malachite --share`, on this page |
 | The hub with all its apps, over a safe SSH connection | `paperboat share`: [Share a hub](pb:paperboat/guides/hubs/share) in the Paperboat guide |
 
+With either, you write in your own Malachite window as always. Your guests see your words and your cursor, and you see theirs; for `paperboat share` this takes Paperboat 0.17.0.
+
 > [!warning] Only on a network you trust
 > The connection is plain `http`. The code and the notes travel unencrypted, and somebody who listens on the network can read them. Use a private network such as Tailscale, and never open the port to the internet.
 

@@ -20,7 +20,7 @@ The numbers are those in the picture.
 6. **Note.** What you write, with its properties above the text.
 7. **Links.** The notes that mention this one, the notes it mentions, and its earlier versions.
 
-{kbd}`F1` opens this guide, at the page about the part of the window you are in. The menu **Help** has it as well.
+{kbd}`F1` opens this guide in a window over your work, at the section about the part you are in, and closes it again. The guide comes with Malachite, so you need no connection to read it. The menu **Help** has it as well.
 
 ## Open Malachite
 

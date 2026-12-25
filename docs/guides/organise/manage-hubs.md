@@ -22,6 +22,8 @@ Suppose the notes and measurements of a course are in the folder `tank-course`.
 
 Your files stay as they are. Malachite adds one folder, `.paperboat`, with the [[reference/hub-settings|settings]] and the history. Every Markdown file in `tank-course` is a note now, and the links between them work.
 
+With Paperboat 0.17.0, what you deleted in this folder with Julix, Articula or Simplicial moves into the [[guides/organise/manage-files#get-back-a-deleted-file|trash]] of the hub, where you can put it back. [Turn a folder into a hub](pb:paperboat/guides/hubs/create#turn-a-folder-into-a-hub) in the Paperboat guide shows the same in a terminal.
+
 ## Open another hub
 
 {menu}`File > Open recent` lists the hubs you used last, and so does the Start page. For any other hub, choose {menu}`File > Open a hub…`, or press the sign before the hub's name in the bar. The **Hubs** window opens, which has every hub on this computer.
@@ -50,6 +52,8 @@ Press **Remove from the list** in {menu}`Settings > Hub`. Paperboat forgets the 
 
 | Problem | Cause and fix |
 | --- | --- |
+| *… is your home folder, which is never a hub itself* | All your files would belong to the hub. Make a folder for the project and open that one. A disk can't be a hub either. |
+| *Some of what you threw away here before isn't in the hub's Trash* | The message names what couldn't be moved, and why. Nothing was deleted: it is where it was. |
 | A folder can't be opened as a hub | Its `.paperboat` is a link to another place. It has to be a real folder. |
 | **Move…** in the settings only shows a command | A hub can't move while an app has it open. Close it and use the command. |
 | {menu}`File > Open a hub…` is missing | Malachite is open in a browser. The entry is there in a Paperboat window. |

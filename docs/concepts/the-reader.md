@@ -16,7 +16,7 @@ The same program shows a hub in Malachite, on a website and inside another web p
 | [[guides/share/export-a-site\|An exported website]] | The hub as it was when you exported it | Readers who have no Malachite |
 | [[guides/share/publish-on-a-website\|An element in a web page]] | A page or a chapter of an exported website | A guide inside the website of your project |
 
-The documentation of the Paperboat apps is made in this way. Each guide is a hub, and this page is one of its notes.
+The documentation of the Paperboat apps is made in this way. Each guide is a hub, and this page is one of its notes. The pages that {kbd}`F1` opens in Malachite are an exported website too, on your own computer.
 
 ## Reading runs nothing
 

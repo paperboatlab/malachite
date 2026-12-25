@@ -57,7 +57,7 @@ $ paperboat hub site "Rig guide" ~/rig-guide-site --check --json
 }
 ```
 
-A problem in a contents list has a `line` as well, counted from 0.
+A problem with an embed or in a contents list has a `line` as well, counted from 0.
 
 ## Options
 
@@ -100,6 +100,7 @@ The next export replaces the files on its list. What you put beside them stays, 
 | --- | --- |
 | *a link to no file of the hub*, *an embed of no file of the hub* | No file has the name between the brackets |
 | *step-test.md has no heading #care* | The page is there, but not the heading |
+| *care.md has no heading “filter”*, *… has no group, subsystem or story “…”*, *… has no view “…”* | An [[reference/embeds#what-a-card-can-say\|embed]] asks for a part that its file doesn't have |
 | *no such note*, *names the folder …*, *is not a link* | A line of a [[guides/organise/set-contents-order\|contents list]] leads to no note |
 | *is already in the contents* | Two contents lists name the note. The first one counts |
 | *contains this note* | A note would stand below itself |

@@ -869,6 +869,30 @@ test("media: byte ranges for seeking; uploads never overwrite (a replaced file g
   assert.equal(await r.text(), "789");
   r = await fetch(`${base}/api/raw?path=media/clip.mp4`, { headers: { range: "bytes=20-" } });
   assert.equal(r.status, 416);
+  // a kept copy is asked for by its tag: 304 and no body while the file is as it was
+  const raw = (headers: Record<string, string> = {}) => fetch(`${base}/api/raw?path=media/clip.mp4`, { headers });
+  r = await raw();
+  const tag = r.headers.get("etag")!;
+  assert.deepEqual([r.status, r.headers.get("cache-control"), await r.text()], [200, "no-cache", "0123456789"]);
+  assert.match(tag, /^"[0-9a-z-]+"$/);
+  for (const has of [tag, `W/${tag}`, `"other", ${tag}`]) {
+    r = await raw({ "if-none-match": has, range: "bytes=2-5" });
+    assert.deepEqual([r.status, r.headers.get("etag"), await r.text()], [304, tag, ""], has);
+  }
+  assert.equal((await raw({ "if-none-match": '"other"' })).status, 200);
+  // the rest of a file is given only of the same file: after a change between two ranges, the whole new one
+  r = await raw({ range: "bytes=2-5", "if-range": tag });
+  assert.deepEqual([r.status, await r.text()], [206, "2345"]);
+  const was = fs.statSync(hub.resolve("media/clip.mp4"));
+  fs.writeFileSync(hub.resolve("media/clip.mp4"), "abcdefghij");
+  fs.utimesSync(hub.resolve("media/clip.mp4"), was.atime, was.mtime); // as long as it was, and as old by its time
+  for (const has of [tag, `W/${tag}`, new Date().toUTCString()]) {
+    r = await raw({ range: "bytes=6-9", "if-range": has });
+    assert.deepEqual([r.status, await r.text()], [200, "abcdefghij"], has);
+  }
+  r = await raw({ "if-none-match": tag });
+  assert.deepEqual([r.status, await r.text()], [200, "abcdefghij"]);
+  assert.notEqual(r.headers.get("etag"), tag);
   // what the browser saves it as
   await up("parts/Größe 2 (Ann's).stl", "solid");
   r = await fetch(`${base}/api/raw?path=${encodeURIComponent("parts/Größe 2 (Ann's).stl")}`);
