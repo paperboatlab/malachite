@@ -186,28 +186,28 @@ export class Live {
     http.ServerResponse,
     { send: (event: Record<string, unknown>) => boolean; close: () => void }
   >();
-  stream(id: string, who: Who) {
+  stream(id: string, who: Who | null) {
     const w = this.windows.get(id);
     return w && same(w.who, who) ? w.res : null;
   }
-  // Deliver only to other signed-in editors viewing this note. Each socket
+  // Deliver only to other people viewing this note, the hub's author among them. Each socket
   // checks its own credentials and current read access before sending.
   private readonly peers = new TextPresenceRelay((scope, event) => {
     const s = this.sessions.get(scope.document);
     if (!s || s.order.id !== event.session) return;
     for (const id of s.scoped) {
       const other = this.windows.get(id);
-      if (other?.res && other.note === s.rel && other.who && other.who.guest !== scope.actor)
+      if (other?.res && other.note === s.rel && (other.who?.guest ?? "") !== scope.actor)
         this.sockets.get(other.res)?.send(event);
     }
   });
 
   presence(id: string, stream: http.ServerResponse, body: Record<string, unknown>) {
     const w = this.windows.get(id);
-    if (!w?.who || w.res !== stream || !w.note) return;
+    if (!w || w.res !== stream || !w.note) return;
     const s = this.sessions.get(w.note);
     if (!s?.scoped.has(id) || !canRead(this.need(), s.rel)) return;
-    const { name, color } = w.who;
+    const { name, color }: Pick<Who, "name" | "color"> = w.who ?? { name: this.need().author };
     const slot = this.names?.list.indexOf(name) ?? -1;
     this.peers.receive(
       s.order,

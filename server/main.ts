@@ -416,6 +416,10 @@ export function serve(
     `localhost:${(server.address() as any)?.port}`,
   ];
 
+  /** A socket carries changes, and a browser lets any site open one: it has to say it is from this server's page. */
+  const ownPage = (req: http.IncomingMessage) =>
+    host().includes(req.headers.host ?? "") && host().some((h) => req.headers.origin === `http://${h}`);
+
   /** Answers a request: this computer's own page's, or a `guest`'s, which share.ts has let in (its Host and Origin,
    *  its session, its route). */
   const answer = async (req: http.IncomingMessage, res: http.ServerResponse, guest?: Guest) => {
@@ -588,6 +592,7 @@ export function serve(
       live,
     });
     if (gateway) shared.attachGateway(server, gateway);
+    else shared.attachOwn(server, ownPage, clients);
   }
 
   server.once("listening", () => {
