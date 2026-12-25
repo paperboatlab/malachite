@@ -33,7 +33,7 @@ import {
 import { keymap } from "prosemirror-keymap";
 import { Decoration, DecorationSet, EditorView, type NodeView } from "prosemirror-view";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { ICONS, type IconName } from "@paperboatlab/ui";
 import { SnippetView, insertSnippet, nameFence, snippetKeys, type CellSlots } from "./snippet.ts";
 import { blockKinds, type BlockKind } from "./blocks.ts";
@@ -472,6 +472,10 @@ function caretAt(v: EditorView, pos: number): Rect {
     limit: (v.dom.closest(".edit") ?? v.dom).getBoundingClientRect().bottom,
   };
 }
+/** Opens what a typed '$' or '/' asks for once the editor has the character, and before the next key is read: it is
+ *  drawn there and then and has the keys, so what is typed fast goes into it. A timer, and React's own turn to draw,
+ *  may come after that key, which then went into the note. */
+const atOnce = (open: () => unknown) => queueMicrotask(() => flushSync(open));
 /** Backspace right after a formula or a link selects it first (a second deletes it); Enter on one selected opens it,
  *  as a click does. */
 const isInline = (n: Node | null | undefined) =>
@@ -1240,7 +1244,7 @@ export function BlockEditor({
         // '$' (not escaped, not a second one): the formula's popover, the '$' not typed
         if (text === "$") {
           if (/[\\$]$/.test(before)) return false;
-          setTimeout(() => setMathPop({ pos: from, has: false, tex: "", at: caretAt(v, from), typed: true }));
+          atOnce(() => setMathPop({ pos: from, has: false, tex: "", at: caretAt(v, from), typed: true }));
           return true;
         }
         // '[[': the link picker, over the first '[' (the second isn't typed); '![[': the same picker, over the '!' and
@@ -1252,9 +1256,7 @@ export function BlockEditor({
           return true;
         }
         if (before && !/\s$/.test(before)) return false; // a/b, a URL: just a slash
-        setTimeout(() => {
-          if (viewRef.current) setSlash({ at: from, line: lineAt(viewRef.current, from) });
-        });
+        atOnce(() => viewRef.current && setSlash({ at: from, line: lineAt(viewRef.current, from) }));
         return false;
       },
       // copied: Markdown as the text (HTML as ProseMirror writes it); pasted text is read as Markdown, outside code
