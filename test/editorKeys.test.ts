@@ -41,6 +41,7 @@ async function at(page: Page, words: string) {
   await page.keyboard.press(END);
 }
 const type = (page: Page, text: string) => page.keyboard.type(text, { delay: 15 });
+const list = (page: Page) => page.getByPlaceholder("Link to a note or a section…");
 
 test("Turn into changes every chosen block, in one step", { skip, timeout: 60_000 }, async () => {
   const t = await setup();
@@ -65,6 +66,33 @@ test("Turn into changes every chosen block, in one step", { skip, timeout: 60_00
     await page.keyboard.press(`${MOD}+z`);
     await page.keyboard.press(`${MOD}+z`);
     await waitForFile(t.file("a.md"), was);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("]] ends a link in the list, and Esc leaves the words as typed", { skip, timeout: 60_000 }, async () => {
+  const t = await setup();
+  try {
+    fs.writeFileSync(t.file("Target.md"), "# Target\n");
+    const page = await t.open("a.md", "# Links\n\nsee\n");
+    await at(page, "see");
+    await type(page, " [[");
+    await list(page).waitFor();
+    await type(page, "Target]]");
+    await list(page).waitFor({ state: "detached" });
+    await type(page, " and [[");
+    await list(page).waitFor();
+    await type(page, "Not yet|a word]]");
+    await type(page, ", [[");
+    await list(page).waitFor();
+    await type(page, "Tar");
+    await page.keyboard.press("Escape");
+    await list(page).waitFor({ state: "detached" });
+    await type(page, "ragona.");
+    await waitForFile(t.file("a.md"), "# Links\n\nsee [[Target]] and [[Not yet|a word]], [[Tarragona.\n");
+    assert.equal(await page.locator(".pm-doc .cm-lp-wiki").count(), 2);
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();

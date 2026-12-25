@@ -910,6 +910,7 @@ export function BlockEditor({
     targets: EmbedTarget[];
   } | null>(null);
   const linked = useRef(false),
+    linkWords = useRef(""), // what is typed in the link list
     linksRef = useRef(links),
     tocRef = useRef(toc);
   linksRef.current = links;
@@ -924,6 +925,7 @@ export function BlockEditor({
     alias?: string,
   ) => {
     linked.current = false;
+    linkWords.current = "";
     void (linksRef.current?.targets() ?? Promise.resolve([])).then((targets) =>
       setLinkPop({ from, to, edit, embed, typed, alias, targets, at: caretAt(v, from) }),
     );
@@ -1552,14 +1554,30 @@ export function BlockEditor({
     v.dispatch(tr.setSelection(TextSelection.create(tr.doc, l.from + (node?.nodeSize ?? 0))));
     v.focus();
   };
-  /** Nothing picked: the '[[' as typed. */
+  /** Nothing picked: the '[[' as typed, and the words after it. */
   const restore = (l = linkPop) => {
     const v = viewRef.current;
     if (v && l && !l.edit && l.typed) {
-      const tr = v.state.tr.insertText("[", l.to);
-      v.dispatch(tr.setSelection(TextSelection.create(tr.doc, l.to + 1)));
+      const as = `[${linkWords.current}`,
+        tr = v.state.tr.insertText(as, l.to);
+      v.dispatch(tr.setSelection(TextSelection.create(tr.doc, l.to + as.length)));
     }
   };
+  // the link list's field: ']]' ends the link there as in the file, to what is typed, whether or not a note has the name
+  useEffect(() => {
+    if (!linkPop) return;
+    const typed = ({ target }: Event) => {
+      if (!(target instanceof HTMLInputElement)) return; // the second '[' is the note's own
+      const words = target.value,
+        to = words.endsWith("]]") ? words.slice(0, -2).trim() : "";
+      linkWords.current = words;
+      if (!to || !wikiLink("", { start: true, end: true }).test(`[[${to}]]`)) return;
+      setLinkPop(null);
+      linkTo(to);
+    };
+    window.addEventListener("input", typed);
+    return () => window.removeEventListener("input", typed);
+  }, [linkPop]);
   const popoverOpen = Boolean(slash || linkPop || pick || mathPop || ctx || finding);
   return (
     <>
