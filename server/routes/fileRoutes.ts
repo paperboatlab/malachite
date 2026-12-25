@@ -6,7 +6,7 @@ import * as templates from "../templates.ts";
 import { HubError, MovedOn, type Hub } from "../hub.ts";
 import { type StationInfo, flowStation, stationInfo } from "../station.ts";
 import { TYPES, stream } from "../responses.ts";
-import { bodyHash, parse } from "../note.ts";
+import { intact, parse } from "../note.ts";
 import { type Index, rewriteLinks } from "../noteIndex.ts";
 import { linkResolver, mdResolver, mdTarget } from "../../shared/reader/paths.ts";
 import { copyFolder, paperboat, registryApps } from "../paperboatCli.ts";
@@ -358,12 +358,11 @@ export const fileRoutes: Routes<HubCtx> = {
   // a folder's Set icon… or Reset icon (no icon) in Files: its line of .paperboat/icons.toml (paperboat-ui#358)
   "POST /api/icon": async ({ body, hub }) => ({ icons: setIcon(hub, String(body.path), body.icon) }),
   "GET /api/index": async ({ index }) => index.list(),
-  "GET /api/note": async ({ q, hub, sessions }) => {
+  "GET /api/note": async ({ q, hub, history, sessions }) => {
     const p = q("path"),
       text = hub.read(p),
       n = parse(text, path.basename(p, ".md"));
     const id = typeof n.props.id === "string" ? n.props.id : p;
-    const intact = n.props.hash ? `sha256:${bodyHash(n.body)}` === n.props.hash : undefined;
     return {
       path: p,
       text,
@@ -372,7 +371,8 @@ export const fileRoutes: Routes<HubCtx> = {
       title: n.title,
       cells: sessions.cells(p, n),
       sealed: !!n.props.sealed,
-      intact,
+      intact: intact(n),
+      versions: history.ok,
       outputs: sessions.outputs(id),
     };
   },
