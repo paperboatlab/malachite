@@ -8,6 +8,7 @@ import {
   chapterContents,
   contentsPages,
   embedOptions,
+  inChapter,
   otherHits,
   pageFile,
   pageOfUrl,
@@ -116,6 +117,15 @@ test("chapter: the contents cut to one chapter's folder, its Other pages with it
     "glossary",
     "stations/notes",
   ]);
+});
+
+test("a page in no toctree put in its chapter: its last page; with no such chapter, the contents as they are", () => {
+  const page = { id: "help/kit.msg.renamed", title: "Renamed the old name to the new name" };
+  const within = inChapter(CONTENTS, "stations/index", page);
+  assert.equal(contentsPages(within).length, contentsPages(CONTENTS).length + 1);
+  assert.equal(chapterContents(within, "stations").root.kids?.at(-1), page);
+  assert.equal(inChapter(CONTENTS, "nowhere", page), CONTENTS);
+  assert.equal(inChapter(CONTENTS, "", page), CONTENTS);
 });
 
 test("reader.css in a shadow root: :root, html and body are the host; fonts go to the page; urls made whole", () => {

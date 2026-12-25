@@ -101,6 +101,54 @@ const table = (kind: string, head: string[], rows: string[][]) =>
     .map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`)
     .join("\n")}\n</tbody>\n</table>\n`;
 
+/** The most words an explanation has to stand in a message's title, in place of its name. */
+const SHORT = 4;
+const LETTER = /[\p{L}\p{N}]/u;
+
+/** A message's title in parts, on one line, as a person reads it: its fixed words and, for each name in braces, what
+ *  stands in its place. That is the message's explanation of the name where it takes few words (`said`), else the name
+ *  itself. A name the message doesn't explain keeps its braces. */
+export function titleParts(e: Entry): { text: string; name?: string; said?: boolean }[] {
+  const why = (e.params && typeof e.params === "object" ? e.params : {}) as Entry;
+  const parts = str(e.title)
+    .split(/\s+/)
+    .join(" ")
+    .split(/\{([^{}]+)\}/);
+  return parts.map((part, i) => {
+    if (i % 2 === 0) {
+      // a name the app glues to a word ("starting{why}") stands apart once its braces are gone
+      const before = i > 0 && LETTER.test(part.charAt(0)) ? " " : "";
+      const after = i < parts.length - 1 && (LETTER.test(part.slice(-1)) || (i > 0 && !part)) ? " " : "";
+      return { text: before + part + after };
+    }
+    const words = str(why[part]).trim();
+    if (!words) return { text: `{${part}}` };
+    const said = words.split(/\s+/).length <= SHORT;
+    // an explanation that opens the title opens a sentence
+    const opens = i === 1 && !parts[0] && /^(a|an|the|its|how|what|why|where|which|that) /.test(words);
+    return { text: !said ? part : opens ? words[0].toUpperCase() + words.slice(1) : words, name: part, said };
+  });
+}
+const titleHtml = (e: Entry) =>
+  titleParts(e)
+    .map((p) => (p.name ? `<em>${esc(p.text)}</em>` : esc(p.text)))
+    .join("");
+
+/** Under a message's title, the names it holds and what each stands for: all but those the title has said in full and
+ *  the line under it doesn't write. Each term is written as it stands above: in braces where the line under the title
+ *  writes it so, in italics where the title keeps the name alone. */
+function namesHtml(e: Entry): string {
+  if (!e.params || typeof e.params !== "object") return "";
+  const titled = new Map(titleParts(e).flatMap((p) => (p.name ? [[p.name, p.said] as const] : [])));
+  const rows = Object.entries(e.params).flatMap(([k, v]) => {
+    const under = str(e.detail).includes(`{${k}}`);
+    if (titled.get(k) && !under) return [];
+    const term = titled.has(k) && !under ? `<em>${esc(k)}</em>` : `<code>{${esc(k)}}</code>`;
+    return [`<dt>${term}</dt><dd>${esc(v)}</dd>`];
+  });
+  return rows.length ? `<dl class="pb-msg-params">${rows.join("")}</dl>\n` : "";
+}
+
 /** Whether an entry is what the kit gives every app: the platform guide's to document. */
 const sharedEntry = (e: Entry, kind: ReferenceKind) => e.from === "kit" || (kind === "settings" && e.app === "all");
 
@@ -180,29 +228,24 @@ export function referenceHtml(
       const id = str(e.id);
       if (id) o.help?.(id);
       const said = esc(LEVEL[str(e.level)] ?? e.level) + (e.detail ? ` · <em>${esc(e.detail)}</em>` : "");
-      const params =
-        e.params && typeof e.params === "object"
-          ? Object.entries(e.params)
-              .map(([k, v]) => `<dt><code>{${esc(k)}}</code></dt><dd>${esc(v)}</dd>`)
-              .join("")
-          : "";
       out +=
-        // a title on two lines in the app is one heading
-        `<h${level}${id ? ` id="${esc(id)}"` : ""}>${esc(str(e.title).split(/\s+/).join(" "))}</h${level}>\n` +
+        `<h${level}${id ? ` id="${esc(id)}"` : ""}>${titleHtml(e)}</h${level}>\n` +
         `<p class="pb-msg-line">${said}</p>\n` +
-        (params ? `<dl class="pb-msg-params">${params}</dl>\n` : "") +
+        namesHtml(e) +
         `<p>${esc(e.meaning)}</p>\n<p><strong>What to do:</strong> ${esc(e.fix)}</p>\n`;
     }
   }
   if (common.length) {
     const [sentence, page, at] = SHARED[kind];
-    const sample = common
+    // of the messages, two whose titles hold no name, while there are two
+    const plain = kind === "messages" ? common.filter((e) => !str(e.title).includes("{")) : [];
+    const sample = (plain.length > 1 ? plain : common)
       .slice(0, 2)
       .map((e) =>
         kind === "keys"
           ? kbd(e.keys)
           : kind === "messages"
-            ? `<em>${esc(e.title)}</em>`
+            ? `<em>${titleHtml(e)}</em>`
             : `<strong>${esc(e.label || e.key)}</strong>`,
       )
       .join(" and ");

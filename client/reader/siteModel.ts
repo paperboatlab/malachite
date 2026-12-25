@@ -89,6 +89,21 @@ export function chapterContents(c: ReaderContents, chapter?: string): ReaderCont
   return { root, ...(c.other ? { other: c.other.filter((o) => o.id.startsWith(`${folder}/`)) } : {}) };
 }
 
+/** The contents with a page that stands in none of its toctrees put under `chapter`, as its last page; the contents as
+ *  they are when they have no such page. */
+export function inChapter(c: ReaderContents, chapter: string, page: ReaderEntry): ReaderContents {
+  const put = (e: ReaderEntry): ReaderEntry | null => {
+    if (e.id === chapter) return { ...e, kids: [...(e.kids ?? []), page] };
+    for (const k of e.kids ?? []) {
+      const held = put(k);
+      if (held) return { ...e, kids: e.kids?.map((o) => (o === k ? held : o)) };
+    }
+    return null;
+  };
+  const root = put(c.root);
+  return root ? { ...c, root } : c;
+}
+
 /** Every page id the contents name, in reading order then the Other pages. */
 export function contentsPages(c: ReaderContents): string[] {
   const out: string[] = [];

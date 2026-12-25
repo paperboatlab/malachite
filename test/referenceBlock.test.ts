@@ -254,3 +254,48 @@ test("a command says what it does, a switch reads on or off, a message is a sect
     /<h3 id="furuta\.msg\.fell">The pendulum fell<\/h3>/,
   );
 });
+
+test("a message's title says its names as they are explained, and the list keeps what the title doesn't say", {
+  skip,
+}, async () => {
+  const r = await renderModule();
+  const message = (id: string, title: string, params: object, detail?: string) => ({
+    id: `furuta.msg.${id}`,
+    level: "done",
+    title,
+    params,
+    ...(detail ? { detail } : {}),
+  });
+  const kit = (id: string, title: string) => ({ id: `kit.msg.${id}`, level: "done", from: "kit", title });
+  const text = JSON.stringify({
+    schema: "paperboat-messages/1",
+    app: "furuta",
+    messages: [
+      message("renamed", "Renamed {from} to {to}", { from: "the old name", to: "the new name" }),
+      // an explanation of more than four words: the name stands, and the list explains it
+      message("moved", "{what} moved to {where}", { what: "the run, or how many runs", where: "its new folder" }),
+      // a name the line under the title writes stays explained
+      message("kept", "{run} kept", { run: "the run's name", why: "why" }, "{run} · {why}"),
+      kit("copied", "{what} copied"),
+      kit("failed", "Couldn't do that"),
+      kit("full", "The disk is full"),
+    ],
+  });
+  const hub = {
+    resolve: () => null,
+    file: (p: string) => (p === "export/messages.json" ? { size: text.length, text } : undefined),
+    src: (p: string) => p,
+  };
+  const page = r.renderNote(hub, "index.md", "```reference messages\n```\n");
+  assert.match(
+    page,
+    />Renamed <em>the old name<\/em> to <em>the new name<\/em><\/h2>\n<p class="pb-msg-line">Done<\/p>\n<p>/,
+  );
+  // one that opens the title opens a sentence; a long one keeps its name
+  assert.match(page, /><em>what<\/em> moved to <em>its new folder<\/em><\/h2>/);
+  assert.match(page, /<dl class="pb-msg-params"><dt><em>what<\/em><\/dt><dd>the run, or how many runs<\/dd><\/dl>/);
+  assert.match(page, /><em>The run&#39;s name<\/em> kept<\/h2>/);
+  assert.match(page, /<dt><code>\{run\}<\/code><\/dt><dd>the run&#39;s name<\/dd><dt><code>\{why\}<\/code><\/dt>/);
+  // the line on the shared messages takes its two examples from those with no name in their titles
+  assert.match(page, /such as <em>Couldn&#39;t do that<\/em> and <em>The disk is full<\/em>, are in/);
+});

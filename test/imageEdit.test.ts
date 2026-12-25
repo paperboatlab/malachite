@@ -135,3 +135,38 @@ test("Edit opens the picture editor; the pen and the crop are saved to the file;
     await close();
   }
 });
+
+test("a drawing with a viewBox and no size of its own, on a line of its own: drawn at the note's width", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const tmp = tempDir("malachite-drawing-");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_drawing", name: "Furuta Lab" });
+  const drawing = (attrs: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" ${attrs}><rect width="200" height="100"/></svg>`;
+  fs.writeFileSync(path.join(hub, "rig.svg"), drawing('viewBox="0 0 200 100"'));
+  fs.writeFileSync(path.join(hub, "sized.svg"), drawing('viewBox="0 0 200 100" width="200" height="100"'));
+  fs.writeFileSync(path.join(hub, "rig.md"), "# Rig\n\n![](rig.svg)\n\n![](sized.svg)\n\nThe end.\n");
+  const app = await startApp(hub, { tmp });
+  try {
+    const page = await app.browser.newPage();
+    await page.goto(app.url);
+    await page
+      .getByRole("treeitem", { name: /^rig\b/ })
+      .first()
+      .click();
+    const pictures = page.locator(".pm-doc figure.media img");
+    await pictures.nth(1).waitFor();
+    const widths = await pictures.evaluateAll(async (all) => {
+      await Promise.all(all.map((el) => (el as HTMLImageElement).decode()));
+      return all.map((el) => [
+        el.getBoundingClientRect().width,
+        el.closest(".pm-embed")!.getBoundingClientRect().width,
+      ]);
+    });
+    assert.equal(widths[0][0], widths[0][1], "the note's width");
+    assert.equal(widths[1][0], 200, "one with a size keeps it");
+  } finally {
+    await app.close();
+  }
+});
