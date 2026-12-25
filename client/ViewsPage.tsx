@@ -328,9 +328,10 @@ function List({ items, onOpen }: { items: Item[]; onOpen: (p: string) => void })
 }
 
 /** The names in a timeline's head, by day, for columns `col` px wide that never stretch for one: the months' first
- *  days first, then the first day, then every `every`th, and none runs into another (12 px mono, 7.2 px a character). */
-function dayNames(days: number[], every: number, col: number): Map<number, string> {
-  const out = new Map<number, string>(),
+ *  days first, then the first day, then every `every`th, and none runs into another (12 px mono, 7.2 px a character).
+ *  A day that a name before it runs over is null: its line would cross the name. */
+function dayNames(days: number[], every: number, col: number): Map<number, string | null> {
+  const out = new Map<number, string | null>(),
     taken: [number, number][] = [];
   const month = (k: number) => new Date(days[k]).getUTCDate() === 1;
   const say = (k: number) => {
@@ -340,6 +341,8 @@ function dayNames(days: number[], every: number, col: number): Map<number, strin
     if (out.has(k) || taken.some(([a, b]) => from < b && a < to)) return;
     taken.push([from, to]);
     out.set(k, text);
+    // the name starts 5 px into its day: the line and the padding before it
+    for (let j = k + 1; j < days.length && j * col < from + 5 + text.length * 7.2; j++) out.set(j, null);
   };
   for (let k = 0; k < days.length; k++) if (month(k)) say(k);
   say(0);
@@ -384,7 +387,10 @@ function Timeline({ items, view, onOpen }: { items: Item[]; view: View; onOpen: 
               wd = t.getUTCDay(),
               first1 = t.getUTCDate() === 1 || k === 0;
             return (
-              <span key={d} className={`${wd === 0 || wd === 6 ? "we" : ""}${first1 ? " mo" : ""}`}>
+              <span
+                key={d}
+                className={`${wd === 0 || wd === 6 ? "we" : ""}${first1 ? " mo" : ""}${names.get(k) === null ? " under" : ""}`}
+              >
                 {names.get(k)}
               </span>
             );

@@ -165,7 +165,8 @@ test("a timeline's end is picked on the page and kept in the view", { skip, time
     );
     await menu.getByText("due", { exact: true }).click();
     await page.locator(".tl .bar2").waitFor();
-    // ten months of days, narrower than a name: the head's lines stand over the rows' and no name runs into another
+    // ten months of days, narrower than a name: the head's lines stand over the rows', no name runs into another and
+    // no line crosses one
     const head = await page.locator(".tl .days").evaluate((days) => {
       const box = days.getBoundingClientRect(),
         all = [...days.children];
@@ -176,16 +177,21 @@ test("a timeline's end is picked on the page and kept in the view", { skip, time
           words.selectNodeContents(e);
           return words.getBoundingClientRect();
         });
+      const lines = all
+        .filter((e) => getComputedStyle(e).borderLeftColor !== "rgba(0, 0, 0, 0)")
+        .map((e) => e.getBoundingClientRect().left);
       return {
         beside: Math.max(
           ...all.map((e, k) => Math.abs(e.getBoundingClientRect().left - box.left - (k * box.width) / all.length)),
         ),
         named: names.length,
         over: names.filter((t, i) => i > 0 && t.left < names[i - 1].right).length,
+        crossed: names.filter((t) => lines.some((x) => x > t.left + 0.5 && x < t.right - 0.5)).length,
       };
     });
     assert.ok(head.beside < 1.5, `the head's lines stand ${head.beside} px beside the rows'`);
     assert.ok(head.named > 3 && head.over === 0, `${head.named} names, ${head.over} of them over the one before`);
+    assert.equal(head.crossed, 0, "names a line runs through");
     await waitForFile(t.file(".paperboat/views/plan.toml"), (s) => /^until = "due"$/m.test(s));
     assert.deepEqual(t.errors, []);
   } finally {
