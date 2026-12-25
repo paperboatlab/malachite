@@ -561,7 +561,7 @@ export const fileRoutes: Routes<HubCtx> = {
     return {};
   },
   "POST /api/prop": async ({ body, hub, index }) => {
-    hub.setProp(String(body.path), String(body.key), String(body.value ?? ""));
+    hub.setProp(String(body.path), String(body.key), String(body.value ?? ""), String(body.from ?? ""));
     index.update(String(body.path));
     return {};
   },

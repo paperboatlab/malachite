@@ -276,3 +276,42 @@ test("a views/ folder that comes back while the hub is open (synced from an olde
     await close();
   }
 });
+
+test("a card dragged on a board by tags changes only the tag of the column it leaves", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const tmp = tempDir("mlc-viewsdrag-"),
+    hub = path.join(tmp, "hub"),
+    pump = (tags: string) => `---\n# who looks after it\nid: n_1\n${tags}rig:\n  volume: 4\n---\n# Pump\n`,
+    file = path.join(hub, "pump.md");
+  write(hub, {
+    ".paperboat/hub.toml": 'id = "h_viewsdrag"\nname = "lab"\nschema = 3\n',
+    ".paperboat/views/tags.toml": 'name = "By tag"\nshow = "board"\ngroup = "tags"\n',
+    "pump.md": pump("tags: [pump, urgent, lab]\n"),
+    "motor.md": "---\ntags: [motor]\n---\n# Motor\n",
+    "bench.md": "# Bench\n",
+  });
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    await page.goto(`${url}?view=.paperboat/views/tags.toml`);
+    await page.getByRole("button", { name: "Views", exact: true }).first().click();
+    const column = (name: string) =>
+        page.locator(".col", { has: page.locator("header", { hasText: new RegExp(`^${name}`) }) }),
+      card = (title: string) => page.locator(".ic2", { has: page.locator("b", { hasText: title }) });
+    await column("pump").locator(card("Pump")).dragTo(column("motor"));
+    await column("motor").locator(card("Pump")).waitFor();
+    assert.equal(fs.readFileSync(file, "utf8"), pump("tags: [motor, urgent, lab]\n"));
+    // to the column for notes without a tag: it has two left, and stands under the first of them
+    await card("Pump").dragTo(column("none"));
+    await column("urgent").locator(card("Pump")).waitFor();
+    assert.equal(fs.readFileSync(file, "utf8"), pump("tags: [urgent, lab]\n"));
+    // from there: its first tag
+    await card("Bench").dragTo(column("motor"));
+    await column("motor").locator(card("Bench")).waitFor();
+    assert.equal(fs.readFileSync(path.join(hub, "bench.md"), "utf8"), "---\ntags: motor\n---\n# Bench\n");
+  } finally {
+    await close();
+  }
+});

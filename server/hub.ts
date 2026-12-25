@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import { patch } from "../shared/frontmatter.ts";
 import { bodyHash, diagramLinks, join, split } from "./note.ts";
 import { hiddenName, starter } from "../shared/starters.ts";
+import { moveCard } from "../shared/frontmatter.ts";
 import { packagesIn, withPackage, withoutPackage } from "./hubToml.ts";
 import { withLock } from "./fileLock.ts";
 import { viewsPlace, type ViewsPlace } from "./gitIgnore.ts";
@@ -16,6 +17,7 @@ import { HubUnreadable, hubToml } from "@paperboatlab/ui/app-server";
 import { FolderTrash, TrashError, stampOf, type Stamp } from "@paperboatlab/ui/trash-server";
 import { checkWithin, checkWritable, removeWithin, writeNew, writeWhole } from "@paperboatlab/ui/write-server";
 import { checkWho, mayRead, mayWrite, whoActs } from "./who.ts";
+import { fenceAt } from "../shared/cells.ts";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
 import { byName } from "../shared/reader/paths.ts";
 import { withoutBom } from "../shared/text.ts";
@@ -413,17 +415,10 @@ export function detach(root: string) {
 export const NOTE_OWN = new Set(["id", "created", "author", "title", "sealed", "sealed_by", "hash"]);
 /** The line of a body's first `# ` heading outside fenced code (as `parse` finds the title), or -1. */
 function firstHeading(lines: string[]): number {
-  for (let i = 0, fence = ""; i < lines.length; i++) {
-    const f = /^(`{3,}|~{3,})/.exec(lines[i]);
-    if (fence) {
-      if (f && lines[i][0] === fence[0] && /^(`{3,}|~{3,})\s*$/.test(lines[i])) fence = "";
-      continue;
-    }
-    if (f) {
-      fence = f[1];
-      continue;
-    }
-    if (/^#[ \t]+\S/.test(lines[i])) return i;
+  for (let i = 0; i < lines.length; i++) {
+    const fence = fenceAt(lines, i);
+    if (fence) i = fence.close;
+    else if (/^#[ \t]+\S/.test(lines[i])) return i;
   }
   return -1;
 }
@@ -1195,20 +1190,19 @@ export class Hub {
     this.log("note.updated", rel);
   }
 
-  /** One front matter property set (a board card moved to a column), or removed with "". */
-  setProp(rel: string, key: string, value: string) {
+  /** A card of a board moved from the column `from` to `to`, "" the one for none: that value of its property `key`. */
+  setProp(rel: string, key: string, to: string, from = "") {
     this.writable(rel);
     if (!/^[A-Za-z_][\w-]*$/.test(key) || ["id", "sealed", "sealed_by", "hash"].includes(key))
       throw new HubError(say("malachite.msg.not-a-property", { key }), 400);
     const abs = this.resolve(rel),
-      { props, body } = split(fs.readFileSync(abs, "utf8"));
+      text = fs.readFileSync(abs, "utf8"),
+      { props } = split(text);
     if (props.sealed) throw new HubError(say("malachite.msg.note-sealed", { path: rel }), 409);
-    const from = props[key] ?? "";
-    if (String(from) === value) return; // a card dropped where it was
-    if (value) props[key] = value;
-    else delete props[key];
-    this.put(abs, join(props, body));
-    this.log("note.property", rel, { key, from, to: value });
+    const next = moveCard(text, key, from, to);
+    if (next === text) return; // a card dropped where it was
+    this.put(abs, next);
+    this.log("note.property", rel, { key, from: props[key] ?? "", to: split(next).props[key] ?? "" });
   }
 
   /** A save of what the person edits (a note, a source file, a view): a link in the file's place stays, and the file

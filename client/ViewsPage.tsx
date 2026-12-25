@@ -152,7 +152,7 @@ export function ViewsPage({
           items={shown}
           view={view}
           onOpen={onOpen}
-          onMove={readOnly ? undefined : (p, v) => api.prop(p, view.group, v).catch(fail)}
+          onMove={readOnly ? undefined : (p, from, to) => api.prop(p, view.group, from, to).catch(fail)}
         />
       ) : view.show === "list" ? (
         <List items={shown} onOpen={onOpen} />
@@ -215,7 +215,7 @@ function Board({
   items: Item[];
   view: View;
   onOpen: (p: string) => void;
-  onMove?: (p: string, v: string) => void;
+  onMove?: (p: string, from: string, to: string) => void;
 }) {
   const cols = columnsOf(items, view);
   const [over, setOver] = useState<string | null>(null);
@@ -241,7 +241,8 @@ function Board({
               setOver(null);
               const p = e.dataTransfer.getData("text/x-malachite-note");
               const it = items.find((i) => i.path === p);
-              if (it && onMove && (first(it, view.group) || NONE) !== c) onMove(p, c === NONE ? "" : c);
+              const from = it ? first(it, view.group) : "";
+              if (it && onMove && (from || NONE) !== c) onMove(p, from, c === NONE ? "" : c);
             }}
           >
             <header>

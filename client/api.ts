@@ -327,7 +327,8 @@ export const api = {
   purge: (id: string) => call("POST", "/api/trash/delete", { id }),
   emptyTrash: () => call("POST", "/api/trash/empty", {}),
   seal: (p: string) => call("POST", "/api/seal", { path: p }),
-  prop: (p: string, key: string, value: string) => call("POST", "/api/prop", { path: p, key, value }),
+  prop: (p: string, key: string, from: string, value: string) =>
+    call("POST", "/api/prop", { path: p, key, from, value }),
   reveal: (p: string) => call("POST", "/api/reveal", { path: p }),
   links: (p: string) => call<Links>("GET", `/api/links?path=${q(p)}`),
   /** The hub's contents from its toctree blocks (Malachite reader's, and the editor's Contents card's checks). */

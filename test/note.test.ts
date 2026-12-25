@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cellHash, join, parse, split, withFiles } from "../server/note.ts";
-import { patch } from "../shared/frontmatter.ts";
+import { moveCard, patch } from "../shared/frontmatter.ts";
 
 test("front matter round-trips: scalars, lists, quotes", () => {
   const props = { id: "n_1", title: "Step: 5 cm", tags: ["tank", "step"], author: "cyyth" };
@@ -241,4 +241,35 @@ test("an embedded .jl or .py is a run card: a cell of the file's text, in the no
     "two files of one text keep their own outputs",
   );
   assert.notEqual(cellHash("julia", "x = 1\n", "models/step.jl"), cellHash("julia", "x = 1\n"));
+});
+
+test("a card moved on a board: of a list only the value of the column it leaves changes", () => {
+  const moved = (tags: string, from: string, to: string) => {
+    const text = (t: string) =>
+        `---\n# who looks after it\nid: n_1\n${t}rig:\n  volume: 4\nstatus: open\n---\n# Pump\n`,
+      after = moveCard(text(tags), "tags", from, to);
+    const [head, tail] = text("\0").split("\0");
+    assert.ok(after.startsWith(head) && after.endsWith(tail), `every other line stays:\n${after}`);
+    return after.slice(head.length, after.length - tail.length);
+  };
+  const list = "tags: [pump, urgent, lab]\n";
+  assert.equal(moved(list, "pump", "motor"), "tags: [motor, urgent, lab]\n");
+  assert.equal(moved("tags:\n  - pump\n  - urgent\n", "pump", "motor"), "tags:\n  - motor\n  - urgent\n");
+  assert.equal(moved(list, "pump", "lab"), "tags: [lab, urgent]\n", "a value the list has already stands in it once");
+  assert.equal(
+    moved('tags: ["#pump", "#lab", rig]\n', "pump", "lab"),
+    "tags: [lab, rig]\n",
+    "a tag written with its #",
+  );
+  // to the column for none: the others stay, and with the last one the property goes
+  assert.equal(moved(list, "pump", ""), "tags: [urgent, lab]\n");
+  assert.equal(moved("tags: [pump]\n", "pump", ""), "");
+  // the column's value isn't in the list: a #tag in the words, or somebody else moved the card
+  assert.equal(moved(list, "encoder", "motor"), "tags: [motor, pump, urgent, lab]\n");
+  assert.equal(moved(list, "encoder", ""), list);
+  // from the column for none, and one value that is no list
+  assert.equal(moveCard("---\nid: n_1\n---\n", "tags", "", "motor"), "---\nid: n_1\ntags: motor\n---\n");
+  assert.equal(moved("tags: []\n", "", "motor"), "tags: [motor]\n");
+  assert.equal(moved("tags: pump\n", "pump", "motor"), "tags: motor\n");
+  assert.equal(moved("tags: pump\n", "pump", ""), "");
 });

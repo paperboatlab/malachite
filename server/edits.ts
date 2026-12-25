@@ -10,11 +10,11 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { diff } from "../shared/diff.ts";
+import { moveCard } from "../shared/frontmatter.ts";
 import { withoutBom } from "../shared/text.ts";
 import { type History, type Step, TEXT_MAX } from "./history.ts";
 import type { Hub } from "./hub.ts";
 import { notKept } from "./kept.ts";
-import { join, split } from "./note.ts";
 import { type Who, whoActs } from "./who.ts";
 
 /** Saves of one file's text, whose line is whose, with the path each route reads (fileRoutes.ts): another one in the
@@ -34,13 +34,7 @@ export const LINES: ReadonlyMap<string, (url: URL, body: Record<string, unknown>
     "POST /api/prop",
     (_: URL, body: Record<string, unknown>): Save => ({
       file: body.path,
-      text: (was) => {
-        const { props, body: rest } = split(was),
-          key = String(body.key);
-        if (body.value) props[key] = String(body.value);
-        else delete props[key];
-        return join(props, rest);
-      },
+      text: (was) => moveCard(was, String(body.key), String(body.from ?? ""), String(body.value ?? "")),
     }),
   ],
   [
