@@ -22,7 +22,7 @@ trap stop EXIT
 tar -xzf "$tgz" -C "$here"
 app=$(echo "$here"/malachite-*)
 cd "$here"  # nothing of the checkout's on the way up
-"$app/bin/malachite" hub new smoke --in "$here/hub" >/dev/null
+mkdir -p "$here/hub/.paperboat" && printf 'id = "h_smoke"\nname = "smoke"\nschema = 3\n' >"$here/hub/.paperboat/hub.toml"
 port=$(node -e 's=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')
 "$app/bin/malachite" "$here/hub" --port "$port" >"$here/server.log" 2>&1 &
 pid=$!

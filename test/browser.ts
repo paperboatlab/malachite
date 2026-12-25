@@ -65,6 +65,13 @@ export function makeHub(dir: string, o: { id: string; name: string }) {
   return dir;
 }
 
+/** The hub at `root` on the list of hubs in `home` (a PAPERBOAT_HOME), as `paperboat hub add` puts it there. */
+export function listHub(home: string, id: string, root: string) {
+  fs.mkdirSync(home, { recursive: true });
+  const row = `\n[[hub]]\nid = ${JSON.stringify(id)}\npath = ${JSON.stringify(root)}\nplace = "local"\n`;
+  fs.appendFileSync(path.join(home, "hubs.toml"), row);
+}
+
 export interface App {
   server: http.Server;
   browser: Browser;

@@ -5,7 +5,6 @@ import { answer, askAgain, needsOf, openHub, ownFolder } from "../hubPackages.ts
 import { conflictsIn, placeOf, tilde } from "../knownHubs.ts";
 import { trust, untrust } from "../trust.ts";
 import { paperboat } from "../paperboatCli.ts";
-import { overviewOf } from "../overview.ts";
 import { readerConf, setReader } from "../readerConf.ts";
 import { say } from "../../shared/messages.ts";
 import { type HubCtx, type Routes, routesFor } from "./context.ts";
@@ -22,12 +21,6 @@ const hubInfo = (hub: Hub) => ({
 
 export const hubRoutes: Routes<HubCtx> = {
   "GET /api/hub": async ({ hub }) => hubInfo(hub),
-  // from the note index, which holds every file with its time and size and follows the files: no walk of the hub per request
-  "GET /api/hub/overview": async ({ hub, index, url }) => {
-    const raw = url.searchParams.get("limit");
-    const limit = raw === null || raw.trim() === "" ? undefined : Number(raw);
-    return overviewOf(hub, { limit, items: index.items.values() });
-  },
   "POST /api/hub/config": async ({ body, hub, history, index, saveSoon, emit }) => {
     const key = String(body.key) as HubKey,
       was = hub.conf.ignore;
