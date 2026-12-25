@@ -108,7 +108,7 @@ test("each plot of a page has its own names, and a link to nothing is told as of
   );
   assert.equal(html.match(/<svg class="rd-plot"/g)?.length, 4);
   const ids = [...html.matchAll(/<clipPath id="([^"]*)"/g)].map((m) => m[1]);
-  assert.equal(new Set(ids).size, 3, "the first one twice is one picture");
+  assert.equal(new Set(ids).size, 6, "the first one twice is one picture, drawn wide and narrow");
   const used = [...html.matchAll(/clip-path="url\(#([^)]*)\)"/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(used)].sort(), [...new Set(ids)].sort());
   assert.deepEqual([...new Set(told)], ["nowhere"]);
