@@ -398,6 +398,9 @@ test("paperboat hub site gives the same folder", { skip }, async () => {
   const bad = cli("site", "Rig hub", docs, "--version");
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /which version\? paperboat hub site --version <version>/);
+  const where = cli("site", "Rig hub"); // no folder: the hint keeps the hub
+  assert.equal(where.status, 2);
+  assert.match(where.stderr, /which folder\? paperboat hub site "Rig hub" <folder>/);
   // refused: in the hub, said as the CLI says it
   const no = cli("site", "Rig hub", path.join(root, "out"));
   assert.equal(no.status, 2);
