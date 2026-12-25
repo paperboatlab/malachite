@@ -106,13 +106,13 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .doc table:not(.table) :is(th, td)[align="center"] { text-align: center; } .doc table:not(.table) :is(th, td)[align="right"] { text-align: right; }
 /* the reader's wide things stay in their column (malachite#447, #453): a table or a code block takes at most the column's
    width and scrolls inside itself when its content can't fit (never the page sideways), a long word breaks; inline code breaks anywhere when nothing else lets it.
-   In a cell a word of code stays whole, and its column as wide as it; one too long for that has its places to break in the page (cellCode.ts),
-   so the prose beside it keeps its share */
+   A short word of code stays whole, and a longer one has its places to break in the page (cellCode.ts); in a cell its
+   column is as wide as it, so the prose beside it keeps its share */
 .reader-doc { overflow-wrap: break-word; }
 .reader-doc :is(table:not(.table), pre) { display: block; max-width: 100%; overflow-x: auto; }
 .reader-doc :is(p, li, dd, dt, blockquote, summary) code { overflow-wrap: anywhere; }
 .reader-doc :is(th, td) code { overflow-wrap: break-word; }
-.reader-doc :is(th, td) code .nobreak { white-space: nowrap; }
+.reader-doc code .nobreak { white-space: nowrap; }
 .doc img { max-width: 100%; border-radius: var(--radius-md); }
 /* a link in a note, whatever it points at ([[note]], [text](note.md), a file, a heading, a web address): the app's accent
    for the text (≥ 4.5:1 on the note, light and dark) and a softer accent underline, full on hover; a keyboard focus is
