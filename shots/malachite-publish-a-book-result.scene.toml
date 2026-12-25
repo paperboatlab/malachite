@@ -1,0 +1,14 @@
+version = 1
+app = "malachite"
+name = "malachite-publish-a-book-result"
+
+[shots]
+date = "2026-11-24T10:00:00"
+
+[open]
+url = "http://127.0.0.1:32042/reader/?page=rig/wiring"
+wait = { text = "Previous" }
+
+[[step]]
+sleep = 3
+

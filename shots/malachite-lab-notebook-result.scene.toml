@@ -1,0 +1,15 @@
+version = 1
+app = "malachite"
+name = "malachite-lab-notebook-result"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?page=views&view=views/tank-level.toml"
+
+[open]
+launch = "malachite"
+folder = "notebook/tank-lab"
+wait = { help = "malachite.page.views" }
+
+[[step]]
+sleep = 4
