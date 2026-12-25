@@ -199,10 +199,10 @@ export function serve(
       if (!elsewhere()) return void commit();
       void theirs().then((made) => made || closed || commit());
     };
-    const saveSoon = () => {
+    const saveSoon = (ms = historyIdleMs) => {
       // a version once the files have been still for a while; the bundle every few minutes after that
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(due, historyIdleMs).unref(); // never what keeps the process up: closing saves anyway
+      saveTimer = setTimeout(due, ms).unref(); // never what keeps the process up: closing saves anyway
     };
     /** A version now, not when the idle time is over: what the timer had pending is committed, not dropped. */
     const flushHistory = (rest?: Who) => {

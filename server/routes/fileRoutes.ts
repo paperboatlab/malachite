@@ -359,10 +359,14 @@ export const fileRoutes: Routes<HubCtx> = {
   // a folder's Set icon… or Reset icon (no icon) in Files: its line of .paperboat/icons.toml (paperboat-ui#358)
   "POST /api/icon": async ({ body, hub }) => ({ icons: setIcon(hub, String(body.path), body.icon) }),
   "GET /api/index": async ({ index }) => index.list(),
-  "GET /api/note": async ({ q, hub, history, sessions }) => {
+  "GET /api/note": async ({ q, hub, history, sessions, saveSoon }) => {
     const p = q("path"),
       text = hub.read(p),
-      n = parse(text, path.basename(p, ".md"));
+      n = parse(text, path.basename(p, ".md")),
+      whole = intact(n);
+    // another program changed a sealed note: its page sends the reader to Versions, so the change is a version now,
+    // and the one before it has the text that was sealed
+    if (n.props.sealed && whole === false) saveSoon(0);
     const id = typeof n.props.id === "string" ? n.props.id : p;
     return {
       path: p,
@@ -372,7 +376,7 @@ export const fileRoutes: Routes<HubCtx> = {
       title: n.title,
       cells: sessions.cells(p, n),
       sealed: !!n.props.sealed,
-      intact: intact(n),
+      intact: whole,
       versions: history.ok,
       outputs: sessions.outputs(id),
     };
