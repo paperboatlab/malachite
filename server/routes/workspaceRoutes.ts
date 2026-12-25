@@ -35,6 +35,24 @@ function hubOrOpen(folder: string, open?: string): string | null {
   }
 }
 
+/** A plain folder becomes a hub by `paperboat hub new`, which takes what the folder's apps had in their own trash into
+ *  the hub's. The command trusts the hub it makes; a folder may be another's, so making one here trusts nothing.
+ *  Returns what the command had to leave in the old trash. */
+async function makeHub(folder: string): Promise<{ path: string; why: string }[]> {
+  const own = path.join(folder, ".paperboat");
+  if (fs.lstatSync(own, { throwIfNoEntry: false })?.isSymbolicLink())
+    throw new HubError(say("malachite.msg.hub-folder-link", { path: own }));
+  // the folder's name, without what no hub's name has, and never an option
+  const name = path
+    .basename(folder)
+    .replace(/\s*["\\\n]+\s*/g, " ")
+    .replace(/^[\s-]+/, "")
+    .trim();
+  const made = await paperboat(["hub", "new", name || "Hub", "--in", folder]);
+  untrust(folder, made.id);
+  return Array.isArray(made.trashLeft) ? made.trashLeft : [];
+}
+
 export const workspaceRoutes: Routes<Ctx> = {
   "GET /api/workspace": async ({ workspace, ask, current, req }) => {
     const hub = current()?.hub,
@@ -80,14 +98,18 @@ export const workspaceRoutes: Routes<Ctx> = {
         say("malachite.msg.folder-in-example", { name: path.basename(folder), example: inExample.id }),
         403,
       );
-    const root = hub ?? (body.make === true ? folder : null);
     // Malachite works in hubs only: a plain folder asks to become one (the page's NotAHub)
-    if (!root)
+    if (!hub && body.make !== true)
       return new Reply(409, {
         ...refusal(say("malachite.msg.folder-not-a-hub", { name: path.basename(folder) })),
         notHub: { name: path.basename(folder), path: folder },
       });
-    await switchTo(root);
+    const left = hub ? [] : await makeHub(folder);
+    await switchTo(hub ?? folder);
+    if (left.length)
+      current()!.hub.notice(
+        say("malachite.msg.old-trash-left", { left: left.map((t) => `${t.path} (${t.why})`).join(", ") }),
+      );
     const open = isFile
       ? path.relative(current()!.hub.root, fs.realpathSync(abs)).split(path.sep).join("/")
       : undefined;

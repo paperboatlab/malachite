@@ -1,17 +1,25 @@
 // A stand-in paperboat CLI for the browser tests: `settings set <json>` merges into settings.json (in `home`, `tmp/home`
-// unless given) as the CLI does (without its lock), any other command answers `other`. startApp runs it when a test
-// names no CLI of its own, so no test runs the paperboat on the machine's PATH (it writes its cache, and asks the net).
+// unless given) as the CLI does (without its lock), `hub new <name> --in <folder>` makes the hub's settings and trusts it
+// (with `made` in its answer), any other command answers `other`. startApp runs it when a test names no CLI of its own,
+// so no test runs the paperboat on the machine's PATH (it writes its cache, and asks the net).
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-export function standInCli(tmp: string, other: unknown = [], home = path.join(tmp, "home")): string {
+export function standInCli(tmp: string, other: unknown = [], home = path.join(tmp, "home"), made: object = {}): string {
   const cli = path.join(tmp, "paperboat-standin"),
     file = path.join(home, "settings.json");
   fs.writeFileSync(
     cli,
     `#!/usr/bin/env node
 const fs = require("node:fs"), f = ${JSON.stringify(file)};
+if (process.argv[2] === "hub" && process.argv[3] === "new") {
+  const [name, , dir] = process.argv.slice(4), id = "h_" + require("node:crypto").randomBytes(6).toString("hex"), trusted = ${JSON.stringify(path.join(home, "trusted-hubs.json"))};
+  fs.mkdirSync(dir + "/.paperboat");
+  fs.writeFileSync(dir + "/.paperboat/hub.toml", \`id = "\${id}"\\nname = "\${name}"\\nschema = 3\\n\`);
+  fs.writeFileSync(trusted, JSON.stringify({ version: 1, hubs: [{ id, path: dir, at: 1 }], asked: [] }));
+  console.log(JSON.stringify({ id, name, path: dir, ...${JSON.stringify(made)} })); process.exit(0);
+}
 if (process.argv[2] !== "settings") { console.log(${JSON.stringify(JSON.stringify(other))}); process.exit(0); }
 let s = {}; try { s = JSON.parse(fs.readFileSync(f, "utf8")); } catch {}
 const p = JSON.parse(require("node:fs").readFileSync(0, "utf8") || "{}"), fill = p.$fill; delete p.$fill;
