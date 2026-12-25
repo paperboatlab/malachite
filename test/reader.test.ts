@@ -186,7 +186,7 @@ print("<i>hi</i>")
   "never.py": "print(0)\n",
   "runs/run.csv": "t,theta,alpha\n0,0,0\n0.1,1.5,0.2\n0.2,2.8,0.1\n0.3,3.2,-0.1\n",
   "runs/names.csv": "name,role\nada,bench\nbo,model\n",
-  "runs/big.csv": `t,x\n${"0.1,2.5\n".repeat(150_000)}`,
+  "runs/big.csv": `t,x\n${"0.1,2.5\n".repeat(625_000)}`, // 5,000,004 bytes
   "runs/step.pbr": await resultsFile({
     source: { path: "flows/spin.psf", text: JSON.stringify(FLOW) },
     guaranteed: true,
@@ -334,7 +334,7 @@ test("every embed's static form: the fixture hub's pages are their kept copies",
     // a CSV's plot as SVG, names as rows, over 1 MB named
     assert.match(card("Embed runs/run.csv"), /4 rows · 3 columns[\s\S]*theta[\s\S]*<svg class="rd-plot"/);
     assert.match(card("Embed runs/names.csv"), /<td>ada<\/td><td>bench<\/td>/);
-    assert.match(card("Embed runs/big.csv"), /is 1\.\d MB; an embed reads files up to 1 MB/);
+    assert.match(card("Embed runs/big.csv"), /is 5 MB; an embed reads files up to 1 MB/); // the kit's steps
     // a results file: its first view as SVG, or the one named in any case, with what it was made of and when
     const step = card("Embed runs/step.pbr");
     assert.match(
