@@ -38,6 +38,10 @@ test("F1: the docs' page of the focused panel or dialog; Learn more on a refusal
     const opened = async () => page.evaluate(() => (window as any).opened.splice(0) as string[]);
     const item = page.getByRole("treeitem", { name: /^pump/ }).first();
 
+    // Help at the window's edge shows F1: a click opens Malachite's docs, as F1 does with nothing focused
+    await page.getByRole("navigation", { name: "Malachite pages" }).getByRole("button", { name: /^Help/ }).click();
+    assert.deepEqual(await opened(), [DOCS.replace(/help\/$/, "")]);
+
     // the Files panel
     await item.focus();
     await page.keyboard.press("F1");

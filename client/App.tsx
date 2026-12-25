@@ -1122,7 +1122,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
           }}
         />
 
-        {ws && <WindowRail {...{ mdCount, nRunning, openAbout }} />}
+        {ws && <WindowRail {...{ mdCount, nRunning }} />}
 
         {!ws && <StartPage {...{ home, newHub, onRecent, openFile, openFolder, opener, recent, ws }} />}
         {ws && (

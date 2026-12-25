@@ -2,17 +2,16 @@
 // also leaves the Files panel's trash for the hub's files.
 import { Rail } from "@paperboatlab/ui";
 import type { Page } from "./commands.ts";
-import { HELP } from "./help.ts";
+import { HELP, openDocs } from "./help.ts";
 import { useDialogs, useLayout } from "./state/context.tsx";
 
 export type WindowRailProps = {
   mdCount: number;
   nRunning: number;
-  openAbout: () => void;
 };
 
 export function WindowRail(o: WindowRailProps) {
-  const { mdCount, nRunning, openAbout } = o;
+  const { mdCount, nRunning } = o;
   const { page, setPage, wide, setWide } = useLayout();
   const { setSettings, setSearch, setTrashOpen } = useDialogs();
   return (
@@ -40,7 +39,7 @@ export function WindowRail(o: WindowRailProps) {
       onFoot={(id) => {
         if (id === "search") setSearch(true);
         else if (id === "settings") setSettings("general");
-        else openAbout();
+        else openDocs(); // as F1, which it shows
       }}
     />
   );

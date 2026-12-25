@@ -281,7 +281,6 @@ registerBlock({
   group: "Insert",
   icon: "table",
   is: (n) => n.type === S.table,
-  shortcut: "|",
   alias: ["grid", "rows and columns", "spreadsheet", "matrix"],
   insert(view) {
     const cells = (header: boolean) =>

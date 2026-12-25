@@ -153,7 +153,6 @@ registerBlock({
   group: "Math & code",
   icon: "equation",
   is: (n) => n.type === schema.nodes.math_block,
-  shortcut: "$$",
   alias: ["latex", "math", "formula", "tex", "sum"],
   insert(view) {
     const { $from } = view.state.selection,
