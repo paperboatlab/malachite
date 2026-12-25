@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-help-ids/1",
   "app": "malachite",
-  "version": "0.16.0",
+  "version": "0.18.0",
   "ids": [
     {
       "id": "malachite.page.start",
@@ -258,6 +258,11 @@
       "title": "The disk of your settings is full: Malachite can't keep {what}"
     },
     {
+      "id": "malachite.msg.not-watched",
+      "kind": "message",
+      "title": "{hub} doesn't show what other programs change"
+    },
+    {
       "id": "malachite.msg.hub-package-installed",
       "kind": "message",
       "title": "{name} {version} installed from hub {hub}"
@@ -406,6 +411,11 @@
       "id": "malachite.msg.folder-not-a-hub",
       "kind": "message",
       "title": "{name} isn't a hub"
+    },
+    {
+      "id": "malachite.msg.old-trash-left",
+      "kind": "message",
+      "title": "Some of what you threw away here before isn't in the hub's Trash"
     },
     {
       "id": "malachite.msg.hub-folder-exists",
@@ -785,7 +795,7 @@
     {
       "id": "malachite.msg.table-copied",
       "kind": "message",
-      "title": "Copied {rows} rows as tab-separated"
+      "title": "Copied {rows} as tab-separated"
     },
     {
       "id": "malachite.msg.table-not-copied",
@@ -940,7 +950,7 @@
     {
       "id": "malachite.msg.hub-not-a-command",
       "kind": "message",
-      "title": "paperboat hub {verb}: not a command (list, show, new, add, rename, config, move, history, restore, site, trust, untrust, remove)"
+      "title": "{verb} is not one of Malachite's hub commands ({commands}) · paperboat help lists Paperboat's own"
     },
     {
       "id": "malachite.msg.not-a-reader-setting",
@@ -998,6 +1008,11 @@
       "title": "The link {title} is one too many"
     },
     {
+      "id": "malachite.msg.reader-key-below-links",
+      "kind": "message",
+      "title": "{key} stands below a [[links]] line in reader.toml"
+    },
+    {
       "id": "malachite.msg.reader-start-missing",
       "kind": "message",
       "title": "The start note {start} isn't in the hub"
@@ -1011,6 +1026,11 @@
       "id": "malachite.msg.reader-on-this-page",
       "kind": "message",
       "title": "on_this_page is \"shown\" or \"hidden\", not \"{value}\""
+    },
+    {
+      "id": "malachite.msg.reader-margin",
+      "kind": "message",
+      "title": "margin is \"zen\", \"normal\" or \"fill\", not \"{value}\""
     },
     {
       "id": "malachite.msg.reader-hidden",
@@ -1318,6 +1338,11 @@
       "title": "Couldn't {undo} the {step}"
     },
     {
+      "id": "kit.msg.offer-installed",
+      "kind": "message",
+      "title": "{package} installed"
+    },
+    {
       "id": "kit.msg.make-files-unreadable",
       "kind": "message",
       "title": "Can't read the files"
@@ -1421,6 +1446,46 @@
       "id": "kit.msg.retaken-gone",
       "kind": "message",
       "title": "Retaken, with parts gone"
+    },
+    {
+      "id": "kit.msg.board-card-added",
+      "kind": "message",
+      "title": "{card} added to {board}"
+    },
+    {
+      "id": "kit.msg.board-card-there",
+      "kind": "message",
+      "title": "{card} is on {board} already"
+    },
+    {
+      "id": "kit.msg.board-card-removed",
+      "kind": "message",
+      "title": "{card} removed from {board}"
+    },
+    {
+      "id": "kit.msg.board-removed",
+      "kind": "message",
+      "title": "{board} removed"
+    },
+    {
+      "id": "kit.msg.board-gone",
+      "kind": "message",
+      "title": "{board} was removed, so this change isn't kept"
+    },
+    {
+      "id": "kit.msg.board-write-failed",
+      "kind": "message",
+      "title": "{board} isn't saved: {why}"
+    },
+    {
+      "id": "kit.msg.board-write-saved",
+      "kind": "message",
+      "title": "{board} is saved"
+    },
+    {
+      "id": "kit.msg.board-file-bad",
+      "kind": "message",
+      "title": "{file}.toml isn't a Board file ({why}); {app} leaves it as it is"
     },
     {
       "id": "kit.msg.engine-starting",

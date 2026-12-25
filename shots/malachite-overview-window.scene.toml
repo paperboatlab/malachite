@@ -1,0 +1,36 @@
+version = 1
+app = "malachite"
+name = "malachite-overview-window"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=projects/tank-level/notes/step-response-5cm.md"
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+eval = "new Promise((ok, no) => { const end = Date.now() + 60000; const t = setInterval(() => { if ([...document.querySelectorAll('h2')].some(h => h.textContent.trim() === 'Model')) { clearInterval(t); ok(1); } else if (Date.now() > end) { clearInterval(t); no('no heading Model'); } }, 500); })"
+
+[[step]]
+eval = "[...document.querySelectorAll('h2')].find(h => h.textContent.trim() === 'Model').scrollIntoView({block: 'start'})"
+
+[[step]]
+sleep = 1
+
+[[step]]
+click = { text = "Run", nth = 1, in = { label = "Run card projects/tank-level/identify.jl" } }
+
+[[step]]
+eval = "new Promise((ok, no) => { const end = Date.now() + 900000; const t = setInterval(() => { const c = document.querySelector('[aria-label=\"Run card projects/tank-level/identify.jl\"]'); if (c.querySelector('.out img, .out svg') && !c.classList.contains('run')) { clearInterval(t); ok(1); } else if (Date.now() > end) { clearInterval(t); no(c.innerText); } }, 1000); })"
+
+[[step]]
+sleep = 3
+
+[[step]]
+eval = "[...document.querySelectorAll('h2')].find(h => h.textContent.trim() === 'Model').scrollIntoView({block: 'start'})"
+
+[[step]]
+sleep = 2

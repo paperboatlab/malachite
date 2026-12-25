@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 504 184" width="504" height="184">
+<style>
+.s{fill:#ffffff;stroke:#45524d;stroke-width:1.5}
+.label .s{fill:none;stroke:none}
+.w{fill:none;stroke:#5f6d68;stroke-width:1.5}
+.ah{fill:#5f6d68}
+text{fill:#1c2321;font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-anchor:middle}
+.wl{font-size:12px;fill:#4d5a55}
+@media (prefers-color-scheme: dark){.s{fill:#1e2422;stroke:#a3b1ac}.w{stroke:#8e9c97}.ah{fill:#8e9c97}text{fill:#e4ebe8}.wl{fill:#a3b1ac}}
+</style>
+<metadata id="malachite-diagram">
+{"malachite-diagram":1,"shapes":[
+{"id":"A","kind":"box","x":0,"y":0,"w":120,"h":56,"text":"Versions made on the laptop"},
+{"id":"H","kind":"box","x":176,"y":0,"w":120,"h":56,"text":"history/ laptop.bundle"},
+{"id":"B","kind":"box","x":0,"y":96,"w":120,"h":56,"text":"Versions made in the lab"},
+{"id":"K","kind":"box","x":176,"y":96,"w":120,"h":56,"text":"history/ lab-pc.bundle"},
+{"id":"L","kind":"box","x":352,"y":48,"w":120,"h":56,"text":"One list, on both computers"}
+],"arrows":[
+{"from":"A","to":"H","text":""},
+{"from":"B","to":"K","text":""},
+{"from":"H","to":"L","text":""},
+{"from":"K","to":"L","text":""}
+]}
+</metadata>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 1 9 5 0 9z"/></marker></defs>
+<g><path class="w" d="M120 28H176" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M120 124H176" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M296 28H324V76H352" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M296 124H324V76H352" marker-end="url(#ah)"/></g>
+<g class="box"><rect class="s" x="0" y="0" width="120" height="56" rx="6"/><text y="25"><tspan x="60">Versions made</tspan><tspan x="60" dy="15">on the laptop</tspan></text></g>
+<g class="box"><rect class="s" x="176" y="0" width="120" height="56" rx="6"/><text y="25"><tspan x="236">history/</tspan><tspan x="236" dy="15">laptop.bundle</tspan></text></g>
+<g class="box"><rect class="s" x="0" y="96" width="120" height="56" rx="6"/><text y="121"><tspan x="60">Versions made</tspan><tspan x="60" dy="15">in the lab</tspan></text></g>
+<g class="box"><rect class="s" x="176" y="96" width="120" height="56" rx="6"/><text y="121"><tspan x="236">history/</tspan><tspan x="236" dy="15">lab-pc.bundle</tspan></text></g>
+<g class="box"><rect class="s" x="352" y="48" width="120" height="56" rx="6"/><text y="73"><tspan x="412">One list, on</tspan><tspan x="412" dy="15">both computers</tspan></text></g>
+</svg>

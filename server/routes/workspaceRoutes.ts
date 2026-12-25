@@ -33,6 +33,26 @@ function hubOrOpen(folder: string, open?: string): string | null {
   }
 }
 
+/** A plain folder becomes a hub by `paperboat hub new`, which takes what the folder's apps had in their own trash into
+ *  the hub's. The command trusts the hub it makes; a folder may be another's, so it is trusted no more at once.
+ *  Returns what the command had to leave in the old trash. */
+async function makeHub(folder: string): Promise<{ path: string; why: string }[]> {
+  const own = path.join(folder, ".paperboat");
+  if (fs.lstatSync(own, { throwIfNoEntry: false })?.isSymbolicLink())
+    throw new HubError(say("malachite.msg.hub-folder-link", { path: own }));
+  // the folder's name, without what no hub's name has, and never an option
+  const name = path
+    .basename(folder)
+    .replace(/\s*["\\\n]+\s*/g, " ")
+    .replace(/^[\s-]+/, "")
+    .trim();
+  const made = await paperboat(["hub", "new", name || "Hub", "--in", folder]);
+  // A Paperboat before 0.17.0 has no `hub untrust`: taking the hub off its list takes the trust too, and opening it
+  // lists it again
+  await paperboat(["hub", "untrust", folder]).catch(() => paperboat(["hub", "remove", folder]));
+  return Array.isArray(made.trashLeft) ? made.trashLeft : [];
+}
+
 export const workspaceRoutes: Routes<Ctx> = {
   "GET /api/workspace": async ({ workspace, ask, current, req }) => {
     const hub = current()?.hub,
@@ -78,14 +98,18 @@ export const workspaceRoutes: Routes<Ctx> = {
         say("malachite.msg.folder-in-example", { name: path.basename(folder), example: inExample.id }),
         403,
       );
-    const root = hub ?? (body.make === true ? folder : null);
     // Malachite works in hubs only: a plain folder asks to become one (the page's NotAHub)
-    if (!root)
+    if (!hub && body.make !== true)
       return new Reply(409, {
         ...refusal(say("malachite.msg.folder-not-a-hub", { name: path.basename(folder) })),
         notHub: { name: path.basename(folder), path: folder },
       });
-    await switchTo(root);
+    const left = hub ? [] : await makeHub(folder);
+    await switchTo(hub ?? folder);
+    if (left.length)
+      current()!.hub.notice(
+        say("malachite.msg.old-trash-left", { left: left.map((t) => `${t.path} (${t.why})`).join(", ") }),
+      );
     const open = isFile
       ? path.relative(current()!.hub.root, fs.realpathSync(abs)).split(path.sep).join("/")
       : undefined;
@@ -93,8 +117,8 @@ export const workspaceRoutes: Routes<Ctx> = {
     return { workspace: workspace(), open };
   },
   "GET /api/hubs": async () => infos(),
-  // removing a hub from the list: what only it brought is offered first; the removal forgets it,
-  // takes back its trust (as `malachite hub remove` does), and removes the packages ticked
+  // removing a hub from the list: what only it brought is offered first; the removal takes away the packages ticked,
+  // then `paperboat hub remove` forgets the hub and its trust
   "POST /api/hubs/brought": async ({ body }) => {
     const id = String(body.id),
       k = known().find((h) => h.id === id);
@@ -147,9 +171,24 @@ export const workspaceRoutes: Routes<Ctx> = {
   // About: the hub format and Paperboat's version (null: not installed); never starts paperboatd
   "GET /api/about": async () => ({ format: SCHEMA, paperboat: await paperboatVersion() }),
   "POST /api/launcher": async ({ body }) => {
-    // Manage runtimes…; Show in Packages (a package made)
-    await paperboat(["launcher", "--page", body.page === "packages" ? "packages" : "runtimes"]);
+    // Manage runtimes…; Show in Packages (a package made); an app that isn't installed
+    const page = ["packages", "apps"].includes(body.page) ? body.page : "runtimes";
+    await paperboat(["launcher", "--page", page]);
     return {};
+  },
+  // everything the manifests offer, installed or not, for Ctrl K, and from here on when it changes; null: a Paperboat
+  // before 0.16.1 has no list
+  "GET /api/list": async ({ control }) => {
+    await control.follow();
+    return await paperboat(["list"], undefined, 10_000).catch(() => null);
+  },
+  // another app's page on the open hub, else on its Start page
+  "POST /api/apps/page": async ({ body, current }) => {
+    const app = String(body.app);
+    if (!(await registryApps()).some((a) => a.name === app && a.installed))
+      throw new HubError(say("malachite.msg.app-not-installed", { app }), 409);
+    const s = await paperboat(["app", "open", app, current()?.hub.root ?? "--start", "--no-open"]);
+    return { url: s.url.replace(/\/?$/, "/") };
   },
   "GET /api/apps": async ({ url }) => await registryApps(url.searchParams.has("fresh")).catch(() => []),
   "GET /api/sessions": async () => {

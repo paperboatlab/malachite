@@ -1,7 +1,8 @@
 // A stand-in paperboat CLI for the browser tests: `settings set <json>` merges into settings.json (in `home`, `tmp/home`
-// unless given) as the CLI does (without its lock), `hub trust` and the like keep the list of trusted hubs (standInHub.mjs),
-// any other command answers `other`. startApp runs it when a test
-// names no CLI of its own, so no test runs the paperboat on the machine's PATH (it writes its cache, and asks the net).
+// unless given) as the CLI does (without its lock), `hub trust`, `hub new` and the like keep the hubs and which are
+// trusted (standInHub.mjs; `made` goes into the answer of `hub new`), any other command answers `other`. startApp runs it
+// when a test names no CLI of its own, so no test runs the paperboat on the machine's PATH (it writes its cache, and
+// asks the net).
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -22,14 +23,15 @@ function keep(hubs: { id: string; path: string }[]) {
 export const trust = (id: string, root: string) => keep([...trustedHubs(), { id, path: real(root) }]);
 export const untrust = (root: string) => keep(trustedHubs().filter((h) => h.path !== real(root)));
 
-export function standInCli(tmp: string, other: unknown = [], home = path.join(tmp, "home")): string {
+export function standInCli(tmp: string, other: unknown = [], home = path.join(tmp, "home"), made: object = {}): string {
   const cli = path.join(tmp, "paperboat-standin"),
     file = path.join(home, "settings.json");
   fs.writeFileSync(
     cli,
     `#!/usr/bin/env node
 const fs = require("node:fs"), f = ${JSON.stringify(file)};
-if (process.argv[2] === "hub") process.exit(require("node:child_process").spawnSync(process.execPath, [${JSON.stringify(HUB)}, ...process.argv.slice(2)], { stdio: "inherit" }).status);
+if (process.argv[2] === "hub") process.exit(require("node:child_process").spawnSync(process.execPath, [${JSON.stringify(HUB)}, ...process.argv.slice(2)],
+  { stdio: "inherit", env: { ...process.env, STANDIN_MADE: ${JSON.stringify(JSON.stringify(made))} } }).status);
 if (process.argv[2] !== "settings") { console.log(${JSON.stringify(JSON.stringify(other))}); process.exit(0); }
 let s = {}; try { s = JSON.parse(fs.readFileSync(f, "utf8")); } catch {}
 const p = JSON.parse(require("node:fs").readFileSync(0, "utf8") || "{}"), fill = p.$fill; delete p.$fill;

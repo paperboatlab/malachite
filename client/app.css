@@ -61,8 +61,8 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .doc pre code { border: 0; padding: 0; background: none; }
 /* code in a page the reader shows, as an example (malachite#436): on the syntax palette's own ground, its tokens the kit's
    --syn-* (shared/reader/highlight.ts), light and dark */
-.reader-doc pre.example, .reader-doc > pre { margin: 0 0 12px; padding: 10px 12px; background: var(--syn-bg); color: var(--syn-text); border: 1px solid var(--line); border-radius: var(--radius-md); overflow-x: auto; }
-.reader-doc pre.example code, .reader-doc > pre code { font: calc(var(--size-xs) * var(--note-scale, 1))/1.55 var(--font-mono); background: none; border: 0; padding: 0; white-space: pre; }
+.reader-doc pre.example, .reader-doc pre:not([class]) { margin: 0 0 12px; padding: 10px 12px; background: var(--syn-bg); color: var(--syn-text); border: 1px solid var(--line); border-radius: var(--radius-md); overflow-x: auto; }
+.reader-doc pre.example code, .reader-doc pre:not([class]) code { font: calc(var(--size-xs) * var(--note-scale, 1))/1.55 var(--font-mono); background: none; border: 0; padding: 0; white-space: pre; }
 .doc .tok-k { color: var(--syn-keyword); } .doc .tok-s { color: var(--syn-string); } .doc .tok-n { color: var(--syn-number); }
 .doc .tok-f { color: var(--syn-function); } .doc .tok-t { color: var(--syn-type); } .doc .tok-c { color: var(--syn-comment); font-style: italic; }
 /* keys and menu paths as pills ({kbd} and {menu}, shared/reader/roles.ts; the reference tables' keys too): each key or
@@ -102,21 +102,26 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .doc details.callout[open] .callout-fold { transform: rotate(90deg); }
 /* a Markdown table in a note: a grid of hairlines; a data table in a card is the kit's .table */
 .doc table:not(.table) { border-collapse: collapse; margin: 0 0 12px; } .doc table:not(.table) :is(th, td) { border: 1px solid var(--line); padding: 4px 10px; text-align: left; }
+/* a column's alignment, from the delimiter row's colons (`:-:`, `--:`): the renderer's `align` */
+.doc table:not(.table) :is(th, td)[align="center"] { text-align: center; } .doc table:not(.table) :is(th, td)[align="right"] { text-align: right; }
 /* the reader's wide things stay in their column (malachite#447, #453): a table or a code block takes at most the column's
    width and scrolls inside itself when its content can't fit (never the page sideways), a long word breaks; inline code breaks anywhere when nothing else lets it.
-   In a cell a word of code stays whole, and its column as wide as it; one too long for that has its places to break in the page (cellCode.ts),
-   so the prose beside it keeps its share */
+   A short word of code stays whole, and a longer one has its places to break in the page (cellCode.ts); in a cell its
+   column is as wide as it, so the prose beside it keeps its share */
 .reader-doc { overflow-wrap: break-word; }
 .reader-doc :is(table:not(.table), pre) { display: block; max-width: 100%; overflow-x: auto; }
 .reader-doc :is(p, li, dd, dt, blockquote, summary) code { overflow-wrap: anywhere; }
 .reader-doc :is(th, td) code { overflow-wrap: break-word; }
+.reader-doc code .nobreak { white-space: nowrap; }
 .doc img { max-width: 100%; border-radius: var(--radius-md); }
+/* a reader's picture is written with its size (server/reader.ts), to hold its place: narrower, it keeps its shape */
+.reader-doc img[height] { height: auto; }
 /* a link in a note, whatever it points at ([[note]], [text](note.md), a file, a heading, a web address): the app's accent
    for the text (≥ 4.5:1 on the note, light and dark) and a softer accent underline, full on hover; a keyboard focus is
    outlined. A link to something not written yet is muted and dashed, below. */
 .doc a, a.wl, .wl, .pm-doc .cm-lp-wiki, .note .edit.live .cm-live .cm-lp-link { color: var(--accent-text); font-weight: 500; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent-text) 45%, transparent); text-underline-offset: 3px; cursor: pointer; transition: text-decoration-color var(--motion); }
 .doc a:hover, a.wl:hover, .wl:hover, .pm-doc .cm-lp-wiki:hover, .note .edit.live .cm-live .cm-lp-link:hover { text-decoration-color: var(--accent-text); }
-.doc a:focus-visible, a.wl:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.doc a:focus-visible, a.wl:focus-visible, button.wl:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
 a.wl.miss, .wl.miss, .pm-doc .miss, .pm-doc .miss a, .pm-doc a:has(.miss) { color: var(--text-muted); text-decoration-style: dashed; text-decoration-color: var(--line-strong); }
 a.wl.miss:hover, .wl.miss:hover, .pm-doc .miss:hover, .pm-doc .miss a:hover, .pm-doc a:has(.miss):hover { text-decoration-color: var(--text-muted); }
 /* a link's or embed's ⋯ (ActionKey), on hover: Open, Rename…, Copy link, Edit, Move to trash (editor/BlockEditor.tsx, embedBlock.ts) */
@@ -128,6 +133,8 @@ a.wl.miss:hover, .wl.miss:hover, .pm-doc .miss:hover, .pm-doc .miss a:hover, .pm
 /* a card that draws its own ⋯ in its header (a run card, a flow card): the embed's would sit on top of it, so it
    isn't drawn there; the embed's menu is still at a right-click */
 .pm-doc .pm-embed:has(.chd [aria-haspopup="menu"]) > .pm-eacts { display: none; }
+/* any other card's header leaves the ⋯ its corner, where it would cover the end of the last key (Open in Julix) */
+.pm-doc .pm-embed:has(> .pm-eacts):not(:has(.chd [aria-haspopup="menu"])) .chd { padding-right: 36px; }
 .embed-card { display: flex; flex-direction: column; gap: 2px; margin: 10px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-raised); cursor: pointer; }
 .embed-card b { font: 500 var(--size-xs) var(--font-mono); } .embed-card small { color: var(--text-muted); font-size: var(--size-2xs); }
 .props { font-size: var(--size-sm); display: grid; grid-template-columns: 128px 1fr; gap: 2px 12px; padding: 4px 0 12px; margin: 0 0 16px; border-bottom: 1px solid var(--line); }
@@ -161,6 +168,8 @@ a.wl.miss:hover, .wl.miss:hover, .pm-doc .miss:hover, .pm-doc .miss a:hover, .pm
 .cell .code { margin: 0 8px 8px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--line); }
 /* a cell's editor is as tall as its code (the kit's editor fills its box; its theme says 100 %) */
 .cell .code .pb-editor, .cell .code .cm-editor, .cell .code .cm-scroller { height: auto !important; }
+/* a saved cell's or a run card's code is a `pre` in that one frame, where the app has its editor */
+.cell pre.code { padding: 8px 12px; }
 .out { margin: 0 8px 8px; display: flex; flex-direction: column; gap: 6px; }
 .out.prev { opacity: 0.5; }
 .out pre { margin: 0; font: var(--size-xs)/1.55 var(--font-mono); white-space: pre-wrap; padding: 2px 4px; }
@@ -186,13 +195,15 @@ a.wl.miss:hover, .wl.miss:hover, .pm-doc .miss:hover, .pm-doc .miss a:hover, .pm
 .rsrc b { color: var(--text); font-weight: 500; }
 .rnever { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 8px 8px; padding: 18px; border: 1px dashed var(--line-strong, var(--line)); border-radius: var(--radius-md); text-align: center; }
 .rnever span { max-width: 52ch; color: var(--text-muted); font-size: var(--size-xs); }
-.runcard .nudge { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 8px 8px; padding: 6px 6px 6px 10px; border: 1px solid var(--line-strong, var(--line)); border-radius: var(--radius-md); background: var(--surface-panel, var(--surface)); font-size: var(--size-2xs); }
-.runcard .nudge code { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+.nudge { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 8px 8px; padding: 6px 6px 6px 10px; border: 1px solid var(--line-strong, var(--line)); border-radius: var(--radius-md); background: var(--surface-panel, var(--surface)); font-size: var(--size-2xs); }
+.nudge code { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+.crumb + .nudge { margin: 8px 16px; flex: none; }   /* the whole note's: under its head */
+button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-size: inherit; }   /* a link to a part of the window */
 .runcard .olabel { margin: 0 12px 4px; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 /* a linked .psf / .pst drawn read-only (FlowCard.tsx): the run card's frame round the kit's FlowPreview */
 .flowcard .chd { flex-wrap: nowrap; }
 .flowcard .rpath { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.flowcard .nudge > span { flex: 1; min-width: 0; }
+.flowcard .nudge > span, .crumb + .nudge > span { flex: 1; min-width: 0; }
 .fcrumb { display: inline-flex; gap: 6px; white-space: nowrap; color: var(--text-muted); }
 .fcrumb b { font: 600 var(--size-xs) var(--font-sans); color: var(--text); }
 .fcrumb b.gone { color: var(--text-muted); text-decoration: line-through var(--line-strong); }
@@ -215,16 +226,46 @@ a.wl.miss:hover, .wl.miss:hover, .pm-doc .miss:hover, .pm-doc .miss a:hover, .pm
 .embedcard .rpath { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .embedcard .nudge > span { flex: 1; min-width: 0; }
 /* a CSV's static plot (shared/reader/plotSvg.ts, drawn 640 wide) takes its card's width, its height following (malachite#372) */
-.rd-plot { display: block; max-width: 100%; height: auto; }
+.rd-plot, .rd-plot-small { display: block; max-width: 100%; height: auto; }
 /* its lines' names over it, as wide as its frame (52 in from the left of the 640, 12 from the right), in as many rows as they need */
 .rd-plot-legend { display: flex; flex-wrap: wrap; gap: 2px 16px; box-sizing: border-box; max-width: 640px; padding: 4px min(12px, 1.9%) 2px min(52px, 8.1%); font-size: var(--size-2xs); line-height: 1.4; }
 .rd-plot-legend span { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .rd-plot-legend svg { flex: none; }
+/* a plot is drawn twice (shared/reader/plotNarrow.ts): the wide one on a wide card and on paper, the one drawn 360 wide
+   on a phone's. The other is not shown at all, so it is neither read aloud, found nor copied */
+.csvplot:has(> .rd-narrow) { container: plot / inline-size; }
+.rd-narrow { display: none; }
+/* a results file's title over its drawings and its names under them, as wide as the kit's 720 */
+.pbrcard .rd-plot-legend { max-width: 720px; }
+.rd-plot-title { padding: 4px 12px 0 min(52px, 7.2%); font-size: var(--size-xs); overflow-wrap: anywhere; }
+@container plot (max-width: 499px) {
+  .rd-wide { display: none; }
+  .rd-narrow { display: block; }
+  .rd-plot-small { width: 100%; }
+  .rd-plot-legend, .rd-plot-title { padding-left: min(52px, 14%); }
+}
+@media print {
+  .csvplot > .rd-wide { display: block; }
+  .csvplot > .rd-narrow { display: none; }
+}
 .notebody { margin: 0 8px 8px; padding: 2px 14px; border-left: 2px solid var(--line-strong); max-height: 480px; overflow: auto; }
 .notebody > :first-child { margin-top: 6px; }
 .notebody img { max-width: 100%; }
 .notebody :is(h1, h2, h3, h4, h5, h6) { font-family: var(--font-brand); }   /* an embedded note's headings: the brand face, as its own page */
 .csvplot { margin: 0 8px 8px; }
+.embedcard > .mesh-slot { margin: 0 8px 8px; }
+@media print { .embedcard:has(> .mesh-slot) { break-inside: avoid; } }
+/* a results file (ResultsEmbed.tsx): its source and time beside its name, on a second line where there is no room; its plot */
+.embedcard .chd:has(.pbrfacts) { flex-wrap: wrap; }
+.pbrfacts { min-width: 0; color: var(--text-muted); font-size: var(--size-2xs); overflow-wrap: anywhere; }
+/* the results files a run card's run wrote, under its output */
+.rresults { margin: 0 8px 8px; display: flex; flex-direction: column; gap: 6px; }
+.rresults.prev { opacity: 0.5; }
+.rresults .embedcard { margin: 0; }
+.rresults > .olabel { margin: 0 4px; overflow-wrap: anywhere; }
+.pbrhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pbrplot { height: 340px; margin: 0 8px 8px; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-raised); }
+.fileview > .pbrplot { flex: 1; min-height: 340px; margin: 0; }
 .csvrows { margin: 0 8px 8px; overflow-x: auto; }
 .csvrows .table { width: auto; }   /* as wide as its columns: a small file's columns stay together */
 .csvrows .ofoot { padding: 6px 0 0; }
@@ -340,6 +381,8 @@ table.t tbody tr:hover { background: var(--row-hover); }
 .tl .hd.nmh { padding: 0 var(--panel-pad) 6px; font: var(--size-2xs) var(--font-sans); color: var(--text-muted); }
 .days { display: grid; width: 100%; height: 100%; }
 .days span { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); border-left: 1px solid var(--line); padding: 0 0 6px 4px; display: flex; align-items: flex-end; white-space: nowrap; overflow: visible; }
+.days span:not(:empty) { position: relative; } /* a name wider than its day lies over the next days' shading */
+.days span.under { border-left-color: transparent; }
 .days span.we { background: color-mix(in srgb, var(--surface-sunken) 70%, transparent); }
 .days span.mo { color: var(--text); }
 .tl .nm { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 var(--panel-pad); border-bottom: 1px solid var(--line); font-size: var(--size-sm); white-space: nowrap; overflow: hidden; cursor: pointer; }
@@ -356,11 +399,74 @@ table.t tbody tr:hover { background: var(--row-hover); }
 
 /* math in an embedded note (Blocks draws the same, the kit's .cm-lp-math-block) */
 .doc .math-block { margin: 12px 0; text-align: center; overflow-x: auto; }
+/* an algorithm block (shared/reader/algorithm.ts): as on paper, a rule above and below and under its title, the lines
+   numbered in a column at the left, the steps inside a loop or a choice behind a line. In print black on white, in either
+   theme */
+.doc .algo { margin: 6px 0 16px; border-top: 2px solid var(--text); border-bottom: 2px solid var(--text); overflow-wrap: anywhere; }
+.doc .algo .algo-title { margin: 0; padding: 5px 2px; border-bottom: 1px solid var(--text); font: 400 1em/1.6 var(--font-sans); letter-spacing: normal; }
+.doc .algo-title b { margin-right: 6px; font-weight: 600; }
+.doc .algo-io { padding: 5px 2px 0; } .doc .algo-io p { margin: 0; }
+.doc .algo ol { margin: 0; padding: 0; list-style: none; }
+.doc .algo li { margin: 0; position: static; }   /* the editor's own li is positioned: the numbers keep to the block's left */
+.doc .algo-steps { position: relative; padding: 5px 0 7px; }
+.doc .algo-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; padding: 1px 2px 1px 0; }
+.doc .algo-n { position: absolute; left: 0; width: 24px; text-align: right; color: var(--text-muted); font: var(--size-3xs)/1.9 var(--font-mono); }
+.doc .algo-steps > li > .algo-line { padding-left: 34px; }
+.doc .algo-steps li > ol { margin-left: 4px; padding-left: 12px; border-left: 1px solid var(--line-strong); }
+.doc .algo-steps > li > ol { margin-left: 36px; }
+.doc .algo-text { min-width: 0; }
+.doc .algo-remark { margin-left: auto; color: var(--text-muted); font-size: var(--size-meta); }
+:is(.doc, .drag-copy) .algo-math { font-family: Georgia, "Times New Roman", serif; font-variant-numeric: lining-nums; }
+:is(.doc, .drag-copy) .algo-upright { font-family: var(--font-sans); font-style: normal; }
+.doc .algo :is(sub, sup) { font-size: 0.75em; line-height: 0; }
+@media print {
+  .doc .algo { --text: #000; --text-muted: #333; --line-strong: #777; color: #000; background: #fff; break-inside: avoid; }
+  .doc .algo a { color: inherit; }
+  .doc .algo-line { break-inside: avoid; }
+  .doc .algo-title, .doc .algo-io { break-after: avoid; }
+}
 
 /* the hub's trash (Trash.tsx): the kit's list, filling the Files panel */
 .notes-page .trash { height: 100%; overflow: auto; }
 /* Files' body is the kit's `fill` (a flex column): the tree takes the room, the trash too */
 .mfiles .panel-body > .trash { flex: 1; min-height: 0; height: auto; }
+
+/* paper is light (scripts/build.ts, light-on-paper); the editor's dark code theme is classes with colours of their own
+   (CodeMirror), so its words are ink there */
+@media print {
+  :root[data-theme="dark"] .cm-editor .cm-content { color: var(--text); }
+  :root[data-theme="dark"] :is(.pm-code code, .cm-editor .cm-content) * { color: inherit; }
+}
+/* and it is the note alone, over as many sheets as it takes (malachite#736): the boxes that hold it (.edit in the app,
+   .reader-doc in the reader) give up their height, their scrolling and their frame, and all that stands beside them goes.
+   A page with no note open prints as it is, and <malachite-reader> as tall as its page makes it (no html in there) */
+@media print {
+  html:has(:is(.note .edit, .pb-reader .reader-doc)), html :has(:is(.note .edit, .pb-reader .reader-doc)), html .note .edit:is(.edit) {
+    display: block; position: static; height: auto; min-height: 0; max-width: none; margin: 0; padding: 0; overflow: visible;
+    border: 0; box-shadow: none; background: none; contain: none; container-type: normal;
+  }
+  html:has(:is(.note .edit, .pb-reader .reader-doc)) body :not(:has(:is(.note .edit, .pb-reader .reader-doc)), .note .edit, .note .edit *, .reader-doc, .reader-doc *) { display: none; }
+  .note .edit .livecol, .pb-reader .doc.reader-doc { padding: 0; }
+  .note .edit.blocks .livecol, .note .edit.blocks .livecol > .pm-editor { display: block; }
+  .note .edit .pm-editor > .pm-doc.doc { padding: 0; min-height: 0; }
+  .pm-doc.pm-long > * { content-visibility: visible; }
+}
+@media screen { .on-paper { display: none; } }
+/* on paper nothing scrolls and no key can be pressed: what scrolls inside a note is shown whole (a line of code goes on
+   in the next one; for a table wider than the sheet the browser prints smaller, as far as it does), a note's keys, fields to add to and marks of the
+   cursor go, and a heading stays with the text under it */
+@media print {
+  .doc :is(pre, code) { white-space: pre-wrap !important; overflow-wrap: anywhere !important; }
+  .doc :is(pre, table, .math-block, .pm-math-block, .pm-code, .code, .notebody, .csvrows) { overflow: visible !important; }
+  .note .edit:has(> .on-paper) > :not(.on-paper) { display: none; }   /* the Markdown source (usePrinting.ts) */
+  .note .edit > .on-paper { margin: 0; font: var(--size-xs)/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .doc .notebody { max-height: none; }
+  .note .edit :is(.key, .prm, .padd, .remove, .tg.add, .st.pick .pb-icon, .tbar, .pm-convert, .pm-find, .pm-handle, .peer-layer, .ProseMirror-gapcursor, .pm-gap-hover),
+  .note .edit .props:not(:has(dt)) { display: none; }
+  .doc .ProseMirror-selectednode, .doc .pm-match-on { outline: 0; }
+  .doc :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
+  .doc :is(tr, figure, .callout-title, .katex-display) { break-inside: avoid; }
+}
 
 /* media (Media.tsx): a picture with its keys on hover, a video or a sound in the kit's player */
 .media { display: block; margin: 12px 0; }
@@ -372,11 +478,15 @@ figure.media.img .mkeys { position: absolute; top: 8px; right: 8px; display: fle
 figure.media.img:hover .mkeys, figure.media.img:focus-within .mkeys { opacity: 1; }
 figure.media.img:fullscreen .mkeys { display: none; }
 figure.media.img figcaption { margin-top: 6px; font-size: var(--size-2xs); color: var(--text-muted); text-align: center; }
+/* in a page the reader shows, a picture keeps its own height (a screenshot's `width` would else squeeze it) */
+.reader-doc figure.media.img img, .notebody figure.media.img img { max-height: none; }
 /* a light and dark picture pair (shared/reader/pairs.ts): only the theme's one shows; the theme is <html data-theme>
    where the page sets it, else the system's (an exported page read without script) */
-:root[data-theme="dark"] .pair-light, :root[data-theme="light"] .pair-dark { display: none; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme]) .pair-light { display: none; } }
+:root[data-theme="light"] .pair-dark { display: none; }
+@media screen { :root[data-theme="dark"] .pair-light { display: none; } }
+@media screen and (prefers-color-scheme: dark) { :root:not([data-theme]) .pair-light { display: none; } }
 @media not all and (prefers-color-scheme: dark) { :root:not([data-theme]) .pair-dark { display: none; } }
+@media print { .pair-dark { display: none; } }
 .embed-card.miss { border-style: dashed; cursor: default; }
 /* a picture from the web: one that can't load is a card with its address (webPictures.ts, Media.tsx WebPicture) */
 a.web-embed { text-decoration: none; }
@@ -443,6 +553,8 @@ a.web-embed { text-decoration: none; }
 .dg-fig img { max-width: 100%; height: auto; align-self: flex-start; color-scheme: inherit; }
 .dg-fig figcaption { display: flex; align-items: center; gap: var(--space-2); font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 .dg-fig figcaption b { font: 500 var(--size-sm) var(--font-sans); color: var(--text); }
+/* a caption the note writes under the picture (shared/reader/render.ts): a line of text, no wider than its picture */
+.dg-fig figcaption.written { display: block; width: 0; min-width: 100%; font: var(--size-2xs) var(--font-sans); text-align: center; }
 .dg-ro { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 .dg-surf { max-width: 100cqw; box-sizing: border-box; margin: 4px 0 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); box-shadow: var(--shadow-1); display: flex; flex-direction: column; font-family: var(--font-sans); white-space: normal; outline: none; }
 .dg-surf:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
@@ -471,6 +583,7 @@ a.web-embed { text-decoration: none; }
 .dg-surf .react-flow__connectionline path, .dg-surf .react-flow__connection-path { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 3; fill: none; }
 .dg-surf marker path, #dg-ah path { fill: var(--line-ink); }
 .dg-el { position: absolute; font-size: 12px; color: var(--text-muted); background: color-mix(in srgb, var(--surface-sunken) 80%, transparent); padding: 0 3px; border-radius: 3px; pointer-events: all; white-space: nowrap; }
+.dg-el.paired { line-height: 12px; } /* lines side by side are 16 px apart: a middle line's words fit between two */
 .dg-el .dg-in { width: 90px; }
 .dg-guide { position: absolute; pointer-events: none; background: var(--accent); }
 .dg-guide.v { top: -2000px; height: 4000px; width: 1px; }
@@ -487,8 +600,10 @@ a.web-embed { text-decoration: none; }
 .note .edit.blocks { overflow: auto; display: block; }
 .pm-doc.doc { padding: 0; max-width: none; outline: none; white-space: pre-wrap; word-wrap: break-word; min-height: 40vh; }
 .pm-doc .pm-embed-link { color: var(--text-muted); }
-.pm-doc .pm-check { margin: 0 6px 0 -20px; vertical-align: -1px; accent-color: var(--accent); }
-.pm-doc li:has(> p > .pm-check) { list-style: none; }
+/* a to-do: its box alone, no bullet, in the editing view and in a page the reader shows, where a click changes nothing */
+.doc .pm-check { margin: 0 6px 0 -20px; vertical-align: -1px; accent-color: var(--accent); }
+.doc li:has(> .pm-check, > p > .pm-check) { list-style: none; }
+.reader-doc .pm-check, .notebody .pm-check { pointer-events: none; }
 .pm-doc .pm-math-block { margin: 12px 0; text-align: center; overflow-x: auto; }
 .pm-doc .pm-raw { position: relative; margin: 0 0 10px; padding: 6px 10px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); color: var(--text-muted); }
 .pm-doc .pm-raw pre { margin: 0; font: var(--size-2xs)/1.5 var(--font-mono); white-space: pre-wrap; }
@@ -521,6 +636,79 @@ a.web-embed { text-decoration: none; }
 .pm-doc .pm-code-src code { background: none; border: 0; padding: 0; font: inherit; }
 .pm-doc .pm-code-out .cell { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
 .pm-doc .pm-code-out .cell > .code { display: none; }   /* the code is the block's own, above */
+/* an algorithm in the note (editor/algorithmBlock.ts): its drawing while the caret is elsewhere, the code block it is with
+   the caret in it */
+.pm-doc .pm-algo:not(.pm-editing) { margin: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
+.pm-doc .pm-algo:not(.pm-editing) .pm-code-head { display: none; }
+.pm-doc .pm-algo:not(.pm-editing) .pm-code-src { height: 0; padding: 0; overflow: hidden; }   /* collapsed, not undisplayed: the caret can still go into it */
+.pm-doc .pm-algo.pm-editing .pm-algo-paper { display: none; }
+.pm-doc .pm-algo-paper { white-space: normal; cursor: pointer; }
+.pm-doc .pm-algo { position: relative; }
+.pm-doc .pm-algo-edit { position: absolute; right: 0; top: 11px; opacity: 0; user-select: none; }
+.pm-doc .pm-algo:hover > .pm-algo-edit, .pm-doc .pm-algo-edit:focus-visible, .pm-doc .pm-editing > .pm-algo-edit { opacity: 1; }
+.pm-doc .pm-editing > .pm-algo-edit { right: 6px; top: 4px; }
+.pm-doc .pm-carded > .pm-algo-paper { display: none; }
+
+/* its card (editor/algorithmCard.tsx): a field for each part of a step, a loop's steps with a line at their side */
+.pm-ac { margin: 6px 0 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--surface-raised); box-shadow: var(--shadow-1); white-space: normal; font: var(--size-sm)/1.5 var(--font-sans); cursor: default; }
+.pm-ac:focus { outline: 2px solid var(--focus); outline-offset: 0; }   /* the step one was in is gone, by somebody else */
+.pm-ac-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.pm-ac-head b { flex: none; font-weight: 600; }
+.pm-ac-io { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; align-items: center; padding: 10px 12px 4px; font-weight: 600; }
+/* a head line's field, and its remark at its end or under it; what names it stays by the field */
+.pm-ac-hl { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-width: 0; font-weight: 400; }
+.pm-ac-hl > .pm-ac-f, .pm-ac-head > .pm-ac-hl { flex: 1 1 120px; }
+.pm-ac-head > :not(.pm-ac-hl), .pm-ac-io > :not(.pm-ac-hl) { align-self: start; }
+.pm-ac-head > b, .pm-ac-io > :not(.pm-ac-hl) { padding: 2px 0; }
+.pm-ac-f { box-sizing: border-box; min-width: 34px; max-width: 100%; margin: 0; padding: 2px 7px; border: 0; border-radius: var(--radius-sm); background: var(--surface-sunken); color: var(--text); font: inherit; font-weight: 400; cursor: text; }
+.pm-ac-f:focus { outline: 2px solid var(--focus); outline-offset: 0; }
+.pm-ac-f:read-only { cursor: default; }
+.pm-ac-f::placeholder { color: var(--text-muted); font-family: var(--font-sans); font-style: normal; opacity: 0.75; }
+.pm-ac-f.formula { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-variant-numeric: lining-nums; }
+.pm-ac-list { padding: 6px 12px 8px; }
+.pm-ac-line { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-height: 34px; padding: 3px 4px 3px 52px; border-radius: var(--radius-md); }
+.pm-ac-line:hover, .pm-ac-line:focus-within { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.pm-ac-line > .row-grip { margin-left: -48px; }
+.pm-ac-n { flex: none; width: 20px; text-align: right; color: var(--text-muted); font: var(--size-3xs) var(--font-mono); }
+.pm-ac-w { color: var(--text-muted); }
+.pm-ac-kind, .pm-ac-x, .pm-ac-add { margin: 0; border: 1px solid transparent; background: none; color: inherit; font: inherit; cursor: pointer; }
+.pm-ac-kind { padding: 1px 7px; border-radius: var(--radius-sm); font-weight: 600; }
+.pm-ac-kind:hover { border-color: var(--line-strong); }
+.pm-ac-kind.sign { padding: 1px 3px; color: var(--text-muted); font-weight: 400; }
+.holds > .pm-ac-line > .pm-ac-kind { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.pm-ac-rem { display: flex; align-items: center; gap: 5px; max-width: 100%; margin-left: auto; color: var(--text-muted); }
+.pm-ac-rem .pm-ac-f { font-size: var(--size-meta); }
+.pm-ac-rem:not(.on) { position: absolute; right: 4px; top: 6px; }   /* no room of their own: over a full line's end */
+.pm-ac-rem:not(.on) > :is(span, .pm-ac-f), .pm-ac-rem.on > .pm-ac-f + .pm-ac-x { display: none; }
+.pm-ac-x { width: 22px; height: 22px; padding: 0; border-radius: var(--radius-sm); background: var(--surface-raised); line-height: 1; opacity: 0; }
+.pm-ac-line:is(:hover, :focus-within) .pm-ac-x { opacity: 1; }
+.pm-ac-x:hover, .pm-ac-add:hover { background: var(--surface-sunken); color: var(--text); }
+.pm-ac-step.lifted { opacity: 0.35; }
+.pm-ac-step:not(.holds, .holding) > .pm-ac-in { display: none; }
+.pm-ac-in { min-height: 34px; margin: 2px 0 4px 30px; padding: 3px 0 3px 9px; border-left: 3px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 0 0 0 var(--radius-sm); }
+.pm-ac-add { padding: 1px 8px; border-radius: var(--radius-sm); color: var(--text-muted); font-size: var(--size-2xs); }
+.pm-ac-in > .pm-ac-add { opacity: 0; }
+.pm-ac-in:is(:hover, :focus-within) > .pm-ac-add { opacity: 1; }
+.pm-ac :is(.pm-ac-kind, .pm-ac-x, .pm-ac-add):focus-visible { outline: 2px solid var(--focus); outline-offset: 0; opacity: 1; }
+.pm-ac-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 12px; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-lg) var(--radius-lg); background: var(--surface-panel); color: var(--text-muted); font-size: var(--size-2xs); }
+.pm-ac-kinds > .key { touch-action: none; }   /* a finger drags it */
+@container (max-width: 460px) {
+  .pm-ac-line { padding-left: 38px; gap: 5px; }
+  .pm-ac-line > .row-grip { margin-left: -36px; }
+  .pm-ac-n { width: 14px; }
+  .pm-ac-in { margin-left: 14px; }
+}
+@media (hover: none) { .pm-ac-x, .pm-ac-in > .pm-ac-add, .pm-doc .pm-algo > .pm-algo-edit { opacity: 1; } }
+/* on paper an algorithm is its drawing and nothing else, also the one with the caret in it or its card open; a formula
+   with the caret in it is the formula */
+@media print {
+  .pm-doc .pm-algo { margin: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
+  .pm-doc .pm-algo > :is(.pm-code-head, .pm-code-src, .pm-ac, .pm-algo-edit) { display: none; }
+  .pm-doc .pm-algo.pm-algo > .pm-algo-paper { display: block; }
+  .pm-doc .pm-math.pm-math { border: 0; background: none; box-shadow: none; overflow: visible; }
+  .pm-doc .pm-math.pm-math > .pm-math-src { display: none; }
+  .pm-doc .pm-math.pm-math > .pm-math-block { padding: 0; }
+}
 /* a toctree block: the Contents card while the caret is elsewhere, its fence and lines as text with the caret in it;
    under the note's last one, each note of the folder in no toctree, with Add here (mockup malachite-reader-4ed7 §4) */
 .pm-doc .pm-toc { margin: 10px 0; }
@@ -542,7 +730,8 @@ a.web-embed { text-decoration: none; }
 .pm-doc .pm-toc-warn .pb-icon { width: 14px; height: 14px; flex: none; }
 .pm-doc .pm-toc-warn .key { margin-left: auto; flex: none; }
 /* a row's fixes (Change the line, Create, Pick…, Remove): keys at the right of the row; Pick…'s list under it */
-.pm-doc .pm-toc-card li { position: relative; }
+/* a row holds its own keys: they are taller than its line, and the next row's would else stand beside them */
+.pm-doc .pm-toc-card li { position: relative; display: flow-root list-item; }
 .pm-doc .pm-toc-keys { float: right; display: inline-flex; gap: 4px; margin-left: 12px; }
 .pm-doc .pm-toc-pick { position: absolute; right: 0; top: 100%; z-index: 20; min-width: 260px; max-height: 280px; overflow: auto; }
 /* a table in place: the grid and its toolbar; the toolbar in the flow, above the grid */
@@ -584,7 +773,6 @@ a.web-embed { text-decoration: none; }
 .pm-handle .pm-glyph { font: 600 10.5px/1 var(--font-mono); letter-spacing: -.02em; }
 .pm-handle:hover, .pm-handle.on { background: var(--surface-sunken); color: var(--text); }
 .pm-handle.lifted { background: var(--surface-raised); border: 1px solid var(--line-strong); box-shadow: var(--shadow-1); color: var(--text); cursor: grabbing; }
-.pm-dropline { position: absolute; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--accent-select, var(--focus)); border-radius: 1px; pointer-events: none; }
 .pm-bmenu { position: absolute; z-index: 20; }
 /* the gap cursor (gap.ts, prosemirror-gapcursor's): a short blinking line in a gap between blocks or under the last;
    the note fills the pane, so a click anywhere under its last block is in it; a hover there tints the gap lightly */
@@ -643,12 +831,16 @@ a.web-embed { text-decoration: none; }
 .reader-hidden .well { flex: 1 1 100%; }
 .reader-hidden .chip { font-family: var(--font-mono); }
 .reader-hidden .chip:disabled { cursor: default; }
-.hub-packages { margin: 4px 0 10px; }
-.hub-packages td { white-space: normal; overflow-wrap: anywhere; }   /* a long hub folder wraps in the Settings column */
+/* words stay whole: a cell wraps at spaces and behind a path's slashes, and a window too narrow for that scrolls */
+.hub-packages-scroll { overflow-x: auto; margin: 4px 0 10px; }
+.hub-packages td { white-space: normal; }
+@media (max-width: 780px) { .hub-packages th, .hub-packages td { padding-inline: var(--space-2); } }   /* so the columns fit */
 .hub-packages .hp-name { font-family: var(--font-mono); }
 .hub-packages .hp-ok svg { margin-left: 4px; vertical-align: -2px; color: var(--accent); }
 .hub-packages .hp-not { color: var(--text-muted); }
 .hub-packages .hp-not .key { margin-left: 8px; }
+/* the People menu's right column takes a path cut in its middle (peopleRows.ts), wider than the kit's own */
+.menu[aria-label="People"] .menu-item .menu-meta { max-width: min(360px, 70vw); }
 .hub-packages-none { color: var(--text-muted); margin: 4px 0 10px; }
 .hub-packages-keys { display: flex; justify-content: flex-end; gap: 6px; margin: -4px 0 4px; }
 .hub-packages .hp-off { width: 1%; text-align: right; }
@@ -673,6 +865,7 @@ a.web-embed { text-decoration: none; }
 .restore-diff-files button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .restore-diff-files .rd-path { overflow-wrap: anywhere; }
 .restore-diff-files .rd-status { color: var(--text-muted); }
+.restore-diff-files .rd-status:last-child { grid-column: 2 / -1; }   /* sealed: nothing of it changes */
 .restore-diff-files .rd-count .add { color: var(--diff-add-ink); }
 .restore-diff-files .rd-count .del { color: var(--diff-del-ink); }
 .restore-diff-file { margin: 0; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); overflow-wrap: anywhere; }

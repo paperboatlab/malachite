@@ -75,18 +75,21 @@ let turn = 0,
   later: ReturnType<typeof setTimeout> | undefined,
   stop: (() => void) | undefined;
 // Plain HTTP pages have getRandomValues, even when randomUUID isn't available.
-export const windowId = sharedHub
-  ? Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, "0")).join("")
-  : "";
+export const windowId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
+  n.toString(16).padStart(2, "0"),
+).join("");
 const stream = () => {
-  const q = new URLSearchParams();
-  if (windowId) q.set("window", windowId);
+  const q = new URLSearchParams({ window: windowId });
   if (turn) q.set("again", String(turn));
-  return appBase + (q.size ? "/events?" + q : "/events");
+  return `${appBase}/events?${q}`;
 };
+let led: boolean | undefined;
+/** Whether the share of another server on this computer leads the notes, as this one said last: maybe before the part of
+ *  the page that asks was there. */
+export const ledNow = () => led;
 /** An event to the page as if the server had sent it. */
 export const tell = (e: Record<string, unknown>) => {
-  if (e.type === "alive" && !sharedHub) return;
+  if (e.type === "alive" && !sharedHub()) return;
   if (way === "switched") {
     // what is said now is about the other hub
     if (e.type === "workspace") void look();
@@ -99,10 +102,11 @@ export const tell = (e: Record<string, unknown>) => {
       void look();
     }
     joined = true;
-    if (sharedHub) for (const h of [...hearing]) h(e);
+    if (sharedHub()) for (const h of [...hearing]) h(e);
     return;
   }
   if (e.type === "signed-out" || e.type === "hub-closed") return refusedAs(e.type);
+  if (e.type === "shared") led = !!e.on;
   for (const h of [...hearing]) h(e);
 };
 function openStream() {
@@ -161,7 +165,10 @@ async function who(): Promise<{ way: Way; id?: string; moved?: boolean; left?: b
       headers: onHub(new Headers()), // so the server keeps the new hub's notices for a page that shows it
       signal: AbortSignal.timeout(5000),
     });
-    j = await r.json().catch(() => undefined);
+    // what isn't JSON is another's answer; one that breaks off or comes too late is none
+    j = await r.json().catch((e) => {
+      if (!(e instanceof SyntaxError)) throw e;
+    });
   } catch {
     return { way: "lost" };
   }

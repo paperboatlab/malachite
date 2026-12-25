@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { Hub } from "../server/hub.ts";
 import { parse } from "../server/note.ts";
 import { Index } from "../server/noteIndex.ts";
-import { RENDER_JS } from "../server/reader.ts";
+import { RENDER_JS, renderModule } from "../server/reader.ts";
 import { siteOf } from "../server/site.ts";
 import type { SiteProblem } from "../server/siteCheck.ts";
 import { referenceOf } from "../shared/reader/reference.ts";
@@ -73,7 +73,10 @@ test("Julix's messages: a section each, its help id in help.json and help/<id>.h
   assert.deepEqual(r.problems, []);
   for (const id of KIT) assert.ok(fs.existsSync(path.join(out, "help", `${id}.html`)), `${id}: a help page`);
   const help = JSON.parse(fs.readFileSync(path.join(out, "reader/help.json"), "utf8")).help;
-  assert.deepEqual(help, Object.fromEntries(OWN.map((id) => [id, `messages#${id}`])));
+  assert.deepEqual(
+    help,
+    Object.fromEntries([...OWN.map((id) => [id, `messages#${id}`]), ...KIT.map((id) => [id, `help/${id}`])]),
+  );
   const page = fs.readFileSync(path.join(out, "messages.html"), "utf8");
   for (const id of OWN) {
     assert.ok(page.includes(`<h2 id="${id}">`), `${id}: its section`);
@@ -215,5 +218,39 @@ test("the line on the shared entries links the platform guide's page, from --gui
   assert.match(
     fs.readFileSync(path.join(tmp, "own", "reference.html"), "utf8"),
     /<a href="reference\/shortcuts\.html" target="_blank" rel="noreferrer">the Paperboat Shortcuts reference<\/a>/,
+  );
+});
+
+test("a command says what it does, a switch reads on or off, a message is a section under its heading", {
+  skip,
+}, async () => {
+  const r = await renderModule();
+  const data = (kind: string, list: object[]) =>
+    JSON.stringify({ schema: `paperboat-${kind}/1`, app: "furuta", [kind]: list });
+  const run = { label: "Swing up", menu: ["Run"], keys: ["F5"], description: "Brings the pendulum upright." };
+  const files: Record<string, string> = {
+    "export/commands.json": data("commands", [run]),
+    "export/when.json": data("commands", [run, { label: "Stop", menu: ["Run"], when: "A run is going" }]),
+    "export/settings.json": data("settings", [
+      { key: "furuta.damping", label: "Damping", type: "boolean", default: false, app: "furuta", applies: "now" },
+    ]),
+    "export/messages.json": data("messages", [{ id: "furuta.msg.fell", level: "error", title: "The pendulum fell" }]),
+  };
+  const hub = {
+    resolve: () => null,
+    file: (p: string) => (files[p] === undefined ? undefined : { size: files[p].length, text: files[p] }),
+    src: (p: string) => p,
+  };
+  const page = (md: string) => r.renderNote(hub, "index.md", md);
+  const commands = page("```reference commands\n```\n");
+  assert.match(commands, /<th>Command<\/th><th>Keys<\/th><\/tr>/, "no column of empty cells");
+  assert.match(commands, /<strong>Run › Swing up<\/strong><br>Brings the pendulum upright\.<\/td>/);
+  assert.match(page("```reference commands export/when.json\n```\n"), /<th>Keys<\/th><th>Runs when<\/th>/);
+  assert.match(page("```reference settings\n```\n"), /<td>Off<\/td><td>On or off<\/td>/);
+  assert.match(page("# Messages\n\n```reference messages\n```\n"), /<h2 id="furuta\.msg\.fell">/);
+  // under a heading of its own, past a callout: one level down
+  assert.match(
+    page("# Run\n\n## What it says\n\n> [!tip]\n> Read them.\n\n```reference messages\n```\n"),
+    /<h3 id="furuta\.msg\.fell">The pendulum fell<\/h3>/,
   );
 });

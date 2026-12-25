@@ -14,12 +14,12 @@ import { listHub, makeHub, skip, startApp, tempDir } from "./browser.ts";
 
 /** The kinds of link: its Markdown (`$` is the label it shows where it has one) and, where it shows other than its
  *  label, what it shows. Missing ones are muted, the rest the accent. */
-const KINDS: { kind: string; md: (l: string) => string; text?: string; missing?: boolean }[] = [
+const KINDS: { kind: string; md: (l: string) => string; text?: string; missing?: boolean; noPage?: boolean }[] = [
   { kind: "wikilink", md: (l) => `[[other|${l}]]` },
-  { kind: "wikilink to a file", md: (l) => `[[fold.jl|${l}]]` },
+  { kind: "wikilink to a file", md: (l) => `[[fold.jl|${l}]]`, noPage: true },
   { kind: "wikilink to a heading", md: (l) => `[[other#Part|${l}]]` },
   { kind: "Markdown link to a note", md: (l) => `[${l}](other.md)` },
-  { kind: "Markdown link to a file", md: (l) => `[${l}](../src/fold.jl)` },
+  { kind: "Markdown link to a file", md: (l) => `[${l}](../src/fold.jl)`, noPage: true },
   { kind: "heading link", md: (l) => `[${l}](#target)` },
   { kind: "web address", md: (l) => `[${l}](https://example.org/page)` },
   { kind: "wikilink to nothing", md: (l) => `[[nowhere|${l}]]`, missing: true },
@@ -98,6 +98,7 @@ const read = (page: Page, root: string, labels: string[]) =>
         out[l] = {
           color: s.color,
           cursor: s.cursor,
+          around: getComputedStyle(el.parentElement!).color,
           line: getComputedStyle(el).textDecorationColor,
           style: getComputedStyle(el).textDecorationStyle,
           under: getComputedStyle(el).textDecorationLine.includes("underline"),
@@ -109,13 +110,21 @@ const read = (page: Page, root: string, labels: string[]) =>
     [root, labels] as const,
   ) as Promise<Record<string, any>>;
 
-const check = (seen: Record<string, any>, where: string, scheme: string, places = PLACES) => {
+// `site`: an exported website, where a link to a file or to nothing has no address and is plain words
+const check = (seen: Record<string, any>, where: string, scheme: string, site = false, places = PLACES) => {
   for (const place of places)
     for (const k of KINDS) {
       const l = label(k.kind, place),
         v = seen[l];
       const at = `${where}, ${scheme}, ${k.kind}${places.length > 1 ? ` in the ${place}` : ""}`;
       assert.ok(v, `${at}: not found`);
+      if (site && (k.missing || k.noPage)) {
+        assert.ok(
+          !v.under && v.cursor !== "pointer" && v.color === v.around,
+          `${at}: plain words ${JSON.stringify(v)}`,
+        );
+        continue;
+      }
       assert.ok(v.under, `${at}: underlined`);
       assert.equal(v.cursor, "pointer", `${at}: the pointer over it (a click opens it), not ${v.cursor}`);
       if (k.missing) {
@@ -233,7 +242,7 @@ test("Links: the accent colour in the hub's site export, light and dark, with a 
       await page.goto(`${base}index.html`);
       await page.locator(".reader-doc").waitFor();
       if (shots) await page.screenshot({ path: path.join(shots, `links-site-${scheme}.png`) });
-      check(await read(page, ".reader-doc", labelsOf(PLACES)), "site export", scheme);
+      check(await read(page, ".reader-doc", labelsOf(PLACES)), "site export", scheme, true);
       // the keyboard: a link taking focus is outlined
       const a = page.locator(".reader-doc a[href]", { hasText: label("web address", "para") });
       await page.keyboard.press("Tab");

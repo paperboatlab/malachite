@@ -7,8 +7,9 @@ import { test } from "node:test";
 import { Index } from "../server/noteIndex.ts";
 import { hubLinks } from "../client/graphLinks.ts";
 import { split } from "../server/note.ts";
-import { execFileSync } from "node:child_process";
-import { Hub, ignoreTest, machine, Moved } from "../server/hub.ts";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import { Hub, ignoreTest, machine, Moved, MovedOn } from "../server/hub.ts";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 import { twoCases } from "./browser.ts";
@@ -270,6 +271,54 @@ test("the index resolves links and finds backlinks with their context", () => {
   assert.deepEqual(ix.backlinks("tank/notes/step.md"), ["tank/report.md"]);
   assert.equal(ix.context("tank/report.md", "tank/notes/step.md"), "Cites [[step]] here.");
   assert.equal(ix.items.get("tank/level-loop.pst")?.type, "pst");
+});
+
+test("a backlink's line is words: no address, table bar, list mark or backtick; its wiki links stay", () => {
+  const v = new Hub(tmp());
+  fs.writeFileSync(path.join(v.root, "pump-check.md"), "# Pump check\n");
+  const ix = new Index(v);
+  const seen = (line: string) => {
+    fs.writeFileSync(path.join(v.root, "from.md"), `# From\n\n${line}\n`);
+    ix.build();
+    return ix.context("from.md", "pump-check.md");
+  };
+  assert.equal(seen("Start at [pump-check.md](pump-check.md)."), "Start at pump-check.md.");
+  assert.equal(seen("| 1 | [[pump-check\\|the check]] | 60 % |"), "1 [[pump-check|the check]] 60 %");
+  assert.equal(seen("- [ ] **Run** the ![[pump-check]] _today_"), "Run the [[pump-check]] today");
+  assert.equal(seen("> Written as `[[pump-check]]`, in code."), "Written as [[pump-check]], in code.");
+  // cut after the marks are gone, so a long address leaves no half of itself
+  assert.equal(
+    seen(`${"word ".repeat(40)}[the check](pump-check.md?${"x".repeat(60)})`),
+    `${"word ".repeat(40)}the check`,
+  );
+});
+
+test("a backlink's line keeps the signs that are no Markdown, and reads a table, a formula and bold as the page does", () => {
+  const v = new Hub(tmp());
+  fs.writeFileSync(path.join(v.root, "pump-check.md"), "# Pump check\n");
+  const ix = new Index(v);
+  const seen = (...lines: string[]) => {
+    fs.writeFileSync(path.join(v.root, "from.md"), `# From\n\n${lines.join("\n")}\n`);
+    ix.build();
+    return ix.context("from.md", "pump-check.md");
+  };
+  // as written: each sign stands in words
+  for (const line of [
+    "Stop when the level > 60 % in [[pump-check]]",
+    "Written in C# for [[pump-check]]",
+    "2 * 3 * 4 and 1 | 2 in [[pump-check]]",
+    "Costs $5, then $6, per [[pump-check]] with my_var and #3",
+  ])
+    assert.equal(seen(line), line);
+  assert.equal(seen("Set $k_p > 5$ as in [[pump-check]]"), "Set k_p > 5 as in [[pump-check]]");
+  assert.equal(seen("`a || b` in [[pump-check]]"), "a || b in [[pump-check]]");
+  assert.equal(seen("`**x** #1` and \\*not\\* bold, [[pump-check]]"), "**x** #1 and *not* bold, [[pump-check]]");
+  assert.equal(seen("{menu}`File > Export` in [[pump-check]]"), "File › Export in [[pump-check]]");
+  // a callout's and a heading's marks at the line's start, a table's row with no bar at its ends
+  assert.equal(seen("> [!note] ## [[pump-check]] ##"), "[[pump-check]]");
+  assert.equal(seen("run | note", "--|--", "4 | see [[pump-check]] \\| twice"), "4 see [[pump-check]] | twice");
+  // emphasis that closes on another line
+  assert.equal(seen("**Stop the pump", "of [[pump-check]]** first."), "of [[pump-check]] first.");
 });
 
 test("a hidden file is in no backlink count, row or graph line, also once a note moves into a hidden folder", () => {
@@ -539,6 +588,30 @@ test("the index follows what changed, and only that: files, a moved folder, a re
   assert.equal(ix.resolve("two"), null);
 });
 
+test("many files changed in one folder: each folder on the way to it is looked at once, and one that became a link is seen", (t) => {
+  const dir = tmp(),
+    v = new Hub(dir),
+    names = Array.from({ length: 50 }, (_, i) => `a/b/c/n${i}.md`);
+  fs.mkdirSync(path.join(dir, "a/b/c"), { recursive: true });
+  for (const n of names) fs.writeFileSync(path.join(dir, n), "# N\n");
+  const ix = new Index(v);
+  ix.build();
+  const lstat = t.mock.method(fs, "lstatSync"),
+    looks = (what: () => void) => {
+      lstat.mock.resetCalls();
+      what();
+      return lstat.mock.calls.filter((c) => c.arguments[0] === path.join(dir, "a/b")).length;
+    };
+  // reading a file looks at its folders too: less those, one look at the folder is left for all of them
+  const reading = looks(() => names.forEach((n) => ix.update(n))) - names.length;
+  assert.equal(looks(() => assert.equal(ix.apply(names).items.length, names.length)) - reading, 1);
+  lstat.mock.restore();
+  // what is known of a folder is for one change only
+  fs.renameSync(path.join(dir, "a/b/c"), path.join(dir, "away"));
+  fs.symlinkSync(path.join(dir, "away"), path.join(dir, "a/b/c"));
+  assert.equal(ix.apply(names).gone.length, names.length);
+});
+
 test("the watcher tells the page what changed, with its items, and never what it didn't", {
   timeout: 20_000,
 }, async () => {
@@ -699,6 +772,41 @@ test("the server answers a missing file with 404 and stays up", async () => {
   server.close();
 });
 
+test("what another program writes to a note at the same moment stays when a property is set, a save comes and it is sealed", async () => {
+  const v = new Hub(tmp()),
+    p = v.create("", "Card", "issue"),
+    file = v.resolve(p),
+    now = () => fs.readFileSync(file, "utf8");
+  // the server of a share: it has read the note, and writes it 300 ms later with a line more
+  const program = `
+    import { held } from ${JSON.stringify(import.meta.resolve("@paperboatlab/collab/hold"))};
+    import fs from "node:fs";
+    const [file, line] = process.argv.slice(1);
+    held(file, () => {
+      const text = fs.readFileSync(file, "utf8");
+      fs.writeSync(1, "read");
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300);
+      fs.writeFileSync(file, text + line + "\\n");
+    });`;
+  const meanwhile = async (line: string, change: () => void) => {
+    const child = spawn(process.execPath, ["--input-type=module", "-e", program, file, line], {
+        stdio: ["ignore", "pipe", "inherit"],
+      }),
+      ended = once(child, "exit");
+    await once(child.stdout, "data");
+    change();
+    await ended;
+    assert.ok(now().includes(`\n${line}\n`), `${line} stays`);
+  };
+  await meanwhile("one", () => v.setProp(p, "status", "done"));
+  assert.equal(split(now()).props.status, "done");
+  const was = now(),
+    base = createHash("sha256").update(was).digest("hex");
+  await meanwhile("two", () => assert.throws(() => v.write(p, `${was}mine\n`, base), MovedOn));
+  await meanwhile("three", () => v.seal(p));
+  assert.ok(split(now()).props.sealed);
+});
+
 test("a property is set on its own, logged, and refused on a sealed note", () => {
   const v = new Hub(tmp());
   const p = v.create("", "Card", "issue");
@@ -715,6 +823,20 @@ test("a property is set on its own, logged, and refused on a sealed note", () =>
   assert.throws(() => v.setProp(p, "sealed", "x"), /not a property/);
   v.seal(p);
   assert.throws(() => v.setProp(p, "status", "done"), /sealed/);
+});
+
+test("Seal changes no other line of the properties: a comment, a map and a long text stay", () => {
+  const v = new Hub(tmp()),
+    front =
+      "id: n_1\n# the big one\ntags: ['a, b', c] # why\nrig:\n  volume: 4\nabout: >-\n  A tank\n  and a pump.\nstatus: open\n";
+  fs.writeFileSync(v.resolve("rig.md"), `---\n${front}---\n# Rig\n`);
+  v.seal("rig.md");
+  assert.match(
+    v.read("rig.md"),
+    new RegExp(
+      `^---\n${front.replace("open", "sealed").replace(/[[\]]/g, "\\$&")}sealed: "[^"]+"\nsealed_by: .+\nhash: "sha256:[0-9a-f]{64}"\n---\n# Rig\n$`,
+    ),
+  );
 });
 
 test("the trash: listed, restored (beside a newcomer), deleted, emptied; every one a log line", () => {
@@ -775,6 +897,37 @@ test("media: byte ranges for seeking; uploads never overwrite (a replaced file g
   assert.equal(await r.text(), "789");
   r = await fetch(`${base}/api/raw?path=media/clip.mp4`, { headers: { range: "bytes=20-" } });
   assert.equal(r.status, 416);
+  // a kept copy is asked for by its tag: 304 and no body while the file is as it was
+  const raw = (headers: Record<string, string> = {}) => fetch(`${base}/api/raw?path=media/clip.mp4`, { headers });
+  r = await raw();
+  const tag = r.headers.get("etag")!;
+  assert.deepEqual([r.status, r.headers.get("cache-control"), await r.text()], [200, "no-cache", "0123456789"]);
+  assert.match(tag, /^"[0-9a-z-]+"$/);
+  for (const has of [tag, `W/${tag}`, `"other", ${tag}`]) {
+    r = await raw({ "if-none-match": has, range: "bytes=2-5" });
+    assert.deepEqual([r.status, r.headers.get("etag"), await r.text()], [304, tag, ""], has);
+  }
+  assert.equal((await raw({ "if-none-match": '"other"' })).status, 200);
+  // the rest of a file is given only of the same file: after a change between two ranges, the whole new one
+  r = await raw({ range: "bytes=2-5", "if-range": tag });
+  assert.deepEqual([r.status, await r.text()], [206, "2345"]);
+  const was = fs.statSync(hub.resolve("media/clip.mp4"));
+  fs.writeFileSync(hub.resolve("media/clip.mp4"), "abcdefghij");
+  fs.utimesSync(hub.resolve("media/clip.mp4"), was.atime, was.mtime); // as long as it was, and as old by its time
+  for (const has of [tag, `W/${tag}`, new Date().toUTCString()]) {
+    r = await raw({ range: "bytes=6-9", "if-range": has });
+    assert.deepEqual([r.status, await r.text()], [200, "abcdefghij"], has);
+  }
+  r = await raw({ "if-none-match": tag });
+  assert.deepEqual([r.status, await r.text()], [200, "abcdefghij"]);
+  assert.notEqual(r.headers.get("etag"), tag);
+  // what the browser saves it as
+  await up("parts/Größe 2 (Ann's).stl", "solid");
+  r = await fetch(`${base}/api/raw?path=${encodeURIComponent("parts/Größe 2 (Ann's).stl")}`);
+  assert.equal(
+    r.headers.get("content-disposition"),
+    "inline; filename*=UTF-8''Gr%C3%B6%C3%9Fe%202%20%28Ann%27s%29.stl",
+  );
   await up("media/clip.mp4", "edited", true);
   assert.equal(fs.readFileSync(hub.resolve("media/clip.mp4"), "utf8"), "edited");
   assert.deepEqual(

@@ -1,0 +1,55 @@
+version = 1
+app = "malachite"
+name = "malachite-explore-links-graph"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?page=views"
+
+[shots.crop]
+on = { help = "malachite.page.graph" }
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { label = "Graph" }
+
+[[step]]
+eval = "document.fonts.ready.then(() => 1)"
+
+[[step]]
+sleep = 3
+
+[[step]]
+click = { label = "Graph" }
+
+[[step]]
+wait = { help = "malachite.page.graph" }
+
+[[step]]
+sleep = 2
+
+[[step]]
+eval = "const p = CanvasRenderingContext2D.prototype, draw = p.fillText; p.fillText = function (t, x, y, ...rest) { (window.__seen ||= new Set()).add(t); if (t === 'Step response at 5 cm') { const m = this.getTransform(), r = this.canvas.getBoundingClientRect(), k = this.canvas.width / r.width; window.__node = [r.x + (m.a * x + m.c * y + m.e) / k, r.y + (m.b * x + m.d * y + m.f) / k]; } return draw.call(this, t, x, y, ...rest); }"
+
+[[step]]
+click = { text = "Whole hub" }
+
+[[step]]
+sleep = 5
+
+[[step]]
+eval = "const c = document.querySelector('[data-help=\"malachite.page.graph\"] canvas'); const at = [120, 700]; for (const t of ['pointermove', 'mousemove']) c.dispatchEvent(new (t[0] === 'p' ? PointerEvent : MouseEvent)(t, {bubbles: true, clientX: at[0], clientY: at[1]}))"
+
+[[step]]
+sleep = 2
+
+[[step]]
+eval = "if (!window.__node) throw new Error('node not drawn ' + JSON.stringify([...(window.__seen || [])]).slice(0, 200))"
+
+[[step]]
+eval = "const c = document.querySelector('[data-help=\"malachite.page.graph\"] canvas'); const at = [window.__node[0], window.__node[1] - 26]; for (const t of ['pointermove', 'mousemove']) c.dispatchEvent(new (t[0] === 'p' ? PointerEvent : MouseEvent)(t, {bubbles: true, clientX: at[0], clientY: at[1]}))"
+
+[[step]]
+sleep = 1

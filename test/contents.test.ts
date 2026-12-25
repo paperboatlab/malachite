@@ -251,7 +251,8 @@ test("a start that isn't a note: no contents, every note an Other page; another 
     ],
     problems: [{ kind: "no-start", note: "index.md" }],
   });
-  const fromA = contents({ notes, body: () => "```toctree\n[[b]]\n```\n", resolve: (l) => `${l}.md`, start: "a.md" });
+  const body = (p: string) => (p === "a.md" ? "```toctree\n[[b]]\n```\n" : "");
+  const fromA = contents({ notes, body, resolve: (l) => `${l}.md`, start: "a.md" });
   assert.deepEqual(fromA.order, ["a.md", "b.md"]);
   assert.deepEqual(fromA.problems, [], "a.md isn't an index note: nothing of its folder is flagged");
 });
@@ -437,4 +438,45 @@ test("a renamed note: the history's rename is the hint on the line that names it
     c,
     "no renames: the contents as they were",
   );
+});
+
+test("a page's own toctree nests its pages wherever it stands, as in Sphinx", () => {
+  const toc = (...lines: string[]) => `\`\`\`toctree\n${lines.map((l) => `[[${l}]]`).join("\n")}\n\`\`\`\n`;
+  const h = hubOf({
+    ".paperboat/hub.toml": 'id = "h_nest"\nname = "nest"\nschema = 3\n',
+    "index.md": `# Furuta Lab\n\n${toc("reference/commands", "reference/settings", "rig")}`,
+    "reference/commands.md": `# Commands\n\n${toc("run", "doctor", "old-name")}`,
+    "reference/run.md": `# furuta run\n\n${toc("run-options")}`,
+    "reference/run-options.md": "# Run options\n",
+    // back to a page open above it, and on to one the root's list has too
+    "reference/doctor.md": `# furuta doctor\n\n${toc("commands", "settings")}`,
+    "reference/settings.md": "# Settings\n",
+    "rig.md": "# The rig\n",
+  });
+  try {
+    const c = readerContents(h);
+    assert.deepEqual(rows(c.tree), [
+      "1 Commands",
+      "  1.1 furuta run",
+      "    1.1.1 Run options",
+      "  1.2 furuta doctor",
+      "    1.2.1 Settings",
+      "2 The rig",
+    ]);
+    // previous and next walk the same order
+    assert.deepEqual(neighbours(c, "reference/settings.md"), { prev: "reference/doctor.md", next: "rig.md" });
+    assert.deepEqual(
+      c.problems.map((p) => [p.kind, p.note, "path" in p ? p.path : "target" in p ? p.target : ""]),
+      [
+        ["lists-a-parent", "reference/doctor.md", "reference/commands.md"],
+        ["no-such-note", "reference/commands.md", "old-name"],
+        ["listed-twice", "index.md", "reference/settings.md"],
+      ],
+    );
+    // the line a page's list has for a note since renamed gets the history's hint, as an index note's does
+    const hinted = withRenames(c, new Map([["reference/old-name.md", "rig.md"]]), (p) => h.index.items.has(p));
+    assert.equal(hinted.problems[1].kind === "no-such-note" && hinted.problems[1].renamed, "rig.md");
+  } finally {
+    h.done();
+  }
 });

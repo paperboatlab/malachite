@@ -1,0 +1,48 @@
+version = 1
+app = "malachite"
+name = "malachite-use-views-board"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?page=views&view=views/tank-level.toml"
+[shots.crop]
+on = [{ text = "Tank level", pad = 14 }, { text = "Timeline", pad = [24, 8] }, { text = "Tank characterisation v2", pad = [0, 62] }]
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { help = "malachite.page.views" }
+
+[[step]]
+sleep = 3
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "[...document.querySelectorAll('[data-help=\"malachite.page.views\"] small')].find(e => e.textContent.includes('tank-level.toml')).setAttribute('data-shot', 'file')"
+
+[[mark]]
+kind = "number"
+n = 1
+on = { css = "[data-shot=file]" }
+place = "right"
+
+[[mark]]
+kind = "number"
+n = 2
+on = { text = "Filter", in = { help = "malachite.page.views" } }
+place = "right"
+
+[[mark]]
+kind = "number"
+n = 3
+on = { text = "group by" }
+place = "left"
+
+[[mark]]
+kind = "number"
+n = 4
+on = { text = "Board", in = { help = "malachite.page.views" } }
+place = "left"

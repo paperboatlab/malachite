@@ -62,13 +62,14 @@ function rig(
     fs.writeFileSync(path.join(hub.root, "Manifest.toml"), o.manifest);
   }
   const rsrv = fakeRuntime(path.join(ipc, "runtime.sock"), evals, dirs);
-  const dsrv = fakeDaemon(path.join(dir, "control.sock"), ipc, {
+  const daemon: Parameters<typeof fakeDaemon>[2] = {
     calls,
     volumes: o.volumes?.(hub.root),
     execLog: o.execLog,
     execError: o.execError,
     keeps: o.keeps,
-  });
+  };
+  const dsrv = fakeDaemon(path.join(dir, "control.sock"), ipc, daemon);
   const p = o.example ? "Cells.md" : hub.create("", "Cells");
   if (!o.example) hub.write(p, hub.read(p) + fenced);
   const s = new Sessions(hub, new Control(path.join(dir, "control.sock"), false), (e) =>
@@ -85,6 +86,9 @@ function rig(
     dirs,
     events,
     hashes,
+    /** paperboatd's word of a results file that the session's code finished (or `event`). */
+    file: (at: string, e: Record<string, unknown> = {}) =>
+      daemon.tell!({ event: "pbr.finished", lease: "l-1", root: "project", path: at, kind: "results", ...e }),
     close: () => {
       s.close();
       rsrv.close();
@@ -512,6 +516,63 @@ test("a run card runs its file's text in its folder, is in Run all, keeps its la
   }
 });
 
+test("a run card keeps the results files its run wrote in the hub, and no other's", async () => {
+  const r = rig([["python", "slow"]]);
+  try {
+    fs.writeFileSync(path.join(r.hub.root, "fit.py"), "slow");
+    r.hub.write(r.p, `${r.hub.read(r.p)}\n![[fit.py]]\n`);
+    const n = parse(r.hub.read(r.p)),
+      id = n.props.id as string,
+      [cell, card] = r.s.cells(r.p, n);
+    const kept = () => r.s.outputs(id)[card.hash].results;
+    // what a cell of the note writes is not kept with it
+    const first = r.s.run(r.p, cell.hash);
+    await until(() => r.evals.length === 1);
+    r.file("runs/cell.pbr");
+    await until(() => settled(first));
+    assert.equal(first.results, undefined);
+
+    const run = r.s.run(r.p, card.hash);
+    await until(() => r.evals.length === 2);
+    r.file("runs/b.pbr");
+    r.file("runs/a.pbr");
+    r.file("runs/b.pbr"); // written again: once
+    r.file("runs/other.pbr", { lease: "l-9" }); // another session's
+    r.file("runs/other.pbr", { lease: undefined, root: "r1" }); // an app's
+    r.file("scratch.pbr", { root: "work" }); // in the session's own folder, which is not the hub
+    r.file("runs/more.pbr", { event: "pbr.grew" });
+    r.file("runs/notebook.pbr", { kind: "notebook" });
+    await until(() => settled(run));
+    assert.deepEqual(run.results, ["runs/b.pbr", "runs/a.pbr"]);
+    assert.deepEqual(kept(), run.results, "saved with the run");
+
+    // told after the run ended, it is the run's still; one renamed or gone too
+    r.file("runs/late.pbr");
+    await until(() => run.results!.length === 3);
+    r.file("runs/first.pbr", { event: "pbr.renamed", from: "runs/b.pbr" });
+    r.file("runs/a.pbr", { event: "pbr.removed", reason: "user" });
+    await until(() => run.results!.length === 2);
+    assert.deepEqual(kept(), ["runs/first.pbr", "runs/late.pbr"]);
+    // an output cleared stays cleared
+    r.s.clear(id, "fit.py");
+    r.file("runs/later.pbr");
+    await until(() => run.results!.length === 3);
+    assert.equal(r.s.outputs(id)[card.hash], undefined);
+
+    // the next run starts with none, and what a cell writes after it is not its
+    const again = r.s.run(r.p, card.hash);
+    await until(() => settled(again));
+    const last = r.s.run(r.p, cell.hash);
+    await until(() => r.evals.length === 4);
+    r.file("runs/cell.pbr");
+    await until(() => settled(last));
+    assert.equal(kept(), undefined);
+    assert.ok(!r.events.some((e) => e.type === "runtime"), "no page is told of the files themselves");
+  } finally {
+    r.close();
+  }
+});
+
 test("a run's output is saved and cleared in the hub", { skip: process.platform === "win32" }, async () => {
   const r = rig([["python", "a"]]);
   try {
@@ -590,6 +651,52 @@ test("a Python package installed while the Python session runs: its import cache
     assert.equal(r.evals.at(-1), "import importlib; importlib.invalidate_caches()");
   } finally {
     r.close();
+  }
+});
+
+// a restart takes the session away under what was queued for it: that asks nothing of it, and holds nothing up
+test("a package installed while a cell runs, then a restart: the next cells still run", async () => {
+  const r = rig([
+    ["python", "hang"],
+    ["python", "2"],
+  ]);
+  try {
+    const hung = r.s.run(r.p, r.hashes[0]);
+    await until(() => r.evals.includes("hang"));
+    (r.s as unknown as { control: Control }).control.onEvent({
+      event: "packages.changed",
+      kinds: ["python-package"],
+      from: "launcher",
+      removed: [],
+      added: [{ kind: "python-package", name: "pblive", version: "1.0.0", owners: ["pblive"] }],
+      packages: [{ name: "pblive", version: "1.0.0", was: "" }],
+    });
+    r.s.restart("python");
+    const next = r.s.run(r.p, r.hashes[1]);
+    await until(() => settled(next));
+    assert.deepEqual([hung.state, next.state], ["failed", "done"]);
+  } finally {
+    r.close();
+  }
+});
+
+test("a link to paperboatd that was closed stays closed: nothing more is asked over it, and none is opened", async () => {
+  const dir = tmp(),
+    sock = path.join(dir, "control.sock"),
+    calls: { op: string; args: any }[] = [];
+  const server = fakeDaemon(sock, dir, { calls });
+  let links = 0;
+  server.on("connection", () => links++);
+  const control = new Control(sock, false);
+  try {
+    await control.call("ps");
+    control.close();
+    await assert.rejects(control.call("release", { lease: "l-1" }), /paperboatd/i); // at once
+    await new Promise((r) => setTimeout(r, 50));
+    await assert.rejects(control.call("ps"), /paperboatd/i); // and once it is gone
+    assert.deepEqual([links, calls.map((c) => c.op)], [1, ["subscribe", "ps"]]);
+  } finally {
+    server.close();
   }
 });
 

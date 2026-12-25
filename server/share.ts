@@ -14,8 +14,9 @@ import os from "node:os";
 import path from "node:path";
 import { WebSocketServer } from "ws";
 import { WebSocketEndpoint, type WebSocketChannel } from "@paperboatlab/collab/websocket";
+import { PBR_ROUTE } from "@paperboatlab/ui/app-server";
 import { say } from "../shared/messages.ts";
-import { type Hub, HubError, Moved, paperboatHome } from "./hub.ts";
+import { type Hub, HubError, Moved, paperboatHome, withoutPlaces } from "./hub.ts";
 import { refusal, send } from "./responses.ts";
 import { type Handler, type HubCtx, Reply } from "./routes/context.ts";
 import { codeFile, ensureCode, isCode, readCode, real, spoken, Tries } from "./shareCode.ts";
@@ -122,6 +123,13 @@ export type ShareOf = {
 
 const answers = new Map(Object.entries(ANSWERS));
 
+/** Malachite's own window on this computer: the hub's author, who may do everything here. */
+type Own = { streams: ReadonlySet<http.ServerResponse> };
+const answered = (r: unknown) =>
+  r instanceof Reply
+    ? { status: r.status, body: r.body as Record<string, unknown> }
+    : { status: 200, body: r as Record<string, unknown> };
+
 export class Share {
   private servers: http.Server[] = [];
   private readonly sockets: WebSocketServer;
@@ -207,6 +215,7 @@ export class Share {
     this.people.tell(who, e);
     for (const p of who) {
       p.streams.clear();
+      for (const f of p.follows) f.destroy();
       this.o.live?.drop({ name: p.name, guest: p.id });
     }
   }
@@ -228,13 +237,19 @@ export class Share {
     });
   }
 
-  private attach(server: http.Server, authenticate: (req: http.IncomingMessage) => Person | null) {
+  /** The socket of Malachite's own window: what the others type and where they are, as they have it of each other. */
+  attachOwn(server: http.Server, mayAsk: (req: http.IncomingMessage) => boolean, streams: Own["streams"]) {
+    const own: Own = { streams };
+    this.attach(server, (req) => (mayAsk(req) ? own : null));
+  }
+
+  private attach(server: http.Server, authenticate: (req: http.IncomingMessage) => Person | Own | null) {
     server.on("upgrade", (req, socket, head) => {
       const live = this.o.live;
       const id = /^\/api\/live\/socket\?window=([\w-]{8,64})$/.exec(req.url ?? "")?.[1];
       const person = authenticate(req);
       if (!id || !person || !live || !this.here()) return socket.destroy();
-      const who = { name: person.name, guest: person.id, color: person.color };
+      const who = "id" in person ? { name: person.name, guest: person.id, color: person.color } : null;
       const stream = live.stream(id, who);
       if (!stream || !person.streams.has(stream) || live.sockets.has(stream)) return socket.destroy();
       this.doors.asked(req.socket, true);
@@ -277,6 +292,7 @@ export class Share {
           }
           if (body.window !== id || typeof body.session !== "string") return { status: 403, body: null };
           try {
+            if (!who) return answered(live.steps(body, who));
             const hub = this.here()!;
             checkFields(
               openRoute("POST /api/live/steps", this.to.cells),
@@ -284,17 +300,16 @@ export class Share {
               body,
               hub,
             );
-            const result = actAs(
-              who,
-              (rel, how) => checkPath(hub, rel, how),
-              () => live.steps(body, who),
+            return answered(
+              actAs(
+                who,
+                (rel, how) => checkPath(hub, rel, how),
+                () => live.steps(body, who),
+              ),
             );
-            return result instanceof Reply
-              ? { status: result.status, body: result.body as Record<string, unknown> }
-              : { status: 200, body: result };
           } catch (e) {
             if (e instanceof HubError) {
-              const error = this.withoutPlaces(e.message);
+              const error = who ? this.withoutPlaces(e.message) : e.message;
               return { status: e.status, body: { id: e.id, error, ...(e instanceof Moved && { moved: e.to }) } };
             }
             return { status: 500, body: null };
@@ -311,7 +326,7 @@ export class Share {
               stop();
               return true;
             }
-            if (!canRead(this.here()!, String(event.path))) return true;
+            if (who && !canRead(this.here()!, String(event.path))) return true;
             return endpoint.event(event);
           },
         });
@@ -370,7 +385,7 @@ export class Share {
         return refuse();
       let person = this.people.gateway.get(session);
       if (!person) {
-        person = { id, name, color, until: Infinity, code: "", streams: new Set() };
+        person = { id, name, color, until: Infinity, code: "", streams: new Set(), follows: new Set() };
         this.people.gateway.set(session, person);
       }
       if (person.id !== id || person.name !== name || person.color !== color) return refuse();
@@ -441,6 +456,10 @@ export class Share {
       ? () => typeof session === "string" && this.people.gateway.get(session) === person && !!this.here()
       : undefined;
     const fields = openRoute(page ? "GET page" : `${req.method} ${url.pathname}`, this.to.cells);
+    if (url.pathname === `${PBR_ROUTE}events`) {
+      person.follows.add(res);
+      res.once("close", () => person.follows.delete(res));
+    }
     const plain: Guest["plain"] = (r) => ({ ...r, error: this.withoutPlaces(r.error) });
     const guest: Guest = {
       answers,
@@ -499,7 +518,7 @@ export class Share {
     if (e instanceof HubError) return send(res, e.status, { error: this.withoutPlaces(e.message), id: e.id });
     console.error(`malachite: share: ${(e as Error).message}`);
     if (res.headersSent) res.destroy();
-    else send(res, 500, refusal(say("malachite.msg.server-failed", { error: "the terminal running it says why" })));
+    else send(res, 500, untold());
   }
 
   /** The hub's folder, the user's home and Paperboat's in a message: by what they are, never where. */
@@ -564,15 +583,6 @@ export class Share {
   }
 }
 
-/** The hub's folder, the user's home and Paperboat's in a message: by what they are, never where. */
-export function withoutPlaces(root: string, s: string): string {
-  return s
-    .replaceAll(root + path.sep, "")
-    .replaceAll(root, "the hub")
-    .replaceAll(paperboatHome(), "Paperboat's folder")
-    .replaceAll(os.homedir(), "~");
-}
-
 function trustedGateway(req: http.IncomingMessage, secret: string) {
   const token = Buffer.from(String(req.headers["x-paperboat-gateway"] ?? ""));
   return (
@@ -598,6 +608,9 @@ Developer options, for a home network:
                              with a developer code the terminal shows. The same port unless given
   --share-cells              others may also run the notes' cells, which is running code on this computer
   --new-share-code           a new code: everybody signed in is signed out (alone, or with --share)`;
+
+/** A failure of the server's own, as others hear it: that the terminal here has it. */
+export const untold = () => refusal(say("malachite.msg.server-failed", { error: "the terminal running it says why" }));
 
 /** The share options taken off the command line. */
 export function shareArgs(args: string[]): { share?: string; asked: boolean; cells: boolean; fresh: boolean } {

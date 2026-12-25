@@ -13,6 +13,7 @@ import * as T from "../../shared/pipeTable.ts";
 import { TableBar, type TableOptions } from "../SourceTableBar.tsx";
 import { schema, tableNode, tableOf } from "../../shared/noteDocument.ts";
 import { isClosed, liveKey } from "./livePlugin.ts";
+import { count } from "../viewFiles.ts";
 
 const S = schema.nodes;
 /** Whether the live note has no connection: its blocks are closed. */
@@ -105,7 +106,7 @@ export const gridPaste = new Plugin({
       say("malachite.msg.table-pasted", {
         rows: grid.length,
         cols: wide,
-        grew: p.rows || p.cols ? `the table grew by ${p.rows} rows and ${p.cols} columns · ` : "",
+        grew: p.rows || p.cols ? `the table grew by ${count(p.rows, "row")} and ${count(p.cols, "column")} · ` : "",
       });
       return true;
     },
@@ -281,7 +282,6 @@ registerBlock({
   group: "Insert",
   icon: "table",
   is: (n) => n.type === S.table,
-  shortcut: "|",
   alias: ["grid", "rows and columns", "spreadsheet", "matrix"],
   insert(view) {
     const cells = (header: boolean) =>

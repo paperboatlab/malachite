@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import type { Locator } from "playwright-core";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { cursorBadgesFor, exitInlineMode } from "../client/editor/inlineFormat.ts";
 import { parse, schema, serialize } from "../shared/noteDocument.ts";
@@ -466,6 +467,45 @@ test("Blocks: FormatBar appears on text selection with live active states and hi
     await bar.waitFor({ state: "detached" });
     assert.equal(await doc.locator(".pm-bsel").count(), 0);
     assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+test("Blocks: the format bar covers neither the note's title nor the line it is for", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const { browser, url, close } = await setup("barroom", {
+    "tank.md": "# Tank\nThe level is high\n\nA second line\n\nA third line\n",
+  });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    await page.goto(`${url}?open=notes/tank.md&mode=blocks`);
+    const doc = page.locator(".pm-doc"),
+      bar = page.locator(".pb-format-bar");
+    await doc.locator("p").first().waitFor();
+    // the first word of a block, selected: where the bar is, and the block's text
+    const barAt = async (block: Locator) => {
+      await block.click();
+      // just after the editor gets the focus, ProseMirror puts its own caret back, which would undo a Home that comes at
+      // once: 20 ms after, and for 200 ms one moved to the start of the note, as Home in the title is
+      await page.evaluate(() => new Promise((r) => setTimeout(r, 250)));
+      await page.keyboard.press(HOME);
+      for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+ArrowRight");
+      await bar.waitFor();
+      const boxes = { bar: (await bar.boundingBox())!, line: (await block.boundingBox())! };
+      await page.keyboard.press("Escape");
+      await bar.waitFor({ state: "detached" });
+      return boxes;
+    };
+    // the title first: the click that gives the editor the focus is in it
+    const inTitle = await barAt(doc.locator("h1"));
+    assert.ok(inTitle.bar.y + inTitle.bar.height <= inTitle.line.y, "above the title, for the title's own words");
+    const first = await barAt(doc.locator("p").nth(0));
+    assert.ok(first.bar.y >= first.line.y + first.line.height, "under the line that follows the title");
+    const later = await barAt(doc.locator("p").nth(2));
+    assert.ok(later.bar.y + later.bar.height <= later.line.y, "above a line with room over it");
   } finally {
     await close();
   }

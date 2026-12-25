@@ -1,0 +1,25 @@
+version = 1
+app = "malachite"
+name = "malachite-see-results-note"
+size = [1440, 700]
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=balcony/balcony.md"
+[shots.crop]
+on = [{ help = "malachite.panel.note" }, { help = "malachite.panel.links" }]
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "tank/my-hub"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 5
+
+[[step]]
+eval = "[...document.querySelectorAll('[data-help=\"malachite.panel.note\"] p')].find(e => e.textContent.startsWith('Here is the flow')).scrollIntoView({block: 'start'})"
+
+[[step]]
+sleep = 3

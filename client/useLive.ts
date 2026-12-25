@@ -1,11 +1,15 @@
 // One event stream for the shared hub. Keep a note's history across tab changes and keep sending
 // what was typed in it even when the window has gone to another note.
+//
+// On the computer that shares the hub it may begin and end to be shared while the window is open (hostShare.ts in the
+// server). Then what is typed is saved in the files first, and an open note goes on as a live one in the same editor.
+// When it ends, what the share hadn't written yet is saved in the file by this window.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Presence } from "../shared/types.ts";
 import type { NoteData } from "./api.ts";
 import { extOf } from "./files.tsx";
-import { ask, listen, look, onBack, onWay, refusedAs, wayNow, windowId } from "./connection.ts";
-import { goneBy, guest, sharedHub } from "./guest.ts";
+import { ask, ledNow, listen, look, onBack, onWay, refusedAs, wayNow, windowId } from "./connection.ts";
+import { goneBy, guest, setSharedHub, sharedHub } from "./guest.ts";
 import { liveSocket } from "./liveSocket.ts";
 import { LiveSession, type Ask } from "./liveSession.ts";
 
@@ -22,16 +26,31 @@ const request: Ask = async (route, body, keepalive) => {
 };
 const connected = () => wayNow() === "here";
 
+/** How often this window says which file it shows, and its name there: `windowId` in the form of a UUID. */
+const PLACE_MS = 5000;
+const PLACE_ID = windowId.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
+const atFile = (path: string, leaves = false) => {
+  if (!connected()) return;
+  const body = new URLSearchParams({ app: "malachite", window: PLACE_ID, path, ...(leaves && { leave: "1" }) });
+  void ask("/api/live/workspace", { method: "POST", body, keepalive: true }).catch(() => {});
+};
+
 export function useLive(o: {
   hub: string | null;
   note: NoteData | null;
+  /** The file that shows, a note or not. */
+  file: string | null;
   changed: (path: string, text: string) => void;
   saved: (path: string) => void;
   failed: (path: string, text: string, why: string, shown: boolean) => void;
   reload: (path: string) => void;
-  /** The note isn't edited together any more: its text here, and the one the server had last. `tooLarge`: a change made
-   *  it too large for that. */
-  ended: (path: string, text: string, confirmed: string, tooLarge: boolean) => void;
+  /** What is typed in a file and not saved yet, and the text of the file it is typed on. */
+  typed: (path: string) => { text: string | undefined; on: string | undefined };
+  /** Others are on the hub from now on: what is typed is saved in the files before this window joins them. */
+  settle: () => Promise<void>;
+  /** The note isn't edited together any more: its text here, the one its file had last, and those it may have by now,
+   *  the newest first. `tooLarge`: a change made it too large for that. */
+  ended: (path: string, text: string, file: string, sent: string[], tooLarge: boolean) => void;
   /** Words typed in the note are only in this version of it now. */
   lost: (path: string, version?: string) => void;
   /** The server says a note asked for as `from` is `to` now: the whole window follows (and calls `moved` here). */
@@ -82,30 +101,52 @@ export function useLive(o: {
     [sessions],
   );
 
-  const path = sharedHub && o.hub ? o.note?.path : undefined;
+  const [shared, setShared] = useState(sharedHub);
+  // a file others don't see is this window's alone
+  const path = o.hub && !o.note?.path.split("/").some((part) => part.startsWith(".")) ? o.note?.path : undefined;
   const sealed = o.note?.sealed;
+  // the share of another server on this computer leads the notes
+  const [led, setLed] = useState(false);
+  const last = useRef<LiveSession>(undefined);
   const session = useMemo(() => {
     if (!path || !o.note) return;
     const known = sessions.get(path);
     if (known && !known.status().gone && !known.status().off && known.status().sealed === !!sealed) return known;
+    if (!shared) return last.current?.path === path ? last.current : undefined;
+    const typed = current.current.typed(path);
     const made: LiveSession = new LiveSession(
       {
         path,
         window: windowId,
-        text: o.note.text,
+        text: typed.on ?? o.note.text,
         ask,
         connected,
         lost: (version?: string) => current.current.lost(made.path, version),
       },
-      guest ? socket : undefined,
+      socket,
     );
+    if (typed.text !== undefined) made.source(typed.text);
     return made;
-  }, [path, sealed, sessions, socket]);
+  }, [path, sealed, sessions, socket, shared]);
+  last.current = session;
 
   useEffect(() => {
-    if (!sharedHub) return;
     const again = () => {
       for (const s of sessions.values()) s.again();
+    };
+    let on = sharedHub(); // what the server said last
+    const share = async (now: boolean) => {
+      on = now;
+      if (on && !sharedHub()) await current.current.settle();
+      if (on !== now) return;
+      setSharedHub(on);
+      setShared(on);
+      setLed(on);
+      if (!on) {
+        setPeople([]);
+        socket.close();
+      }
+      again(); // with nobody to share with, each note hears so, and goes on alone
     };
     const away = () => {
       if (!connected()) {
@@ -114,16 +155,20 @@ export function useLive(o: {
       }
     };
     const off = listen((e) => {
-      if (e.type === "who") setPeople(e.people);
+      if (e.type === "shared") void share(!!e.on);
+      else if (e.type === "who") setPeople(e.people);
       else if (e.type === "alive") void request("here", { window: windowId }).catch(() => {});
       else if (e.type === "joined") again();
       else sessions.get(e.path)?.event(e);
     });
+    const said = ledNow();
+    if (said !== undefined) void share(said);
     const back = onBack(again),
       way = onWay(away);
-    const offline = () => void look();
+    const offline = () => sharedHub() && void look();
     const leave = (e: PageTransitionEvent) => {
-      if (!e.persisted && connected()) void request("leave", { window: windowId, closing: true }, true).catch(() => {});
+      if (!e.persisted && sharedHub() && connected())
+        void request("leave", { window: windowId, closing: true }, true).catch(() => {});
     };
     // as for a note edited alone, closing the page asks while words typed here haven't reached the server
     const unsent = (e: BeforeUnloadEvent) => {
@@ -145,6 +190,20 @@ export function useLive(o: {
     };
   }, [sessions, socket]);
 
+  // the others see on the hub's own list, in every app, which file shows here (as the kit's useSharedHub for theirs)
+  useEffect(() => {
+    if (!led) return;
+    const say = () => atFile(o.file ?? ""),
+      leave = () => atFile(o.file ?? "", true);
+    say();
+    const again = setInterval(say, PLACE_MS);
+    addEventListener("pagehide", leave);
+    return () => {
+      clearInterval(again);
+      removeEventListener("pagehide", leave);
+    };
+  }, [led, o.file]);
+
   useEffect(() => {
     if (!session) return;
     if (sessions.get(session.path) !== session) {
@@ -161,7 +220,10 @@ export function useLive(o: {
           if (status.off) {
             // the others see its caret no more
             if (status.joined) void request("leave", { window: windowId, path: p }).catch(() => {});
-            current.current.ended(p, session.text, session.confirmed, status.joined && session.tooLarge);
+            // what is too large to be edited together is in the file as the server had it last
+            const large = status.joined && session.tooLarge;
+            const file = guest || large ? session.confirmed : session.file;
+            current.current.ended(p, session.text, file, session.sent(), large);
           } else if (current.current.note?.path === p) current.current.reload(p);
         } else if (status.head === "saved" && status.joined) current.current.saved(p);
         else if (status.joined && status.why)
@@ -172,12 +234,9 @@ export function useLive(o: {
     session.show();
     return () => void session.part();
   }, [sessions, session]);
-  const status = session?.status(),
-    ended = !!status && (status.off || status.gone);
+  const status = session?.status();
   return {
-    session: ended ? undefined : session,
-    /** The note's editor began with a session, and keeps what it has when that ends. */
-    began: !!status && (!ended || status.joined),
+    session: status?.off || status?.gone ? undefined : session,
     sessions,
     people,
     moved,

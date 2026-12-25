@@ -152,7 +152,7 @@ test("the export: its files, links that resolve, pages that read without script"
   assert.match(wiring, /<h2 id="ports">Ports<\/h2>/, "headings carry ids");
   assert.match(wiring, /<a rel="prev" href="placing.html"><small>Previous<\/small> Placing blocks<\/a>/);
   assert.ok(!/rel="next"/.test(wiring), "the last page has no next");
-  assert.match(wiring, /href="\.\.\/index.html">the start<\/a>/);
+  assert.match(wiring, /href="\.\.\/index.html" data-tip="index">the start<\/a>/);
   assert.match(wiring, /<a class="wl" data-wl="data\/raw.csv">raw data<\/a>/, "a file no page shows: no link out");
   assert.match(wiring, /page 5 of 5/);
   assert.match(wiring, /<title>Wiring a station · Rig guide<\/title>/);
@@ -248,10 +248,10 @@ test("Other pages hidden by the hub are left out", { skip }, async () => {
   const search = JSON.parse(fs.readFileSync(path.join(out, "reader/search.json"), "utf8"));
   assert.ok(!search.pages.some((p: { page: string }) => p.page === "glossary"));
   assert.ok(!/Other pages/.test(fs.readFileSync(path.join(out, "index.html"), "utf8")));
-  // a link to a hidden page is no link out
+  // a link to a hidden page is no link out, and says nothing of it but what was written
   assert.match(
     fs.readFileSync(path.join(out, "getting-started.html"), "utf8"),
-    /<a class="wl" data-wl="glossary.md">glossary<\/a>/,
+    /<a class="wl" data-wl="glossary.md" data-tip="glossary">glossary<\/a>/,
   );
   // no reader.toml title: the hub's name, Malachite's mark (no icon)
   const contents = JSON.parse(fs.readFileSync(path.join(out, "reader/contents.json"), "utf8"));
@@ -290,6 +290,25 @@ test("a hidden file a page names is not in the export, by its own path or throug
   for (const f of filesIn(out)) assert.ok(!fs.readFileSync(path.join(out, f), "utf8").includes(secret), f);
 });
 
+test("a title with inline code keeps its words: the tab, the contents, the search, a link", { skip }, async () => {
+  const tmp = tempDir("malachite-site-");
+  const root = guide(path.join(tmp, "hub"), {
+    ".paperboat/hub.toml": GUIDE[".paperboat/hub.toml"],
+    "index.md": "# Commands\n\nRun [[pbr]].\n\n```toctree\n[[pbr]]\n```\n",
+    "pbr.md": "# The `pbr` command\n\nIt reads a results file.\n",
+  });
+  const out = path.join(tmp, "site");
+  await exportSite(open(root), out, dist(path.join(tmp, "dist")));
+  const read = (f: string) => fs.readFileSync(path.join(out, f), "utf8");
+  assert.match(read("pbr.html"), /<title>The pbr command[ <]/);
+  assert.match(read("index.html"), /<a class="wl" [^>]*data-titled>The pbr command<\/a>/);
+  assert.match(read("index.html"), /<nav [\s\S]*The pbr command[\s\S]*<\/nav>/);
+  for (const f of ["reader/contents.json", "reader/search.json"]) {
+    assert.match(read(f), /"The pbr command"/, f);
+    assert.ok(!read(f).includes("The  command"), f);
+  }
+});
+
 test("a link to another page's heading: an href with its #heading; the check fails on no page or no heading", {
   skip,
 }, async () => {
@@ -302,7 +321,10 @@ test("a link to another page's heading: an href with its #heading; the check fai
   const out = path.join(tmp, "site");
   const r = await exportSite(open(root), out, dist(path.join(tmp, "dist")));
   const html = fs.readFileSync(path.join(out, "glossary.html"), "utf8");
-  assert.match(html, /<a class="wl" data-wl="stations\/wiring.md#ports" href="stations\/wiring.html#ports">ports<\/a>/);
+  assert.match(
+    html,
+    /<a class="wl" data-wl="stations\/wiring.md#ports" href="stations\/wiring.html#ports" data-tip="stations\/wiring › ports">ports<\/a>/,
+  );
   const said = r.problems.filter((p) => p.level === "error").map((p) => `${p.kind} ${p.note}: ${p.message}`);
   assert.ok(
     said.some((s) => s.startsWith("link-to-heading glossary.md: stations/wiring.md#nowhere")),
@@ -344,6 +366,20 @@ test("the folder: never in the hub, never one with files no export made; the las
   await exportSite(o, out, path.join(tmp, "no-dist"));
   assert.ok(!fs.existsSync(path.join(out, "glossary.html")), "a page gone from the hub is gone from the export");
   assert.equal(fs.readFileSync(path.join(out, "CNAME"), "utf8"), "docs.example.org");
+  // a page that can't be read: refused with its name, the last export as it was (Windows has no such mode, root reads all)
+  if (process.platform !== "win32" && process.getuid?.() !== 0) {
+    const wiring = path.join(root, "stations", "wiring.md"),
+      before = fs.readdirSync(out, { recursive: true });
+    fs.chmodSync(wiring, 0o000);
+    o.index.build();
+    await assert.rejects(
+      exportSite(o, out, path.join(tmp, "no-dist")),
+      /wiring\.md couldn't be read: permission is denied/,
+    );
+    assert.deepEqual(fs.readdirSync(out, { recursive: true }), before);
+    fs.chmodSync(wiring, 0o644);
+    o.index.build();
+  }
   // a mark with no list (an older or damaged one): the folder is all the export's, replaced whole
   fs.writeFileSync(path.join(out, MARK), "");
   await exportSite(o, out, path.join(tmp, "no-dist"));
@@ -398,6 +434,9 @@ test("paperboat hub site gives the same folder", { skip }, async () => {
   const bad = cli("site", "Rig hub", docs, "--version");
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /which version\? paperboat hub site --version <version>/);
+  const where = cli("site", "Rig hub"); // no folder: the hint keeps the hub
+  assert.equal(where.status, 2);
+  assert.match(where.stderr, /which folder\? paperboat hub site "Rig hub" <folder>/);
   // refused: in the hub, said as the CLI says it
   const no = cli("site", "Rig hub", path.join(root, "out"));
   assert.equal(no.status, 2);

@@ -1,0 +1,60 @@
+version = 1
+# corners 14
+app = "malachite"
+name = "malachite-search-a-hub-palette"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=projects/tank-level/notes/pump-check.md"
+[shots.crop]
+on = { help = "malachite.dialog.search" }
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+press = "Control+K"
+
+[[step]]
+sleep = 1
+
+[[step]]
+type = "sensor"
+
+[[step]]
+sleep = 2
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "const q = '[data-help=\"malachite.dialog.search\"] '; [...document.querySelectorAll(q + 'div')].find(e => e.textContent === 'Tags').setAttribute('data-shot', 'heading'); const k = [...document.querySelectorAll(q + 'kbd')].find(e => e.textContent === 'Esc'); k.parentElement.setAttribute('data-shot', 'keys')"
+
+[[mark]]
+kind = "number"
+n = 1
+on = { css = "[data-help='malachite.dialog.search'] input" }
+place = "right"
+dx = -52
+
+[[mark]]
+kind = "number"
+n = 2
+on = { css = "[data-shot=heading]" }
+place = "left"
+dx = 64
+
+[[mark]]
+kind = "number"
+n = 3
+on = { text = "projects/tank-level/notes/sensor-drift.md", in = { help = "malachite.dialog.search" } }
+place = "right"
+
+[[mark]]
+kind = "number"
+n = 4
+on = { css = "[data-shot=keys]" }
+place = "right"

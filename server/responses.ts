@@ -3,7 +3,6 @@
 import fs from "node:fs";
 import type http from "node:http";
 import path from "node:path";
-import { say } from "../shared/messages.ts";
 
 /** A refusal's body: the catalogue's words and its id. */
 export const refusal = (s: { id: string; title: string }) => ({ error: s.title, id: s.id });
@@ -54,16 +53,34 @@ export const TYPES: Record<string, string> = {
   ".flac": "audio/flac",
 };
 
-/** A file, whole or (a video seeking) the byte range asked for. One that is gone (moved, deleted, mid-checkout) is
- *  a 404, never a crash. */
-export function stream(res: http.ServerResponse, abs: string, headers: http.OutgoingHttpHeaders, range?: string) {
-  let size: number;
-  try {
-    const st = fs.statSync(abs);
-    if (!st.isFile()) throw new Error("not a file");
-    size = st.size;
-  } catch {
-    return send(res, 404, refusal(say("malachite.msg.file-not-found", { path: path.basename(abs) })));
+/** A file's own name for `content-disposition`: a browser that can't show the file saves it under this, not under the
+ *  last word of the address. */
+export const fileNameField = (p: string) =>
+  `filename*=UTF-8''${encodeURIComponent(path.posix.basename(p)).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
+
+/** The open file `fd`; it is closed once it is sent. `asked`, of a hub's file (opened, so the right to read it is
+ *  checked already): what the request said. The file then goes with a tag made of its size, the time its bytes last
+ *  changed and the time anything about it did (a file copied over with the older one's time still differs in the last).
+ *  Whoever keeps a copy asks with the tag and is answered 304 while all three are the same. A byte range (a video
+ *  seeking) is answered only of the file the asker has the rest of (`If-Range`); of another one, the whole file. */
+export function stream(
+  res: http.ServerResponse,
+  fd: number,
+  headers: http.OutgoingHttpHeaders,
+  asked?: http.IncomingHttpHeaders,
+) {
+  const at = fs.fstatSync(fd, { bigint: true }),
+    size = Number(at.size);
+  let range: string | undefined;
+  if (asked) {
+    const etag = `"${[at.size, at.mtimeNs, at.ctimeNs].map((n) => n.toString(36)).join("-")}"`;
+    headers = { ...headers, etag };
+    if (asked["if-none-match"]?.split(",").some((t) => ["*", etag].includes(t.trim().replace(/^W\//, "")))) {
+      fs.closeSync(fd);
+      res.writeHead(304, headers);
+      return res.end();
+    }
+    if ([undefined, etag].includes(asked["if-range"] as string | undefined)) range = asked.range;
   }
   const m = range ? /^bytes=(\d*)-(\d*)$/.exec(range.trim()) : null;
   let start = 0,
@@ -77,23 +94,20 @@ export function stream(res: http.ServerResponse, abs: string, headers: http.Outg
       if (m[2]) end = Math.min(Number(m[2]), size - 1);
     }
     if (start > end || start >= size) {
+      fs.closeSync(fd);
       res.writeHead(416, { "content-range": `bytes */${size}` });
       return res.end();
     }
     status = 206;
   }
-  const s = fs.createReadStream(abs, size ? { start, end } : {});
-  s.once("open", () => {
-    res.writeHead(status, {
-      ...headers,
-      "accept-ranges": "bytes",
-      "content-length": size ? end - start + 1 : 0,
-      ...(status === 206 ? { "content-range": `bytes ${start}-${end}/${size}` } : {}),
-    });
-    s.pipe(res);
+  res.writeHead(status, {
+    ...headers,
+    "accept-ranges": "bytes",
+    "content-length": size ? end - start + 1 : 0,
+    ...(status === 206 ? { "content-range": `bytes ${start}-${end}/${size}` } : {}),
   });
-  s.once("error", () => {
-    if (!res.headersSent) send(res, 404, refusal(say("malachite.msg.file-not-found", { path: path.basename(abs) })));
-    else res.destroy();
-  });
+  const s = fs.createReadStream("", { fd, ...(size && { start, end }) });
+  s.once("error", () => res.destroy());
+  res.once("close", () => s.destroy()); // a page that stops listening (a video seeking) leaves nothing open
+  s.pipe(res);
 }

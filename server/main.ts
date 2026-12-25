@@ -1,20 +1,29 @@
 // The Malachite app server: `malachite [<hub>] [--port N]`. Serves the page (dist/), a JSON API over the
 // hub it works in (switched at runtime: open, new, close; none is the Start page), the shared store
 // (`recent.json`, `settings.json`), and Server-Sent Events for what changes (files, cells, runtimes). It listens on 127.0.0.1 only
-// and answers only requests addressed to it (Host) from its own page (Origin), so a web page elsewhere
-// can't drive it.
+// and answers only the programs of the user it runs as, and of these only requests addressed to it (Host) from its own
+// page (Origin), so a web page elsewhere can't drive it.
 import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isTrustedHub, PAGE_ROUTE, serverHello, servePage } from "@paperboatlab/ui/app-server";
+import {
+  isTrustedHub,
+  ownUserOnly,
+  PAGE_ROUTE,
+  PBR_ROUTE,
+  pbrRelay,
+  serverHello,
+  servePage,
+} from "@paperboatlab/ui/app-server";
 import { checkWritable, removeWithin, WriteError, writeWhole } from "@paperboatlab/ui/write-server";
 import { SITE_ROUTE, serveSite } from "./site.ts";
 import { Control, ControlError } from "./control.ts";
 import { Index } from "./noteIndex.ts";
-import { NoSession, Sessions } from "./sessions.ts";
+import { isResultsEvent, NoSession, Sessions } from "./sessions.ts";
 import { Edits, FILES, LINES } from "./edits.ts";
+import { HostShare } from "./hostShare.ts";
 import { Live, type LiveTimes } from "./live.ts";
 import { kept, notKept as notWritten } from "./kept.ts";
 import { hold, isBusy, LONG_MS, whenFree, withLock } from "./fileLock.ts";
@@ -37,7 +46,17 @@ import { makeRoutes } from "./routes/makeRoutes.ts";
 import { readerRoutes } from "./routes/readerRoutes.ts";
 import { siteRoutes } from "./routes/siteRoutes.ts";
 import type { Who } from "./who.ts";
-import { type Guest, Share, sharedJulia, SHARE_HELP, shareArgs, shareTo, type ShareTo, shareWords } from "./share.ts";
+import {
+  type Guest,
+  Share,
+  sharedJulia,
+  SHARE_HELP,
+  shareArgs,
+  shareTo,
+  type ShareTo,
+  shareWords,
+  untold,
+} from "./share.ts";
 import { codeFile, newCode, spoken } from "./shareCode.ts";
 
 export const DEFAULT_PORT = 30474; // Malachite's home port (paperboat/apps.toml); other hubs get --port from the CLI (30500–30599)
@@ -95,9 +114,15 @@ export function serve(
   let share: Share | undefined;
   let shared: Share | undefined; // the same, for what was made before it
   let live: Live | undefined;
+  /** The hub shared by another server, `paperboat share`'s: this one's own pages edit their notes there. */
+  const hostShare = new HostShare(() => cur?.hub.root);
   const emit = (e: Record<string, unknown>) => {
     broadcast(clients, `data: ${JSON.stringify(e)}\n\n`);
     share?.emit(e);
+  };
+  // until a hub's sessions take them
+  control.onEvent = (e) => {
+    if (!isResultsEvent(e)) emit({ type: "runtime", event: e });
   };
   // who this server is, first on each /events connection (the kit's ServerHello; ServerGone in the page, QA U2)
   const own = serverHello();
@@ -195,10 +220,10 @@ export function serve(
       if (!elsewhere()) return void commit();
       void theirs().then((made) => made || closed || commit());
     };
-    const saveSoon = () => {
+    const saveSoon = (ms = historyIdleMs) => {
       // a version once the files have been still for a while; the bundle every few minutes after that
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(due, historyIdleMs).unref(); // never what keeps the process up: closing saves anyway
+      saveTimer = setTimeout(due, ms).unref(); // never what keeps the process up: closing saves anyway
     };
     /** A version now, not when the idle time is over: what the timer had pending is committed, not dropped. */
     const flushHistory = (rest?: Who) => {
@@ -415,6 +440,12 @@ export function serve(
     `localhost:${(server.address() as any)?.port}`,
   ];
 
+  /** A socket carries changes, and a browser lets any site open one: it has to say it is from this server's page. */
+  const ownPage = (req: http.IncomingMessage) =>
+    host().includes(req.headers.host ?? "") && host().some((h) => req.headers.origin === `http://${h}`);
+
+  /** The requests of others for results files, let in by share.ts and allowed by shareRoutes.ts. */
+  const letIn = new WeakSet<http.IncomingMessage>();
   /** Answers a request: this computer's own page's, or a `guest`'s, which share.ts has let in (its Host and Origin,
    *  its session, its route). */
   const answer = async (req: http.IncomingMessage, res: http.ServerResponse, guest?: Guest) => {
@@ -439,8 +470,12 @@ export function serve(
         });
       // the open hub's last site export, read-only, as a static server shows it (the export's Open in browser)
       if (url.pathname.startsWith(SITE_ROUTE)) return serveSite(req, res, cur?.hub, url.pathname);
-      if (!url.pathname.startsWith("/api/") && url.pathname !== "/events")
-        return file(res, url.pathname, { guest, shared: !!share });
+      const results = url.pathname.startsWith(PBR_ROUTE);
+      if (!results && !url.pathname.startsWith("/api/") && url.pathname !== "/events")
+        return file(res, url.pathname, {
+          guest,
+          shared: !!share || (distPath(url.pathname).endsWith("index.html") && (await hostShare.shared())),
+        });
       if (url.pathname === "/events" && guest) return guest.listen();
       if (url.pathname === "/events") {
         res.writeHead(200, {
@@ -456,11 +491,19 @@ export function serve(
           live?.closed(res);
         });
         live?.open(res, url.searchParams.get("window"), null);
+        if (!sharing) hostShare.open(res, url.searchParams.get("window"));
         return;
       }
       res.setHeader(SERVER_HEADER, serverId);
       if (![undefined, serverId].includes(req.headers[SERVER_HEADER] as string | undefined))
         throw new HubError(say("malachite.msg.other-server"), 409);
+      // a results file (`.pbr`) a note shows, by Paperboat's pbr service: the relay's own answer
+      if (results) {
+        guest?.check(url, {});
+        mine(req);
+        if (guest) letIn.add(req);
+        return void pbr(req, res);
+      }
       const q = (k: string) => {
         const v = url.searchParams.get(k);
         if (v === null) throw new HubError(say("malachite.msg.bad-request", { why: `missing ${k}` }));
@@ -484,6 +527,7 @@ export function serve(
         index.update(p);
         return send(res, 200, { path: p });
       }
+      if (!sharing && url.pathname.startsWith("/api/live/") && mine(req) && (await hostShare.pass(req, res))) return;
       const body =
         req.method === "GET" ? {} : await json(req, url.pathname.startsWith("/api/live/") ? LIVE_MAX : undefined);
       guest?.check(url, body);
@@ -501,6 +545,7 @@ export function serve(
         need: () => mine(req),
         current: () => cur,
         ask,
+        control,
         madeHere,
         madeFolder,
         real,
@@ -542,8 +587,14 @@ export function serve(
     } catch (e) {
       if (res.destroyed || res.socket?.destroyed) return; // the window went away before the answer: nothing to say, and no error
       // a refusal names its catalogue message (shared/messages.ts): the page's toast offers Learn more on its page
-      if (e instanceof HubError)
+      if (e instanceof HubError) {
+        // what failed inside, and why, is for the terminal here: others get the sentence that says so
+        if (guest && e.status === 500 && e.id === "malachite.msg.server-failed") {
+          console.error(`malachite: share: ${e.message}`);
+          return no(500, untold());
+        }
         return no(e.status, { error: e.message, id: e.id, ...(e instanceof Moved && { moved: e.to }) });
+      }
       if (e instanceof ControlError) return no(503, { error: e.message, id: e.id });
       if (e instanceof NoSession) return no(409, { error: e.message, id: e.id });
       // a file not saved (read-only, a full disk): the kit's words name it, and it is as it was
@@ -553,10 +604,13 @@ export function serve(
       // the system's bare line: one that already says what failed (the trash: "a.csv couldn't go to the trash: …") stays
       const bare = String((e as Error).message).startsWith(`${(e as NodeJS.ErrnoException).code}:`);
       const code = bare ? (e as NodeJS.ErrnoException).code : "";
-      if (code === "ENOSPC" || code === "EDQUOT") return send(res, 507, refusal(say("malachite.msg.disk-full")));
+      // (Git's words for a full disk are that too)
+      if (code === "ENOSPC" || code === "EDQUOT" || diskFull({ stderr: (e as { stderr?: unknown }).stderr }))
+        return send(res, 507, refusal(say("malachite.msg.disk-full")));
       if (code === "EACCES" || code === "EPERM" || code === "EROFS")
         return send(res, 403, refusal(say("malachite.msg.write-denied")));
       console.error(e);
+      if (guest) return no(500, untold());
       return no(500, refusal(say("malachite.msg.server-failed", { error: String((e as Error).message ?? e) })));
     }
   };
@@ -565,11 +619,20 @@ export function serve(
     else if (gateway) void shared!.gateway(req, res, gateway);
     else void answer(req, res);
   });
+  ownUserOnly(server, "Malachite");
+  // the open hub's results files, to read: nothing of the page's or of others' writes one here
+  const pbr = pbrRelay(server, {
+    folder: () => cur?.hub.root,
+    write: false,
+    letIn: (req) => letIn.has(req),
+    ...control.pbr,
+  });
   if (sharing) {
     live = new Live({
       hub: () => (cur && shared && real(cur.hub.root) === shared.root ? cur.hub : undefined),
       edits: () => (cur && shared && real(cur.hub.root) === shared.root ? cur.edits : undefined),
       commit: () => cur?.flushHistory(),
+      moved: (from, to) => emit({ type: "moved", from, to }),
       writeMs,
       ...times,
     });
@@ -586,7 +649,8 @@ export function serve(
       live,
     });
     if (gateway) shared.attachGateway(server, gateway);
-  }
+    else shared.attachOwn(server, ownPage, clients);
+  } else server.on("upgrade", (req, s, head) => (ownPage(req) ? hostShare.upgrade(req, s, head) : s.destroy()));
 
   server.once("listening", () => {
     listens = (server.address() as AddressInfo).port;
@@ -601,6 +665,7 @@ export function serve(
     unwatch();
     clearInterval(alive);
     live?.stop();
+    hostShare.stop();
     share?.close();
     cur?.close(true);
     finishPacks(notPacked);
@@ -662,7 +727,7 @@ function file(res: http.ServerResponse, p: string, { guest, shared }: { guest?: 
     const has = `${t === "light" || t === "dark" ? ` data-theme="${t}"` : ""}${shared ? " data-shared" : ""}`;
     return res.end(html.replace(/<html\b/, `<html${has}`));
   }
-  stream(res, abs, { "content-type": TYPES[path.extname(abs)] ?? "application/octet-stream" });
+  stream(res, fs.openSync(abs, "r"), { "content-type": TYPES[path.extname(abs)] ?? "application/octet-stream" });
 }
 
 /** A route's result as the response: its JSON (200 unless a `Reply` says otherwise), or nothing when the route has
@@ -754,10 +819,23 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
   const dir = args[0];
   if (args.includes("--help") || args.includes("-h")) {
     console.log(
-      "usage: malachite [<hub folder>] [--port N]\n  Serves Malachite on 127.0.0.1, in the hub the folder is in, or on the Start page (a plain folder: it asks to make it a hub).\n       malachite hub site|trust|untrust …  what `paperboat hub site|trust|untrust` runs; the other hub commands are Paperboat's own (`paperboat hub …`)" +
+      "usage: malachite [<hub folder>] [--port N] [--version]\n  Serves Malachite on 127.0.0.1, in the hub the folder is in, or on the Start page (a plain folder: it asks to make it a hub).\n       malachite hub site …  what `paperboat hub site` runs; the other hub commands are Paperboat's own (`paperboat hub …`)" +
         SHARE_HELP,
     );
     process.exit(0);
+  }
+  if (args.includes("--version")) {
+    console.log(
+      `malachite ${JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version}`,
+    );
+    process.exit(0);
+  }
+  // one hub folder, and the options above: anything else is said, never served (`malachite export <hub> <folder>` made a
+  // folder named export and ran until it was ended, malachite#772)
+  if (args.length > 1 || dir?.startsWith("-")) {
+    const what = args.find((a) => a.startsWith("-")) ?? args.join(" ");
+    console.error(`malachite: ${what} is not a command or an option · malachite --help lists them`);
+    process.exit(2);
   }
   if (dir) fs.mkdirSync(dir, { recursive: true });
   // the package changes Malachite makes through paperboat say so in the Launcher's bell; `app open` sets it

@@ -3,7 +3,7 @@
 // another column sets that property on the note.
 import { Icon, Key, MenuKey, Panel, Segmented, type MenuEntry, type ToastNews } from "@paperboatlab/ui";
 import { FileIcon, type FileStep } from "@paperboatlab/ui/files";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, type Item } from "./api.ts";
 import { useViews } from "./state/context.tsx";
 import { useViewActions, nameTaken } from "./useViewActions.ts";
@@ -16,6 +16,7 @@ import {
   count,
   columnsOf,
   dayOf,
+  daysIn,
   first,
   itemsOf,
   keysIn,
@@ -71,6 +72,7 @@ export function ViewsPage({
   const shown = useMemo(() => itemsOf(items, view), [items, view]);
   const notes = useMemo(() => items.filter((i) => i.type === "md"), [items]);
   const keys = useMemo(() => keysIn(notes), [notes]);
+  const days = useMemo(() => daysIn(notes), [notes]);
 
   return (
     <Panel
@@ -124,6 +126,26 @@ export function ViewsPage({
       <div className="vbar">
         <ViewFilters items={items} view={view} setFilter={setFilter} />
         <span className="row-end">
+          {view.show === "timeline" && (
+            <MenuKey
+              plain
+              align="end"
+              menu="Until"
+              className="chip"
+              items={["", ...new Set([...days, ...(view.until ? [view.until] : [])])].map(
+                (k): MenuEntry => ({
+                  id: k || "none",
+                  label: k || "none",
+                  checked: k === view.until,
+                  run: () => update({ until: k }),
+                }),
+              )}
+            >
+              <em>until</em>
+              {view.until || "none"}
+              <Icon name="chevron-down" />
+            </MenuKey>
+          )}
           <MenuKey
             plain
             align="end"
@@ -152,7 +174,7 @@ export function ViewsPage({
           items={shown}
           view={view}
           onOpen={onOpen}
-          onMove={readOnly ? undefined : (p, v) => api.prop(p, view.group, v).catch(fail)}
+          onMove={readOnly ? undefined : (p, from, to) => api.prop(p, view.group, from, to).catch(fail)}
         />
       ) : view.show === "list" ? (
         <List items={shown} onOpen={onOpen} />
@@ -215,7 +237,7 @@ function Board({
   items: Item[];
   view: View;
   onOpen: (p: string) => void;
-  onMove?: (p: string, v: string) => void;
+  onMove?: (p: string, from: string, to: string) => void;
 }) {
   const cols = columnsOf(items, view);
   const [over, setOver] = useState<string | null>(null);
@@ -241,7 +263,8 @@ function Board({
               setOver(null);
               const p = e.dataTransfer.getData("text/x-malachite-note");
               const it = items.find((i) => i.path === p);
-              if (it && onMove && (first(it, view.group) || NONE) !== c) onMove(p, c === NONE ? "" : c);
+              const from = it ? first(it, view.group) : "";
+              if (it && onMove && (from || NONE) !== c) onMove(p, from, c === NONE ? "" : c);
             }}
           >
             <header>
@@ -304,7 +327,38 @@ function List({ items, onOpen }: { items: Item[]; onOpen: (p: string) => void })
   );
 }
 
+/** The names in a timeline's head, by day, for columns `col` px wide that never stretch for one: the months' first
+ *  days first, then the first day, then every `every`th, and none runs into another (12 px mono, 7.2 px a character).
+ *  A day that a name before it runs over is null: its line would cross the name. */
+function dayNames(days: number[], every: number, col: number): Map<number, string | null> {
+  const out = new Map<number, string | null>(),
+    taken: [number, number][] = [];
+  const month = (k: number) => new Date(days[k]).getUTCDate() === 1;
+  const say = (k: number) => {
+    const text = k === 0 || month(k) ? short(days[k]) : String(new Date(days[k]).getUTCDate()),
+      from = k * col,
+      to = from + text.length * 7.2 + 6; // its padding and a little air
+    if (out.has(k) || taken.some(([a, b]) => from < b && a < to)) return;
+    taken.push([from, to]);
+    out.set(k, text);
+    // the name starts 5 px into its day: the line and the padding before it
+    for (let j = k + 1; j < days.length && j * col < from + 5 + text.length * 7.2; j++) out.set(j, null);
+  };
+  for (let k = 0; k < days.length; k++) if (month(k)) say(k);
+  say(0);
+  for (let k = every; k < days.length; k += every) say(k);
+  return out;
+}
+
 function Timeline({ items, view, onOpen }: { items: Item[]; view: View; onOpen: (p: string) => void }) {
+  const [head, setHead] = useState<HTMLDivElement | null>(null),
+    [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!head) return;
+    const seen = new ResizeObserver(() => setWidth(head.clientWidth));
+    seen.observe(head);
+    return () => seen.disconnect();
+  }, [head]);
   const rows = items
     .map((i) => ({ i, s: dayOf(i, view.date), e: view.until ? dayOf(i, view.until) : null }))
     .filter((r): r is { i: Item; s: number; e: number | null } => r.s !== null);
@@ -321,19 +375,23 @@ function Timeline({ items, view, onOpen }: { items: Item[]; view: View; onOpen: 
     rows.map((r) => r.i),
     view,
   );
-  const lane = { backgroundSize: `calc(100% / ${n}) 100%` };
+  const lane = { backgroundSize: `calc(100% / ${n}) 100%` },
+    names = dayNames(days, every, width / n);
   return (
     <div className="tl">
       <div className="hd nmh">note</div>
       <div className="hd">
-        <div className="days" style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>
+        <div ref={setHead} className="days" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
           {days.map((d, k) => {
             const t = new Date(d),
               wd = t.getUTCDay(),
               first1 = t.getUTCDate() === 1 || k === 0;
             return (
-              <span key={d} className={`${wd === 0 || wd === 6 ? "we" : ""}${first1 ? " mo" : ""}`}>
-                {k % every === 0 || first1 ? (first1 ? short(d) : t.getUTCDate()) : ""}
+              <span
+                key={d}
+                className={`${wd === 0 || wd === 6 ? "we" : ""}${first1 ? " mo" : ""}${names.get(k) === null ? " under" : ""}`}
+              >
+                {names.get(k)}
               </span>
             );
           })}

@@ -5,7 +5,6 @@ import {
   describe,
   clockTime,
   formatBytes,
-  shortWhen,
   Icon,
   Key,
   MenuKey,
@@ -16,9 +15,10 @@ import {
 } from "@paperboatlab/ui";
 import { Editor, julia, python, type EditorSettings } from "@paperboatlab/ui/editor";
 import { baseName } from "@paperboatlab/ui/workspace";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { Lang } from "../shared/langs.ts";
-import { cardState } from "../shared/cells.ts";
+import { cardState, runResults } from "../shared/cells.ts";
+import { localRan } from "../shared/reader/ranTime.ts";
 import type { Cell, NoteData, Output, Props, Run } from "./api.ts";
 import { webCellHash } from "./cellHash.ts";
 import { cellRestriction } from "./guest.ts";
@@ -155,7 +155,8 @@ export function PropsEditor({
                 defaultValue={v}
                 aria-label={k}
                 type={/^\d{4}-\d\d-\d\d$/.test(v) ? "date" : "text"}
-                onBlur={(e) => e.target.value !== v && set(k, e.target.value)}
+                // the field drops a text's line ends: that alone is no change
+                onBlur={(e) => e.target.value !== v.replace(/[\r\n]/g, "") && set(k, e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
               />
             )}
@@ -317,7 +318,47 @@ export type CardActs = {
   clear: (c: Cell) => void;
 };
 const took = (r: Run) => (r.ms === undefined ? "" : r.ms < 1000 ? `${r.ms} ms` : `${(r.ms / 1000).toFixed(1)} s`);
-const day = (t?: number | string) => (t === undefined ? "" : shortWhen(t, { date: "iso", time: true }));
+// a run card has one clock, the viewer's: the time alone for today, else the date and time as the reader writes them
+const day = (t?: number | string) => {
+  const d = new Date(t ?? Number.NaN);
+  return Number.isNaN(d.getTime()) ? "" : localRan(d.toISOString(), d.toDateString() === new Date().toDateString());
+};
+
+/** The results files a run wrote: the first few drawn, the others by name. `prev`: not of the file as it is, or not yet. */
+function RunResults({
+  files = [],
+  prev,
+  draw,
+  open,
+}: {
+  files?: string[];
+  prev: boolean;
+  draw: (path: string) => ReactNode;
+  open: (path: string) => void;
+}) {
+  const { drawn, named } = runResults(files);
+  if (!drawn.length) return null;
+  return (
+    <div className={`rresults${prev ? " prev" : ""}`} role="group" aria-label="Results files of this run">
+      {drawn.map((p) => (
+        <Fragment key={p}>{draw(p)}</Fragment>
+      ))}
+      {named.length > 0 && (
+        <div className="olabel">
+          and{" "}
+          {named.map((p, i) => (
+            <Fragment key={p}>
+              {i > 0 && ", "}
+              <button type="button" className="rpath" onClick={() => open(p)}>
+                {p}
+              </button>
+            </Fragment>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** A `.jl` or `.py` file the note embeds: its path (Open), its language, its source folded, Run
  *  (Ctrl Enter, Note › Run all too), and its output below, kept against the file's text: fresh, stale once the
@@ -330,6 +371,7 @@ export function RunCard({
   sealed,
   look,
   acts,
+  results,
 }: {
   cell: Cell;
   runs: Record<string, Run>;
@@ -337,6 +379,8 @@ export function RunCard({
   sealed: boolean;
   look: CodeLook;
   acts: CardActs;
+  /** A results file its run wrote, drawn as in a note (ResultsEmbed.tsx). */
+  results: (path: string) => ReactNode;
 }) {
   const restriction = cellRestriction(cell.lang);
   const [src, setSrc] = useState(false);
@@ -381,7 +425,7 @@ export function RunCard({
     error: "The last run failed",
     busy: "",
   }[state];
-  const shown = busy && !run?.outputs.length ? good : run; // while it runs, the last result stays, dimmed, until output comes
+  const shown = busy && !run?.outputs.length && !run?.results?.length ? good : run; // while it runs, the last result stays, dimmed, until output comes
   const head = (
     <div className="chd">
       <Icon name="file-code" />
@@ -542,6 +586,7 @@ export function RunCard({
           ))}
         </div>
       )}
+      {shown && <RunResults files={shown.results} prev={busy || state === "stale"} draw={results} open={acts.open} />}
       {state === "error" && good && (
         <>
           <div className="olabel">

@@ -7,7 +7,7 @@ import type { Node } from "prosemirror-model";
 import { Plugin, TextSelection, type Command, type EditorState } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "prosemirror-view";
 import { outsideText, registerBlock } from "./blocks.ts";
-import { GapCursor, gapValid } from "./gap.ts";
+import { leaveBlock } from "./gap.ts";
 import { isClosed } from "./livePlugin.ts";
 import { schema } from "../../shared/noteDocument.ts";
 
@@ -87,29 +87,13 @@ export class EquationView implements NodeView {
   }
 }
 
-/** Out of the equation: the caret on the line after it (or before it), else the gap cursor there (no line before a
- *  table, a snippet, an embed, or at the note's end); else a new empty line, which writes nothing unless typed in. */
+/** Out of the equation, after it or before it. */
 const leave =
   (dir: 1 | -1): Command =>
   (state, dispatch) => {
     const at = editingIn(state);
     if (!at) return false;
-    if (dispatch) {
-      const [from, node] = at,
-        tr = state.tr;
-      let pos = dir > 0 ? from + node.nodeSize : from;
-      const next = dir > 0 ? state.doc.resolve(pos).nodeAfter : state.doc.resolve(pos).nodeBefore;
-      // a line to land on (an empty one writes nothing), no undo step of its own: Ctrl Z then takes back what was typed
-      if (!next?.isTextblock && gapValid(state.doc.resolve(pos))) {
-        dispatch(tr.setSelection(new GapCursor(state.doc.resolve(pos))).scrollIntoView());
-        return true;
-      }
-      if (!next?.isTextblock) {
-        tr.insert(pos, schema.nodes.paragraph.create()).setMeta("addToHistory", false);
-        pos += 1;
-      } else pos = dir > 0 ? pos + 1 : pos - 1;
-      dispatch(tr.setSelection(TextSelection.create(tr.doc, pos)).scrollIntoView());
-    }
+    dispatch?.(leaveBlock(state, ...at, dir));
     return true;
   };
 /** ↓ on the equation's last line, ↑ on its first: out of it. */
@@ -153,7 +137,6 @@ registerBlock({
   group: "Math & code",
   icon: "equation",
   is: (n) => n.type === schema.nodes.math_block,
-  shortcut: "$$",
   alias: ["latex", "math", "formula", "tex", "sum"],
   insert(view) {
     const { $from } = view.state.selection,

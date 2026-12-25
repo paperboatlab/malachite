@@ -22,10 +22,9 @@ import { parse, serialize } from "../shared/noteDocument.ts";
 import { become, mergeText, readBefore, rewritten, take } from "../shared/noteMerge.ts";
 import type { Presence } from "../shared/types.ts";
 import type { Edits, Part } from "./edits.ts";
-import { type Hub, HubError, Moved } from "./hub.ts";
+import { type Hub, HubError, Moved, MovedOn, textHash, withoutPlaces } from "./hub.ts";
 import { split } from "./note.ts";
 import { Reply } from "./routes/context.ts";
-import { withoutPlaces } from "./share.ts";
 import { actAs, asAuthor, type Who } from "./who.ts";
 import { canRead, checkPath } from "./shareRoutes.ts";
 
@@ -122,6 +121,8 @@ export type LiveOf = {
   edits: () => Edits | undefined;
   /** A version now, of whatever was written since the last one. */
   commit: () => unknown;
+  /** A live note's file was renamed or moved by another Malachite (hostShare.ts: the sharing computer's own window). */
+  moved?: (from: string, to: string) => void;
   now?: () => number;
   /** How long after the last change the file is written. */
   writeMs?: number;
@@ -143,13 +144,6 @@ export type LiveOf = {
 /** What the tests may change of the times and limits above (serve's `live`). */
 export type LiveTimes = Omit<LiveOf, "hub" | "edits" | "commit">;
 
-const read = (abs: string): Buffer | null => {
-  try {
-    return fs.readFileSync(abs);
-  } catch {
-    return null;
-  }
-};
 const words = (e: unknown) => (e as Error).message ?? String(e);
 const same = (a: Who | null, b: Who | null) => a?.guest === b?.guest;
 
@@ -193,28 +187,28 @@ export class Live {
     http.ServerResponse,
     { send: (event: Record<string, unknown>) => boolean; close: () => void }
   >();
-  stream(id: string, who: Who) {
+  stream(id: string, who: Who | null) {
     const w = this.windows.get(id);
     return w && same(w.who, who) ? w.res : null;
   }
-  // Deliver only to other signed-in editors viewing this note. Each socket
+  // Deliver only to other people viewing this note, the hub's author among them. Each socket
   // checks its own credentials and current read access before sending.
   private readonly peers = new TextPresenceRelay((scope, event) => {
     const s = this.sessions.get(scope.document);
     if (!s || s.order.id !== event.session) return;
     for (const id of s.scoped) {
       const other = this.windows.get(id);
-      if (other?.res && other.note === s.rel && other.who && other.who.guest !== scope.actor)
+      if (other?.res && other.note === s.rel && (other.who?.guest ?? "") !== scope.actor)
         this.sockets.get(other.res)?.send(event);
     }
   });
 
   presence(id: string, stream: http.ServerResponse, body: Record<string, unknown>) {
     const w = this.windows.get(id);
-    if (!w?.who || w.res !== stream || !w.note) return;
+    if (!w || w.res !== stream || !w.note) return;
     const s = this.sessions.get(w.note);
     if (!s?.scoped.has(id) || !canRead(this.need(), s.rel)) return;
-    const { name, color } = w.who;
+    const { name, color }: Pick<Who, "name" | "color"> = w.who ?? { name: this.need().author };
     const slot = this.names?.list.indexOf(name) ?? -1;
     this.peers.receive(
       s.order,
@@ -467,6 +461,7 @@ export class Live {
     // the window asks by the old name: it hears the new one, unless that is no note, which nobody types in live
     if (to?.toLowerCase().endsWith(".md")) throw new Moved(rel, to);
     hub.writable(rel);
+    if (!this.sessions.has(rel)) this.follow(hub); // asked by its new name before the watcher told of it
     return rel;
   }
   private session(w: Window, p: unknown): Session {
@@ -508,6 +503,23 @@ export class Live {
     };
   }
 
+  /** What the note `rel` holds now; null: there is none. `who` reads it: one of the others who have it open, so that
+   *  it never becomes for them what they may not read, else the hub's author. */
+  private read(hub: Hub, rel: string, who = this.reader(rel)): Buffer | null {
+    const bytes = () => {
+      try {
+        return hub.bytes(rel);
+      } catch {
+        return null;
+      }
+    };
+    return who ? actAs(who, (p, how) => checkPath(hub, p, how), bytes) : asAuthor(bytes);
+  }
+  private reader(rel: string): Who | null {
+    for (const w of this.windows.values()) if (w.who && w.notes.has(rel)) return w.who;
+    return null;
+  }
+
   /** The note a window shows (`shown: false`: one it only has words to send in): its document as the server has it,
    *  and the version steps are made on. A sealed note is only looked at: who is here. */
   join(
@@ -518,7 +530,7 @@ export class Live {
     this.limit(w);
     const hub = this.need(),
       rel = this.note(hub, body.path),
-      bytes = read(hub.resolve(rel));
+      bytes = this.read(hub, rel, who);
     if (!bytes) throw new HubError(say("malachite.msg.file-not-found", { path: rel }), 404);
     if (bytes.length > this.noteMax) throw new HubError(say("malachite.msg.too-large"), 413);
     // a window is in the note it shows, and stays in another note it still has words to send in
@@ -532,6 +544,9 @@ export class Live {
       this.tellWho();
       return { sealed: true };
     }
+    // what the window saved in the file a moment ago, before it joined, is in the note it joins
+    const open = this.sessions.get(rel);
+    if (open && !open.half && !bytes.equals(open.written)) this.outside(open, bytes);
     let s = this.sessions.get(rel);
     if (!s) {
       s = {
@@ -826,13 +841,23 @@ export class Live {
     }
     this.tellWho();
   }
+  /** The live notes whose files another Malachite renamed or moved go with them. */
+  private follow(hub: Hub) {
+    for (const { rel } of [...this.sessions.values()]) {
+      const to = asAuthor(() => hub.movedTo(rel));
+      if (!to) continue;
+      this.moved(rel, to);
+      this.o.moved?.(rel, to);
+    }
+  }
   /** What the watcher saw, or a route that wrote: every live note's file against what it was made on. `seen`: a
    *  route's change, made on what the file held. */
   settle(seen = false) {
     const hub = this.o.hub();
     if (!hub) return;
+    this.follow(hub);
     for (const s of [...this.sessions.values()]) {
-      const now = read(hub.resolve(s.rel));
+      const now = this.read(hub, s.rel);
       // a file that is waited for stays so, whoever else wrote meanwhile
       if (!now || !now.equals(s.written)) this.outside(s, now, seen && !s.half);
       // a half written file is as it was again: what waits to be written has its time again
@@ -869,7 +894,7 @@ export class Live {
       edits = this.o.edits();
     if (!s.pending.length || !hub || !edits) return;
     // the file is not what this note was made on: somebody else wrote it. Never write over that: it is taken first.
-    const now = read(hub.resolve(rel));
+    const now = this.read(hub, rel);
     if ((!now || !now.equals(s.written)) && (!this.outside(s, now) || !s.pending.length)) return;
     this.waited(s);
     if (!atOnce && this.resting(s)) {
@@ -881,14 +906,17 @@ export class Live {
     const before = s.written;
     try {
       edits.saves(rel, s.pending, this.o.commit, (text, by) => {
+        if (s.written.equals(Buffer.from(text, "utf8"))) return; // an empty line at the end: the file has this text
         // A timer or a request by another person can flush several authors' changes.
-        const write = () => hub.write(rel, text);
+        // made on what the file held: one that another server wrote since is left (below)
+        const write = () => hub.write(rel, text, textHash(s.written.toString("utf8")));
         if (by) actAs(by, (p, how) => checkPath(hub, p, how), write);
         else asAuthor(write);
         s.written = Buffer.from(text, "utf8");
       });
     } catch (e) {
-      this.waiting(s, words(e));
+      if (e instanceof MovedOn) this.write(rel, atOnce);
+      else this.waiting(s, words(e));
       return;
     }
     s.past = s.past.filter((p) => this.now() - p.until < STALE_MS);

@@ -43,9 +43,11 @@ import type { Mode } from "./commands.ts";
 import { DiagramFile } from "./Diagram.tsx";
 import { type BlockApi, BlockEditor, type Dropped, type EmbedTarget } from "./editor/BlockEditor.tsx";
 import type { TocLook } from "./editor/toctreeBlock.ts";
+import { typeHeld } from "./fileActions.ts";
 import type { FileActions } from "./fileMenu.ts";
 import type { RegistryApp } from "./files.tsx";
 import { FileView } from "./FileView.tsx";
+import { guest } from "./guest.ts";
 import { HELP, toast } from "./help.ts";
 import type { PlainText } from "./hubLoad.ts";
 import { type CodeLook, NoteCell, PropsEditor } from "./Note.tsx";
@@ -53,7 +55,8 @@ import { NOTE_SIZES } from "./noteSize.ts";
 import { PointerMenu } from "./PointerMenu.tsx";
 import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
-import { valuesIn } from "./viewFiles.ts";
+import { usePrinting } from "./usePrinting.ts";
+import { count, statuses, valuesIn } from "./viewFiles.ts";
 
 /** The fence languages a cell runs in, as the server reads them (its short names too). */
 const CELL_LANGS = Object.keys(LANGS);
@@ -89,8 +92,6 @@ export type NoteBayProps = {
   links: Links | null;
   toc: TocLook;
   session?: LiveSession;
-  /** The note's editor began with a session (useLive.ts): it stays as it is when live editing ends. */
-  began: boolean;
   editing: string;
   liveProps: Props;
   liveView: RefObject<EditorView | null>;
@@ -145,13 +146,13 @@ export type NoteBayProps = {
   ) => ReactNode;
   restored: number;
   ro: boolean;
-  runAll: () => Promise<void>;
   runs: Record<string, Run>;
   setCtx: Dispatch<SetStateAction<{ x: number; y: number; at: number | null } | null>>;
   setMode: Dispatch<SetStateAction<Mode>>;
   setPlain: Dispatch<SetStateAction<PlainText | null>>;
   setProps: (next: Props) => void;
   show: ReturnType<typeof useToasts>["show"];
+  showVersions: (path: string) => void;
   stopCell: (c: Cell) => void;
   strip: string[];
   t: string;
@@ -190,7 +191,6 @@ export function NoteBay(o: NoteBayProps) {
     links,
     toc,
     session,
-    began,
     editing,
     liveProps,
     liveView,
@@ -217,7 +217,7 @@ export function NoteBay(o: NoteBayProps) {
     renderEmbed,
     restored,
     ro,
-    runAll,
+    showVersions,
     runs,
     setCtx,
     setMode,
@@ -235,10 +235,11 @@ export function NoteBay(o: NoteBayProps) {
   const icon = fileIconFor(current ?? "", "file").icon;
   const typeLabel = note ? "Markdown" : t.toUpperCase();
   const words = note?.body.split(/\s+/).filter(Boolean).length ?? 0;
-  const info = note ? `${words} words · ${note.cells.length} cells` : `${lines} LOC`;
-  const counts = `${links?.backlinks.length ?? 0} backlinks · ${links?.links.length ?? 0} links`;
+  const info = note ? `${count(words, "word")} · ${count(note.cells.length, "cell")}` : `${lines} LOC`;
+  const counts = `${count(links?.backlinks.length ?? 0, "backlink")} · ${count(links?.links.length ?? 0, "link")}`;
   const status = session?.status();
-  const sourceLock = session && (editing || status?.away || !status?.joined);
+  // on the computer that shares the hub what is typed is safe while the share is out of reach: only another's typing locks
+  const sourceLock = session && (editing || (guest && (status?.away || !status?.joined)));
   const sourceModal = mode === "source" && !!note && prose.keymap !== "standard";
   const cursorMode = useCursorMode(sourceModal ? prose.keymap : "standard");
   // CodeMirror forbids coordsAtPos synchronously inside ViewPlugin.update (cursorModeBridge catches it and emits
@@ -297,6 +298,7 @@ export function NoteBay(o: NoteBayProps) {
       ? cursorMode.snapshot
       : { ...cursorMode.snapshot, anchor: sourceAnchor };
   const { unsaved, setAsk } = useDialogs();
+  const printing = usePrinting();
   return (
     <div className="bay">
       <section
@@ -370,6 +372,24 @@ export function NoteBay(o: NoteBayProps) {
             </span>
           </div>
         )}
+        {note?.sealed && note.intact === false && (
+          <div className="nudge" role="status">
+            <Icon name="warning" />
+            <span>
+              <b>This note changed after it was sealed.</b>
+              {note.versions && (
+                <>
+                  {" "}
+                  See what changed in{" "}
+                  <button type="button" className="wl" onClick={() => showVersions(note.path)}>
+                    Versions
+                  </button>
+                  .
+                </>
+              )}
+            </span>
+          </div>
+        )}
         <div className="body">
           {!current && (
             <div className="empty">
@@ -406,12 +426,13 @@ export function NoteBay(o: NoteBayProps) {
                   props={liveProps}
                   sealed={note.sealed || ro}
                   onChange={setProps}
-                  choices={(k) =>
-                    valuesIn(
+                  choices={(k) => {
+                    const used = valuesIn(
                       items.filter((i) => i.type === "md"),
                       k,
-                    )
-                  }
+                    );
+                    return k === "status" ? statuses(used) : used;
+                  }}
                   ask={(title, value, ok, run) =>
                     setAsk({
                       help: HELP["property-value"],
@@ -424,7 +445,7 @@ export function NoteBay(o: NoteBayProps) {
                   }
                 />
                 <BlockEditor
-                  key={`${editorKey(note.path)}:${note.sealed}:${restored}:${began}`}
+                  key={`${editorKey(note.path)}:${note.sealed}:${restored}`}
                   session={session}
                   path={note.path}
                   states={docStates}
@@ -436,9 +457,6 @@ export function NoteBay(o: NoteBayProps) {
                       a.start();
                       release();
                     }
-                  }}
-                  onRunAll={() => {
-                    if (note.cells.length && !note.sealed) runAll();
                   }}
                   say={(id, values) => show(toast(id, values))}
                   palette={codePalette}
@@ -489,12 +507,13 @@ export function NoteBay(o: NoteBayProps) {
           {note &&
             mode === "source" &&
             (() => {
+              const text = session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text);
               const editor = (
                 <Editor
                   key={`${editorKey(note.path)}:${note.sealed}:${mode}:${restored}`}
                   path={`${note.path}#source`}
                   states={docStates}
-                  value={session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text)}
+                  value={text}
                   language={markdown}
                   settings={prose}
                   appTheme={look.appTheme}
@@ -505,7 +524,7 @@ export function NoteBay(o: NoteBayProps) {
                     if (session) {
                       if (sourceLock || session.text === text) return;
                       session.source(text);
-                      if (!session.pending) return;
+                      if (!session.pending && !session.status().off) return;
                     }
                     typed(note.path, text);
                   }}
@@ -530,6 +549,7 @@ export function NoteBay(o: NoteBayProps) {
                   }}
                 >
                   {editor}
+                  {printing && <pre className="on-paper">{text}</pre>}
                   {sourceModal && <CursorIndicator {...cursorIndicatorPropsOf(sourceCursorSnapshot)} />}
                   {ctx && <PointerMenu at={ctx} label="Note" entries={noteMenu(ctx.at)} onClose={() => setCtx(null)} />}
                 </div>
@@ -570,6 +590,10 @@ export function NoteBay(o: NoteBayProps) {
               onLines={setLines}
               onView={(v) => {
                 plainView.current = v;
+                if (!v || made.current?.path !== current) return;
+                const { release } = made.current;
+                made.current = null;
+                typeHeld(v, release, prose.keymap === "standard");
               }}
               path={current}
               text={plain !== null && draft.current?.path === current ? draft.current.text : plain}
@@ -581,6 +605,8 @@ export function NoteBay(o: NoteBayProps) {
               apps={apps}
               onApp={(app, copy) => openApp(app, current, copy)}
               example={ro}
+              version={items.find((i) => i.path === current)?.mtime}
+              changed={(p) => items.find((i) => i.path === p)?.mtime}
             />
           )}
         </div>
@@ -590,7 +616,7 @@ export function NoteBay(o: NoteBayProps) {
             drops={["links"]}
             label="Note controls"
             shortcut={null}
-            peek={{ icon, text: String(note ? words : lines), unit: note ? "words" : "LOC" }}
+            peek={{ icon, text: String(note ? words : lines), unit: note ? (words === 1 ? "word" : "words") : "LOC" }}
           >
             <div className="efoot">
               <Key
@@ -607,7 +633,7 @@ export function NoteBay(o: NoteBayProps) {
               <span
                 className="note-info"
                 data-notch-fit
-                title={note ? `Markdown · ${info} · ${counts}` : `${typeLabel} · ${lines} lines of code`}
+                title={note ? `Markdown · ${info} · ${counts}` : `${typeLabel} · ${count(lines, "line")} of code`}
               >
                 <Icon name={icon} label={typeLabel} /> {info}
                 {note && <span className="note-links"> · {counts}</span>}

@@ -10,6 +10,9 @@ import { makeHub, skip, startApp, tempDir } from "./browser.ts";
 import { shoot } from "./shots.ts";
 import { trust } from "./standIn.ts";
 
+/** The one of a plot's two drawings that shows (the other is for a narrower or a wider card). */
+const SHOWN = "svg:is(.rd-plot, .rd-plot-small):visible";
+
 test("Read mode: a CSV's plot fits its card, 480 px and wide", { skip, timeout: 90_000 }, async () => {
   const tmp = tempDir("malachite-plot-");
   const hub = makeHub(path.join(tmp, "hub"), { id: "h_plot", name: "Plot hub" });
@@ -21,9 +24,11 @@ test("Read mode: a CSV's plot fits its card, 480 px and wide", { skip, timeout: 
     for (const width of [480, 900, 1280]) {
       const page = await (await browser.newContext({ viewport: { width, height: 900 } })).newPage();
       await page.goto(`${url}reader/`);
-      await page.locator("svg.rd-plot").waitFor({ timeout: 15_000 });
+      await page.locator(SHOWN).waitFor({ timeout: 15_000 });
       const m = await page.evaluate(() => {
-        const svg = document.querySelector("svg.rd-plot") as SVGElement;
+        const svg = [...document.querySelectorAll<SVGElement>("svg.rd-plot, svg.rd-plot-small")].find(
+          (s) => s.getClientRects().length,
+        )!;
         const card = svg.closest(".embedcard") as HTMLElement;
         const body = document.querySelector(".pb-reader-body") ?? document.documentElement;
         const s = svg.getBoundingClientRect(),
@@ -34,6 +39,37 @@ test("Read mode: a CSV's plot fits its card, 480 px and wide", { skip, timeout: 
       assert.ok(m.svg[1] <= m.card[1] + 1, `${width}: the plot ends inside its card ${m.svg} ${m.card}`);
       assert.ok(m.body[0] <= m.body[1], `${width}: the page doesn't scroll sideways ${m.body}`);
     }
+  } finally {
+    await close();
+  }
+});
+
+test("a CSV's plot: every number of its axes is inside it", { skip, timeout: 60_000 }, async () => {
+  const tmp = tempDir("malachite-plot-axis-");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_plotaxis", name: "Furuta Lab" });
+  fs.writeFileSync(path.join(hub, "run.csv"), "step,angle\n0,0\n25000,1.5\n50000,2.8\n75000,3.1\n100000,3.2\n");
+  fs.writeFileSync(path.join(hub, "index.md"), "# Plots\n\n![[run.csv]]\n");
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await browser.newPage();
+    const cut: string[] = [];
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${url}reader/`);
+      await page.locator(SHOWN).waitFor({ timeout: 15_000 });
+      cut.push(
+        ...(await page.locator(SHOWN).evaluate((svg) => {
+          const box = svg.getBoundingClientRect();
+          return [...svg.querySelectorAll(".rd-plot-tick text")]
+            .filter((t) => {
+              const r = t.getBoundingClientRect();
+              return r.left < box.left || r.right > box.right;
+            })
+            .map((t) => `${width}: ${t.textContent}`);
+        })),
+      );
+    }
+    assert.deepEqual(cut, []);
   } finally {
     await close();
   }
@@ -63,11 +99,13 @@ test("Read mode: every line of a CSV's plot is named over it, no name cut off or
     for (const width of [480, 1280]) {
       const page = await (await browser.newContext({ viewport: { width, height: 900 } })).newPage();
       await page.goto(`${url}reader/`);
-      await page.locator("svg.rd-plot").nth(1).waitFor({ timeout: 15_000 });
+      await page.locator(SHOWN).nth(1).waitFor({ timeout: 15_000 });
       const plots = await page.locator(".csvplot").evaluateAll((all) =>
         all.map((plot) => {
           const box = plot.getBoundingClientRect(),
-            frame = plot.querySelector(".rd-plot-frame")!.getBoundingClientRect(),
+            frame = [...plot.querySelectorAll(".rd-plot-frame")]
+              .map((f) => f.getBoundingClientRect())
+              .find((r) => r.width)!,
             names = [...plot.querySelectorAll(".rd-plot-legend > *")].map((el) => el.getBoundingClientRect());
           return {
             names: [...plot.querySelectorAll(".rd-plot-legend > *")].map((el) => el.textContent),
@@ -121,7 +159,7 @@ test("an exported site: a CSV's lines and their names in the colours of the note
       const inNote = await strokes(".pb-plot2d-legend-btn line");
       await page.goto(`${url}site/`);
       await page.locator(".mr-root svg.rd-plot").waitFor({ timeout: 15_000 });
-      assert.deepEqual(await strokes(".rd-plot-line"), inNote, `${colorScheme}: the lines`);
+      assert.deepEqual(await strokes("svg.rd-plot .rd-plot-line"), inNote, `${colorScheme}: the lines`);
       assert.deepEqual(await strokes(".rd-plot-legend path"), inNote, `${colorScheme}: beside their names`);
       assert.equal(new Set(inNote).size, 6);
       seen.push(inNote);

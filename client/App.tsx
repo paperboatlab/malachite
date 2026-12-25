@@ -1,5 +1,5 @@
 // Malachite's page (agent-docs/rebrand/apps/malachite): the bar (the menu bar, the hub's workspace well, the
-// keys, the window keys), the rail (Notes, Views, Graph, Log; the foot Search, Settings, Help), and on Notes the
+// keys, the window keys), the rail (Notes, Views, Graph, Log; the foot Search, Settings), and on Notes the
 // hub's files, the note and its Links as cards that hide to slim bars. With no hub open, the Start page (the
 // one file workflow, agent-docs/rebrand/apps/files: Malachite works in hubs only). The parts are the kit's
 // (@paperboatlab/ui): the menus and the command registry, the workspace parts, the file tree, the editor and
@@ -22,8 +22,8 @@ import {
   useToasts,
   writeStored,
 } from "@paperboatlab/ui";
-import { DocStates, editorOf, editorPatch, type EditorSettings, orderTabs } from "@paperboatlab/ui/editor";
-import { normalizeReaderMargin, READER_MARGINS } from "@paperboatlab/ui/reader";
+import { editorOf, editorPatch, type EditorSettings, orderTabs } from "@paperboatlab/ui/editor";
+import { DocsWindow, normalizeReaderMargin, READER_MARGINS } from "@paperboatlab/ui/reader";
 import type { FileEntry, FileTreeHandle } from "@paperboatlab/ui/files";
 import {
   baseName,
@@ -67,7 +67,7 @@ import { hasTocBlock, useHubContents } from "./tocLook.ts";
 import { tocFixes } from "./tocFixes.ts";
 import { type FilesOrder, hasToctree, NO_GHOSTS, ordered } from "./treeOrder.ts";
 import { hubLinks } from "./Graph.tsx";
-import { docsAt, HELP, news, toast } from "./help.ts";
+import { docsAt, docsWindow, HELP, news, toast } from "./help.ts";
 import type { MessageId } from "../shared/messages.ts";
 import { Disconnected } from "./Disconnected.tsx";
 import type { AskedVersion } from "./Side.tsx";
@@ -160,7 +160,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     [editor, noteSize.size],
   );
   // the window's dialogs (client/state/dialogs.ts)
-  const { setAbout, setAsk, setNotHub, unsaved, setUnsaved } = useDialogs();
+  const { setAbout, setAsk, setNotHub, setSettings, unsaved, setUnsaved } = useDialogs();
   const [ws, setWs] = useState<Workspace | null | undefined>(undefined); // undefined: not asked yet; null: the Start page
   const [home, setHome] = useState<string>();
   const [recent, setRecent] = useState<RecentEntry[]>([]); // $PAPERBOAT_HOME/recent.json, every app's
@@ -307,7 +307,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     },
     // another window's or program's changes, in other lines than what is typed: into the editor that shows the file
     onMerged: (path, mine, merged, step) => {
-      if (step && path !== currentRef.current && docStates instanceof SharedStates) docStates.loaded(path, merged);
+      if (step && path !== currentRef.current && sharedHub()) docStates.loaded(path, merged);
       if (extOf(path) !== "md") {
         if (path === currentRef.current && plainView.current) mergeView(plainView.current, merged, step);
       } else if (path === currentRef.current && noteRef.current?.path === path) {
@@ -342,7 +342,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   }, []);
   // each file's undo, kept while other files show: the shown, a pinned or an unsaved one never
   // dropped for room
-  const [docStates] = useState(() => (sharedHub ? new SharedStates() : new DocStates()));
+  const [docStates] = useState(() => new SharedStates());
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const plainView = useRef<EditorView | null>(null);
@@ -365,7 +365,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   lockedRef.current = locked;
   const {
     session,
-    began,
     sessions,
     people,
     moved: liveMoved,
@@ -373,6 +372,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     onMoved: (from, to) => movedToRef.current(from, to),
     hub: wsId,
     note: !ro && note?.path === current ? note : null,
+    file: current,
     changed: (p, text) => {
       liveText(p, text);
       if (currentRef.current !== p) return;
@@ -389,10 +389,16 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       }
     },
     reload: (p) => load(p, true),
-    ended: (p, text, confirmed, tooLarge) => {
+    typed: (p) => ({ text: textOf(p), on: onDisk(p) }),
+    settle: async () => {
+      await saveAll();
+      // a file that waits for an answer (changed on disk in the lines typed here) is alone until it has it
+      while (unsavedFiles().some(clashed)) await new Promise((r) => setTimeout(r, 500));
+    },
+    ended: (p, text, file, sent, tooLarge) => {
       const shown = currentRef.current === p;
       if (tooLarge) show(toast("malachite.msg.live-too-large", { name: baseName(p) }));
-      if (!liveEnded(p, text, confirmed, shown) && shown) load(p, true);
+      if (!liveEnded(p, text, file, sent, shown) && shown) load(p, true);
     },
     lost: wordsKept,
   });
@@ -594,6 +600,20 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     if (page === "log") api.log().then(setLog, fail);
   }, [page, fail]);
   useFocusBack(useSyncExternalStore(onWay, wayNow) !== "here" || !!clash);
+  // the page hears only of what changes: which runtimes run a cell is asked when a hub shows, and after a loss
+  const readRunning = useCallback(
+    () =>
+      api.running().then(
+        // news that came while this was asked is newer
+        ({ langs }) => setRunning((m) => ({ ...Object.fromEntries(langs.map((l) => [l, true])), ...m })),
+        () => {}, // the key shows no mark until the next news
+      ),
+    [],
+  );
+  useEffect(() => {
+    setRunning({});
+    if (wsId) void readRunning();
+  }, [wsId, readRunning]);
   // the server is back after a loss (malachite#558): what shows is read again, and what was typed meanwhile is saved
   useEffect(
     () =>
@@ -605,6 +625,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         setPeekVersion((v) => v + 1);
         if (page === "log") api.log().then(setLog, fail);
         if (!wsRef.current) return;
+        void readRunning();
         api.hub().then(setHub, fail);
         reload();
         setRuns((m) =>
@@ -613,7 +634,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         load(currentRef.current, true);
         void saveAll();
       }),
-    [loadWs, load, reload, saveAll, fail, page],
+    [loadWs, load, reload, saveAll, fail, page, readRunning],
   );
 
   const { closeTabs, glance, keep, open } = useTabActions({
@@ -628,11 +649,14 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   // words typed here are only in a version now: one toast a note, for the last such version
   const keptToasts = useRef(new Map<string, number>());
   const [versionsOf, setVersionsOf] = useState<AskedVersion | null>(null);
+  const showVersions = (path: string, version?: string) => {
+    fit.set("r", false);
+    setVersionsOf({ path, version });
+  };
   function wordsKept(path: string, version?: string) {
     const run = () => {
       open(path);
-      fit.set("r", false);
-      setVersionsOf({ path, version });
+      showVersions(path, version);
     };
     const id = show({
       ...toast("malachite.msg.words-kept"),
@@ -786,6 +810,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     showFiles,
     stopCell,
     switchTo,
+    openOther,
   } = useWindowActions({
     sharedView,
     apps,
@@ -875,6 +900,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     setProps,
     toc,
   } = useNoteEditing({
+    apps,
     appFor,
     card,
     clashed,
@@ -899,7 +925,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     reload,
     resolve,
     ro,
-    runAll,
     runCell,
     runs,
     show,
@@ -965,7 +990,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
 
   const {
     commands: registered,
-    exampleFooter,
     searchItems: listed,
     shot,
   } = useWindowCommands({
@@ -1080,7 +1104,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       <div
         className={`win frame${ws ? "" : " start"}`}
         data-save-notice={
-          (sharedHub &&
+          (sharedHub() &&
             toasts.some(
               (t) =>
                 t.msg === "malachite.msg.save-failed" ||
@@ -1122,7 +1146,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
           }}
         />
 
-        {ws && <WindowRail {...{ mdCount, nRunning, openAbout }} />}
+        {ws && <WindowRail {...{ mdCount, nRunning }} />}
 
         {!ws && <StartPage {...{ home, newHub, onRecent, openFile, openFolder, opener, recent, ws }} />}
         {ws && (
@@ -1187,7 +1211,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     links,
                     toc,
                     session,
-                    began,
                     editing: people
                       .filter((p) => p.note === current && p.state !== "lost")
                       .map((p) => p.name)
@@ -1216,7 +1239,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     renderEmbed,
                     restored,
                     ro,
-                    runAll,
+                    showVersions,
                     runs,
                     setCtx,
                     setMode,
@@ -1278,10 +1301,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             commands,
             editor,
             example,
-            exampleFooter,
+            examples,
             hub,
             hubPageActs,
             exampleOfferAdapter,
+            fromPaperboat: { openOther, openExample, offerExample, installed: setExamples, show, fail },
             locked,
             open,
             openApp,
@@ -1326,6 +1350,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         />
         <AboutDialog />
         {shot.element}
+        <DocsWindow docs={docsWindow} shortcuts={() => setSettings("shortcuts")} />
         <Toasts toasts={toasts} onDismiss={dismiss} />
         <Disconnected
           live={!!session}

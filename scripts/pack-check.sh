@@ -32,4 +32,5 @@ fail() { echo "pack-check.sh: $1" >&2; cat "$here/server.log" >&2; exit 1; }
 get / | grep -qi '<html' || fail "the packed server doesn't serve its page"
 get /api/workspace | grep -q '"smoke"' || fail "the packed server isn't in its hub"
 get /api/trash >/dev/null || fail "the packed server's trash doesn't answer"
+get /docs/reader/help.json | grep '"malachite.page.notes"' >/dev/null || fail "the packed server doesn't serve its docs (F1)"
 echo "pack-check.sh: $(basename "$tgz") starts alone and answers"

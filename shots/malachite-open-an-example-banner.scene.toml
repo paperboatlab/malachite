@@ -1,0 +1,27 @@
+version = 1
+app = "malachite"
+name = "malachite-open-an-example-banner"
+size = [1440, 500]
+
+[shots]
+date = "2026-11-24T10:00:00"
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 2
+
+[[step]]
+eval = """fetch('/api/examples/open',{method:'POST',headers:{'content-type':'application/json'},body:'{"id":"malachite/tank-lab","to":null}'}).then(r=>r.json()).then(j=>{location.href=j.url||j.session.url})"""
+
+[[step]]
+sleep = 5
+
+[[step]]
+click = { text = "start-here.md", in = { help = "malachite.panel.files" } }
+
+[[step]]
+sleep = 3

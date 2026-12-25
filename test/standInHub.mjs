@@ -1,5 +1,6 @@
 // `paperboat hub trust|untrust|new|remove` for the tests' stand-ins (standIn.ts), which run it as
 // `node test/standInHub.mjs hub trust <folder>`: what Paperboat leaves in $PAPERBOAT_HOME, without its checks and lock.
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -8,6 +9,7 @@ const list = path.join(home, "hubs.toml"),
   trusted = path.join(home, "trusted-hubs.json");
 const args = process.argv.slice(2).filter((a) => a !== "--json");
 const [, verb, word] = args;
+const answer = { path: word }; // what the command says
 const read = () => {
   try {
     return JSON.parse(fs.readFileSync(trusted, "utf8"));
@@ -38,13 +40,15 @@ switch (verb) {
     untrust(word);
     break;
   case "new": {
-    const dir = args[args.indexOf("--in") + 1];
+    const dir = args[args.indexOf("--in") + 1],
+      id = `h_${randomBytes(6).toString("hex")}`;
     fs.mkdirSync(path.join(dir, ".paperboat"), { recursive: true });
     fs.writeFileSync(
       path.join(dir, ".paperboat", "hub.toml"),
-      `id = "h_new${fs.statSync(dir).ino}"\nname = ${JSON.stringify(word)}\nschema = 3\n`,
+      `id = "${id}"\nname = ${JSON.stringify(word)}\nschema = 3\n`,
     );
     trust(dir);
+    Object.assign(answer, { id, name: word, path: dir }, JSON.parse(process.env.STANDIN_MADE ?? "{}"));
     break;
   }
   case "remove": {
@@ -57,4 +61,4 @@ switch (verb) {
     console.log(JSON.stringify({ error: `no command 'hub ${verb}'`, msg: "paperboat.msg.no-command-in-group" }));
     process.exit(2);
 }
-console.log(JSON.stringify({ path: word }));
+console.log(JSON.stringify(answer));

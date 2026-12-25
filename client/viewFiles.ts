@@ -105,7 +105,7 @@ export function viewPath(name: string, taken: (p: string) => boolean, home: stri
 export function valuesOf(it: Item, key: string): string[] {
   if (key === "tags") return it.tags;
   const v = it.props[key];
-  return (Array.isArray(v) ? v : v ? [v] : []).map(String);
+  return [v ?? []].flat().filter(Boolean).map(String); // an empty item is no value
 }
 export const first = (it: Item, key: string) => valuesOf(it, key)[0] ?? "";
 
@@ -128,6 +128,15 @@ export function valuesIn(items: Item[], key: string): string[] {
   return [...new Set(items.flatMap((i) => valuesOf(i, key)))].sort((a, b) => a.localeCompare(b));
 }
 
+/** What a note's status can be set to: three every hub has and the ones its notes use (`used`), in the order a status
+ *  runs in, then the hub's own words. The hub's spelling stands for one of the three it writes with a hyphen. */
+export function statuses(used: string[]): string[] {
+  const plain = (s: string) => s.replaceAll("-", " "),
+    all = [...["open", "in progress", "done"].filter((s) => !used.some((u) => plain(u) === s)), ...used],
+    at = (s: string) => (FLOW.includes(plain(s)) ? FLOW.indexOf(plain(s)) : FLOW.length);
+  return all.sort((a, b) => at(a) - at(b) || a.localeCompare(b));
+}
+
 /** The properties these notes have, for Filter and group by. */
 export function keysIn(items: Item[]): string[] {
   const ks = new Set(["tags"]);
@@ -135,6 +144,9 @@ export function keysIn(items: Item[]): string[] {
     for (const k of Object.keys(i.props)) if (!["id", "hash", "sealed_by", "title"].includes(k)) ks.add(k);
   return [...ks].sort();
 }
+
+/** The properties that are a day in one of these notes: a timeline's end is one of them. */
+export const daysIn = (items: Item[]) => keysIn(items).filter((k) => items.some((i) => dayOf(i, k) !== null));
 
 /** The board's columns: the view's order, then a status's usual flow, then the rest; "none" last. */
 export function columnsOf(items: Item[], v: View): string[] {

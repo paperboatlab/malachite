@@ -8,7 +8,8 @@ on:
   workflow_dispatch:
 
 # A pull request and the merge queue run the quick jobs and `ready`; main and Run workflow run everything, the browser
-# tests too (Run workflow on a branch is how to run those before a merge).
+# tests too, and so does a pull request that puts several together, from a branch named together/…: one run for all of
+# them, before the merge. A run started by hand never counts for a pull request's `ready`.
 
 # A pull request's newer push cancels its older run. A running run of main is never cancelled: GitHub keeps one more
 # waiting, and a newer one takes its place, so several merges get one full run. A queue entry's run is its own group.
@@ -40,7 +41,7 @@ jobs:
   # in the merge queue
   browser:
     name: browser tests
-    if: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
+    if: ${{ startsWith(github.head_ref, 'together/') || (github.event_name != 'pull_request' && github.event_name != 'merge_group') }}
     strategy:
       fail-fast: false  # every file runs, whatever the other half found
       matrix:
@@ -58,11 +59,9 @@ jobs:
       - run: TEST_FILES="$(scripts/test-files.sh browser)" npm test
         env: { PAPERBOAT_EXAMPLES_DIR: "${{ github.workspace }}/.examples", TEST_SHARD: "${{ matrix.shard }}/2" }
 
-  # Malachite's own docs hub (docs/), exported as the site at this pull request's own build (a release from before the
-  # hub's settings moved to .paperboat/ would not read the hub's reader.toml: its title and icon would go and the check
-  # would still pass; the apps' docs jobs pin a release again once one reads .paperboat/): --check is the docs'
-  # warnings-as-errors (a link to nothing, a help id of docs/export/ no page documents), and the export must read
-  # offline, as F1 opens it (scripts/docs-offline.ts)
+  # Malachite's own docs hub (docs/): the build exports it into dist/docs, which the release ships and F1 opens, failing
+  # on what --check finds (a link to nothing, a help id of docs/export/ no page documents); then that export must read
+  # with no connection (scripts/docs-offline.ts)
   docs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -71,13 +70,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run build
-      - id: hub
-        uses: ./.github/actions/hub-site
-        with:
-          malachite: .
-          hub: docs
-          artifact: docs
-      - run: node scripts/docs-offline.ts "${{ steps.hub.outputs.folder }}"
+      - run: node scripts/docs-offline.ts dist/docs
+      - uses: actions/upload-artifact@v4
+        with: { name: docs, path: dist/docs, if-no-files-found: error, include-hidden-files: true }
 
   # the release tarball, packed as a tag packs it and started from it alone (no checkout or node_modules above it): a
   # server import the tarball doesn't ship fails a pull request, not a tag (v0.2.0 didn't start: malachite#257)
@@ -98,7 +93,7 @@ jobs:
           dpkg-deb -x "$RUNNER_TEMP"/pb/paperboat-cli_*_amd64.deb "$RUNNER_TEMP/pb/root"
           "$RUNNER_TEMP/pb/root/usr/bin/paperboat" app check .
 
-  # the docs action the apps' CI and releases run (.github/actions/hub-site, docs/malachite-reader.md In CI and releases), at
+  # the docs action the apps' CI and releases run (.github/actions/hub-site, docs/technical/docs-and-ci.md), at
   # this pull request's own build: the clean fixture hub exports, checked against the fixture platform guide's export
   # (its `pb:` link, through `guides`), and uploads; the broken one fails the step
   hub-site:

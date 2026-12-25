@@ -1,6 +1,7 @@
 // A link to a file that isn't written yet: where Create puts it, and a note's links that could be
 // created (Note › Create all missing). The starters themselves are the server's (shared/starters.ts).
-import { toctreeInfo } from "../shared/reader/contents.ts";
+import { fenceAt } from "../shared/cells.ts";
+import { toctreeFence } from "../shared/reader/contents.ts";
 import { createPath, decoded, dirOf } from "../shared/reader/paths.ts";
 import { startable } from "../shared/starters.ts";
 import { isWebAddress, wikiLink } from "../shared/wikilink.ts";
@@ -33,9 +34,17 @@ export function missingIn(
 ): string[] {
   const out = new Set<string>();
   // code is not links, but a toctree block's lines are (the reader's contents)
-  const text = body
-    .replace(/^(`{3,}|~{3,})([^\n]*)\n[\s\S]*?^\1\s*$/gm, (m, _f, info: string) => (toctreeInfo(info) ? m : ""))
-    .replace(/`[^`\n]*`/g, "");
+  const lines = body.split("\n"),
+    read: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const fence = fenceAt(lines, i);
+    if (!fence) read.push(lines[i]);
+    else {
+      if (toctreeFence(lines[i])) read.push(...lines.slice(i + 1, fence.close));
+      i = fence.close;
+    }
+  }
+  const text = read.join("\n").replace(/`[^`\n]*`/g, "");
   for (const m of text.matchAll(
     new RegExp(`${wikiLink().source}|!?\\[[^\\]]*\\]\\(<?([^)\\s>]+)>?(?:\\s+"[^"]*")?\\)`, "g"),
   )) {
@@ -63,9 +72,24 @@ export function newFileTypes(apps: readonly { name: string }[]): { value: string
   ];
 }
 
+/** The type New file makes of `name`: the one chosen, or, with Note left as it was, the one the name itself ends in
+ *  (`sizes.csv` is a table, not a note called `sizes-csv`). */
+export function newFileType(name: string, ext: string, apps: readonly { name: string }[]): string {
+  const end = name.trim().toLowerCase();
+  const named = newFileTypes(apps).find((t) => end.length > t.value.length && end.endsWith(t.value));
+  return (ext === ".md" && named?.value) || ext;
+}
+
 /** Where New file puts `name` of type `ext` in `dir`: the name as typed (its own end dropped if it is the type's). */
 export function newFilePath(dir: string, name: string, ext: string): string {
   const base = name.trim().replace(/[/\\]/g, "-");
   const file = base.toLowerCase().endsWith(ext) ? base : `${base}${ext}`;
   return dir ? `${dir}/${file}` : file;
+}
+
+/** Where the name stands in a path, without its type: typed over, the file stays in its folder and what it is. */
+export function nameIn(path: string, folder = false): [number, number] {
+  const from = path.lastIndexOf("/") + 1,
+    type = folder ? null : /(?<=.)(\.diagram)?\.[^.]*$/i.exec(path.slice(from));
+  return [from, type ? from + type.index : path.length];
 }

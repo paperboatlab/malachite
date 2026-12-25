@@ -10,7 +10,7 @@
 // hub's Manifest is installed in its deps volume (juliaPackages.ts), whose lease keeps the project read-only.
 import fs from "node:fs";
 import path from "node:path";
-import { removeWithin, writeWhole } from "@paperboatlab/ui/write-server";
+import { checkWithin, readWithin, removeWithin, writeWhole } from "@paperboatlab/ui/write-server";
 import type { Control, Lease } from "./control.ts";
 import { parse, withFiles, type Cell, type Lang, type Note } from "./note.ts";
 import { depsVolume, instantiate, missing, readonly } from "./juliaPackages.ts";
@@ -74,10 +74,24 @@ export class NoSession extends Error {
   }
 }
 
+/** Whether paperboatd's event is of a results file (docs/pbr/api.md 4): these come for every file its service writes. */
+export const isResultsEvent = (e: Record<string, unknown>) => String(e.event).startsWith("pbr.");
+
+/** What an event of a session's results file makes of the files its run wrote in the hub: one more when it is finished,
+ *  one less when it is gone, another name when it has one. */
+function resultsAfter(files: readonly string[], e: Record<string, unknown>): string[] {
+  const p = String(e.path);
+  if (e.event === "pbr.removed") return files.filter((f) => f !== p);
+  if (e.event === "pbr.renamed") return files.map((f) => (f === e.from ? p : f));
+  return e.event === "pbr.finished" && e.kind === "results" && !files.includes(p) ? [...files, p] : [...files];
+}
+
 export class Sessions {
   private sessions = new Map<Lang, Entry>();
   private queues = new Map<Lang, Promise<unknown>>();
   readonly running = new Map<Lang, Run>();
+  /** What a session's results files are told to, by its lease: the run card it ran last. */
+  private wrote = new Map<string, (e: Record<string, unknown>) => void>();
   private where = new WeakMap<Run, { path: string; title: string }>(); // for the peek, never saved with the run
   /** The hub closed (`stop`): no session starts for it again, and its queued cells don't run. */
   private closed = false;
@@ -108,6 +122,9 @@ export class Sessions {
           }
         }) ?? null);
     control.onEvent = (e) => {
+      // a results file, of any folder on this computer: one that a run card's session wrote is the card's, and no page
+      // hears of the others
+      if (isResultsEvent(e)) return this.wrote.get(String(e.lease))?.(e);
       this.emit({ type: "runtime", event: e });
       const news = packageNews(e, KINDS); // a package of a kind Malachite uses, installed or removed anywhere
       if (news) {
@@ -242,6 +259,7 @@ export class Sessions {
     if (!x) return;
     this.sessions.delete(lang);
     if (x.session && why) x.session.ended = why;
+    if (x.lease) this.wrote.delete(x.lease);
     x.abort.abort(new Error(`the ${lang} session was stopped before it started`));
     x.ready.then(
       (s) => {
@@ -258,6 +276,17 @@ export class Sessions {
     return path.join(this.hub.state, "out", safe(noteId));
   }
 
+  /** The text of a saved output: in the hub's own `out/`, wherever a name there leads. */
+  private kept(file: string): string {
+    const { within, state } = this.hub;
+    if (!within) return fs.readFileSync(file, "utf8");
+    const out = `${path.relative(within, path.join(state, "out")).split(path.sep).join("/")}/`;
+    const check = (at: string) => {
+      if (!at.startsWith(out)) throw new Error(`${file} is elsewhere`);
+    };
+    return readWithin(within, file, { check }).toString("utf8");
+  }
+
   /** The saved outputs of a note's cells, by cell hash. */
   outputs(noteId: string): Record<string, Run> {
     const dir = this.outDir(noteId),
@@ -266,7 +295,7 @@ export class Sessions {
     for (const f of fs.readdirSync(dir)) {
       if (!f.endsWith(".json")) continue;
       try {
-        out[f.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
+        out[f.slice(0, -5)] = JSON.parse(this.kept(path.join(dir, f)));
       } catch {
         /* a damaged output is simply not shown */
       }
@@ -353,6 +382,7 @@ export class Sessions {
           Object.assign(run, {
             state: "skipped",
             outputs: saved?.outputs ?? [],
+            results: saved?.results,
             ran: saved?.ran,
             ms: saved?.ms,
             runtime: saved?.runtime,
@@ -388,6 +418,17 @@ export class Sessions {
             verified: s.lease.verified,
           };
           if (permit && !permit()) throw new Error("Shared session ended.");
+          this.wrote.delete(s.lease.id);
+          if (cell.file)
+            this.wrote.set(s.lease.id, (e) => {
+              const had = run.results ?? [],
+                has = e.root === "project" ? resultsAfter(had, e) : had;
+              if (has.join("\n") === had.join("\n")) return;
+              run.results = has;
+              // told after the run ended (from another process, or by a thread the script left): kept with it all the same
+              if (run.ms !== undefined && this.saved(noteId, hash)) this.put(noteId, `${hash}.json`, run);
+              send();
+            });
           const result = await s.rt.request<{ data: Record<string, string> | null }>(
             "eval",
             { code: cell.code, cell: cell.file ? `${cell.file}:1` : `${rel}:${cell.line + 1}` },
@@ -401,6 +442,8 @@ export class Sessions {
             },
           );
           if (result?.data) run.outputs.push({ type: "result", data: await this.picture(s, result.data) });
+          // what it finished last may still be on its way: paperboatd says it before it answers this
+          if (cell.file) await this.control.call("hello").catch(() => {});
           run.state = "done";
         } catch (e) {
           const error = await this.why(cell.lang, e, s);
@@ -482,6 +525,7 @@ export class Sessions {
 
   /** Clears a note's saved outputs of the run card for `file` (every text of it): the card is never run again. */
   clear(noteId: string, file: string) {
+    if (this.hub.within) checkWithin(this.hub.within, this.outDir(noteId));
     for (const [hash, r] of Object.entries(this.outputs(noteId)))
       if (r.file === file && r.state !== "running" && r.state !== "queued")
         this.unsave(path.join(this.outDir(noteId), `${hash}.json`));
@@ -490,7 +534,7 @@ export class Sessions {
   /** A cell's saved run, or undefined. */
   private saved(noteId: string, hash: string): Run | undefined {
     try {
-      return JSON.parse(fs.readFileSync(path.join(this.outDir(noteId), `${hash}.json`), "utf8"));
+      return JSON.parse(this.kept(path.join(this.outDir(noteId), `${hash}.json`)));
     } catch {
       return undefined;
     }

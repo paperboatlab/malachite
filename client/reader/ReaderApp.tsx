@@ -7,6 +7,7 @@ import {
   normalizeReaderMargin,
   Reader,
   useLightbox,
+  DocsWindow,
   type ReaderHeading,
   type ReaderMargin,
 } from "@paperboatlab/ui/reader";
@@ -16,8 +17,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { bookContents, type BookContents, type SearchPage } from "../../shared/reader/book.ts";
 import type { Contents } from "../../shared/reader/contents.ts";
 import type { ReaderConf } from "../../shared/types.ts";
-import { HELP } from "../help.ts";
+import { docsWindow, f1Key, HELP } from "../help.ts";
+import { rawSrc } from "../../shared/reader/embeds.ts";
+import { atHeading } from "./atHeading.ts";
+import { linkTips } from "./linkTips.ts";
 import { useLocalTimes } from "./localTime.ts";
+import { useMeshes } from "./meshes.ts";
 import { OUTLINE_STORE } from "./outline.ts";
 import { inTextItems, searchItems } from "./search.ts";
 
@@ -33,6 +38,8 @@ const get = async <T,>(url: string): Promise<T> => {
 /** The server's events by the kit's stream (the same as the app's), which knows which server it is: the window says so
  *  when that server stops or another takes its port (malachite#374), instead of a bare "Failed to fetch". */
 const listen = eventStream("/events");
+/** mesh.js is the app's, a folder above the reader's script. */
+const MESH_JS = new URL("../mesh.js", import.meta.url).href;
 const pageOfUrl = () => new URLSearchParams(location.search).get("page");
 
 type Look = { theme: Theme; scale: Scale };
@@ -59,12 +66,17 @@ function ReaderPage({ first }: { first: Look }) {
   const [book, setBook] = useState<Book | null>(null);
   const [current, setCurrent] = useState<string | null>(pageOfUrl());
   const [page, setPage] = useState<Page | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const docBox = useRef<HTMLDivElement>(null);
-  useLocalTimes(docBox, page?.html ?? ""); // a cell's ran time in the reader's zone
+  // the page's HTML once it stands in the window, which takes the book too: they are read side by side, and either may
+  // come first
+  const html = book && page && !failed ? page.html : "";
+  useLocalTimes(docBox, html); // a cell's ran time in the reader's zone
+  useMeshes(docBox, html, MESH_JS, rawSrc);
+  useEffect(() => (docBox.current ? linkTips(docBox.current) : undefined), [html]);
   // a picture, or a video's expand key, fills the window (malachite#442); the doc comes after the first render, and the
   // kit's hook follows it
   const lightbox = useLightbox(docBox);
-  const [failed, setFailed] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [words, setWords] = useState<SearchPage[] | null>(null);
   const [fresh, setFresh] = useState(0); // the hub changed: the contents and the page again
@@ -144,6 +156,13 @@ function ReaderPage({ first }: { first: Look }) {
     setJump((n) => n + 1);
   }, []);
 
+  // F1: Malachite's docs in the docs window, at the reader's own page of them
+  useEffect(() => {
+    const on = f1Key();
+    addEventListener("keydown", on);
+    return () => removeEventListener("keydown", on);
+  }, []);
+
   // Ctrl K: search
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -182,12 +201,14 @@ function ReaderPage({ first }: { first: Look }) {
   // the pages whose words hold what is typed, after the titles and headings that match it
   const inText = useCallback((q: string) => inTextItems(words, q, go), [words, go]);
 
-  // a page's #heading (a link to it, or the address) scrolled to once the page is drawn
+  // a page's #heading (a link to it, or the address) jumped to once the page is drawn, which takes the book too: they
+  // are read side by side, and either may come first. Not again when a change in the hub brings the same page anew:
+  // the reader may have gone on
+  const drawn = book && page?.id === shown ? shown : null;
   useEffect(() => {
-    if (!page || !location.hash) return;
-    const id = decodeURIComponent(location.hash.slice(1));
-    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
-  }, [page, jump]);
+    if (!drawn || !location.hash) return;
+    return atHeading(docBox, decodeURIComponent(location.hash.slice(1)));
+  }, [drawn, jump]);
 
   const gone = (
     <HelpScope id={HELP["server-gone"]}>
@@ -244,6 +265,7 @@ function ReaderPage({ first }: { first: Look }) {
           onClose={() => setSearching(false)}
         />
       )}
+      <DocsWindow docs={docsWindow} />
       {gone}
     </>
   );

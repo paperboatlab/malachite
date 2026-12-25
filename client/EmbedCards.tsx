@@ -1,11 +1,14 @@
 // An embed of another kind of file, drawn read-only in the note: `![[note]]` its text (or
 // `![[note#Heading]]` that section), `![[run.csv]]` its plot (else its first rows), `![[Rig.mo]]` what it declares
-// with Open in Articula. A link to any of them stays a link; these are what an embed adds.
+// with Open in Articula, `![[arm.stl]]` the 3D file to turn. A link to any of them stays a link; these are what an
+// embed adds.
 import { formatBytes, Icon, Key } from "@paperboatlab/ui";
 import { FileIcon } from "@paperboatlab/ui/files";
 import { Plot2D, type PlotSeries } from "@paperboatlab/ui/plot";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "./api.ts";
+import { meshSlot } from "./meshSlot.ts";
+import { count } from "./viewFiles.ts";
 import { csvRows, headings, modelica, section } from "../shared/reader/content.ts";
 import { renderer, type Resolve } from "../shared/reader/render.ts";
 
@@ -46,11 +49,12 @@ function useText(path: string, version?: number, size?: number): string | Error 
 }
 
 /** The card every embed sits in: the file (opens it), what it is, the app's Open, and the body. */
-function Frame({
+export function Frame({
   path,
   title,
   crumb,
   tag,
+  state,
   example,
   acts,
   children,
@@ -60,6 +64,8 @@ function Frame({
   title?: string;
   crumb?: string;
   tag?: ReactNode;
+  /** What else its head says of the file. */
+  state?: ReactNode;
   example: boolean;
   acts: EmbedActs;
   children: ReactNode;
@@ -83,6 +89,7 @@ function Frame({
           </span>
         )}
         {tag && <span className="tag">{tag}</span>}
+        {state}
         <span className="row-end">
           {acts.app ? (
             <>
@@ -121,7 +128,7 @@ function Frame({
     </div>
   );
 }
-const nudge = (text: ReactNode) => (
+export const nudge = (text: ReactNode) => (
   <div className="nudge" role="status">
     <Icon name="warning" />
     <span>{text}</span>
@@ -239,13 +246,15 @@ function plotOf(text: string): { series: PlotSeries[]; xlabel: string } | null {
   return series.length ? { series, xlabel: head[0] } : null;
 }
 
-/** A CSV's numeric columns against its first: what a run left behind, at a glance. */
-export function CsvPlot({ text }: { text: string }) {
+/** A CSV's numeric columns against its first: what a run left behind, at a glance. In a note, which scrolls, `wheel` is
+ * "ctrl": the plot zooms with Ctrl and the wheel. */
+export function CsvPlot({ text, wheel }: { text: string; wheel?: "ctrl" }) {
   const plot = useMemo(() => plotOf(text), [text]);
   if (!plot) return null;
   return (
     <div className="fplot">
       <Plot2D
+        wheel={wheel}
         series={plot.series}
         // a column name is plain text: sleep_h is not a subscript (malachite#111)
         axes={{ interpreter: "none", xlabel: { text: plot.xlabel }, legend: { show: plot.series.length > 1 } }}
@@ -271,7 +280,7 @@ export function CsvEmbed({
   const big = tooBig(path, size),
     text = useText(path, version, size);
   const t = typeof text === "string" ? csvRows(text) : null;
-  const tag = t ? `${t.count} ${t.count === 1 ? "row" : "rows"} · ${t.head.length} columns` : "table";
+  const tag = t ? `${count(t.count, "row")} · ${count(t.head.length, "column")}` : "table";
   return (
     <Frame path={path} tag={tag} example={example} acts={acts} bad={!!big || text instanceof Error}>
       {big ??
@@ -292,7 +301,7 @@ export function CsvEmbed({
 function Plotted({ text, rows }: { text: string; rows: ReturnType<typeof csvRows> }) {
   return useMemo(() => plotOf(text), [text]) ? (
     <div className="csvplot">
-      <CsvPlot text={text} />
+      <CsvPlot text={text} wheel="ctrl" />
     </div>
   ) : (
     <div className="csvrows">
@@ -320,6 +329,49 @@ function Plotted({ text, rows }: { text: string; rows: ReturnType<typeof csvRows
         </div>
       )}
     </div>
+  );
+}
+
+/** mesh.js, beside the page's script. */
+const MESH_JS = new URL("mesh.js", import.meta.url).href;
+
+/** A 3D file (STL, OBJ, PLY, GLB, glTF) to turn, in the numbers of the file; read again when `version` changes. */
+export function Mesh({ path, version, size }: { path: string; version?: number; size?: number }) {
+  const place = useRef<HTMLDivElement>(null);
+  const slot = useRef<ReturnType<typeof meshSlot>>(null);
+  const shown = useRef(version);
+  useEffect(() => {
+    const at = shown.current;
+    const s = meshSlot(place.current!, path, (p) => api.raw(p, at), MESH_JS, size);
+    slot.current = s;
+    return () => s.remove();
+  }, [path]);
+  useEffect(() => {
+    if (shown.current === version) return;
+    shown.current = version;
+    slot.current?.change((p) => api.raw(p, version));
+  }, [version]);
+  return <div className="mesh-slot" ref={place} />;
+}
+
+/** A 3D file in a note. */
+export function MeshEmbed({
+  path,
+  version,
+  size,
+  example,
+  acts,
+}: {
+  path: string;
+  version?: number;
+  size?: number;
+  example: boolean;
+  acts: EmbedActs;
+}) {
+  return (
+    <Frame path={path} tag="mesh" example={example} acts={acts}>
+      <Mesh path={path} version={version} size={size} />
+    </Frame>
   );
 }
 

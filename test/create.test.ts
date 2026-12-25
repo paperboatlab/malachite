@@ -4,16 +4,19 @@
 // Note › Create all missing, and an example that never offers it. The browser part needs the built page and a
 // Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps screenshots.
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { createPath, createIn, decoded, missingIn, newFilePath, newFileTypes } from "../client/create.ts";
+import { createPath, createIn, decoded, missingIn, newFilePath, newFileType, newFileTypes } from "../client/create.ts";
 import { fromSvg, toSvg } from "../shared/diagram.ts";
+import { Control } from "../server/control.ts";
 import { Hub } from "../server/hub.ts";
+import { serve } from "../server/main.ts";
 import { split } from "../server/note.ts";
 import { starter } from "../shared/starters.ts";
-import { CTRL, skip, startApp, tempDir } from "./browser.ts";
+import { skip, startApp, tempDir } from "./browser.ts";
 
 const tmp = () => tempDir("mlc-create-");
 const write = (root: string, files: Record<string, string>) => {
@@ -166,6 +169,41 @@ test("the hub creates a linked file at its path, folders and all; refuses one th
   assert.ok(fs.existsSync(path.join(hub.root, "x/keep")), "one that holds something stays");
   hub.uncreate(["models/deep/plant.jl"], ["models/deep", "models"]);
   assert.ok(!fs.existsSync(path.join(hub.root, "models")));
+});
+
+test("a note or a folder asked for inside a file is refused in words", async () => {
+  const dir = tmp(),
+    root = path.join(dir, "hub"),
+    plan = path.join(root, "plan.md");
+  process.env.PAPERBOAT_HOME = path.join(dir, "home");
+  fs.mkdirSync(root);
+  fs.writeFileSync(plan, "# Plan\n");
+  const { server } = serve(root, 0, new Control(path.join(dir, "none.sock"), false));
+  await once(server, "listening");
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  try {
+    for (const [route, body] of [
+      ["/api/note", { dir: "plan.md", title: "Valve" }],
+      ["/api/note", { dir: "plan.md/deeper", title: "Valve" }],
+      ["/api/folder", { path: "plan.md" }],
+      ["/api/folder", { path: "plan.md/deeper" }],
+    ] as const) {
+      const r = await fetch(url + route, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      assert.deepEqual(
+        [r.status, ((await r.json()) as { error: string }).error],
+        [409, "plan.md isn't a folder"],
+        `${route} ${JSON.stringify(body)}`,
+      );
+    }
+    assert.equal(fs.readFileSync(plan, "utf8"), "# Plan\n");
+  } finally {
+    server.closeAllConnections();
+    await new Promise((ok) => server.close(ok));
+  }
 });
 
 const NOTE =
@@ -327,6 +365,14 @@ test("New file offers Malachite's types and the installed apps', never Simplicia
   assert.equal(newFilePath("", "Data.CSV", ".csv"), "Data.CSV");
   assert.equal(newFilePath("a", "flow.diagram.svg", ".diagram.svg"), "a/flow.diagram.svg");
   assert.equal(newFilePath("", "x/y", ".py"), "x-y.py");
+  // Note left as it was, a name that ends as a type does is that type; a chosen type stays
+  assert.equal(newFileType("sizes.CSV", ".md", []), ".csv");
+  assert.equal(newFileType("loop.diagram.svg", ".md", []), ".diagram.svg");
+  assert.equal(newFileType("fit.jl", ".md", []), ".md", "no Julix, no .jl to offer");
+  assert.equal(newFileType("fit.jl", ".md", [{ name: "julix" }]), ".jl");
+  assert.equal(newFileType("sizes.csv", ".py", []), ".py");
+  for (const name of ["Version 0.2", ".csv", "sizes of the tank"])
+    assert.equal(newFileType(name, ".md", []), ".md", name);
 });
 
 test("in the page: New file lets you pick a type, Malachite's or an installed app's; none of Simplicial's", {
@@ -357,7 +403,7 @@ test("in the page: New file lets you pick a type, Malachite's or an installed ap
     await apps;
     await page.getByRole("treeitem", { name: /^a\.md/ }).waitFor();
     const make = async (name: string, type: string) => {
-      await page.getByRole("button", { name: `New note (${CTRL} N)` }).click();
+      await page.locator(".mfiles").getByRole("button", { name: "New note", exact: true }).click();
       await page.getByRole("dialog", { name: "New file" }).waitFor();
       await page.getByRole("textbox", { name: "Name" }).fill(name);
       await page.locator('button.select[aria-label="Type"]').click();
@@ -379,6 +425,9 @@ test("in the page: New file lets you pick a type, Malachite's or an installed ap
     assert.match(fs.readFileSync(path.join(hub, "tank.jl"), "utf8"), /module Tank/);
     await make("runs", "Table (.csv)");
     await waitFor(() => fs.existsSync(path.join(hub, "runs.csv")));
+    await make("sizes.csv", "Note"); // Note left as it was: the name says what it is
+    await waitFor(() => fs.existsSync(path.join(hub, "sizes.csv")));
+    assert.equal(fs.existsSync(path.join(hub, "sizes-csv.md")), false);
     await make("Pump check", "Note"); // a note: its title, id and author, as New note made them
     await waitFor(() => fs.existsSync(path.join(hub, "pump-check.md")));
     assert.match(fs.readFileSync(path.join(hub, "pump-check.md"), "utf8"), /# Pump check/);

@@ -5,12 +5,15 @@ import { LANGS, type Lang } from "./langs.ts";
 import type { Cell, Run } from "./types.ts";
 
 /** The fenced block that opens at `lines[i]`, if one does: its info word (the language) and the line that closes it,
- *  `lines.length` when none does. Only a bare fence of the same character closes. */
-export function fenceAt(lines: string[], i: number): { info: string; close: number } | null {
-  const open = /^(`{3,}|~{3,})\s*([\w+-]*)/.exec(lines[i]);
+ *  `lines.length` when none does. CommonMark's rule: a fence of the same character closes, at least as long as the one
+ *  that opened and with nothing after it. A line with a backtick after its backticks is inline code. One that opens
+ *  indented isn't found: a caller that reads those gives the lines without their indent. */
+export function fenceAt(lines: readonly string[], i: number): { info: string; close: number } | null {
+  const open = /^(`{3,}(?!.*`)|~{3,})\s*([\w+-]*)/.exec(lines[i]);
   if (!open) return null;
+  const end = new RegExp(`^ {0,3}${open[1][0]}{${open[1].length},}\\s*$`);
   let close = i + 1;
-  while (close < lines.length && !(/^(`{3,}|~{3,})\s*$/.test(lines[close]) && lines[close][0] === open[1][0])) close++;
+  while (close < lines.length && !end.test(lines[close])) close++;
   return { info: open[2], close };
 }
 
@@ -42,6 +45,9 @@ export function cellAt(text: string, pos: number): { lang: Lang; code: string; l
   }
   return null;
 }
+
+/** The results files a run card shows as plots, and those it only names: a plot each is a request each. */
+export const runResults = (files: readonly string[] = []) => ({ drawn: files.slice(0, 4), named: files.slice(4) });
 
 /** A run card's state: a run of its file as it is (fresh), of an older text of it (stale), none, or failed; `good`, under
  *  a failed or a running one, the last run that worked (the server keeps it). */

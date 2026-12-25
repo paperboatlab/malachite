@@ -1,22 +1,51 @@
-// F1 in the page (paperboat-ui docs/export.md): with the focus in a panel, a page or a dialog it opens that one's page
-// in the docs (help/<id>.html, at the release's own docs on its tag, else at "next"); Settings › Shortcuts says so. A
-// refusal's toast offers Learn more on its message's page, and a kit toast on the kit message's page in Malachite's
-// docs (DocsScope). Needs the built page (npm run build) and a Chrome, as keys.test.ts.
+// F1 in the page (paperboat-ui docs/export.md): the docs window, on the docs the build made of docs/ (dist/docs). With
+// the focus in a panel, a page or a dialog it comes to that one's page and heading, and with nothing that has one it
+// shows or hides; a message's Learn more, Help › Malachite docs and Ctrl K's pages of the guide open it too, as does F1
+// in Read mode. It never goes to a website: no new window opens and nothing is asked of another host. Needs the built
+// page (npm run build) and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { docsVersion } from "@paperboatlab/ui/export/files";
+import type { Page } from "playwright-core";
 import { standInCli } from "./standIn.ts";
 import { skip, startApp, tempDir } from "./browser.ts";
 
-// the docs the page opens are the build's (scripts/build.ts): this release's on the commit of its tag, else "next"
-const DOCS = `https://paperboatlab.org/docs/malachite/${docsVersion(fileURLToPath(new URL("..", import.meta.url)))}/help/`;
+const exported = (file: string) =>
+  JSON.parse(fs.readFileSync(new URL(`../dist/docs/reader/${file}`, import.meta.url), "utf8"));
+/** Where the docs window stands for a help id: the page and heading the build's export gives it. */
+const place = (id: string) => {
+  const at = exported("help.json").help[id] as string | undefined;
+  assert.ok(at, `the export documents ${id}`);
+  const [page, heading] = at.split("#");
+  return `/docs/${page}.html${heading ? `#${heading}` : ""}`;
+};
 
-test("F1: the docs' page of the focused panel or dialog; Learn more on a refusal and on a kit toast", {
+/** Waits until the docs window is open at `where`, its page loaded and in the app's colours. */
+const stands = (page: Page, where: string) =>
+  page
+    .waitForFunction((where) => {
+      const w = document.querySelector(".pb-docs-window"),
+        f = w?.querySelector<HTMLIFrameElement>(".pb-docs-frame");
+      if (!w || w.classList.contains("closed") || !f?.contentDocument?.getElementById("pb-app-look")) return false;
+      return f.contentWindow!.location.pathname + f.contentWindow!.location.hash === where;
+    }, where)
+    .catch(async (e) => {
+      const at = await page.evaluate(
+        () => document.querySelector<HTMLIFrameElement>(".pb-docs-frame")?.contentWindow?.location.href,
+      );
+      throw new Error(`the docs window at ${where}; its frame is at ${at}\n${e.message}`);
+    });
+const closed = (page: Page) => page.locator(".pb-docs-window.closed").waitFor({ state: "attached" });
+/** F1 with the keys in the window's own page, where its opening put them: it closes. */
+const shut = async (page: Page) => {
+  await page.keyboard.press("F1");
+  await closed(page);
+};
+
+test("F1: the docs window at the focused panel or dialog's page; Learn more, the Help menu and Ctrl K", {
   skip,
-  timeout: 90_000,
+  timeout: 120_000,
 }, async () => {
   const tmp = tempDir("malachite-f1-");
   const hub = path.join(tmp, "hub");
@@ -25,8 +54,11 @@ test("F1: the docs' page of the focused panel or dialog; Learn more on a refusal
   fs.writeFileSync(path.join(hub, "pump.md"), "# Pump\n\nThe rate is 42.\n");
   const { browser, url, close } = await startApp(hub, { tmp, bin: standInCli(tmp, []) });
   try {
-    const page = await (await browser.newContext()).newPage();
-    // what F1 opens: window.open's URL, kept instead of a new tab
+    const context = await browser.newContext();
+    const asked: string[] = [];
+    context.on("request", (r) => asked.push(r.url()));
+    const page = await context.newPage();
+    // a new window would be a website: what asks for one is written down
     await page.addInitScript(() => {
       (window as any).opened = [];
       window.open = ((u: string) => {
@@ -35,31 +67,42 @@ test("F1: the docs' page of the focused panel or dialog; Learn more on a refusal
       }) as typeof window.open;
     });
     await page.goto(url);
-    const opened = async () => page.evaluate(() => (window as any).opened.splice(0) as string[]);
     const item = page.getByRole("treeitem", { name: /^pump/ }).first();
+
+    // no Help or Docs key at the window's edge or in the bar; F1 with nothing focused shows the docs' first page
+    const rail = page.getByRole("navigation", { name: "Malachite pages" });
+    await rail.getByRole("button", { name: /^Settings/ }).waitFor();
+    assert.equal(await page.getByRole("button", { name: /^(Help|Docs)$/ }).count(), 0, "no key for the docs");
+    assert.equal(await page.evaluate(() => document.activeElement === document.body), true, "nothing has the focus");
+    await page.keyboard.press("F1");
+    await stands(page, `/docs/${exported("contents.json").contents.root.id}.html`);
+    await shut(page);
 
     // the Files panel
     await item.focus();
     await page.keyboard.press("F1");
-    assert.deepEqual(await opened(), [`${DOCS}malachite.panel.files.html`]);
+    await stands(page, place("malachite.panel.files"));
+    await shut(page);
 
     // the note
     await item.click();
     await page.locator(".pm-doc", { hasText: "The rate is 42" }).click();
     await page.keyboard.press("F1");
-    assert.deepEqual(await opened(), [`${DOCS}malachite.panel.note.html`]);
+    await stands(page, place("malachite.panel.note"));
+    await shut(page);
 
-    // a dialog: Settings (Ctrl ,), over the note that had the focus
+    // a dialog: Settings (Ctrl ,), over the note that had the focus; closing the docs gives the dialog its keys back
     await page.keyboard.press("ControlOrMeta+Comma");
     const settings = page.getByRole("dialog", { name: "Settings" });
     await settings.waitFor();
     await settings.locator("button").first().focus();
     await page.keyboard.press("F1");
-    assert.deepEqual(await opened(), [`${DOCS}malachite.dialog.settings.html`]);
+    await stands(page, place("malachite.dialog.settings"));
+    await shut(page);
     // Settings › Shortcuts says what F1 does
     await settings.getByRole("button", { name: "Shortcuts" }).click();
     const f1Row = page.locator(".key-row", { has: page.locator("kbd", { hasText: /^F1$/ }) });
-    assert.match(await f1Row.innerText(), /On a panel, page or dialog: its page in the Interface reference/);
+    assert.match(await f1Row.innerText(), /at the page of the panel or dialog with the focus/);
     await page.keyboard.press("Escape");
     await settings.waitFor({ state: "detached" });
 
@@ -69,8 +112,22 @@ test("F1: the docs' page of the focused panel or dialog; Learn more on a refusal
     await box.waitFor();
     await box.focus();
     await page.keyboard.press("F1");
-    assert.deepEqual(await opened(), [`${DOCS}malachite.dialog.search.html`]);
-    await page.keyboard.press("Escape");
+    await stands(page, place("malachite.dialog.search"));
+    await shut(page);
+    // its row of a page of the guide opens the window at that page
+    await box.fill("troubleshooting");
+    await page.getByRole("option", { name: /^Troubleshooting/ }).click();
+    await stands(page, "/docs/troubleshooting.html");
+    await shut(page);
+
+    // Help › Malachite docs: the window where it was left
+    await page
+      .getByRole("button", { name: "Help", exact: true })
+      .or(page.getByRole("menuitem", { name: "Help" }))
+      .click();
+    await page.getByRole("menuitem", { name: /^Malachite docs/ }).click();
+    await stands(page, "/docs/troubleshooting.html");
+    await shut(page);
 
     // an AskDialog (Rename, F2 in Files), and a refusal from the server: its toast's Learn more is its message's page
     await item.focus();
@@ -79,24 +136,65 @@ test("F1: the docs' page of the focused panel or dialog; Learn more on a refusal
     await ask.waitFor();
     await ask.locator("input").focus();
     await page.keyboard.press("F1");
-    assert.deepEqual(await opened(), [`${DOCS}malachite.dialog.rename.html`]);
+    await stands(page, place("malachite.dialog.rename"));
+    await shut(page);
     await ask.locator("input").fill("../outside.md");
     await page.keyboard.press("Enter");
-    const more = page.locator(".toast", { hasText: "outside the hub" }).locator(".toast-more");
-    await more.waitFor();
-    assert.equal(await more.getAttribute("href"), `${DOCS}malachite.msg.outside-hub.html`);
-    assert.equal(await more.textContent(), "Learn more");
+    const more = page.locator(".toast", { hasText: "outside the hub" }).locator("button.toast-more");
+    await more.click();
+    await stands(page, place("malachite.msg.outside-hub"));
+    await shut(page);
 
-    // a kit toast (Files' undo history: the rename) links Learn more to its entry in Malachite's docs (DocsScope)
+    // a kit toast (Files' undo history: the rename) has Learn more too: its message's page of the export, with the
+    // reader's bar, so Contents leads on from it to the rest of the docs
     if (await ask.isVisible()) await page.keyboard.press("Escape");
     await item.focus();
     await page.keyboard.press("F2");
     await ask.waitFor();
     await ask.locator("input").fill("pumps.md");
     await page.keyboard.press("Enter");
-    const kitMore = page.locator(".toast", { hasText: /Renamed pump\.md to pumps\.md/ }).locator(".toast-more");
-    await kitMore.waitFor();
-    assert.equal(await kitMore.getAttribute("href"), `${DOCS}kit.msg.renamed.html`);
+    await page
+      .locator(".toast", { hasText: /Renamed pump\.md to pumps\.md/ })
+      .locator("button.toast-more")
+      .click();
+    await stands(page, "/docs/help/kit.msg.renamed.html");
+    const shown = page.frameLocator(".pb-docs-frame");
+    await shown.getByRole("heading", { name: "Renamed {from} to {to}" }).waitFor();
+    await shown.getByRole("button", { name: "Contents" }).click();
+    await shown.getByRole("navigation", { name: "Contents" }).getByRole("button", { name: "Troubleshooting" }).click();
+    await stands(page, "/docs/troubleshooting.html");
+    await shut(page);
+
+    // Read mode: F1 opens the same docs at the reader's page of them
+    await page.goto(`${url}reader/`);
+    await page.locator(".pb-reader .bar button").first().focus();
+    await page.keyboard.press("F1");
+    await stands(page, place("malachite.page.reader"));
+    await shut(page);
+
+    assert.deepEqual(await page.evaluate(() => (window as any).opened), [], "no new window");
+    const origin = new URL(url).origin;
+    assert.deepEqual(
+      asked.filter((u) => !u.startsWith(`${origin}/`) && !u.startsWith("data:") && !u.startsWith("blob:")),
+      [],
+      "nothing from another host",
+    );
+
+    // a copy without docs (a build that made none): it says how to make them, with the keyboard shortcuts under it
+    const bare = await context.newPage();
+    await bare.route("**/docs/**", (r) => r.fulfill({ status: 404 }));
+    await bare.goto(url);
+    await bare
+      .getByRole("treeitem", { name: /^pumps/ })
+      .first()
+      .waitFor();
+    await bare.keyboard.press("F1");
+    const docs = bare.locator(".pb-docs-window");
+    await docs.getByRole("alert").waitFor();
+    assert.match(await docs.getByRole("alert").innerText(), /This copy has no docs\.\s*Make them with npm run build\./);
+    await docs.getByRole("button", { name: "Keyboard shortcuts" }).click();
+    await bare.getByRole("dialog", { name: "Settings" }).locator(".key-row").first().waitFor();
+    await closed(bare);
   } finally {
     await close();
   }

@@ -7,7 +7,16 @@
     // files as they wrote them
     // test/hubs/toolkit is a toolkit's hub as Simplicial generates it (test/toolkitHub.test.ts), kept as it makes it
     // test/data/ holds files copied byte for byte from other repositories (hub-ignore.json, test/hubIgnore.test.ts)
-    "includes": ["**", "!docs/export", "!test/reader", "!test/exports", "!test/hubs/toolkit", "!test/data"]
+    // the docs' SVG pictures are as Malachite (*.diagram.svg) and Matplotlib write them, without a title element
+    "includes": [
+      "**",
+      "!docs/export",
+      "!docs/**/*.svg",
+      "!test/reader",
+      "!test/exports",
+      "!test/hubs/toolkit",
+      "!test/data"
+    ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
   "javascript": { "formatter": { "quoteStyle": "double", "semicolons": "always" } },

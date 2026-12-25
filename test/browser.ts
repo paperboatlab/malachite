@@ -32,6 +32,7 @@ export function findChrome(
   ].find((p) => p && exists(p));
 }
 export const chrome = findChrome();
+const { PATH } = process.env; // before any test changes it
 const built = fs.existsSync(new URL("../dist/main.js", import.meta.url));
 
 /** A line's start and end keys: Home and End, on a Mac Cmd ← and Cmd → (there Home and End scroll the page, and Shift
@@ -116,7 +117,11 @@ export async function startApp(
   });
   await new Promise((r) => server.once("listening", r));
   await share?.listen((server.address() as { port: number }).port);
-  const browser = await chromium.launch({ executablePath: chrome, args: o.args });
+  const env = { ...process.env, PATH }; // Chrome's own script needs it, also where a test has the server find no Git
+  const browser = await chromium.launch({ executablePath: chrome, args: o.args, env }).catch((e) => {
+    server.close(); // else the run never ends
+    throw e;
+  });
   return {
     server,
     share,

@@ -556,6 +556,9 @@ test("shots_scale = 2: the hub's screenshots at half their size in pixels, never
     "shots/dialog-dark.png": png(500, 300, [30, 40, 36]),
     "shots/window.png": png(3000, 600, [200, 210, 240]),
     "rig.png": png(600, 300, [200, 160, 90]),
+    // where Screenshot and annotate keeps its pictures
+    "kept.md": "# Kept\n\n![[screenshots/ask.png]]\n",
+    "screenshots/ask.png": png(600, 300, [230, 240, 235]),
     "shots/plan.svg":
       '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="100"><rect width="400" height="100"/></svg>',
   };
@@ -586,9 +589,22 @@ test("shots_scale = 2: the hub's screenshots at half their size in pixels, never
   const off = await (
     await browser.newContext({ viewport: { width: 1400, height: 900 }, javaScriptEnabled: false })
   ).newPage();
-  assert.doesNotMatch(fs.readFileSync(path.join(dir, "shots-1x-export", "index.html"), "utf8"), /<img[^>]* width=/);
+  assert.match(
+    fs.readFileSync(path.join(dir, "shots-1x-export", "index.html"), "utf8"),
+    /src="shots\/dialog-light\.png" alt="" width="600" height="300">/,
+  );
   await off.goto(`${url}shots-2x-export/index.html`);
   assert.equal(await off.locator('.reader-doc img[src="shots/dialog-light.png"]').first().getAttribute("width"), "300");
+  // narrower than it says, it keeps its shape
+  await off.setViewportSize({ width: 390, height: 800 });
+  const narrowed = await off
+    .locator('.reader-doc img[src="shots/window.png"]')
+    .evaluate((img) => [img.getBoundingClientRect().width, img.getBoundingClientRect().height]);
+  assert.ok(narrowed[0] < 390 && Math.abs(narrowed[0] / narrowed[1] - 5) < 0.05, `${narrowed}`);
+  await off.setViewportSize({ width: 1400, height: 900 });
+
+  await off.goto(`${url}shots-2x-export/kept.html`);
+  assert.equal(await off.locator('.reader-doc img[src="screenshots/ask.png"]').getAttribute("width"), "300");
 
   // under reader.js, the dark one in the dark theme
   const page = await opened(1400, 900);
@@ -626,6 +642,83 @@ test("shots_scale = 2: the hub's screenshots at half their size in pixels, never
   assert.deepEqual(await drawn(page), after, "in the element");
   assert.deepEqual(failures(page), []);
 });
+
+test("a page opened at a heading, its pictures late: the heading is in its place, and a reader who moved stays", {
+  skip: skipped,
+  timeout: 90_000,
+}, async () => {
+  // drawings that say no size of their own, so that no export can hold their place (in a line of text: alone, the reader
+  // draws such a one at no size): the page is shorter than the window until they come
+  const tall = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 300"><rect width="100" height="300"/></svg>';
+  const hub = hubOf("late", "h_sitelate", {
+    "index.md": "# Rig guide\n\n```toctree\n[[rig]]\n```\n",
+    "rig.md":
+      "---\nhelp: ['rig.panel.wiring#Wiring']\n---\n# The rig\n\nRead this first.\n\nThe rig: ![](a.svg)\n\nIts bench: ![](b.svg)\n\n## Wiring\n\nA wire runs from block to block.\n",
+    "a.svg": tall,
+    "b.svg": tall,
+  });
+  await exportSite(hub, path.join(dir, "late-export"), fileURLToPath(SITE));
+
+  /** `address` opened, its pictures held: the reader has drawn the page and jumped. */
+  const arrive = async (address: string) => {
+    const page = await opened(1400, 900);
+    let send = () => {};
+    const held = new Promise<void>((r) => {
+      send = r;
+    });
+    await page.route(/\.svg$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`${url}late-export/${address}`, { waitUntil: "commit" });
+    await page.waitForURL(/rig\.html#wiring$/, { waitUntil: "commit" });
+    await page.locator(".pb-reader-body #wiring").waitFor();
+    await frames(page);
+    return { page, send };
+  };
+  /** Once the pictures are there: where the heading stands in the reader's page, and how far that is scrolled. */
+  const landed = async (page: Page) => {
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll<HTMLImageElement>(".pb-reader-body img")].every((i) => i.naturalWidth > 0),
+    );
+    await frames(page);
+    return page.locator(".pb-reader-body").evaluate((body) => ({
+      at: body.querySelector("#wiring")!.getBoundingClientRect().top - body.getBoundingClientRect().top,
+      height: body.clientHeight,
+      scrolled: body.scrollTop,
+      ended: body.scrollTop + body.clientHeight >= body.scrollHeight - 1,
+    }));
+  };
+
+  for (const address of ["rig.html#wiring", "help/rig.panel.wiring.html"]) {
+    const { page, send } = await arrive(address);
+    send();
+    const { at, height, scrolled, ended } = await landed(page);
+    // as far down as the page goes, the heading in view: what a jump made now would show
+    assert.ok(scrolled > 0 && ended && at >= 0 && at < height, `${address}: ${at} of ${height}, at ${scrolled}`);
+    assert.deepEqual(failures(page), []);
+    await page.context().close();
+  }
+
+  // whoever scrolled, pressed a key or clicked meanwhile is left where they are
+  const moves: [string, (page: Page) => Promise<unknown>][] = [
+    ["scrolled", (page) => page.mouse.move(700, 450).then(() => page.mouse.wheel(0, 200))],
+    ["pressed a key", (page) => page.keyboard.press("Shift")],
+    ["clicked", (page) => page.locator(".pb-reader-body").click({ position: { x: 5, y: 5 } })],
+  ];
+  for (const [how, move] of moves) {
+    const { page, send } = await arrive("rig.html#wiring");
+    await move(page);
+    await frames(page);
+    send();
+    assert.equal((await landed(page)).scrolled, 0, `a reader who ${how}`);
+    await page.context().close();
+  }
+});
+
+/** Two frames on: what the page does in the next one is done. */
+const frames = (page: Page) =>
+  page.evaluate(() => new Promise<unknown>((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
 /** A hub of `notes` at `dir/<name>`, opened as the site export opens it. */
 function hubOf(name: string, id: string, notes: Record<string, string | Buffer>) {
@@ -682,7 +775,7 @@ test("a docs site: two versions of a guide and another guide, the picker, the ba
             { id: "0.4.0", note: "newest", url: "rig/0.4.0/" },
           ],
         },
-        { id: "plots", name: "Plots guide", versions: [{ id: "0.3.0", url: "plots/0.3.0/" }] },
+        { id: "plots", name: "Plots guide", app: "simplicial", versions: [{ id: "0.3.0", url: "plots/0.3.0/" }] },
       ],
     }),
   );
@@ -743,6 +836,17 @@ test("a docs site: two versions of a guide and another guide, the picker, the ba
   await page.keyboard.press("Tab");
   await heads.filter({ hasText: "Plots guide" }).waitFor({ state: "detached" });
   await page.keyboard.press("Tab");
+  // a guide's mark beside its name is no picture of the page: Tab passes it and a click opens nothing large; it folds,
+  // as a mark does, through frames the export has
+  const mark = heads.filter({ hasText: "Plots guide" }).locator("img.app-mark");
+  assert.deepEqual(await mark.evaluate((e) => [e.hasAttribute("data-pb-zoom"), e.getAttribute("tabindex")]), [
+    false,
+    null,
+  ]);
+  await mark.click();
+  await page.waitForTimeout(1200);
+  assert.equal(await page.locator(".pb-lightbox").count(), 0);
+  assert.deepEqual(failures(page), []);
   await page.getByText("Axes").click();
   await page.waitForURL(`${url}docs/plots/0.3.0/axes.html#flange-plots`);
   await doc.getByRole("heading", { name: "Axes", level: 1 }).waitFor({ timeout: 15_000 });

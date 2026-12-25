@@ -1,0 +1,6 @@
+/* What an exported website (reader/site.tsx) and an exported note (noteExport.css) draw otherwise than the app, where
+   a file opens at a click: here a link with no address there does nothing, so it is plain words, a card's name is a
+   name, and a card is no key. */
+.doc a.wl:not([href]) { color: inherit; font-weight: inherit; text-decoration: none; cursor: text; }
+.doc .rpath:not([href]) { cursor: text; text-decoration: none; }
+.doc .embed-card { cursor: auto; }

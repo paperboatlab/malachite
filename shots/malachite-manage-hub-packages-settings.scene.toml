@@ -1,0 +1,55 @@
+version = 1
+app = "malachite"
+name = "malachite-manage-hub-packages-settings"
+
+[shots]
+date = "2026-11-24T10:00:00"
+
+[shots.crop]
+on = [{ css = "[data-shot=head]" }, { css = "[data-shot=end]" }, { css = "[data-shot=off]" }]
+pad = 14
+
+[open]
+launch = "malachite"
+folder = "furuta/Furuta Lab"
+wait = { text = "Install all (1)" }
+
+[[step]]
+sleep = 3
+
+[[step]]
+press = "Control+,"
+
+[[step]]
+sleep = 3
+
+[[step]]
+click = { text = "Hub" }
+
+[[step]]
+sleep = 3
+
+[[step]]
+eval = "const all = [...document.querySelectorAll('body *')].filter(e => e.offsetParent); const leaf = t => all.filter(e => e.textContent.trim() === t && ![...e.children].some(c => c.textContent.trim() === t))[0]; const h = [...document.querySelectorAll('h3')].find(e => e.textContent.trim() === 'Packages'); h.scrollIntoView({block: 'start'}); h.setAttribute('data-shot', 'head'); const end = all.filter(e => e.textContent.includes('Hubs you made here are trusted') && ![...e.children].some(c => c.textContent.includes('Hubs you made here are trusted')))[0]; end.setAttribute('data-shot', 'end'); leaf('Wants').setAttribute('data-shot', 'wants'); leaf('You have').setAttribute('data-shot', 'have'); let row = leaf('julixplot'); while (!row.querySelector('button')) row = row.parentElement; [...row.querySelectorAll('button')].pop().setAttribute('data-shot', 'off'); let sec = h.parentElement; sec.setAttribute('data-shot', 'sec')"
+
+[[step]]
+sleep = 2
+
+[[mark]]
+kind = "number"
+n = 1
+on = { css = "[data-shot=wants]" }
+place = "top"
+
+[[mark]]
+kind = "number"
+n = 2
+on = { css = "[data-shot=have]" }
+place = "top"
+
+[[mark]]
+kind = "number"
+n = 3
+on = { css = "[data-shot=off]" }
+place = "right"
+

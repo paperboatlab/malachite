@@ -1,0 +1,18 @@
+version = 1
+app = "malachite"
+name = "malachite-write-lists-and-to-dos-list"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=todo.md"
+[shots.crop]
+on = [{ label = "todo.md", pad = [20, 0] }, { text = "Return the library books", pad = [30, 24] }, { text = "Seal…", pad = [25, 0] }]
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "todo/my-hub"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 3

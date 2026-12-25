@@ -2,8 +2,6 @@
 // that says what it does. The commands the kit makes (File, Focus mode, Editor keys, screenshots) have the kit's words;
 // the "/" menu's kinds of block have theirs beside them (`BlockKind.keys`). test/searchWords.test.ts holds the words
 // people typed in a study, each with the row it must find.
-import type { Command } from "@paperboatlab/ui";
-
 type Words = { description?: string; alias: string[] };
 const words = (description: string, ...alias: string[]): Words => ({ description, alias });
 
@@ -120,6 +118,14 @@ export const COMMAND_WORDS: Readonly<Record<string, Words>> = {
     "jupyter",
   ),
   "note.table": words("Rows and columns at the caret.", "grid", "spreadsheet", "matrix", "excel"),
+  "note.algorithm": words(
+    "Numbered steps, loops and choices at the caret, as in a paper.",
+    "pseudocode",
+    "steps",
+    "procedure",
+    "method",
+    "loop",
+  ),
   "note.diagram": words(
     "Boxes and arrows at the caret.",
     "drawing",
@@ -130,7 +136,7 @@ export const COMMAND_WORDS: Readonly<Record<string, Words>> = {
     "figure",
   ),
   "note.weblink": words("A link to a page on the web.", "url", "hyperlink", "website", "address"),
-  "note.webembed": words("A web page or a video, shown in the note.", "youtube", "video", "iframe", "website"),
+  "note.webembed": words("A picture on the web, shown in the note.", "image", "photo", "online picture", "image url"),
   "note.createmissing": words(
     "Makes a note for every link that has none yet.",
     "missing notes",
@@ -205,10 +211,3 @@ export const COMMAND_WORDS: Readonly<Record<string, Words>> = {
     "print",
   ),
 };
-
-/** The commands with their words; one that has words of its own keeps its sentence, and its words come after. */
-export const withWords = (commands: Command[]): Command[] =>
-  commands.map((c) => {
-    const w = COMMAND_WORDS[c.id];
-    return w ? { ...c, alias: [...w.alias, ...(c.alias ?? [])], description: w.description ?? c.description } : c;
-  });

@@ -2,21 +2,23 @@
 // hub, read from its files: a file's size and text, a station package, the note's cells and their saved outputs, its
 // links resolved as the index resolves them. The renderer itself is the build's bundle of it (dist/render.js): the
 // server keeps no runtime dependency, and the kit, marked and KaTeX are in that bundle.
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { SEARCH_SCHEMA, searchPage, type SearchPage } from "../shared/reader/book.ts";
 import { contents, type Contents } from "../shared/reader/contents.ts";
-import type { ReaderHub } from "../shared/reader/render.ts";
+import type { ReaderHub, ResultsFiles } from "../shared/reader/render.server.ts";
 import type { Hub } from "./hub.ts";
 import { ownGuide, pictureSizeOf, platformIn, readerFile, shotsScale } from "./readerConf.ts";
-import type { Index } from "./noteIndex.ts";
+import type { Index, Item } from "./noteIndex.ts";
 import { parse } from "./note.ts";
+import { split } from "../shared/frontmatter.ts";
 import type { Sessions } from "./sessions.ts";
-import { SHOTS } from "./siteCheck.ts";
+import { isShot } from "./siteCheck.ts";
 import { stationInfo } from "./station.ts";
 
-type Render = typeof import("../shared/reader/render.ts");
+type Render = typeof import("../shared/reader/render.server.ts");
 export const RENDER_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "render.js");
 let loaded: Promise<Render> | null = null;
 
@@ -75,17 +77,22 @@ export function readerHub(
           const abs = hub.resolve(p),
             st = fs.statSync(abs);
           if (!st.isFile()) return undefined;
-          return st.size <= 1 << 20 && TEXT.test(p) ? { size: st.size, text: hub.read(p) } : { size: st.size };
+          return st.size <= 1 << 20 && TEXT.test(p)
+            ? { size: st.size, text: hub.bytes(p, hub.asNamed(p)).toString("utf8") }
+            : { size: st.size };
         } catch {
           return undefined;
         }
       },
-      // a drawing (.svg) has no pixels: its own size is the one it was drawn for
-      width: (p) => {
-        if (scale === 1 || !p.startsWith(SHOTS) || /\.svg$/i.test(p)) return undefined;
+      size: (p) => {
+        if (!hub.showable(p)) return undefined;
         try {
-          const size = pictureSizeOf(hub.resolve(p));
-          return size ? Math.max(1, Math.round(size.width / scale)) : undefined;
+          const size = hub.opened(p, (fd) => pictureSizeOf(fd, true), hub.asNamed(p));
+          if (!size) return undefined;
+          // a drawing (.svg) has no pixels: its own size is the one it was drawn for
+          const by = isShot(p) && !/\.svg$/i.test(p) ? scale : 1,
+            drawn = (n: number) => Math.max(1, Math.round(n / by));
+          return { width: drawn(size.width), height: drawn(size.height) };
         } catch {
           return undefined;
         }
@@ -93,7 +100,7 @@ export function readerHub(
       station: (p) => {
         if (!hub.showable(p)) return undefined;
         try {
-          return stationInfo(hub.resolve(p));
+          return hub.opened(p, stationInfo, hub.asNamed(p));
         } catch {
           return undefined;
         }
@@ -104,6 +111,58 @@ export function readerHub(
   };
 }
 
+/** Whether a page's HTML shows a 3D file (the renderer's place for it: a note's own text can't make one). */
+export const hasMesh = (html: string) => html.includes(' data-mesh="');
+
+/** The files of `hub` for a page that takes them along (`ReaderHub.bytes`). */
+export const showableBytes = (hub: Hub) => (p: string) => {
+  try {
+    return hub.showable(p) ? hub.bytes(p, hub.asNamed(p)) : null;
+  } catch {
+    return null;
+  }
+};
+
+/** The most a file that a run was made of is read for, to say whether it changed since. */
+const SOURCE_MAX = 64 << 20;
+
+/** The results files of `hub` as the renderer reads them, and what they were made of. */
+const resultsFiles = (hub: Hub): ResultsFiles => ({
+  open: (p) => {
+    if (!hub.showable(p)) return null;
+    try {
+      const fd = hub.open(p, hub.asNamed(p)),
+        st = fs.fstatSync(fd, { bigint: true });
+      return {
+        size: Number(st.size),
+        version: [st.dev, st.ino, st.size, st.mtimeNs, st.ctimeNs].join(":"),
+        read: async (start, end) => {
+          const into = new Uint8Array(end - start);
+          return into.subarray(0, fs.readSync(fd, into, 0, into.length, start));
+        },
+        close: () => fs.closeSync(fd),
+      };
+    } catch {
+      return null;
+    }
+  },
+  hash: (p) => {
+    if (!hub.showable(p)) return null;
+    try {
+      return hub.opened(
+        p,
+        (fd) =>
+          fs.fstatSync(fd).size > SOURCE_MAX
+            ? undefined
+            : `sha256:${createHash("sha256").update(fs.readFileSync(fd)).digest("hex")}`,
+        hub.asNamed(p),
+      );
+    } catch {
+      return null;
+    }
+  },
+});
+
 /** The note `rel` as the reader shows it: its title and its body's HTML. `links`: what the renderer is told of where
  *  a link goes and where a file's bytes are (Read mode's `?page=`, the export's pages), where other guides are (the
  *  export's `--guides`), and who hears of a link to
@@ -111,12 +170,16 @@ export function readerHub(
 export async function readerPage(
   o: { hub: Hub; index: Pick<Index, "resolve">; sessions: Pick<Sessions, "cells" | "outputs"> },
   rel: string,
-  links: Pick<ReaderHub, "href" | "src" | "miss" | "help" | "guides" | "hidden"> = {},
+  links: Pick<ReaderHub, "href" | "src" | "miss" | "help" | "guides" | "hidden" | "bytes" | "title"> = {},
 ): Promise<{ title: string; html: string }> {
   const r = await renderModule(),
     { hub, title, body } = readerHub(o, rel);
-  return { title, html: r.renderNote({ ...hub, ...links }, rel, body) };
+  return { title, html: await r.renderResults({ ...hub, ...links }, rel, body, resultsFiles(o.hub)) };
 }
+
+/** What the contents' walk reads of a note, kept with the index's entry of it (a changed note gets a new one): every
+ *  listed note is asked for its toctree on each page the reader shows. */
+const tocBodies = new WeakMap<Item, string>();
 
 /** The hub's contents from its toctree blocks, from `start` (the root note, `index.md` unless the hub says); without
  *  the notes `hidden` names, for the reader and the export (the editor's Contents card reads them all). */
@@ -131,11 +194,18 @@ export function readerContents(
   return contents({
     notes,
     body: (p) => {
-      try {
-        return parse(o.hub.read(p)).body;
-      } catch {
-        return null;
-      }
+      const item = o.index.items.get(p);
+      if (!item) return null;
+      let body = tocBodies.get(item);
+      if (body === undefined)
+        try {
+          const text = split(o.hub.read(p)).body;
+          body = /toctree/i.test(text) ? text : ""; // the rest of a note isn't held
+          tocBodies.set(item, body);
+        } catch {
+          return null;
+        }
+      return body;
     },
     resolve: (l, from) => o.index.resolve(l, from),
     start,
@@ -174,7 +244,7 @@ export function withRenames(c: Contents, renames: ReadonlyMap<string, string>, h
 
 /** search.json's pages: each of `pages` (hub paths) with its title, headings and words. */
 export function readerSearch(
-  o: { hub: Hub; index: Pick<Index, "items"> },
+  o: { hub: Hub; index: Pick<Index, "resolve" | "items"> },
   pages: string[],
 ): {
   schema: typeof SEARCH_SCHEMA;
@@ -185,7 +255,12 @@ export function readerSearch(
     pages: pages.flatMap((rel) => {
       try {
         const n = parse(o.hub.read(rel));
-        return [searchPage(rel, o.index.items.get(rel)?.title ?? n.title, n.body)];
+        // a link to a page of this book reads as that page's title, as on the page
+        const titleOf = (target: string) => {
+          const p = o.index.resolve(target, rel);
+          return p && pages.includes(p) ? o.index.items.get(p)?.title : undefined;
+        };
+        return [searchPage(rel, o.index.items.get(rel)?.title ?? n.title, n.body, titleOf)];
       } catch {
         return [];
       }

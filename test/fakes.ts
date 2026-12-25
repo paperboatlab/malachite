@@ -17,6 +17,7 @@ const isChdir = (code: string) => code.includes("PAPERBOAT_PROJECT");
 export function fakeRuntime(sock: string, evals: string[], dirs: string[] = []) {
   return net
     .createServer((c) => {
+      c.on("error", () => {}); // Malachite may close while it is being answered
       c.write(
         frame({
           type: "hello",
@@ -85,14 +86,23 @@ export function fakeDaemon(
     execLog?: string | string[];
     execError?: string;
     keeps?: boolean;
+    /** Set here: sends an event to who is connected. */
+    tell?: (e: Record<string, unknown>) => void;
   },
 ) {
-  const leases = new Map<string, any>();
+  const leases = new Map<string, any>(),
+    clients = new Set<net.Socket>();
   let n = 0,
     execs = 0;
+  o.tell = (e) => {
+    for (const c of clients) c.write(`${JSON.stringify(e)}\n`);
+  };
   return net
     .createServer((c) => {
       let buf = "";
+      clients.add(c);
+      c.on("error", () => {}); // Malachite may close while it is being answered
+      c.on("close", () => clients.delete(c));
       c.setEncoding("utf8");
       c.on("data", (d: string) => {
         buf += d;

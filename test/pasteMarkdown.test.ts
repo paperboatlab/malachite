@@ -124,6 +124,30 @@ test("Blocks: pasted Markdown that comes with HTML is rendered: a code editor's,
     await saved("# Paste\n\nStart.\n\n## Plan\n\nsee [the site](https://example.org) and **this**\n");
     await page.keyboard.press("ControlOrMeta+z");
     await saved(NOTE_P);
+    // a callout or a quote alone on the clipboard, as text or from a web page: into an empty line, it stays one
+    const quotes: [Record<string, string>, string][] = [
+      [{ "text/plain": "> [!tip] Check\n> the pump" }, "> [!tip] Check\n> the pump"],
+      [{ "text/plain": "> one\n>\n> two" }, "> one\n>\n> two"],
+      [{ "text/plain": "> - one\n> - two\n\nafter" }, "> - one\n> - two\n\nafter"],
+      [{ "text/html": "<blockquote><p>a quote</p></blockquote>", "text/plain": "a quote" }, "> a quote"],
+    ];
+    for (const [data, want] of quotes) {
+      await newLine();
+      await paste(data);
+      await saved(`# Paste\n\nStart.\n\n${want}\n`);
+      await page.keyboard.press("ControlOrMeta+z");
+      await saved(NOTE_P);
+    }
+    // into a line, its words go on with the line
+    await start.click();
+    await page.keyboard.press(END);
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");
+    // the editor hears of the caret's last step a moment after it
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));
+    await paste({ "text/plain": "> a quote" });
+    await saved("# Paste\n\nStaa quotert.\n");
+    await page.keyboard.press("ControlOrMeta+z");
+    await saved(NOTE_P);
     // another language's code from the editor: not Markdown (its # lines are not headings)
     await newLine();
     await paste({

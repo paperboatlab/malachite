@@ -6,15 +6,26 @@ import os from "node:os";
 import path from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
+import { patch } from "../shared/frontmatter.ts";
 import { bodyHash, diagramLinks, join, split } from "./note.ts";
 import { hiddenName, starter } from "../shared/starters.ts";
-import { packagesIn, withPackage, withoutPackage } from "./hubToml.ts";
-import { withLock } from "./fileLock.ts";
+import { moveCard } from "../shared/frontmatter.ts";
+import { packagesIn, settingText, withoutPackage, withPackage, withSetting } from "./hubToml.ts";
 import { viewsPlace, type ViewsPlace } from "./gitIgnore.ts";
+import { held } from "@paperboatlab/collab/hold";
 import { HubUnreadable, hubToml } from "@paperboatlab/ui/app-server";
 import { FolderTrash, TrashError, stampOf, type Stamp } from "@paperboatlab/ui/trash-server";
-import { checkWithin, checkWritable, removeWithin, writeNew, writeWhole } from "@paperboatlab/ui/write-server";
+import {
+  checkWithin,
+  checkWritable,
+  openWithin,
+  removeWithin,
+  WriteError,
+  writeNew,
+  writeWhole,
+} from "@paperboatlab/ui/write-server";
 import { checkWho, mayRead, mayWrite, whoActs } from "./who.ts";
+import { fenceAt } from "../shared/cells.ts";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
 import { byName } from "../shared/reader/paths.ts";
 import { withoutBom } from "../shared/text.ts";
@@ -82,7 +93,7 @@ export class Moved extends HubError {
     this.to = to;
   }
 }
-const textHash = (text: string) => createHash("sha256").update(withoutBom(text)).digest("hex");
+export const textHash = (text: string) => createHash("sha256").update(withoutBom(text)).digest("hex");
 
 export const SCHEMA = 3; // 1: hub.toml at the root; 2: .paperboat/hub.toml, with an id; 3: the log in .paperboat/log/
 const MONTH = /^\d{4}-\d{2}\.jsonl$/;
@@ -251,6 +262,15 @@ export function paperboatHome(env = process.env): string {
   return path.join(env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share"), "paperboat");
 }
 
+/** The hub's folder, the user's home and Paperboat's in a message: by what they are, never where. */
+export function withoutPlaces(root: string, s: string): string {
+  return s
+    .replaceAll(root + path.sep, "")
+    .replaceAll(root, "the hub")
+    .replaceAll(paperboatHome(), "Paperboat's folder")
+    .replaceAll(os.homedir(), "~");
+}
+
 const real = (p: string) => {
   try {
     return fs.realpathSync(p);
@@ -412,17 +432,10 @@ export function detach(root: string) {
 export const NOTE_OWN = new Set(["id", "created", "author", "title", "sealed", "sealed_by", "hash"]);
 /** The line of a body's first `# ` heading outside fenced code (as `parse` finds the title), or -1. */
 function firstHeading(lines: string[]): number {
-  for (let i = 0, fence = ""; i < lines.length; i++) {
-    const f = /^(`{3,}|~{3,})/.exec(lines[i]);
-    if (fence) {
-      if (f && lines[i][0] === fence[0] && /^(`{3,}|~{3,})\s*$/.test(lines[i])) fence = "";
-      continue;
-    }
-    if (f) {
-      fence = f[1];
-      continue;
-    }
-    if (/^#[ \t]+\S/.test(lines[i])) return i;
+  for (let i = 0; i < lines.length; i++) {
+    const fence = fenceAt(lines, i);
+    if (fence) i = fence.close;
+    else if (/^#[ \t]+\S/.test(lines[i])) return i;
   }
   return -1;
 }
@@ -523,12 +536,9 @@ export class Hub {
       throw new HubError(say("malachite.msg.hub-schema-newer", { schema: String(c.schema), reads: SCHEMA }));
     this.conf = {
       id: c.id || newId("h"),
-      name: c.name || path.basename(this.root),
       schema: SCHEMA,
-      author: c.author || os.userInfo().username,
       created: c.created || new Date().toISOString(),
-      keep: (KEEP as readonly string[]).includes(c.keep) ? (c.keep as HubConfig["keep"]) : "always",
-      ignore: c.ignore ?? ".paperboat/out/ out/ *.tmp", // out/: what apps export, made again from the hub; take it out to version it
+      ...this.settings(c),
     };
     if (fresh || upgraded || !c.id || Number(c.schema) !== SCHEMA) this.save();
     if (fresh) this.log("hub.created");
@@ -654,7 +664,7 @@ export class Hub {
           const abs = this.resolve(rel),
             st = fs.statSync(abs);
           if (st.isFile() && st.size <= VIEW_MAX)
-            out.push({ path: rel, mtime: st.mtimeMs, text: fs.readFileSync(abs, "utf8") });
+            out.push({ path: rel, mtime: st.mtimeMs, text: this.bytes(rel).toString("utf8") });
         } catch {
           /* gone, or out of the hub */
         }
@@ -810,7 +820,34 @@ export class Hub {
     return this.example ? undefined : this.root;
   }
 
-  /** One setting changed (the Settings pane, `paperboat hub config`). */
+  /** The settings in hub.toml (`c`, as read), and what stands for one that isn't there. */
+  private settings(c: Partial<Record<HubKey, string>>): Pick<HubConfig, HubKey> {
+    return {
+      name: c.name || path.basename(this.root),
+      author: c.author || os.userInfo().username,
+      keep: (KEEP as readonly string[]).includes(c.keep as string) ? (c.keep as HubConfig["keep"]) : "always",
+      ignore: c.ignore ?? ".paperboat/out/ out/ *.tmp", // out/: what apps export, made again from the hub; take it out to version it
+    };
+  }
+  /** The settings as hub.toml has them now: `paperboat hub config` and the Launcher change them while the hub is open.
+   *  Its text; undefined when the file is gone (the settings stay). Refused when it can't be read. */
+  private reread(): string | undefined {
+    const text = ownToml(this.root);
+    if (text !== undefined) Object.assign(this.conf, this.settings(readToml(text)));
+    return text;
+  }
+  /** `reread`, for one who only looks: an example's settings are as they were, and so are those of a file that can't be
+   *  read. */
+  refresh() {
+    if (this.readOnly || this.example) return;
+    try {
+      this.reread();
+    } catch {
+      // as they were
+    }
+  }
+
+  /** One setting changed (the Settings pane). The others are as the file has them, whoever changed them. */
   set(key: HubKey, value: string) {
     this.writable();
     const v = value.trim();
@@ -820,11 +857,13 @@ export class Hub {
       throw new HubError(say("malachite.msg.setting-empty", { key }));
     if (!["name", "author", "keep", "ignore"].includes(key))
       throw new HubError(say("malachite.msg.not-a-hub-setting", { key }));
-    const from = this.conf[key];
+    const was = this.reread(),
+      from = this.conf[key];
     if (from === v) return;
     (this.conf as Record<HubKey, string>)[key] = v;
     try {
-      this.save();
+      if (was === undefined) this.save();
+      else writeWhole(configFile(this.root), withSetting(was, key, v), { within: this.root });
     } catch (e) {
       (this.conf as Record<HubKey, string>)[key] = from; // not saved: as it was
       throw e;
@@ -839,7 +878,7 @@ export class Hub {
       "# A Malachite hub (github.com/paperboatlab/malachite). Set from its Settings or `paperboat hub config`.",
     ].concat(
       (Object.keys(c) as (keyof HubConfig)[]).map(
-        (k) => `${k} = ${typeof c[k] === "number" ? c[k] : JSON.stringify(c[k])}`,
+        (k) => `${k} = ${typeof c[k] === "number" ? c[k] : settingText(c[k] as string)}`,
       ),
     );
     // the settings are the top-level keys; the file's tables after them ([packages]) are kept as written. While the file
@@ -1007,17 +1046,20 @@ export class Hub {
     return rel.split("/").some(hiddenName);
   }
 
-  /** Whether `rel`, or a folder on the way to it, is a symbolic link: the tree lists no link and walks into none. */
-  linked(rel: string): boolean {
+  /** Whether `rel`, or a folder on the way to it, is a symbolic link: the tree lists no link and walks into none.
+   *  `known`: what was no link a moment ago, for many files: a folder is looked at once, not for each file in it. */
+  linked(rel: string, known = new Set<string>()): boolean {
     let at = this.root;
     for (const name of rel.split("/")) {
       if (!name) continue;
       at = path.join(at, name);
+      if (known.has(at)) continue;
       try {
         if (fs.lstatSync(at).isSymbolicLink()) return true;
       } catch {
         return false; // not there (yet, or any more): nothing to follow
       }
+      known.add(at);
     }
     return false;
   }
@@ -1079,7 +1121,8 @@ export class Hub {
   /** Calls `on` with the hub-relative path of what changes (a file or a folder; whoever changed it), but what
    *  the tree hides (dot folders, node_modules, a write in progress, what `ignore` names). On Linux one watch per folder: Node's own
    *  recursive watch there also watches every file, stats it on each change, and loses a file once a rename
-   *  replaces it (every save here is one), so a note saved once never showed a change from outside again. */
+   *  replaces it (every save here is one), so a note saved once never showed a change from outside again. A folder the
+   *  computer has no watch left for is said once (`notice`). */
   watch(on: (rel: string) => void): { close: () => void } {
     const tell = (rel: string) => {
       if (!this.hidden(rel) && !this.ignored(rel)) on(rel);
@@ -1089,6 +1132,7 @@ export class Hub {
       return { close: () => w.close() };
     }
     const dirs = new Map<string, fs.FSWatcher>();
+    let said = false;
     const drop = (rel: string) => {
       for (const [k, w] of dirs)
         if (k === rel || k.startsWith(`${rel}/`)) {
@@ -1113,9 +1157,13 @@ export class Hub {
           }
         });
         ds = fs.readdirSync(abs, { withFileTypes: true });
-      } catch {
+      } catch (e) {
+        // gone already, or no watch left on this computer
+        if (said || !["EMFILE", "ENFILE", "ENOSPC"].includes((e as NodeJS.ErrnoException).code ?? "")) return;
+        said = true;
+        this.notice(say("malachite.msg.not-watched", { hub: this.name }));
         return;
-      } // gone already
+      }
       w.on("error", () => drop(rel));
       dirs.set(rel, w);
       for (const d of ds) if (d.isDirectory()) add(rel ? `${rel}/${d.name}` : d.name);
@@ -1146,10 +1194,51 @@ export class Hub {
   }
 
   read(rel: string): string {
+    return this.bytes(rel).toString("utf8");
+  }
+
+  /** A file's bytes, opened as `open` does. */
+  bytes(rel: string, check?: (at: string) => void): Buffer {
+    return this.opened(rel, (fd) => fs.readFileSync(fd), check);
+  }
+
+  /** What `use` makes of the file `rel`, open for as long as that takes. */
+  opened<T>(rel: string, use: (fd: number) => T, check?: (at: string) => void): T {
+    const fd = this.open(rel, check);
+    try {
+      return use(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+  }
+
+  /** Opens the file `rel` beneath the hub (the kit's `openWithin`); who calls closes it. Refused when who acts now may
+   *  not read it where it is, another place than `rel` when a link leads there. `check` gets that place too, and what
+   *  it throws refuses the file. */
+  open(rel: string, check?: (at: string) => void): number {
     const abs = this.resolve(rel);
-    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile())
-      throw new HubError(say("malachite.msg.file-not-found", { path: rel }), 404);
-    return fs.readFileSync(abs, "utf8");
+    const none = () => new HubError(say("malachite.msg.file-not-found", { path: rel }), 404);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) throw none();
+    try {
+      return openWithin(this.root, abs, {
+        check: (at) => {
+          checkWho(at, "read");
+          check?.(at);
+        },
+      });
+    } catch (e) {
+      if (!(e instanceof WriteError)) throw e;
+      if (e.reason === "link") throw new HubError(say("malachite.msg.outside-hub"));
+      throw e.status === 404 ? none() : e;
+    }
+  }
+
+  /** `open`'s check for what goes by its name: one with no dot folder in it leads to no file in one. */
+  asNamed(rel: string) {
+    const dotted = (p: string) => p.split("/").some((s) => s.startsWith("."));
+    return (at: string) => {
+      if (dotted(at) && !dotted(rel)) throw new HubError(say("malachite.msg.file-not-found", { path: rel }), 404);
+    };
   }
 
   /** Where the file that was at `rel` is now, when a rename or a move in this hub took it from there (this server's
@@ -1172,7 +1261,7 @@ export class Hub {
     return at && at !== rel && fs.existsSync(this.resolve(at)) && mayRead(at) ? at : undefined;
   }
 
-  /** Writes a note; a sealed one refuses (corrections are annotations or a new note). `base`: the hash of the text
+  /** Writes a note; a sealed one refuses (corrections go in a new note). `base`: the hash of the text
    *  the new one was made on; a file that holds another by now (another window or program wrote it) is left, and said
    *  (`MovedOn`), and one that was renamed or moved away isn't made again (`Moved`). Without one, written whatever is
    *  there. */
@@ -1181,7 +1270,7 @@ export class Hub {
     const abs = this.resolve(rel);
     // asked of the file as it is when the new one is whole, right before that takes its place
     const check = () => {
-      const now = fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null;
+      const now = fs.existsSync(abs) ? this.read(rel) : null;
       const to = base !== undefined ? this.movedTo(rel) : undefined;
       if (to) throw new Moved(rel, to);
       if (now !== null && split(now).props.sealed)
@@ -1189,25 +1278,26 @@ export class Hub {
       if (split(text).props.sealed) throw new HubError(say("malachite.msg.seal-by-writing"), 409);
       if (base !== undefined && now !== null && now !== text && textHash(now) !== base) throw new MovedOn(rel, now);
     };
-    // the check and the write are one, for two servers on this hub too
-    withLock(path.join(paperboatHome(), "hubs", this.conf.id, "write.lock"), () => this.put(abs, text, check));
+    // the check and the write are one for every server on this hub (a share's too), and for Paperboat's own programs
+    held(this.real(abs), () => this.put(abs, text, check));
     this.log("note.updated", rel);
   }
 
-  /** One front matter property set (a board card moved to a column), or removed with "". */
-  setProp(rel: string, key: string, value: string) {
+  /** A card of a board moved from the column `from` to `to`, "" the one for none: that value of its property `key`. */
+  setProp(rel: string, key: string, to: string, from = "") {
     this.writable(rel);
     if (!/^[A-Za-z_][\w-]*$/.test(key) || ["id", "sealed", "sealed_by", "hash"].includes(key))
       throw new HubError(say("malachite.msg.not-a-property", { key }), 400);
-    const abs = this.resolve(rel),
-      { props, body } = split(fs.readFileSync(abs, "utf8"));
-    if (props.sealed) throw new HubError(say("malachite.msg.note-sealed", { path: rel }), 409);
-    const from = props[key] ?? "";
-    if (String(from) === value) return; // a card dropped where it was
-    if (value) props[key] = value;
-    else delete props[key];
-    this.put(abs, join(props, body));
-    this.log("note.property", rel, { key, from, to: value });
+    const abs = this.resolve(rel);
+    held(this.real(abs), () => {
+      const text = this.read(rel),
+        { props } = split(text);
+      if (props.sealed) throw new HubError(say("malachite.msg.note-sealed", { path: rel }), 409);
+      const next = moveCard(text, key, from, to);
+      if (next === text) return; // a card dropped where it was
+      this.put(abs, next);
+      this.log("note.property", rel, { key, from: props[key] ?? "", to: split(next).props[key] ?? "" });
+    });
   }
 
   /** A save of what the person edits (a note, a source file, a view): a link in the file's place stays, and the file
@@ -1221,6 +1311,7 @@ export class Hub {
    *  one (`NOTE_OWN`: its own id, time, author and title, and no seal), its first heading (outside code) the title. */
   create(dir: string, title: string, kind = "note", template?: string): string {
     this.writable(dir);
+    this.noFileAt(dir);
     const base =
       title
         .trim()
@@ -1309,8 +1400,19 @@ export class Hub {
     }
   }
 
+  /** Refused in words when `rel`, or a folder on the way to it, is a file: nothing is made inside one. */
+  private noFileAt(rel: string) {
+    let at = this.root;
+    for (const part of this.rel(this.resolve(rel)).split("/")) {
+      at = path.join(at, part);
+      const s = fs.statSync(at, { throwIfNoEntry: false });
+      if (s && !s.isDirectory()) throw new HubError(say("malachite.msg.not-a-folder", { path: this.rel(at) }), 409);
+    }
+  }
+
   mkdir(rel: string) {
     this.writable(rel);
+    this.noFileAt(rel);
     fs.mkdirSync(this.resolve(rel), { recursive: true });
     this.log("folder.created", rel);
   }
@@ -1365,7 +1467,7 @@ export class Hub {
           ta = this.resolve(t),
           copy = shared.has(f);
         fs.mkdirSync(path.dirname(ta), { recursive: true });
-        if (copy) fs.copyFileSync(fa, ta, fs.constants.COPYFILE_EXCL);
+        if (copy) writeNew(ta, this.bytes(f), { within: this.root });
         else fs.renameSync(fa, ta);
         done.push([fa, ta, copy]);
       }
@@ -1481,27 +1583,27 @@ export class Hub {
     return this.bin.clear(keep, now);
   }
 
-  /** Seal: freeze the body, record who, when and its hash. Afterwards the note only takes annotations. */
+  /** Seal: freeze the body, record who, when and its hash. Afterwards the note can't be changed. */
   seal(rel: string) {
     this.writable(rel);
     const abs = this.resolve(rel);
-    const { props, body } = split(this.read(rel));
-    if (props.sealed) throw new HubError(say("malachite.msg.already-sealed", { path: rel }), 409);
-    const hash = bodyHash(body);
-    this.put(
-      abs,
-      join(
-        {
+    held(this.real(abs), () => {
+      const text = this.read(rel),
+        { props, body } = split(text);
+      if (props.sealed) throw new HubError(say("malachite.msg.already-sealed", { path: rel }), 409);
+      const hash = bodyHash(body);
+      this.put(
+        abs,
+        patch(text, {
           ...props,
           status: "sealed",
           sealed: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
           sealed_by: this.actor,
           hash: `sha256:${hash}`,
-        },
-        body,
-      ),
-    );
-    this.log("note.sealed", rel, { hash: `sha256:${hash}` });
+        }),
+      );
+      this.log("note.sealed", rel, { hash: `sha256:${hash}` });
+    });
   }
 
   /** The append-only activity log: a file per machine and month, so two machines never write the same file

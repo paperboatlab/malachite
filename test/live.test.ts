@@ -310,6 +310,99 @@ test("presence is ephemeral and scoped to the signed-in window's current note an
   }
 });
 
+test("the computer that shares the hub has the others' places in its own window, and they have its", {
+  skip,
+  timeout: 15000,
+}, async () => {
+  const t = await shared();
+  const links: WebSocket[] = [];
+  try {
+    const own = await t.window("", "own-window-1", { own: true }),
+      second = await t.window("", "own-window-2", { own: true }),
+      ada = await t.window("Ada", "ada-window-1");
+    const here = `http://127.0.0.1:${t.port}`;
+    const plug = (id: string, origin: string | undefined, at = here, cookie?: string) =>
+      new WebSocket(`${at.replace("http:", "ws:")}/api/live/socket?window=${id}`, {
+        headers: { ...(origin && { origin }), ...(cookie && { cookie }) },
+      });
+    // a browser lets any site open a socket to this computer: only the server's own page gets one, for its own window
+    for (const [id, origin] of [
+      [own.id, "http://elsewhere.test"],
+      [own.id, undefined],
+      [ada.id, here],
+      ["no-window-1", here],
+    ] as const) {
+      const ws = plug(id, origin);
+      links.push(ws);
+      const opened = await new Promise((r) => {
+        ws.once("open", () => r(true));
+        ws.once("error", () => r(false));
+      });
+      assert.equal(opened, false, `${id} from ${origin}`);
+    }
+    const places = new Map<string, Heard[]>(),
+      sessions = new Map<string, string>(),
+      sockets = new Map<string, WebSocket>();
+    for (const w of [own, second, ada]) {
+      sessions.set(w.id, (await w.post("join", { path: "a.md", scoped: true })).json.session);
+      const ws = w === ada ? plug(w.id, t.there, t.there, w.cookie) : plug(w.id, here);
+      links.push(ws);
+      sockets.set(w.id, ws);
+      const heard: Heard[] = [];
+      places.set(w.id, heard);
+      ws.on("message", (raw) => {
+        const { event } = JSON.parse(String(raw));
+        if (event?.type === "live-presence") heard.push(event);
+      });
+      await once(ws, "open");
+    }
+    const point = (id: string, pos: number) =>
+      sockets.get(id)!.send(
+        JSON.stringify({
+          type: "presence",
+          body: {
+            path: "a.md",
+            session: sessions.get(id),
+            epoch: 1,
+            version: 0,
+            pointer: { pos },
+            selection: null,
+          },
+        }),
+      );
+    point(ada.id, 3);
+    await until(() => places.get(own.id)!.length === 1 && places.get(second.id)!.length === 1);
+    assert.equal(places.get(own.id)![0].name, "Ada");
+    assert.equal(places.get(own.id)![0].value.pointer.pos, 3);
+    point(own.id, 5);
+    await until(() => places.get(ada.id)!.length === 1);
+    const [mine] = places.get(ada.id)!;
+    assert.equal(mine.name, "Owner");
+    const listed = ada.who().find((p) => p.name === "Owner")!;
+    assert.equal(mine.color, listed.color, "the colour it has among the people here");
+    assert.equal(places.get(second.id)!.length, 1, "one's own other window shows no cursor of one's own");
+    // what it types goes over its socket too, to a guest and to its own other window
+    const socket = sockets.get(own.id)!,
+      reply = once(socket, "message");
+    const body = {
+      window: own.id,
+      path: "a.md",
+      session: sessions.get(own.id),
+      epoch: 1,
+      version: 0,
+      steps: [type(NOTE, "one", " more")],
+    };
+    socket.send(JSON.stringify({ type: "request", id: "1", route: "steps", body }));
+    assert.equal(JSON.parse(String((await reply)[0])).status, 200);
+    await until(() => t.text().includes("one more"));
+    sockets.get(own.id)!.terminate();
+    await until(() => places.get(ada.id)!.at(-1)!.value === null);
+  } finally {
+    for (const ws of links) ws.terminate();
+    await t.close();
+  }
+});
+
 test("socket edits require the signed-in stream, writable note and current session for each batch", {
   skip,
   timeout: 15000,
@@ -420,6 +513,31 @@ test("two windows in one note: each change is taken once, in the order the serve
       ],
     );
     assert.deepEqual(t.blame(), ["Owner: # Pump", "Ada: one by Ada", "Bo: two by Bo", "Owner: three"]);
+  } finally {
+    await t.close();
+  }
+});
+
+test("an empty line at a note's end is the others' too, and the file isn't written until something stands in it", {
+  skip,
+}, async () => {
+  const t = await shared();
+  try {
+    const ada = await t.window("Ada", "ada-window-1"),
+      bo = await t.window("Bo", "bo-window-1"),
+      file = path.join(t.root, "a.md"),
+      end = parse(NOTE).content.size,
+      put = (at: number, node: Node) =>
+        new ReplaceStep(at, at, new Slice(Fragment.from(node), 0, 0)).toJSON() as unknown;
+    await ada.join("a.md");
+    await bo.join("a.md");
+    fs.utimesSync(file, 1000, 1000);
+    await ada.steps("a.md", 1, 0, [put(end, schema.nodes.paragraph.create())]);
+    await until(() => bo.of("live-steps").length === 1 && ada.of("live-saved").at(-1)?.version === 1);
+    assert.deepEqual([t.text(), fs.statSync(file).mtimeMs], [NOTE, 1_000_000]);
+    await ada.steps("a.md", 1, 1, [put(end + 1, schema.text("four"))]);
+    await until(() => ada.of("live-saved").at(-1)?.version === 2);
+    assert.equal(t.text(), `${NOTE}\nfour\n`);
   } finally {
     await t.close();
   }
@@ -2410,6 +2528,37 @@ for (const reason of ["delete", "seal", "stream"] as const)
       live.stop();
     }
   });
+
+test("another server's change that comes right before a live note is written stays, and so does what was typed", async () => {
+  const root = makeHub(path.join(tmp, "two"), { id: "h_two", name: "two" }),
+    file = path.join(root, "a.md");
+  fs.writeFileSync(file, NOTE);
+  const hub = new Hub(root),
+    theirs = new Hub(root),
+    edits = new Edits(hub, new History(hub)),
+    live = new Live({ hub: () => hub, edits: () => edits, commit: () => edits.version(), writeMs: 10 }),
+    res = { write: () => {}, end: () => {} } as unknown as http.ServerResponse,
+    write = hub.write.bind(hub);
+  let first = true;
+  hub.write = (...of) => {
+    if (first) theirs.setProp("a.md", "status", "done"); // a card dragged in the window of the other server
+    first = false;
+    write(...of);
+  };
+  try {
+    live.open(res, "own-window-1", null);
+    live.join({ window: "own-window-1", path: "a.md" }, null);
+    live.steps(
+      { window: "own-window-1", path: "a.md", epoch: 1, version: 0, steps: [type(NOTE, "one", " typed")] },
+      null,
+    );
+    await until(() => fs.readFileSync(file, "utf8").includes("\none typed\n"));
+    assert.match(fs.readFileSync(file, "utf8"), /^status: done$/m);
+  } finally {
+    live.close();
+    live.stop();
+  }
+});
 
 test("a note that can't be written: nothing is lost, the windows are told, and it is written when it can", async () => {
   const root = makeHub(path.join(tmp, "held"), { id: "h_held", name: "held" });

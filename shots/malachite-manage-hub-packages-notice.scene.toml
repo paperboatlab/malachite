@@ -1,0 +1,49 @@
+version = 1
+app = "malachite"
+name = "malachite-manage-hub-packages-notice"
+
+[shots]
+date = "2026-11-24T10:00:00"
+
+[shots.crop]
+on = { css = "[data-shot=top]" }
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "furuta/Furuta Lab"
+wait = { text = "Install all (1)" }
+
+[[step]]
+sleep = 8
+
+
+[[step]]
+eval = "const d = document.body.appendChild(document.createElement('div')); d.setAttribute('data-shot', 'top'); d.style.cssText = 'position:fixed;left:0;top:0;width:1440px;height:224px;pointer-events:none'; for (const [n, x, y] of [['m1', 818, 77], ['m2', 452, 159]]) { const a = document.body.appendChild(document.createElement('div')); a.setAttribute('data-shot', n); a.style.cssText = 'position:fixed;pointer-events:none;width:2px;height:2px;left:' + x + 'px;top:' + y + 'px'; }"
+
+[[step]]
+eval = "const e = [...document.querySelectorAll('*')].find(e => !e.children.length && /^isn't installed: .* fits$/.test(e.textContent.trim())); if (!e) throw new Error('no line'); e.setAttribute('data-shot', 'fits')"
+
+[[mark]]
+kind = "number"
+n = 1
+on = { css = "[data-shot=m1]" }
+place = "center"
+
+[[mark]]
+kind = "number"
+n = 2
+on = { css = "[data-shot=m2]" }
+place = "center"
+
+[[mark]]
+kind = "number"
+n = 3
+on = { css = "[data-shot=fits]" }
+place = "right"
+
+[[mark]]
+kind = "number"
+n = 4
+on = { text = "Install all (1)" }
+place = "left"

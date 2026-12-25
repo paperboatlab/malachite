@@ -7,10 +7,12 @@ import path from "node:path";
 import { test } from "node:test";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
+import { standInCli, trustedHubs } from "./standIn.ts";
 
 const tmp = (p: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));
 const home = tmp("ws-pb-");
 process.env.PAPERBOAT_HOME = home;
+process.env.PAPERBOAT_BIN = standInCli(home, [], home);
 
 test("the hub switches at runtime; a plain folder asks; the store follows", async () => {
   const a = tmp("ws-a-"),
@@ -87,6 +89,80 @@ test("the hub switches at runtime; a plain folder asks; the store follows", asyn
     // settings.json: test/settings.test.ts
     assert.ok(!fs.readdirSync(home).some((f) => f.endsWith(".tmp")));
   } finally {
+    server.close();
+  }
+});
+
+test("Make it a hub goes through `paperboat hub new`: what it had to leave in an old trash is said, once", async () => {
+  const lab = path.join(tmp("ws-make-"), 'Furuta "Lab"'),
+    was = process.env.PAPERBOAT_BIN;
+  fs.mkdirSync(lab);
+  const trashLeft = [{ path: ".julix/trash/2026-09-01T10-00-00-000Z-0a1b2c", why: "permission is denied" }];
+  process.env.PAPERBOAT_BIN = standInCli(tmp("ws-make-bin-"), [], home, { trashLeft });
+  const { server } = serve(null, 0, new Control(path.join(home, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const base = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
+  const make = (folder: string) =>
+    fetch(`${base}/api/workspace`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: base },
+      body: JSON.stringify({ path: folder, make: true }),
+    }).then(async (r) => ({ status: r.status, json: await r.json() }));
+  const asked = () => fetch(`${base}/api/workspace`).then((r) => r.json());
+  try {
+    const made = await make(lab);
+    assert.equal(made.status, 200, JSON.stringify(made.json));
+    const toml = fs.readFileSync(path.join(lab, ".paperboat", "hub.toml"), "utf8");
+    assert.match(toml, /^name = "Furuta Lab"$/m, "the folder's name, as a hub's name can be");
+    assert.ok(toml.includes(`id = "${made.json.workspace.hub}"`), "the hub the command made");
+    assert.deepEqual(trustedHubs(), [], "the folder may be another's: it isn't trusted");
+    const [said, ...more] = (await asked()).notices;
+    assert.deepEqual([said.id, more], ["malachite.msg.old-trash-left", []]);
+    assert.ok(said.detail.includes(`${trashLeft[0].path} (${trashLeft[0].why})`), said.detail);
+    assert.deepEqual((await asked()).notices, []);
+
+    // the command refuses (your home folder, say): its words, the folder as it was, and the hub that is open stays
+    const bin = path.join(tmp("ws-refuse-"), "paperboat"),
+      plain = tmp("ws-refused-");
+    fs.writeFileSync(bin, `#!/bin/sh\necho '{"error":"it is your home folder"}'\nexit 2\n`, { mode: 0o755 });
+    process.env.PAPERBOAT_BIN = bin;
+    const refused = await make(plain);
+    assert.deepEqual([refused.status, refused.json.error], [502, "paperboat hub new: it is your home folder"]);
+    assert.deepEqual(fs.readdirSync(plain), []);
+    assert.equal((await asked()).workspace.root, lab);
+
+    // a link as .paperboat: refused before the command runs, so nothing is written through it
+    const elsewhere = tmp("ws-elsewhere-");
+    fs.symlinkSync(elsewhere, path.join(plain, ".paperboat"));
+    assert.match((await make(plain)).json.error, /\.paperboat is a link, not a folder/);
+    assert.deepEqual(fs.readdirSync(elsewhere), []);
+
+    // a Paperboat before 0.17.0 has no `hub untrust`, and its `hub new` trusts too: `hub remove` takes the trust
+    const older = path.join(tmp("ws-older-"), "paperboat"),
+      words = path.join(path.dirname(older), "said"),
+      standIn = standInCli(path.dirname(older), [], home),
+      theirs = tmp("ws-theirs-");
+    fs.writeFileSync(
+      older,
+      `#!/bin/sh
+printf '%s\\n' "$*" >> "${words}"
+[ "$1 $2" = "hub untrust" ] && { echo '{"error":"no command","msg":"paperboat.msg.no-command-in-group"}'; exit 2; }
+exec "${standIn}" "$@"
+`,
+      { mode: 0o755 },
+    );
+    process.env.PAPERBOAT_BIN = older;
+    const kept = await make(theirs);
+    assert.equal(kept.json.workspace.root, theirs, JSON.stringify(kept.json));
+    assert.deepEqual(trustedHubs(), [], "nothing is trusted");
+    assert.ok(fs.readFileSync(words, "utf8").includes(`hub remove ${theirs} --json\n`));
+    const listed = await fetch(`${base}/api/hubs`).then((r) => r.json());
+    assert.ok(
+      listed.some((h: { path: string; trusted: boolean }) => h.path === theirs && !h.trusted),
+      "opened, it is on the list again",
+    );
+  } finally {
+    process.env.PAPERBOAT_BIN = was;
     server.close();
   }
 });

@@ -103,7 +103,8 @@ export class EmbedView implements NodeView {
       setTimeout(() => {
         if (!this.closed) this.slots?.pick?.(this.dom, this.slot());
       });
-    // a click on an embed (not on what is in it: a button, a link, a player, the caption, a diagram) picks another
+    // a click on an embed (not on what is in it: a button, a link, a player, the caption, a diagram, a 3D file, a results
+    // plot) picks another
     this.dom.addEventListener("click", (e) => {
       const a = this.node.attrs as EmbedAttrs;
       if (
@@ -111,7 +112,7 @@ export class EmbedView implements NodeView {
         this.closed ||
         a.draft ||
         (e.target as Element).closest(
-          "button, a, input, textarea, select, video, audio, iframe, .dg-fig, .dg-surf, .media:not(.img)",
+          "button, a, input, textarea, select, video, audio, iframe, .dg-fig, .dg-surf, .mesh-view, .pb-results, .media:not(.img)",
         )
       )
         return;

@@ -13,6 +13,8 @@ import type { Toast } from "@paperboatlab/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { api, movedOn, NoAnswer, wentTo } from "./api.ts";
+import { sameNote } from "./editor/mergeDoc.ts";
+import { extOf } from "./files.tsx";
 import { toast } from "./help.ts";
 import { merge3 } from "./merge.ts";
 
@@ -222,10 +224,13 @@ export function useDraft(o: {
             const mine = textOf(p); // the newest typed in it
             if (mine === undefined) return;
             // a save whose answer was lost did arrive when the file has all that it changed: typing went on from there
-            const arrived = unsure.current.get(p)?.find((t) => {
-              const m = merge3(base, t, theirs);
-              return !m.clashes && m.text === theirs;
-            });
+            const maybe = unsure.current.get(p) ?? [];
+            const arrived = maybe.some((t) => extOf(p) === "md" && sameNote(t, theirs))
+              ? theirs
+              : maybe.find((t) => {
+                  const m = merge3(base, t, theirs);
+                  return !m.clashes && m.text === theirs;
+                });
             unsure.current.delete(p);
             if (arrived !== undefined) disk.current.set(p, arrived);
             const m = merge3(arrived ?? base, mine, theirs);
@@ -429,11 +434,13 @@ export function useDraft(o: {
     if (kept.current.has(path)) kept.current.set(path, text);
   };
   /** `p` isn't edited together any more. What the server hasn't saved of it is saved now as in any other file, made on
-   *  the text the server had last (`confirmed`). False: there is nothing to save. */
-  const liveEnded = (p: string, text: string, confirmed: string, shown: boolean) => {
-    if (textOf(p) === undefined && text === confirmed) return false;
+   *  the text its file had last (`file`), or on one of `sent`, which it may have by now. False: there is nothing to
+   *  save. */
+  const liveEnded = (p: string, text: string, file: string, sent: string[], shown: boolean) => {
+    if (textOf(p) === undefined && text === file) return false;
     hold(p, text, shown);
-    disk.current.set(p, confirmed);
+    disk.current.set(p, file);
+    unsure.current.set(p, [...sent, file]); // the file's own layout, as a line's closing space, isn't in the live note
     void send(p);
     return true;
   };

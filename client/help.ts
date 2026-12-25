@@ -1,13 +1,14 @@
 // Malachite's help ids and its way into the docs (paperboat-ui docs/export.md): every panel, page and dialog has a
 // stable id; F1 with the focus in one opens its page in the docs' Interface reference, and a message's Learn more its
-// entry in Messages, both at the docs of the version running (`next` for a build that isn't a release: __DOCS__,
-// scripts/build.ts). `npm run docs:export` writes INTERFACE and the catalogue (shared/messages.ts) to
-// docs/export/help-ids.json.
-import { appDocs, describe } from "@paperboatlab/ui";
+// entry in Messages. Both open the kit's docs window on the docs this build made of docs/ (dist/docs, scripts/build.ts),
+// so they are this version's and need no connection. `npm run docs:export` writes INTERFACE and the catalogue
+// (shared/messages.ts) to docs/export/help-ids.json.
+import { appDocs, describe, type GuidePage, guideItems } from "@paperboatlab/ui";
 import type { HelpEntry } from "@paperboatlab/ui/export";
 import { MESSAGES } from "../shared/messages.ts";
 
 declare const __DOCS__: string; // scripts/build.ts: a release's version, else "next"
+declare const __GUIDE__: GuidePage[]; // and the pages in docs/
 
 /** The app's name in the docs' URLs. */
 export const APP = "malachite";
@@ -62,10 +63,11 @@ export const INTERFACE = [
   { id: "malachite.dialog.app-switcher", kind: "dialog", title: "Switch app" },
 ] as const satisfies readonly HelpEntry[];
 
-/** The ids by name (`HELP.files`), the docs at this version (a release's own, else "next": __DOCS__, the kit's
- *  docsVersion in scripts/build.ts), a catalogue message as a toast with Learn more (`toast`, `news` for one the
- *  server worded, and `failed` for what went wrong: the first line of its words, and Details for all of them), F1 and
- *  Malachite's docs: the kit's appDocs, from Malachite's ids and messages. */
+/** The ids by name (`HELP.files`), the docs' version (a release's own, else "next": __DOCS__, the kit's docsVersion
+ *  in scripts/build.ts), a catalogue message as a toast with Learn more (`toast`, `news` for one the server worded, and
+ *  `failed` for what went wrong: the first line of its words, and Details for all of them), F1 and the docs window
+ *  (`docsWindow`, `openDocs`): the kit's appDocs, from Malachite's ids and messages. `docsAt` and `docsUrl` name a
+ *  message's page by its address on the docs site, which Learn more reads the id from. */
 /** A message's words with its keys as this machine shows them: "Ctrl Z" is "⌘ Z" on a Mac (the kit's describe). The
  *  catalogue keeps the registry's form, which its docs page shows. */
 export const keyWords = (text: string) => text.replace(/\bCtrl\b/g, () => describe("Ctrl"));
@@ -75,9 +77,18 @@ const SHOWN = MESSAGES.map((m: { title: string; detail?: string }) => ({
   ...(m.detail !== undefined ? { detail: keyWords(m.detail) } : {}),
 })) as unknown as typeof MESSAGES;
 
-export const { HELP, docsAt, docsUrl, toast, news, failed, f1Key, openDocs } = appDocs({
+/** Where the docs this build made are served: beside the app's page, and Malachite reader's page stands a folder below
+ *  it. Relative, so a guest of a shared hub reads the host's. */
+const DOCS_AT = typeof location === "object" && /\/reader\/[^/]*$/.test(location.pathname) ? "../docs/" : "docs/";
+
+const docs = appDocs({
   app: APP,
+  reader: DOCS_AT,
   version: typeof __DOCS__ === "string" ? __DOCS__ : undefined,
   ids: INTERFACE,
   messages: SHOWN,
 });
+export const { HELP, docsAt, docsUrl, toast, news, failed, f1Key, openDocs, docsWindow } = docs;
+
+/** Ctrl K's rows for the guide's pages. */
+export const GUIDE_ITEMS = guideItems(typeof __GUIDE__ === "object" ? __GUIDE__ : [], docs.openPage);

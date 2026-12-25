@@ -1,0 +1,73 @@
+version = 1
+# corners 14
+app = "malachite"
+name = "malachite-add-pictures-and-files-editor"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=projects/tank-level/notes/step-response-5cm.md"
+[shots.crop]
+on = { css = "[role=dialog]" }
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "tank/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 3
+
+[[step]]
+eval = "document.querySelector('[data-help=\"malachite.panel.note\"] img').scrollIntoView({block:'center'})"
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "document.querySelector('[title=\"Edit (crop, rotate)\"], [aria-label=\"Edit (crop, rotate)\"]').click()"
+
+[[step]]
+sleep = 3
+
+[[step]]
+press = "a"
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "const [a,b,c,d] = [512,387,579,308], el = document.elementFromPoint(a,b); for (const [t,x,y,k] of [['pointerdown',a,b,1],['pointermove',(a+c)/2,(b+d)/2,1],['pointermove',c,d,1],['pointerup',c,d,0]]) el.dispatchEvent(new PointerEvent(t, {bubbles:true, clientX:x, clientY:y, pointerId:1, pointerType:'mouse', button:0, buttons:k, isPrimary:true}))"
+
+[[step]]
+sleep = 1
+
+[[step]]
+press = "n"
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "const [a,b,c,d] = [232,619,232,619], el = document.elementFromPoint(a,b); for (const [t,x,y,k] of [['pointerdown',a,b,1],['pointermove',(a+c)/2,(b+d)/2,1],['pointermove',c,d,1],['pointerup',c,d,0]]) el.dispatchEvent(new PointerEvent(t, {bubbles:true, clientX:x, clientY:y, pointerId:1, pointerType:'mouse', button:0, buttons:k, isPrimary:true}))"
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "const [a,b,c,d] = [791,714,791,714], el = document.elementFromPoint(a,b); for (const [t,x,y,k] of [['pointerdown',a,b,1],['pointermove',(a+c)/2,(b+d)/2,1],['pointermove',c,d,1],['pointerup',c,d,0]]) el.dispatchEvent(new PointerEvent(t, {bubbles:true, clientX:x, clientY:y, pointerId:1, pointerType:'mouse', button:0, buttons:k, isPrimary:true}))"
+
+[[step]]
+sleep = 1
+
+[[step]]
+press = "c"
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = "const [a,b,c,d] = [150,212,826,790], el = document.elementFromPoint(a,b); for (const [t,x,y,k] of [['pointerdown',a,b,1],['pointermove',(a+c)/2,(b+d)/2,1],['pointermove',c,d,1],['pointerup',c,d,0]]) el.dispatchEvent(new PointerEvent(t, {bubbles:true, clientX:x, clientY:y, pointerId:1, pointerType:'mouse', button:0, buttons:k, isPrimary:true}))"
+
+[[step]]
+sleep = 1

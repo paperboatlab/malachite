@@ -7,15 +7,16 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import type { Command, SearchItem } from "@paperboatlab/ui";
 import { build } from "esbuild";
+import { MESSAGES } from "../shared/messages.ts";
 
 const out = path.join(import.meta.dirname, "../node_modules/.cache/search-words-test.mjs");
 await build({
   stdin: {
     contents: `
-      export { indexRows, searchRows } from "@paperboatlab/ui";
+      export { firstSteps, indexRows, searchRows } from "@paperboatlab/ui";
       export { DEFAULT_EDITOR_SETTINGS } from "@paperboatlab/ui/editor";
       export { malachiteCommands } from "./client/commands.ts";
-      export { firstSteps, searchItems } from "./client/searchItems.ts";
+      export { FIRST, searchItems } from "./client/searchItems.ts";
       export { COMMAND_WORDS } from "./client/searchWords.ts";`,
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
@@ -42,8 +43,8 @@ await build({
 const m = await import(pathToFileURL(out).href);
 
 const none = () => {};
-const INSERTS = ["jl:Julia cell", "py:Python cell", "table:table", "diagram:diagram", "weblink:web link…"]
-  .concat("webembed:web embed…")
+const INSERTS = ["jl:Julia cell", "py:Python cell", "table:table", "algorithm:algorithm", "diagram:diagram"]
+  .concat("weblink:web link…", "webembed:web embed…")
   .map((x) => ({ id: x.split(":")[0], label: `Insert ${x.split(":")[1]}`, run: none }));
 /** The window's commands: with a hub and a note with cells open, or with nothing. */
 const commandsOf = (hub: boolean, more = {}): Command[] =>
@@ -68,6 +69,7 @@ const TYPED: [want: string, ...typed: string[]][] = [
   ["Insert Julia cell", "julia cell", "code block", "insert julia", "add code", "julia code", "julia"],
   ["Insert Python cell", "python cell", "insert python", "code snippet", "python block", "python", "pyton"],
   ["Insert table", "insert table", "table", "add grid", "rows columns", "grid", "spreadsheet"],
+  ["Insert algorithm", "algorithm", "pseudocode", "insert steps", "numbered steps", "while loop", "procedure"],
   ["Insert diagram", "diagram", "flowchart", "mermaid", "draw arrows", "draw", "arrows", "boxes arrows"],
   ["Run all cells", "run all", "evaluate notebook", "execute all cells", "calculate everything", "compute all"],
   ["Export note as HTML…", "export html", "share as webpage", "publish", "save as htm", "web page", "export"],
@@ -103,6 +105,25 @@ test("a name typed whole is the first row, and no two rows have one id", () => {
   assert.equal(new Set(rows.map((r) => r.id)).size, rows.length);
 });
 
+test("a web embed is found as the picture it shows, not as a video", () => {
+  for (const q of ["picture on the web", "online picture"]) assert.ok(found(q).includes("Insert web embed…"), q);
+  for (const q of ["youtube", "video"]) assert.ok(!found(q).includes("Insert web embed…"), q);
+});
+
+test("a message that sends you to a menu names an item it has", () => {
+  const labels = new Set([...commands, ...commandsOf(false)].map((c) => c.label)),
+    named = MESSAGES.flatMap((x) =>
+      [...`${x.meaning} ${x.fix}`.matchAll(/(?:File|Edit|View|Note|Help) › ([^.,;:()]*?…|[^.,;:()]*)/g)].map(
+        (f) => f[1],
+      ),
+    );
+  assert.ok(named.length > 2);
+  assert.deepEqual(
+    named.filter((n) => !labels.has(n.trim())),
+    [],
+  );
+});
+
 test("every command says what it does in one sentence and has other words", () => {
   for (const [id, { description, alias }] of Object.entries(
     m.COMMAND_WORDS as Record<string, { description: string; alias: string[] }>,
@@ -113,19 +134,19 @@ test("every command says what it does in one sentence and has other words", () =
   // the kit has the words of File, Focus mode, Editor keys, Show files, Switch app… and Keep open
   const kits = /^(file\.|editor\.keys\.|hub\.|view\.focus$|tab\.keep$)/;
   assert.deepEqual(
-    commands.filter((c) => !c.quiet && !kits.test(c.id) && !(c.description && c.alias)).map((c) => c.id),
+    commands.filter((c) => !c.quiet && !c.sub && !kits.test(c.id) && !(c.description && c.alias)).map((c) => c.id),
     [],
   );
 });
 
 test("what Ctrl K starts with: the ways to begin that can run now; what can't run says why", () => {
-  assert.deepEqual(m.firstSteps(true, rows), ["file.new", "note.jl", "reader.open", "help.docs"]);
+  assert.deepEqual(m.firstSteps(m.FIRST.hub, rows), ["file.new", "note.jl", "reader.open", "help.docs"]);
   assert.deepEqual(
-    m.firstSteps(true, rowsOf(commandsOf(true, { note: null, current: null }))),
+    m.firstSteps(m.FIRST.hub, rowsOf(commandsOf(true, { note: null, current: null }))),
     ["file.new", "reader.open", "help.docs"],
     "no note open: no cell to insert",
   );
-  assert.deepEqual(m.firstSteps(false, rowsOf(commandsOf(false))), [
+  assert.deepEqual(m.firstSteps(m.FIRST.none, rowsOf(commandsOf(false))), [
     "file.connect",
     "file.openFolder",
     "file.open",

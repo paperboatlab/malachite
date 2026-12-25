@@ -1,0 +1,60 @@
+version = 1
+app = "malachite"
+name = "malachite-work-in-a-shared-hub-people"
+
+[shots.crop]
+on = [{ css = "[role=menu]", pad = [0, 52] }, { label = "Panels: show or hide" }, { label = "New note", nth = 1 }]
+pad = 16
+
+[open]
+url = "http://127.0.0.2:32041/"
+wait = { css = "#name" }
+
+# SHARE-CODE: the code the terminal of the shared hub shows. Put it here to take the picture, never commit it.
+[[step]]
+click = { css = "#code" }
+
+[[step]]
+type = "SHARE-CODE"
+
+[[step]]
+click = { css = "#name" }
+
+[[step]]
+type = "Tomas"
+
+[[step]]
+click = { css = "button[type=submit]" }
+
+[[step]]
+wait = { text = "New note", nth = 1 }
+
+[[step]]
+press = "Control+k"
+
+[[step]]
+sleep = 1
+
+[[step]]
+type = "pump check"
+
+[[step]]
+sleep = 2
+
+[[step]]
+press = "Enter"
+
+[[step]]
+sleep = 5
+
+[[step]]
+click = { label = "Hide Links" }
+
+[[step]]
+sleep = 2
+
+[[step]]
+click = { label = "People" }
+
+[[step]]
+sleep = 2

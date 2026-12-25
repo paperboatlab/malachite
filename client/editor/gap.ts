@@ -14,9 +14,11 @@ import {
   TextSelection,
   type Command,
   type EditorState,
+  type Transaction,
 } from "prosemirror-state";
-import type { ResolvedPos } from "prosemirror-model";
+import type { Node, ResolvedPos } from "prosemirror-model";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
+import { schema } from "../../shared/noteDocument.ts";
 
 export { GapCursor };
 /** Whether the gap cursor can be at `$pos` (the package's own test; marked internal in its types). */
@@ -33,11 +35,41 @@ export const startSelection = (state: EditorState): Selection => {
   const $start = state.doc.resolve(0);
   return gapValid($start) ? new GapCursor($start) : Selection.atStart(state.doc);
 };
+/** Out of a block whose text shows only while the caret is in it (an equation, an algorithm), at `from`: the caret on the
+ *  line after it (or before it), else the gap cursor there (no line before a table, a snippet, an embed, or at the note's
+ *  end); else a new empty line, which writes nothing unless typed in. */
+export function leaveBlock(state: EditorState, from: number, node: Node, dir: 1 | -1): Transaction {
+  const tr = state.tr;
+  let pos = dir > 0 ? from + node.nodeSize : from;
+  const $pos = state.doc.resolve(pos),
+    next = dir > 0 ? $pos.nodeAfter : $pos.nodeBefore;
+  if (!next?.isTextblock && gapValid($pos)) return tr.setSelection(new GapCursor($pos)).scrollIntoView();
+  // no undo step of its own: Ctrl Z then takes back what was typed
+  if (!next?.isTextblock) {
+    tr.insert(pos, schema.nodes.paragraph.create()).setMeta("addToHistory", false);
+    pos += 1;
+  } else pos = dir > 0 ? pos + 1 : pos - 1;
+  return tr.setSelection(TextSelection.create(tr.doc, pos)).scrollIntoView();
+}
 /** Under the note's last block (the empty space below the note's text)? */
 function underLast(view: EditorView, y: number) {
   const last = view.state.doc.lastChild,
     dom = last && (view.nodeDOM(view.state.doc.content.size - last.nodeSize) as HTMLElement | null);
   return !!dom?.getBoundingClientRect && y > dom.getBoundingClientRect().bottom;
+}
+/** Says of a change that it only made a place to type: the note's text is the same, and isn't saved again. */
+export const PLACE = "place";
+const headingLast = ({ doc, schema }: EditorState) => doc.lastChild?.type === schema.nodes.heading;
+/** A click under the last block: the caret at the note's end. Under a heading, in an empty paragraph made there, so the
+ *  words typed are no part of the heading: a place, not typing, so no save and no step of Ctrl Z. */
+function toEnd(view: EditorView) {
+  const { doc, tr, schema } = view.state;
+  if (headingLast(view.state)) {
+    tr.insert(doc.content.size, schema.nodes.paragraph.create());
+    tr.setSelection(Selection.atEnd(tr.doc)).setMeta("addToHistory", false).setMeta(PLACE, true);
+  } else tr.setSelection(endSelection(view.state));
+  view.dispatch(tr.setMeta(hover, null));
+  view.focus();
 }
 /** Where a click at (x, y) would put the gap cursor (as the package's own click decides), or null. */
 function gapAt(view: EditorView, x: number, y: number): number | null {
@@ -73,8 +105,7 @@ export const gapPlugins = [
     props: {
       handleClick(view, _pos, e) {
         if (!view.editable || !underLast(view, e.clientY)) return false;
-        view.dispatch(view.state.tr.setSelection(endSelection(view.state)).setMeta(hover, null));
-        view.focus();
+        toEnd(view);
         return true;
       },
       handleDOMEvents: {
@@ -91,6 +122,10 @@ export const gapPlugins = [
         click(view, e) {
           const type = (e as PointerEvent).pointerType;
           if (!view.editable || !type || type === "mouse") return false;
+          if (headingLast(view.state) && underLast(view, e.clientY)) {
+            toEnd(view);
+            return true;
+          }
           const at = gapAt(view, e.clientX, e.clientY);
           if (at === null) return false;
           view.dispatch(view.state.tr.setSelection(new GapCursor(view.state.doc.resolve(at))).setMeta(hover, null));

@@ -1,4 +1,4 @@
-// What a window keeps of a file while others show (its text, its undo), on a hub others are on too (malachite#559): a
+// What a window keeps of a file while others show (its text, its undo). On a hub others are on too (malachite#559) a
 // file changed meanwhile comes back with that change in it and left out of the history, as a change that comes in while
 // the file shows (hubLoad.ts). Ctrl Z would take back another person's words else.
 import { history, historyField } from "@codemirror/commands";
@@ -6,6 +6,7 @@ import { EditorState } from "@codemirror/state";
 import { DocStates } from "@paperboatlab/ui/editor";
 import type { EditorState as BlocksState } from "prosemirror-state";
 import { mergeStep } from "./editor/mergeDoc.ts";
+import { sharedHub } from "./guest.ts";
 import { mergeSpec } from "./mergeView.ts";
 
 /** As BlockEditor.tsx keeps a note, and the kit's Editor a text (its state as JSON). */
@@ -24,7 +25,7 @@ function withText(kept: KeptDoc, was: string, text: string, step: boolean): Kept
 
 export class SharedStates extends DocStates {
   override take<T = unknown>(key: string, text: string) {
-    return this.brought<T>(key, text, false);
+    return sharedHub() ? this.brought<T>(key, text, false) : super.take<T>(key, text);
   }
 
   /** "Load from disk" for a file that isn't shown: `text` is in it as a step, so Ctrl Z gives back what was typed. */

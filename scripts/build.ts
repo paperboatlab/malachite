@@ -1,15 +1,19 @@
 // Builds the page into dist/: the bundle (esbuild), Malachite reader's (dist/reader/) and a site export's script
 // (dist/site/reader.js), its fonts, the app mark's frames (AppMark loads them
-// beside the bundle) and index.html; and the note renderer (shared/reader/render.ts) for Node, dist/render.js, which
+// beside the bundle) and index.html; and the note renderer (shared/reader/render.server.ts) for Node, dist/render.js, which
 // the server imports: it keeps no runtime dependency, the kit, marked and KaTeX are in the bundle; and a note's
 // styles with their fonts inside, dist/note.css, for Export note as HTML; and the kit's icons, dist/icons.json, for the
-// server (server/icons.ts). `--watch` rebuilds on change.
+// server (server/icons.ts); and what draws a 3D file (mesh.js, its reader mesh-worker.js; both again in dist/site/, and
+// note-mesh.js for Export note as HTML); last, the docs F1 opens (dist/docs/: docs/ exported by this build). `--watch`
+// rebuilds on change, without the docs.
 import * as esbuild from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { docsVersion } from "@paperboatlab/ui/export/files";
+import { guidePages } from "@paperboatlab/ui/guide-pages";
+import { meshWorker } from "@paperboatlab/ui/stage/build";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
@@ -73,8 +77,23 @@ try {
 } catch {
   /* not a checkout */
 }
-// the docs F1 and Learn more open (client/help.ts): this release's, when the commit is its tag, else next (the kit's docsVersion)
+// the version of the docs built here (dist/docs) and named in a message's link (client/help.ts): this release's, when the
+// commit is its tag, else next (the kit's docsVersion)
 const docs = docsVersion(root, version);
+// Paper is light (malachite#734): the kit's rules for the dark theme hold on a screen only, so a page printed from it has
+// the light theme's colours. A browser prints the system's dark as light by itself, but not a theme the page sets.
+const lightOnPaper: esbuild.Plugin = {
+  name: "light-on-paper",
+  setup(b) {
+    b.onLoad({ filter: /@paperboatlab[\\/]ui[\\/].*\.css$/ }, ({ path: file }) => ({
+      loader: "css",
+      contents: fs
+        .readFileSync(file, "utf8")
+        .replace(/^[^\n{}@]*\[data-theme="dark"\][^{}]*\{[^{}]*\}/gm, "@media screen { $& }")
+        .replace(/@media \(prefers-color-scheme: dark\)/g, "@media screen and (prefers-color-scheme: dark)"),
+    }));
+  },
+};
 const options: esbuild.BuildOptions = {
   entryPoints: { main: path.join(root, "client/main.tsx"), "reader/main": path.join(root, "client/reader/main.tsx") },
   bundle: true,
@@ -87,11 +106,17 @@ const options: esbuild.BuildOptions = {
   loader: { ".woff2": "file", ".woff": "file", ".ttf": "file" },
   assetNames: "fonts/[name]-[hash]",
   logLevel: "warning",
-  define: { __VERSION__: JSON.stringify(version), __COMMIT__: JSON.stringify(commit), __DOCS__: JSON.stringify(docs) },
+  plugins: [lightOnPaper],
+  define: {
+    __VERSION__: JSON.stringify(version),
+    __COMMIT__: JSON.stringify(commit),
+    __DOCS__: JSON.stringify(docs),
+    __GUIDE__: JSON.stringify(guidePages(path.join(root, "docs"))),
+  },
 };
 // the renderer as the server runs it: one ES module with everything in it, nothing of the page's (no DOM, no CSS)
 const render: esbuild.BuildOptions = {
-  entryPoints: [path.join(root, "shared/reader/render.ts")],
+  entryPoints: [path.join(root, "shared/reader/render.server.ts")],
   bundle: true,
   format: "esm",
   platform: "neutral",
@@ -111,17 +136,22 @@ const note: esbuild.BuildOptions = {
   bundle: true,
   outfile: path.join(dist, "note.css"),
   minify: true,
+  plugins: [lightOnPaper],
   loader: { ".woff2": "dataurl", ".woff": "empty", ".ttf": "empty" },
   logLevel: "warning",
 };
 // reader.js, the script of a site export, and its reader.css (client/reader/site.tsx): one file each, the fonts and
 // Malachite's mark in reader/ beside them, as the export takes dist/site/ (server/site.ts)
-// (the bar's still mark only: the reader's lockup doesn't fold), and every app's, for a docs site's guides (GuideMark)
+// and every app's mark, for a docs site's guides (GuideMark): the still one and the frames it folds through at a click.
+// Paperboat's has none here: at these sizes the kit draws it as an icon
 const marks = path.join(root, "node_modules/@paperboatlab/ui/src/marks");
 for (const app of fs.readdirSync(marks)) {
   if (!fs.existsSync(path.join(marks, app, "rest.webp"))) continue;
-  fs.mkdirSync(path.join(dist, "site", "reader", "marks", app), { recursive: true });
-  fs.copyFileSync(path.join(marks, app, "rest.webp"), path.join(dist, "site", "reader", "marks", app, "rest.webp"));
+  const to = path.join(dist, "site", "reader", "marks", app);
+  fs.mkdirSync(to, { recursive: true });
+  for (const f of fs.readdirSync(path.join(marks, app)))
+    if (f === "rest.webp" || (app !== "paperboat" && /^\d+\.webp$/.test(f)))
+      fs.copyFileSync(path.join(marks, app, f), path.join(to, f));
 }
 const site: esbuild.BuildOptions = {
   ...options,
@@ -130,15 +160,38 @@ const site: esbuild.BuildOptions = {
   assetNames: "reader/fonts/[name]-[hash]",
   sourcemap: false,
 };
+// what draws a 3D file (client/meshScript.tsx): no part of the page's script, which loads it for one (client/meshSlot.ts);
+// for a site export too, and once more as the script inside a note exported as one file
+const mesh: esbuild.BuildOptions = {
+  ...options,
+  entryPoints: {
+    mesh: path.join(root, "client/meshScript.tsx"),
+    "site/mesh": path.join(root, "client/meshScript.tsx"),
+    "note-mesh": path.join(root, "client/noteMesh.ts"),
+  },
+  sourcemap: false,
+};
+for (const at of ["", "site"]) await meshWorker({ esbuild, outfile: path.join(dist, at, "mesh-worker.js") });
 if (process.argv.includes("--watch")) {
   await (await esbuild.context(options)).watch();
   await (await esbuild.context(render)).watch();
   await (await esbuild.context(note)).watch();
   await (await esbuild.context(site)).watch();
+  await (await esbuild.context(mesh)).watch();
   console.log("watching client/ and shared/ → dist/");
 } else {
   await esbuild.build(options);
   await esbuild.build(render);
   await esbuild.build(note);
   await esbuild.build(site);
+  await esbuild.build(mesh);
+  // the docs F1 opens with no connection: docs/ as a site, by the build just made. Its check stops the build and names
+  // what is wrong; its warnings (a pb: link into a guide this export has no address for) are said only then
+  const hubSite = ["hub", "site", path.join(root, "docs"), path.join(dist, "docs"), "--check", "--version", docs];
+  const made = spawnSync(process.execPath, [path.join(root, "server/cli.ts"), ...hubSite], { encoding: "utf8" });
+  if (made.status !== 0) {
+    process.stderr.write(made.stderr);
+    process.stdout.write(made.stdout);
+    process.exit(1);
+  }
 }

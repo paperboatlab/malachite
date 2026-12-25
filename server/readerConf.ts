@@ -1,7 +1,6 @@
 // How Malachite reader shows a hub: `.paperboat/reader.toml`, eight keys (title, icon, accent, start, other_pages, margin,
-// on_this_page, hidden), set from Settings › Hub › Reader or `paperboat hub config`, and by hand the bar's `[[links]]` and
-// `shots_scale` (how many pixels a screenshot has for each one it is drawn on). A hub without the file reads with the
-// defaults; a key that is wrong reads as its default, and `wrong` says why (the pane shows it). Read and changed with
+// on_this_page, hidden), set from Settings › Hub › Reader, and by hand the bar's `[[links]]` and `shots_scale` (how many
+// pixels a screenshot has for each one it is drawn on). A hub without the file reads with the defaults; a key that is wrong reads as its default, and `wrong` says why (the pane shows it). Read and changed with
 // the TOML subset hubToml.ts uses: top-level `key = "value"` lines, each changed in its place, so the rest of the file
 // (comments, keys Malachite doesn't know, tables) stays as written; a key set back to its default goes.
 import fs from "node:fs";
@@ -55,7 +54,9 @@ export const READER_MARGINS: Record<ReaderConf["margin"], { max: string; padX: s
 export const readerMargin = (value: unknown): ReaderConf["margin"] =>
   MARGINS.includes(value as ReaderConf["margin"]) ? (value as ReaderConf["margin"]) : "normal";
 const PICTURE = /\.(png|jpe?g|gif|webp|svg)$/i;
-const HEAD = "# How Malachite reader shows this hub. Set from Settings › Hub › Reader or `paperboat hub config`.";
+const HEAD = "# How Malachite reader shows this hub. Set from Settings › Hub › Reader.";
+/** Whether a line is that comment, as this Malachite or an earlier one wrote it. */
+const isHead = (line: string) => line.startsWith("# How Malachite reader shows this hub.");
 
 export const readerFile = (root: string) => path.join(root, ".paperboat", "reader.toml");
 
@@ -183,16 +184,27 @@ export function withReaderKey(text: string, key: ReaderKey, value: string): stri
   else {
     let after = end - 1;
     // the comment over the first table stays with it
-    if (end < lines.length) while (after >= 0 && /^\s*#/.test(lines[after]) && lines[after] !== HEAD) after--;
+    if (end < lines.length) while (after >= 0 && /^\s*#/.test(lines[after]) && !isHead(lines[after])) after--;
     while (after >= 0 && !lines[after].trim()) after--;
     lines.splice(after + 1, 0, `${key} = ${toml}`);
   }
-  if (lines.every((x) => !x.trim() || x === HEAD)) return null;
+  if (lines.every((x) => !x.trim() || isHead(x))) return null;
   return lines.join("\n") + "\n";
 }
 
-/** A picture's size from its first bytes: PNG, JPEG, GIF, WebP, SVG (its width and height, else its viewBox). */
-export function pictureSize(b: Buffer): { width: number; height: number } | null {
+/** A JPEG's EXIF segment (after `Exif\0\0`) turns it a quarter (orientation 5 to 8): a browser shows it that way. */
+function turned(t: Buffer): boolean {
+  const le = t.toString("latin1", 0, 2) === "II",
+    u16 = (at: number) => (at + 2 > t.length ? 0 : le ? t.readUInt16LE(at) : t.readUInt16BE(at));
+  if (t.length < 8) return false;
+  const ifd = le ? t.readUInt32LE(4) : t.readUInt32BE(4);
+  for (let i = 0, n = u16(ifd); i < n; i++) if (u16(ifd + 2 + 12 * i) === 0x0112) return u16(ifd + 10 + 12 * i) >= 5;
+  return false;
+}
+
+/** A picture's size as it is shown, from its first bytes: PNG, JPEG, GIF, WebP, SVG (its width and height, else its
+ *  viewBox; with `own` only the first: a drawing that says no size takes the room it gets). */
+export function pictureSize(b: Buffer, own = false): { width: number; height: number } | null {
   if (b.length >= 24 && b.readUInt32BE(0) === 0x89504e47)
     return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
   if (b.length >= 10 && b.toString("latin1", 0, 3) === "GIF")
@@ -208,12 +220,18 @@ export function pictureSize(b: Buffer): { width: number; height: number } | null
     return null;
   }
   if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8) {
+    let side = false;
     for (let i = 2; i + 9 < b.length; ) {
       if (b[i] !== 0xff) return null;
-      const m = b[i + 1];
-      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc)
-        return { width: b.readUInt16BE(i + 7), height: b.readUInt16BE(i + 5) };
-      i += 2 + b.readUInt16BE(i + 2);
+      const m = b[i + 1],
+        next = i + 2 + b.readUInt16BE(i + 2);
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+        const w = b.readUInt16BE(i + 7),
+          h = b.readUInt16BE(i + 5);
+        return side ? { width: h, height: w } : { width: w, height: h };
+      }
+      if (m === 0xe1 && b.toString("latin1", i + 4, i + 10) === "Exif\0\0") side = turned(b.subarray(i + 10, next));
+      i = next;
     }
     return null;
   }
@@ -224,17 +242,17 @@ export function pictureSize(b: Buffer): { width: number; height: number } | null
     h = attr("height");
   if (w && h) return { width: Number(w), height: Number(h) };
   const box = /\sviewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*["']/i.exec(svg[0]);
-  return box ? { width: Number(box[1]), height: Number(box[2]) } : null;
+  return box && !own ? { width: Number(box[1]), height: Number(box[2]) } : null;
 }
 
-/** A picture file's size, read from its first 64 kB. */
-export function pictureSizeOf(file: string): { width: number; height: number } | null {
-  const fd = fs.openSync(file, "r");
+/** A picture's size (`pictureSize`), read from the first 64 kB of the file: its path, or the file already open. */
+export function pictureSizeOf(file: string | number, own = false): { width: number; height: number } | null {
+  const fd = typeof file === "number" ? file : fs.openSync(file, "r");
   try {
     const b = Buffer.alloc(64 * 1024);
-    return pictureSize(b.subarray(0, fs.readSync(fd, b, 0, b.length, 0)));
+    return pictureSize(b.subarray(0, fs.readSync(fd, b, 0, b.length, 0)), own);
   } finally {
-    fs.closeSync(fd);
+    if (typeof file !== "number") fs.closeSync(fd);
   }
 }
 
@@ -257,8 +275,11 @@ function linkTables(text: string): Map<string, string | null>[] {
   return out;
 }
 
+/** The keys that are the whole file's: under a `[[links]]` line they are the link's, which has no such key. */
+const OWN_KEYS = [...READER_KEYS, "shots_scale", "platform"].filter((k) => k !== "title" && k !== "icon");
+
 /** The bar's links: those with a title, an icon of the kit's and an address a browser opens elsewhere, the first three;
- *  and why each of the others is left out. */
+ *  why each of the others is left out, and which settings of the reader stand under a link, where they do nothing. */
 export function readerLinks(text: string): Pick<ReaderConf, "links" | "wrongLinks"> {
   const links: ReaderConf["links"] = [],
     wrongLinks: Said[] = [];
@@ -272,6 +293,8 @@ export function readerLinks(text: string): Pick<ReaderConf, "links" | "wrongLink
     else links.push({ title, icon: icon as ReaderConf["links"][number]["icon"], url });
   }
   for (const l of links.splice(MAX_LINKS)) wrongLinks.push(say("malachite.msg.reader-links-many", { title: l.title }));
+  for (const key of OWN_KEYS)
+    if (linkTables(text).some((t) => t.has(key))) wrongLinks.push(say("malachite.msg.reader-key-below-links", { key }));
   return { links, wrongLinks };
 }
 
@@ -282,7 +305,7 @@ export function platformIn(text: string): boolean {
   return !!l && l.value.trim() === "true";
 }
 
-/** How many pixels the pictures in `shots/` have for each one they are drawn on (`shots_scale`, written by hand, and kept
+/** How many pixels the pictures in `shots/` and `screenshots/` have for each one they are drawn on (`shots_scale`, written by hand, and kept
  *  as written by every change of the others): 1 without the key, and for a value that is no number from 1 to 4. */
 export function shotsScale(text: string): { scale: number; wrong?: Said } {
   const l = linesOf(text.split("\n")).keys.get("shots_scale");
@@ -362,7 +385,12 @@ export function readerConf(hub: Hub, notes: string[]): ReaderConf {
     hidden = [...new Set(kept.filter((e): e is string => e !== null))];
     const bad = entries.find((_e, i) => kept[i] === null);
     if (bad !== undefined) wrong.hidden = say("malachite.msg.reader-hidden-path", { path: bad });
-  } else wrong.hidden = say("malachite.msg.reader-hidden", { value: "not a list of text" });
+  } else {
+    const value = linesOf(text.split("\n")).keys.get("hidden")!.value.replace(/\s+/g, " ");
+    wrong.hidden = say("malachite.msg.reader-hidden", { value });
+  }
+  if (written.margin && !(MARGINS as readonly string[]).includes(written.margin))
+    wrong.margin = say("malachite.msg.reader-margin", { value: written.margin });
   const shots = shotsScale(text);
   if (shots.wrong) wrong.shots_scale = shots.wrong;
   return {
@@ -409,7 +437,7 @@ function inHub(hub: Hub, rel: string): string | null {
   }
 }
 
-/** A `hidden` value from Settings or `paperboat hub config reader.hidden`: a JSON list of paths, or paths split by commas
+/** A `hidden` value from Settings: a JSON list of paths, or paths split by commas
  *  (a glob's own commas can't be written there: use the list); each from the hub's root, once; as JSON text. A path
  *  that is none (empty, absolute, climbing out of the hub) is refused with words. */
 function hiddenValue(v: string): string {
@@ -433,7 +461,7 @@ function hiddenValue(v: string): string {
   return JSON.stringify(out);
 }
 
-/** One key changed (Settings › Hub › Reader, `paperboat hub config`): checked, written in its place, logged. */
+/** One key changed (Settings › Hub › Reader): checked, written in its place, logged. */
 export function setReader(hub: Hub, key: string, value: string) {
   hub.writable();
   if (!(READER_KEYS as readonly string[]).includes(key))

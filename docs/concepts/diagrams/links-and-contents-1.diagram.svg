@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 0 552 204" width="552" height="204">
+<style>
+.s{fill:#ffffff;stroke:#45524d;stroke-width:1.5}
+.label .s{fill:none;stroke:none}
+.w{fill:none;stroke:#5f6d68;stroke-width:1.5}
+.ah{fill:#5f6d68}
+text{fill:#1c2321;font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-anchor:middle}
+.wl{font-size:12px;fill:#4d5a55}
+@media (prefers-color-scheme: dark){.s{fill:#1e2422;stroke:#a3b1ac}.w{stroke:#8e9c97}.ah{fill:#8e9c97}text{fill:#e4ebe8}.wl{fill:#a3b1ac}}
+</style>
+<metadata id="malachite-diagram">
+{"malachite-diagram":1,"shapes":[
+{"id":"I","kind":"box","x":0,"y":80,"w":120,"h":44,"text":"Rig guide"},
+{"id":"A","kind":"box","x":192,"y":16,"w":136,"h":44,"text":"Before you start"},
+{"id":"R","kind":"box","x":192,"y":80,"w":136,"h":44,"text":"The rig"},
+{"id":"S","kind":"box","x":192,"y":144,"w":136,"h":44,"text":"Run a step test"},
+{"id":"T","kind":"box","x":400,"y":48,"w":120,"h":44,"text":"Tank and pump"},
+{"id":"W","kind":"box","x":400,"y":112,"w":120,"h":44,"text":"Wiring"}
+],"arrows":[
+{"from":"I","to":"A","text":""},
+{"from":"I","to":"R","text":""},
+{"from":"I","to":"S","text":""},
+{"from":"R","to":"T","text":""},
+{"from":"R","to":"W","text":""}
+]}
+</metadata>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 1 9 5 0 9z"/></marker></defs>
+<g><path class="w" d="M120 102H156V38H192" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M120 102H192" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M120 102H156V166H192" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M328 102H364V70H400" marker-end="url(#ah)"/></g>
+<g><path class="w" d="M328 102H364V134H400" marker-end="url(#ah)"/></g>
+<g class="box"><rect class="s" x="0" y="80" width="120" height="44" rx="6"/><text y="106.5"><tspan x="60">Rig guide</tspan></text></g>
+<g class="box"><rect class="s" x="192" y="16" width="136" height="44" rx="6"/><text y="42.5"><tspan x="260">Before you start</tspan></text></g>
+<g class="box"><rect class="s" x="192" y="80" width="136" height="44" rx="6"/><text y="106.5"><tspan x="260">The rig</tspan></text></g>
+<g class="box"><rect class="s" x="192" y="144" width="136" height="44" rx="6"/><text y="170.5"><tspan x="260">Run a step test</tspan></text></g>
+<g class="box"><rect class="s" x="400" y="48" width="120" height="44" rx="6"/><text y="74.5"><tspan x="460">Tank and pump</tspan></text></g>
+<g class="box"><rect class="s" x="400" y="112" width="120" height="44" rx="6"/><text y="138.5"><tspan x="460">Wiring</tspan></text></g>
+</svg>

@@ -1,5 +1,6 @@
 // The file tree's actions: undo in Files (a move, the trash and a new file as the window's steps), New note and From template, rename, move, trash, copy path, Open in, and a tab's menu.
 import { commandKey, dialogOpen, holdKeys, type useToasts } from "@paperboatlab/ui";
+import type { EditorView } from "@codemirror/view";
 import { type DocStates, tabMenu } from "@paperboatlab/ui/editor";
 import {
   editUndoLabels,
@@ -22,10 +23,11 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { keptEnding } from "../shared/noteName.ts";
 import { api, type Entry, fileOps, type Item, type StaleLinks, type Workspace } from "./api.ts";
 import { guest } from "./guest.ts";
 import type { Mode } from "./commands.ts";
-import { newFilePath, newFileTypes } from "./create.ts";
+import { nameIn, newFilePath, newFileType, newFileTypes } from "./create.ts";
 import { type FileActions, fileMenu } from "./fileMenu.ts";
 import type { RegistryApp } from "./files.tsx";
 import { backlinksOf, type Link } from "./graphLinks.ts";
@@ -99,6 +101,22 @@ export type FileActionsOf = {
   ws: Workspace | null | undefined;
   wsId: string | null;
 };
+
+/** The editor of a file just made has the caret, under what the file starts with (in the body of a module or a model), and
+ *  the words held until then. They go in as one change: the editor is still being set up, and would lose what is typed
+ *  into its page now. With Vim's or Helix's keys (not `plain`) they would be commands, and are dropped. */
+export function typeHeld(v: EditorView, release: (replay?: boolean) => void, plain: boolean) {
+  const text = v.state.doc.toString(),
+    end = text.lastIndexOf("\nend"),
+    at = end < 0 ? text.length : end;
+  const field = document.createElement("textarea");
+  document.body.append(field);
+  field.focus({ preventScroll: true });
+  release(plain);
+  v.dispatch({ changes: { from: at, insert: field.value }, selection: { anchor: at + field.value.length } });
+  field.remove();
+  v.focus();
+}
 
 /** How long keys typed after New note's Enter are held at most (the kit's holdKeys lets go after it, and drops them). */
 const HOLD_MS = 90_000;
@@ -243,16 +261,16 @@ export function useFileActions(o: FileActionsOf) {
   // the note New note or a template just made: once its editor is ready, the caret goes to its title (QA M-N1: the
   // focus was left on the page, and what the user typed next went nowhere). What is typed from the name's Enter until
   // then is held (the kit's holdKeys) and typed there: meanwhile the old note's editor has the focus back, and keys
-  // typed at once went into it. A file of another kind takes no caret: they are dropped.
+  // typed at once went into it. So does a table's or a script's editor; a diagram takes no caret: they are dropped.
   const made = useRef<{ path: string; release: (replay?: boolean) => void } | null>(null);
   /** The keys typed after Enter are held until the new note is ready (or the creation fails), however long that takes
    *  (malachite#272: the kit's default let go after 3 s, and what was typed went nowhere); the limit is only for a hold
    *  that nothing ends (a minute and a half: the note never came). */
   const holdTyping = () => holdKeys({ ms: HOLD_MS });
-  const madeNote = (release: (replay?: boolean) => void, note: boolean) => (r: { path: string; expect?: unknown }) => {
+  const madeNote = (release: (replay?: boolean) => void, text: boolean) => (r: { path: string; expect?: unknown }) => {
     reload();
     made.current?.release(false);
-    if (note) {
+    if (text) {
       const mine = { path: r.path, release };
       made.current = mine;
       setTimeout(() => {
@@ -283,12 +301,15 @@ export function useFileActions(o: FileActionsOf) {
         label: "Name",
         ok: "Create",
         choices: { label: "Type", options: newFileTypes(apps), value: type },
-        run: (name, ext = ".md") => {
+        run: (name, chosen = ".md") => {
           const release = holdTyping();
-          return (ext === ".md" ? api.create(dir, name) : api.createFile(newFilePath(dir, name, ext))).then(
-            madeNote(release, ext === ".md"),
-            notMade(release),
-          );
+          const ext = newFileType(name, chosen, apps);
+          // a note's name is its title: a typed `.md` is no part of it
+          return (
+            ext === ".md"
+              ? api.create(dir, name.trim().replace(/\.md$/i, ""))
+              : api.createFile(newFilePath(dir, name, ext))
+          ).then(madeNote(release, ext !== ".diagram.svg"), notMade(release));
         },
       }),
     [current, open, reload, fail, apps, fileSteps],
@@ -442,9 +463,15 @@ export function useFileActions(o: FileActionsOf) {
         title: "Rename",
         label: "Path in the hub",
         value: p,
+        chosen: nameIn(
+          p,
+          entries.some((e) => e.path === p && e.kind === "folder"),
+        ),
         ok: "Rename",
         note: createElement(LinkImpact, { path: p, files: items }), // what the rename would rewrite, under the field
-        run: (to) => {
+        run: (typed) => {
+          // as the server does: the note's own name typed without its ending is no rename
+          const to = items.some((i) => i.path === p) ? keptEnding(p, typed) : typed;
           if (to !== p) void moveFile(p, to).then((at) => at && renamed?.(p, at));
         },
       });
@@ -468,7 +495,7 @@ export function useFileActions(o: FileActionsOf) {
         title: `Seal ${p}?`,
         ok: "Seal",
         danger: true,
-        note: "Its body is frozen and hashed; afterwards it only takes annotations, and corrections go in a new note.",
+        note: "Its body is frozen and hashed; afterwards it can't be changed, and corrections go in a new note.",
         // never sealed without what is typed in it: a sealed note takes no later save
         run: () => savedFirst(p).then((ok) => (ok ? api.seal(p).then(() => load(p), fail) : undefined)),
       }),

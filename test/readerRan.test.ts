@@ -33,7 +33,7 @@ test("a ran time in a zone: its date and time with the zone's name, or the clock
   }
 });
 
-test("Read mode: a run card's ran time is in the reader's zone, and says which", {
+test("a run card's ran time is in the viewer's zone, in Read mode and in the note", {
   skip,
   timeout: 90_000,
 }, async () => {
@@ -72,6 +72,13 @@ test("Read mode: a run card's ran time is in the reader's zone, and says which",
       assert.equal((await page.locator(".rstate.fresh").innerText()).trim(), `cached · ${clock}`, timezoneId);
       await shoot(page, `ran-${timezoneId.replace("/", "-")}`);
     }
+    // the note's own card, where it is edited: its head and its foot show that same clock
+    const page = await (await browser.newContext({ timezoneId: "America/Los_Angeles" })).newPage();
+    await page.goto(`${url}?open=index.md&mode=blocks`);
+    const card = page.getByRole("group", { name: "Run card fit.py" });
+    await card.locator(".ofoot").waitFor({ timeout: 15_000 });
+    assert.equal((await card.locator(".rstate").innerText()).trim(), "cached · 13:32");
+    assert.match(await card.locator(".ofoot").innerText(), /· ran 2026-12-09 13:32 PST · 1\.8 s$/);
   } finally {
     await close();
   }

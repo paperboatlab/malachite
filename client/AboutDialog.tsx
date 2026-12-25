@@ -1,4 +1,4 @@
-// About (Help › About Malachite, the rail's Help): the version, the hub format and Paperboat's, as the server said
+// About (Help › About Malachite): the version, the hub format and Paperboat's, as the server said
 // them when it opened, and the credits.
 import { About, HelpScope } from "@paperboatlab/ui";
 import { CREDITS } from "./credits.ts";

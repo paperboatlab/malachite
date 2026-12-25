@@ -1,67 +1,18 @@
 // Ctrl K's rows (the kit's Search): the window's commands, then the hub's notes, files, diagrams and tags. Each command
 // has the words it is found by (searchWords.ts). Pure; test/searchWords.test.ts runs it.
-import {
-  type Command,
-  EXAMPLES_TO_INSTALL,
-  EXAMPLES_TO_INSTALL_LABEL,
-  isEnabled,
-  type SearchItem,
-} from "@paperboatlab/ui";
+import { type Command, commandItems, type SearchItem } from "@paperboatlab/ui";
 import { folderOf } from "@paperboatlab/ui/hub";
 import { baseName } from "@paperboatlab/ui/workspace";
 import type { Item } from "./api.ts";
 import { MENUS } from "./commands.ts";
-import { COMMAND_WORDS } from "./searchWords.ts";
+import { count } from "./viewFiles.ts";
 
-// the ways to begin, in the order Ctrl K shows them before anything is typed; with no hub open, the ways to one
-const FIRST = ["file.new", "note.jl", "reader.open", "help.docs"];
-const NO_HUB = ["file.connect", "file.openFolder", "file.open", "help.docs"];
-/** What Ctrl K starts with: of the ways to begin, those that can run now (no note open: no cell to insert). */
-export const firstSteps = (hub: boolean, items: SearchItem[]): string[] =>
-  (hub ? FIRST : NO_HUB).filter((id) => items.some((it) => it.id === id && !it.disabled));
-
-// what a row is says its heading: "Insert Julia cell" goes in the note, the guide and what is about the app are Help
-const heading = (c: Command) =>
-  c.group === EXAMPLES_TO_INSTALL
-    ? EXAMPLES_TO_INSTALL_LABEL
-    : c.menu === "help"
-      ? "Help"
-      : c.label.startsWith("Insert ")
-        ? "Insert"
-        : "Commands";
-
-const commandRow = (c: Command): SearchItem => ({
-  id: c.id,
-  label: c.label,
-  alias: c.alias,
-  description: c.description,
-  group: heading(c),
-  icon: c.icon ?? "command",
-  menu: MENUS.find((m) => m.id === c.menu)?.label,
-  shortcut: c.shortcut,
-  disabled: !isEnabled(c),
-  why: c.why,
-  first: c.first,
-  run: c.run,
-  ...(c.meta ? { detail: c.meta } : {}),
-});
-
-/** A menu inside a menu (View › Theme): each of its choices is a row with the menu's name before it. */
-const choiceRows = (c: Command): SearchItem[] =>
-  (c.sub ?? []).flatMap((e) =>
-    typeof e === "object" && "run" in e
-      ? [
-          commandRow({
-            ...COMMAND_WORDS[e.id],
-            id: e.id,
-            label: `${c.label}: ${e.label}`,
-            menu: c.menu,
-            group: c.group,
-            run: e.run,
-          }),
-        ]
-      : [],
-  );
+/** What Ctrl K shows before anything is typed (the kit's firstSteps): the ways to begin, in this order; with no hub open,
+ *  the ways to one. */
+export const FIRST = {
+  hub: ["file.new", "note.jl", "reader.open", "help.docs"],
+  none: ["file.connect", "file.openFolder", "file.open", "help.docs"],
+};
 
 /** Everything Ctrl K lists: the commands, and of the hub the notes, the files, what its diagrams say and its tags. */
 export function searchItems(o: {
@@ -70,16 +21,20 @@ export function searchItems(o: {
   shown: Item[];
   items: Item[];
   open: (path: string) => void;
-  showViews: () => void;
+  /** The Views page with this tag's notes. */
+  showViews: (tag: string) => void;
 }): SearchItem[] {
   const notes = o.shown.filter((i) => i.type === "md");
   return [
-    ...o.commands.filter((c) => !c.quiet && !c.sub).map(commandRow),
-    ...o.commands.filter((c) => c.id === "view.theme").flatMap(choiceRows),
+    ...commandItems(o.commands, MENUS, {
+      label: (c, of) => of && `${of.label}: ${c.label}`, // "Dark" says little without its menu
+      group: (c) => (c.label.startsWith("Insert ") ? "Insert" : undefined), // it goes in the note
+    }),
     ...notes.map(
       (i): SearchItem => ({
         id: `n:${i.path}`,
         label: i.title,
+        alias: [baseName(i.path)], // found by its file's name too
         detail: i.path,
         group: "Notes",
         icon: "markdown",
@@ -117,10 +72,10 @@ export function searchItems(o: {
       (t): SearchItem => ({
         id: `t:${t}`,
         label: `#${t}`,
-        detail: `${o.shown.filter((i) => i.tags.includes(t)).length} notes`,
+        detail: count(o.shown.filter((i) => i.tags.includes(t)).length, "note"),
         group: "Tags",
         icon: "tag",
-        run: o.showViews,
+        run: () => o.showViews(t),
       }),
     ),
   ];

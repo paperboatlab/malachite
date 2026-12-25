@@ -70,6 +70,17 @@ export const MESSAGES = msg([
       "What Malachite keeps beside your hubs, in the settings folder, finds no room. The hub opens and its files are read and saved as always.",
     fix: "Free some room on that disk, then open the hub again.",
   },
+  {
+    id: "malachite.msg.not-watched",
+    level: "warning",
+    from: "server",
+    title: "{hub} doesn't show what other programs change",
+    detail: "this computer watches too many files already · close some programs, then open the hub again",
+    params: { hub: "the hub" },
+    meaning:
+      "The system lets a user watch only so many files at a time, and other programs use them all. What is changed here is saved and shown as always; what another program writes in the hub shows once the hub is opened again.",
+    fix: "Close some of the programs that watch files (an editor, a sync client, another hub's window), then open the hub again. On Linux the limits are fs.inotify.max_user_instances and fs.inotify.max_user_watches.",
+  },
 
   // ── the hub's packages ──
   {
@@ -309,7 +320,7 @@ export const MESSAGES = msg([
     from: "server",
     title: "no hub is open",
     meaning: "That works on the open hub, and this window has none.",
-    fix: "Open a hub first (File › Connect to a hub…).",
+    fix: "Open a hub first (File › Open a hub…).",
   },
   {
     id: "malachite.msg.no-such-hub",
@@ -362,6 +373,17 @@ export const MESSAGES = msg([
     params: { name: "the folder" },
     meaning: "Malachite works in hubs only; the folder has no .paperboat/ yet. Malachite asks to make it one.",
     fix: "Make it a hub, or open a hub instead.",
+  },
+  {
+    id: "malachite.msg.old-trash-left",
+    level: "warning",
+    from: "server",
+    title: "Some of what you threw away here before isn't in the hub's Trash",
+    detail: "it couldn't be moved there from {left}",
+    params: { left: "where each thing is, and why it stayed" },
+    meaning:
+      "Each app keeps what you delete in a plain folder in a trash of its own. When the folder becomes a hub, all of it moves to the hub's Trash. These couldn't be moved and stay where they are; nothing was deleted.",
+    fix: "Put right what the words in brackets say, then move each folder named there into the hub's .paperboat/trash/.",
   },
   {
     id: "malachite.msg.hub-folder-exists",
@@ -1063,7 +1085,7 @@ export const MESSAGES = msg([
     level: "done",
     from: "page",
     title: "Converted to {path}",
-    detail: "{shapes} shapes, {arrows} arrows · Ctrl Z brings the fence back",
+    detail: "{shapes}, {arrows} · Ctrl Z brings the fence back",
     params: { path: "the drawing", shapes: "how many shapes", arrows: "how many arrows" },
     meaning: "The flowchart is a drawing now, in its own .diagram.svg beside the note, which embeds it.",
     fix: "Nothing to do; Ctrl Z brings the fence back.",
@@ -1082,7 +1104,7 @@ export const MESSAGES = msg([
     level: "done",
     from: "page",
     title: "Saved {path}",
-    detail: "{shapes} shapes, {arrows} arrows · Edit on its picture changes it",
+    detail: "{shapes}, {arrows} · Edit on its picture changes it",
     params: { path: "the drawing", shapes: "how many shapes", arrows: "how many arrows" },
     meaning: "The new diagram is written beside the note, which embeds it.",
     fix: "Nothing to do; Edit on its picture changes it.",
@@ -1102,7 +1124,7 @@ export const MESSAGES = msg([
     id: "malachite.msg.table-copied",
     level: "done",
     from: "page",
-    title: "Copied {rows} rows as tab-separated",
+    title: "Copied {rows} as tab-separated",
     detail: "paste them into a spreadsheet",
     params: { rows: "how many rows" },
     meaning: "The table is on the clipboard, a tab between cells.",
@@ -1407,11 +1429,10 @@ export const MESSAGES = msg([
     id: "malachite.msg.hub-not-a-command",
     level: "error",
     from: "server",
-    title:
-      "paperboat hub {verb}: not a command (list, show, new, add, rename, config, move, history, restore, site, trust, untrust, remove)",
-    params: { verb: "what was typed" },
-    meaning: "paperboat hub takes one of the commands listed.",
-    fix: "Use one of them.",
+    title: "{verb} is not one of Malachite's hub commands ({commands}) · paperboat help lists Paperboat's own",
+    params: { verb: "what was typed", commands: "Malachite's own, as commands.toml registers them" },
+    meaning: "malachite hub has only the commands that Malachite adds to paperboat hub.",
+    fix: "Use one of them, or the command of the same name in paperboat.",
   },
   // ── the reader's settings (.paperboat/reader.toml, Settings › Hub › Reader) ──
   {
@@ -1422,7 +1443,7 @@ export const MESSAGES = msg([
     params: { key: "what was asked" },
     meaning:
       "A hub's reader.toml has eight settings: the bar's title and icon, the accent, the start note, the other pages, the margin, On this page and the hidden paths.",
-    fix: "Use one of them, in Settings › Hub › Reader or with paperboat hub config.",
+    fix: "Use one of them, in Settings › Hub › Reader.",
   },
   {
     id: "malachite.msg.reader-one-line",
@@ -1527,6 +1548,17 @@ export const MESSAGES = msg([
     fix: "Take out the links that matter less, or put them on a page.",
   },
   {
+    id: "malachite.msg.reader-key-below-links",
+    level: "warning",
+    from: "server",
+    title: "{key} stands below a [[links]] line in reader.toml",
+    detail: "it counts as a part of that link, and the reader doesn't use it",
+    params: { key: "the reader setting" },
+    meaning:
+      "In reader.toml, everything below a [[links]] line belongs to that link. The reader's own settings come first.",
+    fix: "Move the line above the first [[links]].",
+  },
+  {
     id: "malachite.msg.reader-start-missing",
     level: "warning",
     from: "server",
@@ -1558,6 +1590,17 @@ export const MESSAGES = msg([
     fix: "Choose Shown or Hidden in Settings › Hub › Reader › On this page.",
   },
   {
+    id: "malachite.msg.reader-margin",
+    level: "warning",
+    from: "server",
+    title: 'margin is "zen", "normal" or "fill", not "{value}"',
+    detail: "the reader uses normal",
+    params: { value: "what reader.toml says" },
+    meaning:
+      "The margin is how wide the reader draws a page's text: narrow (Zen), as usual (Normal) or as wide as the window (Fill).",
+    fix: "Choose Zen, Normal or Fill in Settings › Hub › Reader › Margin.",
+  },
+  {
     id: "malachite.msg.reader-hidden",
     level: "warning",
     from: "server",
@@ -1587,7 +1630,7 @@ export const MESSAGES = msg([
     detail: "the reader shows screenshots at their size in pixels",
     params: { value: "what reader.toml says" },
     meaning:
-      "A screenshot taken at double density has two pixels for each one of the screen, so it shows twice as large as what it is a picture of. shots_scale says how many pixels the pictures in shots/ have for each one, and the reader draws them that much smaller.",
+      "A screenshot taken at double density has two pixels for each one of the screen, so it shows twice as large as what it is a picture of. shots_scale says how many pixels the pictures in shots/ and screenshots/ have for each one, and the reader draws them that much smaller.",
     fix: "Write the number without quotes in .paperboat/reader.toml: shots_scale = 2.",
   },
   {
@@ -1637,10 +1680,10 @@ export const MESSAGES = msg([
     level: "done",
     from: "page",
     title: "Exported the hub as a site",
-    detail: "{pages} pages to {folder}",
+    detail: "{pages} to {folder}",
     params: { pages: "how many pages", folder: "the folder" },
     meaning:
-      "The hub is a folder of pages now, which any static server shows; the next export goes to the same folder.",
+      "The hub is a folder of pages now, which any static server shows; the next export asks for the folder again, starting at this one.",
     fix: "Open in browser shows it; Show folder opens the folder.",
   },
   {

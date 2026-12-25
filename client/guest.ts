@@ -10,9 +10,12 @@ const said = typeof document === "undefined" ? undefined : document.documentElem
 /** Others' page, and whether cells run from it; null: Malachite's own window. */
 export const guest: { cells: boolean } | null = said ? { cells: said === "cells" || said === "julia" } : null;
 
+let shared = !!guest || (typeof document !== "undefined" && "shared" in document.documentElement.dataset);
 /** Others are on this hub too, here or in the window of the computer that shares it: a change that comes in is
- *  someone's typing, and not this window's to undo. */
-export const sharedHub = !!guest || (typeof document !== "undefined" && "shared" in document.documentElement.dataset);
+ *  someone's typing, and not this window's to undo. In the sharing computer's own window it begins and ends with
+ *  `paperboat share`, while the window is open (useLive.ts). */
+export const sharedHub = () => shared;
+export const setSharedHub = (on: boolean) => void (shared = on);
 
 /** Why others' page can't go on as it is (Disconnected.tsx). */
 export type Gone = "signed-out" | "hub-closed";
@@ -78,14 +81,15 @@ export const signOut = appBase
     }
   : undefined;
 
+const fromHub = async (what: string) => {
+  const r = await fetch(`${appBase.slice(0, -"malachite".length)}api/launcher/${what}`);
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+  return r.json();
+};
 /** What a shared hub holds, for the page's own hub window: the route of the Paperboat that shares it. */
-export const hubData = appBase
-  ? async (): Promise<HubData> => {
-      const r = await fetch(appBase.slice(0, -"malachite".length) + "api/launcher/overview");
-      if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
-      return r.json();
-    }
-  : undefined;
+export const hubData = appBase ? (): Promise<HubData> => fromHub("overview") : undefined;
+/** Paperboat's list as others get it; none on a `--share` page. */
+export const guestList = async (): Promise<unknown> => (appBase ? (await fromHub("list")).rows : []);
 
 /** The window's commands as others have them. */
 export const guestCommands = (commands: Command[]): Command[] =>

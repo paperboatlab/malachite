@@ -54,6 +54,88 @@ else if (a === "package" && b === "check") {
   return bin;
 }
 
+test("Settings › Hub › Packages in a narrow window: no word is split, and a long folder wraps behind its slashes", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const tmp = tempDir("malachite-hubwords-");
+  const hub = path.join(tmp, "hub"),
+    own = path.join(hub, "packages", "identification", "rotary-inverted-pendulum");
+  fs.mkdirSync(path.join(hub, ".paperboat"), { recursive: true });
+  fs.mkdirSync(own, { recursive: true });
+  fs.writeFileSync(
+    path.join(hub, ".paperboat", "hub.toml"),
+    'id = "h_hubwords"\nname = "Furuta Lab"\nschema = 3\n\n[packages]\nfuruta-estimators = "^0.2"\npendulum-identification = { path = "packages/identification/rotary-inverted-pendulum" }\n',
+  );
+  const bin = path.join(tmp, "paperboat-standin"),
+    needs = [
+      {
+        kind: "package",
+        name: "furuta-estimators",
+        range: "^0.2",
+        state: "missing",
+        have: null,
+        from: null,
+        install: { package: "furuta-estimators", version: "0.2.0", update: false, index: "paperboat-index" },
+      },
+      {
+        kind: "package",
+        name: "pendulum-identification",
+        range: "0.3.0",
+        state: "ok",
+        have: "0.3.0",
+        from: own,
+        install: null,
+        path: own,
+      },
+    ];
+  fs.writeFileSync(
+    bin,
+    `#!/usr/bin/env node
+const [a, b] = process.argv.slice(2);
+console.log(JSON.stringify(a === "package" && b === "check" ? ${JSON.stringify(needs)} : a === "package" && b === "status" ? { packages: [] } : []));
+`,
+    { mode: 0o755 },
+  );
+
+  const { browser, url, close } = await startApp(hub, { tmp, bin });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 700, height: 760 } })).newPage();
+    await page.goto(url);
+    await page.getByRole("note", { name: /needs 1 package/ }).waitFor({ timeout: 10_000 });
+    await page.keyboard.press("ControlOrMeta+,");
+    await page
+      .getByRole("button", { name: "Hub", exact: true })
+      .or(page.getByRole("tab", { name: "Hub" }))
+      .first()
+      .click();
+    const table = page.locator("table.hub-packages");
+    await table.waitFor({ timeout: 10_000 });
+    // a word: what stands between spaces, hyphens and slashes, where a line may break
+    const split = await table.evaluate((t) => {
+      const found: string[] = [],
+        texts = document.createTreeWalker(t, NodeFilter.SHOW_TEXT);
+      for (let n = texts.nextNode(); n; n = texts.nextNode())
+        for (const m of (n.textContent ?? "").matchAll(/[^\s/-]+/g)) {
+          const word = document.createRange();
+          word.setStart(n, m.index);
+          word.setEnd(n, m.index + m[0].length);
+          if (new Set([...word.getClientRects()].map((r) => Math.round(r.top))).size > 1) found.push(m[0]);
+        }
+      return found;
+    });
+    assert.deepEqual(split, []);
+    const over = await table.evaluate((t) => t.scrollWidth - t.parentElement!.clientWidth);
+    assert.ok(over <= 0, `the columns fit, ${over} px over`);
+    assert.equal(
+      await table.locator('tr[data-package="pendulum-identification"] td').nth(2).innerText(),
+      "this hub · packages/identification/rotary-inverted-pendulum",
+    );
+  } finally {
+    await close();
+  }
+});
+
 test("Settings › Hub › Packages: the table, Install, Trust this hub; removing the hub offers what only it brought", {
   skip,
   timeout: 60_000,
@@ -72,7 +154,7 @@ test("Settings › Hub › Packages: the table, Install, Trust this hub; removin
   try {
     const page = await (await browser.newContext()).newPage();
     await page.goto(url);
-    await page.getByRole("note", { name: /needs 2 packages/ }).waitFor({ timeout: 10_000 }); // the hub is open
+    await page.getByRole("note", { name: /needs 1 package/ }).waitFor({ timeout: 10_000 }); // the hub is open
     await page.keyboard.press("ControlOrMeta+,");
     // the Hub page has the hub glyph, as in the other apps; the Malachite page keeps the app's mark
     // (the page's drawing and the registry's, each through the same svg parser)
@@ -99,6 +181,8 @@ test("Settings › Hub › Packages: the table, Install, Trust this hub; removin
     await opensIn.waitFor({ timeout: 10_000 });
     assert.match(await opensIn.innerText(), /Blocks/);
     assert.doesNotMatch(await opensIn.innerText(), /\bLive\b|\bRead\b/);
+    // the File menu's own words
+    await page.locator(".set-row", { hasText: "New hub makes them here; Open a hub… opens one anywhere" }).waitFor();
     await page
       .getByRole("button", { name: "Hub", exact: true })
       .or(page.getByRole("tab", { name: "Hub" }))

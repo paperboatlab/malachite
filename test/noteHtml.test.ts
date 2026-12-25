@@ -15,6 +15,7 @@ import { Index } from "../server/noteIndex.ts";
 import { RENDER_JS } from "../server/reader.ts";
 import { Sessions } from "../server/sessions.ts";
 import { chrome, makeHub, tempDir } from "./browser.ts";
+import { resultsFile } from "./pbr.ts";
 
 const skip = fs.existsSync(RENDER_JS) && fs.existsSync(NOTE_CSS) ? false : "no dist/ (npm run build)";
 const PNG = Buffer.from(
@@ -50,7 +51,7 @@ const FILES: Record<string, string | Buffer> = {
   "diagrams/loop.diagram.svg":
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>',
   "runs/run.csv": "t,theta\n0,0\n0.1,1.5\n0.2,2.8\n0.3,3.2\n",
-  "runs/motor.pbr": "PK",
+  "runs/motor.pbr": await resultsFile(),
 };
 function hubIn(dir: string) {
   makeHub(dir, { id: "h_notehtml", name: "Rig hub" });
@@ -84,11 +85,16 @@ test("one page, everything inside, no script", { skip }, async () => {
   // everything it shows is inside it: every src a data: URL, every href the web or a heading of the page
   for (const [, url] of html.matchAll(/\ssrc="([^"]*)"/g)) assert.match(url, /^data:/, `src ${url.slice(0, 40)}`);
   for (const [, url] of html.matchAll(/\shref="([^"]*)"/g)) assert.match(url, /^(https?:|mailto:|#)/, `href ${url}`);
-  assert.ok(!/url\((?!data:|\))/.test(html), "the styles' fonts inside too");
+  assert.ok(!/url\((?!data:|#|\))/.test(html), "the styles' fonts inside too");
   assert.match(html, /src="data:image\/png;base64,/, "the picture inside");
   assert.match(html, /src="data:image\/svg\+xml;base64,/, "the diagram inside");
   assert.match(html, /<svg[^>]*class="[^"]*plot/, "the CSV's plot as SVG");
-  assert.match(html, /<a class="wl" data-wl="notes\/method.md">the method<\/a>/, "a link to a note: its text");
+  assert.match(html, /<svg[^>]*aria-label="Plot of runs\/motor\.pbr"[\s\S]*Motor speed · rad\/s/, "and the run's");
+  assert.match(
+    html,
+    /<a class="wl" data-wl="notes\/method.md" data-tip="notes\/method">the method<\/a>/,
+    "a link to a note: its text",
+  );
   assert.match(html, /href="https:\/\/paperboatlab.org"/);
   assert.match(html, /Pull the arm, then let go\./, "an embedded section, inline");
   assert.match(html, /class="katex/, "math drawn");

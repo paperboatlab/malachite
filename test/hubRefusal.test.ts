@@ -71,7 +71,16 @@ test("a hub's package that doesn't install: the first line in the toast, Details
     );
     assert.equal(await rig.locator("small").innerText(), `${LINE} · nothing was changed`);
     assert.deepEqual(await rig.locator(".toast-acts button").allInnerTexts(), []);
-    assert.match((await old.locator(".toast-more").getAttribute("href")) ?? "", /malachite\.msg\.hub-package-failed/);
+    await old.locator("button.toast-more").click(); // Learn more: the docs window at the message's own lines
+    await page.waitForFunction(() => {
+      const f = document.querySelector<HTMLIFrameElement>(".pb-docs-window:not(.closed) .pb-docs-frame");
+      return (
+        !!f?.contentDocument?.getElementById("pb-app-look") &&
+        f.contentWindow?.location.hash === "#malachite.msg.hub-package-failed"
+      );
+    });
+    await page.keyboard.press("F1"); // the keys are in it: it closes
+    await page.locator(".pb-docs-window.closed").waitFor({ state: "attached" });
     await old.getByRole("button", { name: "Details" }).click();
     const all = page.getByRole("dialog", { name: "old-tools 0.1.0 from hub Furuta Lab isn't installed" });
     assert.equal(await all.locator("pre").innerText(), `paperboat package install: ${LINES}`);

@@ -107,6 +107,9 @@ export class Runtime {
   }
 
   request<T = any>(op: string, args: Record<string, unknown> = {}, note?: (n: Note) => void): Promise<T> {
+    // a connection that is gone (the session was stopped, or the runtime ended) has already ended its waits: a request
+    // put there now would never be answered
+    if (!this.sock.writable) return Promise.reject(new RuntimeError({ type: "closed", message: "the runtime ended" }));
     const id = this.next++;
     const body = Buffer.from(JSON.stringify({ id, op, args }), "utf8");
     const head = Buffer.alloc(4);

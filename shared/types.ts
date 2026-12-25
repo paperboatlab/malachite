@@ -96,6 +96,8 @@ export type Run = {
   ran?: string;
   ms?: number;
   outputs: Output[];
+  /** The results files (`.pbr`) a run card's run wrote in the hub, in the order they were first finished. */
+  results?: string[];
   runtime?: { name: string; version: string; backend: string; digest?: string; verified?: string };
 };
 
@@ -167,6 +169,8 @@ export type VersionDiffFile = {
   status: "added" | "modified" | "deleted";
   added: number;
   removed: number;
+  /** A sealed note: Restore leaves it as it is ("stays"), or brings back the text that was sealed ("back"). */
+  sealed?: "stays" | "back";
 };
 /** `GET /api/version-diff`: what changed since a version, and the text of one changed file on both sides (null:
  *  not there, or not text). With a folder or no path, the first changed file that is text. */
