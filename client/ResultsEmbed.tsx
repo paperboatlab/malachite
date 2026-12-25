@@ -7,12 +7,20 @@ import { pbrClient } from "@paperboatlab/ui/pbr";
 import { ResultsPlot } from "@paperboatlab/ui/plot";
 import { openResults, type RemoteResults } from "@paperboatlab/ui/results";
 import { resultsOwner } from "@paperboatlab/ui/workspace";
-import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ask, onBack } from "./connection.ts";
 import { type EmbedActs, Frame, nudge } from "./EmbedCards.tsx";
 import type { RegistryApp } from "./files.tsx";
 import { appBase } from "./guest.ts";
-import { madeBy, resultsFacts, type ResultsFacts, viewNamed } from "../shared/reader/results.ts";
+import {
+  endState,
+  madeBy,
+  resultsFacts,
+  type ResultsFacts,
+  type ResultsState,
+  sourceState,
+  viewNamed,
+} from "../shared/reader/results.ts";
 
 /** The service, through this page's own server: asked as every request of the page is (connection.ts). */
 const client = pbrClient({
@@ -55,35 +63,17 @@ function useResults(path: string, version: number | undefined, changed: (p: stri
   return { results, facts, error: here?.error };
 }
 
-const pill = (kind: string, words: ReactNode, title?: string) => (
-  <span className={`rstate ${kind}`} title={title}>
-    {words}
+const pill = (s: ResultsState | null) =>
+  s && (
+    <span className={`rstate ${s.kind}`} title={s.title}>
+      {s.words}
+    </span>
+  );
+const running = (
+  <span className="rstate busy">
+    <Spinner size={12} /> running
   </span>
 );
-/** How the run ended, when that is worth a word: nothing for one that finished. */
-function ended(results: RemoteResults, facts: ResultsFacts) {
-  if (results.running)
-    return pill(
-      "busy",
-      <>
-        <Spinner size={12} /> running
-      </>,
-    );
-  if (results.stopped || facts.status === "stopped")
-    return pill("never", "stopped", "The run stopped before its end: this is what it had by then");
-  if (facts.status === "failed") return pill("error", "failed", "The run failed: this is what it had by then");
-  // a file edited since says so itself, in the plot's bar
-  if (facts.guaranteed && !results.edited)
-    return pill("fresh", "guaranteed", "Run again with the same modules, it gives the same bytes");
-  return null;
-}
-/** What its source is now: nothing when it is as the run used it. */
-function against(results: RemoteResults, source: string | undefined) {
-  const stale = results.stale();
-  if (stale === "stale") return pill("stale", "stale · source changed", `${source} changed since this run`);
-  if (stale === "missing") return pill("never", "source not here", `${source} isn't in this hub`);
-  return null;
-}
 
 /** The file's plot, or why there is none. */
 function Drawn({ path, part, results }: { path: string; part?: string; results: RemoteResults }) {
@@ -156,8 +146,9 @@ function About({
           </>
         )}
       </span>
-      {ended(results, facts)}
-      {against(results, facts.source)}
+      {/* a file edited since says so itself, in the plot's bar */}
+      {results.running ? running : pill(endState(facts, results.stopped))}
+      {pill(sourceState(results.stale(), facts.source))}
     </>
   );
 }

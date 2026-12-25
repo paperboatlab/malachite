@@ -25,13 +25,15 @@ type Results = Awaited<ReturnType<typeof readResults>>;
 export const sha256 = (b: string | Uint8Array) => `sha256:${createHash("sha256").update(b).digest("hex")}`;
 
 /** A run of 201 steps on two signals, `motor.w` (rad/s) and `ctrl.u` (V), with the views "Speed" and "Command".
- *  `source`: the flow it was made of, with its text; `status`; `edited`: a data edit's mark, as the service leaves one. */
+ *  `source`: the flow it was made of, with its text; `status`; `edited`: a data edit's mark, as the service leaves one;
+ *  `undone`: and the mark that undid it. */
 export async function resultsFile(
   o: {
     source?: { path: string; text: string };
     status?: string;
     guaranteed?: boolean;
     edited?: string;
+    undone?: boolean;
     app?: string;
   } = {},
 ): Promise<Buffer> {
@@ -56,6 +58,19 @@ export async function resultsFile(
             what: "data",
             summary: o.edited,
           },
+          ...(o.undone
+            ? [
+                {
+                  at: new Date("2026-12-10T08:01:00Z"),
+                  by: "ada@bench",
+                  via: "paperboatd 0.17.0",
+                  app: "julix",
+                  what: "undo",
+                  summary: `Undid: ${o.edited}`,
+                  undoes: 1n,
+                },
+              ]
+            : []),
         ],
       }),
       results: {
