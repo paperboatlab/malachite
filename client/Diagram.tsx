@@ -1,7 +1,7 @@
 // The drawing surface, on React Flow as the kit's node canvas is: boxes, decisions and labels,
 // arrows from a shape's port dots that snap to the nearest shape, double click to type, moves that snap to an 8 px
 // grid and to the other shapes' edges and centres (with a guide), frame select, Shift click, align and distribute,
-// Del, and the kit's undo. Its arrows are drawn by diagram.ts's `route`, as the saved picture draws them.
+// Del, and the kit's undo. Its arrows are drawn by diagram.ts's `routes`, as the saved picture draws them.
 // `DiagramEmbed` is a note's figure in Blocks (Edit opens the surface in place), `DiagramFile` a .diagram.svg opened
 // on its own; both save the file through `save`.
 import "@xyflow/react/dist/base.css";
@@ -18,7 +18,6 @@ import {
   ViewportPortal,
   getNodesBounds,
   getViewportForBounds,
-  useInternalNode,
   useReactFlow,
   useStoreApi,
   type Edge,
@@ -31,7 +30,16 @@ import {
 import { commandKey, describe, Key } from "@paperboatlab/ui";
 import { usePortsMeasured, useUndo } from "@paperboatlab/ui/canvas";
 import type { DocStates } from "@paperboatlab/ui/editor";
-import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import {
   GRID,
   MAX_SHAPES,
@@ -40,7 +48,8 @@ import {
   distribute,
   fromSvg,
   heightFor,
-  route,
+  routes,
+  type Route,
   textWidth,
   wrap,
   type Diagram,
@@ -90,6 +99,8 @@ const fromFlow = (nodes: SN[], edges: AE[]): Diagram => ({
   arrows: edges.map((e) => ({ from: e.source, to: e.target, text: e.data?.text ?? "" })),
 });
 
+/** Each arrow's path, by its id: found for the whole drawing at once, as one arrow's way depends on the others. */
+const Ways = createContext<ReadonlyMap<string, Route>>(new Map());
 /** What a shape or an arrow needs from the surface: which one is being typed in, how its text is set as it is
  *  typed, and how it is set for good. */
 const Edit = createContext<{
@@ -228,18 +239,11 @@ function ShapeNode({ id, data, width = 120, height = 44, selected }: NodeProps<S
   );
 }
 
-function ArrowEdge({ id, source, target, data, selected }: EdgeProps<AE>) {
+function ArrowEdge({ id, data, selected }: EdgeProps<AE>) {
   const { editing, set } = useContext(Edit),
-    a = useInternalNode<SN>(source),
-    b = useInternalNode<SN>(target);
-  if (!a || !b) return null;
-  const box = (n: typeof a): Shape => ({
-    ...shapeOf(n),
-    x: n.internals.positionAbsolute.x,
-    y: n.internals.positionAbsolute.y,
-  });
-  const t = data?.text ?? "",
-    r = route(box(a), box(b), t);
+    r = useContext(Ways).get(id),
+    t = data?.text ?? "";
+  if (!r) return null;
   return (
     <>
       <BaseEdge
@@ -292,6 +296,11 @@ function Surface({ diagram, path, readOnly: ro = false, focus, done, onDone, onC
   const store = useStoreApi<SN, AE>();
   const { undo, redo, canUndo, canRedo } = useUndo(nodes, edges, setNodes, setEdges, path, !readOnly, states);
   const sel = nodes.filter((n) => n.selected).map((n) => n.id);
+  const ways = useMemo(() => {
+    const d = fromFlow(nodes, edges),
+      found = routes(d.shapes, d.arrows);
+    return new Map(edges.flatMap((e, i) => (found[i] ? [[e.id, found[i]] as const] : [])));
+  }, [nodes, edges]);
   const box = useRef<HTMLDivElement>(null);
   const fresh = useRef(new Set<string>()); // the shapes made since the drawing opened, and still empty
   useEffect(() => {
@@ -616,57 +625,59 @@ function Surface({ diagram, path, readOnly: ro = false, focus, done, onDone, onC
             </marker>
           </defs>
         </svg>
-        <Edit.Provider value={{ editing, set, live, ro: readOnly, arrow: tool === "arrow" }}>
-          <ReactFlow<SN, AE>
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            edgeTypes={edgeTypes}
-            onNodesChange={onNodesChange}
-            onEdgesChange={(cs) => setEdges((es) => applyEdgeChanges(cs, es))}
-            onConnect={onConnect}
-            connectionMode={ConnectionMode.Loose}
-            connectionRadius={40}
-            onPaneClick={(e) => {
-              if (tool !== "select" && tool !== "arrow" && !readOnly)
-                add(tool, flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
-            }}
-            onNodeDoubleClick={(_, nd) => {
-              if (!readOnly) setEditing(nd.id);
-            }}
-            onEdgeDoubleClick={(_, ed) => {
-              if (!readOnly) setEditing(ed.id);
-            }}
-            snapToGrid
-            snapGrid={[GRID, GRID]}
-            selectionOnDrag={!readOnly}
-            panOnDrag={readOnly ? true : [1, 2]}
-            multiSelectionKeyCode="Shift"
-            deleteKeyCode={readOnly ? null : ["Delete", "Backspace"]}
-            nodesDraggable={!readOnly && tool !== "arrow"}
-            nodesConnectable={!readOnly}
-            elementsSelectable={!readOnly}
-            zoomOnScroll={false}
-            preventScrolling={false}
-            zoomOnDoubleClick={false}
-            minZoom={0.3}
-            maxZoom={2}
-            fitView={init[0].length > 0}
-            fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
-            defaultViewport={{ x: 40, y: 40, zoom: 1 }}
-            proOptions={{ hideAttribution: true }}
-          >
-            <ViewportPortal>
-              {guides.map((g, k) => (
-                <div
-                  key={k}
-                  className={`dg-guide ${g.v !== undefined ? "v" : "h"}`}
-                  style={g.v !== undefined ? { left: g.v } : { top: g.h }}
-                />
-              ))}
-            </ViewportPortal>
-          </ReactFlow>
-        </Edit.Provider>
+        <Ways.Provider value={ways}>
+          <Edit.Provider value={{ editing, set, live, ro: readOnly, arrow: tool === "arrow" }}>
+            <ReactFlow<SN, AE>
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
+              onNodesChange={onNodesChange}
+              onEdgesChange={(cs) => setEdges((es) => applyEdgeChanges(cs, es))}
+              onConnect={onConnect}
+              connectionMode={ConnectionMode.Loose}
+              connectionRadius={40}
+              onPaneClick={(e) => {
+                if (tool !== "select" && tool !== "arrow" && !readOnly)
+                  add(tool, flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+              }}
+              onNodeDoubleClick={(_, nd) => {
+                if (!readOnly) setEditing(nd.id);
+              }}
+              onEdgeDoubleClick={(_, ed) => {
+                if (!readOnly) setEditing(ed.id);
+              }}
+              snapToGrid
+              snapGrid={[GRID, GRID]}
+              selectionOnDrag={!readOnly}
+              panOnDrag={readOnly ? true : [1, 2]}
+              multiSelectionKeyCode="Shift"
+              deleteKeyCode={readOnly ? null : ["Delete", "Backspace"]}
+              nodesDraggable={!readOnly && tool !== "arrow"}
+              nodesConnectable={!readOnly}
+              elementsSelectable={!readOnly}
+              zoomOnScroll={false}
+              preventScrolling={false}
+              zoomOnDoubleClick={false}
+              minZoom={0.3}
+              maxZoom={2}
+              fitView={init[0].length > 0}
+              fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
+              defaultViewport={{ x: 40, y: 40, zoom: 1 }}
+              proOptions={{ hideAttribution: true }}
+            >
+              <ViewportPortal>
+                {guides.map((g, k) => (
+                  <div
+                    key={k}
+                    className={`dg-guide ${g.v !== undefined ? "v" : "h"}`}
+                    style={g.v !== undefined ? { left: g.v } : { top: g.h }}
+                  />
+                ))}
+              </ViewportPortal>
+            </ReactFlow>
+          </Edit.Provider>
+        </Ways.Provider>
         {!n && !readOnly && (
           <div className="dg-empty">
             <b>Start a diagram</b>

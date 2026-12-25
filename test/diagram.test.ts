@@ -2,6 +2,8 @@
 // line per shape, its own style following the reader's dark mode; a shape's height follows its text; align and
 // distribute; a Mermaid flowchart converted; the next free name beside the note.
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
 import {
@@ -13,12 +15,13 @@ import {
   fromMermaid,
   fromSvg,
   heightFor,
+  routes,
   textWidth,
   toSvg,
   wrap,
   type Diagram,
 } from "../shared/diagram.ts";
-import { chrome, skip } from "./browser.ts";
+import { chrome, makeHub, skip, startApp, tempDir } from "./browser.ts";
 
 // the heights are the ones the text needs: a decision with three lines is taller than one with one
 const D: Diagram = {
@@ -43,9 +46,10 @@ test("saved and read back, the file is byte for byte the same", () => {
 
 test("the file is a picture: SVG with its own light and dark style, its data one line per shape", () => {
   const svg = toSvg(D);
+  // (its second arrow passes under: out of the decision's left it would lie on the first one, that arrives there)
   assert.match(
     svg,
-    /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="-16 -16 360 224" width="360" height="224">/,
+    /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="-16 -16 360 240" width="360" height="240">/,
   );
   assert.match(svg, /<style>[\s\S]*@media \(prefers-color-scheme: dark\)[\s\S]*<\/style>/);
   const meta = /<metadata id="malachite-diagram">\n([\s\S]*?)\n<\/metadata>/.exec(svg)![1].split("\n");
@@ -334,5 +338,76 @@ test("an arrow's words are on no line and on no other words", { skip, timeout: 6
     assert.deepEqual(faults, []);
   } finally {
     await browser.close();
+  }
+});
+
+const box = (id: string, x: number, y: number, text: string, h = 44) =>
+  ({ id, kind: "box", x, y, w: 120, h, text }) as const;
+// a step, a question about it, "yes" on to the next one, "no" to retune, and from there back to the step
+const LOOP: Diagram = {
+  shapes: [
+    box("step", 352, 14, "Step and record 120 s", 56),
+    { id: "ok", kind: "dec", x: 528, y: 0, w: 128, h: 128, text: "Overshoot under 10 %?" },
+    box("next", 704, 14, "Next step"),
+    box("tune", 704, 126, "Retune the gains in sweep.jl", 72),
+  ],
+  arrows: [
+    { from: "step", to: "ok", text: "" },
+    { from: "ok", to: "next", text: "yes" },
+    { from: "ok", to: "tune", text: "no" },
+    { from: "tune", to: "step", text: "" },
+  ],
+};
+const LOOP_WAYS = [
+  "M472 42H500V64H528",
+  "M656 64H680V36H704",
+  "M656 64H680V162H704",
+  "M764 198V214H412V70", // under the question, not through it and back along the line that enters it
+];
+const ways = (d: Diagram) => routes(d.shapes, d.arrows).map((w) => w?.d);
+
+test("an arrow goes another way where its first would run through a shape or along another arrow", () => {
+  assert.deepEqual(ways(LOOP), LOOP_WAYS);
+  const svg = toSvg(LOOP);
+  assert.match(svg, /<text class="wl" x="686" y="54" style="text-anchor:start">yes<\/text>/);
+  assert.match(svg, /<text class="wl" x="686" y="117" style="text-anchor:start">no<\/text>/);
+  const [, top, , height] = /viewBox="(-?\d+) (-?\d+) (\d+) (\d+)"/.exec(svg)!.slice(1).map(Number);
+  assert.ok(top + height >= 214, "the picture holds the arrow that passes below every shape");
+  assert.equal(toSvg(fromSvg(svg)!), svg);
+  // two shapes that point at each other: two lines, one head each
+  const each = {
+    shapes: [box("a", 0, 0, "A"), box("b", 200, 0, "B")],
+    arrows: [
+      { from: "a", to: "b", text: "" },
+      { from: "b", to: "a", text: "" },
+    ],
+  };
+  assert.deepEqual(ways(each), ["M120 22H200", "M260 44V60H60V44"]);
+  // nothing in the way: arrows from one shape, or into one, go on sharing their first or last part
+  const fan = {
+    shapes: [box("top", 200, 0, "Top"), box("left", 0, 160, "Left"), box("right", 400, 160, "Right")],
+    arrows: [
+      { from: "top", to: "left", text: "" },
+      { from: "top", to: "right", text: "" },
+      { from: "left", to: "right", text: "" },
+    ],
+  };
+  assert.deepEqual(ways(fan), ["M260 44V102H60V160", "M260 44V102H460V160", "M120 182H400"]);
+});
+
+test("the editor draws the arrows as the saved picture does", { skip, timeout: 60_000 }, async () => {
+  const tmp = tempDir("mlc-arrows-"),
+    hub = makeHub(path.join(tmp, "hub"), { id: "h_arrows", name: "Furuta Lab" });
+  fs.mkdirSync(path.join(hub, "diagrams"));
+  fs.writeFileSync(path.join(hub, "diagrams", "loop.diagram.svg"), toSvg(LOOP));
+  const app = await startApp(hub, { tmp });
+  try {
+    const page = await app.browser.newPage();
+    await page.goto(`${app.url}?open=diagrams/loop.diagram.svg`);
+    const paths = page.locator(".react-flow__edge-path");
+    await paths.nth(3).waitFor({ state: "attached" });
+    assert.deepEqual(await paths.evaluateAll((l) => l.map((e) => e.getAttribute("d"))), LOOP_WAYS);
+  } finally {
+    await app.close();
   }
 });
