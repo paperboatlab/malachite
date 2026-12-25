@@ -17,6 +17,7 @@ const isChdir = (code: string) => code.includes("PAPERBOAT_PROJECT");
 export function fakeRuntime(sock: string, evals: string[], dirs: string[] = []) {
   return net
     .createServer((c) => {
+      c.on("error", () => {}); // Malachite may close while it is being answered
       c.write(
         frame({
           type: "hello",
@@ -100,6 +101,7 @@ export function fakeDaemon(
     .createServer((c) => {
       let buf = "";
       clients.add(c);
+      c.on("error", () => {}); // Malachite may close while it is being answered
       c.on("close", () => clients.delete(c));
       c.setEncoding("utf8");
       c.on("data", (d: string) => {
