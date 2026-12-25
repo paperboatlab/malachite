@@ -275,7 +275,10 @@ export function SiteReader({
   const inText = useCallback((q: string) => inTextItems(words, q, go), [words, go]);
   const others = useCallback(
     (q: string): GuideHit[] =>
-      otherHits(merged, q, build.search ?? root, root, site?.guide).map((h) => ({ ...h, run: () => leave(h.url) })),
+      otherHits(merged, q, build.search ?? root, root, site?.guide, site?.guideVersion).map((h) => ({
+        ...h,
+        run: () => leave(h.url),
+      })),
     [merged, build.search, root, site, leave],
   );
 
