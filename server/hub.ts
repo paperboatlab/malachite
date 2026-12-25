@@ -8,6 +8,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { bodyHash, diagramLinks, join, split } from "./note.ts";
 import { hiddenName, starter } from "../shared/starters.ts";
+import { moveCard } from "../shared/frontmatter.ts";
 import { packagesIn, withPackage, withoutPackage } from "./hubToml.ts";
 import { withLock } from "./fileLock.ts";
 import { viewsPlace, type ViewsPlace } from "./gitIgnore.ts";
@@ -1194,20 +1195,19 @@ export class Hub {
     this.log("note.updated", rel);
   }
 
-  /** One front matter property set (a board card moved to a column), or removed with "". */
-  setProp(rel: string, key: string, value: string) {
+  /** A card of a board moved from the column `from` to `to`, "" the one for none: that value of its property `key`. */
+  setProp(rel: string, key: string, to: string, from = "") {
     this.writable(rel);
     if (!/^[A-Za-z_][\w-]*$/.test(key) || ["id", "sealed", "sealed_by", "hash"].includes(key))
       throw new HubError(say("malachite.msg.not-a-property", { key }), 400);
     const abs = this.resolve(rel),
-      { props, body } = split(fs.readFileSync(abs, "utf8"));
+      text = fs.readFileSync(abs, "utf8"),
+      { props } = split(text);
     if (props.sealed) throw new HubError(say("malachite.msg.note-sealed", { path: rel }), 409);
-    const from = props[key] ?? "";
-    if (String(from) === value) return; // a card dropped where it was
-    if (value) props[key] = value;
-    else delete props[key];
-    this.put(abs, join(props, body));
-    this.log("note.property", rel, { key, from, to: value });
+    const next = moveCard(text, key, from, to);
+    if (next === text) return; // a card dropped where it was
+    this.put(abs, next);
+    this.log("note.property", rel, { key, from: props[key] ?? "", to: split(next).props[key] ?? "" });
   }
 
   /** A save of what the person edits (a note, a source file, a view): a link in the file's place stays, and the file

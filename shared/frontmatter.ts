@@ -92,3 +92,24 @@ export function join(props: Props, body: string): string {
   const lines = keys.map((k) => entry(k, props[k]));
   return `---\n${lines.join("\n")}\n---\n${body}`;
 }
+
+/** `text` after a card of a board went from the column `from` to the column `to` ("" is the one for none): the property
+ *  `key` it groups by. In a list only that value changes, and `to` stands in it once. A list without `from` (the tag is
+ *  in the note's words, or somebody else changed the list) gets `to` as its first value, the one a board goes by. */
+export function moveCard(text: string, key: string, from: string, to: string): string {
+  const { props } = split(text),
+    was = props[key];
+  let now: string | string[] = to;
+  if (Array.isArray(was)) {
+    const name = (v: string) => (key === "tags" ? v.replace(/^#/, "") : v),
+      at = was.findIndex((v) => name(v) === from),
+      others = (list: string[]) => list.filter((v) => name(v) !== to);
+    now = to
+      ? [...others(was.slice(0, Math.max(at, 0))), to, ...others(was.slice(at + 1))]
+      : was.filter((_, i) => i !== at);
+  }
+  if (JSON.stringify(now) === JSON.stringify(was ?? "")) return text;
+  if (now.length) props[key] = now;
+  else delete props[key];
+  return patch(text, props);
+}
