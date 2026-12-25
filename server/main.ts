@@ -99,6 +99,7 @@ export function serve(
     broadcast(clients, `data: ${JSON.stringify(e)}\n\n`);
     share?.emit(e);
   };
+  control.onEvent = (e) => emit({ type: "runtime", event: e }); // until a hub's sessions take them
   // who this server is, first on each /events connection (the kit's ServerHello; ServerGone in the page, QA U2)
   const own = serverHello();
   // then that this is a new connection: the page reads again what it may not have heard since the last one
@@ -501,6 +502,7 @@ export function serve(
         need: () => mine(req),
         current: () => cur,
         ask,
+        control,
         madeHere,
         madeFolder,
         real,

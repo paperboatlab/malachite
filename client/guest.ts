@@ -78,14 +78,15 @@ export const signOut = appBase
     }
   : undefined;
 
+const fromHub = async (what: string) => {
+  const r = await fetch(`${appBase.slice(0, -"malachite".length)}api/launcher/${what}`);
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+  return r.json();
+};
 /** What a shared hub holds, for the page's own hub window: the route of the Paperboat that shares it. */
-export const hubData = appBase
-  ? async (): Promise<HubData> => {
-      const r = await fetch(appBase.slice(0, -"malachite".length) + "api/launcher/overview");
-      if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
-      return r.json();
-    }
-  : undefined;
+export const hubData = appBase ? (): Promise<HubData> => fromHub("overview") : undefined;
+/** Paperboat's list as others get it; none on a `--share` page. */
+export const guestList = async (): Promise<unknown> => (appBase ? (await fromHub("list")).rows : []);
 
 /** The window's commands as others have them. */
 export const guestCommands = (commands: Command[]): Command[] =>

@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { docsVersion } from "@paperboatlab/ui/export/files";
+import { guidePages } from "@paperboatlab/ui/guide-pages";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
@@ -102,7 +103,12 @@ const options: esbuild.BuildOptions = {
   assetNames: "fonts/[name]-[hash]",
   logLevel: "warning",
   plugins: [lightOnPaper],
-  define: { __VERSION__: JSON.stringify(version), __COMMIT__: JSON.stringify(commit), __DOCS__: JSON.stringify(docs) },
+  define: {
+    __VERSION__: JSON.stringify(version),
+    __COMMIT__: JSON.stringify(commit),
+    __DOCS__: JSON.stringify(docs),
+    __GUIDE__: JSON.stringify(guidePages(path.join(root, "docs"))),
+  },
 };
 // the renderer as the server runs it: one ES module with everything in it, nothing of the page's (no DOM, no CSS)
 const render: esbuild.BuildOptions = {
