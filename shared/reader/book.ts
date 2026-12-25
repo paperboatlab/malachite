@@ -3,7 +3,8 @@
 // headings with ids for On this page and `#heading` links, and a page's words for search (search.json's). Pure: the
 // server's routes use it for Read mode, and the site export for its files.
 import type { ReaderAccent, ReaderEntry, ReaderHeading, ReaderLink } from "@paperboatlab/ui/reader";
-import { type Contents, type Entry, toctreeInfo } from "./contents.ts";
+import { fenceAt } from "../cells.ts";
+import { type Contents, type Entry, toctreeFence } from "./contents.ts";
 import { wikiLink, wikiWords } from "../wikilink.ts";
 import { ROLE } from "./roles.ts";
 import { anchorIds, githubSlug, slug } from "./slug.ts";
@@ -184,29 +185,22 @@ const headingWords = (raw: string) =>
 /** search.json's entry for a note: its words without the Markdown's marks (fences, links' brackets, emphasis). */
 export function searchPage(path: string, title: string, body: string): SearchPage {
   const headings: string[] = [];
-  // a fenced block: opened by 3 or more backticks or tildes, closed by a fence of the same mark at least as long and
-  // nothing after it. Its lines are code words, but no heading; a toctree block's are the contents' words, not the page's
-  let fence: { mark: string; size: number; toctree: boolean } | null = null;
-  const text = body
-    .split("\n")
-    .filter((l) => {
-      if (fence) {
-        const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(l)?.[1];
-        if (close && close[0] === fence.mark && close.length >= fence.size) {
-          fence = null;
-          return false;
-        }
-        return !fence.toctree;
-      }
-      const open = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(l);
-      if (open && !(open[1][0] === "`" && open[2].includes("`"))) {
-        fence = { mark: open[1][0], size: open[1].length, toctree: !!toctreeInfo(open[2]) };
-        return false;
-      }
-      const h = /^#{2,6}\s+(.*?)(?:\s+#+)?\s*$/.exec(l);
-      if (h) headings.push(headingWords(h[1]));
-      return !/^#\s/.test(l);
-    })
+  const lines = body.split("\n"),
+    flat = lines.map((l) => l.replace(/^ {1,3}(?=`{3}|~{3})/, "")), // a fence may be indented by up to three spaces
+    words: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const fence = fenceAt(flat, i);
+    if (fence) {
+      // its lines are code words, but no heading; a toctree block's are the contents' words, not the page's
+      if (!toctreeFence(flat[i])) for (const l of lines.slice(i + 1, fence.close)) words.push(l);
+      i = fence.close;
+      continue;
+    }
+    const h = /^#{2,6}\s+(.*?)(?:\s+#+)?\s*$/.exec(lines[i]);
+    if (h) headings.push(headingWords(h[1]));
+    if (!/^#\s/.test(lines[i])) words.push(lines[i]);
+  }
+  const text = words
     .join(" ")
     .replace(ROLE, "") // a role's markup is no word of the page: its keys are
     .replace(wikiLink("g", { empty: true }), wikiWords)
