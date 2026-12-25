@@ -94,7 +94,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
     return base === null ? null : base + (id ? `${id}.html` : "");
   };
   /** A reference block's tables or sections; a nudge, and the check told, when its file can't be read as its kind. */
-  const reference = (kind: string, file: string, info: string) => {
+  const reference = (kind: string, file: string, info: string, under: number) => {
     const f = REFERENCE_KINDS.includes(kind as ReferenceKind) ? hub.file?.(file) : undefined;
     const d =
       f?.text === undefined
@@ -104,7 +104,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       miss(info.trim(), "reference", d.why);
       return `<div class="nudge" role="status">${icon("warning")}<span>Can't show <code>${esc(info.trim())}</code>: ${esc(d.why)}.</span></div>\n`;
     }
-    return referenceHtml(d, { help: hub.help, platformAt, kit: !!hub.platform });
+    return referenceHtml(d, { help: hub.help, platformAt, kit: !!hub.platform, under });
   };
   /** The note a toctree line names that the hub hides (reader.toml), so neither its title nor its name is printed. */
   const hiddenLine = (raw: string) => {
@@ -126,7 +126,14 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
     return items.length ? `<ul class="toctree">\n${items.join("\n")}\n</ul>\n` : "";
   };
   const m = new Marked({ gfm: true });
+  // the heading a `reference` block stands under: its messages are sections one level down from it
+  let under = 1;
+  const underOf = new WeakMap<object, number>();
   m.use({
+    walkTokens(t) {
+      if (t.type === "heading") under = t.depth;
+      else if (t.type === "code" && referenceOf(t.lang)) underOf.set(t, under);
+    },
     extensions: [
       {
         name: "mathBlock",
@@ -232,7 +239,7 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
           }
         }
         const ref = referenceOf(t.lang);
-        if (ref && !flat && hub.file) return reference(ref.kind, ref.file, t.lang ?? "");
+        if (ref && !flat && hub.file) return reference(ref.kind, ref.file, t.lang ?? "", underOf.get(t) ?? 1);
         const lang = LANGS[(t.lang ?? "").trim().split(/\s/)[0].toLowerCase()];
         if (flat) return false;
         if (lang) return cellHtml(hub, lang, t.text);
