@@ -35,7 +35,7 @@ import { Decoration, DecorationSet, EditorView, type NodeView } from "prosemirro
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ICONS, type IconName } from "@paperboatlab/ui";
-import { SnippetView, insertSnippet, snippetKeys, type CellSlots } from "./snippet.ts";
+import { SnippetView, insertSnippet, nameFence, snippetKeys, type CellSlots } from "./snippet.ts";
 import { blockKinds, type BlockKind } from "./blocks.ts";
 import { MARKER, calloutOf, callouts, toggleFold } from "./calloutBlock.ts";
 import { codeHighlight, highlightKey } from "./highlight.ts";
@@ -968,6 +968,7 @@ export function BlockEditor({
   const kindsRef = useRef<BlockKind[]>([]); // what '/' offers now: the Note menu's Insert … makes one by its id
   // the backticks typed one after another at the caret: '```' at the start of an empty paragraph is a code block
   const ticks = useRef(0);
+  const fence = useRef(false); // the caret is still behind the three that made one: a language's name may follow
   const choosing = useRef(false); // a Create on its way: the picker has closed, the block waits for the file
   const [embedSlots, setEmbedSlots] = useState<{ el: HTMLElement; e: EmbedSlot }[]>([]);
   // the ⋯ on each link and embed, drawn by this tree in the element its node view made (malachite#327), and the
@@ -1149,9 +1150,12 @@ export function BlockEditor({
         ...(readOnly ? { tabindex: "-1", "aria-readonly": "true" } : {}),
       }),
       // a key that isn't a character ends a run of backticks (a fence is typed one after another)
-      handleKeyDown(_v, e) {
+      handleKeyDown(v, e) {
         if (e.key.length !== 1) ticks.current = 0;
-        return false;
+        const typing = e.key.length === 1 || ["Backspace", "Shift", "AltGraph", "Dead"].includes(e.key),
+          named = fence.current && e.key === "Enter" && !e.isComposing && nameFence(v);
+        if (!typing) fence.current = false;
+        return named;
       },
       handleTextInput(v, from, to, text) {
         if (readOnly) return false;
@@ -1195,6 +1199,7 @@ export function BlockEditor({
           if (!$from.parent.content.size && ticks.current === 2) {
             ticks.current = 0;
             insertSnippet(v, "");
+            fence.current = true;
             return true;
           }
           if (inCode) {
@@ -1246,6 +1251,7 @@ export function BlockEditor({
         // an edit: that key is heard there too
         ...(readOnly ? { keydown: keydownHandler(runAllKeys) } : {}),
         mousedown: (v, e) => {
+          fence.current = false;
           const a = (e.target as Element).closest?.("a[href]");
           if (!a || e.button !== 0 || !v.dom.contains(a) || a.closest('[contenteditable="false"]')) return false;
           e.preventDefault();

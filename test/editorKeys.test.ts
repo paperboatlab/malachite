@@ -122,3 +122,35 @@ test("a callout typed by hand is one at once", { skip, timeout: 60_000 }, async 
     await t.close();
   }
 });
+
+test("a language typed right behind the three backticks is the block's", { skip, timeout: 60_000 }, async () => {
+  const t = await setup();
+  try {
+    const page = await t.open("a.md", "start\n"),
+      fenced = async (words: string) => {
+        await at(page, "start");
+        await page.keyboard.press("Enter");
+        await type(page, `\`\`\`${words}`);
+        await page.keyboard.press("Enter");
+      };
+    await fenced("toctree");
+    await type(page, "[[a]]");
+    await waitForFile(t.file("a.md"), "start\n\n```toctree\n[[a]]\n```\n");
+    // the first line alone: the same word further down is code
+    await fenced("python");
+    await type(page, "x");
+    await page.keyboard.press("Enter");
+    await type(page, "julia");
+    await page.keyboard.press("Enter");
+    await type(page, "y");
+    const python = "```python\nx\njulia\ny\n```\n\n```toctree\n[[a]]\n```\n";
+    await waitForFile(t.file("a.md"), `start\n\n${python}`);
+    // a word that is no language is code
+    await fenced("gain");
+    await type(page, "2");
+    await waitForFile(t.file("a.md"), `start\n\n\`\`\`\ngain\n2\n\`\`\`\n\n${python}`);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
