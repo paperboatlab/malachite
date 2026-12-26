@@ -14,7 +14,7 @@ import { Control } from "../server/control.ts";
 import type { LiveTimes } from "../server/live.ts";
 import { serve } from "../server/main.ts";
 import { newCode, readCode, spoken } from "../server/shareCode.ts";
-import { CTRL, END, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
+import { CTRL, END, makeHub, skip, startApp, tempDir, TOLD, waitForFile, type Told } from "./browser.ts";
 
 const NOTE = "# Shared\n\nalpha line\n\nmiddle line\n\nbeta line\n\n```julia\n1 + 1\n```\n\n![[fit.jl]]\n";
 const MOD = CTRL === "⌘" ? "Meta" : "Control";
@@ -1476,6 +1476,7 @@ test("closing the page asks while words typed in a live note haven't reached the
     const asks = () => a.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
     await saved.waitFor();
     assert.equal(await asks(), false);
+    await a.evaluate(TOLD); // a Paperboat window is told the note's name as well, and how to save it
     let send!: () => void;
     const held = new Promise<void>((done) => (send = done));
     await a.route("**/api/live/steps", async (route) => {
@@ -1486,9 +1487,63 @@ test("closing the page asks while words typed in a live note haven't reached the
     await a.keyboard.insertText(" arrived");
     await a.locator(".crumb").getByText("saving…").waitFor();
     assert.equal(await asks(), true);
+    await a.waitForFunction(() => (window as unknown as Told).named?.join() === "a.md", undefined, { timeout: 5000 });
+    const saving = a.evaluate(() =>
+      (window as unknown as Told).saveNamed().then(
+        () => "saved",
+        (e: Error) => e.message,
+      ),
+    );
     send();
+    assert.equal(await saving, "saved");
     await saved.waitFor();
+    await a.waitForFunction(() => (window as unknown as Told).named?.length === 0, undefined, { timeout: 5000 });
     assert.equal(await asks(), false);
+    assert.match(fs.readFileSync(t.file, "utf8"), /alpha line arrived/);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("Save from a Paperboat window's question, another person typing before it arrives: no failure", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  // the file is written only when a window asks, so the note stays unsaved for as long as others type in it
+  const t = await setup(false, { writeMs: 60_000 }, true);
+  try {
+    const a = await t.person("Ada"),
+      b = await t.person("Grace");
+    await a.evaluate(TOLD);
+    await at(a, "alpha line");
+    await a.keyboard.insertText(" mine");
+    await shows(b, "alpha line mine");
+    await a.waitForFunction(() => (window as unknown as Told).named?.join() === "a.md", undefined, { timeout: 5000 });
+    // the request to save waits until the other person's words are at the server and here
+    await a.evaluate(() => {
+      const request = window.fetch;
+      window.fetch = async (...args) => {
+        if (String(args[0]) === "/api/live/save") {
+          document.documentElement.dataset.asked = "true";
+          await new Promise<void>((done) => window.addEventListener("send", () => done(), { once: true }));
+        }
+        return request(...args);
+      };
+    });
+    const saving = a.evaluate(() =>
+      (window as unknown as Told).saveNamed().then(
+        () => "saved",
+        (e: Error) => e.message,
+      ),
+    );
+    await a.locator('html[data-asked="true"]').waitFor({ timeout: 5000 });
+    await at(b, "beta line");
+    await b.keyboard.insertText(" theirs");
+    await shows(a, "beta line theirs");
+    await a.evaluate(() => window.dispatchEvent(new Event("send")));
+    assert.equal(await saving, "saved");
+    await a.waitForFunction(() => (window as unknown as Told).named?.length === 0, undefined, { timeout: 2000 });
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();
