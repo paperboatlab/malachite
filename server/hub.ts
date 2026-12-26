@@ -1282,7 +1282,10 @@ export class Hub {
       if (base !== undefined && now !== null && now !== text && textHash(now) !== base) throw new MovedOn(rel, now);
     };
     // the check and the write are one for every server on this hub (a share's too), and for Paperboat's own programs
-    held(this.real(abs), () => this.put(abs, text, check));
+    held(this.real(abs), () => {
+      if (base !== undefined && !fs.existsSync(abs)) check(); // refused before the write makes its folder again
+      this.put(abs, text, check);
+    });
     this.log("note.updated", rel);
   }
 

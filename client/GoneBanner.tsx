@@ -1,6 +1,7 @@
 // The kit's line above a file's text that is in the trash or deleted, with what can be done: Julix's and Articula's.
 import { Banner, download, Key } from "@paperboatlab/ui";
 import { baseName } from "@paperboatlab/ui/workspace";
+import type { Trashed } from "./api.ts";
 import type { Gone } from "./useGone.ts";
 
 export function GoneBanner({
@@ -16,7 +17,7 @@ export function GoneBanner({
   words: string;
   /** What shows, with all that was typed in it. */
   text: () => string;
-  onRestore: (entry: string) => void;
+  onRestore: (entry: Trashed) => void;
   onSaveAs: () => void;
 }) {
   const { trash, why } = gone;

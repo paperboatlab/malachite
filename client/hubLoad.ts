@@ -16,6 +16,7 @@ import {
   type LogEvent,
   type NoteData,
   type Run,
+  wentTo,
 } from "./api.ts";
 import type { Mode } from "./commands.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
@@ -62,7 +63,10 @@ export type HubLoadOf = {
   /** The files that aren't there any more (useGone.ts): one found gone, and one that is read again. */
   gone: { has: (path: string) => boolean; clear: () => void };
   onGone: (path: string, had?: Had) => void;
-  onBack: (path: string) => void;
+  /** `at`: under another name. */
+  onBack: (path: string, at?: string) => void;
+  /** The server says a file asked for as `from` is `to` now: the whole window follows. */
+  onMoved: (from: string, to: string) => void;
   open: (p: string, side?: boolean, view?: Mode, glance?: boolean) => void;
   plainView: RefObject<EditorView | null>;
   reload: () => void;
@@ -94,6 +98,7 @@ export function useHubLoad(o: HubLoadOf) {
     gone,
     onBack,
     onGone,
+    onMoved,
     loadLinks,
     liveView,
     loadRecent,
@@ -209,6 +214,9 @@ export function useHubLoad(o: HubLoadOf) {
         // not of a file no longer shown: read by the name it had, just before it was renamed
         failed = (e: unknown) => {
           if (currentRef.current !== p) return;
+          // renamed or moved by another server on the hub: asked for by its new name, as a save would be
+          const to = wentTo(e);
+          if (to !== undefined) return gone.has(p) ? onBack(p, to) : onMoved(p, to);
           // trashed or deleted while it shows, or since it did: its text stays on screen
           const shown = noteRef.current?.path === p || textShown.current === p || gone.has(p);
           if (shown && (e as { id?: string }).id === "malachite.msg.file-not-found") return onGone(p, had);
@@ -218,6 +226,7 @@ export function useHubLoad(o: HubLoadOf) {
           fail(e);
         };
       if (textShown.current !== p) textShown.current = null;
+      if (gone.has(p)) onGone(p, had); // what it showed, at once; it is asked for all the same: it may be back
       if (t === "md") {
         api.note(p).then((n) => {
           if (currentRef.current !== p) return;

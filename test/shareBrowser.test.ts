@@ -2767,6 +2767,42 @@ test("a note in the trash can be kept: Download copy, and Save as under another 
   }
 });
 
+test("a gone note's words stay when another file takes its name and one looks elsewhere and back", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const ada = await t.person("Ada"),
+      strip = ada.locator(".note .file-strip"),
+      doc = ada.locator(".pm-doc");
+    await doc.getByText("alpha line").click();
+    await ada.keyboard.press(END);
+    await t.trash("a.md");
+    await strip.filter({ hasText: "Moved to the trash" }).waitFor();
+    await ada.keyboard.type(" HELD", { delay: 10 });
+    const other = "# Other\n\nsomebody else's new note\n\nbeta line\n";
+    fs.writeFileSync(t.file, other);
+    await ada.waitForTimeout(2000);
+    await ada.getByRole("treeitem", { name: /^Lab notes/ }).click();
+    await doc.getByText("first sample").waitFor();
+    await ada.getByRole("tab", { name: /^a/ }).first().click();
+    await strip.filter({ hasText: "Moved to the trash" }).waitFor();
+    await doc.getByText("alpha line HELD").waitFor();
+    await ada.waitForTimeout(2000); // a live note of the other file would have come
+    assert.equal(await doc.getByText("somebody else's new note").count(), 0);
+    const [d] = await Promise.all([
+      ada.waitForEvent("download"),
+      strip.getByRole("button", { name: "Download copy" }).click(),
+    ]);
+    assert.ok(fs.readFileSync((await d.path())!, "utf8").includes("alpha line HELD"));
+    assert.equal(fs.readFileSync(t.file, "utf8"), other);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 test("a note that becomes a text file while another has it open: what they type then is in that file", {
   skip: here,
   timeout: 90_000,

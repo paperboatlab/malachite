@@ -19,7 +19,7 @@ import {
   type useOpening,
 } from "@paperboatlab/ui/workspace";
 import type { Dispatch, RefObject, SetStateAction } from "react";
-import { patch, split } from "../shared/frontmatter.ts";
+import { asAnother } from "../shared/frontmatter.ts";
 import { api, type Entered, type KnownHub, type NoteData, type Workspace } from "./api.ts";
 import { showsHub } from "./connection.ts";
 import { createExampleOfferAdapter } from "./exampleOfferAdapter.ts";
@@ -291,11 +291,7 @@ export function useHubFlow(o: HubFlowOf) {
       return;
     }
     let text = draft.current?.text ?? note?.text ?? plain ?? "";
-    if (extOf(current) === "md") {
-      const { props } = split(text);
-      for (const k of ["id", "sealed", "sealed_by", "hash"]) delete props[k];
-      text = patch(text, props);
-    }
+    if (extOf(current) === "md") text = asAnother(text);
     setDlg("");
     api.save(to, text).then(() => {
       dropDraft(current); // saved as another file: a question about this one's text goes with it

@@ -381,6 +381,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     rejoin,
   } = useLive({
     onMoved: (from, to) => movedToRef.current(from, to),
+    gone: gone.has,
     hub: wsId,
     note: !ro && note?.path === current ? note : null,
     file: current,
@@ -561,7 +562,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     dropDraft,
     fail,
     gone,
-    onBack: (p) => void goneRef.current.back(p),
+    onBack: (p, at) => void goneRef.current.back(p, at),
+    onMoved: (from, to) => movedToRef.current(from, to),
     onGone: (p, had) => goneRef.current.went(p, had),
     loadLinks,
     liveView: () => liveView.current,
@@ -667,6 +669,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     setMode,
     strip,
     unsavedFiles,
+    held: gone.has,
   });
   // words typed here are only in a version now: one toast a note, for the last such version
   const keptToasts = useRef(new Map<string, number>());
@@ -821,7 +824,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     gone,
     current: () => currentRef.current,
     note: () => noteRef.current,
-    plain: () => plainOf,
     setNote,
     setPlain,
     textOf,
@@ -1296,8 +1298,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     t,
                     tabItems,
                     typed,
-                    notSaved: !!current && (clashed(current) || unsent.has(current) || gone.has(current)),
-                    gone: current && gone.has(current) && (
+                    notSaved: !!current && (clashed(current) || unsent.has(current) || !!gone.of(current)?.said),
+                    gone: current && gone.of(current)?.said && (
                       <GoneBanner
                         path={current}
                         gone={gone.of(current)!}

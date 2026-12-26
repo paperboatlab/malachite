@@ -59,6 +59,8 @@ export function useLive(o: {
   lost: (path: string, version?: string) => void;
   /** The server says a note asked for as `from` is `to` now: the whole window follows (and calls `moved` here). */
   onMoved: (from: string, to: string) => void;
+  /** A file that isn't there (useGone.ts): another may have its name, which is not the note on screen. */
+  gone: (path: string) => boolean;
 }) {
   const current = useRef(o);
   current.current = o;
@@ -114,7 +116,7 @@ export function useLive(o: {
   const [led, setLed] = useState(false);
   const last = useRef<LiveSession>(undefined);
   const session = useMemo(() => {
-    if (!path || !o.note) return;
+    if (!path || !o.note || o.gone(path)) return;
     const known = sessions.get(path);
     if (known && !known.status().gone && !known.status().off && known.status().sealed === !!sealed) return known;
     if (!shared) return last.current?.path === path ? last.current : undefined;

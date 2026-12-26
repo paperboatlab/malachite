@@ -100,6 +100,10 @@ test("a save of a file that was renamed or moved away is refused with its new na
   assert.throws(() => save(p), gone);
   assert.throws(() => save("lab/pump-2.md"), gone);
   assert.ok(!fs.existsSync(path.join(v.root, p)) && !fs.existsSync(path.join(v.root, "lab/pump-2.md")));
+  // nor its folder, when that went too: Restore puts it back under its own name
+  v.trash("lab");
+  assert.throws(() => save("lab/pump-2.md"), gone);
+  assert.ok(!fs.existsSync(path.join(v.root, "lab")), "the folder isn't made again");
 });
 
 test("a rename only in case: a save by the old name is refused with the new one, and another file stays in the way", {

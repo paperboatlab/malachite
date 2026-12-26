@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import * as templates from "../templates.ts";
-import { HubError, MovedOn, type Hub } from "../hub.ts";
+import { HubError, Moved, MovedOn, type Hub } from "../hub.ts";
 import { type StationInfo, flowStation, stationInfo } from "../station.ts";
 import { TYPES, fileNameField, stream } from "../responses.ts";
 import { intact, parse } from "../note.ts";
@@ -31,6 +31,12 @@ type Rewritten = { path: string; before: string; after: string; links: number };
 type Plan = { files: Rewritten[]; links: number; sealed: string[]; sealedLinks: number };
 
 const under = (p: string, dir: string) => p === dir || p.startsWith(`${dir}/`);
+
+/** A file asked for by a name it no longer has is refused as a save of it is (`Moved`), so the page follows it. */
+function followed(hub: Hub, rel: string) {
+  const to = hub.movedTo(rel);
+  if (to) throw new Moved(rel, to);
+}
 
 /** Deleted for good: the icons of folders neither in the hub nor in its trash go (one in the trash keeps its icon, so
  *  Undo and Restore bring it back). */
@@ -360,8 +366,9 @@ export const fileRoutes: Routes<HubCtx> = {
   "POST /api/icon": async ({ body, hub }) => ({ icons: setIcon(hub, String(body.path), body.icon) }),
   "GET /api/index": async ({ index }) => index.list(),
   "GET /api/note": async ({ q, hub, history, sessions, saveSoon }) => {
-    const p = q("path"),
-      text = hub.read(p),
+    const p = q("path");
+    followed(hub, p);
+    const text = hub.read(p),
       n = parse(text, path.basename(p, ".md")),
       whole = intact(n);
     // another program changed a sealed note: its page sends the reader to Versions, so the change is a version now,
@@ -552,7 +559,8 @@ export const fileRoutes: Routes<HubCtx> = {
     index.apply([r.path, ...prune]);
     return r;
   },
-  "GET /api/trash": async ({ hub }) => hub.trashed(),
+  // `age`: how long ago it was put there, by this computer's clock: a page needs no clock that agrees with it
+  "GET /api/trash": async ({ hub }) => hub.trashed().map((t) => ({ ...t, age: Date.now() - Date.parse(t.time) })),
   "POST /api/trash/restore": async ({ body, hub, index }) => {
     const p = hub.restore(String(body.id), body.undone === true, typeof body.to === "string" ? body.to : undefined);
     index.apply([p]);
@@ -602,6 +610,7 @@ export const fileRoutes: Routes<HubCtx> = {
   "GET /api/log": async ({ url, hub }) => hub.events(Number(url.searchParams.get("limit") ?? 200)),
   "GET /api/raw": async ({ q, req, res, hub }) => {
     const rel = q("path");
+    followed(hub, rel);
     stream(
       res,
       hub.open(rel),

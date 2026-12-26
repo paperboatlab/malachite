@@ -13,10 +13,12 @@ export type TabActionsOf = {
   setMode: Dispatch<SetStateAction<Mode>>;
   strip: string[];
   unsavedFiles: () => string[];
+  /** A tab that no other file takes: its file is gone, and the window holds what showed of it. */
+  held: (path: string) => boolean;
 };
 
 export function useTabActions(o: TabActionsOf) {
-  const { currentRef, editor, loadRecent, saveAll, setMode, strip, unsavedFiles } = o;
+  const { currentRef, editor, held, loadRecent, saveAll, setMode, strip, unsavedFiles } = o;
   const { tabs, setTabs, current, setCurrent, preview, setPreview, pinned, setPinned } = useTabs();
   const { setPage } = useLayout();
   /** Opens a file in a tab (to the side: kept, beside the current one, not shown); a note opens in Blocks unless asked
@@ -31,7 +33,9 @@ export function useTabActions(o: TabActionsOf) {
         api.opened(p).then(loadRecent, () => {});
       } // Open recent's files
       const was = strip_.current;
-      const next = openTab(was, p, { keep: side || !glance || !was.previews, pinned: was.pinned, limit: 12 });
+      // a gone file's tab stays, as one with unsaved text does: the window holds its words
+      const how = { keep: side || !glance || !was.previews, pinned: was.pinned, dirty: held, limit: 12 };
+      const next = openTab(was, p, how);
       strip_.current = { ...was, ...next, current: side ? was.current : p };
       setTabs(next.tabs);
       setPreview(next.preview);

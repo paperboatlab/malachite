@@ -87,7 +87,7 @@ export function useServerEvents(o: ServerEventsOf) {
           }
           const c = currentRef.current,
             after = openFileAfter(
-              { changed: e.changed as string[], items: upd, tree: !!e.tree },
+              { changed: e.changed as string[], items: upd, gone, tree: !!e.tree },
               { current: c, typing: draft.current?.path, saved: saved.current, note: noteRef.current },
             );
           if (c && extOf(c) === "md" && (e.changed as string[]).length) loadLinks(c);
