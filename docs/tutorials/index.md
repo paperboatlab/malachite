@@ -2,7 +2,7 @@
 
 Worked examples to type along, and finished hubs to open and change.
 
-A tutorial takes you from the start to a result, with everything you type on the page. Each takes 15 to 20 minutes. An example is a finished hub that comes with a package: it opens read-only, and one button makes a copy that you can change. [[guides/organise/open-an-example|Open an example]] shows how.
+A tutorial takes you from the start to a result, with everything you type on the page. Each takes 15 to 20 minutes. An example is a finished hub: it opens read-only, and one button makes a copy that you can change. [[guides/organise/open-an-example|Open an example]] shows how.
 
 ## Tutorials
 
@@ -19,12 +19,12 @@ A tutorial takes you from the start to a result, with everything you type on the
 
 ## Examples
 
-Both come with the package `paperboat-examples`. Press {kbd}`Ctrl K` and type the example's name.
+Paperboat fetches both from GitHub by itself. Press {kbd}`Ctrl K` and type the example's name.
 
 | ![Two plots of a level sensor's calibration, drawn by a Julia file in a lab note.](../shots/malachite-examples-tank-lab-light.webp) | ![A note about a guitar pedal and a drawing of its signal chain.](../shots/malachite-examples-my-hub-light.webp) |
 | --- | --- |
 | **Tank Lab** | **My Hub** |
-| A lab notebook about one water tank. It has a step response with a picture, a video, formulas and cells, a protocol with a PDF, a drifting sensor with its calibration, a test plan with a diagram, and a board. | A student's hub, with small things from every app: two homeworks with Python and Julia, a guitar pedal with a model and a flow, a flow that waters a balcony, a to-do list and a journal. |
+| A lab notebook about one water tank. It has a step response with a picture, a video, formulas and cells, a protocol with a PDF, a drifting sensor with its calibration, a test plan with a diagram, and a board. | A student's hub, with small things from every app: two homeworks with Python and Julia, a guitar pedal with a model, a flow and a 3D model of its box, a flow that waters a balcony, a to-do list and a journal. |
 
 ## Related information
 

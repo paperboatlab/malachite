@@ -76,6 +76,8 @@ The source can use the keys of Vim or Helix: choose them in {menu}`Edit`, or in 
 
 A note saves itself about a second after you stop typing, and {kbd}`Ctrl S` saves at once. The head of the note says *saving…* and *saved*.
 
+If you close the window of Paperboat before some of your text is saved, it asks *Save changes to drain-test.md?*, with **Save**, **Don't save** and **Cancel**. For more than one file the title gives their number, and their names stand below it. When a file can't be written, the window stays open and the question says why. A tab of a browser shows the browser's own warning instead, which names no file.
+
 {kbd}`Ctrl Z` takes back your last change, also after you looked at other notes in between. It forgets what you did before you reloaded the window or changed the hub. For anything older, [[guides/organise/restore-a-version|restore a version]].
 
 ## When the file changes elsewhere
