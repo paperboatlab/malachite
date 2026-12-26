@@ -17,6 +17,7 @@ import { clashTitle } from "./ClashDialog.tsx";
 import { sameNote } from "./editor/mergeDoc.ts";
 import { extOf } from "./files.tsx";
 import { toast } from "./help.ts";
+import { useOtherWindows } from "./otherWindows.ts";
 import { merge3 } from "@paperboatlab/collab/merge";
 
 export type Draft = { path: string; text: string };
@@ -451,13 +452,14 @@ export function useDraft(o: {
   };
   // Closing or leaving the page asks while something typed isn't saved; a Paperboat window names the files and offers
   // to save them.
+  const whyNot = (p: string) => (held.current.has(p) ? clashTitle(p) : whys.current.get(p));
   useUnsavedFiles(unsavedFiles().map(baseName), async () => {
     await saveAll();
-    const why = unsavedFiles()
-      .map((p) => (held.current.has(p) ? clashTitle(p) : whys.current.get(p)))
-      .find(Boolean);
+    const why = unsavedFiles().map(whyNot).find(Boolean);
     if (why) throw new Error(why);
   });
+  // another window that closes or switches the hub hears of the same files
+  useOtherWindows({ unsavedFiles, saveAll, dropDraft, whyNot });
   return {
     liveText,
     liveFailed,

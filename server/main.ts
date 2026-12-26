@@ -24,6 +24,7 @@ import { Index } from "./noteIndex.ts";
 import { isResultsEvent, NoSession, Sessions } from "./sessions.ts";
 import { Edits, FILES, LINES } from "./edits.ts";
 import { HostShare } from "./hostShare.ts";
+import { Windows } from "./windows.ts";
 import { Live, type LiveTimes } from "./live.ts";
 import { kept, notKept as notWritten } from "./kept.ts";
 import { hold, isBusy, LONG_MS, whenFree, withLock } from "./fileLock.ts";
@@ -111,6 +112,7 @@ export function serve(
   if (gateway !== undefined && (gateway.length < 32 || to)) throw Error("Invalid gateway configuration");
   const sharing = !!(to || gateway);
   const clients = new Set<http.ServerResponse>();
+  const windows = new Windows();
   let share: Share | undefined;
   let shared: Share | undefined; // the same, for what was made before it
   let live: Live | undefined;
@@ -378,8 +380,9 @@ export function serve(
     }
   };
   /** The new hub opens before the old one closes, so one that can't open leaves the page where it was. */
-  const swap = (dir: string | null) => {
+  const swap = (dir: string | null, going?: () => void) => {
     const next = dir ? work(dir) : null;
+    going?.();
     cur?.close();
     cur = next;
     ask = undefined;
@@ -398,19 +401,19 @@ export function serve(
   let switching: Promise<unknown> = Promise.resolve();
   /** Switches the hub at runtime (null: none, the Start page), once no other program works on the histories of the two;
    *  the open one answers meanwhile. One switch after the other, in the order they were asked for. */
-  const switchTo = (dir: string | null): Promise<void> => {
+  const switchTo = (dir: string | null, going?: () => void): Promise<void> => {
     const turn = switching.then(async () => {
       if (dir && cur && fs.realpathSync(dir) === cur.hub.root) return;
       const old = cur,
         opens = dir ? lockOf(dir) : [],
         closes = old?.history.ok ? [old.history.lock] : [];
       try {
-        await whenFree([...opens, ...closes], () => swap(dir), soonMs);
+        await whenFree([...opens, ...closes], () => swap(dir, going), soonMs);
       } catch (e) {
         // the old hub closes without its last version: the next open makes it. A shared one stays open: what was typed
         // in it live, and by whom, is known here alone
         if (!isBusy(e) || !closes.includes(e.lock) || old?.edits) throw e;
-        await whenFree(opens, () => swap(dir), soonMs);
+        await whenFree(opens, () => swap(dir, going), soonMs);
       }
     });
     switching = turn.catch(() => {}); // who asked for this one goes on before the next one starts
@@ -486,8 +489,10 @@ export function serve(
         res.write(": malachite\n\n");
         res.write(hello);
         clients.add(res);
+        windows.open(res, url.searchParams.get("window"));
         res.once("close", () => {
           clients.delete(res);
+          windows.closed(res);
           live?.closed(res);
         });
         live?.open(res, url.searchParams.get("window"), null);
@@ -542,6 +547,7 @@ export function serve(
         emit,
         workspace,
         switchTo,
+        windows,
         need: () => mine(req),
         current: () => cur,
         ask,

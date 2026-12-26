@@ -9,6 +9,7 @@ import type { Example, Hub } from "../hub.ts";
 import type { Live } from "../live.ts";
 import type { Index } from "../noteIndex.ts";
 import type { Sessions } from "../sessions.ts";
+import type { Windows } from "../windows.ts";
 
 /** What the page works in (the kit's `Workspace`): Malachite works in hubs only; null is the Start page. */
 export type Workspace = { kind: "hub"; root: string; name: string; hub: string; example?: Example } | null;
@@ -50,8 +51,11 @@ export type Ctx = {
   /** Sends an event to every page on `/events`. */
   emit: (e: Record<string, unknown>) => void;
   workspace: () => Workspace;
-  /** Switches the hub (null: none, the Start page); the new one opens before the old one closes. */
-  switchTo: (dir: string | null) => Promise<void>;
+  /** Switches the hub (null: none, the Start page); the new one opens before the old one closes. `going` is called
+   *  once it does go: the new one is open, and the pages haven't heard yet. */
+  switchTo: (dir: string | null, going?: () => void) => Promise<void>;
+  /** The windows of this computer's page. */
+  windows: Windows;
   /** The open hub, or a 409 when none is. */
   need: () => Open;
   /** The open hub, or null. */

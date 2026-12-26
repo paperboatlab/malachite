@@ -386,7 +386,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       savedAgain(p);
       if (textOf(p) !== undefined) {
         dropDraft(p);
-        if (unsaved && (unsaved.closing ? !unsavedFiles().length : currentRef.current === p)) setUnsaved(null);
+        // a question about other windows' files too stays
+        if (unsaved && !unsaved.others && (unsaved.closing ? !unsavedFiles().length : currentRef.current === p))
+          setUnsaved(null);
         if (currentRef.current === p) load(p, true);
       }
     },

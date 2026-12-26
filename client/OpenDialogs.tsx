@@ -9,6 +9,7 @@ import type { KnownHub, Workspace } from "./api.ts";
 import type { Mode } from "./commands.ts";
 import { extOf } from "./files.tsx";
 import { HELP } from "./help.ts";
+import { SilentQuestion } from "./SilentQuestion.tsx";
 import { kitHub } from "./SettingsDialog.tsx";
 import { useDialogs } from "./state/context.tsx";
 import { TemplatePicker } from "./TemplatePicker.tsx";
@@ -58,10 +59,27 @@ export function OpenDialogs(o: OpenDialogsProps) {
     const field = document.activeElement;
     if (ask?.chosen && field instanceof HTMLInputElement) field.setSelectionRange(...ask.chosen);
   }, [ask]);
-  // what Save and Don't save are about: before the hub goes every file with unsaved text, else the shown one
+  // what Save and Don't save are about here: before the hub goes every file with unsaved text, else the shown one
   const asked = () => (unsaved?.closing ? unsavedFiles() : current ? [current] : []);
-  const first = asked()[0],
-    more = asked().length - 1;
+  // what the question names: those, and before the hub goes the other windows' too (malachite#541)
+  const names = [...new Set([...asked(), ...(unsaved?.others?.held.flatMap((h) => h.files) ?? [])])];
+  const [first] = names,
+    name = names.length > 1 ? `${baseName(first)} and ${names.length - 1} more` : first && baseName(first),
+    silent = !!unsaved?.others?.silent;
+  const save = () => {
+    const then = unsaved!.then,
+      paths = asked();
+    setUnsaved(null);
+    // a save that failed goes no further: the text stays, its toast says why (#530)
+    void saveAll(paths).then((ok) => ok && then("save"));
+  };
+  const discard = () => {
+    const then = unsaved!.then;
+    setUnsaved(null);
+    if (unsaved!.closing) dropAll();
+    else dropDraft(current ?? undefined);
+    then("drop");
+  };
   return (
     <>
       {dlg === "open" && ws && (
@@ -137,27 +155,19 @@ export function OpenDialogs(o: OpenDialogsProps) {
           />
         </HelpScope>
       )}
-      {unsaved && first && (
+      {unsaved && (first || silent) && (
         <HelpScope id={HELP.unsaved}>
-          <Unsaved
-            name={more > 0 ? `${baseName(first)} and ${more} more` : baseName(first)}
-            closing={unsaved.closing}
-            onSave={() => {
-              const then = unsaved.then,
-                paths = asked();
-              setUnsaved(null);
-              // a save that failed goes no further: the text stays, its toast says why (#530)
-              void saveAll(paths).then((ok) => ok && then());
-            }}
-            onDiscard={() => {
-              const then = unsaved.then;
-              setUnsaved(null);
-              if (unsaved.closing) dropAll();
-              else dropDraft(current ?? undefined);
-              then();
-            }}
-            onClose={() => setUnsaved(null)}
-          />
+          {silent ? (
+            <SilentQuestion name={name} onSave={save} onDiscard={discard} onClose={() => setUnsaved(null)} />
+          ) : (
+            <Unsaved
+              name={name!}
+              closing={unsaved.closing}
+              onSave={save}
+              onDiscard={discard}
+              onClose={() => setUnsaved(null)}
+            />
+          )}
         </HelpScope>
       )}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}

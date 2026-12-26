@@ -1173,6 +1173,21 @@
       "title": "another hub is open now, and nothing is written in it"
     },
     {
+      "id": "malachite.msg.windows-unsaved",
+      "kind": "message",
+      "title": "another window of this hub has text that isn't saved, or didn't answer"
+    },
+    {
+      "id": "malachite.msg.window-unsaved",
+      "kind": "message",
+      "title": "{name} isn't saved in another window of this hub, which stays open{why}"
+    },
+    {
+      "id": "malachite.msg.window-silent",
+      "kind": "message",
+      "title": "another window of this hub didn't answer, so {name} may not be saved: the hub stays open"
+    },
+    {
       "id": "malachite.msg.needs-safe-origin",
       "kind": "message",
       "title": "{what} doesn't work at this address"

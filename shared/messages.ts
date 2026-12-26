@@ -1873,6 +1873,33 @@ export const MESSAGES = msg([
     fix: "A window with everything saved shows the open hub by itself. One with something not saved goes on once its own hub is open again; or copy it, then reload.",
   },
   {
+    id: "malachite.msg.windows-unsaved",
+    level: "error",
+    from: "server",
+    title: "another window of this hub has text that isn't saved, or didn't answer",
+    meaning:
+      "The hub was about to be closed or switched, which closes it for every window of it. The page asks about what isn't saved in the others before anything closes.",
+    fix: "Answer the window's question: Save, Don't save or Cancel.",
+  },
+  {
+    id: "malachite.msg.window-unsaved",
+    level: "error",
+    from: "server",
+    title: "{name} isn't saved in another window of this hub, which stays open{why}",
+    params: { name: "the file's name", why: "why its save failed, when its window said" },
+    meaning: "Save was chosen for the text another window holds, and that window couldn't write it.",
+    fix: "Fix the reason, or copy the text in that window; then close or switch the hub again.",
+  },
+  {
+    id: "malachite.msg.window-silent",
+    level: "error",
+    from: "server",
+    title: "another window of this hub didn't answer, so {name} may not be saved: the hub stays open",
+    params: { name: "the file's name" },
+    meaning: "Save was chosen for the text another window holds, and that window didn't answer in time.",
+    fix: "See in that window that the text is saved, then close or switch the hub again.",
+  },
+  {
     id: "malachite.msg.needs-safe-origin",
     level: "error",
     from: "page",

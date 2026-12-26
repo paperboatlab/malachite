@@ -20,6 +20,7 @@ import {
 } from "@paperboatlab/ui/workspace";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { patch, split } from "../shared/frontmatter.ts";
+import type { Others, Said } from "../shared/otherWindows.ts";
 import { api, type Entered, type KnownHub, type NoteData, type Workspace } from "./api.ts";
 import { showsHub } from "./connection.ts";
 import { createExampleOfferAdapter } from "./exampleOfferAdapter.ts";
@@ -124,21 +125,36 @@ export function useHubFlow(o: HubFlowOf) {
       if (pages) pages.inert = false;
     }
   };
+  // The hub goes for every window of it (malachite#541): the server holds a switch back while another window holds
+  // unsaved text, or didn't answer, and always when this one asks (`check`).
+  /** Held back: the question, for this window's files and the others' at once, then `again` with the answer. False:
+   *  `e` is something else. */
+  const asksFirst = (e: unknown, again: (said: Said) => void) => {
+    const others = (e as { body?: { others?: Others } }).body?.others;
+    if (!others) return false;
+    opener.clear();
+    setDlg("");
+    const then = (answer: "save" | "drop" = "save") => again({ others: { answer, held: others.held } });
+    setUnsaved({ closing: "the hub", others: others.held.length || others.silent ? others : undefined, then });
+    return true;
+  };
+  /** A switch this window has its own unsaved files to ask about: with the others', in one question. */
+  const own = (): Said => (unsavedFiles().length ? { check: true } : {});
   /** A folder or a file by its path: its hub opens; a plain folder asks to become one (NotAHub). Start, the
    *  well and Open a hub show it opening until it is open (a big hub indexes first), and a failure in place. */
   const openPath = (p: string, make = false) => {
-    const go = () =>
-      opener
-        .open({ name: baseName(p), path: p }, () => change(api.enter({ path: p, make })))
+    const go = (said: Said = {}) =>
+      void opener
+        .open({ name: baseName(p), path: p }, () => change(api.enter({ path: p, make }, said)))
         .catch((e) => {
           const nh = (e as { body?: { notHub?: { name: string; path: string } } }).body?.notHub;
           if (nh) {
             opener.clear();
             setDlg("");
             setNotHub(nh);
-          } else fail(e);
+          } else if (!asksFirst(e, go)) fail(e);
         });
-    if (!unsavedFiles().length) return void go();
+    if (!unsavedFiles().length) return go();
     void saveAll().then((ok) => (ok ? go() : setDlg(""))); // a text that can't be saved keeps this hub open
   };
   /** What is typed and not yet saved asks first (Save, Don't save, Cancel), then `then` runs. */
@@ -147,14 +163,20 @@ export function useHubFlow(o: HubFlowOf) {
     if (closing ? typed.length : current && typed.includes(current)) setUnsaved({ closing, then });
     else then();
   };
-  const switchHub = (id: string) =>
-    guard("the hub", () => {
-      opener
-        .open({ name: hubs.find((h) => h.id === id)?.name ?? "the hub", hub: id }, () => change(api.enter({ id })))
-        .catch(fail);
-    });
-  const closeHub = () => guard("the hub", () => change(api.enter({})).catch(fail));
-  /** The Launcher is about to take this window to another hub: what is typed is asked about first. */
+  const switchHub = (id: string) => {
+    const go = (said: Said) =>
+      void opener
+        .open({ name: hubs.find((h) => h.id === id)?.name ?? "the hub", hub: id }, () =>
+          change(api.enter({ id }, said)),
+        )
+        .catch((e) => asksFirst(e, go) || fail(e));
+    go(own());
+  };
+  const closeHub = () => {
+    const go = (said: Said) => void change(api.enter({}, said)).catch((e) => asksFirst(e, go) || fail(e));
+    go(own());
+  };
+  /** The Launcher is about to take this window, and no other, to another hub: what is typed here is asked about. */
   const leaveHub = (go: () => void) => guard("the hub", go);
   const closeFile = () =>
     current &&
@@ -169,10 +191,11 @@ export function useHubFlow(o: HubFlowOf) {
       label: "Name",
       ok: "Create",
       note: "It goes in ~/Documents/paperboat, and Malachite works in it.",
-      run: (n) =>
-        guard("the hub", () => {
-          opener.open({ name: n }, () => change(api.hubNew(n))).catch(fail);
-        }),
+      run: (n) => {
+        const go = (said: Said) =>
+          void opener.open({ name: n }, () => change(api.hubNew(n, said))).catch((e) => asksFirst(e, go) || fail(e));
+        go(own());
+      },
     });
   // the system's dialogs in a Paperboat window; in a browser, the path typed
   // the example banner's Copy: to the folder it was opened from, else one asked for as Open folder… asks
