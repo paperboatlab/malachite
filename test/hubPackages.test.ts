@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { answer, askAgain, broughtBy, needsOf, openHub, removeBrought, type Run } from "../server/hubPackages.ts";
-import { trust } from "../server/trust.ts";
+import { trust } from "./standIn.ts";
 
 process.env.PAPERBOAT_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "hubpk-home-"));
 
@@ -28,6 +28,7 @@ function setup(given: object[], fails: string[] = [], at?: string) {
     done = new Set<string>();
   const run: Run = async (args) => {
     asked.push(args);
+    if (args[0] === "hub" && args[1] === "trust") return trust("h_pump", args[2]);
     // what an install put in is installed at the next check, as the CLI says it: ok, its folder in `path`
     if (args[0] === "package" && args[1] === "check")
       return rows.map((r: any) =>

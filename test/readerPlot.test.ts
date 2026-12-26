@@ -6,9 +6,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { trust } from "../server/trust.ts";
 import { makeHub, skip, startApp, tempDir } from "./browser.ts";
 import { shoot } from "./shots.ts";
+import { trust } from "./standIn.ts";
 
 /** The one of a plot's two drawings that shows (the other is for a narrower or a wider card). */
 const SHOWN = "svg:is(.rd-plot, .rd-plot-small):visible";

@@ -203,7 +203,7 @@ function turned(t: Buffer): boolean {
 }
 
 /** A picture's size as it is shown, from its first bytes: PNG, JPEG, GIF, WebP, SVG (its width and height, else its
- *  viewBox; with `own` only the first: a drawing that says no size takes the room it gets). */
+ *  viewBox; with `own` only the first, and 0 by 0 for a drawing that says neither: it takes the room it gets). */
 export function pictureSize(b: Buffer, own = false): { width: number; height: number } | null {
   if (b.length >= 24 && b.readUInt32BE(0) === 0x89504e47)
     return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
@@ -242,7 +242,10 @@ export function pictureSize(b: Buffer, own = false): { width: number; height: nu
     h = attr("height");
   if (w && h) return { width: Number(w), height: Number(h) };
   const box = /\sviewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*["']/i.exec(svg[0]);
-  return box && !own ? { width: Number(box[1]), height: Number(box[2]) } : null;
+  if (!box) return null;
+  if (!own) return { width: Number(box[1]), height: Number(box[2]) };
+  // a width alone, or lengths in another unit ("4cm"), are still a size; a percentage is none
+  return /\s(width|height)\s*=\s*["']\s*[\d.]+\s*[a-z]*\s*["']/i.test(svg[0]) ? null : { width: 0, height: 0 };
 }
 
 /** A picture's size (`pictureSize`), read from the first 64 kB of the file: its path, or the file already open. */

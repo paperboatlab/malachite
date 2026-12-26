@@ -472,6 +472,11 @@ table.t tbody tr:hover { background: var(--row-hover); }
 .media { display: block; margin: 12px 0; }
 figure.media.img { position: relative; width: fit-content; max-width: 100%; margin: 12px auto; }
 figure.media.img img { display: block; max-width: 100%; max-height: 70vh; border-radius: var(--radius-md); background: var(--surface-sunken); }
+/* a drawing with a viewBox alone has no size for the figure to shrink round, and was drawn at none: its figure takes the
+   column. Its img says so (`data-unsized`): the renderer writes it for a drawing of the hub, the page finds it for any
+   other once the picture is there (webPictures.ts) */
+figure.media.img:has(img[data-unsized]) { width: auto; }
+figure.media.img img[data-unsized] { margin-inline: auto; }
 figure.media.img:fullscreen { display: grid; place-items: center; background: var(--surface-screen); max-width: none; margin: 0; }
 figure.media.img:fullscreen img { max-height: 100vh; border-radius: 0; }
 figure.media.img .mkeys { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; padding: 3px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--surface-raised) 92%, transparent); box-shadow: var(--shadow-1); opacity: 0; transition: opacity var(--motion); }

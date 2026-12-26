@@ -7,9 +7,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { trust, untrust } from "../server/trust.ts";
 import { skip, startApp, tempDir } from "./browser.ts";
-import { standInCli } from "./standIn.ts";
+import { standInCli, trust, untrust } from "./standIn.ts";
 
 function hub(tmp: string) {
   const dir = path.join(tmp, "hub");

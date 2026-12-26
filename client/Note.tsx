@@ -21,7 +21,7 @@ import { cardState, runResults } from "../shared/cells.ts";
 import { localRan } from "../shared/reader/ranTime.ts";
 import type { Cell, NoteData, Output, Props, Run } from "./api.ts";
 import { webCellHash } from "./cellHash.ts";
-import { cellRestriction } from "./guest.ts";
+import { cellRestriction, noCells } from "./guest.ts";
 
 const PROPS: Record<string, [IconName, string]> = {
   created: ["calendar", "created"],
@@ -256,7 +256,9 @@ export function CellView({
           </span>
         )}
         {run?.state === "queued" && <span>queued</span>}
-        {run?.state === "skipped" && <span title="Run all stopped at a cell before this one">skipped</span>}
+        {run?.state === "skipped" && (
+          <span title={noCells() ?? "Run all stopped at a cell before this one"}>skipped</span>
+        )}
         {run?.ms !== undefined && !busy && (
           <span title={run.ran}>
             · {run.ms < 1000 ? `${run.ms} ms` : `${(run.ms / 1000).toFixed(1)} s`} ·{" "}

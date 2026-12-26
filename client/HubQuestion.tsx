@@ -9,11 +9,14 @@ export function HubQuestion({
   hub,
   author,
   ask,
+  busy,
   onAnswer,
 }: {
   hub: string;
   author: string;
   ask: Ask[];
+  /** An answer is on its way: no second one. */
+  busy?: boolean;
   /** The names ticked (none: Open without them), and Trust this hub. */
   onAnswer: (install: string[], trust: boolean) => void;
 }) {
@@ -30,8 +33,10 @@ export function HubQuestion({
       foot={w.foot}
       actions={
         <>
-          <Key onClick={() => onAnswer([], trust)}>{w.skip}</Key>
-          <Key kind="primary" onClick={() => onAnswer(picked, trust)}>
+          <Key disabled={busy} onClick={() => onAnswer([], trust)}>
+            {w.skip}
+          </Key>
+          <Key kind="primary" busy={busy} disabled={busy} onClick={() => onAnswer(picked, trust)}>
             {w.go}
           </Key>
         </>

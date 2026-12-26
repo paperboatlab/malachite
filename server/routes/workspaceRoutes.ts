@@ -8,7 +8,6 @@ import {
   addRecent,
   defaultFolder,
   dropRecent,
-  forget,
   hubAbove,
   infos,
   known,
@@ -22,7 +21,6 @@ import { paperboat, registryApps } from "../paperboatCli.ts";
 import { paperboatVersion } from "../control.ts";
 import { say } from "../../shared/messages.ts";
 import { HUB_HEADER, hubTag } from "../../shared/hubTag.ts";
-import { trust, untrust } from "../trust.ts";
 import { type Ctx, type Routes, Reply, refusal } from "./context.ts";
 
 /** The hub `folder` is in, or null. The one that is open (`open`) stays the one while its hub.toml can't be read. */
@@ -36,7 +34,7 @@ function hubOrOpen(folder: string, open?: string): string | null {
 }
 
 /** A plain folder becomes a hub by `paperboat hub new`, which takes what the folder's apps had in their own trash into
- *  the hub's. The command trusts the hub it makes; a folder may be another's, so making one here trusts nothing.
+ *  the hub's. The command trusts the hub it makes; a folder may be another's, so it is trusted no more at once.
  *  Returns what the command had to leave in the old trash. */
 async function makeHub(folder: string): Promise<{ path: string; why: string }[]> {
   const own = path.join(folder, ".paperboat");
@@ -49,7 +47,9 @@ async function makeHub(folder: string): Promise<{ path: string; why: string }[]>
     .replace(/^[\s-]+/, "")
     .trim();
   const made = await paperboat(["hub", "new", name || "Hub", "--in", folder]);
-  untrust(folder, made.id);
+  // A Paperboat before 0.17.0 has no `hub untrust`: taking the hub off its list takes the trust too, and opening it
+  // lists it again
+  await paperboat(["hub", "untrust", folder]).catch(() => paperboat(["hub", "remove", folder]));
   return Array.isArray(made.trashLeft) ? made.trashLeft : [];
 }
 
@@ -117,8 +117,8 @@ export const workspaceRoutes: Routes<Ctx> = {
     return { workspace: workspace(), open };
   },
   "GET /api/hubs": async () => infos(),
-  // removing a hub from the list: what only it brought is offered first; the removal forgets it,
-  // takes back its trust (as `malachite hub remove` does), and removes the packages ticked
+  // removing a hub from the list: what only it brought is offered first; the removal takes away the packages ticked,
+  // then `paperboat hub remove` forgets the hub and its trust
   "POST /api/hubs/brought": async ({ body }) => {
     const id = String(body.id),
       k = known().find((h) => h.id === id);
@@ -132,19 +132,20 @@ export const workspaceRoutes: Routes<Ctx> = {
       k && names.length
         ? await removeBrought(id, k.path, (a) => paperboat(a, undefined, 30 * 60_000), names)
         : { removed: [], failed: [] };
-    forget(id);
-    if (k) untrust(k.path, id);
+    if (k) await paperboat(["hub", "remove", k.path], undefined, 60_000); // off the list, and trusted no more
     return done;
   },
-  "POST /api/hubs/new": async ({ body, workspace, switchTo, need }) => {
-    // New hub…: in ~/Documents/paperboat/<name>, and Malachite works in it; trusted, as `hub new` makes it
+  "POST /api/hubs/new": async ({ body, workspace, switchTo }) => {
+    // New hub…: Paperboat makes it (`hub new`: one made here is trusted), in ~/Documents/paperboat/<name>, and Malachite
+    // works in it
     const name = String(body.name ?? "").trim();
     const dir = defaultFolder(name);
     if (fs.existsSync(dir)) throw new HubError(say("malachite.msg.hub-folder-exists", { path: dir }), 409);
-    fs.mkdirSync(dir, { recursive: true });
+    // `paperboat` takes a word that begins with -- for an option, and has nothing that ends its options
+    if (name.startsWith("--"))
+      throw new HubError(say("malachite.msg.bad-request", { why: "A hub's name can't begin with --" }));
+    await paperboat(["hub", "new", name, "--in", dir], undefined, 60_000);
     await switchTo(dir);
-    const { hub } = need();
-    trust(hub.id, hub.root);
     return { workspace: workspace() };
   },
   "GET /api/recent": async () => ({ version: 1, recent: recent() }),

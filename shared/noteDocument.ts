@@ -15,6 +15,7 @@ import {
   schema as base,
 } from "prosemirror-markdown";
 import { tableNodes } from "prosemirror-tables";
+import { cellStarts } from "./cells.ts";
 import { split } from "./frontmatter.ts";
 import { guideLink, guideStart } from "./reader/guides.ts";
 import { isWebAddress, webWords, wikiLink } from "./wikilink.ts";
@@ -734,8 +735,26 @@ export function blockText(n: Node, eol = "\n", orig: Orig | null = null): string
     .replace(/\n/g, (n.attrs.eol as string | null) ?? eol);
 }
 
-/** The document as the note's text: untouched blocks byte for byte, edited ones written again, the gaps kept. */
-export function serialize(doc: Node): string {
+/** The positions of the document's code blocks that are cells: those the server will find in the note as it would be
+ *  written now (shared/cells.ts). A cell opens a line of its own, so none sits in a list or a quote. */
+export function cellBlocks(doc: Node): number[] {
+  const at: number[] = [];
+  doc.forEach((n, pos) => {
+    if (n.type === schema.nodes.code_block && n.attrs.params) at.push(pos);
+  });
+  if (!at.length) return at; // nothing to write the note out for
+  const starts: number[] = [];
+  const cells = cellStarts(
+    serialize(doc, (n, start) => {
+      if (n.type === schema.nodes.code_block && n.attrs.params) starts.push(start);
+    }),
+  );
+  return at.filter((_, i) => cells.has(starts[i]));
+}
+
+/** The document as the note's text: untouched blocks byte for byte, edited ones written again, the gaps kept.
+ *  `placed` hears where in that text each top-level block it writes begins. */
+export function serialize(doc: Node, placed?: (block: Node, start: number) => void): string {
   let out = (doc.attrs.front as string) + (doc.attrs.lead as string);
   const eol = doc.attrs.eol as string,
     orig = doc.attrs.orig as Orig | null;
@@ -756,6 +775,7 @@ export function serialize(doc: Node): string {
     // a separator made in the editor (or a --- moved under text) has an empty line before it: `text` and `---` on
     // lines of their own would make the text a heading
     if (next?.type === schema.nodes.horizontal_rule && !BLANK.test(gap) && underlines(next, n, orig)) gap = own + own;
+    placed?.(n, out.length);
     out += blockText(n, eol, orig) + (i === blocks.length - 1 ? ((doc.attrs.tail as string | null) ?? own) : gap);
   });
   // a note that opens with a `---` line and has another later is read as front matter (frontmatter.ts): a separator

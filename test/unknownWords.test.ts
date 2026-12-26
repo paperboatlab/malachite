@@ -41,10 +41,7 @@ test("a hub command that isn't Malachite's is answered with Malachite's own, as 
       encoding: "utf8",
     });
     assert.equal(ran.status, 2);
-    assert.match(
-      ran.stderr,
-      /: show is not one of Malachite's hub commands \(site, trust, untrust\) · paperboat help /,
-    );
+    assert.match(ran.stderr, /: show is not one of Malachite's hub commands \(site\) · paperboat help /);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }

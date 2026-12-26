@@ -8,7 +8,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
-import { trust } from "../server/trust.ts";
+import { HUB, trust, trustedHubs } from "./standIn.ts";
 
 const tmp = (p: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));
 const bin = path.join(tmp("hubpk-bin-"), "paperboat"),
@@ -20,6 +20,7 @@ printf '%s\\n' "$*" >> "${said}"
 case "$1 $2" in
   "package check") printf '[{"kind":"package","name":"mytools","range":"0.2.0","state":"missing","have":null,"from":null,"install":{"package":"mytools","version":"0.2.0","update":false,"path":"%s/packages/mytools"}},{"kind":"package","name":"optimization","range":"^0.2","state":"missing","have":null,"from":null,"install":{"package":"optimization","version":"0.2.0","update":false}}]' "$3" ;;
   "package install") echo '{"name":"x","installed":[{}],"pending":[],"skipped":[]}' ;;
+  "hub trust" | "hub untrust") exec node "${HUB}" "$@" ;;
   *) echo '{"error":"no"}'; exit 2 ;;
 esac
 `,
@@ -174,6 +175,72 @@ test("in a hub you don't trust, the notice's install of its own package asks the
     // an index package is still your click: it installs
     assert.equal((await post("/api/hub/packages/install", { package: "optimization", version: "0.2.0" })).status, 200);
   } finally {
+    server.close();
+  }
+});
+
+test("only this computer's own page trusts a hub: not a page in the hub, nor with a Paperboat that has no command for it", async () => {
+  const dir = tmp("hubpk-hub-");
+  fs.mkdirSync(path.join(dir, ".paperboat"));
+  fs.writeFileSync(path.join(dir, ".paperboat", "hub.toml"), 'id = "h_door"\nname = "Pump study"\nschema = 3\n');
+  const { server } = serve(dir, 0, new Control(path.join(dir, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const at = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
+  const post = (url: string, body: object, origin = at) =>
+    fetch(`${at}${url}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin },
+      body: JSON.stringify(body),
+    }).then(async (r) => ({ status: r.status, json: await r.json() }));
+  const before = trustedHubs();
+  const asked = [{ name: "mytools", version: "0.2.0" }];
+  const words = () => fs.readFileSync(said, "utf8");
+  const heard = words();
+  const bin = process.env.PAPERBOAT_BIN;
+  try {
+    // a web page of the hub runs without an origin of its own; another site has another
+    for (const origin of ["null", "http://example.org"]) {
+      assert.equal((await post("/api/hub/trust", { trusted: true }, origin)).status, 403, origin);
+      assert.equal((await post("/api/hub/packages/answer", { install: [], trust: true, asked }, origin)).status, 403);
+      assert.equal((await post("/api/hubs/new", { name: "Mine" }, origin)).status, 403);
+    }
+    assert.equal(words(), heard, "Paperboat was asked nothing");
+    assert.deepEqual(trustedHubs(), before);
+
+    // an older Paperboat: nothing is trusted, nothing installs, and the question isn't taken for answered
+    const older = path.join(tmp("hubpk-older-"), "paperboat");
+    fs.writeFileSync(
+      older,
+      `#!/bin/sh
+printf '%s\\n' "$*" >> "${said}"
+case "$1" in
+  hub) echo '{"error":"no command","msg":"paperboat.msg.no-command-in-group"}'; exit 2 ;;
+  *) exec "${bin}" "$@" ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+    process.env.PAPERBOAT_BIN = older;
+    const file = fs.readFileSync(path.join(process.env.PAPERBOAT_HOME!, "trusted-hubs.json"), "utf8");
+    for (const [url, body] of [
+      ["/api/hub/trust", { trusted: true }],
+      ["/api/hub/packages/answer", { install: ["mytools"], trust: true, asked }],
+    ] as const) {
+      const r = await post(url, body);
+      assert.equal(r.status, 501, url);
+      assert.equal(r.json.error, "Trusting a hub needs Paperboat 0.17.0 or newer");
+    }
+    assert.ok(!words().slice(heard.length).includes("package install"), "nothing installed");
+    assert.equal(fs.readFileSync(path.join(process.env.PAPERBOAT_HOME!, "trusted-hubs.json"), "utf8"), file);
+
+    // and with one that has it
+    process.env.PAPERBOAT_BIN = bin;
+    assert.deepEqual((await post("/api/hub/trust", { trusted: true })).json, { trusted: true });
+    assert.ok(words().includes(`hub trust ${dir} --json`), "Paperboat trusts it");
+    assert.deepEqual((await post("/api/hub/trust", { trusted: false })).json, { trusted: false });
+    assert.deepEqual(trustedHubs(), before);
+  } finally {
+    process.env.PAPERBOAT_BIN = bin;
     server.close();
   }
 });
