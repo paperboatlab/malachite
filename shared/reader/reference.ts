@@ -108,8 +108,9 @@ const LETTER = /[\p{L}\p{N}]/u;
 /** A message's title in parts, on one line, as a person reads it: its fixed words and, for each name in braces, what
  *  stands in its place. That is the message's explanation of the name where it takes few words (`said`), else the name
  *  itself, or nothing: where the word beside it is that name ("the {runtime} runtime"), and where the name is glued to
- *  a word ("starting{why}"), a piece that may be empty: not after "to", which would be left with nothing to lead to
- *  ("updated to{version}"). Braces the message doesn't explain are no name, and stay. */
+ *  a word or a closing bracket ("starting{why}", "(exit {code}){hint}"), or to such a piece, so one that may be empty:
+ *  not after "to", which would be left with nothing to lead to ("updated to{version}"). Braces the message doesn't
+ *  explain are no name, and stay. */
 export function titleParts(e: Entry): { text: string; name?: string; said?: boolean }[] {
   const why = (e.params && typeof e.params === "object" ? e.params : {}) as Entry;
   const split = str(e.title)
@@ -117,6 +118,7 @@ export function titleParts(e: Entry): { text: string; name?: string; said?: bool
     .join(" ")
     .split(/\{([^{}]+)\}/);
   const parts: ReturnType<typeof titleParts> = split.map((text) => ({ text }));
+  let dropped = false;
   for (let i = 1; i < split.length; i += 2) {
     const name = split[i],
       words = str(why[name]).trim();
@@ -125,8 +127,10 @@ export function titleParts(e: Entry): { text: string; name?: string; said?: bool
       continue;
     }
     const said = words.split(/\s+/).length <= SHORT;
-    const touches = LETTER.test(split[i - 1].slice(-1)),
-      glued = touches && !/(^| )to$/.test(split[i - 1]);
+    const before = split[i - 1],
+      touches = LETTER.test(before.slice(-1)),
+      glued: boolean = before ? (touches || before.endsWith(")")) && !/(^| )to$/.test(before) : dropped;
+    dropped = glued;
     const beside = [split[i - 1].trim().split(" ").at(-1), split[i + 1].trim().split(" ")[0]];
     // the same word, as written: "{mb} MB" is a number and its unit
     const twice = !said && beside.some((w) => w?.replace(/\W+$/, "") === name);
