@@ -13,6 +13,7 @@ import {
 } from "@paperboatlab/ui";
 import { fileIconFor } from "@paperboatlab/ui/files";
 import { baseName } from "@paperboatlab/ui/workspace";
+import { moveMeta } from "@paperboatlab/collab/rich-text";
 import { keymap } from "prosemirror-keymap";
 import { DOMSerializer, Fragment, type Node } from "prosemirror-model";
 import {
@@ -132,7 +133,8 @@ export function moveTo(state: EditorState, r: Range, k: number, keep: boolean): 
     caret = state.selection.from - r.from;
   const tr = state.tr.delete(r.from, r.to),
     at = tr.mapping.map(k < t.length ? t[k].pos : state.doc.content.size, -1);
-  tr.insert(at, content);
+  // said to be a move: what another person types in these blocks meanwhile goes along
+  tr.insert(at, content).setMeta(moveMeta, true);
   if (keep) return tr.setMeta(key, { from: at, to: at + content.size });
   return tr
     .setSelection(TextSelection.near(tr.doc.resolve(Math.min(at + Math.max(caret, 1), tr.doc.content.size))))
