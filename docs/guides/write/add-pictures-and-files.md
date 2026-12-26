@@ -47,6 +47,8 @@ Malachite draws the numbers of a CSV file as a plot, with the first column along
 
 ![[drain.csv]]
 
+In a note the wheel scrolls the note, also over the plot. Hold {kbd}`Ctrl` and turn the wheel to zoom into the plot.
+
 A script becomes a card that runs it, a [[guides/write/show-a-3d-model|3D model]] can be turned, a Simplicial flow shows its blocks, and another note shows its text. [[reference/embeds|Embeds]] lists every kind of file with what the note makes of it.
 
 ## Edit a picture

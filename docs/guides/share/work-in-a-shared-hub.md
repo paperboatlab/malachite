@@ -22,7 +22,7 @@ In the note itself you see the cursor, the selection and the mouse pointer of th
 
 ## Write together
 
-Type as you do in a hub of your own. Two people can write in the same paragraph or in the same [[guides/write/write-an-algorithm|algorithm]], and both texts stay. {kbd}`Ctrl Z` takes back your own words only.
+Type as you do in a hub of your own. Two people can write in the same paragraph or in the same [[guides/write/write-an-algorithm|algorithm]], and both texts stay. When somebody moves the block that you are typing in, your words go along with it. {kbd}`Ctrl Z` takes back your own words only.
 
 The hub notes who did what. **History** and **Versions** in the panel **Links** name the person beside each entry, and [[guides/organise/restore-a-version|Restore]] brings an older text back.
 
@@ -30,7 +30,7 @@ Other things you do reach everybody as well: a note that you rename, a box that 
 
 ## Run cells
 
-You see the output of every cell that ran. If you came in through the address, the **Run** buttons work only when the hub is shared with that permission. If they are grey, ask the person who shares the hub to run the cell.
+You see the output of every cell that ran. If you came in through the address, you can run cells only when the hub is shared with that permission. Without it, *doesn't run from this computer* stands in the place of **Run**. Ask the person who shares the hub to run the cell, or to allow it.
 
 ## When the connection breaks
 

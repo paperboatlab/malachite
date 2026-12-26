@@ -8,7 +8,7 @@ A project has more than notes: a model from Articula, a script from Julix, a flo
 
 ## Put the parts of a project into one note
 
-The example [[guides/organise/open-an-example|My Hub]] has a guitar pedal in it. Its tone knob is a filter of one resistor and one capacitor. Three files belong to it: a model, a script, and a flow. This note shows the first two and then goes on computing:
+The example [[guides/organise/open-an-example|My Hub]] has a guitar pedal in it. Its tone knob is a filter of one resistor and one capacitor. Three files belong to the filter: a model, a script and a flow. This note shows the first two and then goes on computing:
 
 ````markdown
 # Tone control

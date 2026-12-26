@@ -650,6 +650,376 @@ test("a note renamed, moved or its folder renamed in another window goes on unde
   }
 });
 
+test("a note trashed or deleted while a window has typing in it isn't made again; it stays on screen till Restore", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const a = await t.open(),
+      b = await t.open();
+    await at(a, "alpha line");
+    await type(a, " one two");
+    await waitForFile(t.file, (s) => s.includes("alpha line one two"), 10_000);
+    const trash = () =>
+      b.evaluate(async () => {
+        const headers = { "content-type": "application/json" };
+        return (await fetch("/api/trash", { method: "POST", headers, body: '{"path":"a.md"}' })).status;
+      });
+    await type(a, " three"); // not saved yet
+    assert.equal(await trash(), 200);
+    const strip = a.locator(".note .file-strip");
+    await strip.filter({ hasText: "Moved to the trash" }).waitFor();
+    await a.waitForTimeout(1500); // a save would have come
+    assert.ok(!fs.existsSync(t.file), "it isn't made again");
+    await shows(a, "alpha line one two three");
+    await strip.getByRole("button", { name: "Restore" }).click();
+    await waitForFile(t.file, (s) => s.includes("alpha line one two three\n"), 10_000);
+    await strip.waitFor({ state: "detached" });
+    // and one that another program deletes: said the same way, with nothing to restore
+    fs.rmSync(t.file);
+    await at(a, "beta line");
+    await type(a, " four");
+    await strip.filter({ hasText: "This file is no longer there" }).waitFor();
+    assert.equal(await strip.getByRole("button", { name: "Restore" }).count(), 0);
+    await a.waitForTimeout(1500);
+    assert.ok(!fs.existsSync(t.file), "what was deleted isn't made again either");
+    await shows(a, "beta line four");
+    assert.equal(await question(a).count(), 0);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+/** What the page's own window can ask of the server: a file to the trash. */
+const toTrash = (page: Page, path: string) =>
+  page.evaluate(async (body) => {
+    const headers = { "content-type": "application/json" };
+    return (await fetch("/api/trash", { method: "POST", headers, body })).status;
+  }, JSON.stringify({ path }));
+const tab = (page: Page, name: string) =>
+  page.getByRole("tablist", { name: "Open notes" }).getByRole("tab", { name: new RegExp(`^${name}`) });
+const strip = (page: Page) => page.locator(".note .file-strip");
+async function downloaded(page: Page) {
+  const [d] = await Promise.all([
+    page.waitForEvent("download"),
+    strip(page).getByRole("button", { name: "Download copy" }).click(),
+  ]);
+  return read((await d.path())!);
+}
+
+test("a note trashed while its save is on the way and another shows: its words stay under its own tab", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const bee = "# B\n\nbee line\n\nbeta line\n";
+    fs.writeFileSync(t.file, `---\nid: n_aaaa\n---\n${NOTE}`);
+    fs.writeFileSync(path.join(t.hub, "b.md"), bee);
+    const a = await t.open();
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    await a.route("**/api/note?*", async (route) => {
+      if (route.request().method() === "PUT") await gate;
+      await route.continue();
+    });
+    await at(a, "alpha line");
+    await type(a, " TYPED");
+    await file(a, "b.md").dblclick();
+    await shows(a, "bee line");
+    assert.equal(await toTrash(a, "a.md"), 200);
+    release();
+    await a.waitForTimeout(2000);
+    await tab(a, "a").click();
+    await strip(a).filter({ hasText: "Moved to the trash" }).waitFor();
+    await shows(a, "alpha line TYPED");
+    assert.equal(await a.locator(".pm-doc").getByText("bee line").count(), 0);
+    await at(a, "beta line");
+    await type(a, " MORE");
+    await a.waitForTimeout(1500);
+    assert.equal(read(path.join(t.hub, "b.md")), bee, "nothing of it goes into the note that showed before");
+    const copy = await downloaded(a);
+    assert.ok(copy.includes("alpha line TYPED") && copy.includes("beta line MORE"), copy);
+    // Save as makes another note of it: not one with the id of what is in the trash
+    await strip(a).getByRole("button", { name: "Save as…" }).click();
+    await a.getByRole("dialog").getByRole("textbox").fill("copy.md");
+    await a.keyboard.press("Enter");
+    const saved = path.join(t.hub, "copy.md");
+    await waitForFile(saved, (s) => s.includes("beta line MORE"), 10_000);
+    assert.ok(!read(saved).includes("n_aaaa"), read(saved));
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a trashed folder says so at once; nothing is made under its name, and Restore opens the note again", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    fs.mkdirSync(path.join(t.hub, "lab"));
+    const c = path.join(t.hub, "lab/c.md");
+    fs.writeFileSync(c, NOTE);
+    fs.writeFileSync(path.join(t.hub, "lab/d.md"), "# D\n\ndee line\n");
+    const a = await t.open();
+    await file(a, "a.md").click();
+    await a.getByRole("treeitem", { name: /^lab/ }).first().click();
+    await file(a, "c.md").dblclick();
+    await shows(a, "beta line");
+    await at(a, "alpha line");
+    await type(a, " one");
+    await waitForFile(c, (s) => s.includes("alpha line one"), 10_000);
+    assert.equal(await toTrash(a, "lab"), 200);
+    await strip(a).filter({ hasText: "Moved to the trash" }).waitFor({ timeout: 10_000 }); // with no key
+    await at(a, "beta line");
+    await type(a, " TYPED");
+    await a.waitForTimeout(1500);
+    assert.ok(!fs.existsSync(path.join(t.hub, "lab")), "the folder isn't made again");
+    await strip(a).getByRole("button", { name: "Restore" }).click();
+    await waitForFile(c, (s) => s.includes("beta line TYPED"), 10_000);
+    await strip(a).waitFor({ state: "detached" });
+    await shows(a, "beta line TYPED");
+    assert.ok(!fs.existsSync(path.join(t.hub, "lab (restored)")));
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a file another program writes anew is not taken for one in the trash, whatever older one the trash holds", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const b = path.join(t.hub, "b.md"),
+      again = "# B\n\nalpha line\n\nbeta line\n";
+    fs.writeFileSync(b, "# Old B\n\nold line\n");
+    const a = await t.open();
+    assert.equal(await toTrash(a, "b.md"), 200); // weeks ago, as far as the window goes: before it had this b.md
+    fs.writeFileSync(b, again);
+    await file(a, "b.md").dblclick();
+    await shows(a, "beta line");
+    fs.rmSync(b);
+    await a.waitForTimeout(500); // away for a moment, as git or a synced drive leaves it
+    fs.writeFileSync(b, again);
+    await a.waitForTimeout(2500);
+    assert.equal(await strip(a).count(), 0);
+    await at(a, "alpha line");
+    await type(a, " TYPED");
+    await waitForFile(b, (s) => s.includes("alpha line TYPED"), 10_000);
+    // and one that is deleted for good: said after that moment, with nothing to restore
+    fs.rmSync(b);
+    await strip(a).filter({ hasText: "This file is no longer there" }).waitFor({ timeout: 10_000 });
+    assert.equal(await strip(a).getByRole("button", { name: "Restore" }).count(), 0);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a gone note's tab stays when the next look would take it", { skip, timeout: 90_000 }, async () => {
+  const t = await setup();
+  try {
+    for (const n of ["b", "c"]) fs.writeFileSync(path.join(t.hub, `${n}.md`), `# ${n}\n\n${n} line\n`);
+    const a = await t.open();
+    await file(a, "b.md").click(); // in the preview tab
+    await shows(a, "b line");
+    assert.equal(await toTrash(a, "b.md"), 200);
+    await strip(a).filter({ hasText: "Moved to the trash" }).waitFor();
+    await file(a, "c.md").click();
+    await shows(a, "c line");
+    await tab(a, "b").click();
+    await strip(a).filter({ hasText: "Moved to the trash" }).waitFor();
+    await shows(a, "b line");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+/** Another window restores what is newest in the trash. */
+const restoreNewest = (page: Page) =>
+  page.evaluate(async () => {
+    const [{ id }] = await (await fetch("/api/trash")).json();
+    const headers = { "content-type": "application/json" };
+    return (await fetch("/api/trash/restore", { method: "POST", headers, body: JSON.stringify({ id }) })).status;
+  });
+
+test("a folder renamed after its note was trashed: the note stays on screen, and Restore finds it", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    fs.mkdirSync(path.join(t.hub, "lab"));
+    const c = path.join(t.hub, "lab/c.md");
+    fs.writeFileSync(c, NOTE);
+    const a = await t.open(),
+      b = await t.open();
+    await a.getByRole("treeitem", { name: /^lab/ }).first().click();
+    await file(a, "c.md").dblclick();
+    await shows(a, "beta line");
+    // Restore puts the note back where it was, in a folder of the old name: the window follows
+    for (const [how, renamed, typed, line] of [
+      ["here", "lab2", " HELD", "beta line HELD"],
+      ["elsewhere", "lab3", " AGAIN", "beta line HELD AGAIN"],
+    ]) {
+      assert.equal(await toTrash(a, "lab/c.md"), 200);
+      await strip(a).filter({ hasText: "Moved to the trash" }).waitFor();
+      await at(a, "beta line");
+      await type(a, typed);
+      assert.equal(await move(b, "lab", renamed), 200);
+      await a.waitForTimeout(3000);
+      await strip(a).filter({ hasText: "Moved to the trash" }).waitFor();
+      await shows(a, line);
+      if (how === "here") await strip(a).getByRole("button", { name: "Restore" }).click();
+      else assert.equal(await restoreNewest(b), 200);
+      await strip(a).waitFor({ state: "detached", timeout: 10_000 });
+      await waitForFile(c, (s) => s.includes(`${line}\n`), 10_000);
+      await shows(a, line);
+    }
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("closing a gone note's tab or the hub with words held asks: Save is Save as…, Don't save drops them", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const a = await t.open(),
+      ask = a.getByRole("dialog", { name: "Save changes to a.md?" }),
+      saveAs = a.getByRole("dialog", { name: "Save as" });
+    /** a.md trashed with `words` typed after. */
+    const hold = async (words: string) => {
+      assert.equal(await toTrash(a, "a.md"), 200);
+      await strip(a).filter({ hasText: "Moved to the trash" }).waitFor();
+      await at(a, "beta line");
+      await type(a, words);
+    };
+    await hold(" HELD");
+    await tab(a, "a").click({ button: "middle" });
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    await shows(a, "beta line HELD");
+    await tab(a, "a").click({ button: "middle" });
+    await ask.getByRole("button", { name: "Save", exact: true }).click();
+    await saveAs.getByRole("textbox").fill("kept.md");
+    await saveAs.getByRole("button", { name: "Save" }).click();
+    await waitForFile(path.join(t.hub, "kept.md"), (s) => s.includes("beta line HELD"), 10_000);
+    await tab(a, "a").waitFor({ state: "detached" });
+    assert.ok(!fs.existsSync(t.file));
+
+    // Don't save closes it
+    fs.writeFileSync(t.file, NOTE);
+    await file(a, "a.md").dblclick();
+    await shows(a, "beta line");
+    await hold(" GONE");
+    await tab(a, "a").click({ button: "middle" });
+    await ask.getByRole("button", { name: "Don't save" }).click();
+    await tab(a, "a").waitFor({ state: "detached" });
+    assert.ok(!fs.existsSync(t.file));
+
+    // and the same before the hub closes: Cancel stays, Save asks for the name, then the hub closes
+    fs.writeFileSync(t.file, NOTE);
+    await file(a, "a.md").dblclick();
+    await shows(a, "beta line");
+    await hold(" LAST");
+    const closeHub = async () => {
+      await a.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();
+      await a.getByRole("menuitem", { name: /^Close hub/ }).click();
+    };
+    await closeHub();
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    await shows(a, "beta line LAST");
+    await closeHub();
+    await ask.getByRole("button", { name: "Save", exact: true }).click();
+    await saveAs.getByRole("textbox").fill("last.md");
+    await saveAs.getByRole("button", { name: "Save" }).click();
+    await a.getByRole("button", { name: /^Open folder/ }).waitFor();
+    assert.ok(read(path.join(t.hub, "last.md")).includes("beta line LAST"));
+    assert.ok(!fs.existsSync(t.file));
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("another file that takes a gone note's name opens from Files, once the words held for the old one are settled", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const a = await t.open(),
+      ask = a.getByRole("dialog", { name: "Save changes to a.md?" }),
+      other = "# Other\n\nother words\n";
+    assert.equal(await toTrash(a, "a.md"), 200);
+    await strip(a).filter({ hasText: "Moved to the trash" }).waitFor();
+    await at(a, "beta line");
+    await type(a, " HELD");
+    fs.writeFileSync(t.file, other);
+    await file(a, "a.md").click();
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    await shows(a, "beta line HELD");
+    await file(a, "a.md").click();
+    await ask.getByRole("button", { name: "Don't save" }).click();
+    await shows(a, "other words");
+    await strip(a).waitFor({ state: "detached" });
+    await at(a, "other words");
+    await a.keyboard.press(`${MOD}+z`); // nothing of the old note is there to take back
+    await a.waitForTimeout(1500);
+    assert.equal(await a.locator(".pm-doc").getByText("beta line").count(), 0);
+    assert.equal(read(t.file), other);
+    // with nothing held: shown at once, and typed in like any note
+    assert.equal(await toTrash(a, "a.md"), 200);
+    await strip(a).filter({ hasText: "Moved to the trash" }).waitFor();
+    fs.writeFileSync(t.file, "# Third\n\nthird words\n");
+    await a.waitForTimeout(500);
+    await file(a, "a.md").click();
+    await shows(a, "third words");
+    assert.equal(await strip(a).count(), 0);
+    assert.equal(await a.getByRole("dialog").count(), 0);
+    await at(a, "third words");
+    await type(a, " TYPED");
+    await waitForFile(t.file, (s) => s.includes("third words TYPED"), 10_000);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("after the trash is emptied, a new file of the name is not taken for the note that was in it", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const a = await t.open(),
+      other = "# Unrelated\n\nsomebody else's words\n";
+    assert.equal(await toTrash(a, "a.md"), 200);
+    await strip(a).filter({ hasText: "Moved to the trash" }).waitFor();
+    await at(a, "beta line");
+    await type(a, " HELD");
+    await a.evaluate(() => fetch("/api/trash/empty", { method: "POST" }).then((r) => r.status));
+    fs.writeFileSync(t.file, other);
+    await a.waitForTimeout(3000);
+    await strip(a).waitFor();
+    await shows(a, "beta line HELD");
+    assert.equal(read(t.file), other);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 test("a note trashed and another renamed to its name: a window with both open has one tab of it", {
   skip,
   timeout: 90_000,

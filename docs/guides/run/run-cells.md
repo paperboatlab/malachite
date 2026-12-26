@@ -8,6 +8,8 @@ A cell is a block of Julia or Python code in a note. You run it, and what it pri
 2. Write the code in the block.
 3. Press {kbd}`Ctrl Enter`, or press **Run** on the cell.
 
+A block is a cell when its three backticks start the line. A block in a list, in a quote or indented is code to read: it has no **Run**, and {kbd}`Ctrl Enter` takes the cursor out of it.
+
 This cell reads the level of a draining tank from `drain.csv`, a file beside the note:
 
 ```python

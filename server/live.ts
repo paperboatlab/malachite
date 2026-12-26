@@ -28,7 +28,7 @@ import { Reply } from "./routes/context.ts";
 import { actAs, asAuthor, type Who } from "./who.ts";
 import { canRead, checkPath } from "./shareRoutes.ts";
 
-const WINDOW_ID = /^[\w-]{8,64}$/;
+export const WINDOW_ID = /^[\w-]{8,64}$/;
 /** How long after the last change the file is written. */
 const WRITE_MS = 700;
 /** How long the file is left when it can't be written now (no version can be made, the disk is full). */

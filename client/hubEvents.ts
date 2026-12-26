@@ -9,11 +9,12 @@ import type { Item, NoteData } from "./api.ts";
  *  save (`saved`, "<path>:<mtime>"); "cards", a file a run card of the open note shows changed, or a file came or
  *  went in a note that embeds a .jl or .py (an embed's card may appear or go); else null. */
 export function openFileAfter(
-  e: { changed: string[]; items?: Item[]; tree?: boolean },
+  e: { changed: string[]; items?: Item[]; gone?: string[]; tree?: boolean },
   s: { current: string | null; typing: string | undefined; saved: string; note: NoteData | null },
 ): "again" | "cards" | null {
   const c = s.current;
   if (!c) return null;
+  if (e.gone?.includes(c)) return "again"; // it or its folder went: asking for it says so, whatever is typed in it
   const it = e.items?.find((i) => i.path === c);
   if (e.changed.includes(c) && s.typing !== c && !(it && s.saved === `${c}:${it.mtime}`)) return "again";
   const note = s.note;

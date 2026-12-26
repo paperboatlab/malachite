@@ -13,7 +13,7 @@ Below its words, each entry says what kind it is:
 | Warning | It worked in part, or in another way than you may expect |
 | Error | It didn't work. The entry says why, and what helps |
 
-Names in braces, such as `{name}`, stand for what the message fills in. These are the messages behind most questions:
+A name in italics or in braces stands for what the message fills in. These are the messages behind most questions:
 
 | About | Messages |
 | --- | --- |
@@ -22,7 +22,7 @@ Names in braces, such as `{name}`, stand for what the message fills in. These ar
 | Files | [a conflict copy](messages.md#malachite.msg.conflict-copy), [the note is sealed](messages.md#malachite.msg.note-sealed), [links left as they were](messages.md#malachite.msg.links-sealed) |
 | Hubs | [Couldn't open the hub](messages.md#malachite.msg.hub-not-opened), [can't find its folder](messages.md#malachite.msg.hub-folder-missing), [is an example](messages.md#malachite.msg.example-read-only) |
 | Packages | [isn't installed](messages.md#malachite.msg.hub-package-failed), [the packages can't be read](messages.md#malachite.msg.hub-packages-unreadable) |
-| Sharing | [the hub isn't open on its computer](messages.md#malachite.msg.share-hub-closed), [cells don't run from another computer](messages.md#malachite.msg.share-cells-off), [doesn't work at this address](messages.md#malachite.msg.needs-safe-origin) |
+| Sharing | [the hub isn't open on its computer](messages.md#malachite.msg.share-hub-closed), [the host hasn't let you run code](messages.md#malachite.msg.share-cells-off), [doesn't work at this address](messages.md#malachite.msg.needs-safe-origin) |
 | Websites | [Couldn't export the hub](messages.md#malachite.msg.site-export-failed), [is inside the hub](messages.md#malachite.msg.site-in-hub), [holds files no export made](messages.md#malachite.msg.site-not-empty) |
 
 ## All messages
