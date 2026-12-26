@@ -7,7 +7,7 @@ import { setTrusted } from "../trust.ts";
 import { paperboat } from "../paperboatCli.ts";
 import { readerConf, setReader } from "../readerConf.ts";
 import { say } from "../../shared/messages.ts";
-import { type HubCtx, type Routes, routesFor } from "./context.ts";
+import { type HubCtx, list, type Routes, routesFor } from "./context.ts";
 
 /** The open hub's settings as the page shows them, with where it is. */
 const hubInfo = (hub: Hub) => ({
@@ -87,7 +87,6 @@ export const hubRoutes: Routes<HubCtx> = {
   },
   "POST /api/hub/packages/answer": async ({ body, hub }) => {
     hub.writable();
-    const list = (x: unknown) => (Array.isArray(x) ? x : []);
     return await answer(hub.root, (a) => paperboat(a, undefined, 30 * 60_000), {
       install: list(body.install).map(String),
       trust: body.trust === true,

@@ -9,11 +9,12 @@ import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml } from "@paperboatlab/ui/editor";
 import { shownIn } from "./filesShown.ts";
 import { withoutBom } from "../shared/text.ts";
+import type { Said } from "../shared/otherWindows.ts";
 import type { HubPlace } from "@paperboatlab/ui/hub";
 import type { FileOpReason, FileOps, Stamp } from "@paperboatlab/ui/files";
 import { httpSettingsIO, type SettingsIO, type AppSession, type RecentStore } from "@paperboatlab/ui/workspace";
 import type { RegistryApp } from "./files.tsx";
-import { ask, listen, NoAnswer, refusedAs, serverName } from "./connection.ts";
+import { ask, listen, NoAnswer, refusedAs, serverName, windowId } from "./connection.ts";
 import { goneBy, guest, guestSettings, noCells, unasked } from "./guest.ts";
 import { docsUrl } from "./help.ts";
 import type { Contents } from "../shared/reader/contents.ts";
@@ -168,6 +169,15 @@ export const movedOn = (e: unknown): string | undefined => {
   return (e as { status?: number }).status === 409 && typeof t === "string" ? t : undefined;
 };
 
+/** When this window last asked for each file it then had: a trash entry older than that took another of its name. */
+export const askedAt = new Map<string, number>();
+async function asked<T>(p: string, answer: Promise<T>): Promise<T> {
+  const at = Date.now(),
+    got = await answer;
+  askedAt.set(p, at);
+  return got;
+}
+
 export const api = {
   hub: () => call<HubConf>("GET", "/api/hub"),
   hubs: () => call<KnownHub[]>("GET", "/api/hubs"),
@@ -234,9 +244,10 @@ export const api = {
       notices?: { id: string; title: string; detail?: string }[];
     }>("GET", "/api/workspace"),
   /** { id }: a known hub; { path }: a folder or a file (a plain folder throws with `body.notHub`), `make` makes it a hub; {}: close. */
-  enter: (to: { id: string } | { path: string; make?: boolean } | Record<string, never>) =>
-    call<Entered>("POST", "/api/workspace", to),
-  hubNew: (name: string) => call<Entered>("POST", "/api/hubs/new", { name }),
+  // `said`: what was answered for what the page's other windows hold unsaved (shared/otherWindows.ts)
+  enter: (to: { id: string } | { path: string; make?: boolean } | Record<string, never>, said?: Said) =>
+    call<Entered>("POST", "/api/workspace", { ...to, window: windowId, ...said }),
+  hubNew: (name: string, said?: Said) => call<Entered>("POST", "/api/hubs/new", { name, window: windowId, ...said }),
   recent: () => call<RecentStore>("GET", "/api/recent"),
   opened: (p: string) => call("POST", "/api/recent", { path: p }),
   clearRecent: () => call("POST", "/api/recent/clear", {}),
@@ -270,12 +281,15 @@ export const api = {
   about: () => call<{ format: number; paperboat: string | null }>("GET", "/api/about"),
   tree: () => call<Entry[]>("GET", "/api/tree"),
   index: () => call<Item[]>("GET", "/api/index"),
-  note: (p: string) => call<NoteData>("GET", `/api/note?path=${q(p)}`),
-  text: async (p: string) => {
-    const r = await ask(`/api/raw?path=${q(p)}`);
-    if (!r.ok) throw refused(r, await r.json().catch(() => ({})));
-    return r.text();
-  },
+  note: (p: string) => asked(p, call<NoteData>("GET", `/api/note?path=${q(p)}`)),
+  text: (p: string) =>
+    asked(
+      p,
+      ask(`/api/raw?path=${q(p)}`).then(async (r) => {
+        if (!r.ok) throw refused(r, await r.json().catch(() => ({})));
+        return r.text();
+      }),
+    ),
   /** A .pst a note embeds: what it holds (server/station.ts) and the hub's flows on it. */
   station: (p: string) => call<Station>("GET", `/api/station?path=${q(p)}`),
   /** The Views page's files with their text: `.paperboat/views/*.toml` and any still in `views/` (server/hub.ts). */
@@ -290,10 +304,13 @@ export const api = {
   /** Writes the file; `mtime` is the one it has now (its watcher event says the same). `base`: the text the new one
    *  was made on; refused (409, `movedOn` reads the text there now) when the file holds another by now. */
   save: (p: string, text: string, base?: string) =>
-    call<{ mtime?: number }>("PUT", `/api/note?path=${q(p)}`, {
-      text,
-      ...(base !== undefined ? { base: textHash(base) } : {}),
-    }),
+    asked(
+      p,
+      call<{ mtime?: number }>("PUT", `/api/note?path=${q(p)}`, {
+        text,
+        ...(base !== undefined ? { base: textHash(base) } : {}),
+      }),
+    ),
   /** A file a link names, not written yet, from its starter (shared/starters.ts). */
   createFile: (p: string) => call<{ path: string; dirs: string[]; expect?: Stamp }>("POST", "/api/create", { path: p }),
   create: (dir: string, title: string, kind = "note") =>
@@ -326,7 +343,7 @@ export const api = {
   /** `prune`: folders made for it, removed after it while empty (undo of a linked file's create). */
   trash: (p: string, expect?: Stamp, prune: string[] = [], undone = false) =>
     call<{ id: string; path: string; changed: boolean }>("POST", "/api/trash", { path: p, expect, prune, undone }),
-  trashed: () => call<Trashed[]>("GET", "/api/trash"),
+  trashed: () => call<(Trashed & { age: number })[]>("GET", "/api/trash"),
   /** Back where it was, or to `to`; beside a newcomer as "name (restored)". */
   restore: (id: string, to?: string, undone = false) =>
     call<{ path: string; expect?: Stamp }>("POST", "/api/trash/restore", { id, to, undone }),

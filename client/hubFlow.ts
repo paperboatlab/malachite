@@ -19,15 +19,25 @@ import {
   type useOpening,
 } from "@paperboatlab/ui/workspace";
 import type { Dispatch, RefObject, SetStateAction } from "react";
-import { patch, split } from "../shared/frontmatter.ts";
+import { type Found, holdsBack, type Left, type Said } from "../shared/otherWindows.ts";
 import { api, type Entered, type KnownHub, type NoteData, type Workspace } from "./api.ts";
 import { showsHub } from "./connection.ts";
 import { createExampleOfferAdapter } from "./exampleOfferAdapter.ts";
 import type { Mode } from "./commands.ts";
-import { extOf } from "./files.tsx";
+import { asCopy } from "./files.tsx";
 import { failed, HELP, toast } from "./help.ts";
+import { roundOf } from "./otherWindows.ts";
 import { useDialogs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
+
+/** A switch held back: a question to ask first, or a note that couldn't be saved. */
+class HeldBack extends Error {
+  found: Found;
+  constructor(found: Found) {
+    super("held back");
+    this.found = found;
+  }
+}
 
 /** The example this window opened (paperboat example open's ?example=…): read once, at load. */
 export const opened = exampleFromUrl(location.search);
@@ -38,7 +48,12 @@ export type HubFlowOf = {
   draft: RefObject<Draft | null>;
   dropDraft: (path?: string) => void;
   saveAll: (paths?: string[]) => Promise<boolean>;
+  savingOf: (path: string) => Promise<void> | undefined;
   unsavedFiles: () => string[];
+  /** A file that isn't there any more: what is typed for it can't be saved into it. */
+  held: (path: string) => boolean;
+  /** Holds autosave back while a Don't save is on its way (useDraft.ts). */
+  setAside: (is: boolean) => void;
   example: { id: string; name?: string } | undefined;
   examples: Example[];
   fail: (e: unknown, title?: string) => number;
@@ -72,7 +87,10 @@ export function useHubFlow(o: HubFlowOf) {
     draft,
     dropDraft,
     saveAll,
+    savingOf,
     unsavedFiles,
+    held,
+    setAside,
     example,
     examples,
     fail,
@@ -112,49 +130,126 @@ export function useHubFlow(o: HubFlowOf) {
     loadRecent();
   };
   /** A switch asked for here. Nothing is typed into the hub that is left while it is on its way: its pages take no
-   *  keys, the window's own still do. */
-  const change = async (asked: Promise<Entered>) => {
+   *  keys, the window's own still do. `drop`: the files Don't save was answered for, dropped once the hub goes. */
+  const change = async (asked: Promise<Entered>, drop: string[] = []) => {
     const pages = document.querySelector<HTMLElement>("main.pages");
     switching.current = true;
     if (pages) pages.inert = true;
     try {
-      enter(await asked);
+      const r = await asked;
+      for (const p of drop) dropDraft(p);
+      enter(r);
     } finally {
       switching.current = false;
       if (pages) pages.inert = false;
     }
   };
+  // ── the hub goes for every window of it (malachite#541, shared/otherWindows.ts) ──
+  /** `send`'s switch: the server holds it back while it asks the page's other windows, says what they hold on this
+   *  window's event stream, and lets `send` through once all of it is answered for. `mine`: this window's files that
+   *  are. */
+  const through = async (send: (said: Said) => Promise<Entered>, said: Said, mine: string[]): Promise<Entered> => {
+    for (;;)
+      try {
+        return await send(said);
+      } catch (e) {
+        const round = (e as { body?: { asked?: number } }).body?.asked;
+        if (round === undefined) throw e;
+        const found = await roundOf(round);
+        // nothing left to ask (this window's own autosaved meanwhile, too): the switch goes on
+        if (holdsBack(found, said.others) || unsavedFiles().some((p) => !mine.includes(p))) throw new HeldBack(found);
+        said = { ...said, round };
+      }
+  };
+  /** The toast of a note a window couldn't save when Save was answered. */
+  const notSaved = ({ file, why, silent }: Left) => {
+    const name = baseName(file);
+    if (silent) return toast("malachite.msg.window-silent", { name });
+    // the reason without the name it begins with: the title has it
+    const reason = why?.startsWith(`${name} `) ? why.slice(name.length + 1).replace(/^couldn't be saved: /, "") : why;
+    return toast("malachite.msg.window-unsaved", { name, why: reason ? `: ${reason}` : "" });
+  };
+  /** The save on its way of every one of `typed`, as a question asks about them: true once it has written them all. A
+   *  question goes on by itself for that save alone (OpenDialogs.tsx). */
+  const onItsWay = async (typed: string[]) => {
+    const saves = typed.map(savingOf);
+    if (!saves.length || !saves.every(Boolean)) return false;
+    await Promise.all(saves);
+    return !unsavedFiles().length;
+  };
+  /** A switch this window asks for: `send` its request, `run` what shows it on its way. Held back, it asks one question
+   *  for this window's files and the others' at once, and goes again with the answer. */
+  const leaving = (
+    send: (said: Said) => Promise<Entered>,
+    run: (going: () => Promise<void>) => Promise<unknown> = (going) => going(),
+    failedToGo: (e: unknown) => void = fail,
+  ) => {
+    const go = (said: Said, mine: string[] = []) => {
+      const drop = said.others?.answer === "drop";
+      setAside(drop);
+      void run(() => change(through(send, said, mine), drop ? mine : []))
+        .catch((e) => {
+          if (!(e instanceof HeldBack)) return failedToGo(e);
+          const { found } = e,
+            [left] = found.left;
+          opener.clear();
+          if (left) return void show(notSaved(left));
+          setDlg("");
+          const typed = unsavedFiles(),
+            then = (answer: "save" | "drop") =>
+              go({ others: { answer, named: found.held, silent: found.silent } }, typed);
+          setUnsaved({
+            closing: "the hub",
+            others: found.held.length || found.silent.length ? found : undefined,
+            saving: onItsWay(typed),
+            then,
+          });
+        })
+        .finally(() => setAside(false));
+    };
+    // with files of its own unsaved, the window hears of the others' first: one question, not one after the other
+    return () => go(unsavedFiles().length ? { check: true } : {});
+  };
   /** A folder or a file by its path: its hub opens; a plain folder asks to become one (NotAHub). Start, the
    *  well and Open a hub show it opening until it is open (a big hub indexes first), and a failure in place. */
   const openPath = (p: string, make = false) => {
-    const go = () =>
-      opener
-        .open({ name: baseName(p), path: p }, () => change(api.enter({ path: p, make })))
-        .catch((e) => {
-          const nh = (e as { body?: { notHub?: { name: string; path: string } } }).body?.notHub;
-          if (nh) {
-            opener.clear();
-            setDlg("");
-            setNotHub(nh);
-          } else fail(e);
-        });
-    if (!unsavedFiles().length) return void go();
+    const go = leaving(
+      (said) => api.enter({ path: p, make }, said),
+      (going) => opener.open({ name: baseName(p), path: p }, going),
+      (e) => {
+        const nh = (e as { body?: { notHub?: { name: string; path: string } } }).body?.notHub;
+        if (nh) {
+          opener.clear();
+          setDlg("");
+          setNotHub(nh);
+        } else fail(e);
+      },
+    );
+    if (!unsavedFiles().length) return go();
+    if (unsavedFiles().some(held)) {
+      setDlg("");
+      return go(); // asked, as before the hub closes
+    }
     void saveAll().then((ok) => (ok ? go() : setDlg(""))); // a text that can't be saved keeps this hub open
   };
-  /** What is typed and not yet saved asks first (Save, Don't save, Cancel), then `then` runs. */
-  const guard = (closing: string | undefined, then: () => void) => {
+  /** What is typed and not yet saved asks first (Save, Don't save, Cancel), then `run`. `closing`: the Launcher takes
+   *  the window, and Don't save drops what was asked about, and nothing else of the page's. */
+  const guard = (closing: string | undefined, run: () => void) => {
     const typed = unsavedFiles();
-    if (closing ? typed.length : current && typed.includes(current)) setUnsaved({ closing, then });
-    else then();
+    if (!(closing ? typed.length : current && typed.includes(current))) return run();
+    const then = (answer: "save" | "drop") => {
+      if (closing && answer === "drop") for (const p of typed) dropDraft(p);
+      run();
+    };
+    setUnsaved({ closing, saving: onItsWay(typed), then });
   };
   const switchHub = (id: string) =>
-    guard("the hub", () => {
-      opener
-        .open({ name: hubs.find((h) => h.id === id)?.name ?? "the hub", hub: id }, () => change(api.enter({ id })))
-        .catch(fail);
-    });
-  const closeHub = () => guard("the hub", () => change(api.enter({})).catch(fail));
-  /** The Launcher is about to take this window to another hub: what is typed is asked about first. */
+    leaving(
+      (said) => api.enter({ id }, said),
+      (going) => opener.open({ name: hubs.find((h) => h.id === id)?.name ?? "the hub", hub: id }, going),
+    )();
+  const closeHub = () => leaving((said) => api.enter({}, said))();
+  /** The Launcher is about to take this window, and no other, to another hub: what is typed here is asked about. */
   const leaveHub = (go: () => void) => guard("the hub", go);
   const closeFile = () =>
     current &&
@@ -170,9 +265,10 @@ export function useHubFlow(o: HubFlowOf) {
       ok: "Create",
       note: "It goes in ~/Documents/paperboat, and Malachite works in it.",
       run: (n) =>
-        guard("the hub", () => {
-          opener.open({ name: n }, () => change(api.hubNew(n))).catch(fail);
-        }),
+        leaving(
+          (said) => api.hubNew(n, said),
+          (going) => opener.open({ name: n }, going),
+        )(),
     });
   // the system's dialogs in a Paperboat window; in a browser, the path typed
   // the example banner's Copy: to the folder it was opened from, else one asked for as Open folder… asks
@@ -290,12 +386,7 @@ export function useHubFlow(o: HubFlowOf) {
       flush.current();
       return;
     }
-    let text = draft.current?.text ?? note?.text ?? plain ?? "";
-    if (extOf(current) === "md") {
-      const { props } = split(text);
-      for (const k of ["id", "sealed", "sealed_by", "hash"]) delete props[k];
-      text = patch(text, props);
-    }
+    const text = asCopy(current, draft.current?.text ?? note?.text ?? plain ?? "");
     setDlg("");
     api.save(to, text).then(() => {
       dropDraft(current); // saved as another file: a question about this one's text goes with it

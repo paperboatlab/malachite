@@ -12,7 +12,7 @@ Type `![[` on an empty line, a part of the file's name, and {kbd}`Enter`:
 
 ![[drain.csv]]
 
-The first column goes along the bottom, and the names come from the first row of the file. In the app you can drag the plot, zoom into it, and measure between two cursors.
+The first column goes along the bottom, and the names come from the first row of the file. In the app you can drag the plot, zoom into it with {kbd}`Ctrl` and the wheel, and measure between two cursors.
 
 ![A plot of the level over the time, on a card with the name of its file, with two cursors and the values between them.](../../shots/malachite-show-results-in-a-note-card-light.webp)
 

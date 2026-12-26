@@ -79,6 +79,7 @@ import { useHubNeeds } from "./hubNeeds.ts";
 import { useHubPageActs } from "./hubPageActs.ts";
 import { LinksPanel } from "./LinksPanel.tsx";
 import type { CodeLook } from "./Note.tsx";
+import { GoneBanner } from "./GoneBanner.tsx";
 import { NoteBay } from "./NoteBay.tsx";
 import { useNoteEditing } from "./noteEditing.tsx";
 import { mergeView } from "@paperboatlab/collab/merge/view";
@@ -87,6 +88,7 @@ import { OpenDialogs } from "./OpenDialogs.tsx";
 import { OtherPages } from "./OtherPages.tsx";
 import { useServerEvents } from "./serverEvents.ts";
 import { useSteadyKeys } from "./steadyKeys.ts";
+import { goneNotes, useGone } from "./useGone.ts";
 import { SharedStates } from "./sharedStates.ts";
 import { appBase, cellsSaid, guest, onCells, sharedHub } from "./guest.ts";
 import { freshUrl, onBack, onLeft, onWay, showsHub, tell, waitForHub, wayNow } from "./connection.ts";
@@ -161,6 +163,13 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   );
   // the window's dialogs (client/state/dialogs.ts)
   const { setAbout, setAsk, setNotHub, setSettings, unsaved, setUnsaved } = useDialogs();
+  const askUnsaved = (path: string, run: () => void) => {
+    const then = (answer: "save" | "drop") => {
+      if (answer === "drop") dropDraft(path);
+      run();
+    };
+    setUnsaved({ path, then });
+  };
   const [ws, setWs] = useState<Workspace | null | undefined>(undefined); // undefined: not asked yet; null: the Start page
   const [home, setHome] = useState<string>();
   const [recent, setRecent] = useState<RecentEntry[]>([]); // $PAPERBOAT_HOME/recent.json, every app's
@@ -256,11 +265,15 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   // typed in is left for another, and on an explicit save. Never in the way: a hub that keeps no versions says nothing.
   const checkpoint = useCallback(() => void api.checkpointHistory().catch(() => {}), []);
   const typedIn = useRef(new Set<string>()); // the files typed in since their last version
+  // the open files that are in the trash or deleted (useGone.ts): their text stays, and nothing is written to them
+  const gone = useGone();
+  const goneRef = useRef<ReturnType<typeof goneNotes>>(null!); // made below, with all that it takes
   // what is typed and not yet saved (useDraft.ts): saved 700 ms after the last key, on Ctrl S, and before what needs it
   const {
     liveText,
     liveFailed,
     liveEnded,
+    liveLeft,
     moved: draftMoved,
     savedAgain,
     restoreBlocked,
@@ -275,6 +288,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     unsavedFiles,
     textOf,
     saveAll,
+    setAside,
     showDraft,
     fromDisk,
     onDisk,
@@ -287,6 +301,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     later,
   } = useDraft({
     onMoved: (from, to) => movedToRef.current(from, to),
+    gone,
+    onGone: (p, had) => goneRef.current.went(p, had),
     session: (p) => sessions.get(p),
     locked: () => lockedRef.current,
     onSaved: (p) => {
@@ -370,8 +386,10 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     sessions,
     people,
     moved: liveMoved,
+    rejoin,
   } = useLive({
     onMoved: (from, to) => movedToRef.current(from, to),
+    gone: gone.has,
     hub: wsId,
     note: !ro && note?.path === current ? note : null,
     file: current,
@@ -386,11 +404,18 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       savedAgain(p);
       if (textOf(p) !== undefined) {
         dropDraft(p);
-        if (unsaved && (unsaved.closing ? !unsavedFiles().length : currentRef.current === p)) setUnsaved(null);
+        const asked = unsaved?.path ?? currentRef.current;
+        // a question about other windows' files too stays
+        if (unsaved && !unsaved.others && (unsaved.closing ? !unsavedFiles().length : asked === p)) setUnsaved(null);
         if (currentRef.current === p) load(p, true);
       }
     },
-    reload: (p) => load(p, true),
+    reload: (p, had) => {
+      // what shows keeps the last of it, also before the file is asked for again
+      const n = noteRef.current;
+      if (had && n?.path === p) setNote({ ...n, text: had.text, body: split(had.text).body });
+      load(p, true, had);
+    },
     typed: (p) => ({ text: textOf(p), on: onDisk(p) }),
     settle: async () => {
       await saveAll();
@@ -413,6 +438,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     const at = (p: string) => (p === from || p.startsWith(`${from}/`) ? to + p.slice(from.length) : p);
     const named = <T extends { path: string }>(x: T | null) =>
       x && at(x.path) !== x.path ? { ...x, path: at(x.path) } : x;
+    gone.moved(from, to); // first: nothing is written to a gone note under its new name either
     draftMoved(from, to);
     liveMoved(from, to);
     steady.moved(from, to);
@@ -546,6 +572,10 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     dropAll,
     dropDraft,
     fail,
+    gone,
+    onBack: (p, at) => void goneRef.current.back(p, at),
+    onMoved: (from, to) => movedToRef.current(from, to),
+    onGone: (p, had) => goneRef.current.went(p, had),
     loadLinks,
     liveView: () => liveView.current,
     loadRecent,
@@ -588,6 +618,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     noteRef,
     opener,
     patchIndex,
+    there: (items) => {
+      // by its name, or by the one it had, where a restore of one whose folder was renamed puts it
+      for (const p of gone.paths())
+        if (items.some((i) => i.path === p || i.path === gone.of(p)?.from)) void goneRef.current.back(p);
+    },
     reload,
     saved,
     sessionNote,
@@ -647,6 +682,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     setMode,
     strip,
     unsavedFiles,
+    held: gone.has,
+    ask: askUnsaved,
   });
   // words typed here are only in a version now: one toast a note, for the last such version
   const keptToasts = useRef(new Map<string, number>());
@@ -797,6 +834,36 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     unsavedFiles,
   });
   movedToRef.current = movedTo;
+  goneRef.current = goneNotes({
+    gone,
+    current: () => currentRef.current,
+    note: () => noteRef.current,
+    setNote,
+    setPlain,
+    textOf,
+    onDisk,
+    liveLeft,
+    saveAll,
+    dropDraft,
+    load,
+    rejoin,
+    moved: movedTo,
+    open: (p) => open(p),
+    closeTabs,
+    ask: askUnsaved,
+    forget: (p) => {
+      docStates.drop(p);
+      if (currentRef.current !== p) return;
+      setNote(null);
+      setPlain(null);
+      load(p, true);
+    },
+    setAsk,
+    fail,
+  });
+  useEffect(() => {
+    for (const p of gone.paths()) if (p !== current && !strip.includes(p)) gone.back(p); // its tab is closed
+  }, [strip, current]);
   useEffect(() => setRevealed(null), [current]);
 
   const {
@@ -839,6 +906,10 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   });
   // Only deliberate file picks follow the preference. Links and tab navigation stay in this hub.
   const pickFile = (path: string, keep = false) => {
+    if (!gone.has(path)) return picked(path, keep);
+    void goneRef.current.pick(path, () => picked(path, keep)); // another file may have the name by now
+  };
+  const picked = (path: string, keep: boolean) => {
     const target = fileClick(path, { apps: registry, self: "malachite", click: shared.otherFiles ?? "preview" });
     const url = sharedView?.destination(path);
     if (url)
@@ -985,7 +1056,10 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     ws,
     wsRef,
     saveAll,
+    savingOf,
+    setAside,
     unsavedFiles,
+    held: gone.has,
     switching,
     leave,
   });
@@ -1253,7 +1327,17 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     t,
                     tabItems,
                     typed,
-                    notSaved: !!current && (clashed(current) || unsent.has(current)),
+                    notSaved: !!current && (clashed(current) || unsent.has(current) || !!gone.of(current)?.said),
+                    gone: current && gone.of(current)?.said && (
+                      <GoneBanner
+                        path={current}
+                        gone={gone.of(current)!}
+                        words={gone.words(current)}
+                        text={() => goneRef.current.textOf(current)}
+                        onRestore={(entry) => void goneRef.current.restore(current, entry)}
+                        onSaveAs={() => goneRef.current.saveAs(current)}
+                      />
+                    ),
                     unsaved,
                   }}
                 />
@@ -1332,13 +1416,13 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         <HubDialogs {...{ answerHub, answering, apps, fail, home, hub, loadShelf, pickFolder, setHubs, show }} />
         <OpenDialogs
           {...{
-            dropAll,
             saveAll,
             unsavedFiles,
+            held: gone.has,
+            saveElsewhere: (p: string, then: () => void) => goneRef.current.saveAs(p, then),
             copyExample,
             current,
             describe,
-            dropDraft,
             entries,
             hubs,
             nameFromTemplate,

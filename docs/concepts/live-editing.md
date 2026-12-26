@@ -28,13 +28,15 @@ There is one limit. A program that changes more than 100,000 characters of a not
 
 ## What happens to words that lose their place
 
+A block that somebody moves takes along what another is typing in it: when Mei moves a paragraph while Tomas types in it, the new words move with it.
+
 Two people can also get in each other's way: one deletes a paragraph while the other is writing in it. The deletion counts. Malachite says *Some of your words are not in the note* and keeps a copy of them in **Versions**.
 
 When a connection breaks, you go on typing. The words wait in your browser, and they are sent when the connection is back. They then take their place in the text as it is by then.
 
 ## When sharing begins or ends
 
-`paperboat share` can start and stop while you have a note open. With Paperboat 0.17.0 your window goes along: it saves what you have typed, and from then on the note belongs to everybody who writes in it. When the sharing ends, you go on alone. No word is lost either way. Only {kbd}`Ctrl Z` begins anew with the sharing, and leaves alone what you typed before.
+`paperboat share` can start and stop while you have a note open. Your window goes along: it saves what you have typed, and from then on the note belongs to everybody who writes in it. When the sharing ends, you go on alone. No word is lost either way. Only {kbd}`Ctrl Z` begins anew with the sharing, and leaves alone what you typed before.
 
 ## Alone in your hub
 
