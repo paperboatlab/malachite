@@ -8,14 +8,14 @@ There are three ways:
 | --- | --- |
 | The notes, with people on your network | `malachite --share`, on this page |
 | The hub with all its apps, over a safe SSH connection | `paperboat share <hub folder>`: [Share a hub](pb:paperboat/guides/hubs/share) in the Paperboat guide |
-| A hub that stays shared on a server, with a link for each person | From Paperboat 0.18.0 on, `paperboat share`: [Share from a server](pb:paperboat/guides/hubs/share-from-a-server) in the Paperboat guide |
+| A hub that stays shared on a server, for people you invite with a link | From Paperboat 0.18.0 on, `paperboat share`: [Share a hub from a server](pb:paperboat/guides/hubs/share-from-a-server) in the Paperboat guide |
 
 With the first two, they sign in with a code, and the hub stays on your computer and is shared for as long as the command runs. You write in your own Malachite window as always. Your guests see your words and your cursor, and you see theirs.
 
-On a server, you say for each person whether they may run code, under **People** in Paperboat's **Hubs** window: see [Invite people](pb:paperboat/guides/hubs/invite).
+On a server, you say for each person whether they may run code, under **People** in the Launcher's **Hubs** window: see [Invite people and say what they may do](pb:paperboat/guides/hubs/invite).
 
 > [!warning] Only on a network you trust
-> The connection is plain `http`. The code and the notes travel unencrypted, and somebody who listens on the network can read them. Use a private network such as Tailscale, and never open the port to the internet.
+> The connection of `malachite --share` is plain `http`. The code and the notes travel unencrypted, and somebody who listens on the network can read them. Use a private network such as Tailscale, and never open the port to the internet.
 
 ## Share it
 

@@ -10,7 +10,7 @@ Malachite is two programs. The window is a web page, and a small server on the s
 
 *The server does all the work on files. For a cell it asks Paperboat's service `paperboatd` for a session, and then talks to that session itself.*
 
-The page talks to the server over HTTP and sockets at 127.0.0.1. On Linux and macOS the server asks the system whose program is at the other end of each connection, and answers only the programs of the user it runs as, and root's: another user of the computer gets one sentence with the status 403, while an address that you [[guides/share/share-a-hub|share]] is a separate one, where everybody signs in.
+The page talks to the server over HTTP and sockets at 127.0.0.1. On Linux and macOS the server asks the system whose program is at the other end of each connection, and answers only the programs of the user it runs as, and root's. Another user of the computer gets one sentence with the status 403. An address that you [[guides/share/share-a-hub|share]] is a separate one, where everybody signs in.
 
 | Part | What it does | Where |
 | --- | --- | --- |

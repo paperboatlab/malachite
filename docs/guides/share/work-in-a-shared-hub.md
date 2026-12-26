@@ -6,7 +6,7 @@ Write in the same notes as other people, at the same time. A shared hub is a hub
 
 Open the address that you were given. Type the **Code** and **Your name**, and press **Open the hub**. The others see your name beside your cursor, so use one that they know.
 
-If you were sent a link instead, [Join a hub](pb:paperboat/guides/hubs/join) in the Paperboat guide shows your side.
+If you were sent a link instead, [Join a hub with a link](pb:paperboat/guides/hubs/join) in the Paperboat guide shows your side.
 
 If you want to share a hub yourself, see [[guides/share/share-a-hub|Share a hub]].
 
@@ -34,7 +34,7 @@ Other things you do reach everybody as well: a note that you rename, a box that 
 
 You see the output of every cell that ran. Whether you may run cells is for the host to say. Without that right, *doesn't run from this computer* stands in the place of **Run**: ask the host to run the cell, or to allow it.
 
-With `malachite --share`, and with `paperboat share <hub folder>`, the right is for all guests or for none. On a hub that is shared from a server, the host says it for each person under **People** in Paperboat's **Hubs** window, from Paperboat 0.18.0 on, and can change it while you are in: see [Invite people](pb:paperboat/guides/hubs/invite). Through `paperboat share`, only Julia cells run for guests.
+With `malachite --share`, and with `paperboat share <hub folder>`, the right is for all guests or for none. On a hub that is shared from a server, the host says it for each person under **People** in the Launcher's **Hubs** window, from Paperboat 0.18.0 on, and can change it while you are in: see [Invite people and say what they may do](pb:paperboat/guides/hubs/invite). Through `paperboat share`, only Julia cells run for guests.
 
 ## When the connection breaks
 
@@ -42,7 +42,7 @@ Go on typing. A banner says *No connection · You can keep typing*, and the foot
 
 {kbd}`Ctrl S` pressed while Malachite is joining the hub again waits for that and then saves. When it can't save, a message says why, and your words stay in the note.
 
-If Malachite was restarted on the other computer, a dialog asks you to sign in again. Your words are still there: press **Sign in, in a new tab**, type the code, and go back to the first tab. It saves what you typed.
+If you came in with a code and Malachite was restarted on the other computer, a dialog asks you to sign in again. Your words are still there: press **Sign in, in a new tab**, type the code, and go back to the first tab. It saves what you typed.
 
 Don't close the tab while the note says *not sent*. The browser asks before it closes, because the words would be lost.
 

@@ -49,7 +49,7 @@ A folder moves with everything in it. For one with more than 100 files, Malachit
 
 The file goes back to its folder. If another file has the name by now, the old one comes back as `sweep (restored).jl`.
 
-A note may go to the trash while somebody has it open, in another window or in a [[guides/share/work-in-a-shared-hub|shared hub]]. What they typed stays on their screen under *Moved to the trash*, and their next words don't make the file again. **Restore** there brings the note back with what was typed. **Save as…** makes another file of the text, and **Download copy** downloads it. A note that was deleted outside Malachite says *This file is no longer there*, and has the last two.
+A note may go to the trash while somebody has it open, in another window or in a [[guides/share/work-in-a-shared-hub|shared hub]]. What they typed stays on their screen under *Moved to the trash*, and nothing more is written to the file. **Restore** there brings the note back with what was typed. **Save as…** makes another file of the text, and **Download copy** downloads it. A note that was deleted outside Malachite says *This file is no longer there*, and has the last two.
 
 **Keep in Trash** in the [[reference/hub-settings#keep-in-trash|hub's settings]] says how long the trash keeps a file. The **×** beside a file, **Delete forever**, and **Empty trash…** remove it for good, and both ask first. All Paperboat apps use the same trash for a hub: [Get back what you deleted](pb:paperboat/guides/organise/trash).
 

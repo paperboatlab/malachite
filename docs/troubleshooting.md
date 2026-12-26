@@ -50,7 +50,7 @@ What goes wrong most often in Malachite, and what to do. When Malachite shows a 
 | --- | --- |
 | Guests don't reach a shared hub | [[guides/share/share-a-hub#troubleshooting\|Share a hub]] goes through the causes: the address, the port, a firewall, the code. |
 | *No connection · You can keep typing* | The network to the computer that shares the hub is gone. Go on, but keep the tab open: your words are sent when the connection is back. |
-| *doesn't run from this computer* in the place of **Run**, or *the host hasn't let you run code in this hub* | You may edit, and not run code. The person who shares the hub can run the cell, or allow it: by sharing the hub again with `--share-cells` after `malachite --share`, or with `--run-code` after `paperboat share <hub folder>`, and on a server under **People** in Paperboat's **Hubs** window. Through `paperboat share`, Python cells never run for guests. |
+| *doesn't run from this computer* in the place of **Run**, or *the host hasn't let you run code in this hub* | You may edit, and not run code. The person who shares the hub can run the cell, or allow it: by sharing the hub again with `--share-cells` after `malachite --share`, or with `--run-code` after `paperboat share <hub folder>`, and on a server under **People** in the Launcher's **Hubs** window. Through `paperboat share`, Python cells never run for guests. |
 | An exported guide has no search | You opened its pages as files. Put the folder on a web server, or [[guides/share/export-a-site#show-it-on-your-computer\|start a small one]]. |
 | A note isn't in the exported guide | It is on the list **Hidden** in the [[reference/reader-settings#hidden\|reader's settings]], or no contents list names it and **Other pages** is **Hidden**. |
 
