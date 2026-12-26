@@ -264,7 +264,9 @@ test("two windows: the other shows the open hub too, and one with text not saved
 
     // a window that switches hears of it, and asks (malachite#541)
     await switchTo(one, "alpha");
-    await asked(one).getByRole("button", { name: /^Cancel/ }).click();
+    await asked(one)
+      .getByRole("button", { name: /^Cancel/ })
+      .click();
     // the server taken there by no window's asking
     await t.open("alpha");
     await shows(one, "alpha");
