@@ -30,11 +30,12 @@ export type Question = { type: "windows"; ask: number } & Asked;
 export type Told = { type: "windows"; do: "found"; round: number } & Found;
 /** One file of one window, in the state it was named in. */
 const mark = (window: string, f: Named) => JSON.stringify([window, f.path, f.stamp]);
-/** Whether a round found a file, or a window that didn't answer, that `said` doesn't name: with nothing said yet,
- *  anything at all. */
-export function unnamed(found: Found, said?: Answered): boolean {
+/** Whether what a round found keeps the hub: a file a save left, or a file or a window that didn't answer that `said`
+ *  doesn't name, which with nothing said yet is any at all. */
+export function holdsBack(found: Found, said?: Answered): boolean {
   const named = new Set(said?.named.flatMap((h) => h.files.map((f) => mark(h.window, f))));
   return (
+    found.left.length > 0 ||
     found.held.some((h) => h.files.some((f) => !named.has(mark(h.window, f)))) ||
     found.silent.some((w) => !said?.silent.includes(w))
   );

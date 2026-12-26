@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
+import { makeHub, PAPERBOAT_WINDOW, skip, startApp, tempDir, waitForFile } from "./browser.ts";
 
 const cannot =
   skip || (process.platform === "win32" || process.getuid?.() === 0 ? "a read-only folder can't be made here" : false);
@@ -503,6 +503,76 @@ test("Don't save drops the text that was named: words typed after it are asked a
     await a.getByRole("dialog", { name: "Another hub is open" }).waitFor({ timeout: 8000 });
     await doc(a).getByText("Text of one. First words. Later. Last.").waitFor({ timeout: 3000 });
     assert.doesNotMatch(read("one"), /First words/);
+  } finally {
+    await close();
+  }
+});
+
+/** The hub the server has open, by name; null on the Start page. */
+const openHub = (page: Page) =>
+  page.evaluate(async () => ((await (await fetch("/api/workspace")).json()).workspace?.name ?? null) as string | null);
+
+for (const [answer, key] of [
+  ["Save", /^Save/],
+  ["Don't save", DONT],
+] as const)
+  test(`a switch left waiting doesn't run once another window closed the hub with ${answer}`, {
+    skip: cannot,
+    timeout: 90_000,
+  }, async () => {
+    const r = await rig(),
+      { open, readOnly, close } = r;
+    try {
+      const a = await open();
+      await unsavable(r, a, "one", " First words.");
+      await menu(a, /^Open recent/);
+      await a.getByRole("menuitem", { name: "other", exact: true }).click();
+      await asks(a, "one.md").waitFor({ timeout: 8000 });
+
+      // nobody answers it: another window closes the hub
+      const b = await open();
+      readOnly("one", false);
+      await menu(b, /^Close hub/);
+      await asks(b, "one.md").waitFor({ timeout: 8000 });
+      await press(b, key);
+      await start(b).waitFor({ timeout: 8000 });
+      await start(a).waitFor({ timeout: 8000 });
+      await b.waitForTimeout(1500);
+      assert.equal(await openHub(b), null, "the hub stays closed");
+    } finally {
+      await close();
+    }
+  });
+
+test("a switch of the Launcher left waiting doesn't run once another window saved the note", {
+  skip: cannot,
+  timeout: 90_000,
+}, async () => {
+  const r = await rig(),
+    { open, file, readOnly, close } = r;
+  try {
+    const a = await open();
+    let taken = 0;
+    await a.exposeFunction("toLauncher", () => taken++);
+    // a Paperboat window, whose Launcher asks the page before it takes the window to another hub
+    await a.addInitScript(
+      `${PAPERBOAT_WINDOW} window.paperboatWindow.onLeave = (ask) => { window.leave = () => ask(() => window.toLauncher()); return () => {}; };`,
+    );
+    await a.reload();
+    await a.getByRole("treeitem", { name: /^index\.md/ }).waitFor();
+    await unsavable(r, a, "one", " First words.");
+    await a.evaluate(() => (window as unknown as { leave: () => void }).leave());
+    await asks(a, "one.md").waitFor({ timeout: 8000 });
+
+    const b = await open();
+    readOnly("one", false);
+    await menu(b, /^Close hub/);
+    await asks(b, "one.md").waitFor({ timeout: 8000 });
+    await press(b, /^Save/);
+    await start(b).waitFor({ timeout: 8000 });
+    await waitForFile(file("one"), (t) => t.includes("First words."));
+    await b.waitForTimeout(1500);
+    assert.equal(taken, 0, "the Launcher doesn't take the window");
   } finally {
     await close();
   }

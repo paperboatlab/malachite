@@ -36,6 +36,18 @@ export function stamp(text: string): string {
   return `${text.length}.${h >>> 0}`;
 }
 
+/** What this window says of itself to the server. */
+const post = (body: object, keepalive?: boolean) =>
+  fetch(appBase + "/api/windows/answer", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    keepalive,
+  }).catch(() => {}); // the server isn't there any more: it asks nobody
+
+/** The page goes away. A window whose event stream only breaks is still waited for (server/windows.ts). */
+export const goodbye = (window: string) => post({ window, gone: true }, true);
+
 /** A question from the server, answered as the window `window`. `here`: it is about the hub the page is on (else the
  *  page holds nothing of it). Sent with a plain fetch: a page that waits for another hub sends nothing else. */
 export async function answerWindows(q: Question, here: boolean, window: string) {
@@ -51,11 +63,7 @@ export async function answerWindows(q: Question, here: boolean, window: string) 
     await h?.saveAll(holds(q.files));
     answer = { unsaved: holds(q.files).map((file) => ({ file, why: h?.whyNot(file) })) };
   }
-  await fetch(appBase + "/api/windows/answer", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ask: q.ask, window, ...answer }),
-  }).catch(() => {}); // the server isn't there any more: it asks nobody
+  await post({ ask: q.ask, window, ...answer });
 }
 
 // ── this window asks ──

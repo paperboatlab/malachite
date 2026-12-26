@@ -22,7 +22,7 @@ import { paperboatVersion } from "../control.ts";
 import { say } from "../../shared/messages.ts";
 import { HUB_HEADER, hubTag } from "../../shared/hubTag.ts";
 import type { Answered, Named } from "../../shared/otherWindows.ts";
-import { type Ctx, type Routes, Reply, refusal } from "./context.ts";
+import { type Ctx, list, type Routes, Reply, refusal } from "./context.ts";
 
 /** The hub `folder` is in, or null. The one that is open (`open`) stays the one while its hub.toml can't be read. */
 function hubOrOpen(folder: string, open?: string): string | null {
@@ -54,7 +54,6 @@ async function makeHub(folder: string): Promise<{ path: string; why: string }[]>
   return Array.isArray(made.trashLeft) ? made.trashLeft : [];
 }
 
-const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
 /** The files a window names, as a request or an answer gives them. */
 const namedIn = (v: unknown): Named[] => list(v).map((f) => ({ path: String(f?.path), stamp: String(f?.stamp) }));
 /** What a request says was answered for what the other windows hold. */
@@ -173,15 +172,18 @@ export const workspaceRoutes: Routes<Ctx> = {
     if (k) await paperboat(["hub", "remove", k.path], undefined, 60_000); // off the list, and trusted no more
     return done;
   },
-  // what a window holds unsaved, or still does after saving: its answer to the server's question (windows.ts)
+  // what a window holds unsaved, or still does after saving: its answer to the server's question; or `gone`, its
+  // goodbye (windows.ts)
   "POST /api/windows/answer": async ({ body, windows }) => {
-    windows.answered(Number(body.ask), String(body.window), {
-      files: namedIn(body.files),
-      unsaved: list(body.unsaved).map((u) => ({
-        file: String(u?.file),
-        ...(typeof u?.why === "string" && { why: u.why }),
-      })),
-    });
+    if (body.gone === true) windows.left(String(body.window));
+    else
+      windows.answered(Number(body.ask), String(body.window), {
+        files: namedIn(body.files),
+        unsaved: list(body.unsaved).map((u) => ({
+          file: String(u?.file),
+          ...(typeof u?.why === "string" && { why: u.why }),
+        })),
+      });
     return {};
   },
   "POST /api/hubs/new": async (c) => {

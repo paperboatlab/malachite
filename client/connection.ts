@@ -17,7 +17,7 @@ import { HUB_HEADER, hubTag } from "../shared/hubTag.ts";
 import type { Question, Told } from "../shared/otherWindows.ts";
 import { appBase, GONE, type Gone, guest, goneBy, sayCells, sharedHub } from "./guest.ts";
 import { toast } from "./help.ts";
-import { answerWindows, heardWindows } from "./otherWindows.ts";
+import { answerWindows, goodbye, heardWindows } from "./otherWindows.ts";
 
 /** "lost": nothing answers; "other": something else does, or another server on another hub; "switched": the server
  *  opened another hub than the page's, or closed it; a guest's: signed out, the hub closed. */
@@ -149,7 +149,11 @@ export const listen: Listen = (f) => {
 const SILENT_MS = 25_000,
   SLOW_MS = 10_000;
 const silent = () => stop !== undefined && Date.now() - heard > SILENT_MS;
-if (typeof window !== "undefined") setInterval(() => way === "here" && silent() && void look(), 5000);
+if (typeof window !== "undefined") {
+  setInterval(() => way === "here" && silent() && void look(), 5000);
+  // the hub's other windows wait for one whose stream broke, not for one that went (one kept to come back to hasn't)
+  addEventListener("pagehide", (e) => e.persisted || guest || void goodbye(windowId));
+}
 const pending = new Set<AbortController>();
 /** The name the kit knows the server by now (its settings' requests). */
 export const serverName = stream;

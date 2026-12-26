@@ -1,8 +1,9 @@
 // The windows of this computer's page, by their event streams, and what one of them that is about to close or switch
 // the hub hears of the others (malachite#541): the files each holds unsaved, which it then has saved or dropped. The
 // server keeps none of the text: each window answers from its own list. One that doesn't answer in time is counted and
-// not waited for any longer; one that has gone isn't counted. A round of questions is not waited for by the request
-// that starts it (shared/otherWindows.ts).
+// not waited for any longer; one whose stream broke is such a window until it comes back, and one that said goodbye, or
+// stayed away, is closed and isn't counted. A round of questions is not waited for by the request that starts it
+// (shared/otherWindows.ts).
 import type http from "node:http";
 import {
   type Answer,
@@ -10,8 +11,8 @@ import {
   type Asked,
   type Found,
   type Held,
+  holdsBack,
   type Left,
-  unnamed,
 } from "../shared/otherWindows.ts";
 import { WINDOW_ID } from "./live.ts";
 
@@ -19,6 +20,8 @@ import { WINDOW_ID } from "./live.ts";
 const TELL_MS = 3000,
   SAVE_MS = 6000,
   AGAIN_MS = 500;
+/** How long a window whose stream broke has to come back: a browser opens it again after a few seconds. */
+const BACK_MS = 10_000;
 /** How many rounds are remembered: a window uses its round at once. */
 const ROUNDS = 50;
 
@@ -29,17 +32,31 @@ type Round = { from: string; hub: string; found?: Found };
 
 export class Windows {
   private streams = new Map<http.ServerResponse, string>();
-  private waiting = new Map<number, { window: string; end: (came: Came) => void }>();
+  /** The windows whose stream broke with no goodbye, and when. */
+  private away = new Map<string, number>();
+  private waiting = new Map<number, { window: string; event: object; end: (came: Came) => void }>();
   private rounds = new Map<number, Round>();
   private asked = 0;
 
   open(res: http.ServerResponse, window: string | null) {
-    if (window && WINDOW_ID.test(window)) this.streams.set(res, window);
+    if (!window || !WINDOW_ID.test(window)) return;
+    this.streams.set(res, window);
+    this.away.delete(window);
+    // what it was asked while it was away
+    for (const w of this.waiting.values()) if (w.window === window) this.say(window, w.event);
   }
 
+  /** A stream broke. Its window is still open until it says goodbye, or stays away. */
   closed(res: http.ServerResponse) {
     const window = this.streams.get(res);
-    if (window === undefined || !this.streams.delete(res) || this.there(window)) return;
+    if (window !== undefined && this.streams.delete(res) && ![...this.streams.values()].includes(window))
+      this.away.set(window, Date.now());
+  }
+
+  /** A window's goodbye: its page goes away, and its text with it. */
+  left(window: string) {
+    this.away.delete(window);
+    for (const [res, id] of this.streams) if (id === window) this.streams.delete(res);
     for (const w of [...this.waiting.values()]) if (w.window === window) w.end("gone");
     for (const [n, r] of [...this.rounds]) if (r.from === window) this.rounds.delete(n);
   }
@@ -51,7 +68,7 @@ export class Windows {
 
   /** The windows but `from`. */
   others(from: string) {
-    return [...new Set(this.streams.values())].filter((w) => w !== from);
+    return [...this.windows()].filter((w) => w !== from);
   }
 
   /** Starts a round for `from`, about the hub `hub`, and returns its number: what `said` answered Save for is saved,
@@ -72,7 +89,7 @@ export class Windows {
    *  `said` doesn't name. It does so once. */
   lets(n: number, from: string, hub: string, said?: Answered): boolean {
     const r = this.rounds.get(n);
-    if (r?.from !== from || r.hub !== hub || !r.found || r.found.left.length || unnamed(r.found, said)) return false;
+    if (r?.from !== from || r.hub !== hub || !r.found || holdsBack(r.found, said)) return false;
     return this.rounds.delete(n);
   }
 
@@ -105,7 +122,7 @@ export class Windows {
   private async save(held: Held[], hub: string): Promise<Left[]> {
     const left = await Promise.all(
       held.map(async ({ window, files }) => {
-        if (!this.there(window)) return []; // closed meanwhile, and its text with it
+        if (!this.windows().has(window)) return []; // closed meanwhile, and its text with it
         const paths = files.map((f) => f.path);
         const came = await this.question(window, { do: "save", files: paths, hub }, SAVE_MS);
         if (came === "gone") return [];
@@ -116,8 +133,10 @@ export class Windows {
     return left.flat();
   }
 
-  private there(window: string) {
-    return [...this.streams.values()].includes(window);
+  /** The windows there are: those with a stream, and those that may still come back. */
+  private windows() {
+    for (const [window, since] of this.away) if (Date.now() - since > BACK_MS) this.away.delete(window);
+    return new Set([...this.streams.values(), ...this.away.keys()]);
   }
 
   private say(window: string, event: object) {
@@ -126,7 +145,8 @@ export class Windows {
   }
 
   private question(window: string, q: Asked, ms: number): Promise<Came> {
-    const ask = ++this.asked;
+    const ask = ++this.asked,
+      event = { type: "windows", ask, ...q };
     return new Promise((done) => {
       const end = (came: Came) => {
         clearTimeout(timer);
@@ -134,8 +154,8 @@ export class Windows {
         done(came);
       };
       const timer = setTimeout(() => end("silent"), ms);
-      this.waiting.set(ask, { window, end });
-      this.say(window, { type: "windows", ask, ...q });
+      this.waiting.set(ask, { window, event, end });
+      this.say(window, event);
     });
   }
 }

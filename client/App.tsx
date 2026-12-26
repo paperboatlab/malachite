@@ -988,6 +988,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     ws,
     wsRef,
     saveAll,
+    savingOf,
     setAside,
     unsavedFiles,
     switching,

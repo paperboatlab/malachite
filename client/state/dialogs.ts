@@ -33,7 +33,13 @@ export type DialogsView = {
   notHub: { name: string; path: string } | null;
   /** `others`: what other windows of the hub hold, which goes with it, and those that didn't answer; then `then` is
    *  told what was answered. */
-  unsaved: { closing?: string; others?: Found; then: (answer: "save" | "drop") => void } | null;
+  unsaved: {
+    closing?: string;
+    others?: Found;
+    /** The save that was on its way as it asked: true once it has written all that was asked about. */
+    saving?: Promise<boolean>;
+    then: (answer: "save" | "drop") => void;
+  } | null;
   /** `chosen`: the part of its value that typing replaces (from, to), else all of it. */
   ask: (Ask & { chosen?: [number, number] }) | null;
   /** New note from a template: the picker. */

@@ -96,3 +96,6 @@ export const routesFor = <C>(routes: string[], handler: Handler<C>): Routes<C> =
 
 /** A refusal's body (responses.ts), for the route tables. */
 export { refusal } from "../responses.ts";
+
+/** What a request's field lists; none when it is no list. */
+export const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);

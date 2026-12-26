@@ -20,7 +20,7 @@ import {
 } from "@paperboatlab/ui/workspace";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { patch, split } from "../shared/frontmatter.ts";
-import { type Found, type Left, type Said, unnamed } from "../shared/otherWindows.ts";
+import { type Found, holdsBack, type Left, type Said } from "../shared/otherWindows.ts";
 import { api, type Entered, type KnownHub, type NoteData, type Workspace } from "./api.ts";
 import { showsHub } from "./connection.ts";
 import { createExampleOfferAdapter } from "./exampleOfferAdapter.ts";
@@ -49,6 +49,7 @@ export type HubFlowOf = {
   draft: RefObject<Draft | null>;
   dropDraft: (path?: string) => void;
   saveAll: (paths?: string[]) => Promise<boolean>;
+  savingOf: (path: string) => Promise<void> | undefined;
   unsavedFiles: () => string[];
   /** Holds autosave back while a Don't save is on its way (useDraft.ts). */
   setAside: (is: boolean) => void;
@@ -85,6 +86,7 @@ export function useHubFlow(o: HubFlowOf) {
     draft,
     dropDraft,
     saveAll,
+    savingOf,
     unsavedFiles,
     setAside,
     example,
@@ -153,8 +155,7 @@ export function useHubFlow(o: HubFlowOf) {
         if (round === undefined) throw e;
         const found = await roundOf(round);
         // nothing left to ask (this window's own autosaved meanwhile, too): the switch goes on
-        if (found.left.length || unnamed(found, said.others) || unsavedFiles().some((p) => !mine.includes(p)))
-          throw new HeldBack(found);
+        if (holdsBack(found, said.others) || unsavedFiles().some((p) => !mine.includes(p))) throw new HeldBack(found);
         said = { ...said, round };
       }
   };
@@ -165,6 +166,14 @@ export function useHubFlow(o: HubFlowOf) {
     // the reason without the name it begins with: the title has it
     const reason = why?.startsWith(`${name} `) ? why.slice(name.length + 1).replace(/^couldn't be saved: /, "") : why;
     return toast("malachite.msg.window-unsaved", { name, why: reason ? `: ${reason}` : "" });
+  };
+  /** The save on its way of every one of `typed`, as a question asks about them: true once it has written them all. A
+   *  question goes on by itself for that save alone (OpenDialogs.tsx). */
+  const onItsWay = async (typed: string[]) => {
+    const saves = typed.map(savingOf);
+    if (!saves.length || !saves.every(Boolean)) return false;
+    await Promise.all(saves);
+    return !unsavedFiles().length;
   };
   /** A switch this window asks for: `send` its request, `run` what shows it on its way. Held back, it asks one question
    *  for this window's files and the others' at once, and goes again with the answer. */
@@ -190,6 +199,7 @@ export function useHubFlow(o: HubFlowOf) {
           setUnsaved({
             closing: "the hub",
             others: found.held.length || found.silent.length ? found : undefined,
+            saving: onItsWay(typed),
             then,
           });
         })
@@ -225,7 +235,7 @@ export function useHubFlow(o: HubFlowOf) {
       if (closing && answer === "drop") for (const p of typed) dropDraft(p);
       run();
     };
-    setUnsaved({ closing, then });
+    setUnsaved({ closing, saving: onItsWay(typed), then });
   };
   const switchHub = (id: string) =>
     leaving(

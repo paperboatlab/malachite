@@ -76,12 +76,14 @@ export function OpenDialogs(o: OpenDialogsProps) {
     setUnsaved(null);
     then("drop");
   };
-  // what was asked about got saved meanwhile (a save on its way, a live note): with nothing left to ask, it goes on
+  // what was asked about was saved or dropped without an answer: with nothing left to ask the question goes, and it
+  // goes on only for the save that was on its way as it asked. Saved or dropped in another way, say by another window's
+  // answer, it does nothing: what was to follow is too old by then.
   const nothing = !!unsaved?.closing && !first && !silent;
   useEffect(() => {
     if (!nothing) return;
     setUnsaved(null);
-    unsaved.then("save");
+    void unsaved.saving?.then((wrote) => wrote && unsaved.then("save"));
   }, [nothing]);
   return (
     <>
