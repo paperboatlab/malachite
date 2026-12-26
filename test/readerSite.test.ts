@@ -18,6 +18,7 @@ import { Control } from "../server/control.ts";
 import { Hub } from "../server/hub.ts";
 import { Index } from "../server/noteIndex.ts";
 import { Sessions } from "../server/sessions.ts";
+import { noteHtml } from "../server/noteHtml.ts";
 import { exportSite } from "../server/site.ts";
 import { chrome, makeHub, skip, tempDir } from "./browser.ts";
 import { png } from "./png.ts";
@@ -647,8 +648,8 @@ test("a page opened at a heading, its pictures late: the heading is in its place
   skip: skipped,
   timeout: 90_000,
 }, async () => {
-  // drawings that say no size of their own, so that no export can hold their place (in a line of text: alone, the reader
-  // draws such a one at no size): the page is shorter than the window until they come
+  // drawings that say no size of their own, so that no export can hold their place: the page is shorter than the window
+  // until they come
   const tall = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 300"><rect width="100" height="300"/></svg>';
   const hub = hubOf("late", "h_sitelate", {
     "index.md": "# Rig guide\n\n```toctree\n[[rig]]\n```\n",
@@ -714,6 +715,107 @@ test("a page opened at a heading, its pictures late: the heading is in its place
     assert.equal((await landed(page)).scrolled, 0, `a reader who ${how}`);
     await page.context().close();
   }
+});
+
+test("a kit message's page: the bar says it is in Messages; in an export with no such page there is no bar", {
+  skip: skipped,
+  timeout: 90_000,
+}, async () => {
+  const renamed = {
+    id: "kit.msg.renamed",
+    level: "done",
+    from: "kit",
+    title: "Renamed {from} to {to}",
+    params: { from: "the old name", to: "the new name" },
+    meaning: "The file or folder has its new name.",
+    fix: "Undo on the toast.",
+  };
+  const files = {
+    "index.md": "# Rig guide\n\n```toctree\n[[messages]]\n```\n",
+    "messages.md": "# Messages\n\n```reference messages\n```\n",
+    "export/messages.json": JSON.stringify({ schema: "paperboat-messages/1", app: "rig", messages: [renamed] }),
+    "export/help-ids.json": JSON.stringify({
+      schema: "paperboat-help-ids/1",
+      ids: [{ id: renamed.id, kind: "message", title: renamed.title }],
+    }),
+  };
+  const said = hubOf("said", "h_sitesaid", files),
+    unsaid = hubOf("unsaid", "h_siteunsaid", { ...files, "messages.md": "# Messages\n\nNone yet.\n" });
+  await exportSite(said, path.join(dir, "said-export"), fileURLToPath(SITE));
+  await exportSite(unsaid, path.join(dir, "unsaid-export"), fileURLToPath(SITE));
+  const title = "Renamed the old name to the new name";
+
+  const page = await opened(1400, 900);
+  const bar = page.locator(".pb-reader-crumbs");
+  for (const embed of ["", "?embed&bare"]) {
+    await page.goto(`${url}said-export/help/${renamed.id}.html${embed}`);
+    await bar.getByRole("button", { name: "Messages" }).waitFor({ timeout: 15_000 });
+    assert.equal(await bar.locator(".pb-reader-trail").innerText(), `Rig guide / Messages / ${title}`);
+    await page.locator(".reader-doc").getByRole("heading", { name: title }).waitFor();
+    assert.equal(await page.locator(".pb-msg-params").count(), 0, "the title has said it all");
+  }
+  await bar.getByRole("button", { name: "Messages" }).click();
+  await page.locator(".reader-doc").getByRole("heading", { name: "Messages", level: 1 }).waitFor();
+  assert.equal(await bar.locator(".pb-reader-trail").innerText(), "Rig guide / Messages");
+
+  await page.goto(`${url}unsaid-export/help/${renamed.id}.html`);
+  await page.locator(".pb-reader-body").getByRole("heading", { name: title }).waitFor({ timeout: 15_000 });
+  assert.equal(await bar.isVisible(), false);
+  assert.deepEqual(failures(page), []);
+});
+
+test("a drawing with a viewBox and no size of its own, alone on its page: as wide as the column", {
+  skip: skipped,
+  timeout: 90_000,
+}, async () => {
+  const drawing = (attrs: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" ${attrs}><rect width="200" height="100"/></svg>`;
+  const hub = hubOf("drawn", "h_sitedrawn", {
+    // drawings that say no size, two that do (one in points), and a small one from the web, a badge
+    "index.md": `# Rig\n\n![](rig.svg)\n\n![The arm](rig.svg)\n\n![[rig.svg]]\n\n![](sized.svg)\n\n![](points.svg)\n\n![](${url}badge.svg)\n`,
+    "rig.svg": drawing('viewBox="0 0 200 100"'),
+    "sized.svg": drawing('viewBox="0 0 200 100" width="200" height="100"'),
+    "points.svg": drawing('viewBox="0 0 200 100" width="150pt" height="75pt"'),
+  });
+  fs.writeFileSync(path.join(dir, "badge.svg"), drawing('viewBox="0 0 90 20" width="90" height="20"'));
+  fs.writeFileSync(path.join(dir, "web.svg"), drawing('viewBox="0 0 200 100"'));
+  await exportSite(hub, path.join(dir, "drawn-export"), fileURLToPath(SITE));
+  fs.writeFileSync(path.join(dir, "drawn.html"), (await noteHtml(hub, "index.md")).html);
+  /** Each picture's width (and width to height), and its figure's: "the column" where as wide as the text's. A figure
+   *  as wide as its picture leaves nothing beside it, to press on or to put a key at. */
+  const drawn = (page: Page) =>
+    page.locator(".reader-doc").evaluate(async (doc) => {
+      const all = [...doc.querySelectorAll("img")];
+      await Promise.all(all.map((el) => el.decode()));
+      const s = getComputedStyle(doc),
+        column = doc.clientWidth - Number.parseFloat(s.paddingLeft) - Number.parseFloat(s.paddingRight);
+      const wide = (w: number) => (Math.abs(w - column) < 1 ? "the column" : Math.round(w));
+      return all.map((el) => {
+        const { width, height } = el.getBoundingClientRect();
+        return `${wide(width)} ${Math.round((width / height) * 10) / 10} in ${wide(el.closest("figure")!.getBoundingClientRect().width)}`;
+      });
+    });
+  const column = "the column 2 in the column";
+  const all = [column, column, column, "200 2 in 200", "200 2 in 200", "90 4.5 in 90"];
+  // as written, without script, and under reader.js
+  const off = await (
+    await browser.newContext({ viewport: { width: 1400, height: 900 }, javaScriptEnabled: false })
+  ).newPage();
+  await off.goto(`${url}drawn-export/index.html`);
+  assert.deepEqual(await drawn(off), all);
+  await off.goto(`${url}drawn.html`);
+  assert.deepEqual(await drawn(off), all, "the note exported as HTML");
+  const page = await opened(1400, 900);
+  await page.goto(`${url}drawn-export/index.html`);
+  await page.getByRole("navigation", { name: "Contents" }).waitFor({ timeout: 15_000 });
+  assert.deepEqual(await drawn(page), all);
+  // one from the web says nothing to the renderer: the page finds it once it is there
+  const web = hubOf("drawnweb", "h_sitedrawnweb", { "index.md": `# Rig\n\n![](${url}web.svg)\n` });
+  await exportSite(web, path.join(dir, "drawnweb-export"), fileURLToPath(SITE));
+  await page.goto(`${url}drawnweb-export/index.html`);
+  await page.locator(".reader-doc img[data-unsized]").waitFor({ timeout: 15_000 });
+  assert.deepEqual(await drawn(page), [column]);
+  assert.deepEqual(failures(page), []);
 });
 
 /** Two frames on: what the page does in the next one is done. */

@@ -12,6 +12,7 @@ import { useDialogs } from "./state/context.tsx";
 
 export type HubDialogsProps = {
   answerHub: (o: HubPackages, install: string[], trust: boolean) => void;
+  answering: boolean;
   apps: RegistryApp[];
   fail: (e: unknown, title?: string) => number;
   home: string | undefined;
@@ -23,7 +24,7 @@ export type HubDialogsProps = {
 };
 
 export function HubDialogs(o: HubDialogsProps) {
-  const { answerHub, apps, fail, home, hub, loadShelf, pickFolder, setHubs, show } = o;
+  const { answerHub, answering, apps, fail, home, hub, loadShelf, pickFolder, setHubs, show } = o;
   const { hubAsk, making, removing, setMaking, setRemoving } = useDialogs();
   return (
     <>
@@ -69,6 +70,7 @@ export function HubDialogs(o: HubDialogsProps) {
             hub={hubAsk.hub}
             author={hubAsk.author}
             ask={hubAsk.ask}
+            busy={answering}
             onAnswer={(install, trust) => answerHub(hubAsk, install, trust)}
           />
         </HelpScope>

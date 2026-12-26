@@ -175,7 +175,10 @@ test("a kit message the app lists in its messages file is a page of the export i
     const html = fs.readFileSync(path.join(out, "help", `${e.id}.html`), "utf8");
     assert.ok(!/http-equiv="refresh"/.test(html), `${e.id}: a page, not a redirect`);
     assert.ok(!/https?:\/\//.test(html), `${e.id}: nothing from the network`);
-    assert.ok(html.includes(`<h2 id="${e.id}">${esc(title(e.id))}</h2>`), `${e.id}: its title`);
+    // its title; a name in braces is said there or stands without them (referenceBlock.test.ts)
+    const heading = new RegExp(`<h2 id="${e.id.replace(/\./g, "\\.")}">(.*?)</h2>`).exec(html)?.[1];
+    assert.ok(heading && !heading.includes("{"), `${e.id}: its title`);
+    if (!title(e.id).includes("{")) assert.equal(heading, esc(title(e.id)));
     assert.match(html, /<strong>What to do:<\/strong>/);
     assert.match(html, /<meta name="malachite-reader" content="\.\.\/">/, `${e.id}: the reader draws it`);
   }

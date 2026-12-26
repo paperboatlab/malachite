@@ -130,3 +130,62 @@ else console.log("[]");
     await close();
   }
 });
+
+test("trusting that Paperboat refuses: the question stays, and Trust unticked, what was ticked installs", {
+  skip,
+  timeout: 60_000,
+}, async () => {
+  const tmp = tempDir("malachite-needs-");
+  const hub = path.join(tmp, "hub"),
+    kit = path.join(hub, "packages", "pumpkit"),
+    log = path.join(tmp, "said");
+  fs.mkdirSync(path.join(hub, ".paperboat"), { recursive: true });
+  fs.mkdirSync(kit, { recursive: true });
+  fs.writeFileSync(path.join(hub, ".paperboat", "hub.toml"), 'id = "h_theirs"\nname = "Pump study"\nschema = 3\n');
+  fs.writeFileSync(path.join(hub, "sizing.md"), "# Sizing the pumps\n");
+  // a Paperboat before 0.17.0: no `hub trust`
+  const bin = path.join(tmp, "paperboat-standin");
+  fs.writeFileSync(
+    bin,
+    `#!/usr/bin/env node
+const fs = require("node:fs"), args = process.argv.slice(2), [a, b] = args;
+fs.appendFileSync(${JSON.stringify(log)}, args.join(" ") + "\\n");
+if (a === "hub" && b === "trust") {
+  console.log(JSON.stringify({ error: "no command 'hub trust'", msg: "paperboat.msg.no-command-in-group" }));
+  process.exit(2);
+}
+if (a === "package" && b === "check") console.log(JSON.stringify([
+  { kind: "package", name: "pumpkit", range: "0.1.0", state: "missing", have: null, from: null, install: { package: "pumpkit", version: "0.1.0", update: false, path: ${JSON.stringify(kit)} }, path: ${JSON.stringify(kit)} },
+]));
+else if (args.includes("--dry-run")) console.log(JSON.stringify({ ok: true, addons: [] }));
+else if (a === "package" && b === "install") console.log(JSON.stringify({ name: "pumpkit", version: "0.1.0", addons: [{}] }));
+else console.log("[]");
+`,
+    { mode: 0o755 },
+  );
+  const { browser, url, close } = await startApp(hub, { tmp, bin });
+  try {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(url);
+    const question = page.getByRole("dialog");
+    await question.waitFor({ timeout: 10_000 });
+    const trust = question.getByRole("checkbox", { name: /^Trust this hub/ });
+    await trust.check();
+    await question.getByRole("button", { name: "Install 1 and open" }).click();
+    await page.locator(".toast", { hasText: "Trusting a hub needs Paperboat 0.17.0 or newer" }).waitFor();
+    const installs = () =>
+      fs
+        .readFileSync(log, "utf8")
+        .split("\n")
+        .filter((l) => l.startsWith("package install") && !l.includes("--dry-run"));
+    assert.equal(await question.count(), 1, "the question stays");
+    assert.equal(await trust.isChecked(), true, "as it was answered");
+    assert.deepEqual(installs(), []);
+    await trust.uncheck();
+    await question.getByRole("button", { name: "Install 1 and open" }).click();
+    await question.waitFor({ state: "detached", timeout: 10_000 });
+    assert.equal(installs().length, 1);
+  } finally {
+    await close();
+  }
+});

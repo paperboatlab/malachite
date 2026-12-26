@@ -21,7 +21,7 @@ import { type BookBuild, bookContents, pageId, pagePath, slug, withHeadingIds } 
 import { guideBase, PLATFORM } from "../shared/reader/guides.ts";
 import { hiddenBy } from "../shared/reader/hidden.ts";
 import { neighbours, type Contents, type Entry } from "../shared/reader/contents.ts";
-import { referenceHtml } from "../shared/reader/reference.ts";
+import { referenceHtml, titleParts } from "../shared/reader/reference.ts";
 import { Control } from "./control.ts";
 import { Hub, HubError, paperboatHome } from "./hub.ts";
 import { Index } from "./noteIndex.ts";
@@ -338,6 +338,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
   const toHeadings: HeadingLink[] = [];
   const hiddenLinks: { from: string; target: string }[] = []; // links of the pages to a note the hub hides
   const headingText = new Map<string, string>(); // `page#heading id` to the heading's words, for a help page's title
+  let messages: string | undefined; // the first page with a `reference messages` block: a kit message's chapter
 
   // the hub's icon, as the bar shows it
   let icon: string | undefined;
@@ -376,6 +377,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
       title: (p) => (pages.includes(p) ? index.items.get(p)?.title : undefined),
     });
     const body = withHeadingIds(page.html);
+    if (page.html.includes('<div class="pb-reference pb-reference-messages">')) messages ??= pageId(rel);
     meshes ||= hasMesh(page.html);
     headings.set(rel, new Set([...body.anchors.map((h) => h.id), ...body.aliases]));
     for (const h of body.anchors) headingText.set(`${pageId(rel)}#${h.id}`, h.text);
@@ -446,7 +448,7 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
   write("reader/search.json", `${JSON.stringify(search, null, 2)}\n`, true);
   const help = helpIds(hub, pages, sections);
   const platform = guideBase(PLATFORM, pageGuides(so.guides, "help/x.html"));
-  const helped = helpPages(hub, help, titles, platform, headingText, conf.accent);
+  const helped = helpPages(hub, help, titles, platform, headingText, conf.accent, messages);
   for (const [rel, page] of Object.entries(helped)) write(rel, page, true);
   // an app's docs window looks in help.json alone, so it lists a kit message's page that the export itself holds (not
   // one that goes on to the web: the window reads with no connection)
@@ -504,15 +506,22 @@ export function helpIds(hub: Hub, pages: string[], sections: Section[] = []): Re
 
 /** A help page of the export itself, for a kit message: the message as the app lists it (title, what it means, what to
  *  do), read without script and without the network (reader.js draws the reader around it, with Contents and search),
- *  and a link to the platform guide's page for it when the build knows where that guide is. */
-function kitMessagePage(m: Record<string, unknown>, accent: ReaderConf["accent"], platformUrl?: string): string {
-  const title = String(m.title ?? m.id)
-    .split(/\s+/)
-    .join(" ");
+ *  and a link to the platform guide's page for it when the build knows where that guide is. `chapter`: the export's
+ *  page of messages, which the reader's bar says it is in. */
+function kitMessagePage(
+  m: Record<string, unknown>,
+  accent: ReaderConf["accent"],
+  platformUrl?: string,
+  chapter = "",
+): string {
+  const title =
+    titleParts(m)
+      .map((p) => p.text)
+      .join("") || String(m.id);
   const more = platformUrl
     ? `<p class="pb-shared">More in <a href="${esc(platformUrl)}" target="_blank" rel="noreferrer">the Paperboat guide</a>.</p>\n`
     : "";
-  return `<!doctype html>\n${htmlTag(accent)}\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="malachite-reader" content="../">\n<meta name="robots" content="noindex">\n<title>${esc(title)}</title>\n<link rel="stylesheet" href="../reader.css">\n<script type="module" src="../reader.js"></script>\n</head>\n<body>\n<main class="site-page">\n<article class="doc reader-doc">\n${referenceHtml({ app: "", kind: "messages", entries: [m] })}${more}</article>\n</main>\n</body>\n</html>\n`;
+  return `<!doctype html>\n${htmlTag(accent)}\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="malachite-reader" content="../">\n<meta name="malachite-chapter" content="${esc(chapter)}">\n<meta name="robots" content="noindex">\n<title>${esc(title)}</title>\n<link rel="stylesheet" href="../reader.css">\n<script type="module" src="../reader.js"></script>\n</head>\n<body>\n<main class="site-page">\n<article class="doc reader-doc">\n${referenceHtml({ app: "", kind: "messages", entries: [m] })}${more}</article>\n</main>\n</body>\n</html>\n`;
 }
 
 /** The help pages, `help/<id>.html` to its HTML: one for each id of `help` (help.json's), going on to its page and
@@ -522,7 +531,7 @@ function kitMessagePage(m: Record<string, unknown>, accent: ReaderConf["accent"]
  *  (`--guides`, or `--unreleased`'s next/); never one without a version. These are the addresses released apps open
  *  for F1 and Learn more (the kit's helpUrl), so they keep working as the docs move from Sphinx to a hub. Each is
  *  titled as the app names the id, else as its heading, else as its page. `headingText`: `page#heading id` to the
- *  heading's words. */
+ *  heading's words. `messages`: the page of messages, a kit message's chapter. */
 export function helpPages(
   hub: Hub,
   help: Record<string, string>,
@@ -530,6 +539,7 @@ export function helpPages(
   platform: string | null = guideBase(PLATFORM),
   headingText: ReadonlyMap<string, string> = new Map(),
   accent: ReaderConf["accent"] = "green",
+  messages?: string,
 ): Record<string, string> {
   const file = helpIdsFile(hub),
     listed = file && "ids" in file ? file.ids : [];
@@ -548,7 +558,7 @@ export function helpPages(
       const there = platform === null ? undefined : `${platform}help/${encodeURIComponent(id)}.html`,
         m = kit.get(id);
       // no message in the hub's files and no address for the platform guide: no page (the check says the id has none)
-      if (m) out[`help/${id}.html`] = kitMessagePage(m, accent, there);
+      if (m) out[`help/${id}.html`] = kitMessagePage(m, accent, there, messages);
       else if (there) out[`help/${id}.html`] = redirectHtml(named.get(id) ?? id, there);
     }
   return out;

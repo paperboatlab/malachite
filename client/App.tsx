@@ -88,7 +88,7 @@ import { OtherPages } from "./OtherPages.tsx";
 import { useServerEvents } from "./serverEvents.ts";
 import { useSteadyKeys } from "./steadyKeys.ts";
 import { SharedStates } from "./sharedStates.ts";
-import { appBase, guest, sharedHub } from "./guest.ts";
+import { appBase, cellsSaid, guest, onCells, sharedHub } from "./guest.ts";
 import { freshUrl, onBack, onLeft, onWay, showsHub, tell, waitForHub, wayNow } from "./connection.ts";
 import { useFocusBack } from "./focusBack.ts";
 import { StartPage } from "./StartPage.tsx";
@@ -217,13 +217,15 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const [mode, setMode] = useState<Mode>("blocks");
   // the runtimes the manifest has a session for (runtimes.list): '/' offers a snippet in each, no other
   const [installed, setInstalled] = useState<string[]>([]);
+  // a shared hub's page only: whether cells run from here, which may change while it is open (guest.ts)
+  const cells = useSyncExternalStore(onCells, cellsSaid);
   useEffect(() => {
     if (mode === "blocks")
       api.runtimes().then(
         (p) => setInstalled(p.runtimes.map((r) => r.name).filter((n) => n in LANGS)),
         () => setInstalled([]),
       );
-  }, [mode]);
+  }, [mode, cells]);
   const [ctx, setCtx] = useState<{ x: number; y: number; at: number | null } | null>(null);
   const [front, setFrontState] = useState<{ path: string; text: string } | null>(null); // the front matter as typed: the properties table's
   const frontRef = useRef(front);
@@ -319,7 +321,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     show,
     asking: !!unsaved,
   });
-  const { answerHub, hubNeeds, installNeeds, needs, needsHub } = useHubNeeds({ fail, show });
+  const { answerHub, answering, hubNeeds, installNeeds, needs, needsHub } = useHubNeeds({ fail, show });
   const currentRef = useRef(current);
   currentRef.current = current;
   // Every Links response shares one order, so initial loads, live events and Restore cannot replace a newer view.
@@ -1327,7 +1329,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
           />
         )}
         {/* before the others: Make a package asks for its folder over itself */}
-        <HubDialogs {...{ answerHub, apps, fail, home, hub, loadShelf, pickFolder, setHubs, show }} />
+        <HubDialogs {...{ answerHub, answering, apps, fail, home, hub, loadShelf, pickFolder, setHubs, show }} />
         <OpenDialogs
           {...{
             dropAll,

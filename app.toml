@@ -1,6 +1,7 @@
-# What Paperboat knows of this app (paperboat docs/technical/config.md, "app.toml"). Needs Paperboat 0.13.1: an older
-# one refuses it for the `hub` commands of commands.toml, so the archive `paperboat app update` takes has none; the
-# package index names the archive that has it (release.yml).
+# What Paperboat knows of this app (paperboat docs/develop/config.md, "app.toml"). Malachite needs Paperboat 0.17.0, the
+# first that trusts a hub for it (`paperboat hub trust`): its package index entry says so (release.yml). One before
+# 0.13.1 refuses this file for the `hub` command of commands.toml, so the archive `paperboat app update` takes has none;
+# the package index names the archive that has it.
 name = "malachite"
 label = "Malachite"
 description = "The hub of your work: notes, cells and every app's files"

@@ -2,3 +2,4 @@
    element, edge to edge; `?embed&bare` is the page alone, for F1's docs panel, with the gutter all round. */
 .mr-root { height: 100%; }
 .mr-bare .pb-reader-row { padding-left: var(--gutter); }
+.mr-nowhere .pb-reader-crumbs { display: none; }  /* a kit message's page in an export with no page of messages */

@@ -638,6 +638,8 @@ export function serve(
     });
     // The host grants note execution independently of Julix. A hub file or
     // browser request cannot turn this on, and an unrelated launch stays closed.
+    // Paperboat says it for each person with their requests; this one flag is for
+    // a Paperboat from before that (share.ts, mayRun).
     const hub = need().hub;
     const cells = !!gateway && sharedJulia(process.env.PAPERBOAT_SHARE_CELLS, hub);
     shared = share = new Share(to ?? { at: [], cells }, hub.root, {
@@ -819,7 +821,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
   const dir = args[0];
   if (args.includes("--help") || args.includes("-h")) {
     console.log(
-      "usage: malachite [<hub folder>] [--port N] [--version]\n  Serves Malachite on 127.0.0.1, in the hub the folder is in, or on the Start page (a plain folder: it asks to make it a hub).\n       malachite hub site|trust|untrust …  what `paperboat hub site|trust|untrust` runs; the other hub commands are Paperboat's own (`paperboat hub …`)" +
+      "usage: malachite [<hub folder>] [--port N] [--version]\n  Serves Malachite on 127.0.0.1, in the hub the folder is in, or on the Start page (a plain folder: it asks to make it a hub).\n       malachite hub site …  what `paperboat hub site` runs; the other hub commands are Paperboat's own (`paperboat hub …`)" +
         SHARE_HELP,
     );
     process.exit(0);

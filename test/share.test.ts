@@ -19,12 +19,11 @@ import { codeFile, ensureCode, newCode, readCode, spoken, Tries } from "../serve
 import { EACH, ownerOf, WAIT_MS } from "../server/shareDoors.ts";
 import { People, personName, SESSION_MS } from "../server/sharePeople.ts";
 import { CELLS, CLOSED, OPEN } from "../server/shareRoutes.ts";
-import { trust } from "../server/trust.ts";
 import { makeHub, tempDir } from "./browser.ts";
 import { zip } from "./fakes.ts";
 import { meanwhile } from "./meanwhile.ts";
 import { pbrService, resultsFile } from "./pbr.ts";
-import { standInCli } from "./standIn.ts";
+import { standInCli, trust, trustedHubs } from "./standIn.ts";
 
 const THERE = "127.0.0.2";
 const skip = process.platform !== "linux" && "only Linux has 127.0.0.2 without being asked for it";
@@ -577,6 +576,7 @@ test("signed in: every closed route is refused, and so are cells without --share
       }
     };
     await each(CLOSED, "malachite.msg.share-closed");
+    assert.equal(trustedHubs().length, 1, "which hubs are trusted is not theirs to change");
     await each(
       ["GET /page/a.html", "GET /site/index.html", "GET /api/no", "DELETE /api/note"],
       "malachite.msg.share-closed",

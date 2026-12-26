@@ -17,6 +17,22 @@ export function fenceAt(lines: readonly string[], i: number): { info: string; cl
   return { info: open[2], close };
 }
 
+/** Where in a note's whole text its cells open: the offset of each one's opening line. */
+export function cellStarts(text: string): Set<number> {
+  const front = text.length - split(text).body.length,
+    lines = text.slice(front).split("\n"),
+    found = new Set<number>();
+  let at = front;
+  const starts = lines.map((l) => (at += l.length + 1) - l.length - 1);
+  for (let i = 0; i < lines.length; i++) {
+    const fence = fenceAt(lines, i);
+    if (!fence) continue;
+    if (LANGS[fence.info.toLowerCase()]) found.add(starts[i]);
+    i = fence.close;
+  }
+  return found;
+}
+
 /** What a cell's hash is taken over. A run card's has its file's path too: two files of the same text keep their
  *  own outputs. A cell in a note is the same one whatever the note's line endings: an editor counts each as "\n". */
 export const cellHashInput = (lang: Lang, code: string, file?: string) =>

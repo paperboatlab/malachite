@@ -35,7 +35,7 @@ import { Decoration, DecorationSet, EditorView, type NodeView } from "prosemirro
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { ICONS, type IconName } from "@paperboatlab/ui";
-import { SnippetView, insertSnippet, nameFence, snippetKeys, type CellSlots } from "./snippet.ts";
+import { SnippetView, insertSnippet, nameFence, snippetCells, snippetKeys, type CellSlots } from "./snippet.ts";
 import { blockKinds, type BlockKind } from "./blocks.ts";
 import { MARKER, calloutOf, callouts, toggleFold } from "./calloutBlock.ts";
 import { codeHighlight, highlightKey } from "./highlight.ts";
@@ -1111,6 +1111,7 @@ export function BlockEditor({
       gapKeys,
       inlineKeys(act),
       snippetKeys,
+      snippetCells,
       gridKeys,
       gridPaste,
       ...gridPlugins,

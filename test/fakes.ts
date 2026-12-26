@@ -86,6 +86,8 @@ export function fakeDaemon(
     execLog?: string | string[];
     execError?: string;
     keeps?: boolean;
+    /** While there is one, a lease isn't answered: its runtime is still starting. */
+    starting?: Promise<unknown>;
     /** Set here: sends an event to who is connected. */
     tell?: (e: Record<string, unknown>) => void;
   },
@@ -104,7 +106,7 @@ export function fakeDaemon(
       c.on("error", () => {}); // Malachite may close while it is being answered
       c.on("close", () => clients.delete(c));
       c.setEncoding("utf8");
-      c.on("data", (d: string) => {
+      c.on("data", async (d: string) => {
         buf += d;
         for (let i: number; (i = buf.indexOf("\n")) >= 0; ) {
           const m = JSON.parse(buf.slice(0, i));
@@ -125,6 +127,7 @@ export function fakeDaemon(
               state: "running",
               ipc,
               project: m.args.project,
+              readonly: m.args.readonly,
               log,
               readonly_paths: o.keeps === false ? [] : (m.args.readonly_paths ?? []),
             });
@@ -144,6 +147,7 @@ export function fakeDaemon(
             };
           else if (m.op === "volumes") result = o.volumes ?? [];
           else if (m.op === "release") leases.delete(m.args.lease);
+          if (m.op === "acquire") await o.starting;
           c.write(JSON.stringify({ id: m.id, ok: true, result }) + "\n");
         }
       });

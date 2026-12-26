@@ -19,6 +19,9 @@ export type Person = {
   /** When the sign-in ends, and the developer code it was made with (a new code ends it). */
   until: number;
   code: string;
+  /** What Paperboat says this person may do (`X-Paperboat-Person-May`). None: a `--share` guest, or a Paperboat that
+   *  says it once for everybody (share.ts, `mayRun`). */
+  may?: "edit" | "run";
   /** The event streams (`/events`) of their open pages; none: not connected now. */
   streams: Set<http.ServerResponse>;
   /** The results files being written that their pages follow: each ends when they leave. */

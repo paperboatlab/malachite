@@ -116,10 +116,6 @@ export function remember(id: string, root: string, place: Place = "local") {
   });
 }
 
-export function forget(id: string) {
-  withHubLists(() => save(known().filter((k) => k.id !== id)));
-}
-
 /** The known hubs with their names; a folder that can't be used says so (its last name is unknown): gone (`missing`
  *  alone), there with no hub.toml (`notHub`), or there with a hub.toml that can't be read (`problem`). */
 export function infos(): HubInfo[] {

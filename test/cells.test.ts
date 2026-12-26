@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { missingIn } from "../client/create.ts";
 import { cellAt, fenceAt } from "../shared/cells.ts";
-import { parse as pageOf, schema } from "../shared/noteDocument.ts";
+import { cellBlocks, parse as pageOf, schema, serialize } from "../shared/noteDocument.ts";
 import { findTables } from "../shared/pipeTable.ts";
 import { searchPage } from "../shared/reader/book.ts";
 import { headings } from "../shared/reader/content.ts";
@@ -129,4 +129,34 @@ test("a cell keeps its hash whatever the note's line endings: the editor counts 
   );
   const at = cellAt(text, text.indexOf("x + 1"))!; // as Ctrl Enter in Edit source finds it
   assert.equal(await webCellHash(at.lang, at.code), cells[0].hash);
+});
+
+// where a fence stands: the server counts a cell, and the editor offers Run, or neither does
+const julia = (indent: string, lead = indent) => `${lead}\`\`\`julia\n${indent}1 + 1\n${indent}\`\`\`\n`;
+for (const [where, text, cells] of [
+  ["at the start of its line", julia(""), 1],
+  ["indented by one to three spaces", [" ", "  ", "   "].map((s) => julia(s)).join("\n"), 0],
+  ["in a list", `- step\n\n${julia("  ")}- ${julia("  ", "").trimStart()}`, 0],
+  ["in a quote", julia("> "), 0],
+] as const)
+  test(`a fence ${where}: the editor's cells are the server's`, () => {
+    const doc = pageOf(text);
+    let fences = 0;
+    doc.descendants((n) => {
+      if (n.type === schema.nodes.code_block) fences++;
+    });
+    assert.ok(fences, "the editor reads it as a code block");
+    assert.equal(serialize(doc), text);
+    assert.equal(parse(text).cells.length, cells, "the server");
+    assert.equal(cellBlocks(doc).length, cells, "the editor");
+  });
+
+test("the editor asks about the note as it would be written: after front matter, and past what swallows a fence", () => {
+  const found = (text: string) => cellBlocks(pageOf(text)).map((at) => pageOf(text).nodeAt(at)?.textContent);
+  assert.deepEqual(found(`---\ntags: [pump]\n---\n\n\`\`\`julia\na\n\`\`\`\n\ntext\n\n~~~py\nb\n~~~\n`), ["a", "b"]);
+  assert.deepEqual(found("\uFEFF\r\n```julia\r\na\r\n```\r\n"), ["a"]);
+  // an indented fence closed at the line's start: to the server that close opens a fence, which takes the next cell
+  const stray = "  ```julia\n  a\n```\n\n```julia\nb\n```\n";
+  assert.equal(parse(stray).cells.length, 0);
+  assert.deepEqual(found(stray), []);
 });

@@ -15,9 +15,9 @@ import { noteHtml } from "../server/noteHtml.ts";
 import { Index } from "../server/noteIndex.ts";
 import { Sessions } from "../server/sessions.ts";
 import { exportSite } from "../server/site.ts";
-import { trust } from "../server/trust.ts";
 import { type App, makeHub, skip, startApp, tempDir } from "./browser.ts";
 import { png } from "./png.ts";
+import { trust } from "./standIn.ts";
 
 const GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]; // WebGL with no graphics card
 

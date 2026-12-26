@@ -46,7 +46,7 @@ export const MESSAGES = msg([
     level: "error",
     from: "server",
     title: "this hub has schema {schema}; this Malachite reads {reads}. Update Malachite.",
-    params: { schema: "the hub's format", reads: "the newest format this Malachite reads" },
+    params: { schema: "the hub's format", reads: "an older one" },
     meaning: "A newer Malachite wrote this hub's settings; this one would misread them, so it doesn't open the hub.",
     fix: "Update Malachite (Paperboat Launcher › Apps), then open the hub again.",
   },
@@ -1344,6 +1344,16 @@ export const MESSAGES = msg([
     fix: "Read its words; they say what is missing.",
   },
   {
+    id: "malachite.msg.trust-needs-paperboat",
+    level: "error",
+    from: "server",
+    title: "Trusting a hub needs Paperboat {needs} or newer",
+    params: { needs: "0.17.0" },
+    meaning:
+      "Paperboat keeps the list of the hubs you trust, and yours has no command for it yet. Nothing was changed.",
+    fix: "Update Paperboat, then try again.",
+  },
+  {
     id: "malachite.msg.no-cli",
     level: "error",
     from: "server",
@@ -1783,10 +1793,10 @@ export const MESSAGES = msg([
     id: "malachite.msg.share-cells-off",
     level: "error",
     from: "server",
-    title: "cells don't run from another computer here",
+    title: "the host hasn't let you run code in this hub",
     meaning:
-      "A cell is code that runs on the computer that shares the hub. It runs from others only when that is asked for.",
-    fix: "Run it there, or have Malachite started with --share-cells too.",
+      "A cell is code that runs on the computer that shares the hub. It runs from others only when the host allows it.",
+    fix: "Ask the host to allow it.",
   },
   {
     id: "malachite.msg.share-hidden",

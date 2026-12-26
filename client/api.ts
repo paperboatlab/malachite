@@ -14,7 +14,7 @@ import type { FileOpReason, FileOps, Stamp } from "@paperboatlab/ui/files";
 import { httpSettingsIO, type SettingsIO, type AppSession, type RecentStore } from "@paperboatlab/ui/workspace";
 import type { RegistryApp } from "./files.tsx";
 import { ask, listen, NoAnswer, refusedAs, serverName } from "./connection.ts";
-import { goneBy, guest, guestSettings, NO_CELLS, unasked } from "./guest.ts";
+import { goneBy, guest, guestSettings, noCells, unasked } from "./guest.ts";
 import { docsUrl } from "./help.ts";
 import type { Contents } from "../shared/reader/contents.ts";
 import type {
@@ -378,8 +378,10 @@ export const api = {
   copyExample: (id: string, to: string) => call<{ path: string }>("POST", "/api/examples/copy", { id, to }),
   runtimes: () => call<Peek>("GET", "/api/runtimes"),
   running: () => call<{ langs: string[] }>("GET", "/api/running"),
-  ask: (lang: Lang, op: string, args: Record<string, unknown>) =>
-    NO_CELLS ? Promise.reject(new Error(NO_CELLS)) : call<unknown>("POST", "/api/ask", { lang, op, args }),
+  ask: (lang: Lang, op: string, args: Record<string, unknown>) => {
+    const why = noCells();
+    return why ? Promise.reject(new Error(why)) : call<unknown>("POST", "/api/ask", { lang, op, args });
+  },
   /** A file's bytes; `v` (its mtime) makes a changed file load again. */
   raw: (p: string, v?: number) => appBase + `/api/raw?path=${q(p)}${v ? `&v=${Math.round(v)}` : ""}`,
   /** Bytes into the hub: a new file gets a free name; `replace` sends the old one to the trash first. */

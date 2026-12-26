@@ -72,7 +72,7 @@ test("Hub.files() skips transient per-entry ENOENT races while propagating hub-r
   }
 });
 
-test("no legacy .malachite/ shim: peek returns null for a .malachite-only folder; commands.toml keeps only hub site, trust and untrust", () => {
+test("no legacy .malachite/ shim: peek returns null for a .malachite-only folder; commands.toml keeps only hub site", () => {
   const tmp = tempDir("mlc-no-shim-");
   try {
     const legacy = path.join(tmp, "legacy");
@@ -80,16 +80,16 @@ test("no legacy .malachite/ shim: peek returns null for a .malachite-only folder
     fs.writeFileSync(path.join(legacy, ".malachite", "hub.toml"), 'id = "h_old"\nname = "Old"\nschema = 3\n');
     assert.equal(peek(legacy), null, ".malachite/hub.toml is no longer recognized");
 
-    // paperboat ships ten hub commands natively; site, trust and untrust stay Malachite's, registered here
+    // every other hub command is Paperboat's own
     const cmds = fs.readFileSync(path.join(repoRoot, "commands.toml"), "utf8");
     assert.match(cmds, /^cli\s*=\s*"bin\/malachite"/m);
     assert.deepEqual(
       [...cmds.matchAll(/^name = "([^"]+)"/gm)].map((m) => m[1]),
-      ["hub site", "hub trust", "hub untrust"],
+      ["hub site"],
     );
     assert.deepEqual(
       [...cmds.matchAll(/^id = "([^"]+)"/gm)].map((m) => m[1]),
-      ["hub.site", "hub.trust", "hub.untrust"],
+      ["hub.site"],
     );
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });

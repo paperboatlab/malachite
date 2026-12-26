@@ -1,6 +1,7 @@
-// A picture from the web in a page the reader drew (shared/reader/embeds.ts webPicture: `img[data-web]`, in a link to
-// its address). Loaded, it stands alone as a hub picture does (the lightbox takes it); one that can't load (offline,
-// not there, the page's content policy) gives way to a card with its address. The editor draws its own (Media.tsx).
+// The pictures of a page once they are there. One from the web in a page the reader drew (shared/reader/embeds.ts
+// webPicture: `img[data-web]`, in a link to its address): loaded, it stands alone as a hub picture does (the lightbox
+// takes it); one that can't load (offline, not there, the page's content policy) gives way to a card with its address.
+// The editor draws its own (Media.tsx). And in any of them, a drawing with no size of its own is marked (`measure`).
 import { NOT_LOADED } from "../shared/reader/embeds.ts";
 
 function settle(img: EventTarget | null, loaded: boolean) {
@@ -23,15 +24,33 @@ function settle(img: EventTarget | null, loaded: boolean) {
   (link ?? img).replaceWith(card);
 }
 
-/** Watches the web pictures of `root` (a picture's load and error don't bubble: they are caught on the way down), those
- *  that settled before this included. */
-export function watchWebPictures(root: Document | ShadowRoot) {
-  root.addEventListener("load", (e) => settle(e.target, true), true);
+/** A picture alone in its figure that says no size (a drawing with a viewBox alone): in a box of no width it is drawn at
+ *  none, where one with a size keeps it. Its img says `data-unsized` then, as the renderer writes it for a drawing of
+ *  the hub. */
+function measure(img: EventTarget | null) {
+  if (!(img instanceof HTMLImageElement)) return;
+  const figure = img.closest<HTMLElement>("figure.media.img");
+  // one not drawn now (the other of a light and dark pair) measures nothing
+  if (!figure || !img.getClientRects().length) return;
+  figure.style.width = "0";
+  img.style.maxWidth = "none";
+  img.toggleAttribute("data-unsized", !img.offsetWidth);
+  figure.style.width = img.style.maxWidth = "";
+}
+
+/** Watches the pictures of `root` (a picture's load and error don't bubble: they are caught on the way down), the web
+ *  ones that settled before this included. */
+export function watchPictures(root: Document | ShadowRoot) {
+  const loaded = (img: EventTarget | null) => {
+    settle(img, true);
+    measure(img);
+  };
+  root.addEventListener("load", (e) => loaded(e.target), true);
   root.addEventListener("error", (e) => settle(e.target, false), true);
   for (const img of root.querySelectorAll<HTMLImageElement>("img[data-web]"))
     if (img.complete)
       void img.decode().then(
-        () => settle(img, true),
+        () => loaded(img),
         () => settle(img, false),
       );
 }
