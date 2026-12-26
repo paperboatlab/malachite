@@ -786,6 +786,8 @@ test("a kit message's page: the bar says it is in Messages; in an export with no
     assert.equal(await bar.locator(".pb-reader-trail").innerText(), `Rig guide / Messages / ${title}`);
     await page.locator(".reader-doc").getByRole("heading", { name: title }).waitFor();
     assert.equal(await page.locator(".pb-msg-params").count(), 0, "the title has said it all");
+    // it is no page of the row: the guide's two, at the place of Messages (the panel has no foot)
+    if (!embed) await page.locator(".pb-reader-foot").getByText("page 2 of 2").waitFor();
   }
   await bar.getByRole("button", { name: "Messages" }).click();
   await page.locator(".reader-doc").getByRole("heading", { name: "Messages", level: 1 }).waitFor();

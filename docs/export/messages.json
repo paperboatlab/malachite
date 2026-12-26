@@ -35,7 +35,7 @@
       "title": "{count} conflict copies in {hub}",
       "detail": "{files} · two machines changed the same file: keep what you want, trash the other",
       "params": {
-        "count": "how many",
+        "count": "Several",
         "hub": "the hub",
         "files": "the first three copies' names"
       },
@@ -48,8 +48,8 @@
       "from": "server",
       "title": "this hub has schema {schema}; this Malachite reads {reads}. Update Malachite.",
       "params": {
-        "schema": "the hub's format",
-        "reads": "an older one"
+        "schema": "of a newer kind",
+        "reads": "only older ones"
       },
       "meaning": "A newer Malachite wrote this hub's settings; this one would misread them, so it doesn't open the hub.",
       "fix": "Update Malachite (Paperboat Launcher › Apps), then open the hub again."
@@ -71,7 +71,7 @@
       "from": "server",
       "title": "The disk of your settings is full: Malachite can't keep {what}",
       "params": {
-        "what": "what isn't kept"
+        "what": "something of this hub"
       },
       "meaning": "What Malachite keeps beside your hubs, in the settings folder, finds no room. The hub opens and its files are read and saved as always.",
       "fix": "Free some room on that disk, then open the hub again."
@@ -96,8 +96,8 @@
       "detail": "{addons}",
       "params": {
         "name": "the package",
-        "version": "its version",
-        "hub": "the hub",
+        "version": "version",
+        "hub": "the hub it came from",
         "addons": "how many app packages it added"
       },
       "meaning": "The hub needs this package, and it is now installed for you. It stays after the hub closes.",
@@ -112,7 +112,7 @@
       "params": {
         "name": "the package",
         "version": "its new version",
-        "hub": "the hub",
+        "hub": "the hub it came from",
         "addons": "how many app packages"
       },
       "meaning": "The hub's own copy of the package changed, and the version you have followed it.",
@@ -141,8 +141,8 @@
       "detail": "{error} · nothing was changed",
       "params": {
         "name": "the package",
-        "version": "its version",
-        "hub": "the hub",
+        "version": "version",
+        "hub": "the hub it came from",
         "error": "why, as paperboat package install said"
       },
       "meaning": "Installing one of the hub's packages failed; the rest of the hub opened.",
@@ -241,7 +241,7 @@
       "from": "server",
       "title": "{spec} isn't a package",
       "params": {
-        "spec": "name@version, as asked"
+        "spec": "what was asked"
       },
       "meaning": "A package is named a-z, 0-9 and -, with a version of letters, digits and . + -.",
       "fix": "Check the hub's [packages] list."
@@ -386,7 +386,7 @@
       "from": "server",
       "title": "can't find {name}'s folder ({path}) · paperboat hub move {name} <folder> points to where it is now",
       "params": {
-        "name": "the hub",
+        "name": "the hub's name, as your list has it",
         "path": "where it was"
       },
       "meaning": "The hub's folder isn't where your list says: it was moved, renamed or deleted, or its drive isn't there.",
@@ -418,7 +418,7 @@
       "title": "{name} is in the example {example}: copy it to change it",
       "params": {
         "name": "the folder",
-        "example": "the example's id"
+        "example": "the id of the example"
       },
       "meaning": "An example is read-only: a folder in it can't become a hub.",
       "fix": "Copy the example to a folder of yours (its banner's Copy), then work there."
@@ -463,7 +463,7 @@
       "from": "server",
       "title": "{name} is an example: copy it to change it",
       "params": {
-        "name": "the example"
+        "name": "the name the example has"
       },
       "meaning": "An example opens where it is, read-only, so it stays as its package made it.",
       "fix": "Copy it (the banner's Copy) and change the copy."
@@ -485,7 +485,7 @@
       "from": "server",
       "title": "{error}",
       "params": {
-        "error": "paperboat example open's words"
+        "error": "what paperboat example open said"
       },
       "meaning": "The example belongs to a package you don't have. Malachite offers to install it.",
       "fix": "Install and open, from the offer."
@@ -519,7 +519,7 @@
       "title": "Copied to {path}",
       "detail": "It opens in a new window",
       "params": {
-        "path": "the copy"
+        "path": "your folder"
       },
       "meaning": "The example is copied to a folder of yours, as a hub you can change.",
       "fix": "Nothing to do; work in the new window."
@@ -569,7 +569,7 @@
       "from": "server",
       "title": "{app} is not installed · paperboat app install {app}",
       "params": {
-        "app": "the app"
+        "app": "the app's name in the registry"
       },
       "meaning": "The file belongs to an app you don't have.",
       "fix": "Install the app (the command, or Paperboat Launcher › Apps), then open the file again."
@@ -606,7 +606,7 @@
       "from": "server",
       "title": "keep is one of {values}",
       "params": {
-        "values": "what keep takes"
+        "values": "a few words"
       },
       "meaning": "How long the hub keeps versions and trash is one of a few choices.",
       "fix": "Pick one from Settings › Hub."
@@ -686,7 +686,7 @@
       "from": "server",
       "title": "{path} not found",
       "params": {
-        "path": "the file"
+        "path": "the file's path in the hub"
       },
       "meaning": "The file isn't there now: something outside Malachite moved or deleted it.",
       "fix": "Nothing changed; Files shows what is there."
@@ -730,7 +730,7 @@
       "from": "server",
       "title": "{name} isn't a file Malachite starts: a note, a diagram, a .jl, .py, .psf, .mo or .csv",
       "params": {
-        "name": "the file's name"
+        "name": "the name of the file"
       },
       "meaning": "A link to a file not written yet creates it only when Malachite knows how to start a file of its kind.",
       "fix": "Make the file in its app, or change the link."
@@ -774,7 +774,7 @@
       "from": "server",
       "title": "{path} not moved: its diagrams couldn't go with it ({error})",
       "params": {
-        "path": "the note",
+        "path": "the note's path in the hub",
         "error": "why"
       },
       "meaning": "A note's diagrams move with it; one couldn't, so nothing moved.",
@@ -827,7 +827,7 @@
       "from": "server",
       "title": "{error}",
       "params": {
-        "error": "which entry"
+        "error": "which entry of the trash"
       },
       "meaning": "The trash entry is gone: emptied, or kept past the hub's keep.",
       "fix": "Nothing to restore."
@@ -983,7 +983,7 @@
       "title": "Added {line} to {file}, so Git keeps your views",
       "detail": "the hub's own .gitignore hid .paperboat/views/",
       "params": {
-        "line": "the line added",
+        "line": "a line",
         "file": "the hub's .gitignore"
       },
       "meaning": "The hub's .gitignore hid everything in .paperboat/ but its settings, so a commit would have dropped every view. Malachite added one line after the rest of the file (nothing else in it was changed, and nothing in the repository was staged or committed), and the views are in .paperboat/views/.",
@@ -1065,7 +1065,7 @@
       "title": "Couldn't save {name}",
       "detail": "{error} · what you typed is still here; Ctrl S tries again",
       "params": {
-        "name": "the file's name",
+        "name": "the file",
         "error": "why, as the server said it"
       },
       "meaning": "Malachite couldn't write the file. What you typed is still in the editor.",
@@ -1078,7 +1078,7 @@
       "title": "nothing was written over {path}: no version has it as it is now, as {why}",
       "params": {
         "path": "the file",
-        "why": "why there is no version"
+        "why": "the error says"
       },
       "meaning": "What you saved or restored would have taken the place of words that are in no version: another window's, or someone else's. They would have been gone.",
       "fix": "Once the reason is fixed, do it again. What you typed is still in the editor; copy what you need of it first."
@@ -1130,7 +1130,7 @@
       "from": "server",
       "title": "{key} is not a property to set",
       "params": {
-        "key": "the property"
+        "key": "the property that was asked for"
       },
       "meaning": "A property's name is a word; id, sealed, sealed_by and hash are the note's own.",
       "fix": "Use another name."
@@ -1152,7 +1152,7 @@
       "from": "page",
       "title": "Adding {what}",
       "params": {
-        "what": "the file's name, or how many"
+        "what": "a file"
       },
       "meaning": "Files dropped or pasted into the note are being copied into the hub beside it.",
       "fix": "Nothing to do; wait for it."
@@ -1164,7 +1164,7 @@
       "title": "Added {what}",
       "detail": "{where}",
       "params": {
-        "what": "a file, or how many",
+        "what": "a file",
         "where": "the folder they are in"
       },
       "meaning": "The files are in the hub beside the note, and the note embeds or links them.",
@@ -1313,7 +1313,7 @@
       "title": "Copied {rows} as tab-separated",
       "detail": "paste them into a spreadsheet",
       "params": {
-        "rows": "how many rows"
+        "rows": "several rows"
       },
       "meaning": "The table is on the clipboard, a tab between cells.",
       "fix": "Paste it where you need it."
@@ -1342,8 +1342,8 @@
       "title": "Pasted {rows} × {cols}",
       "detail": "{grew}Ctrl Z takes it back",
       "params": {
-        "rows": "rows pasted",
-        "cols": "columns pasted",
+        "rows": "rows",
+        "cols": "columns",
         "grew": "\"the table grew by … · \", or nothing"
       },
       "meaning": "Cells from the clipboard are in the table; it grew where it had to.",
@@ -1412,7 +1412,7 @@
       "title": "{file} is too big to run in a note (over {max} MB)",
       "params": {
         "file": "the embedded file",
-        "max": "the limit"
+        "max": "how large it may be"
       },
       "meaning": "A run card runs a file up to a size; this one is larger.",
       "fix": "Run it in its app (Julix, or a terminal)."
@@ -1450,7 +1450,7 @@
       "title": "{count} packages updated",
       "detail": "{by}{effect}",
       "params": {
-        "count": "how many",
+        "count": "Several",
         "by": "as for one package",
         "effect": "as for one package"
       },
@@ -1478,7 +1478,7 @@
       "title": "{count} packages are ready",
       "detail": "{by}{effect}",
       "params": {
-        "count": "how many",
+        "count": "Several",
         "by": "as for an update",
         "effect": "what can use them now"
       },
@@ -1585,8 +1585,8 @@
       "from": "server",
       "title": "paperboat {command}: no answer in {seconds} s",
       "params": {
-        "command": "the command",
-        "seconds": "how long Malachite waited"
+        "command": "the words of the command run",
+        "seconds": "how long Malachite waited for it"
       },
       "meaning": "The paperboat command didn't finish in time (a slow download, a stuck daemon).",
       "fix": "Try again; if it keeps timing out, run the command in a terminal to see what it waits for."
@@ -1597,8 +1597,8 @@
       "from": "server",
       "title": "paperboat {command}: {error}",
       "params": {
-        "command": "the command",
-        "error": "its own words"
+        "command": "the words of the command run",
+        "error": "what it said, in its words"
       },
       "meaning": "The paperboat command refused or failed; its words say why.",
       "fix": "Read them: they name what to change."
@@ -1625,7 +1625,7 @@
       "from": "server",
       "title": "malachite template {verb}: not a command (install, uninstall, list)",
       "params": {
-        "verb": "what was typed"
+        "verb": "what was typed after template"
       },
       "meaning": "malachite template takes install, uninstall or list.",
       "fix": "Use one of them."
@@ -1636,8 +1636,8 @@
       "from": "server",
       "title": "which {what}? paperboat hub {verb} <{what}>",
       "params": {
-        "what": "what the command needs",
-        "verb": "the command"
+        "what": "hub",
+        "verb": "the command that needs it"
       },
       "meaning": "The command needs one more word.",
       "fix": "Give it, as the line shows."
@@ -1648,7 +1648,7 @@
       "from": "server",
       "title": "malachite {group}: not a command (hub …, template …)",
       "params": {
-        "group": "what was typed"
+        "group": "what was typed after malachite"
       },
       "meaning": "Malachite's own commands are hub and template.",
       "fix": "Use one of them (or paperboat hub …)."
@@ -1769,7 +1769,7 @@
       "title": "The link {title} asks for an icon there isn't: {icon}",
       "detail": "the reader leaves the link out",
       "params": {
-        "title": "the link's title",
+        "title": "the title the link has",
         "icon": "the icon's name in reader.toml"
       },
       "meaning": "A link in the reader's bar shows one of Paperboat's own icons, by its name.",
@@ -1782,7 +1782,7 @@
       "title": "The link {title} has an address the reader doesn't open: {url}",
       "detail": "the reader leaves the link out",
       "params": {
-        "title": "the link's title",
+        "title": "the title the link has",
         "url": "the address in reader.toml"
       },
       "meaning": "A link in the reader's bar goes to a website (http or https) or writes an email (mailto).",
@@ -1795,7 +1795,7 @@
       "title": "The link {title} is one too many",
       "detail": "the reader's bar has room for three",
       "params": {
-        "title": "the link's title"
+        "title": "the title the link has"
       },
       "meaning": "The reader's bar keeps its links in a narrow window too, so it shows the first three.",
       "fix": "Take out the links that matter less, or put them on a page."
@@ -1819,7 +1819,7 @@
       "title": "The start note {start} isn't in the hub",
       "detail": "the reader opens on {first}, the first note by path",
       "params": {
-        "start": "the start note's path",
+        "start": "the path of the start note",
         "first": "the note the reader opens on instead"
       },
       "meaning": "The reader walks the hub's contents from the start note, the root of its toctree blocks; it isn't there.",
@@ -1938,7 +1938,7 @@
       "from": "server",
       "title": "--guides {file}: {why}",
       "params": {
-        "file": "the guides file given",
+        "file": "the guides file given to it",
         "why": "what is wrong with it"
       },
       "meaning": "The guides file maps each guide to its base URL for this build (an https address), or to { \"url\": …, \"export\": … } with that guide's exported folder for --check; this one can't be read so.",
@@ -2007,8 +2007,8 @@
       "from": "server",
       "title": "{count} hubs are called {name}: name one by its folder ({paths})",
       "params": {
-        "count": "how many",
-        "name": "the name",
+        "count": "Several",
+        "name": "the name that was asked for",
         "paths": "their folders"
       },
       "meaning": "Several hubs in your list have that name.",
@@ -2042,8 +2042,8 @@
       "from": "server",
       "title": "no template {name}/{file} · malachite template list",
       "params": {
-        "name": "the template",
-        "file": "the note in it"
+        "name": "the name of the template",
+        "file": "the note in the template"
       },
       "meaning": "That template, or the note in it, isn't installed.",
       "fix": "Run malachite template list for what there is, or install it."
@@ -2164,7 +2164,7 @@
       "title": "{what} doesn't work at this address",
       "detail": "a browser allows it only over https or on localhost",
       "params": {
-        "what": "copying a picture, or the capture of this tab"
+        "what": "a feature"
       },
       "meaning": "The hub is shared over plain http, where a browser keeps some of its parts from every page.",
       "fix": "Save the picture instead, or open the hub through an SSH tunnel, at localhost."
@@ -2219,7 +2219,7 @@
       "title": "{name} is too large to be edited together",
       "detail": "What you type is saved as in any other file, and others see it once it is saved.",
       "params": {
-        "name": "the file's name"
+        "name": "the file"
       },
       "meaning": "In a shared hub, a note of more than 8 MB isn't edited together: nobody sees the others' words as they type them, nor their carets. A change in this window made the note larger than that.",
       "fix": "Nothing to do; what you typed is saved. To edit it together again, make it smaller or split it, and open it again."
@@ -2269,7 +2269,7 @@
       "from": "page",
       "title": "Nothing was restored: {name} has text that isn't saved",
       "params": {
-        "name": "the file's name"
+        "name": "a file"
       },
       "meaning": "Restore writes over that file, and what you typed in it couldn't be saved first, so no version holds it.",
       "fix": "Save it (Ctrl S), or close the note and choose Don't save; then restore again."
@@ -2331,7 +2331,7 @@
       "title": "{what} copied",
       "detail": "{text}",
       "params": {
-        "what": "what was copied (Path)",
+        "what": "the text",
         "text": "the text, cut at 80 characters"
       },
       "meaning": "The text is on the clipboard.",
@@ -2390,7 +2390,7 @@
       "title": "Moved {what} to the trash",
       "detail": "from {where}",
       "params": {
-        "what": "the file or folder, or how many",
+        "what": "the file or folder",
         "where": "the folder it was in (none for several)"
       },
       "meaning": "The file or folder is in the trash, not deleted: it can come back.",
@@ -2403,7 +2403,7 @@
       "title": "Moved {what} to the trash",
       "detail": "changed since {since} · in the trash",
       "params": {
-        "what": "the file or folder, or how many",
+        "what": "the file or folder",
         "since": "the undo, the copy, or it was made"
       },
       "meaning": "Undoing a new file or a duplicate, or redoing a move to the trash, met a file changed since: it went to the trash with the change, so nothing is lost.",
@@ -2416,7 +2416,7 @@
       "title": "Moved {what} to the trash",
       "detail": "in the trash",
       "params": {
-        "what": "the new file or duplicate, or how many"
+        "what": "the file or folder"
       },
       "meaning": "Undoing a new file or a duplicate moved it to the trash, not away for good.",
       "fix": "Redo on the toast or Ctrl Shift Z in Files brings it back."
@@ -2440,8 +2440,8 @@
       "title": "Moved {what} to {where}",
       "detail": "was {from}",
       "params": {
-        "what": "the file or folder, or how many",
-        "where": "the folder it is in now",
+        "what": "the file or folder",
+        "where": "another folder",
         "from": "where it was (none for several)"
       },
       "meaning": "The file or folder is in its new folder.",
@@ -2454,7 +2454,7 @@
       "title": "Duplicated {what}",
       "detail": "as {name}",
       "params": {
-        "what": "what was copied",
+        "what": "the file or folder",
         "name": "the copy's name (none for several)"
       },
       "meaning": "A copy is beside the original.",
@@ -2467,7 +2467,7 @@
       "title": "Created {what}",
       "detail": "in {where}",
       "params": {
-        "what": "the new file or folder",
+        "what": "a new file",
         "where": "the folder it is in (none for several)"
       },
       "meaning": "The new file or folder is there.",
@@ -2480,7 +2480,7 @@
       "title": "Restored {what}",
       "detail": "to {where}",
       "params": {
-        "what": "the file or folder, or how many",
+        "what": "the file or folder",
         "where": "its folder (none for several)"
       },
       "meaning": "Undoing a move to the trash put it back where it was.",
@@ -2492,8 +2492,8 @@
       "from": "kit",
       "title": "Renamed {to} back to {from}",
       "params": {
-        "to": "the name it had",
-        "from": "its first name"
+        "to": "the new name",
+        "from": "the old name"
       },
       "meaning": "Undoing a rename gave it its first name back.",
       "fix": "Nothing to do; Redo renames it again."
@@ -2504,8 +2504,8 @@
       "from": "kit",
       "title": "Moved {what} back to {where}",
       "params": {
-        "what": "the file or folder, or how many",
-        "where": "the folder it came from (\"their folders\" when they came from more than one)"
+        "what": "the file or folder",
+        "where": "its folder"
       },
       "meaning": "Undoing a move put it back in its folder.",
       "fix": "Nothing to do; Redo moves it again."
@@ -2556,7 +2556,7 @@
       "title": "{name} can't be made",
       "detail": "{error} · nothing was written",
       "params": {
-        "name": "the package's name",
+        "name": "the package",
         "error": "why, as paperboat package make said"
       },
       "meaning": "paperboat package make refused; nothing was written.",
@@ -2583,7 +2583,7 @@
       "title": "Making {name}",
       "detail": "made in {place} · installing it for you…",
       "params": {
-        "name": "the package's name",
+        "name": "the package",
         "place": "its folder"
       },
       "meaning": "The package is made and is being installed.",
@@ -2596,7 +2596,7 @@
       "title": "Making {name}",
       "detail": "made in {place} · installing: {line}",
       "params": {
-        "name": "the package's name",
+        "name": "the package",
         "place": "its folder",
         "line": "the install's latest line"
       },
@@ -2701,7 +2701,7 @@
       "title": "The browser shared {surface}, not this tab",
       "detail": "Nothing was captured. Try again, and choose this tab when the browser asks.",
       "params": {
-        "surface": "what was shared instead: another tab, a window or the whole screen"
+        "surface": "something else"
       },
       "meaning": "Screenshot and annotate captures only the tab it runs in, since its marks name this window's parts. In the browser's prompt another tab, a window or the whole screen was chosen, so the kit stopped sharing it at once and kept nothing.",
       "fix": "Try again, and in the browser's prompt choose this tab (the one named after the app)."
@@ -2790,8 +2790,8 @@
       "from": "kit",
       "title": "{card} added to {board}",
       "params": {
-        "card": "what was dragged (a figure, a variable, a run)",
-        "board": "the Board's name"
+        "card": "a card",
+        "board": "the Board"
       },
       "meaning": "What was dragged out of the panel was let go on a Board, and the Board's file was written with its card. A live card follows each run; a pinned one keeps the run it came from.",
       "fix": "Show goes to the Board, where the card settles in its place; Undo takes it off again."
@@ -2802,8 +2802,8 @@
       "from": "kit",
       "title": "{card} is on {board} already",
       "params": {
-        "card": "what was dragged",
-        "board": "the Board's name"
+        "card": "the card",
+        "board": "the Board"
       },
       "meaning": "What was dragged to the Board has a card there already that shows the same, so no second one is added. Show goes to the card there.",
       "fix": "Nothing to do. To have it twice, pin the card there and drop it again."
@@ -2814,8 +2814,8 @@
       "from": "kit",
       "title": "{card} are on {board} already",
       "params": {
-        "card": "what was dragged, several things",
-        "board": "the Board's name"
+        "card": "the cards",
+        "board": "the Board"
       },
       "meaning": "The several things dragged to the Board have a card there already that shows the same, so no second one is added. Show goes to the card there.",
       "fix": "Nothing to do. To have it twice, pin the card there and drop it again."
@@ -2826,8 +2826,8 @@
       "from": "kit",
       "title": "{card} removed from {board}",
       "params": {
-        "card": "the card's name",
-        "board": "the Board's name"
+        "card": "a card",
+        "board": "the Board"
       },
       "meaning": "A card was taken off the Board (its ×, or Delete on it), and the Board's file was written without it. What it showed is not touched.",
       "fix": "Undo puts the card back where it was, at its size."
@@ -2838,7 +2838,7 @@
       "from": "kit",
       "title": "{board} removed",
       "params": {
-        "board": "the Board's name"
+        "board": "the Board"
       },
       "meaning": "The Board was removed (its ⋮ › Remove board), and its file with it.",
       "fix": "Undo brings the Board back, with every card on it."
@@ -2849,7 +2849,7 @@
       "from": "kit",
       "title": "{board} was removed, so this change isn't kept",
       "params": {
-        "board": "the Board's name"
+        "board": "the Board"
       },
       "meaning": "Another page on the same folder removed the Board (or renamed it, or its file was deleted) before this page's change reached it. The Board isn't written again, so the removal holds; the page takes it off too.",
       "fix": "Undo the removal where it was made, if it shouldn't have gone, then make the change again."
@@ -2861,7 +2861,7 @@
       "title": "{board} isn't saved: {why}",
       "detail": "{app} keeps the change and tries again until it is written",
       "params": {
-        "board": "the Board's name",
+        "board": "the Board",
         "why": "why its file couldn't be written",
         "app": "the app's name"
       },
@@ -2874,7 +2874,7 @@
       "from": "kit",
       "title": "{board} is saved",
       "params": {
-        "board": "the Board's name"
+        "board": "the Board"
       },
       "meaning": "A Board that couldn't be written before is written now, with every change made meanwhile.",
       "fix": "Nothing to do."
@@ -2887,7 +2887,7 @@
       "params": {
         "file": "the Board's file name, without .toml",
         "why": "what is wrong with the file, with its line",
-        "app": "the app's name"
+        "app": "the app"
       },
       "meaning": "A file where the folder's Boards are kept doesn't read as a Board (it was edited by hand, or by another version). It isn't changed or replaced, so nothing in it is lost.",
       "fix": "Correct the file, or remove it; the Board's file is a plain TOML file."
@@ -2898,7 +2898,7 @@
       "from": "kit",
       "title": "{name} has joined",
       "params": {
-        "name": "the name they gave"
+        "name": "a person"
       },
       "meaning": "Somebody new is in this hub: they opened the link of an invitation and joined.",
       "fix": "Nothing to do. People, in the hub's window, lists who is here, and the host can remove somebody there."
@@ -2946,7 +2946,7 @@
       "title": "Couldn't change what {name} may do",
       "detail": "{error}",
       "params": {
-        "name": "who",
+        "name": "a person",
         "error": "why"
       },
       "meaning": "That person may do what they could before.",
@@ -2959,7 +2959,7 @@
       "title": "Couldn't remove {name}",
       "detail": "{error}",
       "params": {
-        "name": "who",
+        "name": "a person",
         "error": "why"
       },
       "meaning": "That person is still in the hub.",
@@ -3038,7 +3038,7 @@
       "title": "Making {engine}'s virtual machine",
       "detail": "{line}",
       "params": {
-        "engine": "the container engine (Podman)",
+        "engine": "the container engine",
         "line": "the engine's latest line of progress"
       },
       "meaning": "The machine is being downloaded and made: the line under the title follows the engine's own progress.",
@@ -3051,7 +3051,7 @@
       "title": "{engine}'s virtual machine is made",
       "detail": "It starts when something needs it.",
       "params": {
-        "engine": "the container engine (Podman)"
+        "engine": "the container engine"
       },
       "meaning": "The machine exists. Nothing is running yet.",
       "fix": "Nothing to do: start the cell or the station again."
@@ -3063,7 +3063,7 @@
       "title": "Couldn't make {engine}'s virtual machine",
       "detail": "{error}",
       "params": {
-        "engine": "the container engine (Podman)",
+        "engine": "the container engine",
         "error": "why, in the engine's own words"
       },
       "meaning": "The machine was not made; nothing was left half done that Paperboat knows of.",
