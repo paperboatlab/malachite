@@ -93,7 +93,7 @@ export type HubConf = {
   conflicts: string[];
 };
 /** A hub this machine knows ($PAPERBOAT_HOME/hubs.toml). */
-export type Place = Exclude<HubPlace, "remote">;
+export type Place = Exclude<HubPlace, "remote" | "server">;
 export type KnownHub = {
   id: string;
   path: string;

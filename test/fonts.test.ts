@@ -38,13 +38,7 @@ test("titles and panel heads take the body face; only a note's headings take the
   );
   assert.deepEqual(
     lines.filter((l) => l.includes("--font-brand")).map((l) => l.split("{")[0].trim()),
-    [
-      ".doc h1, .livecol .cm-live .cm-lp-h1",
-      ".doc h2, .livecol .cm-live .cm-lp-h2",
-      ".doc h3, .livecol .cm-live .cm-lp-h3",
-      ".doc :is(h4, h5, h6), .livecol .cm-live :is(.cm-lp-h4, .cm-lp-h5, .cm-lp-h6)",
-      ".notebody :is(h1, h2, h3, h4, h5, h6)",
-    ],
+    [".doc h1", ".doc h2", ".doc h3", ".doc :is(h4, h5, h6)", ".notebody :is(h1, h2, h3, h4, h5, h6)"],
   );
 });
 
