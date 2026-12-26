@@ -650,6 +650,48 @@ test("a note renamed, moved or its folder renamed in another window goes on unde
   }
 });
 
+test("a note trashed or deleted while a window has typing in it isn't made again; it stays on screen till Restore", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const a = await t.open(),
+      b = await t.open();
+    await at(a, "alpha line");
+    await type(a, " one two");
+    await waitForFile(t.file, (s) => s.includes("alpha line one two"), 10_000);
+    const trash = () =>
+      b.evaluate(async () => {
+        const headers = { "content-type": "application/json" };
+        return (await fetch("/api/trash", { method: "POST", headers, body: '{"path":"a.md"}' })).status;
+      });
+    await type(a, " three"); // not saved yet
+    assert.equal(await trash(), 200);
+    const strip = a.locator(".note .file-strip");
+    await strip.filter({ hasText: "Moved to the trash" }).waitFor();
+    await a.waitForTimeout(1500); // a save would have come
+    assert.ok(!fs.existsSync(t.file), "it isn't made again");
+    await shows(a, "alpha line one two three");
+    await strip.getByRole("button", { name: "Restore" }).click();
+    await waitForFile(t.file, (s) => s.includes("alpha line one two three\n"), 10_000);
+    await strip.waitFor({ state: "detached" });
+    // and one that another program deletes: said the same way, with nothing to restore
+    fs.rmSync(t.file);
+    await at(a, "beta line");
+    await type(a, " four");
+    await strip.filter({ hasText: "This file is no longer there" }).waitFor();
+    assert.equal(await strip.getByRole("button", { name: "Restore" }).count(), 0);
+    await a.waitForTimeout(1500);
+    assert.ok(!fs.existsSync(t.file), "what was deleted isn't made again either");
+    await shows(a, "beta line four");
+    assert.equal(await question(a).count(), 0);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 test("a note trashed and another renamed to its name: a window with both open has one tab of it", {
   skip,
   timeout: 90_000,

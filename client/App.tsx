@@ -79,6 +79,7 @@ import { useHubNeeds } from "./hubNeeds.ts";
 import { useHubPageActs } from "./hubPageActs.ts";
 import { LinksPanel } from "./LinksPanel.tsx";
 import type { CodeLook } from "./Note.tsx";
+import { GoneBanner } from "./GoneBanner.tsx";
 import { NoteBay } from "./NoteBay.tsx";
 import { useNoteEditing } from "./noteEditing.tsx";
 import { mergeView } from "@paperboatlab/collab/merge/view";
@@ -87,6 +88,7 @@ import { OpenDialogs } from "./OpenDialogs.tsx";
 import { OtherPages } from "./OtherPages.tsx";
 import { useServerEvents } from "./serverEvents.ts";
 import { useSteadyKeys } from "./steadyKeys.ts";
+import { goneNotes, useGone } from "./useGone.ts";
 import { SharedStates } from "./sharedStates.ts";
 import { appBase, cellsSaid, guest, onCells, sharedHub } from "./guest.ts";
 import { freshUrl, onBack, onLeft, onWay, showsHub, tell, waitForHub, wayNow } from "./connection.ts";
@@ -256,11 +258,15 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   // typed in is left for another, and on an explicit save. Never in the way: a hub that keeps no versions says nothing.
   const checkpoint = useCallback(() => void api.checkpointHistory().catch(() => {}), []);
   const typedIn = useRef(new Set<string>()); // the files typed in since their last version
+  // the open files that are in the trash or deleted (useGone.ts): their text stays, and nothing is written to them
+  const gone = useGone();
+  const goneRef = useRef<ReturnType<typeof goneNotes>>(null!); // made below, with all that it takes
   // what is typed and not yet saved (useDraft.ts): saved 700 ms after the last key, on Ctrl S, and before what needs it
   const {
     liveText,
     liveFailed,
     liveEnded,
+    liveLeft,
     moved: draftMoved,
     savedAgain,
     restoreBlocked,
@@ -287,6 +293,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     later,
   } = useDraft({
     onMoved: (from, to) => movedToRef.current(from, to),
+    gone,
+    onGone: (p) => goneRef.current.went(p),
     session: (p) => sessions.get(p),
     locked: () => lockedRef.current,
     onSaved: (p) => {
@@ -370,6 +378,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     sessions,
     people,
     moved: liveMoved,
+    rejoin,
   } = useLive({
     onMoved: (from, to) => movedToRef.current(from, to),
     hub: wsId,
@@ -390,7 +399,12 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         if (currentRef.current === p) load(p, true);
       }
     },
-    reload: (p) => load(p, true),
+    reload: (p, had) => {
+      // what shows keeps the last of it, also before the file is asked for again
+      const n = noteRef.current;
+      if (had && n?.path === p) setNote({ ...n, text: had.text, body: split(had.text).body });
+      load(p, true, had);
+    },
     typed: (p) => ({ text: textOf(p), on: onDisk(p) }),
     settle: async () => {
       await saveAll();
@@ -546,6 +560,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     dropAll,
     dropDraft,
     fail,
+    gone,
+    onBack: (p) => void goneRef.current.back(p),
+    onGone: (p, had) => goneRef.current.went(p, had),
     loadLinks,
     liveView: () => liveView.current,
     loadRecent,
@@ -588,6 +605,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     noteRef,
     opener,
     patchIndex,
+    there: (items) => {
+      for (const p of gone.paths()) if (items.some((i) => i.path === p)) void goneRef.current.back(p);
+    },
     reload,
     saved,
     sessionNote,
@@ -797,6 +817,29 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     unsavedFiles,
   });
   movedToRef.current = movedTo;
+  goneRef.current = goneNotes({
+    gone,
+    current: () => currentRef.current,
+    note: () => noteRef.current,
+    plain: () => plainOf,
+    setNote,
+    setPlain,
+    textOf,
+    onDisk,
+    liveLeft,
+    saveAll,
+    dropDraft,
+    load,
+    rejoin,
+    moved: movedTo,
+    open: (p) => open(p),
+    closeTabs,
+    setAsk,
+    fail,
+  });
+  useEffect(() => {
+    for (const p of gone.paths()) if (p !== current && !strip.includes(p)) gone.back(p); // its tab is closed
+  }, [strip, current]);
   useEffect(() => setRevealed(null), [current]);
 
   const {
@@ -1253,7 +1296,17 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     t,
                     tabItems,
                     typed,
-                    notSaved: !!current && (clashed(current) || unsent.has(current)),
+                    notSaved: !!current && (clashed(current) || unsent.has(current) || gone.has(current)),
+                    gone: current && gone.has(current) && (
+                      <GoneBanner
+                        path={current}
+                        gone={gone.of(current)!}
+                        words={gone.words(current)}
+                        text={() => goneRef.current.textOf(current)}
+                        onRestore={(entry) => void goneRef.current.restore(current, entry)}
+                        onSaveAs={() => goneRef.current.saveAs(current)}
+                      />
+                    ),
                     unsaved,
                   }}
                 />

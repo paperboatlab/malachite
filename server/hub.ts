@@ -1263,8 +1263,8 @@ export class Hub {
 
   /** Writes a note; a sealed one refuses (corrections go in a new note). `base`: the hash of the text
    *  the new one was made on; a file that holds another by now (another window or program wrote it) is left, and said
-   *  (`MovedOn`), and one that was renamed or moved away isn't made again (`Moved`). Without one, written whatever is
-   *  there. */
+   *  (`MovedOn`), and one that was renamed or moved away (`Moved`), trashed or deleted (404) isn't made again. Without
+   *  one, written whatever is there. */
   write(rel: string, text: string, base?: string) {
     this.writable(rel);
     const abs = this.resolve(rel);
@@ -1273,6 +1273,9 @@ export class Hub {
       const now = fs.existsSync(abs) ? this.read(rel) : null;
       const to = base !== undefined ? this.movedTo(rel) : undefined;
       if (to) throw new Moved(rel, to);
+      // what is gone, to the trash or for good, isn't made again by a save of what was in it: it stays so until a Restore
+      if (base !== undefined && now === null)
+        throw new HubError(say("malachite.msg.file-not-found", { path: rel }), 404);
       if (now !== null && split(now).props.sealed)
         throw new HubError(say("malachite.msg.note-sealed", { path: rel }), 409);
       if (split(text).props.sealed) throw new HubError(say("malachite.msg.seal-by-writing"), 409);

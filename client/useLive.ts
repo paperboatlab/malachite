@@ -35,6 +35,8 @@ const atFile = (path: string, leaves = false) => {
   void ask("/api/live/workspace", { method: "POST", body, keepalive: true }).catch(() => {});
 };
 
+export type Had = { text: string; file: string; sent: string[] };
+
 export function useLive(o: {
   hub: string | null;
   note: NoteData | null;
@@ -43,7 +45,9 @@ export function useLive(o: {
   changed: (path: string, text: string) => void;
   saved: (path: string) => void;
   failed: (path: string, text: string, why: string, shown: boolean) => void;
-  reload: (path: string) => void;
+  /** `had`, of a note whose file is gone (or sealed): what this window had of it, what the file had, and what it may
+   *  have by now. */
+  reload: (path: string, had?: Had) => void;
   /** What is typed in a file and not saved yet, and the text of the file it is typed on. */
   typed: (path: string) => { text: string | undefined; on: string | undefined };
   /** Others are on the hub from now on: what is typed is saved in the files before this window joins them. */
@@ -102,6 +106,7 @@ export function useLive(o: {
   );
 
   const [shared, setShared] = useState(sharedHub);
+  const [rejoined, setRejoined] = useState(0); // a file that was gone is back: its note is joined again
   // a file others don't see is this window's alone
   const path = o.hub && !o.note?.path.split("/").some((part) => part.startsWith(".")) ? o.note?.path : undefined;
   const sealed = o.note?.sealed;
@@ -127,7 +132,7 @@ export function useLive(o: {
     );
     if (typed.text !== undefined) made.source(typed.text);
     return made;
-  }, [path, sealed, sessions, socket, shared]);
+  }, [path, sealed, sessions, socket, shared, rejoined]);
   last.current = session;
 
   useEffect(() => {
@@ -218,7 +223,12 @@ export function useLive(o: {
             const large = status.joined && session.tooLarge;
             const file = guest || large ? session.confirmed : session.file;
             current.current.ended(p, session.text, file, session.sent(), large);
-          } else if (current.current.note?.path === p) current.current.reload(p);
+          } else if (current.current.note?.path === p)
+            current.current.reload(p, {
+              text: session.text,
+              file: session.file,
+              sent: [session.confirmed, ...session.sent()],
+            });
         } else if (status.head === "saved" && status.joined) current.current.saved(p);
         else if (status.joined && status.why)
           current.current.failed(p, session.text, status.why, current.current.note?.path === p);
@@ -228,11 +238,13 @@ export function useLive(o: {
     session.show();
     return () => void session.part();
   }, [sessions, session]);
+  const rejoin = useCallback(() => setRejoined((n) => n + 1), []);
   const status = session?.status();
   return {
     session: status?.off || status?.gone ? undefined : session,
     sessions,
     people,
     moved,
+    rejoin,
   };
 }

@@ -32,6 +32,10 @@ export function useDraft(o: {
   onSaved: (path: string) => void;
   /** A save said its file is called `to` now: the whole window follows (and calls `moved` here). */
   onMoved: (from: string, to: string) => void;
+  /** The files that aren't there any more, to which nothing is written (useGone.ts). */
+  gone: { has: (path: string) => boolean; words: (path: string) => string };
+  /** A save found its file gone. */
+  onGone: (path: string) => void;
   /** A key in a file: its text, and whether it is the first key in that file since the last save or discard. */
   onTyped: (path: string, text: string, first: boolean) => void;
   /** The file read `mine` and now reads `merged`: its editor takes the difference, if one shows it, the caret and
@@ -175,7 +179,7 @@ export function useDraft(o: {
   const write = useCallback(
     async (p: string) => {
       let text = textOf(p); // none: saved or dropped meanwhile
-      if (text === undefined || held.current.has(p)) return;
+      if (text === undefined || held.current.has(p) || on.current.gone.has(p)) return;
       const locked = on.current.locked();
       if (locked) {
         dropDraft(p);
@@ -219,6 +223,11 @@ export function useDraft(o: {
               if (mine === undefined || tries === 5) return;
               text = mine;
               continue;
+            }
+            if ((e as { id?: string }).id === "malachite.msg.file-not-found") {
+              markUnsent(p, true);
+              on.current.onGone(p); // trashed or deleted: what is typed stays here
+              return;
             }
             if (e instanceof NoAnswer) unsure.current.set(p, [text, ...(unsure.current.get(p) ?? [])]);
             const theirs = movedOn(e);
@@ -273,6 +282,10 @@ export function useDraft(o: {
     (p: string) => {
       const answer = answering.current.get(p);
       if (answer) return answer;
+      if (on.current.gone.has(p)) {
+        if (textOf(p) !== undefined) failed(p, on.current.gone.words(p)); // Ctrl S, or Save in a question
+        return chain.current;
+      }
       if (held.current.has(p)) setClash(p);
       else if (!queued.current.has(p)) {
         queued.current.add(p); // Ctrl S heard twice (the editor's key and the window's): one save
@@ -283,7 +296,7 @@ export function useDraft(o: {
       }
       return chain.current;
     },
-    [write],
+    [write, textOf, failed],
   );
   const asking = useRef(o.asking);
   asking.current = o.asking;
@@ -347,7 +360,7 @@ export function useDraft(o: {
     }, 700);
   }, []);
   useEffect(() => {
-    if (!o.asking && draft.current && !o.session?.(draft.current.path)) arm();
+    if (!o.asking && draft.current && !o.session?.(draft.current.path) && !o.gone.has(draft.current.path)) arm();
   }, [o.asking, arm]);
   /** `from` (a file or a folder) is called `to` now: what is typed in it and not saved, and the text that was typed
    *  on, go on under the new name, and are saved there. */
@@ -381,7 +394,7 @@ export function useDraft(o: {
       draft.current = { path, text };
       if (!was) setDirty(true); // no state set on the other keys: not even one that ends up the same redraws
       on.current.onTyped(path, text, was?.path !== path);
-      if (!on.current.session?.(path)) arm();
+      if (!on.current.session?.(path) && !on.current.gone.has(path)) arm();
     },
     [arm],
   );
@@ -449,12 +462,22 @@ export function useDraft(o: {
     void send(p);
     return true;
   };
+  /** `p` was edited together when its file went: what the server hasn't written of it is held here, made on what the
+   *  file had, as `liveEnded` holds it. */
+  const liveLeft = (p: string, text: string, file: string, sent: string[], shown: boolean) => {
+    if (textOf(p) === undefined && text === file) return;
+    hold(p, text, shown);
+    disk.current.set(p, file);
+    unsure.current.set(p, [...sent, file]);
+  };
   // Closing or leaving the page asks while something typed isn't saved; a Paperboat window names the files and offers
   // to save them.
   useUnsavedFiles(unsavedFiles().map(baseName), async () => {
     await saveAll();
     const why = unsavedFiles()
-      .map((p) => (held.current.has(p) ? clashTitle(p) : whys.current.get(p)))
+      .map((p) =>
+        on.current.gone.has(p) ? on.current.gone.words(p) : held.current.has(p) ? clashTitle(p) : whys.current.get(p),
+      )
       .find(Boolean);
     if (why) throw new Error(why);
   });
@@ -462,6 +485,7 @@ export function useDraft(o: {
     liveText,
     liveFailed,
     liveEnded,
+    liveLeft,
     moved,
     savedAgain,
     restoreBlocked,

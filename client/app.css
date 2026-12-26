@@ -198,6 +198,7 @@ a.wl.miss:hover, .wl.miss:hover, .pm-doc .miss:hover, .pm-doc .miss a:hover, .pm
 .nudge { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 8px 8px; padding: 6px 6px 6px 10px; border: 1px solid var(--line-strong, var(--line)); border-radius: var(--radius-md); background: var(--surface-panel, var(--surface)); font-size: var(--size-2xs); }
 .nudge code { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 .crumb + .nudge { margin: 8px 16px; flex: none; }   /* the whole note's: under its head */
+.note > .file-strip { margin: var(--space-2) var(--space-2) 0; flex: none; }   /* in the trash, or gone */
 button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-size: inherit; }   /* a link to a part of the window */
 .runcard .olabel { margin: 0 12px 4px; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 /* a linked .psf / .pst drawn read-only (FlowCard.tsx): the run card's frame round the kit's FlowPreview */
