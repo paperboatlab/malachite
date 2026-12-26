@@ -9,7 +9,7 @@ import { hubLinks } from "../client/graphLinks.ts";
 import { split } from "../server/note.ts";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { Hub, ignoreTest, machine, Moved, MovedOn } from "../server/hub.ts";
+import { Hub, HubError, ignoreTest, machine, Moved, MovedOn } from "../server/hub.ts";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 import { twoCases } from "./browser.ts";
@@ -94,8 +94,25 @@ test("a save of a file that was renamed or moved away is refused with its new na
   // another file takes the old name and is then deleted by another program: the move before it isn't its own
   v.write(p, text);
   fs.rmSync(path.join(v.root, p));
-  save(p);
-  assert.equal(v.read(p), text + "typed on\n");
+  assert.equal(v.movedTo(p), undefined);
+  // and what is gone isn't made again by a save of what was in it, nor what is in the trash
+  const gone = (e: unknown) => e instanceof HubError && e.status === 404;
+  assert.throws(() => save(p), gone);
+  assert.throws(() => save("lab/pump-2.md"), gone);
+  assert.ok(!fs.existsSync(path.join(v.root, p)) && !fs.existsSync(path.join(v.root, "lab/pump-2.md")));
+  // nor its folder, when that went too: Restore puts it back under its own name
+  v.trash("lab");
+  assert.throws(() => save("lab/pump-2.md"), gone);
+  assert.ok(!fs.existsSync(path.join(v.root, "lab")), "the folder isn't made again");
+});
+
+test("an old name that another program's file took, which then went to the trash, leads nowhere", () => {
+  const v = new Hub(tmp());
+  const p = v.create("notes", "Pump");
+  v.rename(p, "notes/pump-1.md");
+  fs.writeFileSync(path.join(v.root, p), "# another file\n");
+  v.trash(p);
+  assert.equal(v.movedTo(p), undefined);
 });
 
 test("a rename only in case: a save by the old name is refused with the new one, and another file stays in the way", {

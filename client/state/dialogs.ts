@@ -30,7 +30,8 @@ export type DialogsView = {
   dlg: OpenAsk;
   /** A folder opened that isn't a hub: its name and path. */
   notHub: { name: string; path: string } | null;
-  unsaved: { closing?: string; then: () => void } | null;
+  /** `path`: the file that is closed, when it isn't the shown one. */
+  unsaved: { closing?: string; path?: string; then: () => void } | null;
   /** `chosen`: the part of its value that typing replaces (from, to), else all of it. */
   ask: (Ask & { chosen?: [number, number] }) | null;
   /** New note from a template: the picker. */
