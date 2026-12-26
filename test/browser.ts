@@ -46,6 +46,10 @@ export const skip = !built ? "no dist/ (npm run build)" : !chrome && "no Chrome 
 /** The window keys of a Paperboat window, for `addInitScript`: the page then draws its own minimise, maximise and close. */
 export const PAPERBOAT_WINDOW = `window.paperboatWindow = { platform: "linux", minimize() {}, toggleMaximize() {}, close() {}, setZoom() {}, onMaximized(fn) { fn(false); return () => {}; } };`;
 
+/** A Paperboat window that keeps what it is told is unsaved, and how to save that. */
+export const TOLD = `${PAPERBOAT_WINDOW} window.paperboatWindow.unsaved = (names, save) => Object.assign(window, { named: names, saveNamed: save });`;
+export type Told = { named?: string[]; saveNamed: () => Promise<unknown> };
+
 /** A new empty folder under the system's temporary folder, by its real path (the server compares real paths). */
 export const tempDir = (prefix: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
 

@@ -170,15 +170,9 @@ export function useLive(o: {
       if (!e.persisted && sharedHub() && connected())
         void request("leave", { window: windowId, closing: true }, true).catch(() => {});
     };
-    // as for a note edited alone, closing the page asks while words typed here haven't reached the server
-    const unsent = (e: BeforeUnloadEvent) => {
-      if ([...sessions.values()].some((s) => s.pending)) e.preventDefault();
-    };
     addEventListener("offline", offline);
     addEventListener("pagehide", leave);
-    addEventListener("beforeunload", unsent);
     return () => {
-      removeEventListener("beforeunload", unsent);
       removeEventListener("offline", offline);
       removeEventListener("pagehide", leave);
       socket.close();

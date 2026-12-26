@@ -11,8 +11,9 @@
 import type { LiveSession } from "./liveSession.ts";
 import type { Toast } from "@paperboatlab/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { baseName } from "@paperboatlab/ui/workspace";
+import { baseName, useUnsavedFiles } from "@paperboatlab/ui/workspace";
 import { api, movedOn, NoAnswer, wentTo } from "./api.ts";
+import { clashTitle } from "./ClashDialog.tsx";
 import { sameNote } from "./editor/mergeDoc.ts";
 import { extOf } from "./files.tsx";
 import { toast } from "./help.ts";
@@ -80,17 +81,10 @@ export function useDraft(o: {
   const refused = useRef(new Map<string, string>());
   /** The files with an answer being carried out: their saves wait for it, and ask nothing meanwhile. */
   const answering = useRef(new Map<string, Promise<void>>());
-  // leaving the page (a reload, a morph, the window closing) asks while something typed isn't saved
-  const unwritten = dirty || others.size > 0;
-  useEffect(() => {
-    if (!unwritten) return;
-    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
-    addEventListener("beforeunload", ask);
-    return () => removeEventListener("beforeunload", ask);
-  }, [unwritten]);
-
   const saved = useRef(""); // "<path>:<mtime>" of this page's last save: its watcher event is not news
   const failures = useRef(new Map<string, { id: number; detail?: string }>());
+  /** Why the last save of each file didn't work, for whoever asked to save all before closing the window. */
+  const whys = useRef(new Map<string, string>());
   const timer = useRef<number | undefined>(undefined);
   /** Saves go one at a time, so none is taken for another's change. */
   const chain = useRef(Promise.resolve());
@@ -138,6 +132,7 @@ export function useDraft(o: {
       const message = toast("malachite.msg.save-failed", { name: baseName(p), error });
       const id = show({ id: failures.current.get(p)?.id, ...message });
       failures.current.set(p, { id, detail: message.detail });
+      whys.current.set(p, error);
     },
     [show],
   );
@@ -187,11 +182,18 @@ export function useDraft(o: {
         show(toast("malachite.msg.not-saved-example", { why: locked }));
         return;
       }
+      whys.current.delete(p);
       const session = on.current.session?.(p);
       if (session) {
-        await session.save();
+        const { movedOn: typedPast } = await session.save(); // not `movedOn` of api.ts, a refused PUT's
         const { why } = session.status();
         if (why && textOf(p) !== undefined) failed(p, why);
+        // Written as asked, and somebody typed since: what was typed here is at the hub, which writes it. No failure.
+        else if (typedPast && !session.pending && textOf(p) !== undefined) {
+          dropDraft(p);
+          on.current.onSaved(p);
+          savedAgain(p);
+        }
         return;
       }
       saving.current = p;
@@ -254,7 +256,10 @@ export function useDraft(o: {
         savedAgain(p);
       } catch (e) {
         markUnsent(p, textOf(p) !== undefined); // not: dropped while it was on its way
-        if (e instanceof NoAnswer && e.again) return; // held: the window says so, and saves it once the server is back
+        if (e instanceof NoAnswer && e.again) {
+          whys.current.set(p, e.message);
+          return; // held: the window says so, and saves it once the server is back
+        }
         const error = (e as Error).message ?? String(e);
         failed(p, error);
       } finally {
@@ -444,6 +449,15 @@ export function useDraft(o: {
     void send(p);
     return true;
   };
+  // Closing or leaving the page asks while something typed isn't saved; a Paperboat window names the files and offers
+  // to save them.
+  useUnsavedFiles(unsavedFiles().map(baseName), async () => {
+    await saveAll();
+    const why = unsavedFiles()
+      .map((p) => (held.current.has(p) ? clashTitle(p) : whys.current.get(p)))
+      .find(Boolean);
+    if (why) throw new Error(why);
+  });
   return {
     liveText,
     liveFailed,

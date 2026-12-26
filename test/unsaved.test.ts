@@ -1,18 +1,19 @@
 // A save that fails keeps the text (malachite#530): "Save changes?" answered with Save goes on only when the save
 // worked, and what is typed in a note stays, with its mark, while another shows, until a save of it works or Don't
-// save drops it. The failing write is a real one: a folder of a hub of the test's own made read-only. Needs the
-// build (dist/) and a Chrome; not as root (a read-only folder stops nothing), not on Windows.
+// save drops it. A Paperboat window is told the files that aren't saved, to name them when it is closed and to save
+// them. The failing write is a real one: a folder of a hub of the test's own made read-only. Needs the build (dist/)
+// and a Chrome; not as root (a read-only folder stops nothing), not on Windows.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
+import { makeHub, skip, startApp, tempDir, TOLD, waitForFile, type Told } from "./browser.ts";
 
 const cannot =
   skip || (process.platform === "win32" || process.getuid?.() === 0 ? "a read-only folder can't be made here" : false);
 
-async function rig() {
+async function rig(init?: string) {
   const tmp = tempDir("mlc-unsaved-"),
     hub = makeHub(path.join(tmp, "hub"), { id: "h_unsaved", name: "Unsaved hub" });
   fs.writeFileSync(path.join(hub, "index.md"), "# Home\n");
@@ -22,6 +23,7 @@ async function rig() {
   }
   const app = await startApp(hub, { tmp });
   const page = await (await app.browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+  if (init) await page.addInitScript(init);
   await page.goto(app.url);
   const file = (n: string) => path.join(hub, n, `${n}.md`);
   const readOnly = (n: string, on: boolean) => fs.chmodSync(path.join(hub, n), on ? 0o555 : 0o755);
@@ -448,6 +450,72 @@ test("two windows on one note: the one whose save failed says it isn't saved, un
     await page.keyboard.press("ControlOrMeta+s");
     await waitForFile(file("one"), (t) => t.includes("From here.") && t.includes("# one and two"));
     await head(page, "saved");
+  } finally {
+    await close();
+  }
+});
+
+test("closing the window: each file with unsaved work is named, and Save writes them or says why it can't", {
+  skip: cannot,
+  timeout: 90_000,
+}, async () => {
+  const { page, read, readOnly, file, close } = await rig(TOLD);
+  try {
+    const named = (names: string[]) =>
+      page.waitForFunction(
+        (want) => JSON.stringify([...((window as unknown as Told).named ?? [])].sort()) === want,
+        JSON.stringify(names),
+        { timeout: 5000 },
+      );
+    const save = () =>
+      page.evaluate(() =>
+        (window as unknown as Told).saveNamed().then(
+          () => "saved",
+          (e: Error) => e.message,
+        ),
+      );
+    const asks = () => page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+    await show(page, "two");
+    await show(page, "one");
+    await named([]);
+    assert.equal(await asks(), false);
+
+    // one file
+    readOnly("one", true);
+    await typeIn(page, "one", " First words.");
+    await named(["one.md"]);
+    assert.equal(await asks(), true);
+    assert.match(await save(), /permission|EACCES/i);
+    await named(["one.md"]);
+    readOnly("one", false);
+    assert.equal(await save(), "saved");
+    await named([]);
+    assert.match(read("one"), /First words/);
+    assert.equal(await asks(), false);
+
+    // several, one of them not shown
+    readOnly("one", true);
+    readOnly("two", true);
+    await typeIn(page, "one", " More words.");
+    await typeIn(page, "two", " Second words.");
+    await named(["one.md", "two.md"]);
+    readOnly("two", false);
+    assert.match(await save(), /permission|EACCES/i);
+    await named(["one.md"]);
+    assert.match(read("two"), /Second words/);
+    readOnly("one", false);
+    assert.equal(await save(), "saved");
+    await named([]);
+    assert.match(read("one"), /More words/);
+
+    // changed on disk in the line typed in: it waits for an answer, and Save says so
+    readOnly("one", true);
+    await typeIn(page, "one", " Mine.");
+    await named(["one.md"]);
+    fs.writeFileSync(file("one"), "# one\n\nSomething else.\n");
+    readOnly("one", false);
+    assert.equal(await save(), "one.md changed on disk");
+    await named(["one.md"]);
   } finally {
     await close();
   }
