@@ -46,7 +46,7 @@ eval = "const p = document.querySelector('[data-help=\"malachite.panel.files\"]'
 [[mark]]
 kind = "number"
 n = 1
-on = { text = "19", in = { help = "malachite.panel.files" } }
+on = { text = "22", in = { help = "malachite.panel.files" } }
 place = "bottom-right"
 
 [[mark]]

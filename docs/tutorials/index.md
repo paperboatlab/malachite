@@ -21,7 +21,7 @@ A tutorial takes you from the start to a result, with everything you type on the
 
 Paperboat fetches both from GitHub by itself. Press {kbd}`Ctrl K` and type the example's name.
 
-| ![Two plots of a level sensor's calibration, drawn by a Julia file in a lab note.](../shots/malachite-examples-tank-lab-light.webp) | ![A note about a guitar pedal and a drawing of its signal chain.](../shots/malachite-examples-my-hub-light.webp) |
+| ![Two plots of a level sensor's calibration, drawn by a Julia file in a lab note.](../shots/malachite-examples-tank-lab-light.webp) | ![A note about a guitar pedal, with a drawing of its signal chain and below it its box as a 3D model.](../shots/malachite-examples-my-hub-light.webp) |
 | --- | --- |
 | **Tank Lab** | **My Hub** |
 | A lab notebook about one water tank. It has a step response with a picture, a video, formulas and cells, a protocol with a PDF, a drifting sensor with its calibration, a test plan with a diagram, and a board. | A student's hub, with small things from every app: two homeworks with Python and Julia, a guitar pedal with a model, a flow and a 3D model of its box, a flow that waters a balcony, a to-do list and a journal. |
