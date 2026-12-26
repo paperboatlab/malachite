@@ -190,10 +190,11 @@ export function useDraft(o: {
       whys.current.delete(p);
       const session = on.current.session?.(p);
       if (session) {
-        const { movedOn: typedPast } = await session.save(); // not `movedOn` of api.ts, a refused PUT's
+        const { movedOn: typedPast, why: said } = await session.save(); // not `movedOn` of api.ts, a refused PUT's
         const { why, gone } = session.status();
+        const reason = said ?? why;
         if (gone) on.current.onGone(p, session.had());
-        else if (why && textOf(p) !== undefined) failed(p, why);
+        else if (reason && textOf(p) !== undefined) failed(p, reason);
         // Written as asked, and somebody typed since: what was typed here is at the hub, which writes it. No failure.
         else if (typedPast && !session.pending && textOf(p) !== undefined) {
           dropDraft(p);
