@@ -275,6 +275,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     unsavedFiles,
     textOf,
     saveAll,
+    setAside,
     showDraft,
     fromDisk,
     onDisk,
@@ -987,6 +988,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     ws,
     wsRef,
     saveAll,
+    setAside,
     unsavedFiles,
     switching,
     leave,
@@ -1334,13 +1336,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         <HubDialogs {...{ answerHub, answering, apps, fail, home, hub, loadShelf, pickFolder, setHubs, show }} />
         <OpenDialogs
           {...{
-            dropAll,
             saveAll,
             unsavedFiles,
             copyExample,
             current,
             describe,
-            dropDraft,
             entries,
             hubs,
             nameFromTemplate,

@@ -4,7 +4,7 @@
 // question about its packages, Switch app, and the offer of an example's package. Pure; test/dialogsState.test.ts runs it.
 import type { Ask, OfferedAddon } from "@paperboatlab/ui";
 import type { SwitchItem } from "@paperboatlab/ui/workspace";
-import type { Others } from "../../shared/otherWindows.ts";
+import type { Found } from "../../shared/otherWindows.ts";
 import type { HubPackages } from "../api.ts";
 import type { Brought } from "../hubAsk.ts";
 
@@ -31,8 +31,9 @@ export type DialogsView = {
   dlg: OpenAsk;
   /** A folder opened that isn't a hub: its name and path. */
   notHub: { name: string; path: string } | null;
-  /** `others`: what other windows of the hub hold, which goes with it; then `then` is told what was answered. */
-  unsaved: { closing?: string; others?: Others; then: (answer?: "save" | "drop") => void } | null;
+  /** `others`: what other windows of the hub hold, which goes with it, and those that didn't answer; then `then` is
+   *  told what was answered. */
+  unsaved: { closing?: string; others?: Found; then: (answer: "save" | "drop") => void } | null;
   /** `chosen`: the part of its value that typing replaces (from, to), else all of it. */
   ask: (Ask & { chosen?: [number, number] }) | null;
   /** New note from a template: the picker. */

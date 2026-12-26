@@ -14,10 +14,10 @@ import {
   serverReplaced,
 } from "@paperboatlab/ui/workspace";
 import { HUB_HEADER, hubTag } from "../shared/hubTag.ts";
-import type { Question } from "../shared/otherWindows.ts";
+import type { Question, Told } from "../shared/otherWindows.ts";
 import { appBase, GONE, type Gone, guest, goneBy, sayCells, sharedHub } from "./guest.ts";
 import { toast } from "./help.ts";
-import { answerWindows } from "./otherWindows.ts";
+import { answerWindows, heardWindows } from "./otherWindows.ts";
 
 /** "lost": nothing answers; "other": something else does, or another server on another hub; "switched": the server
  *  opened another hub than the page's, or closed it; a guest's: signed out, the hub closed. */
@@ -92,8 +92,10 @@ export const ledNow = () => led;
 /** An event to the page as if the server had sent it. */
 export const tell = (e: Record<string, unknown>) => {
   if (e.type === "alive" && !sharedHub()) return;
-  // another window of the hub asks what this one holds unsaved (also while this one waits for another hub)
-  if (e.type === "windows") return void answerWindows(e as Question, e.hub === place, windowId);
+  // the windows of the hub, before it closes or switches (also while this one waits for another): another one asks what
+  // this one holds unsaved, or a round this one asked for is over
+  if (e.type === "windows")
+    return e.do === "found" ? heardWindows(e as Told) : void answerWindows(e as Question, e.hub === place, windowId);
   if (way === "switched") {
     // what is said now is about the other hub
     if (e.type === "workspace") void look();

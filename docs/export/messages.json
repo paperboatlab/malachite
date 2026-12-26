@@ -2158,18 +2158,19 @@
       "fix": "A window with everything saved shows the open hub by itself. One with something not saved goes on once its own hub is open again; or copy it, then reload."
     },
     {
-      "id": "malachite.msg.windows-unsaved",
+      "id": "malachite.msg.windows-asked",
       "level": "error",
       "from": "server",
-      "title": "another window of this hub has text that isn't saved, or didn't answer",
-      "meaning": "The hub was about to be closed or switched, which closes it for every window of it. The page asks about what isn't saved in the others before anything closes.",
-      "fix": "Answer the window's question: Save, Don't save or Cancel."
+      "title": "the other windows of this hub are asked what isn't saved, before it closes",
+      "meaning": "The hub was about to be closed or switched, which closes it for every window of it. The page hears what the others hold, asks about it, and asks again to close.",
+      "fix": "Nothing to do in the page. A program that switches the hub names no window, and isn't held back."
     },
     {
       "id": "malachite.msg.window-unsaved",
       "level": "error",
-      "from": "server",
-      "title": "{name} isn't saved in another window of this hub, so the hub stays open{why}",
+      "from": "page",
+      "title": "{name} isn't saved",
+      "detail": "It is open in another window of this hub and couldn't be saved{why}. The hub stays open.",
       "params": {
         "name": "the file's name",
         "why": "why its save failed there, when that window said"
@@ -2180,8 +2181,9 @@
     {
       "id": "malachite.msg.window-silent",
       "level": "error",
-      "from": "server",
-      "title": "another window of this hub didn't answer, so {name} may not be saved: the hub stays open",
+      "from": "page",
+      "title": "{name} may not be saved",
+      "detail": "It is open in another window of this hub, which didn't answer. The hub stays open.",
       "params": {
         "name": "the file's name"
       },

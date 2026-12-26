@@ -20,15 +20,25 @@ import {
 } from "@paperboatlab/ui/workspace";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { patch, split } from "../shared/frontmatter.ts";
-import type { Others, Said } from "../shared/otherWindows.ts";
+import { type Found, type Left, type Said, unnamed } from "../shared/otherWindows.ts";
 import { api, type Entered, type KnownHub, type NoteData, type Workspace } from "./api.ts";
 import { showsHub } from "./connection.ts";
 import { createExampleOfferAdapter } from "./exampleOfferAdapter.ts";
 import type { Mode } from "./commands.ts";
 import { extOf } from "./files.tsx";
 import { failed, HELP, toast } from "./help.ts";
+import { roundOf } from "./otherWindows.ts";
 import { useDialogs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
+
+/** A switch held back: a question to ask first, or a note that couldn't be saved. */
+class HeldBack extends Error {
+  found: Found;
+  constructor(found: Found) {
+    super("held back");
+    this.found = found;
+  }
+}
 
 /** The example this window opened (paperboat example open's ?example=…): read once, at load. */
 export const opened = exampleFromUrl(location.search);
@@ -40,6 +50,8 @@ export type HubFlowOf = {
   dropDraft: (path?: string) => void;
   saveAll: (paths?: string[]) => Promise<boolean>;
   unsavedFiles: () => string[];
+  /** Holds autosave back while a Don't save is on its way (useDraft.ts). */
+  setAside: (is: boolean) => void;
   example: { id: string; name?: string } | undefined;
   examples: Example[];
   fail: (e: unknown, title?: string) => number;
@@ -74,6 +86,7 @@ export function useHubFlow(o: HubFlowOf) {
     dropDraft,
     saveAll,
     unsavedFiles,
+    setAside,
     example,
     examples,
     fail,
@@ -113,69 +126,113 @@ export function useHubFlow(o: HubFlowOf) {
     loadRecent();
   };
   /** A switch asked for here. Nothing is typed into the hub that is left while it is on its way: its pages take no
-   *  keys, the window's own still do. */
-  const change = async (asked: Promise<Entered>) => {
+   *  keys, the window's own still do. `drop`: the files Don't save was answered for, dropped once the hub goes. */
+  const change = async (asked: Promise<Entered>, drop: string[] = []) => {
     const pages = document.querySelector<HTMLElement>("main.pages");
     switching.current = true;
     if (pages) pages.inert = true;
     try {
-      enter(await asked);
+      const r = await asked;
+      for (const p of drop) dropDraft(p);
+      enter(r);
     } finally {
       switching.current = false;
       if (pages) pages.inert = false;
     }
   };
-  // The hub goes for every window of it (malachite#541): the server holds a switch back while another window holds
-  // unsaved text, or didn't answer, and always when this one asks (`check`).
-  /** Held back: the question, for this window's files and the others' at once, then `again` with the answer. False:
-   *  `e` is something else. */
-  const asksFirst = (e: unknown, again: (said: Said) => void) => {
-    const others = (e as { body?: { others?: Others } }).body?.others;
-    if (!others) return false;
-    opener.clear();
-    setDlg("");
-    const then = (answer: "save" | "drop" = "save") => again({ others: { answer, held: others.held } });
-    setUnsaved({ closing: "the hub", others: others.held.length || others.silent ? others : undefined, then });
-    return true;
+  // ── the hub goes for every window of it (malachite#541, shared/otherWindows.ts) ──
+  /** `send`'s switch: the server holds it back while it asks the page's other windows, says what they hold on this
+   *  window's event stream, and lets `send` through once all of it is answered for. `mine`: this window's files that
+   *  are. */
+  const through = async (send: (said: Said) => Promise<Entered>, said: Said, mine: string[]): Promise<Entered> => {
+    for (;;)
+      try {
+        return await send(said);
+      } catch (e) {
+        const round = (e as { body?: { asked?: number } }).body?.asked;
+        if (round === undefined) throw e;
+        const found = await roundOf(round);
+        // nothing left to ask (this window's own autosaved meanwhile, too): the switch goes on
+        if (found.left.length || unnamed(found, said.others) || unsavedFiles().some((p) => !mine.includes(p)))
+          throw new HeldBack(found);
+        said = { ...said, round };
+      }
   };
-  /** A switch this window has its own unsaved files to ask about: with the others', in one question. */
-  const own = (): Said => (unsavedFiles().length ? { check: true } : {});
+  /** The toast of a note a window couldn't save when Save was answered. */
+  const notSaved = ({ file, why, silent }: Left) => {
+    const name = baseName(file);
+    if (silent) return toast("malachite.msg.window-silent", { name });
+    // the reason without the name it begins with: the title has it
+    const reason = why?.startsWith(`${name} `) ? why.slice(name.length + 1).replace(/^couldn't be saved: /, "") : why;
+    return toast("malachite.msg.window-unsaved", { name, why: reason ? `: ${reason}` : "" });
+  };
+  /** A switch this window asks for: `send` its request, `run` what shows it on its way. Held back, it asks one question
+   *  for this window's files and the others' at once, and goes again with the answer. */
+  const leaving = (
+    send: (said: Said) => Promise<Entered>,
+    run: (going: () => Promise<void>) => Promise<unknown> = (going) => going(),
+    failedToGo: (e: unknown) => void = fail,
+  ) => {
+    const go = (said: Said, mine: string[] = []) => {
+      const drop = said.others?.answer === "drop";
+      setAside(drop);
+      void run(() => change(through(send, said, mine), drop ? mine : []))
+        .catch((e) => {
+          if (!(e instanceof HeldBack)) return failedToGo(e);
+          const { found } = e,
+            [left] = found.left;
+          opener.clear();
+          if (left) return void show(notSaved(left));
+          setDlg("");
+          const typed = unsavedFiles(),
+            then = (answer: "save" | "drop") =>
+              go({ others: { answer, named: found.held, silent: found.silent } }, typed);
+          setUnsaved({
+            closing: "the hub",
+            others: found.held.length || found.silent.length ? found : undefined,
+            then,
+          });
+        })
+        .finally(() => setAside(false));
+    };
+    // with files of its own unsaved, the window hears of the others' first: one question, not one after the other
+    return () => go(unsavedFiles().length ? { check: true } : {});
+  };
   /** A folder or a file by its path: its hub opens; a plain folder asks to become one (NotAHub). Start, the
    *  well and Open a hub show it opening until it is open (a big hub indexes first), and a failure in place. */
   const openPath = (p: string, make = false) => {
-    const go = (said: Said = {}) =>
-      void opener
-        .open({ name: baseName(p), path: p }, () => change(api.enter({ path: p, make }, said)))
-        .catch((e) => {
-          const nh = (e as { body?: { notHub?: { name: string; path: string } } }).body?.notHub;
-          if (nh) {
-            opener.clear();
-            setDlg("");
-            setNotHub(nh);
-          } else if (!asksFirst(e, go)) fail(e);
-        });
+    const go = leaving(
+      (said) => api.enter({ path: p, make }, said),
+      (going) => opener.open({ name: baseName(p), path: p }, going),
+      (e) => {
+        const nh = (e as { body?: { notHub?: { name: string; path: string } } }).body?.notHub;
+        if (nh) {
+          opener.clear();
+          setDlg("");
+          setNotHub(nh);
+        } else fail(e);
+      },
+    );
     if (!unsavedFiles().length) return go();
     void saveAll().then((ok) => (ok ? go() : setDlg(""))); // a text that can't be saved keeps this hub open
   };
-  /** What is typed and not yet saved asks first (Save, Don't save, Cancel), then `then` runs. */
-  const guard = (closing: string | undefined, then: () => void) => {
+  /** What is typed and not yet saved asks first (Save, Don't save, Cancel), then `run`. `closing`: the Launcher takes
+   *  the window, and Don't save drops what was asked about, and nothing else of the page's. */
+  const guard = (closing: string | undefined, run: () => void) => {
     const typed = unsavedFiles();
-    if (closing ? typed.length : current && typed.includes(current)) setUnsaved({ closing, then });
-    else then();
+    if (!(closing ? typed.length : current && typed.includes(current))) return run();
+    const then = (answer: "save" | "drop") => {
+      if (closing && answer === "drop") for (const p of typed) dropDraft(p);
+      run();
+    };
+    setUnsaved({ closing, then });
   };
-  const switchHub = (id: string) => {
-    const go = (said: Said) =>
-      void opener
-        .open({ name: hubs.find((h) => h.id === id)?.name ?? "the hub", hub: id }, () =>
-          change(api.enter({ id }, said)),
-        )
-        .catch((e) => asksFirst(e, go) || fail(e));
-    go(own());
-  };
-  const closeHub = () => {
-    const go = (said: Said) => void change(api.enter({}, said)).catch((e) => asksFirst(e, go) || fail(e));
-    go(own());
-  };
+  const switchHub = (id: string) =>
+    leaving(
+      (said) => api.enter({ id }, said),
+      (going) => opener.open({ name: hubs.find((h) => h.id === id)?.name ?? "the hub", hub: id }, going),
+    )();
+  const closeHub = () => leaving((said) => api.enter({}, said))();
   /** The Launcher is about to take this window, and no other, to another hub: what is typed here is asked about. */
   const leaveHub = (go: () => void) => guard("the hub", go);
   const closeFile = () =>
@@ -191,11 +248,11 @@ export function useHubFlow(o: HubFlowOf) {
       label: "Name",
       ok: "Create",
       note: "It goes in ~/Documents/paperboat, and Malachite works in it.",
-      run: (n) => {
-        const go = (said: Said) =>
-          void opener.open({ name: n }, () => change(api.hubNew(n, said))).catch((e) => asksFirst(e, go) || fail(e));
-        go(own());
-      },
+      run: (n) =>
+        leaving(
+          (said) => api.hubNew(n, said),
+          (going) => opener.open({ name: n }, going),
+        )(),
     });
   // the system's dialogs in a Paperboat window; in a browser, the path typed
   // the example banner's Copy: to the folder it was opened from, else one asked for as Open folder… asks

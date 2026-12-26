@@ -341,12 +341,22 @@ export function useDraft(o: {
     },
     [mark],
   );
+  /** Don't save was answered for a hub that may still stay: the timer writes nothing until that is known. */
+  const aside = useRef(false);
   const arm = useCallback(() => {
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
-      if (!asking.current) flush.current();
+      if (!asking.current && !aside.current) flush.current();
     }, 700);
   }, []);
+  const setAside = useCallback(
+    (is: boolean) => {
+      const was = aside.current;
+      aside.current = is;
+      if (was && !is && draft.current && !on.current.session?.(draft.current.path)) arm();
+    },
+    [arm],
+  );
   useEffect(() => {
     if (!o.asking && draft.current && !o.session?.(draft.current.path)) arm();
   }, [o.asking, arm]);
@@ -459,7 +469,7 @@ export function useDraft(o: {
     if (why) throw new Error(why);
   });
   // another window that closes or switches the hub hears of the same files
-  useOtherWindows({ unsavedFiles, saveAll, dropDraft, whyNot });
+  useOtherWindows({ unsavedFiles, textOf, saveAll, dropDraft, whyNot });
   return {
     liveText,
     liveFailed,
@@ -478,6 +488,7 @@ export function useDraft(o: {
     unsavedFiles,
     textOf,
     saveAll,
+    setAside,
     showDraft,
     fromDisk,
     onDisk,

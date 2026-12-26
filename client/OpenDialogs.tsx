@@ -19,8 +19,6 @@ export type OpenDialogsProps = {
   copyExample: (to: string) => void;
   current: string | null;
   describe: (e: FileEntry) => JSX.Element | undefined;
-  dropAll: () => void;
-  dropDraft: (path?: string) => void;
   entries: FileEntry[];
   saveAll: (paths?: string[]) => Promise<boolean>;
   unsavedFiles: () => string[];
@@ -39,8 +37,6 @@ export function OpenDialogs(o: OpenDialogsProps) {
     copyExample,
     current,
     describe,
-    dropAll,
-    dropDraft,
     entries,
     hubs,
     nameFromTemplate,
@@ -62,10 +58,11 @@ export function OpenDialogs(o: OpenDialogsProps) {
   // what Save and Don't save are about here: before the hub goes every file with unsaved text, else the shown one
   const asked = () => (unsaved?.closing ? unsavedFiles() : current ? [current] : []);
   // what the question names: those, and before the hub goes the other windows' too (malachite#541)
-  const names = [...new Set([...asked(), ...(unsaved?.others?.held.flatMap((h) => h.files) ?? [])])];
+  const theirs = unsaved?.others?.held.flatMap((h) => h.files.map((f) => f.path)) ?? [];
+  const names = [...new Set([...asked(), ...theirs])];
   const [first] = names,
     name = names.length > 1 ? `${baseName(first)} and ${names.length - 1} more` : first && baseName(first),
-    silent = !!unsaved?.others?.silent;
+    silent = !!unsaved?.others?.silent.length;
   const save = () => {
     const then = unsaved!.then,
       paths = asked();
@@ -73,13 +70,19 @@ export function OpenDialogs(o: OpenDialogsProps) {
     // a save that failed goes no further: the text stays, its toast says why (#530)
     void saveAll(paths).then((ok) => ok && then("save"));
   };
+  // what is typed is dropped by `then`: before the hub goes, only once it does
   const discard = () => {
     const then = unsaved!.then;
     setUnsaved(null);
-    if (unsaved!.closing) dropAll();
-    else dropDraft(current ?? undefined);
     then("drop");
   };
+  // what was asked about got saved meanwhile (a save on its way, a live note): with nothing left to ask, it goes on
+  const nothing = !!unsaved?.closing && !first && !silent;
+  useEffect(() => {
+    if (!nothing) return;
+    setUnsaved(null);
+    unsaved.then("save");
+  }, [nothing]);
   return (
     <>
       {dlg === "open" && ws && (
