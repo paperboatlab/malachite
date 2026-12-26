@@ -15,10 +15,12 @@ export type TabActionsOf = {
   unsavedFiles: () => string[];
   /** A tab that no other file takes: its file is gone, and the window holds what showed of it. */
   held: (path: string) => boolean;
+  /** Asks what becomes of the words held for such a file, then `then`. */
+  ask: (path: string, then: () => void) => void;
 };
 
 export function useTabActions(o: TabActionsOf) {
-  const { currentRef, editor, held, loadRecent, saveAll, setMode, strip, unsavedFiles } = o;
+  const { ask, currentRef, editor, held, loadRecent, saveAll, setMode, strip, unsavedFiles } = o;
   const { tabs, setTabs, current, setCurrent, preview, setPreview, pinned, setPinned } = useTabs();
   const { setPage } = useLayout();
   /** Opens a file in a tab (to the side: kept, beside the current one, not shown); a note opens in Blocks unless asked
@@ -72,6 +74,8 @@ export function useTabActions(o: TabActionsOf) {
     };
     const typed = unsavedFiles().filter((p) => paths.includes(p));
     if (!typed.length) return close(paths);
+    const lost = typed.find(held); // a gone file's words can't be saved into it
+    if (lost) return ask(lost, () => closeTabs(paths));
     void saveAll(typed).then(() => {
       const left = unsavedFiles();
       const gone = paths.filter((p) => !left.includes(p));

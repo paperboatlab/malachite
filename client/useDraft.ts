@@ -8,7 +8,7 @@
 // window asks which stays (`clash`), writing nothing until it is told. A text whose save failed keeps the text it was
 // typed on, so this holds for it too, shown or not. A save of a file that was renamed or moved meanwhile is refused
 // too (malachite#561): it goes to the new name, with all that is held for it.
-import type { LiveSession } from "./liveSession.ts";
+import type { Had, LiveSession } from "./liveSession.ts";
 import type { Toast } from "@paperboatlab/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { baseName, useUnsavedFiles } from "@paperboatlab/ui/workspace";
@@ -34,8 +34,8 @@ export function useDraft(o: {
   onMoved: (from: string, to: string) => void;
   /** The files that aren't there any more, to which nothing is written (useGone.ts). */
   gone: { has: (path: string) => boolean; words: (path: string) => string };
-  /** A save found its file gone. */
-  onGone: (path: string) => void;
+  /** A save found its file gone; `had`: what the window had of one that was edited together. */
+  onGone: (path: string, had?: Had) => void;
   /** A key in a file: its text, and whether it is the first key in that file since the last save or discard. */
   onTyped: (path: string, text: string, first: boolean) => void;
   /** The file read `mine` and now reads `merged`: its editor takes the difference, if one shows it, the caret and
@@ -190,8 +190,9 @@ export function useDraft(o: {
       const session = on.current.session?.(p);
       if (session) {
         const { movedOn: typedPast } = await session.save(); // not `movedOn` of api.ts, a refused PUT's
-        const { why } = session.status();
-        if (why && textOf(p) !== undefined) failed(p, why);
+        const { why, gone } = session.status();
+        if (gone) on.current.onGone(p, session.had());
+        else if (why && textOf(p) !== undefined) failed(p, why);
         // Written as asked, and somebody typed since: what was typed here is at the hub, which writes it. No failure.
         else if (typedPast && !session.pending && textOf(p) !== undefined) {
           dropDraft(p);
@@ -451,24 +452,21 @@ export function useDraft(o: {
     if (draft.current?.path === path) draft.current.text = text;
     if (kept.current.has(path)) kept.current.set(path, text);
   };
-  /** `p` isn't edited together any more. What the server hasn't saved of it is saved now as in any other file, made on
+  /** `p` isn't edited together any more, or its file went: what the server hasn't written of it is held here, made on
    *  the text its file had last (`file`), or on one of `sent`, which it may have by now. False: there is nothing to
    *  save. */
-  const liveEnded = (p: string, text: string, file: string, sent: string[], shown: boolean) => {
+  const liveLeft = (p: string, text: string, file: string, sent: string[], shown: boolean) => {
     if (textOf(p) === undefined && text === file) return false;
     hold(p, text, shown);
     disk.current.set(p, file);
     unsure.current.set(p, [...sent, file]); // the file's own layout, as a line's closing space, isn't in the live note
-    void send(p);
     return true;
   };
-  /** `p` was edited together when its file went: what the server hasn't written of it is held here, made on what the
-   *  file had, as `liveEnded` holds it. */
-  const liveLeft = (p: string, text: string, file: string, sent: string[], shown: boolean) => {
-    if (textOf(p) === undefined && text === file) return;
-    hold(p, text, shown);
-    disk.current.set(p, file);
-    unsure.current.set(p, [...sent, file]);
+  /** The same, and saved now as in any other file. */
+  const liveEnded = (p: string, text: string, file: string, sent: string[], shown: boolean) => {
+    const left = liveLeft(p, text, file, sent, shown);
+    if (left) void send(p);
+    return left;
   };
   // Closing or leaving the page asks while something typed isn't saved; a Paperboat window names the files and offers
   // to save them.

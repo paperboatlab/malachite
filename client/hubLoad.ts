@@ -27,7 +27,7 @@ import { NEEDS, refusedToast, unreadToast } from "./hubNeeds.ts";
 import type { HubNeedRow } from "./hubNotice.ts";
 import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
-import type { Had } from "./useLive.ts";
+import type { Had } from "./liveSession.ts";
 
 /** The NeedsNotice's one key: the open hub (its name the key's context). */
 
@@ -217,8 +217,9 @@ export function useHubLoad(o: HubLoadOf) {
           // renamed or moved by another server on the hub: asked for by its new name, as a save would be
           const to = wentTo(e);
           if (to !== undefined) return gone.has(p) ? onBack(p, to) : onMoved(p, to);
-          // trashed or deleted while it shows, or since it did: its text stays on screen
-          const shown = noteRef.current?.path === p || textShown.current === p || gone.has(p);
+          // trashed or deleted while it shows, or since it did: its text stays on screen; words held for it count too
+          const shown =
+            noteRef.current?.path === p || textShown.current === p || draft.current?.path === p || gone.has(p);
           if (shown && (e as { id?: string }).id === "malachite.msg.file-not-found") return onGone(p, had);
           // the file shown before is not left on screen under this one's name
           setNote((n) => (n?.path === p ? n : null));

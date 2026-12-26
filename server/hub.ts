@@ -1255,8 +1255,9 @@ export class Hub {
       const { action, target, details } = e;
       if (at && action === "file.moved" && covers(details?.from, at)) at = target + at.slice(details.from.length);
       else if (at && action === "file.trashed" && covers(target, at)) at = undefined;
-      // a file at `rel` again since: what came before it isn't this file's
-      if (target === rel && action !== "file.trashed" && action !== "file.deleted") at = rel;
+      // a file at `rel` again since: what came before it isn't this file's. One that went from `rel` to the trash is
+      // what that name is asked for, another program's too, which no line of the log shows coming
+      if (target === rel) at = action === "file.trashed" || action === "file.deleted" ? undefined : rel;
     }
     return at && at !== rel && fs.existsSync(this.resolve(at)) && mayRead(at) ? at : undefined;
   }

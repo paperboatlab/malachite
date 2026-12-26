@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { say } from "../shared/messages.ts";
+import { under } from "../shared/paths.ts";
 import { type Event, type Hub, HubError, configFile, isViewPath, OWN_FILES } from "./hub.ts";
 import { conflictsIn } from "./knownHubs.ts";
 import { fileRoutes } from "./routes/fileRoutes.ts";
@@ -190,7 +191,6 @@ export function checkFields(f: Fields, url: URL, body: unknown, hub: Hub) {
 }
 
 const wholeHub = () => new HubError(say("malachite.msg.share-whole-hub"), 403);
-const under = (p: string, dir: string) => p === dir || p.startsWith(`${dir}/`);
 
 /** What each hub's hub.toml named when it was last read, by its folder. */
 const lastNamed = new Map<string, string[]>();

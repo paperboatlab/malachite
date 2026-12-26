@@ -106,6 +106,15 @@ test("a save of a file that was renamed or moved away is refused with its new na
   assert.ok(!fs.existsSync(path.join(v.root, "lab")), "the folder isn't made again");
 });
 
+test("an old name that another program's file took, which then went to the trash, leads nowhere", () => {
+  const v = new Hub(tmp());
+  const p = v.create("notes", "Pump");
+  v.rename(p, "notes/pump-1.md");
+  fs.writeFileSync(path.join(v.root, p), "# another file\n");
+  v.trash(p);
+  assert.equal(v.movedTo(p), undefined);
+});
+
 test("a rename only in case: a save by the old name is refused with the new one, and another file stays in the way", {
   skip: twoCases,
 }, () => {

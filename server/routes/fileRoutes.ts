@@ -20,6 +20,7 @@ import { nameColors } from "../sharePeople.ts";
 import { TEXT_MAX, asText } from "../history.ts";
 import { notKept, unkept } from "../kept.ts";
 import { moveIcons, pruneIcons, readIcons, setIcon, withIcons } from "../folderIcons.ts";
+import { under } from "../../shared/paths.ts";
 import type { LinkImpact, LinksRewritten, StaleLinks, VersionDiffResponse } from "../../shared/types.ts";
 import { type HubCtx, type Routes, ANSWERED, Reply } from "./context.ts";
 
@@ -29,8 +30,6 @@ type Rewritten = { path: string; before: string; after: string; links: number };
  *  left as they are (a sealed note can't be written: its links keep naming the old place), with those that who asks
  *  may not change (who.ts). */
 type Plan = { files: Rewritten[]; links: number; sealed: string[]; sealedLinks: number };
-
-const under = (p: string, dir: string) => p === dir || p.startsWith(`${dir}/`);
 
 /** A file asked for by a name it no longer has is refused as a save of it is (`Moved`), so the page follows it. */
 function followed(hub: Hub, rel: string) {

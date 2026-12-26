@@ -23,6 +23,9 @@ export type OpenDialogsProps = {
   entries: FileEntry[];
   saveAll: (paths?: string[]) => Promise<boolean>;
   unsavedFiles: () => string[];
+  /** A file that isn't there any more, whose words go into another file (`saveElsewhere`, then `then`). */
+  held: (path: string) => boolean;
+  saveElsewhere: (path: string, then: () => void) => void;
   hubs: KnownHub[];
   nameFromTemplate: (t: TemplateRow) => void;
   open: (p: string, side?: boolean, view?: Mode, glance?: boolean) => void;
@@ -40,6 +43,8 @@ export function OpenDialogs(o: OpenDialogsProps) {
     describe,
     dropAll,
     dropDraft,
+    held,
+    saveElsewhere,
     entries,
     hubs,
     nameFromTemplate,
@@ -58,8 +63,17 @@ export function OpenDialogs(o: OpenDialogsProps) {
     const field = document.activeElement;
     if (ask?.chosen && field instanceof HTMLInputElement) field.setSelectionRange(...ask.chosen);
   }, [ask]);
-  // what Save and Don't save are about: before the hub goes every file with unsaved text, else the shown one
-  const asked = () => (unsaved?.closing ? unsavedFiles() : current ? [current] : []);
+  // what Save and Don't save are about: before the hub goes every file with unsaved text, else the one that closes
+  const one = unsaved?.path ?? current;
+  const asked = () => (unsaved?.closing ? unsavedFiles() : one ? [one] : []);
+  /** Saves `paths`, then `then`: a gone file's words go into another file first. A save that failed goes no further:
+   *  the text stays, its toast says why (#530). */
+  const save = (paths: string[], then: () => void) => {
+    const lost = paths.find(held),
+      rest = paths.filter((p) => p !== lost);
+    if (lost) return saveElsewhere(lost, () => save(rest, then));
+    void saveAll(paths).then((ok) => ok && then());
+  };
   const first = asked()[0],
     more = asked().length - 1;
   return (
@@ -146,14 +160,13 @@ export function OpenDialogs(o: OpenDialogsProps) {
               const then = unsaved.then,
                 paths = asked();
               setUnsaved(null);
-              // a save that failed goes no further: the text stays, its toast says why (#530)
-              void saveAll(paths).then((ok) => ok && then());
+              save(paths, then);
             }}
             onDiscard={() => {
               const then = unsaved.then;
               setUnsaved(null);
               if (unsaved.closing) dropAll();
-              else dropDraft(current ?? undefined);
+              else dropDraft(one ?? undefined);
               then();
             }}
             onClose={() => setUnsaved(null)}

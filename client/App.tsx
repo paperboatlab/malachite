@@ -163,6 +163,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   );
   // the window's dialogs (client/state/dialogs.ts)
   const { setAbout, setAsk, setNotHub, setSettings, unsaved, setUnsaved } = useDialogs();
+  const askUnsaved = (path: string, then: () => void) => setUnsaved({ path, then });
   const [ws, setWs] = useState<Workspace | null | undefined>(undefined); // undefined: not asked yet; null: the Start page
   const [home, setHome] = useState<string>();
   const [recent, setRecent] = useState<RecentEntry[]>([]); // $PAPERBOAT_HOME/recent.json, every app's
@@ -294,7 +295,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   } = useDraft({
     onMoved: (from, to) => movedToRef.current(from, to),
     gone,
-    onGone: (p) => goneRef.current.went(p),
+    onGone: (p, had) => goneRef.current.went(p, had),
     session: (p) => sessions.get(p),
     locked: () => lockedRef.current,
     onSaved: (p) => {
@@ -396,7 +397,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       savedAgain(p);
       if (textOf(p) !== undefined) {
         dropDraft(p);
-        if (unsaved && (unsaved.closing ? !unsavedFiles().length : currentRef.current === p)) setUnsaved(null);
+        const asked = unsaved?.path ?? currentRef.current;
+        if (unsaved && (unsaved.closing ? !unsavedFiles().length : asked === p)) setUnsaved(null);
         if (currentRef.current === p) load(p, true);
       }
     },
@@ -428,6 +430,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     const at = (p: string) => (p === from || p.startsWith(`${from}/`) ? to + p.slice(from.length) : p);
     const named = <T extends { path: string }>(x: T | null) =>
       x && at(x.path) !== x.path ? { ...x, path: at(x.path) } : x;
+    gone.moved(from, to); // first: nothing is written to a gone note under its new name either
     draftMoved(from, to);
     liveMoved(from, to);
     steady.moved(from, to);
@@ -608,7 +611,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     opener,
     patchIndex,
     there: (items) => {
-      for (const p of gone.paths()) if (items.some((i) => i.path === p)) void goneRef.current.back(p);
+      // by its name, or by the one it had, where a restore of one whose folder was renamed puts it
+      for (const p of gone.paths())
+        if (items.some((i) => i.path === p || i.path === gone.of(p)?.from)) void goneRef.current.back(p);
     },
     reload,
     saved,
@@ -670,6 +675,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     strip,
     unsavedFiles,
     held: gone.has,
+    ask: askUnsaved,
   });
   // words typed here are only in a version now: one toast a note, for the last such version
   const keptToasts = useRef(new Map<string, number>());
@@ -836,6 +842,14 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     moved: movedTo,
     open: (p) => open(p),
     closeTabs,
+    ask: askUnsaved,
+    forget: (p) => {
+      docStates.drop(p);
+      if (currentRef.current !== p) return;
+      setNote(null);
+      setPlain(null);
+      load(p, true);
+    },
     setAsk,
     fail,
   });
@@ -884,6 +898,10 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   });
   // Only deliberate file picks follow the preference. Links and tab navigation stay in this hub.
   const pickFile = (path: string, keep = false) => {
+    if (!gone.has(path)) return picked(path, keep);
+    void goneRef.current.pick(path, () => picked(path, keep)); // another file may have the name by now
+  };
+  const picked = (path: string, keep: boolean) => {
     const target = fileClick(path, { apps: registry, self: "malachite", click: shared.otherFiles ?? "preview" });
     const url = sharedView?.destination(path);
     if (url)
@@ -1031,6 +1049,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     wsRef,
     saveAll,
     unsavedFiles,
+    held: gone.has,
     switching,
     leave,
   });
@@ -1390,6 +1409,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             dropAll,
             saveAll,
             unsavedFiles,
+            held: gone.has,
+            saveElsewhere: (p: string, then: () => void) => goneRef.current.saveAs(p, then),
             copyExample,
             current,
             describe,

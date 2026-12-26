@@ -2803,6 +2803,68 @@ test("a gone note's words stay when another file takes its name and one looks el
   }
 });
 
+test("words still on their way when their note is trashed and another note shows: said at once under its tab", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await httpShare();
+  try {
+    const ada = await t.person("Ada"),
+      strip = ada.locator(".note .file-strip"),
+      doc = ada.locator(".pm-doc");
+    await at(ada, "alpha line");
+    await ada.waitForTimeout(1500);
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    await ada.route("**/api/live/{steps,keep,save}", async (r) => {
+      await gate;
+      await r.continue();
+    });
+    await type(ada, " UNSENT");
+    await ada.getByRole("treeitem", { name: /^Lab notes/ }).dblclick();
+    await doc.getByText("first sample").waitFor();
+    await t.trash("a.md");
+    await ada.waitForTimeout(800);
+    release();
+    await ada.waitForTimeout(1500);
+    await ada.getByRole("tab", { name: /^a/ }).first().click();
+    await strip.filter({ hasText: "Moved to the trash" }).waitFor();
+    await doc.getByText("alpha line UNSENT").waitFor();
+    assert.ok(!fs.existsSync(t.file));
+    await strip.getByRole("button", { name: "Restore" }).click();
+    await waitForFile(t.file, (s) => s.includes("alpha line UNSENT"), 15_000);
+    await strip.waitFor({ state: "detached" });
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("Save as under the name a trashed note had: the note is edited together again", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await httpShare();
+  try {
+    const ada = await t.person("Ada"),
+      strip = ada.locator(".note .file-strip");
+    await t.trash("a.md");
+    await strip.filter({ hasText: "Moved to the trash" }).waitFor();
+    await strip.getByRole("button", { name: "Save as…" }).click();
+    const joined = ada.waitForRequest("**/api/live/join", { timeout: 15_000 });
+    await ada.getByRole("dialog", { name: "Save as" }).getByRole("button", { name: "Save" }).click();
+    await joined;
+    await strip.waitFor({ state: "detached" });
+    const bo = await t.person("Bo");
+    await at(bo, "middle line");
+    await type(bo, " from Bo");
+    await shows(ada, "middle line from Bo");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 test("a note that becomes a text file while another has it open: what they type then is in that file", {
   skip: here,
   timeout: 90_000,

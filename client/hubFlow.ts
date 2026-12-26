@@ -19,12 +19,11 @@ import {
   type useOpening,
 } from "@paperboatlab/ui/workspace";
 import type { Dispatch, RefObject, SetStateAction } from "react";
-import { asAnother } from "../shared/frontmatter.ts";
 import { api, type Entered, type KnownHub, type NoteData, type Workspace } from "./api.ts";
 import { showsHub } from "./connection.ts";
 import { createExampleOfferAdapter } from "./exampleOfferAdapter.ts";
 import type { Mode } from "./commands.ts";
-import { extOf } from "./files.tsx";
+import { asCopy } from "./files.tsx";
 import { failed, HELP, toast } from "./help.ts";
 import { useDialogs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
@@ -39,6 +38,8 @@ export type HubFlowOf = {
   dropDraft: (path?: string) => void;
   saveAll: (paths?: string[]) => Promise<boolean>;
   unsavedFiles: () => string[];
+  /** A file that isn't there any more: what is typed for it can't be saved into it. */
+  held: (path: string) => boolean;
   example: { id: string; name?: string } | undefined;
   examples: Example[];
   fail: (e: unknown, title?: string) => number;
@@ -73,6 +74,7 @@ export function useHubFlow(o: HubFlowOf) {
     dropDraft,
     saveAll,
     unsavedFiles,
+    held,
     example,
     examples,
     fail,
@@ -139,6 +141,10 @@ export function useHubFlow(o: HubFlowOf) {
           } else fail(e);
         });
     if (!unsavedFiles().length) return void go();
+    if (unsavedFiles().some(held)) {
+      setDlg("");
+      return guard("the hub", go); // asked, as before the hub closes
+    }
     void saveAll().then((ok) => (ok ? go() : setDlg(""))); // a text that can't be saved keeps this hub open
   };
   /** What is typed and not yet saved asks first (Save, Don't save, Cancel), then `then` runs. */
@@ -290,8 +296,7 @@ export function useHubFlow(o: HubFlowOf) {
       flush.current();
       return;
     }
-    let text = draft.current?.text ?? note?.text ?? plain ?? "";
-    if (extOf(current) === "md") text = asAnother(text);
+    const text = asCopy(current, draft.current?.text ?? note?.text ?? plain ?? "");
     setDlg("");
     api.save(to, text).then(() => {
       dropDraft(current); // saved as another file: a question about this one's text goes with it

@@ -11,7 +11,7 @@ import { extOf } from "./files.tsx";
 import { ask, ledNow, listen, look, onBack, onWay, refusedAs, wayNow, windowId } from "./connection.ts";
 import { goneBy, guest, setSharedHub, sharedHub } from "./guest.ts";
 import { liveSocket } from "./liveSocket.ts";
-import { LiveSession, type Ask } from "./liveSession.ts";
+import { LiveSession, type Ask, type Had } from "./liveSession.ts";
 
 const request: Ask = async (route, body, keepalive) => {
   const r = await ask("/api/live/" + route, {
@@ -34,8 +34,6 @@ const atFile = (path: string, leaves = false) => {
   const body = new URLSearchParams({ app: "malachite", window: PLACE_ID, path, ...(leaves && { leave: "1" }) });
   void ask("/api/live/workspace", { method: "POST", body, keepalive: true }).catch(() => {});
 };
-
-export type Had = { text: string; file: string; sent: string[] };
 
 export function useLive(o: {
   hub: string | null;
@@ -225,12 +223,7 @@ export function useLive(o: {
             const large = status.joined && session.tooLarge;
             const file = guest || large ? session.confirmed : session.file;
             current.current.ended(p, session.text, file, session.sent(), large);
-          } else if (current.current.note?.path === p)
-            current.current.reload(p, {
-              text: session.text,
-              file: session.file,
-              sent: [session.confirmed, ...session.sent()],
-            });
+          } else if (current.current.note?.path === p) current.current.reload(p, session.had());
         } else if (status.head === "saved" && status.joined) current.current.saved(p);
         else if (status.joined && status.why)
           current.current.failed(p, session.text, status.why, current.current.note?.path === p);
