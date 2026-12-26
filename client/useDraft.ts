@@ -17,6 +17,7 @@ import { clashTitle } from "./ClashDialog.tsx";
 import { sameNote } from "./editor/mergeDoc.ts";
 import { extOf } from "./files.tsx";
 import { toast } from "./help.ts";
+import { useOtherWindows } from "./otherWindows.ts";
 import { merge3 } from "@paperboatlab/collab/merge";
 
 export type Draft = { path: string; text: string };
@@ -354,12 +355,22 @@ export function useDraft(o: {
     },
     [mark],
   );
+  /** Don't save was answered for a hub that may still stay: the timer writes nothing until that is known. */
+  const aside = useRef(false);
   const arm = useCallback(() => {
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
-      if (!asking.current) flush.current();
+      if (!asking.current && !aside.current) flush.current();
     }, 700);
   }, []);
+  const setAside = useCallback(
+    (is: boolean) => {
+      const was = aside.current;
+      aside.current = is;
+      if (was && !is && draft.current && !on.current.session?.(draft.current.path)) arm();
+    },
+    [arm],
+  );
   useEffect(() => {
     if (!o.asking && draft.current && !o.session?.(draft.current.path) && !o.gone.has(draft.current.path)) arm();
   }, [o.asking, arm]);
@@ -470,15 +481,15 @@ export function useDraft(o: {
   };
   // Closing or leaving the page asks while something typed isn't saved; a Paperboat window names the files and offers
   // to save them.
+  const whyNot = (p: string) =>
+    on.current.gone.has(p) ? on.current.gone.words(p) : held.current.has(p) ? clashTitle(p) : whys.current.get(p);
   useUnsavedFiles(unsavedFiles().map(baseName), async () => {
     await saveAll();
-    const why = unsavedFiles()
-      .map((p) =>
-        on.current.gone.has(p) ? on.current.gone.words(p) : held.current.has(p) ? clashTitle(p) : whys.current.get(p),
-      )
-      .find(Boolean);
+    const why = unsavedFiles().map(whyNot).find(Boolean);
     if (why) throw new Error(why);
   });
+  // another window that closes or switches the hub hears of the same files
+  useOtherWindows({ unsavedFiles, textOf, saveAll, dropDraft, whyNot });
   return {
     liveText,
     liveFailed,
@@ -498,6 +509,7 @@ export function useDraft(o: {
     unsavedFiles,
     textOf,
     saveAll,
+    setAside,
     showDraft,
     fromDisk,
     onDisk,

@@ -353,7 +353,8 @@ export function NoteBay(o: NoteBayProps) {
                           : status.head === "saving"
                             ? "saving…"
                             : status.head
-                        : unsaved || notSaved
+                        : // a question about other windows' files says nothing of this one's
+                          (unsaved && !unsaved.others) || notSaved
                           ? "not saved"
                           : dirty
                             ? "saving…"

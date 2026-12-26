@@ -21,7 +21,8 @@ import { paperboat, registryApps } from "../paperboatCli.ts";
 import { paperboatVersion } from "../control.ts";
 import { say } from "../../shared/messages.ts";
 import { HUB_HEADER, hubTag } from "../../shared/hubTag.ts";
-import { type Ctx, type Routes, Reply, refusal } from "./context.ts";
+import type { Answered, Named } from "../../shared/otherWindows.ts";
+import { type Ctx, list, type Routes, Reply, refusal } from "./context.ts";
 
 /** The hub `folder` is in, or null. The one that is open (`open`) stays the one while its hub.toml can't be read. */
 function hubOrOpen(folder: string, open?: string): string | null {
@@ -53,6 +54,35 @@ async function makeHub(folder: string): Promise<{ path: string; why: string }[]>
   return Array.isArray(made.trashLeft) ? made.trashLeft : [];
 }
 
+/** The files a window names, as a request or an answer gives them. */
+const namedIn = (v: unknown): Named[] => list(v).map((f) => ({ path: String(f?.path), stamp: String(f?.stamp) }));
+/** What a request says was answered for what the other windows hold. */
+const answeredIn = (v: any): Answered | undefined =>
+  v
+    ? {
+        answer: v.answer === "drop" ? "drop" : "save",
+        named: list(v.named).map((h) => ({ window: String(h?.window), files: namedIn(h?.files) })),
+        silent: list(v.silent).map(String),
+      }
+    : undefined;
+
+/** Before the hub goes for the one in `to` (null: none), for every window of it: what the page's other windows hold
+ *  unsaved (malachite#541). A 409 says they are asked, which the page hears the end of on its event stream; its request
+ *  comes again, and goes on once a round found nothing it doesn't name, with what to do as the hub goes. A request
+ *  that names no window (a script's) asks no one. */
+function othersFirst({ body, current, windows, real }: Ctx, to: string | null): { no: Reply } | { going?: () => void } {
+  const open = current(),
+    from = body.window;
+  if (!open || typeof from !== "string" || (to !== null && real(to) === open.hub.root)) return {};
+  const hub = hubTag(open.hub.id, open.hub.root),
+    said = answeredIn(body.others);
+  const going = said?.answer === "drop" ? () => windows.drop(said.named, hub) : undefined;
+  if (body.check !== true && !windows.others(from).length) return { going };
+  if (typeof body.round === "number" && windows.lets(body.round, from, hub, said)) return { going };
+  const asked = windows.ask(from, hub, said);
+  return { no: new Reply(409, { ...refusal(say("malachite.msg.windows-asked")), asked }) };
+}
+
 export const workspaceRoutes: Routes<Ctx> = {
   "GET /api/workspace": async ({ workspace, ask, current, req }) => {
     const hub = current()?.hub,
@@ -67,18 +97,23 @@ export const workspaceRoutes: Routes<Ctx> = {
     };
   },
   // { id }: a known hub; { path }: a folder or a file (its hub), { path, make: true }: a plain folder made a hub; {}: close
-  "POST /api/workspace": async ({ body, workspace, switchTo, current }) => {
+  "POST /api/workspace": async (c) => {
+    const { body, workspace, switchTo, current } = c;
     if (typeof body.id === "string") {
       const h = infos().find((x) => x.id === body.id);
       if (!h) throw new HubError(say("malachite.msg.no-such-hub"), 404);
       // with a `problem` the folder is there: its hub.toml says why it can't be opened
       if (h.missing && !h.problem)
         throw new HubError(say("malachite.msg.hub-folder-missing", { name: h.name, path: h.shown }), 410);
-      await switchTo(h.path);
+      const first = othersFirst(c, h.path);
+      if ("no" in first) return first.no;
+      await switchTo(h.path, first.going);
       return { workspace: workspace() };
     }
     if (typeof body.path !== "string") {
-      await switchTo(null);
+      const first = othersFirst(c, null);
+      if ("no" in first) return first.no;
+      await switchTo(null, first.going);
       return { workspace: null };
     }
     const typed = body.path.trim();
@@ -104,8 +139,10 @@ export const workspaceRoutes: Routes<Ctx> = {
         ...refusal(say("malachite.msg.folder-not-a-hub", { name: path.basename(folder) })),
         notHub: { name: path.basename(folder), path: folder },
       });
+    const first = othersFirst(c, hub ?? folder);
+    if ("no" in first) return first.no;
     const left = hub ? [] : await makeHub(folder);
-    await switchTo(hub ?? folder);
+    await switchTo(hub ?? folder, first.going);
     if (left.length)
       current()!.hub.notice(
         say("malachite.msg.old-trash-left", { left: left.map((t) => `${t.path} (${t.why})`).join(", ") }),
@@ -135,7 +172,22 @@ export const workspaceRoutes: Routes<Ctx> = {
     if (k) await paperboat(["hub", "remove", k.path], undefined, 60_000); // off the list, and trusted no more
     return done;
   },
-  "POST /api/hubs/new": async ({ body, workspace, switchTo }) => {
+  // what a window holds unsaved, or still does after saving: its answer to the server's question; or `gone`, its
+  // goodbye (windows.ts)
+  "POST /api/windows/answer": async ({ body, windows }) => {
+    if (body.gone === true) windows.left(String(body.window));
+    else
+      windows.answered(Number(body.ask), String(body.window), {
+        files: namedIn(body.files),
+        unsaved: list(body.unsaved).map((u) => ({
+          file: String(u?.file),
+          ...(typeof u?.why === "string" && { why: u.why }),
+        })),
+      });
+    return {};
+  },
+  "POST /api/hubs/new": async (c) => {
+    const { body, workspace, switchTo } = c;
     // New hub…: Paperboat makes it (`hub new`: one made here is trusted), in ~/Documents/paperboat/<name>, and Malachite
     // works in it
     const name = String(body.name ?? "").trim();
@@ -144,8 +196,10 @@ export const workspaceRoutes: Routes<Ctx> = {
     // `paperboat` takes a word that begins with -- for an option, and has nothing that ends its options
     if (name.startsWith("--"))
       throw new HubError(say("malachite.msg.bad-request", { why: "A hub's name can't begin with --" }));
+    const first = othersFirst(c, dir);
+    if ("no" in first) return first.no;
     await paperboat(["hub", "new", name, "--in", dir], undefined, 60_000);
-    await switchTo(dir);
+    await switchTo(dir, first.going);
     return { workspace: workspace() };
   },
   "GET /api/recent": async () => ({ version: 1, recent: recent() }),

@@ -163,7 +163,13 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   );
   // the window's dialogs (client/state/dialogs.ts)
   const { setAbout, setAsk, setNotHub, setSettings, unsaved, setUnsaved } = useDialogs();
-  const askUnsaved = (path: string, then: () => void) => setUnsaved({ path, then });
+  const askUnsaved = (path: string, run: () => void) => {
+    const then = (answer: "save" | "drop") => {
+      if (answer === "drop") dropDraft(path);
+      run();
+    };
+    setUnsaved({ path, then });
+  };
   const [ws, setWs] = useState<Workspace | null | undefined>(undefined); // undefined: not asked yet; null: the Start page
   const [home, setHome] = useState<string>();
   const [recent, setRecent] = useState<RecentEntry[]>([]); // $PAPERBOAT_HOME/recent.json, every app's
@@ -282,6 +288,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     unsavedFiles,
     textOf,
     saveAll,
+    setAside,
     showDraft,
     fromDisk,
     onDisk,
@@ -398,7 +405,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       if (textOf(p) !== undefined) {
         dropDraft(p);
         const asked = unsaved?.path ?? currentRef.current;
-        if (unsaved && (unsaved.closing ? !unsavedFiles().length : asked === p)) setUnsaved(null);
+        // a question about other windows' files too stays
+        if (unsaved && !unsaved.others && (unsaved.closing ? !unsavedFiles().length : asked === p)) setUnsaved(null);
         if (currentRef.current === p) load(p, true);
       }
     },
@@ -1048,6 +1056,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     ws,
     wsRef,
     saveAll,
+    savingOf,
+    setAside,
     unsavedFiles,
     held: gone.has,
     switching,
@@ -1406,7 +1416,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         <HubDialogs {...{ answerHub, answering, apps, fail, home, hub, loadShelf, pickFolder, setHubs, show }} />
         <OpenDialogs
           {...{
-            dropAll,
             saveAll,
             unsavedFiles,
             held: gone.has,
@@ -1414,7 +1423,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             copyExample,
             current,
             describe,
-            dropDraft,
             entries,
             hubs,
             nameFromTemplate,
