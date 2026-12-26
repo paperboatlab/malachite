@@ -360,6 +360,8 @@ A browser may not show the system's dialogs to Malachite. So **Open folder…** 
 
 You are closing a file, or leaving the hub, while some of the text isn't saved yet. **Save** writes it and goes on, **Don't save** gives up what you typed since the last save, and **Cancel** stays where you are.
 
+Closing Malachite's window asks a question with the same three buttons, which names the file in its title: see [[guides/write/edit-a-note#save-and-undo|Save and undo]].
+
 ### A file changed on disk
 
 Another program wrote to a line in which you have typed as well.
