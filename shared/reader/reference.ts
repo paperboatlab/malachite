@@ -108,7 +108,8 @@ const LETTER = /[\p{L}\p{N}]/u;
 /** A message's title in parts, on one line, as a person reads it: its fixed words and, for each name in braces, what
  *  stands in its place. That is the message's explanation of the name where it takes few words (`said`), else the name
  *  itself, or nothing: where the word beside it is that name ("the {runtime} runtime"), and where the name is glued to
- *  a word ("starting{why}"), a piece that may be empty. Braces the message doesn't explain are no name, and stay. */
+ *  a word ("starting{why}"), a piece that may be empty: not after "to", which would be left with nothing to lead to
+ *  ("updated to{version}"). Braces the message doesn't explain are no name, and stay. */
 export function titleParts(e: Entry): { text: string; name?: string; said?: boolean }[] {
   const why = (e.params && typeof e.params === "object" ? e.params : {}) as Entry;
   const split = str(e.title)
@@ -124,17 +125,22 @@ export function titleParts(e: Entry): { text: string; name?: string; said?: bool
       continue;
     }
     const said = words.split(/\s+/).length <= SHORT;
-    const glued = LETTER.test(split[i - 1].slice(-1));
+    const touches = LETTER.test(split[i - 1].slice(-1)),
+      glued = touches && !/(^| )to$/.test(split[i - 1]);
     const beside = [split[i - 1].trim().split(" ").at(-1), split[i + 1].trim().split(" ")[0]];
     // the same word, as written: "{mb} MB" is a number and its unit
     const twice = !said && beside.some((w) => w?.replace(/\W+$/, "") === name);
     if (glued || twice) {
       parts[i] = { text: "", name, said: false };
-      // a word of its own goes with a space beside it; a glued one held none
-      if (!glued && parts[i - 1].text.endsWith(" ")) parts[i - 1].text = parts[i - 1].text.slice(0, -1);
-      else if (!glued) parts[i + 1].text = parts[i + 1].text.trimStart();
+      // a word of its own goes with a space beside it; a glued one held none, and where another name follows at once
+      // the space is that one's
+      const followed = !split[i + 1] && i + 2 < split.length;
+      if (glued || followed) continue;
+      if (parts[i - 1].text.endsWith(" ")) parts[i - 1].text = parts[i - 1].text.slice(0, -1);
+      else parts[i + 1].text = parts[i + 1].text.trimStart();
       continue;
     }
+    if (touches) parts[i - 1].text += " ";
     // an explanation that opens the title opens a sentence
     const opens = i === 1 && !split[0] && /^(a|an|the|its|how|what|why|where|which|that) /.test(words);
     parts[i] = { text: !said ? name : opens ? words[0].toUpperCase() + words.slice(1) : words, name, said };
