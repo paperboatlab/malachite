@@ -282,6 +282,22 @@ test("a message's title says its names as they are explained, and the list keeps
       message("figures", "Only {mb} MB are kept", { mb: "how much they may take together" }),
       // a name glued to a word is a piece that may be empty; braces that are no name stay as they are
       message("stopped", "Stopped while starting{why}", { why: "a colon and the reason, or nothing" }),
+      // not one after "to", which would be left leading nowhere
+      message("updated", "{toolkit} updated to{release}", {
+        toolkit: "the toolkit",
+        release: "its new version, after a space",
+      }),
+      // a name that goes leaves its space to the one that follows it at once
+      message("unknown", "There is no package {package}{range} to get", {
+        package: "the package you asked for",
+        range: "in that range",
+      }),
+      // what hangs on a closing bracket may be empty too, and so may what hangs on that
+      message("exit", "It failed (exit {code}){hint}{said}", {
+        code: "N",
+        hint: "where to look then",
+        said: "the last lines it wrote",
+      }),
       message("frac", "No \\frac{a}{b} here", {}),
       kit("copied", "{what} copied"),
       kit("failed", "Couldn't do that"),
@@ -308,6 +324,9 @@ test("a message's title says its names as they are explained, and the list keeps
   assert.match(page, />Only <em>mb<\/em> MB are kept<\/h2>/);
   assert.match(page, />Stopped while starting<\/h2>[\s\S]*?<dt><em>why<\/em><\/dt>/);
   assert.match(page, />No \\frac\{a\}\{b\} here<\/h2>/);
+  assert.match(page, /><em>The toolkit<\/em> updated to <em>release<\/em><\/h2>/);
+  assert.match(page, />There is no package <em>in that range<\/em> to get<\/h2>/);
+  assert.match(page, />It failed \(exit <em>N<\/em>\)<\/h2>/);
   // the line on the shared messages takes its two examples from those with no name in their titles
   assert.match(page, /such as <em>Couldn&#39;t do that<\/em> and <em>The disk is full<\/em>, are in/);
 });
