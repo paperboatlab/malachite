@@ -101,10 +101,14 @@ test("Close hub in a second window asks about the first one's unsaved note; Save
     const a = await open(),
       b = await open();
     await unsavable(r, a, "one", " Kept words.");
+    await b.getByRole("treeitem", { name: /^index\.md/ }).dblclick();
+    await doc(b).getByText("Home").waitFor();
 
     await menu(b, /^Close hub/);
     await b.getByRole("dialog", { name: "Save changes to one.md?" }).waitFor({ timeout: 8000 });
     assert.equal(await question(b).getByText(SILENT).count(), 0);
+    // the question is about the other window's note: this one's head doesn't say its own isn't saved
+    await b.locator(".crumb .row-end > span").getByText("saved", { exact: true }).waitFor({ timeout: 3000 });
     await question(b).getByRole("button", { name: /^Save/ }).click();
     await b
       .locator(".toast", { hasText: "one.md" })

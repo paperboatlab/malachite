@@ -84,7 +84,7 @@ async function othersFirst(
     throw new HubError(
       left.silent
         ? say("malachite.msg.window-silent", { name })
-        : say("malachite.msg.window-unsaved", { name, why: left.why ? `: ${left.why}` : "" }),
+        : say("malachite.msg.window-unsaved", { name, why: left.why ? `. ${left.why}` : "" }),
       409,
     );
   }

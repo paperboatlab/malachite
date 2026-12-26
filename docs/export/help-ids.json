@@ -1180,7 +1180,7 @@
     {
       "id": "malachite.msg.window-unsaved",
       "kind": "message",
-      "title": "{name} isn't saved in another window of this hub, which stays open{why}"
+      "title": "{name} isn't saved in another window of this hub, so the hub stays open{why}"
     },
     {
       "id": "malachite.msg.window-silent",

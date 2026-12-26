@@ -2169,10 +2169,10 @@
       "id": "malachite.msg.window-unsaved",
       "level": "error",
       "from": "server",
-      "title": "{name} isn't saved in another window of this hub, which stays open{why}",
+      "title": "{name} isn't saved in another window of this hub, so the hub stays open{why}",
       "params": {
         "name": "the file's name",
-        "why": "why its save failed, when its window said"
+        "why": "why its save failed there, when that window said"
       },
       "meaning": "Save was chosen for the text another window holds, and that window couldn't write it.",
       "fix": "Fix the reason, or copy the text in that window; then close or switch the hub again."
