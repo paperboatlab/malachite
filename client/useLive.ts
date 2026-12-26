@@ -11,7 +11,7 @@ import { extOf } from "./files.tsx";
 import { ask, ledNow, listen, look, onBack, onWay, refusedAs, wayNow, windowId } from "./connection.ts";
 import { goneBy, guest, setSharedHub, sharedHub } from "./guest.ts";
 import { liveSocket } from "./liveSocket.ts";
-import { LiveSession, type Ask } from "./liveSession.ts";
+import { LiveSession, type Ask, type Had } from "./liveSession.ts";
 
 const request: Ask = async (route, body, keepalive) => {
   const r = await ask("/api/live/" + route, {
@@ -43,7 +43,9 @@ export function useLive(o: {
   changed: (path: string, text: string) => void;
   saved: (path: string) => void;
   failed: (path: string, text: string, why: string, shown: boolean) => void;
-  reload: (path: string) => void;
+  /** `had`, of a note whose file is gone (or sealed): what this window had of it, what the file had, and what it may
+   *  have by now. */
+  reload: (path: string, had?: Had) => void;
   /** What is typed in a file and not saved yet, and the text of the file it is typed on. */
   typed: (path: string) => { text: string | undefined; on: string | undefined };
   /** Others are on the hub from now on: what is typed is saved in the files before this window joins them. */
@@ -55,6 +57,8 @@ export function useLive(o: {
   lost: (path: string, version?: string) => void;
   /** The server says a note asked for as `from` is `to` now: the whole window follows (and calls `moved` here). */
   onMoved: (from: string, to: string) => void;
+  /** A file that isn't there (useGone.ts): another may have its name, which is not the note on screen. */
+  gone: (path: string) => boolean;
 }) {
   const current = useRef(o);
   current.current = o;
@@ -102,6 +106,7 @@ export function useLive(o: {
   );
 
   const [shared, setShared] = useState(sharedHub);
+  const [rejoined, setRejoined] = useState(0); // a file that was gone is back: its note is joined again
   // a file others don't see is this window's alone
   const path = o.hub && !o.note?.path.split("/").some((part) => part.startsWith(".")) ? o.note?.path : undefined;
   const sealed = o.note?.sealed;
@@ -109,7 +114,7 @@ export function useLive(o: {
   const [led, setLed] = useState(false);
   const last = useRef<LiveSession>(undefined);
   const session = useMemo(() => {
-    if (!path || !o.note) return;
+    if (!path || !o.note || o.gone(path)) return;
     const known = sessions.get(path);
     if (known && !known.status().gone && !known.status().off && known.status().sealed === !!sealed) return known;
     if (!shared) return last.current?.path === path ? last.current : undefined;
@@ -127,7 +132,7 @@ export function useLive(o: {
     );
     if (typed.text !== undefined) made.source(typed.text);
     return made;
-  }, [path, sealed, sessions, socket, shared]);
+  }, [path, sealed, sessions, socket, shared, rejoined]);
   last.current = session;
 
   useEffect(() => {
@@ -218,7 +223,7 @@ export function useLive(o: {
             const large = status.joined && session.tooLarge;
             const file = guest || large ? session.confirmed : session.file;
             current.current.ended(p, session.text, file, session.sent(), large);
-          } else if (current.current.note?.path === p) current.current.reload(p);
+          } else if (current.current.note?.path === p) current.current.reload(p, session.had());
         } else if (status.head === "saved" && status.joined) current.current.saved(p);
         else if (status.joined && status.why)
           current.current.failed(p, session.text, status.why, current.current.note?.path === p);
@@ -228,11 +233,13 @@ export function useLive(o: {
     session.show();
     return () => void session.part();
   }, [sessions, session]);
+  const rejoin = useCallback(() => setRejoined((n) => n + 1), []);
   const status = session?.status();
   return {
     session: status?.off || status?.gone ? undefined : session,
     sessions,
     people,
     moved,
+    rejoin,
   };
 }

@@ -24,6 +24,8 @@ export type ServerEventsOf = {
   noteRef: RefObject<NoteData | null>;
   opener: ReturnType<typeof useOpening>;
   patchIndex: (updated: Item[], gone: string[]) => void;
+  /** Files the server says are there: one that was gone is back. */
+  there: (items: Item[]) => void;
   reload: () => void;
   saved: RefObject<string>;
   sessionNote: RefObject<Partial<Record<Lang, number>>>;
@@ -50,6 +52,7 @@ export function useServerEvents(o: ServerEventsOf) {
     noteRef,
     opener,
     patchIndex,
+    there,
     reload,
     saved,
     sessionNote,
@@ -80,10 +83,11 @@ export function useServerEvents(o: ServerEventsOf) {
           else {
             if (e.tree) api.tree().then(setTree, fail);
             if (upd.length || gone.length) patchIndex(upd, gone);
+            there(upd);
           }
           const c = currentRef.current,
             after = openFileAfter(
-              { changed: e.changed as string[], items: upd, tree: !!e.tree },
+              { changed: e.changed as string[], items: upd, gone, tree: !!e.tree },
               { current: c, typing: draft.current?.path, saved: saved.current, note: noteRef.current },
             );
           if (c && extOf(c) === "md" && (e.changed as string[]).length) loadLinks(c);

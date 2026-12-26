@@ -1255,16 +1255,17 @@ export class Hub {
       const { action, target, details } = e;
       if (at && action === "file.moved" && covers(details?.from, at)) at = target + at.slice(details.from.length);
       else if (at && action === "file.trashed" && covers(target, at)) at = undefined;
-      // a file at `rel` again since: what came before it isn't this file's
-      if (target === rel && action !== "file.trashed" && action !== "file.deleted") at = rel;
+      // a file at `rel` again since: what came before it isn't this file's. One that went from `rel` to the trash is
+      // what that name is asked for, another program's too, which no line of the log shows coming
+      if (target === rel) at = action === "file.trashed" || action === "file.deleted" ? undefined : rel;
     }
     return at && at !== rel && fs.existsSync(this.resolve(at)) && mayRead(at) ? at : undefined;
   }
 
   /** Writes a note; a sealed one refuses (corrections go in a new note). `base`: the hash of the text
    *  the new one was made on; a file that holds another by now (another window or program wrote it) is left, and said
-   *  (`MovedOn`), and one that was renamed or moved away isn't made again (`Moved`). Without one, written whatever is
-   *  there. */
+   *  (`MovedOn`), and one that was renamed or moved away (`Moved`), trashed or deleted (404) isn't made again. Without
+   *  one, written whatever is there. */
   write(rel: string, text: string, base?: string) {
     this.writable(rel);
     const abs = this.resolve(rel);
@@ -1273,13 +1274,19 @@ export class Hub {
       const now = fs.existsSync(abs) ? this.read(rel) : null;
       const to = base !== undefined ? this.movedTo(rel) : undefined;
       if (to) throw new Moved(rel, to);
+      // what is gone, to the trash or for good, isn't made again by a save of what was in it: it stays so until a Restore
+      if (base !== undefined && now === null)
+        throw new HubError(say("malachite.msg.file-not-found", { path: rel }), 404);
       if (now !== null && split(now).props.sealed)
         throw new HubError(say("malachite.msg.note-sealed", { path: rel }), 409);
       if (split(text).props.sealed) throw new HubError(say("malachite.msg.seal-by-writing"), 409);
       if (base !== undefined && now !== null && now !== text && textHash(now) !== base) throw new MovedOn(rel, now);
     };
     // the check and the write are one for every server on this hub (a share's too), and for Paperboat's own programs
-    held(this.real(abs), () => this.put(abs, text, check));
+    held(this.real(abs), () => {
+      if (base !== undefined && !fs.existsSync(abs)) check(); // refused before the write makes its folder again
+      this.put(abs, text, check);
+    });
     this.log("note.updated", rel);
   }
 

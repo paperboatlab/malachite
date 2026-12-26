@@ -23,6 +23,8 @@ export function lacks(note: string, kept: string): boolean {
 /** How many changes of this window that no answer came for are looked through. */
 const SENT_MAX = 200;
 
+export type Had = { text: string; file: string; sent: string[] };
+
 export class LiveSession extends RichTextSession {
   readonly socket?: PresenceChannel;
   /** The server refused the note, or a change of it, for its size: that ended live editing. */
@@ -64,6 +66,10 @@ export class LiveSession extends RichTextSession {
   protected override set(meta: Parameters<RichTextSession["set"]>[0]) {
     super.set(meta);
     if ("written" in meta && meta.written === this.live.version) this.file = this.confirmed;
+  }
+  /** What this window has of the note, what its file had, and what it may have by now: kept when the file goes. */
+  had(): Had {
+    return { text: this.text, file: this.file, sent: [this.confirmed, ...this.sent()] };
   }
   /** The texts the file may have by now, the newest first: the server may have taken what was sent last without saying
    *  so. */
