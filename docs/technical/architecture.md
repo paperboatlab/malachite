@@ -10,6 +10,8 @@ Malachite is two programs. The window is a web page, and a small server on the s
 
 *The server does all the work on files. For a cell it asks Paperboat's service `paperboatd` for a session, and then talks to that session itself.*
 
+The page talks to the server over HTTP and sockets at 127.0.0.1. On Linux and macOS the server asks the system whose program is at the other end of each connection, and answers only the programs of the user it runs as, and root's: another user of the computer gets one sentence with the status 403, while an address that you [[guides/share/share-a-hub|share]] is a separate one, where everybody signs in.
+
 | Part | What it does | Where |
 | --- | --- | --- |
 | Window | Draws the notes, the panels and the dialogs | `client/`, in TypeScript with React |
@@ -46,7 +48,7 @@ A change from outside, by another app, Git or a cloud folder, takes the same way
 | Every path is checked | A path that leads out of the hub is refused, also through a link in the folder. |
 | Malachite runs no code itself | A cell can do what its session can do, and no more. |
 | Files of other apps are shown, not changed | Malachite reads a flow or a model to draw it. You change it in its app. |
-| Only this computer is let in | The server listens on 127.0.0.1. [[guides/share/share-a-hub\|Sharing]] is the one exception, and it asks everybody for a code. |
+| Only this computer is let in | The server listens on 127.0.0.1. [[guides/share/share-a-hub\|Sharing]] is the one exception, and there everybody signs in. |
 | The text of a note isn't trusted | HTML in it shows as text, and a link goes to the hub, to another guide or to the web. A note from somebody else can't run anything by being opened. |
 
 ## Build it and change it
