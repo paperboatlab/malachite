@@ -13,7 +13,7 @@ Open a note and look at **Links** at the right. {kbd}`Ctrl Alt B` shows the pane
 | Part | What it shows |
 | --- | --- |
 | **Local graph** | This note and its direct neighbours |
-| **Backlinks** | The notes that link here, each with the line that does. The number counts the links. |
+| **Backlinks** | The notes that link here, each with the words of the line that does. The number counts the links. |
 | **Links** | The notes and files this one links to. One that doesn't exist says *not yet*; click it to create it. |
 | **History** | What was done with this note, and by whom |
 | **Versions** | How the note was at earlier times. [[guides/organise/restore-a-version\|Restore a version]] uses them. |

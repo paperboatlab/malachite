@@ -114,7 +114,7 @@ In the [[concepts/the-reader|reader]], on an [[guides/share/export-a-site|export
 | *… its data is too long for a still picture* | The app draws a run of any length, but readers get no picture of a view with more than 32 MB of data. Zoom to the part that matters, choose **Results (.pbr), visible range…** in the **⋮** menu of the plot, and embed the new file. |
 | *… it isn't a results file, or it is damaged* | The file wasn't copied or written to its end. Save the run again. |
 | *… a newer Paperboat made it, or it isn't a results file* | Update Paperboat in the Launcher. |
-| **x–y** draws nothing | It takes two signals. Tick a second one under **signals**. |
+| *x–y takes two signals: pick another in Signals* | **x–y** draws one signal over another, and the plot shows only one. Tick a second one under **signals**. |
 
 ## See also
 

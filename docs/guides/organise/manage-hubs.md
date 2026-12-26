@@ -22,7 +22,7 @@ Suppose the notes and measurements of a course are in the folder `tank-course`.
 
 Your files stay as they are. Malachite adds one folder, `.paperboat`, with the [[reference/hub-settings|settings]] and the history. Every Markdown file in `tank-course` is a note now, and the links between them work.
 
-With Paperboat 0.17.0, what you deleted in this folder with Julix, Articula or Simplicial moves into the [[guides/organise/manage-files#get-back-a-deleted-file|trash]] of the hub, where you can put it back. [Turn a folder into a hub](pb:paperboat/guides/hubs/create#turn-a-folder-into-a-hub) in the Paperboat guide shows the same in a terminal.
+What you deleted in this folder with Julix, Articula or Simplicial moves into the [[guides/organise/manage-files#get-back-a-deleted-file|trash]] of the hub, where you can put it back. [Turn a folder into a hub](pb:paperboat/guides/hubs/create#turn-a-folder-into-a-hub) in the Paperboat guide shows the same in a terminal.
 
 ## Open another hub
 

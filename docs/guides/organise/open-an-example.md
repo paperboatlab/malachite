@@ -1,6 +1,6 @@
 # Open an example
 
-An example is a finished hub to look at and try out. It comes with a [package](pb:paperboat/concepts/packages) and opens read-only, so nothing you do can break it. When you want to change it, take a copy.
+An example is a finished hub to look at and try out. It opens read-only, so nothing you do can break it, and when you want to change it, you take a copy. Paperboat fetches the examples from GitHub by itself, the first time and then again after a day. [Packages](pb:paperboat/concepts/packages) can bring more.
 
 Two examples show most of what Malachite does. **Tank Lab** is a lab notebook about a water tank with a controller: tests, a protocol, a plan, and scripts that compute the results. **My Hub** is a private hub with several small projects. The [[tutorials/index#examples|gallery]] shows both.
 
@@ -37,7 +37,7 @@ Malachite makes a folder `tank-lab` in it and opens the copy in a new window. Th
 
 | Problem | Cause and fix |
 | --- | --- |
-| The search lists no examples | The package `paperboat-examples` isn't installed. The Launcher has it on the page **Packages**. |
+| The search lists no examples | Paperboat fetches them from GitHub and needs the network the first time. Connect, and try again. |
 | The first Julia cell takes minutes | Tank Lab brings a Julia environment, and Julia installs its packages once. |
 
 ## See also
