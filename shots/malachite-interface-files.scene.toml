@@ -40,6 +40,13 @@ press = "ArrowRight"
 [[step]]
 sleep = 1
 
+# without the focus, so that no entry of the small menu has the keyboard's ring
+[[step]]
+eval = "document.activeElement?.blur()"
+
+[[step]]
+sleep = 1
+
 [[step]]
 eval = "const p = document.querySelector('[data-help=\"malachite.panel.files\"]').getBoundingClientRect(); const last = [...document.querySelectorAll('[data-help=\"malachite.panel.files\"] [role=treeitem]')].pop().getBoundingClientRect(); const menu = Math.max(...[...document.querySelectorAll('[role=menu]')].map(m => m.getBoundingClientRect().right)); const d = document.body.appendChild(document.createElement('div')); d.id = 'cut'; Object.assign(d.style, {position: 'fixed', pointerEvents: 'none', left: p.x + 'px', top: p.y + 'px', width: (menu + 10 - p.x) + 'px', height: (last.bottom + 8 - p.y) + 'px'})"
 
