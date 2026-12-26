@@ -440,6 +440,39 @@ test("a hub exported by the site export: the reader over its pages, its contents
   assert.deepEqual(failures(page), []);
 });
 
+test("an exported page at a phone's width: the first parts of its path go, and the page's name is whole", {
+  skip: skipped,
+  timeout: 90_000,
+}, async () => {
+  const { hub, index, sessions } = hubOf("phone", "h_sitephone", {
+    "index.md": "# Getting started with the Furuta rig\n\n```toctree\n[[rig/index]]\n```\n",
+    "rig/index.md": "# The rotary rig\n\n```toctree\n[[balance]]\n```\n",
+    "rig/balance.md": "# Balancing at the top\n\nA state feedback holds it.\n",
+  });
+  await exportSite({ hub, index, sessions }, path.join(dir, "phone-export"), fileURLToPath(SITE));
+  const page = await opened(390, 760);
+  await page.goto(`${url}phone-export/rig/balance.html`);
+  const trail = page.locator(".pb-reader-trail");
+  await page.locator(".reader-doc").getByRole("heading", { name: "Balancing at the top", level: 1 }).waitFor();
+  const read = () =>
+    trail.evaluate((t) => ({
+      shown: (t as HTMLElement).innerText,
+      before: getComputedStyle(t, "::before").content,
+      over: t.scrollWidth > t.clientWidth,
+    }));
+  assert.deepEqual(await read(), { shown: "Balancing at the top", before: '"… / "', over: false });
+  await shoot(page, "reader-path-390");
+  // wide: the whole path again, without loading the page again
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.waitForFunction(() => !document.querySelector<HTMLElement>(".pb-reader-trail")?.dataset.cut);
+  assert.deepEqual(await read(), {
+    shown: "Getting started with the Furuta rig / The rotary rig / Balancing at the top",
+    before: "none",
+    over: false,
+  });
+  assert.deepEqual(failures(page), []);
+});
+
 test("a hub that opens on another page than index.md: its address shows that page, index.html the overview", {
   skip: skipped,
   timeout: 90_000,
