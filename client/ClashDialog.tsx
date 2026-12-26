@@ -5,6 +5,9 @@ import { baseName } from "@paperboatlab/ui/workspace";
 import { HELP } from "./help.ts";
 import type { Pick } from "./useDraft.ts";
 
+/** What is said of a file that waits for this answer. */
+export const clashTitle = (path: string) => `${baseName(path)} changed on disk`;
+
 export function ClashDialog({
   path,
   refused,
@@ -20,7 +23,7 @@ export function ClashDialog({
   return (
     <Dialog
       help={HELP["changed-on-disk"]}
-      title={`${baseName(path)} changed on disk`}
+      title={clashTitle(path)}
       wait
       onClose={later}
       actions={
