@@ -275,6 +275,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     unsavedFiles,
     textOf,
     saveAll,
+    setAside,
     showDraft,
     fromDisk,
     onDisk,
@@ -386,7 +387,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       savedAgain(p);
       if (textOf(p) !== undefined) {
         dropDraft(p);
-        if (unsaved && (unsaved.closing ? !unsavedFiles().length : currentRef.current === p)) setUnsaved(null);
+        // a question about other windows' files too stays
+        if (unsaved && !unsaved.others && (unsaved.closing ? !unsavedFiles().length : currentRef.current === p))
+          setUnsaved(null);
         if (currentRef.current === p) load(p, true);
       }
     },
@@ -985,6 +988,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     ws,
     wsRef,
     saveAll,
+    savingOf,
+    setAside,
     unsavedFiles,
     switching,
     leave,
@@ -1332,13 +1337,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         <HubDialogs {...{ answerHub, answering, apps, fail, home, hub, loadShelf, pickFolder, setHubs, show }} />
         <OpenDialogs
           {...{
-            dropAll,
             saveAll,
             unsavedFiles,
             copyExample,
             current,
             describe,
-            dropDraft,
             entries,
             hubs,
             nameFromTemplate,

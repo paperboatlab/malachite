@@ -9,11 +9,12 @@ import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml } from "@paperboatlab/ui/editor";
 import { shownIn } from "./filesShown.ts";
 import { withoutBom } from "../shared/text.ts";
+import type { Said } from "../shared/otherWindows.ts";
 import type { HubPlace } from "@paperboatlab/ui/hub";
 import type { FileOpReason, FileOps, Stamp } from "@paperboatlab/ui/files";
 import { httpSettingsIO, type SettingsIO, type AppSession, type RecentStore } from "@paperboatlab/ui/workspace";
 import type { RegistryApp } from "./files.tsx";
-import { ask, listen, NoAnswer, refusedAs, serverName } from "./connection.ts";
+import { ask, listen, NoAnswer, refusedAs, serverName, windowId } from "./connection.ts";
 import { goneBy, guest, guestSettings, noCells, unasked } from "./guest.ts";
 import { docsUrl } from "./help.ts";
 import type { Contents } from "../shared/reader/contents.ts";
@@ -234,9 +235,10 @@ export const api = {
       notices?: { id: string; title: string; detail?: string }[];
     }>("GET", "/api/workspace"),
   /** { id }: a known hub; { path }: a folder or a file (a plain folder throws with `body.notHub`), `make` makes it a hub; {}: close. */
-  enter: (to: { id: string } | { path: string; make?: boolean } | Record<string, never>) =>
-    call<Entered>("POST", "/api/workspace", to),
-  hubNew: (name: string) => call<Entered>("POST", "/api/hubs/new", { name }),
+  // `said`: what was answered for what the page's other windows hold unsaved (shared/otherWindows.ts)
+  enter: (to: { id: string } | { path: string; make?: boolean } | Record<string, never>, said?: Said) =>
+    call<Entered>("POST", "/api/workspace", { ...to, window: windowId, ...said }),
+  hubNew: (name: string, said?: Said) => call<Entered>("POST", "/api/hubs/new", { name, window: windowId, ...said }),
   recent: () => call<RecentStore>("GET", "/api/recent"),
   opened: (p: string) => call("POST", "/api/recent", { path: p }),
   clearRecent: () => call("POST", "/api/recent/clear", {}),

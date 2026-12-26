@@ -114,6 +114,7 @@ export const CLOSED: readonly string[] = [
   "GET /page/", // a web page of the hub, with its scripts
   "GET /site/", // the site export, a folder outside the hub
   "POST /api/workspace",
+  "POST /api/windows/answer",
   "GET /api/hubs",
   "POST /api/hubs/brought",
   "POST /api/hubs/remove",
