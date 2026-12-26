@@ -262,7 +262,13 @@ test("two windows: the other shows the open hub too, and one with text not saved
     await typeAfter(three, "A line both hubs have.", " Typed in the third.");
     await saves.one();
 
+    // a window that switches hears of it, and asks (malachite#541)
     await switchTo(one, "alpha");
+    await asked(one)
+      .getByRole("button", { name: /^Cancel/ })
+      .click();
+    // the server taken there by no window's asking
+    await t.open("alpha");
     await shows(one, "alpha");
     await shows(two, "alpha");
     await typeAfter(two, "The readme of alpha.", " Typed in the second.");

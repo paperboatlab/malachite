@@ -63,7 +63,13 @@ async function setup(cells = false, live: LiveTimes = {}, httpOnly = false) {
     const r = await fetch(`${app.url}api/move`, { method: "POST", headers, body: JSON.stringify({ from, to }) });
     assert.equal(r.status, 200);
   };
-  return { ...app, hub, file, errors, refused, person, move, shared: url };
+  /** The hub's owner puts a file in the trash. */
+  const trash = async (p: string) => {
+    const headers = { "content-type": "application/json", origin: new URL(app.url).origin };
+    const r = await fetch(`${app.url}api/trash`, { method: "POST", headers, body: JSON.stringify({ path: p }) });
+    assert.equal(r.status, 200);
+  };
+  return { ...app, hub, file, errors, refused, person, move, trash, shared: url };
 }
 const httpShare = () => setup(false, undefined, true);
 
@@ -2679,6 +2685,180 @@ test("a key pressed just as a note gets its new name is typed in that note, and 
     await waitForFile(path.join(t.hub, "b.md"), (s) => s.includes("alpha line typed!\n"), 10_000);
     await ada.waitForTimeout(1500); // a save of the old name would have come
     assert.ok(!fs.existsSync(t.file), "the old name isn't made again");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a note put in the trash while another types in it stays on their screen: nothing is written, Restore brings it back with what they typed", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const ada = await t.person("Ada");
+    await at(ada, "alpha line");
+    await type(ada, " one two");
+    await waitForFile(t.file, (s) => s.includes("alpha line one two"), 10_000);
+    await type(ada, " and more"); // the moment before: not in the file yet
+    await t.trash("a.md");
+    const strip = ada.locator(".note .file-strip");
+    await strip.filter({ hasText: "Moved to the trash" }).waitFor();
+    await reads(ada, "alpha line one two and more");
+    await at(ada, "beta line");
+    await type(ada, " after");
+    await ada.keyboard.press(`${MOD}+s`);
+    await ada.waitForTimeout(1500); // a save would have come
+    assert.ok(!fs.existsSync(t.file), "it isn't made again");
+    assert.match(await ada.locator(".crumb").innerText(), /not saved/);
+
+    await strip.getByRole("button", { name: "Restore" }).click();
+    await waitForFile(
+      t.file,
+      (s) => s.includes("alpha line one two and more\n") && s.includes("beta line after\n"),
+      15_000,
+    );
+    await strip.waitFor({ state: "detached" });
+    await ada.locator(".crumb").getByText("saved", { exact: true }).waitFor();
+    // edited together again: what is typed now is written
+    await at(ada, "middle line");
+    await type(ada, " again");
+    await waitForFile(t.file, (s) => s.includes("middle line again\n"), 10_000);
+    assert.deepEqual(
+      fs.readdirSync(t.hub).filter((n) => /^a.*\.md$/.test(n)),
+      ["a.md"],
+    );
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a note in the trash can be kept: Download copy, and Save as under another name", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const ada = await t.person("Ada");
+    await at(ada, "alpha line");
+    await type(ada, " mine");
+    await t.trash("a.md");
+    const strip = ada.locator(".note .file-strip");
+    await strip.filter({ hasText: "Moved to the trash" }).waitFor();
+    const [download] = await Promise.all([
+      ada.waitForEvent("download"),
+      strip.getByRole("button", { name: "Download copy" }).click(),
+    ]);
+    assert.equal(download.suggestedFilename(), "a.md");
+    assert.ok(fs.readFileSync((await download.path())!, "utf8").includes("alpha line mine\n"));
+    await strip.getByRole("button", { name: "Save as…" }).click();
+    const dialog = ada.getByRole("dialog", { name: "Save as" });
+    await dialog.getByRole("textbox").fill("kept.md");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await waitForFile(path.join(t.hub, "kept.md"), (s) => s.includes("alpha line mine\n"), 10_000);
+    await strip.waitFor({ state: "detached" });
+    await reads(ada, "alpha line mine");
+    assert.ok(!fs.existsSync(t.file), "the trashed one isn't made again");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a gone note's words stay when another file takes its name and one looks elsewhere and back", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const ada = await t.person("Ada"),
+      strip = ada.locator(".note .file-strip"),
+      doc = ada.locator(".pm-doc");
+    await doc.getByText("alpha line").click();
+    await ada.keyboard.press(END);
+    await t.trash("a.md");
+    await strip.filter({ hasText: "Moved to the trash" }).waitFor();
+    await ada.keyboard.type(" HELD", { delay: 10 });
+    const other = "# Other\n\nsomebody else's new note\n\nbeta line\n";
+    fs.writeFileSync(t.file, other);
+    await ada.waitForTimeout(2000);
+    await ada.getByRole("treeitem", { name: /^Lab notes/ }).click();
+    await doc.getByText("first sample").waitFor();
+    await ada.getByRole("tab", { name: /^a/ }).first().click();
+    await strip.filter({ hasText: "Moved to the trash" }).waitFor();
+    await doc.getByText("alpha line HELD").waitFor();
+    await ada.waitForTimeout(2000); // a live note of the other file would have come
+    assert.equal(await doc.getByText("somebody else's new note").count(), 0);
+    const [d] = await Promise.all([
+      ada.waitForEvent("download"),
+      strip.getByRole("button", { name: "Download copy" }).click(),
+    ]);
+    assert.ok(fs.readFileSync((await d.path())!, "utf8").includes("alpha line HELD"));
+    assert.equal(fs.readFileSync(t.file, "utf8"), other);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("words still on their way when their note is trashed and another note shows: said at once under its tab", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await httpShare();
+  try {
+    const ada = await t.person("Ada"),
+      strip = ada.locator(".note .file-strip"),
+      doc = ada.locator(".pm-doc");
+    await at(ada, "alpha line");
+    await ada.waitForTimeout(1500);
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    await ada.route("**/api/live/{steps,keep,save}", async (r) => {
+      await gate;
+      await r.continue();
+    });
+    await type(ada, " UNSENT");
+    await ada.getByRole("treeitem", { name: /^Lab notes/ }).dblclick();
+    await doc.getByText("first sample").waitFor();
+    await t.trash("a.md");
+    await ada.waitForTimeout(800);
+    release();
+    await ada.waitForTimeout(1500);
+    await ada.getByRole("tab", { name: /^a/ }).first().click();
+    await strip.filter({ hasText: "Moved to the trash" }).waitFor();
+    await doc.getByText("alpha line UNSENT").waitFor();
+    assert.ok(!fs.existsSync(t.file));
+    await strip.getByRole("button", { name: "Restore" }).click();
+    await waitForFile(t.file, (s) => s.includes("alpha line UNSENT"), 15_000);
+    await strip.waitFor({ state: "detached" });
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("Save as under the name a trashed note had: the note is edited together again", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await httpShare();
+  try {
+    const ada = await t.person("Ada"),
+      strip = ada.locator(".note .file-strip");
+    await t.trash("a.md");
+    await strip.filter({ hasText: "Moved to the trash" }).waitFor();
+    await strip.getByRole("button", { name: "Save as…" }).click();
+    const joined = ada.waitForRequest("**/api/live/join", { timeout: 15_000 });
+    await ada.getByRole("dialog", { name: "Save as" }).getByRole("button", { name: "Save" }).click();
+    await joined;
+    await strip.waitFor({ state: "detached" });
+    const bo = await t.person("Bo");
+    await at(bo, "middle line");
+    await type(bo, " from Bo");
+    await shows(ada, "middle line from Bo");
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();

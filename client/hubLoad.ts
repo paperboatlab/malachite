@@ -16,6 +16,7 @@ import {
   type LogEvent,
   type NoteData,
   type Run,
+  wentTo,
 } from "./api.ts";
 import type { Mode } from "./commands.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
@@ -26,6 +27,7 @@ import { NEEDS, refusedToast, unreadToast } from "./hubNeeds.ts";
 import type { HubNeedRow } from "./hubNotice.ts";
 import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
+import type { Had } from "./liveSession.ts";
 
 /** The NeedsNotice's one key: the open hub (its name the key's context). */
 
@@ -58,6 +60,13 @@ export type HubLoadOf = {
   needs: Needs<HubNeedRow, string>;
   needsHub: RefObject<string>;
   noteRef: RefObject<NoteData | null>;
+  /** The files that aren't there any more (useGone.ts): one found gone, and one that is read again. */
+  gone: { has: (path: string) => boolean; clear: () => void };
+  onGone: (path: string, had?: Had) => void;
+  /** `at`: under another name. */
+  onBack: (path: string, at?: string) => void;
+  /** The server says a file asked for as `from` is `to` now: the whole window follows. */
+  onMoved: (from: string, to: string) => void;
   open: (p: string, side?: boolean, view?: Mode, glance?: boolean) => void;
   plainView: RefObject<EditorView | null>;
   reload: () => void;
@@ -86,6 +95,10 @@ export function useHubLoad(o: HubLoadOf) {
     dropAll,
     dropDraft,
     fail,
+    gone,
+    onBack,
+    onGone,
+    onMoved,
     loadLinks,
     liveView,
     loadRecent,
@@ -135,6 +148,7 @@ export function useHubLoad(o: HubLoadOf) {
     setPreview(wsId ? (readStored(`malachite.preview:${wsId}`, isStr) ?? null) : null);
     setPinned(new Set(wsId ? (readStored(`malachite.pinned:${wsId}`, isList) ?? []) : []));
     dropAll();
+    gone.clear();
     loadLinks(null);
     setLog([]);
     setRuns({});
@@ -185,7 +199,7 @@ export function useHubLoad(o: HubLoadOf) {
    *  in place, as one step Ctrl Z takes back (its key doesn't change, so it wouldn't be drawn again); in a hub others
    *  are on, as no step of this window's. */
   const load = useCallback(
-    (p: string | null, disk = false) => {
+    (p: string | null, disk = false, had?: Had) => {
       if (!p) {
         setNote(null);
         setPlain(null);
@@ -200,15 +214,24 @@ export function useHubLoad(o: HubLoadOf) {
         // not of a file no longer shown: read by the name it had, just before it was renamed
         failed = (e: unknown) => {
           if (currentRef.current !== p) return;
+          // renamed or moved by another server on the hub: asked for by its new name, as a save would be
+          const to = wentTo(e);
+          if (to !== undefined) return gone.has(p) ? onBack(p, to) : onMoved(p, to);
+          // trashed or deleted while it shows, or since it did: its text stays on screen; words held for it count too
+          const shown =
+            noteRef.current?.path === p || textShown.current === p || draft.current?.path === p || gone.has(p);
+          if (shown && (e as { id?: string }).id === "malachite.msg.file-not-found") return onGone(p, had);
           // the file shown before is not left on screen under this one's name
           setNote((n) => (n?.path === p ? n : null));
           setPlain((f) => (f?.path === p ? f : null));
           fail(e);
         };
       if (textShown.current !== p) textShown.current = null;
+      if (gone.has(p)) onGone(p, had); // what it showed, at once; it is asked for all the same: it may be back
       if (t === "md") {
         api.note(p).then((n) => {
           if (currentRef.current !== p) return;
+          if (gone.has(p)) return onBack(p); // a file by this name: this one again, or another
           // typed in while the disk's text was on its way (a note just made: its own file event): the typing wins, as
           // when it came before the event, and is merged with it as it saves
           if (disk && draft.current?.path === p) return;
@@ -235,6 +258,7 @@ export function useHubLoad(o: HubLoadOf) {
         loadLinks(null);
         if (TEXT.has(t) || t === "svg")
           api.text(p).then((s) => {
+            if (currentRef.current === p && gone.has(p)) return onBack(p);
             if (currentRef.current !== p || (disk && draft.current?.path === p)) return;
             if (disk && onDisk(p) !== was) return load(p, true);
             if (disk && plainView.current) {

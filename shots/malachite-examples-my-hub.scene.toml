@@ -1,6 +1,7 @@
 version = 1
 app = "malachite"
 name = "malachite-examples-my-hub"
+size = [1440, 1300]
 
 [shots]
 date = "2026-11-24T10:00:00"
@@ -21,5 +22,12 @@ sleep = 5
 [[step]]
 eval = "[...document.querySelectorAll('button, div, span')].filter(e => /^\\s*\\d+\\s*words\\s*$/.test(e.textContent)).forEach(e => e.style.visibility = 'hidden')"
 
+# the signal chain at the top, and below it the box as a 3D figure
 [[step]]
-eval = "const d = document.body.appendChild(document.createElement('div')); d.id = 'cut'; const r = [320, document.querySelector('.pm-doc h1').getBoundingClientRect().top - 20]; Object.assign(d.style, {position: 'fixed', pointerEvents: 'none', width: '800px', height: '500px', left: r[0] + 'px', top: r[1] + 'px'})"
+eval = "const i = document.querySelector('.pm-doc img[alt=\"Signal chain\"]'); i.style.scrollMarginTop = '56px'; i.scrollIntoView({block: 'start'})"
+
+[[step]]
+sleep = 4
+
+[[step]]
+eval = "const card = document.querySelector('.pm-doc canvas'); if (!card) throw new Error('no 3D figure'); let c = card; while (!c.parentElement.classList.contains('pm-doc')) c = c.parentElement; for (let p = c.nextElementSibling; p; p = p.nextElementSibling) p.style.visibility = 'hidden'; const top = document.querySelector('.pm-doc img[alt=\"Signal chain\"]').getBoundingClientRect().top - 14; const d = document.body.appendChild(document.createElement('div')); d.id = 'cut'; Object.assign(d.style, {position: 'fixed', pointerEvents: 'none', width: '800px', height: (c.getBoundingClientRect().bottom + 16 - top) + 'px', left: '320px', top: top + 'px'})"

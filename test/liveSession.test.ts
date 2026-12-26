@@ -1775,7 +1775,9 @@ test("a restart mid-word follows the new paragraph even when an earlier edit nee
   const caret = a.session.state.selection.$head;
   type("da34;");
   await world.tick();
-  const waiting = [world.file, a.head, heads.includes("saved"), (await a.session.save()).saved];
+  const saving = a.session.save();
+  await world.tick(); // past JOIN_MS while `keep` is still blocked
+  const waiting = [world.file, a.head, heads.includes("saved"), (await saving).saved];
   delay.resolve();
   await world.tick();
   await a.session.save();
@@ -1891,7 +1893,9 @@ for (const acknowledged of [false, true])
     a.delay = { route: "keep", until: delay.promise };
     a.back();
     await world.tick();
-    const waiting = [a.head, a.session.pending, (await a.session.save()).saved, heads.includes("saved")];
+    const saving = a.session.save();
+    await world.tick(); // past JOIN_MS while `keep` is still blocked
+    const waiting = [a.head, a.session.pending, (await saving).saved, heads.includes("saved")];
     delay.resolve();
     await world.tick();
     await a.session.save();

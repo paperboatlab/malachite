@@ -108,6 +108,8 @@ export type NoteBayProps = {
   noteMenu: (at?: number | null) => MenuEntry[];
   /** The shown file waits for the answer about another's change. */
   notSaved: boolean;
+  /** The line over a file that is in the trash or deleted (GoneBanner.tsx). */
+  gone: ReactNode;
   /** The note column's width (Settings › Malachite › Margin, client/App.tsx): 580px, 760px or 100%. */
   noteDocMax: string;
   noteHistory: { back: (() => void) | undefined; forward: (() => void) | undefined };
@@ -206,6 +208,7 @@ export function NoteBay(o: NoteBayProps) {
     noteKeys,
     noteMenu,
     notSaved,
+    gone,
     noteDocMax,
     noteHistory,
     noteSize,
@@ -350,7 +353,8 @@ export function NoteBay(o: NoteBayProps) {
                           : status.head === "saving"
                             ? "saving…"
                             : status.head
-                        : unsaved || notSaved
+                        : // a question about other windows' files says nothing of this one's
+                          (unsaved && !unsaved.others) || notSaved
                           ? "not saved"
                           : dirty
                             ? "saving…"
@@ -359,7 +363,7 @@ export function NoteBay(o: NoteBayProps) {
                               : "saved"}
                 </span>
               )}
-              {note && !note.sealed && !ro && (
+              {note && !note.sealed && !ro && !gone && (
                 <Key
                   size="sm"
                   icon="lock"
@@ -390,6 +394,7 @@ export function NoteBay(o: NoteBayProps) {
             </span>
           </div>
         )}
+        {gone}
         <div className="body">
           {!current && (
             <div className="empty">

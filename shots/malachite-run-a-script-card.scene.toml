@@ -38,6 +38,10 @@ sleep = 2
 [[step]]
 eval = "const s = document.createElement('style'); s.textContent = \".pm-doc p:not([aria-label^='Run card'] p) { visibility: hidden !important }\"; document.head.append(s)"
 
+[[step]]
+# the algorithm above the card would show in the margin of the picture
+eval = "{ let e = document.querySelector('[aria-label=\"Run card uni/numerics-hw4/cooling.jl\"]'); while (e.parentElement && !e.parentElement.classList.contains('pm-doc')) e = e.parentElement; for (let p = e.previousElementSibling; p; p = p.previousElementSibling) p.style.visibility = 'hidden'; }"
+
 [[mark]]
 kind = "number"
 n = 1

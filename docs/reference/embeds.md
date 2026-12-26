@@ -53,7 +53,7 @@ If the heading isn't there, the card lists the headings the note has.
 
 ![[examples/drain.csv]]
 
-A CSV file is drawn as a plot when its first column and at least one other hold only numbers. The first column is the horizontal axis, and the names come from the first row. Every other column of numbers is a line of its own, so one file can compare two valves:
+A CSV file is drawn as a plot when its first column and at least one other hold only numbers. The first column is the horizontal axis, and the names come from the first row. In a note {kbd}`Ctrl` with the wheel zooms the plot, and the wheel alone scrolls the note. Every other column of numbers is a line of its own, so one file can compare two valves:
 
 ![[examples/valves.csv]]
 
@@ -135,7 +135,7 @@ These are the drawings you [[guides/write/draw-a-diagram|make in a note]]. **Edi
 
 ![[examples/drain-light.svg]]
 
-A picture has its own size and is never wider than the text. To see it large, click it in the reader, or press **Full screen** at its corner in a note.
+A picture has its own size and is never wider than the text. A drawing (`.svg`) that states no size, only a `viewBox`, is as wide as the text when it stands on a line of its own. To see it large, click it in the reader, or press **Full screen** at its corner in a note.
 
 Two files whose names differ only in `-light` and `-dark` are one picture: the note shows the one that suits the theme. Embed either of them. The two behind this plot came from a cell:
 

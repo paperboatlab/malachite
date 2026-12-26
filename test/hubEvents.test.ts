@@ -26,6 +26,8 @@ test("a file changed on disk shows again, unless it is typed in or the change is
   assert.equal(openFileAfter({ changed: ["a.md"], items: [item("a.md", 8)] }, { ...s, saved: "a.md:7" }), "again");
   assert.equal(openFileAfter({ changed: ["b.md"] }, s), null);
   assert.equal(openFileAfter({ changed: ["a.md"] }, { ...s, current: null }), null);
+  // its folder went: only the list of what is gone names it, and it is asked for though something is typed in it
+  assert.equal(openFileAfter({ changed: ["lab"], gone: ["a.md"] }, { ...s, typing: "a.md" }), "again");
 });
 
 test("a run card's file changed, or a .jl or .py came or went for a note that embeds one: the note read again", () => {

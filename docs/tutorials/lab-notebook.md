@@ -8,7 +8,7 @@ You take the example Tank Lab, a notebook about one water tank, and carry its pr
 
 ## Before you start
 
-The examples come with the package `paperboat-examples`, which the Launcher has on its page **Packages**. The computations run in Python. [[guides/run/run-cells|Run cells]] says what your computer needs for that.
+Paperboat fetches the example Tank Lab from GitHub by itself. The first time, that needs the network. The computations run in Python. [[guides/run/run-cells|Run cells]] says what your computer needs for that.
 
 ## Make the notebook yours
 

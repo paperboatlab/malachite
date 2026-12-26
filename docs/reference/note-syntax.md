@@ -217,7 +217,7 @@ The word after the three backticks is the language. Julia, Python, Bash, JSON, T
 
 ## Cells
 
-A block in Julia (`julia` or `jl`) or Python (`python` or `py`) is a cell. In a note it has a **Run** button, and the result stands below the code:
+A block in Julia (`julia` or `jl`) or Python (`python` or `py`) is a cell when its three backticks start the line. In a list, in a quote or indented, it is shown as code and doesn't run. In a note a cell has a **Run** button, and the result stands below the code:
 
 ~~~markdown
 ```python
