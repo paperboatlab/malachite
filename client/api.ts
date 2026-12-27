@@ -134,7 +134,8 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   if (none !== undefined) return none as T;
   const r = await ask(url, {
     method,
-    headers: body ? { "content-type": "application/json" } : {},
+    // the server takes a change only as JSON, one that says nothing more included
+    headers: method === "GET" ? {} : { "content-type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
   });
   const j = await r.json().catch(() => ({ error: r.statusText }));

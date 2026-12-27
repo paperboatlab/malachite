@@ -79,6 +79,10 @@ export { machine };
 /** The lock of the history of the hub `id`: whoever writes it has it, `paperboat hub` too. */
 export const historyLock = (id: string) => path.join(paperboatHome(), "hubs", id, "git.lock");
 
+/** Where Git writes the bundle `to` before it takes that name: a name nobody knows beforehand, since Git writes
+ *  wherever a name that is there already leads. */
+const bundleTmp = (to: string) => `${to}.${randomBytes(6).toString("hex")}.tmp`;
+
 export class History {
   readonly gitDir: string;
   readonly ok: boolean;
@@ -922,7 +926,7 @@ export class History {
   pack() {
     const to = this.toPack();
     if (!to) return;
-    const tmp = `${to}.${process.pid}.tmp`;
+    const tmp = bundleTmp(to);
     this.git("bundle", "create", "-q", tmp, "main");
     fs.renameSync(tmp, to);
   }
@@ -938,7 +942,7 @@ export class History {
         now.again = this;
         return;
       }
-      const tmp = `${to}.${process.pid}.later.tmp`;
+      const tmp = bundleTmp(to);
       const git = execFile(
         gitProgram(this.hub.root),
         ["bundle", "create", "-q", tmp, "main"],

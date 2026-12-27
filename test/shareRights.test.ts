@@ -96,7 +96,11 @@ async function rig({ flag = false } = {}) {
       ...(p.may && { "x-paperboat-person-may": p.may }),
     });
     const post = (route: string, body: object = {}) =>
-      fetch(`${url}/api/${route}`, { method: "POST", headers: headers(), body: JSON.stringify(body) });
+      fetch(`${url}/api/${route}`, {
+        method: "POST",
+        headers: { ...headers(), "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
     const p = {
       may,
       headers,
@@ -292,7 +296,7 @@ test("the header counts from the share's own connection only, never from a brows
     const [slow] = await ada.hashes();
     const forged = await fetch(`${t.url}/api/run`, {
       method: "POST",
-      headers: { ...ada.headers(), "x-paperboat-gateway": "x".repeat(48) },
+      headers: { ...ada.headers(), "content-type": "application/json", "x-paperboat-gateway": "x".repeat(48) },
       body: JSON.stringify({ path: "a.md", hash: slow }),
     });
     assert.equal(forged.status, 403);

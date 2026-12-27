@@ -84,7 +84,7 @@ async function open(root: string, o: { idle?: number; share?: boolean } = {}) {
     const began = Date.now(),
       r = await fetch(origin + url, {
         method,
-        headers: { origin, ...(cookie && { cookie }) },
+        headers: { origin, ...(cookie && { cookie }), "content-type": "application/json" },
         ...(method !== "GET" && { body: JSON.stringify(body ?? {}) }),
       });
     return { ...((await r.json()) as any), status: r.status, ms: Date.now() - began };

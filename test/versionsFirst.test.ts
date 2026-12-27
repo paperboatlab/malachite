@@ -60,7 +60,7 @@ async function open(root: string, { share = false, idle = 3600_000 } = {}) {
   const asker = (origin: string, cookie?: string) => async (method: string, url: string, body?: unknown) => {
     const r = await fetch(origin + url, {
       method,
-      headers: { origin, ...(cookie && { cookie }) },
+      headers: { origin, ...(cookie && { cookie }), "content-type": "application/json" },
       ...(method !== "GET" && { body: JSON.stringify(body ?? {}) }),
     });
     const json = (await r.json()) as any;

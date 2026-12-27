@@ -103,6 +103,27 @@ test("a server that stops while a bundle is written writes it first", { skip }, 
   }
 });
 
+test("a bundle is written into a file of its own, packed at once or behind", { skip }, async () => {
+  const r = rig(0);
+  try {
+    const history = new History(new Hub(r.root));
+    history.save();
+    // files that are there with names like a temporary file's stay as they are
+    fs.mkdirSync(path.dirname(r.bundle), { recursive: true });
+    const beside = [`${r.bundle}.${process.pid}.tmp`, `${r.bundle}.${process.pid}.later.tmp`];
+    for (const f of beside) fs.writeFileSync(f, "a marker\n");
+    history.pack();
+    assert.equal(r.packed(), true);
+    fs.writeFileSync(path.join(r.root, "b.md"), "# B\n");
+    history.save();
+    history.packSoon(assert.fail);
+    await until(() => r.packed());
+    for (const f of beside) assert.equal(fs.readFileSync(f, "utf8"), "a marker\n", f);
+  } finally {
+    await r.end();
+  }
+});
+
 test("a bundle that has the newest version is not written again", { skip }, async () => {
   const r = rig(0);
   try {
