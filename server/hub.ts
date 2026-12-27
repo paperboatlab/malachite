@@ -97,6 +97,8 @@ export const textHash = (text: string) => createHash("sha256").update(withoutBom
 
 export const SCHEMA = 3; // 1: hub.toml at the root; 2: .paperboat/hub.toml, with an id; 3: the log in .paperboat/log/
 const MONTH = /^\d{4}-\d{2}\.jsonl$/;
+/** To add to a file, made when it is not there, and never through a link at its name. */
+const APPEND = fs.constants.O_WRONLY | fs.constants.O_APPEND | fs.constants.O_CREAT | fs.constants.O_NOFOLLOW;
 /** A walk's error to pass over: what was removed mid-walk, and, when `lenient`, what can't be read. */
 const skipped = (e: unknown, lenient: boolean) => {
   const code = (e as NodeJS.ErrnoException).code;
@@ -1630,9 +1632,14 @@ export class Hub {
       file = path.join(dir, `${e.time.slice(0, 7)}.jsonl`);
     try {
       if (this.within) checkWithin(this.within, file);
-      if (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`${file} is a link`);
       fs.mkdirSync(dir, { recursive: true });
-      fs.appendFileSync(file, JSON.stringify(e) + "\n");
+      // opened as the file it is: a link at its name is refused
+      const fd = fs.openSync(file, APPEND);
+      try {
+        fs.writeFileSync(fd, JSON.stringify(e) + "\n");
+      } finally {
+        fs.closeSync(fd);
+      }
     } catch (err) {
       // the step it records is done: a log that can't be written (a full disk) doesn't say it failed
       return console.error(`malachite: ${action} not logged: ${(err as Error).message}`);

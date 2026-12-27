@@ -4,11 +4,11 @@
 // for the browser to download.
 import path from "node:path";
 import { reveal } from "@paperboatlab/ui/app-server";
+import { writeWhole } from "@paperboatlab/ui/write-server";
 import { HubError } from "../hub.ts";
 import { tilde } from "../knownHubs.ts";
 import { noteHtml } from "../noteHtml.ts";
 import { exportSite, rememberSite, siteFolder } from "../site.ts";
-import fs from "node:fs";
 import { say } from "../../shared/messages.ts";
 import type { HubCtx, Routes } from "./context.ts";
 
@@ -44,7 +44,10 @@ export const siteRoutes: Routes<HubCtx> = {
       throw new HubError(
         say("malachite.msg.bad-request", { why: "where to save the page, a full path to an .html file" }),
       );
-    fs.writeFileSync(to, page.html);
+    // whole, and in the place of what has that name, a link too; a path in the hub stays in the hub
+    const file = path.resolve(to),
+      within = file.startsWith(ctx.hub.root + path.sep) ? ctx.hub.root : undefined;
+    writeWhole(file, page.html, { within });
     return { name, to, shown: tilde(to) };
   },
 };
