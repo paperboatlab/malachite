@@ -903,7 +903,13 @@ test("media: byte ranges for seeking; uploads never overwrite (a replaced file g
       body,
       headers: { origin: base },
     }).then((r) => r.json());
+  // an upload is written into a file of its own: one that is there with a name like its temporary file's stays
+  const beside = hub.resolve(`media/clip.mp4.${process.pid}.upload.tmp`);
+  fs.mkdirSync(path.dirname(beside), { recursive: true });
+  fs.writeFileSync(beside, "a marker\n");
   assert.deepEqual(await up("media/clip.mp4", "0123456789"), { path: "media/clip.mp4" });
+  assert.equal(fs.readFileSync(beside, "utf8"), "a marker\n");
+  fs.rmSync(beside); // the check below that no temporary file stays is of the uploads' own
   assert.deepEqual(await up("media/clip.mp4", "abc"), { path: "media/clip (2).mp4" });
   let r = await fetch(`${base}/api/raw?path=media/clip.mp4`, { headers: { range: "bytes=2-5" } });
   assert.deepEqual(
