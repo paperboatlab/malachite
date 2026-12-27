@@ -130,6 +130,15 @@ async function rig({ flag = false } = {}) {
     };
     return p;
   };
+  /** Paperboat's own message that a sign-in's right changed. */
+  const rights = async (sessionId: string, may: string, key = KEY) => {
+    const r = await fetch(`${url}/_paperboat/rights`, {
+      method: "POST",
+      headers: { "x-paperboat-gateway": key, "content-type": "application/json" },
+      body: JSON.stringify({ sessionId, may }),
+    });
+    return r.status;
+  };
   const close = async () => {
     for (const stop of open) stop();
     app.server.closeAllConnections();
@@ -137,7 +146,7 @@ async function rig({ flag = false } = {}) {
     runtime.close();
     paperboatd.close();
   };
-  return { root, url, person, calls, evals, daemon, close };
+  return { root, url, person, rights, calls, evals, daemon, close };
 }
 /** A run's state as a stream heard it last, by its cell's hash. */
 const stateOf = (s: { of: (type: string) => Record<string, any>[] }, hash: string) =>
@@ -230,6 +239,47 @@ test("one may run and one may only edit: requests, events, the page, live editin
     await until(() => fs.readFileSync(path.join(t.root, "a.md"), "utf8") === both);
     link.dispose();
     ws.close();
+  } finally {
+    await t.close();
+  }
+});
+
+test("Paperboat's message of a changed right counts at once, over what a request from before it says", async () => {
+  const t = await rig();
+  try {
+    const ada = t.person("Ada", "run"),
+      other = t.person("Ada", "run", "s-other"),
+      a = await ada.stream("ada-window-1"),
+      [slow, second] = await other.hashes();
+    let start = () => {};
+    t.daemon.starting = new Promise<void>((ok) => (start = ok));
+    assert.equal(await ada.status("run-all", { path: "a.md" }), 200);
+    await until(() => stateOf(a, slow) === "running" && stateOf(a, second) === "queued");
+
+    // no request of Ada's says it, and Paperboat may send it again
+    assert.equal(await t.rights("s-Ada", "edit"), 204);
+    assert.equal(await t.rights("s-Ada", "edit"), 204);
+    // requests that were on their way still say "run", from either of her sign-ins
+    assert.equal(await ada.status("run", { path: "a.md", hash: second }), 403);
+    assert.equal(await other.status("run", { path: "a.md", hash: second }), 403);
+    start();
+    await until(() => stateOf(a, slow) === "skipped" && stateOf(a, second) === "skipped");
+    assert.deepEqual(t.evals, [], "neither began to run");
+
+    // only Paperboat's message counts, and only one that says which right
+    assert.equal(await t.rights("s-Ada", "run", "x".repeat(48)), 403);
+    assert.equal(await t.rights("s-Ada", "both"), 403);
+    assert.equal(await ada.status("run", { path: "a.md", hash: second }), 403);
+
+    // given back: what a request from before says doesn't count either way
+    assert.equal(await t.rights("s-Ada", "run"), 204);
+    ada.may = "edit";
+    assert.equal(await ada.status("run", { path: "a.md", hash: second }), 200);
+    await until(() => stateOf(a, second) === "done");
+
+    // for a sign-in that has asked for nothing yet: its first request is read by it
+    assert.equal(await t.rights("s-Bo", "edit"), 204);
+    assert.equal(await t.person("Bo", "run").status("run", { path: "a.md", hash: slow }), 403);
   } finally {
     await t.close();
   }
