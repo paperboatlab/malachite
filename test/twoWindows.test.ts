@@ -188,7 +188,15 @@ test("Keep mine while no version can be made writes nothing and says why; with r
   try {
     const a = await t.open();
     const checkpoint = () =>
-      a.evaluate(async () => (await fetch("/api/versions/checkpoint", { method: "POST", body: "{}" })).json());
+      a.evaluate(async () =>
+        (
+          await fetch("/api/versions/checkpoint", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: "{}",
+          })
+        ).json(),
+      );
     await at(a, "middle line");
     disk.fill();
     await type(a, " mine");
@@ -1008,7 +1016,11 @@ test("after the trash is emptied, a new file of the name is not taken for the no
     await strip(a).filter({ hasText: "Moved to the trash" }).waitFor();
     await at(a, "beta line");
     await type(a, " HELD");
-    await a.evaluate(() => fetch("/api/trash/empty", { method: "POST" }).then((r) => r.status));
+    await a.evaluate(() =>
+      fetch("/api/trash/empty", { method: "POST", headers: { "content-type": "application/json" } }).then(
+        (r) => r.status,
+      ),
+    );
     fs.writeFileSync(t.file, other);
     await a.waitForTimeout(3000);
     await strip(a).waitFor();

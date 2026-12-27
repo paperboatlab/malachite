@@ -67,7 +67,9 @@ async function shared({ cells = false, hub = "" } = {}) {
       for (const [k, v] of Object.entries({
         host: `${THERE}:${port}`,
         ...(method === "GET" ? {} : { origin }),
-        ...(o.form ? { "content-type": "application/x-www-form-urlencoded" } : {}),
+        ...(method === "GET"
+          ? {}
+          : { "content-type": o.form ? "application/x-www-form-urlencoded" : "application/json" }),
         ...o.headers,
       }))
         if (v !== undefined) headers[k] = v;
@@ -913,7 +915,11 @@ test("the computer's own window opens another hub: others get nothing of it, and
     const cookie = await t.signIn(),
       s = await t.stream(cookie);
     const own = (body: unknown) =>
-      fetch(`http://127.0.0.1:${t.port}/api/workspace`, { method: "POST", body: JSON.stringify(body) });
+      fetch(`http://127.0.0.1:${t.port}/api/workspace`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
     assert.equal((await own({ path: other })).status, 200);
     await until(() => s.heard.at(-1)?.type === "hub-closed");
     fs.writeFileSync(path.join(other, "b.md"), "# Private too\n");
@@ -1178,7 +1184,13 @@ test("gateway cell admission is explicit, Julia-only and scoped to this hub", as
     await once(app.server, "listening");
     const url = "http://127.0.0.1:" + (app.server.address() as net.AddressInfo).port;
     const post = async (route: string, body: object) =>
-      (await fetch(url + "/api/" + route, { headers, method: "POST", body: JSON.stringify(body) })).status;
+      (
+        await fetch(url + "/api/" + route, {
+          headers: { ...headers, "content-type": "application/json" },
+          method: "POST",
+          body: JSON.stringify(body),
+        })
+      ).status;
     try {
       const reply = await fetch(url + "/api/note?path=mixed.md", { headers });
       assert.equal(reply.status, 200);

@@ -5,6 +5,7 @@
 // page (Origin), so a web page elsewhere can't drive it.
 import fs from "node:fs";
 import http from "node:http";
+import { randomBytes } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -533,6 +534,10 @@ export function serve(
         return send(res, 200, { path: p });
       }
       if (!sharing && url.pathname.startsWith("/api/live/") && mine(req) && (await hostShare.pass(req, res))) return;
+      // a change is sent as JSON (an upload, above, as what its file is)
+      const sent = req.headers["content-type"]?.split(";")[0].trim().toLowerCase();
+      if (req.method !== "GET" && req.method !== "HEAD" && sent !== "application/json")
+        throw new HubError(say("malachite.msg.bad-request", { why: "not sent as application/json" }), 415);
       const body =
         req.method === "GET" ? {} : await json(req, url.pathname.startsWith("/api/live/") ? LIVE_MAX : undefined);
       guest?.check(url, body);
@@ -770,7 +775,8 @@ async function upload(req: http.IncomingMessage, hub: Hub, rel: string, replace:
     }
   }
   const abs = hub.resolve(to),
-    tmp = `${abs}.${process.pid}.upload.tmp`;
+    // a name nobody knows beforehand, and a file made anew (`wx`): the bytes go into no file but the upload's own
+    tmp = `${abs}.${randomBytes(6).toString("hex")}.upload.tmp`;
   // The bytes come as a stream (up to 2 GiB), which the kit's writeWhole doesn't take: written beside the file here, by
   // its rules. A read-only picture is refused before a byte of the new one is kept, and one replaced keeps its mode
   let mode: number | undefined;
@@ -783,7 +789,16 @@ async function upload(req: http.IncomingMessage, hub: Hub, rel: string, replace:
   try {
     await new Promise<void>((resolve, reject) => {
       let n = 0;
-      const out = fs.createWriteStream(tmp);
+      const out = fs.createWriteStream(tmp, { flags: "wx" });
+      // the replaced file's mode is set on the open file
+      if (mode !== undefined)
+        out.once("open", (fd) => {
+          try {
+            fs.fchmodSync(fd, mode);
+          } catch (e) {
+            out.destroy(e as Error);
+          }
+        });
       req.on("data", (d: Buffer) => {
         n += d.length;
         if (n > UPLOAD_MAX) {
@@ -801,7 +816,6 @@ async function upload(req: http.IncomingMessage, hub: Hub, rel: string, replace:
       out.on("finish", () => resolve());
       req.pipe(out);
     });
-    if (mode !== undefined) fs.chmodSync(tmp, mode);
     // the old one goes to the trash only once the new one is whole, and comes back if that can't take its place
     const old = replacing ? hub.trash(to) : null;
     try {

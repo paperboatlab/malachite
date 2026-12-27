@@ -903,7 +903,13 @@ test("media: byte ranges for seeking; uploads never overwrite (a replaced file g
       body,
       headers: { origin: base },
     }).then((r) => r.json());
+  // an upload is written into a file of its own: one that is there with a name like its temporary file's stays
+  const beside = hub.resolve(`media/clip.mp4.${process.pid}.upload.tmp`);
+  fs.mkdirSync(path.dirname(beside), { recursive: true });
+  fs.writeFileSync(beside, "a marker\n");
   assert.deepEqual(await up("media/clip.mp4", "0123456789"), { path: "media/clip.mp4" });
+  assert.equal(fs.readFileSync(beside, "utf8"), "a marker\n");
+  fs.rmSync(beside); // the check below that no temporary file stays is of the uploads' own
   assert.deepEqual(await up("media/clip.mp4", "abc"), { path: "media/clip (2).mp4" });
   let r = await fetch(`${base}/api/raw?path=media/clip.mp4`, { headers: { range: "bytes=2-5" } });
   assert.deepEqual(
@@ -964,6 +970,72 @@ test("media: byte ranges for seeking; uploads never overwrite (a replaced file g
   got.forEach((g, i) => assert.equal(fs.readFileSync(hub.resolve(g.path), "utf8"), bodies[i], g.path));
   assert.ok(!fs.readdirSync(hub.resolve("media")).some((f) => f.endsWith(".tmp")));
   server.close();
+});
+
+test("raw files: HTML and SVG are sandboxed pages with no form to send; every other kind is as it is", async () => {
+  const dir = tmp();
+  const { server } = serve(dir, 0, new Control(path.join(dir, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const base = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
+  const plain = "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+    page = `${plain}; sandbox; form-action 'none'`;
+  try {
+    for (const [name, type, policy] of [
+      ["page.html", "text/html; charset=utf-8", page],
+      ["Drawing.SVG", "image/svg+xml", page],
+      ["data.xml", "application/octet-stream", plain], // saved by a browser, not shown
+      ["paper.pdf", "application/pdf", plain],
+      ["rig.png", "image/png", plain],
+      ["clip.mp4", "video/mp4", plain],
+      ["tone.wav", "audio/wav", plain],
+      ["notes.md", "application/octet-stream", plain],
+    ]) {
+      fs.writeFileSync(path.join(dir, name), "a file\n");
+      const r = await fetch(`${base}/api/raw?path=${name}`);
+      await r.arrayBuffer();
+      assert.deepEqual(
+        [r.status, r.headers.get("content-type"), r.headers.get("content-security-policy")],
+        [200, type, policy],
+        name,
+      );
+    }
+  } finally {
+    server.close();
+  }
+});
+
+test("a change is taken as JSON only; an upload keeps its type", async () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "a.md"), "# As it was\n");
+  const { server } = serve(dir, 0, new Control(path.join(dir, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const base = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
+  // bytes, so that no content type is sent but the one named
+  const send = async (method: string, url: string, type: string | undefined, body = "") => {
+    const headers = { origin: base, ...(type && { "content-type": type }) };
+    const r = await fetch(base + url, { method, headers, body: new TextEncoder().encode(body) });
+    await r.arrayBuffer();
+    return r.status;
+  };
+  const files = () => fs.readdirSync(dir).filter((f) => f.endsWith(".md"));
+  const made = JSON.stringify({ dir: "", title: "Marker", kind: "note" }),
+    saved = JSON.stringify({ text: "# Marker\n" });
+  try {
+    const before = files();
+    for (const type of [undefined, "text/plain;charset=UTF-8", "application/x-www-form-urlencoded"]) {
+      assert.equal(await send("POST", "/api/note", type, made), 415, type);
+      assert.equal(await send("PUT", "/api/note?path=a.md", type, saved), 415, type);
+      assert.equal(await send("POST", "/api/trash/empty", type), 415, type);
+    }
+    assert.deepEqual(files(), before);
+    assert.equal(fs.readFileSync(path.join(dir, "a.md"), "utf8"), "# As it was\n");
+    assert.equal(await send("PUT", "/api/note?path=a.md", "Application/JSON; charset=utf-8", saved), 200);
+    assert.equal(fs.readFileSync(path.join(dir, "a.md"), "utf8"), "# Marker\n");
+    assert.equal(await send("POST", "/api/upload?path=rig.png", "image/png", "bytes"), 200);
+    assert.equal(fs.readFileSync(path.join(dir, "rig.png"), "utf8"), "bytes");
+  } finally {
+    server.close();
+  }
 });
 
 test("a schema 1 hub moves its settings out of sight, keeps them, and gets an id", () => {

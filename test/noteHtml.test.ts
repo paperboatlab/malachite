@@ -134,6 +134,17 @@ test("POST /api/reader/note-html: sent back, or written where Save asked", { ski
     assert.equal(saved.status, 200);
     assert.equal(saved.body.to, to);
     assert.equal(fs.readFileSync(to, "utf8"), back.body.html);
+    if (process.platform !== "win32") {
+      // the page takes the place of what has the name: a file a link there names stays as it is
+      const other = path.join(tmp, "other.txt"),
+        named = path.join(tmp, "out", "Named.html");
+      fs.writeFileSync(other, "a marker\n");
+      fs.symlinkSync(other, named);
+      assert.equal((await post({ path: "report.md", to: named })).status, 200);
+      assert.equal(fs.readFileSync(other, "utf8"), "a marker\n");
+      assert.ok(fs.lstatSync(named).isFile());
+      assert.equal(fs.readFileSync(named, "utf8"), back.body.html);
+    }
     assert.equal((await post({ path: "report.md", to: "relative.html" })).status, 400);
     assert.equal((await post({ path: "report.md", to: path.join(tmp, "x.sh") })).status, 400);
     assert.equal((await post({ path: "pictures/rig.png" })).status, 400);

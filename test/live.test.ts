@@ -119,7 +119,11 @@ async function shared(live: LiveTimes = {}, people?: string[]) {
   const raw = (origin: string, cookie: string | undefined, method: string, url: string, body?: unknown) =>
     fetch(origin + url, {
       method,
-      headers: { origin, ...(cookie ? { cookie } : {}) },
+      headers: {
+        origin,
+        ...(cookie ? { cookie } : {}),
+        ...(!(body instanceof Buffer) && { "content-type": "application/json" }),
+      },
       ...(method === "GET" ? {} : { body: body instanceof Buffer ? new Uint8Array(body) : JSON.stringify(body ?? {}) }),
     });
   const signIn = async (name: string) => {
@@ -2456,7 +2460,7 @@ test("a hub that isn't shared has no live editing: its notes are saved as they a
     for (const r of ["join", "steps", "keep", "here", "leave"]) {
       const x = await fetch(`${origin}/api/live/${r}`, {
         method: "POST",
-        headers: { origin },
+        headers: { origin, "content-type": "application/json" },
         body: JSON.stringify({ window: "own-window-1", path: "a.md" }),
       });
       assert.deepEqual([x.status, (await x.json()).id], [404, "malachite.msg.live-off"], r);
@@ -2734,7 +2738,7 @@ test("gateway guests persist both edits before disconnect and see them after res
       assert.equal(stream.status, 200);
       const post = async (route: string, data = {}) => {
         const res = await fetch(url + "/api/live/" + route, {
-          headers,
+          headers: { ...headers, "content-type": "application/json" },
           method: "POST",
           body: JSON.stringify({ window, path: "Pump.md", ...data }),
         });
