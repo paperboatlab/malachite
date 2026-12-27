@@ -65,7 +65,7 @@ async function shared(files: Record<string, string>, links: Record<string, strin
     async (method, url, body) => {
       const r = await fetch(origin + url, {
         method,
-        headers: { origin, cookie },
+        headers: { origin, cookie, "content-type": "application/json" },
         ...(method === "GET" ? {} : { body: JSON.stringify(body ?? {}) }),
       });
       return [r.status, await r.json()];

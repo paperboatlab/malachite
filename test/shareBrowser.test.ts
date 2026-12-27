@@ -2127,7 +2127,14 @@ test("who edited shows in Versions and in History, and a name is only text there
       await page.goto(`${url}?open=a.md`);
       await page.locator(".pm-doc").waitFor();
       const status = await page.evaluate(
-        async () => (await fetch("/api/versions/checkpoint", { method: "POST", body: "{}" })).status,
+        async () =>
+          (
+            await fetch("/api/versions/checkpoint", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: "{}",
+            })
+          ).status,
       );
       assert.equal(status, 200);
       await page.reload();

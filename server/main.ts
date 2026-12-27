@@ -534,6 +534,10 @@ export function serve(
         return send(res, 200, { path: p });
       }
       if (!sharing && url.pathname.startsWith("/api/live/") && mine(req) && (await hostShare.pass(req, res))) return;
+      // a change is sent as JSON (an upload, above, as what its file is)
+      const sent = req.headers["content-type"]?.split(";")[0].trim().toLowerCase();
+      if (req.method !== "GET" && req.method !== "HEAD" && sent !== "application/json")
+        throw new HubError(say("malachite.msg.bad-request", { why: "not sent as application/json" }), 415);
       const body =
         req.method === "GET" ? {} : await json(req, url.pathname.startsWith("/api/live/") ? LIVE_MAX : undefined);
       guest?.check(url, body);
