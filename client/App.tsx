@@ -766,6 +766,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
           people: sharedView ? sharedView.files[e.path] : present.filter((p) => p.path === e.path).map((p) => p.disc),
           ...(badge ? { badge } : {}),
           ...(e.icon ? { icon: e.icon } : {}),
+          // the Open picker says these (the kit's OpenFile)
+          ...(e.kind === "file" ? { modifiedAt: e.mtime, size: e.size } : {}),
         });
         if (e.children) walk(e.children, depth + 1);
         if (e.children?.length && out.length === at) out.pop(); // a folder of minor files only (views/): hidden with them
