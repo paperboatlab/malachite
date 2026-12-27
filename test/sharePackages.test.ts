@@ -136,7 +136,7 @@ test("a package its owner took off isn't brought back by restoring the hub as it
   }
 });
 
-test("a folder that holds a package isn't restored, moved, trashed or undone; one beside it is", { skip }, async () => {
+test("a folder that holds a package isn't restored, moved or trashed; one beside it is", { skip }, async () => {
   const t = await shared({
     "tools/own/package.toml": 'name = "own"\n',
     "tools/note.md": "# Was\n",
@@ -151,13 +151,10 @@ test("a folder that holds a package isn't restored, moved, trashed or undone; on
       refused(await t.eve("POST", "/api/versions/restore", { id, path: p }), "share-packages", p);
       refused(await t.eve("POST", "/api/trash", { path: p }), "share-packages", p);
       refused(await t.eve("POST", "/api/trash", { path: "notes/b.md", prune: [p] }), "share-packages", p);
-      refused(await t.eve("POST", "/api/create/undo", { paths: [p], dirs: [] }), "share-packages", p);
-      refused(await t.eve("POST", "/api/create/undo", { paths: [], dirs: [p] }), "share-packages", p);
       refused(await t.eve("POST", "/api/move", { from: p, to: "x" }), "share-packages", p);
     }
     for (const body of [{ path: "" }, { path: "notes/b.md", prune: [""] }])
       refused(await t.eve("POST", "/api/trash", body), "share-whole-hub", body);
-    refused(await t.eve("POST", "/api/create/undo", { paths: [""], dirs: [] }), "share-whole-hub");
     refused(await t.eve("POST", "/api/move", { from: "", to: "x" }), "share-whole-hub");
     assert.equal(t.read("tools/own/package.toml"), "# Now\n");
     for (const p of ["notes", "tools/note.md"])

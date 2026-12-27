@@ -1395,20 +1395,6 @@ export class Hub {
     return { path: p, dirs };
   }
 
-  /** Undo of createFile: the files to the trash (whatever was typed in them is kept there), then the folders it made,
-   *  deepest first, removed while they are empty. */
-  uncreate(paths: string[], dirs: string[]) {
-    this.writable(...paths, ...dirs);
-    for (const p of paths) if (fs.existsSync(this.resolve(p))) this.trash(p);
-    for (const d of dirs) {
-      try {
-        fs.rmdirSync(this.resolve(d));
-      } catch {
-        /* not empty, or gone: left as it is */
-      }
-    }
-  }
-
   /** Refused in words when `rel`, or a folder on the way to it, is a file: nothing is made inside one. */
   private noFileAt(rel: string) {
     let at = this.root;

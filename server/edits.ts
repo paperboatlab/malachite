@@ -54,7 +54,6 @@ export type Part = { by: Who | null; text: string; queued?: boolean };
 export const FILES: ReadonlySet<string> = new Set([
   "POST /api/note",
   "POST /api/create",
-  "POST /api/create/undo",
   "POST /api/folder",
   "POST /api/icon",
   "POST /api/move",
