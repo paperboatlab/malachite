@@ -464,12 +464,16 @@ test("an exported page at a phone's width: the first parts of its path go, and t
   await shoot(page, "reader-path-390");
   // wide: the whole path again, without loading the page again
   await page.setViewportSize({ width: 1400, height: 900 });
-  await page.waitForFunction(() => !document.querySelector<HTMLElement>(".pb-reader-trail")?.dataset.cut);
-  assert.deepEqual(await read(), {
-    shown: "Getting started with the Furuta rig / The rotary rig / Balancing at the top",
-    before: "none",
-    over: false,
-  });
+  const whole = "Getting started with the Furuta rig / The rotary rig / Balancing at the top";
+  // the first frame this wide fits the path again: the whole path, and still so once nothing moves (not `!dataset.cut`:
+  // the mark's value is "", so that holds with the mark there too)
+  await page.waitForFunction(
+    (path) => document.querySelector<HTMLElement>(".pb-reader-trail")?.innerText === path,
+    whole,
+  );
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === "running"));
+  assert.deepEqual(await read(), { shown: whole, before: "none", over: false });
   assert.deepEqual(failures(page), []);
 });
 
