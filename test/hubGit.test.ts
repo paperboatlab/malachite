@@ -538,7 +538,8 @@ test("the app's server opens, saves, compares and restores such a hub, and runs 
   await new Promise((r) => (server.listening ? r(0) : server.once("listening", r)));
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   const call = async (method: string, route: string, body?: object) => {
-    const res = await fetch(base + route, { method, body: body && JSON.stringify(body) });
+    const headers = { "content-type": "application/json" };
+    const res = await fetch(base + route, { method, headers, body: body && JSON.stringify(body) });
     assert.equal(res.status, 200, `${method} ${route}`);
     assert.ok(!fs.existsSync(l.ran), `no program runs at ${method} ${route}`);
     return (await res.json()) as any;

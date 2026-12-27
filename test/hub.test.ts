@@ -1004,6 +1004,40 @@ test("raw files: HTML and SVG are sandboxed pages with no form to send; every ot
   }
 });
 
+test("a change is taken as JSON only; an upload keeps its type", async () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, "a.md"), "# As it was\n");
+  const { server } = serve(dir, 0, new Control(path.join(dir, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const base = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
+  // bytes, so that no content type is sent but the one named
+  const send = async (method: string, url: string, type: string | undefined, body = "") => {
+    const headers = { origin: base, ...(type && { "content-type": type }) };
+    const r = await fetch(base + url, { method, headers, body: new TextEncoder().encode(body) });
+    await r.arrayBuffer();
+    return r.status;
+  };
+  const files = () => fs.readdirSync(dir).filter((f) => f.endsWith(".md"));
+  const made = JSON.stringify({ dir: "", title: "Marker", kind: "note" }),
+    saved = JSON.stringify({ text: "# Marker\n" });
+  try {
+    const before = files();
+    for (const type of [undefined, "text/plain;charset=UTF-8", "application/x-www-form-urlencoded"]) {
+      assert.equal(await send("POST", "/api/note", type, made), 415, type);
+      assert.equal(await send("PUT", "/api/note?path=a.md", type, saved), 415, type);
+      assert.equal(await send("POST", "/api/trash/empty", type), 415, type);
+    }
+    assert.deepEqual(files(), before);
+    assert.equal(fs.readFileSync(path.join(dir, "a.md"), "utf8"), "# As it was\n");
+    assert.equal(await send("PUT", "/api/note?path=a.md", "Application/JSON; charset=utf-8", saved), 200);
+    assert.equal(fs.readFileSync(path.join(dir, "a.md"), "utf8"), "# Marker\n");
+    assert.equal(await send("POST", "/api/upload?path=rig.png", "image/png", "bytes"), 200);
+    assert.equal(fs.readFileSync(path.join(dir, "rig.png"), "utf8"), "bytes");
+  } finally {
+    server.close();
+  }
+});
+
 test("a schema 1 hub moves its settings out of sight, keeps them, and gets an id", () => {
   const dir = tmp();
   fs.writeFileSync(

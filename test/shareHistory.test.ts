@@ -54,7 +54,7 @@ async function shared({ share = true } = {}) {
     const send = (method: string, url: string, body?: unknown) =>
       fetch(origin + url, {
         method,
-        headers: { origin, ...(cookie ? { cookie } : {}) },
+        headers: { origin, ...(cookie ? { cookie } : {}), "content-type": "application/json" },
         ...(method === "GET"
           ? {}
           : { body: body instanceof Buffer ? new Uint8Array(body) : JSON.stringify(body ?? {}) }),
