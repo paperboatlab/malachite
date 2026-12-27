@@ -135,6 +135,9 @@ export class Share {
   private readonly sockets: WebSocketServer;
   /** Who is signed in, and who of them has the hub open now. */
   readonly people = new People();
+  /** Each sign-in's right by Paperboat's last message about it. It stands over what a request says, as one that was on
+   *  its way when the message came still carries the right from before. */
+  private told = new Map<string, "run" | "edit">();
   private tries = new Tries();
   private doors = new Doors();
   private sweep: NodeJS.Timeout;
@@ -213,7 +216,20 @@ export class Share {
   private hear(person: Person, req: http.IncomingMessage) {
     const may = req.headers["x-paperboat-person-may"];
     if (typeof may !== "string") return;
-    for (const p of this.people.gateway.values()) if (p.id === person.id) p.may = may === "run" ? "run" : "edit";
+    for (const [session, p] of this.people.gateway)
+      if (p.id === person.id) p.may = this.told.get(session) ?? (may === "run" ? "run" : "edit");
+  }
+  /** Paperboat's message that a sign-in's right changed: the person's from now, with no request of theirs. One for a
+   *  sign-in that has asked for nothing yet is kept for its first request. */
+  private newRight(session: string, may: "run" | "edit") {
+    this.told.set(session, may);
+    const id = this.people.gateway.get(session)?.id;
+    if (id === undefined) return;
+    for (const [other, p] of this.people.gateway)
+      if (p.id === id) {
+        this.told.set(other, may);
+        p.may = may;
+      }
   }
 
   close() {
@@ -377,18 +393,26 @@ export class Share {
     };
     if (!trustedGateway(req, secret)) return refuse();
     try {
-      if (req.url === "/_paperboat/revoke" && req.method === "POST") {
+      // Paperboat's two messages about a sign-in: it is over, or its right changed
+      const message = req.method === "POST" && /^\/_paperboat\/(revoke|rights)$/.exec(req.url ?? "")?.[1];
+      if (message) {
         let body = "";
         for await (const part of req) {
           body += part;
           if (body.length > 512) return refuse();
         }
-        const { sessionId } = JSON.parse(body);
-        const p = this.people.gateway.get(sessionId);
-        if (p) {
-          this.people.gateway.delete(sessionId);
-          for (const stream of p.streams) stream.end();
-          this.leave([p], { type: "signed-out" });
+        const { sessionId, may } = JSON.parse(body);
+        if (message === "rights") {
+          if (typeof sessionId !== "string" || (may !== "run" && may !== "edit")) return refuse();
+          this.newRight(sessionId, may);
+        } else {
+          this.told.delete(sessionId);
+          const p = this.people.gateway.get(sessionId);
+          if (p) {
+            this.people.gateway.delete(sessionId);
+            for (const stream of p.streams) stream.end();
+            this.leave([p], { type: "signed-out" });
+          }
         }
         res.writeHead(204).end();
         return;
