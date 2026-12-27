@@ -728,7 +728,7 @@ test("a path out of the hub, a hidden one, or one in the hub's own packages is r
         for (const k of [...(f.read ?? []), ...(f.write ?? []), ...(f.move ?? [])]) {
           const [method, url] = route.split(" ");
           const body = {
-            [k]: ["paths", "dirs", "prune"].includes(k) ? [p] : p,
+            [k]: k === "prune" ? [p] : p,
             text: "x",
             title: "x",
             key: "tags",

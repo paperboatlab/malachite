@@ -164,10 +164,10 @@ test("the hub creates a linked file at its path, folders and all; refuses one th
   // Undo: the files to the trash, the folders made for them gone while empty
   const made = hub.createFile("x/y/z.py");
   fs.mkdirSync(path.join(hub.root, "x", "keep"));
-  hub.uncreate([made.path], made.dirs);
+  hub.trash(made.path, undefined, made.dirs);
   assert.ok(!fs.existsSync(path.join(hub.root, "x/y")), "an empty folder it made goes");
   assert.ok(fs.existsSync(path.join(hub.root, "x/keep")), "one that holds something stays");
-  hub.uncreate(["models/deep/plant.jl"], ["models/deep", "models"]);
+  hub.trash("models/deep/plant.jl", undefined, ["models/deep", "models"]);
   assert.ok(!fs.existsSync(path.join(hub.root, "models")));
 });
 

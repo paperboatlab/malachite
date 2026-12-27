@@ -174,7 +174,6 @@ const copy = (t: Table): Table => ({
   header: t.header,
   indent: t.indent,
 });
-export const getCell = (t: Table, r: number, c: number) => (r < 0 ? t.head[c] : t.rows[r]?.[c]) ?? "";
 export function setCell(t: Table, r: number, c: number, v: string): Table {
   const n = copy(t),
     s = v.replace(/[\r\n]+/g, " ");

@@ -41,7 +41,6 @@ export const OPEN: Record<string, Fields> = {
   "PUT /api/note": { write: ["path"] },
   "POST /api/note": { write: ["dir"], never: ["template"] }, // a template is a file outside the hub
   "POST /api/create": { write: ["path"] },
-  "POST /api/create/undo": { move: ["paths", "dirs"] },
   "POST /api/folder": { write: ["path"] },
   "POST /api/icon": { write: ["path"] },
   "POST /api/move": { move: ["from", "to"] },
@@ -169,7 +168,7 @@ export function openRoute(route: string, cells: boolean): Fields {
   return CELLS[route];
 }
 
-const LISTS = new Set(["paths", "dirs", "prune"]);
+const LISTS = new Set(["prune"]);
 
 /** A request's fields, each path in them checked: one that isn't what Files shows, or that a change may not touch, is
  *  refused. The query and the body both, whichever the route reads. */

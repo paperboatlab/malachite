@@ -416,13 +416,6 @@ export const fileRoutes: Routes<HubCtx> = {
     index.update(made.path);
     return { ...made, expect: hub.stamp(made.path) };
   },
-  "POST /api/create/undo": async ({ body, hub, index }) => {
-    const paths = (body.paths ?? []).map(String),
-      dirs = (body.dirs ?? []).map(String);
-    hub.uncreate(paths, dirs);
-    index.apply([...paths, ...dirs]);
-    return {};
-  },
   "POST /api/folder": async ({ body, hub }) => {
     hub.mkdir(String(body.path));
     return { path: String(body.path), expect: hub.stamp(String(body.path)) };
