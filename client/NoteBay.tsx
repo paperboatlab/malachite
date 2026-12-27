@@ -109,7 +109,7 @@ export type NoteBayProps = {
   noteMenu: (at?: number | null) => MenuEntry[];
   /** The shown file waits for the answer about another's change. */
   notSaved: boolean;
-  /** The line over a file that is in the trash or deleted (GoneBanner.tsx). */
+  /** The line over a file that is in the trash or deleted (the kit's GoneBanner). */
   gone: ReactNode;
   /** The note column's width (Settings › Malachite › Margin, client/App.tsx): 580px, 760px or 100%. */
   noteDocMax: string;
