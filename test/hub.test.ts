@@ -972,6 +972,38 @@ test("media: byte ranges for seeking; uploads never overwrite (a replaced file g
   server.close();
 });
 
+test("raw files: HTML and SVG are sandboxed pages with no form to send; every other kind is as it is", async () => {
+  const dir = tmp();
+  const { server } = serve(dir, 0, new Control(path.join(dir, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const base = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
+  const plain = "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+    page = `${plain}; sandbox; form-action 'none'`;
+  try {
+    for (const [name, type, policy] of [
+      ["page.html", "text/html; charset=utf-8", page],
+      ["Drawing.SVG", "image/svg+xml", page],
+      ["data.xml", "application/octet-stream", plain], // saved by a browser, not shown
+      ["paper.pdf", "application/pdf", plain],
+      ["rig.png", "image/png", plain],
+      ["clip.mp4", "video/mp4", plain],
+      ["tone.wav", "audio/wav", plain],
+      ["notes.md", "application/octet-stream", plain],
+    ]) {
+      fs.writeFileSync(path.join(dir, name), "a file\n");
+      const r = await fetch(`${base}/api/raw?path=${name}`);
+      await r.arrayBuffer();
+      assert.deepEqual(
+        [r.status, r.headers.get("content-type"), r.headers.get("content-security-policy")],
+        [200, type, policy],
+        name,
+      );
+    }
+  } finally {
+    server.close();
+  }
+});
+
 test("a schema 1 hub moves its settings out of sight, keeps them, and gets an id", () => {
   const dir = tmp();
   fs.writeFileSync(
