@@ -3,7 +3,7 @@
 // window `guest` is null.
 import type { Command } from "@paperboatlab/ui";
 import type { HubData } from "@paperboatlab/ui/hub";
-import type { SettingsIO } from "@paperboatlab/ui/workspace";
+import { browserSettingsIO } from "@paperboatlab/ui/workspace";
 
 export const appBase = typeof document === "undefined" ? "" : (document.documentElement.dataset.base ?? "");
 const said = typeof document === "undefined" ? undefined : document.documentElement.dataset.guest;
@@ -128,22 +128,6 @@ export const guestCommands = (commands: Command[]): Command[] => {
 export const cellRestriction = (lang: string) =>
   cells === "julia" && lang !== "julia" ? "Only Julia is enabled in this hub." : noCells();
 
-const KEY = "malachite.guest.settings";
-const kept = (): Record<string, unknown> => {
-  try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "{}") ?? {};
-  } catch {
-    return {};
-  }
-};
-/** Others' settings (the theme, the sizes, the editor): in their own browser, never the computer's settings.json. */
-export const guestSettings: SettingsIO = {
-  get: async () => kept(),
-  put: async (patch) => {
-    const was = kept(),
-      { $fill: fill, ...set } = patch as Record<string, unknown>;
-    const now = { ...was, ...set, ...(fill ? was : {}), rev: (Number(was.rev) || 0) + 1 };
-    localStorage.setItem(KEY, JSON.stringify(now));
-    return now;
-  },
-};
+/** Others' settings (the theme, the sizes, the editor): in their own browser, never the computer's settings.json; one
+ *  place for every app of a shared hub. */
+export const guestSettings = browserSettingsIO();

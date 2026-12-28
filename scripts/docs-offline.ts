@@ -9,8 +9,6 @@ await docsOffline(process.argv[2], {
   search: { words: "cloud folder", page: "guides/share/sync-with-a-cloud-folder.html" },
   help: { "malachite.panel.files": "reference/interface.html#files-panel" },
   messages: "malachite",
-  // a licence line in reader.js, from DOMPurify's build (the kit's help window): text, never loaded
-  allow: [/^https:\/\/github\.com\/babel\/babel\/blob\/main\/packages\/babel-helpers\/LICENSE$/],
   steps: ({ page, base, at, step }) =>
     step("the guide opens at Getting started", async () => {
       await page.goto(base);

@@ -2097,7 +2097,7 @@ test("what isn't theirs to do is hidden or says why, at the cell too; copying wo
     );
     await a.keyboard.press("Escape");
     const before = await a.evaluate(() => document.documentElement.dataset.theme);
-    await a.evaluate(() => localStorage.setItem("malachite.guest.settings", '{"theme":"dark","rev":9}'));
+    await a.evaluate(() => localStorage.setItem("paperboat.settings", '{"theme":"dark","rev":9}'));
     await a.reload();
     await a.locator('html[data-theme="dark"]').waitFor({ state: "attached" });
     assert.notEqual(before, "dark");
