@@ -821,22 +821,30 @@ export function DiagramEmbed({
   src: string;
   readOnly: boolean;
   load: (path: string) => Promise<string>;
-  /** `base`: the file's text it was drawn on; none: written where there is no file. */
-  save: (d: Diagram, path: string, base?: string) => Promise<unknown>;
+  /** `base`: the file's text it was drawn on; none: written where there is no file. False: what was drawn stays. */
+  save: (d: Diagram, path: string, base?: string) => Promise<boolean>;
   backup: (path: string, text: string) => Promise<unknown>;
   why?: string;
 }): ReactNode {
-  const [open, setOpen] = useState<{ d: Diagram; base?: string; key: number; path: string } | null>(() => {
+  type Open = { d: Diagram; base?: string; key: number; path: string; taken: number };
+  const opening = (d: Diagram, p: string, base?: string): Open => ({
+    d,
+    base,
+    key: keys.of(p),
+    path: p,
+    taken: drawings.taken(p),
+  });
+  const [open, setOpen] = useState<Open | null>(() => {
     const kept = drawings.of(file);
-    return kept?.in === note ? { d: kept.d, base: kept.base, key: keys.of(file), path: file } : null;
+    return kept?.in === note ? opening(kept.d, file, kept.base) : null;
   });
   const [broken, setBroken] = useState<string | null>(null);
   const [v, setV] = useState(0);
-  const start = (d: Diagram, p: string, base?: string) => setOpen({ d, base, key: keys.of(p), path: p });
-  // a failed save keeps the drawing open
-  if (open) {
-    const at = keys.at(open.key) ?? open.path,
-      base = drawings.base(at, open.base);
+  const start = (d: Diagram, p: string, base?: string) => setOpen(opening(d, p, base));
+  const at = open ? (keys.at(open.key) ?? open.path) : file;
+  // a failed save keeps the drawing open; one whose file's drawing was taken instead is over
+  if (open && open.taken === drawings.taken(at)) {
+    const base = drawings.base(at, open.base);
     return (
       <DiagramSurface
         diagram={open.d}
@@ -847,14 +855,11 @@ export function DiagramEmbed({
         focus
         done="Done"
         onDone={(n) => {
-          void save(n, at, base).then(
-            () => {
-              drawings.drop(at);
-              setOpen(null);
-              setV(Date.now());
-            },
-            () => {},
-          );
+          void save(n, at, base).then((done) => {
+            if (!done) return;
+            setOpen(null);
+            setV(Date.now());
+          });
         }}
         onCancel={() => {
           drawings.drop(at);
@@ -929,14 +934,15 @@ export function DiagramFile({
   path: string;
   text: string | null;
   readOnly: boolean;
-  /** `base`: the file's text it was drawn on. */
-  save: (d: Diagram, base: string) => Promise<unknown>;
+  /** `base`: the file's text it was drawn on. False: what was drawn stays. */
+  save: (d: Diagram, base: string) => Promise<boolean>;
   backup: (text: string) => Promise<unknown>;
   plain: ReactNode;
 }): ReactNode {
   const [fresh, setFresh] = useState(false); // started over: its drawing is new
   const kept = drawings.of(path);
-  const [opened] = useState(() => kept?.d); // what wasn't saved when the tab was left
+  const taken = drawings.taken(path);
+  const [opened] = useState(() => ({ d: kept?.d, taken })); // what wasn't saved when the tab was left
   if (text === null) return null;
   const base = kept?.base ?? text;
   const d = fresh ? EMPTY : fromSvg(base);
@@ -965,8 +971,8 @@ export function DiagramFile({
   return (
     <div className="dg-file">
       <DiagramSurface
-        key={fresh ? "new" : "read"}
-        diagram={fresh ? d : (opened ?? d)}
+        key={`${fresh ? "new" : "read"} ${taken}`}
+        diagram={fresh || opened.taken !== taken ? d : (opened.d ?? d)}
         saved={d}
         onUnsaved={(n) => drawings.put(path, n && { d: n, base, in: path })}
         path={path}
@@ -974,7 +980,7 @@ export function DiagramFile({
         readOnly={readOnly}
         done="Save"
         onDone={(n) => {
-          void save(n, base).then(() => setFresh(false));
+          void save(n, base).then((done) => done && setFresh(false));
         }}
       />
     </div>

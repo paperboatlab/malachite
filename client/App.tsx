@@ -359,15 +359,15 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     asking: !!unsaved,
   });
   // the drawings not yet saved, and with them all that is asked about before it would go
-  const drawings = useKeptDrawings();
+  const drawings = useKeptDrawings((p, svg) => {
+    reload();
+    if (currentRef.current === p) setPlain({ path: p, text: svg });
+  });
+  const changed = drawings.question();
   const allUnsaved = useAsked({
     texts: { unsavedFiles, textOf, saveAll, dropDraft, whyNot },
     drawings,
-    written: (p, svg) => {
-      reload();
-      if (currentRef.current === p) setPlain({ path: p, text: svg });
-      show(toast("malachite.msg.drawing-saved", { path: p }));
-    },
+    saved: (p) => show(toast("malachite.msg.drawing-saved", { path: p })),
     fail: (e) => fail(e),
   });
   // nothing is written into a file that is gone, a drawing's shown or not: it is asked about as Save as
@@ -1376,7 +1376,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     runs,
                     setCtx,
                     setMode,
-                    setPlain,
                     setProps,
                     show,
                     stopCell,
@@ -1474,6 +1473,15 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             refused={refused}
             later={later}
             answer={(pick) => void answer(clash, pick, api.keepVersion).catch(fail)}
+          />
+        )}
+        {changed && (
+          <ClashDialog
+            drawing
+            path={changed.path}
+            refused={changed.refused}
+            later={drawings.later}
+            answer={(pick) => void drawings.answer(pick).catch(fail)}
           />
         )}
         {/* before the others: Make a package asks for its folder over itself */}

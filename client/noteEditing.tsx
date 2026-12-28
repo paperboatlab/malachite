@@ -327,7 +327,6 @@ export function useNoteEditing(o: NoteEditingOf) {
     open,
     onLink,
     keepBackup,
-    reload,
     show,
     fail,
     keys,

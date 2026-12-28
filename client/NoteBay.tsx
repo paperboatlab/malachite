@@ -37,9 +37,9 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
-import { diagramPath, linkPath, toSvg } from "../shared/diagram.ts";
+import { diagramPath, linkPath } from "../shared/diagram.ts";
 import { LANGS } from "../shared/langs.ts";
-import { api, type Cell, type HubConf, type Item, type Links, type NoteData, type Props, type Run } from "./api.ts";
+import { type Cell, type HubConf, type Item, type Links, type NoteData, type Props, type Run } from "./api.ts";
 import type { Mode } from "./commands.ts";
 import { DiagramFile } from "./Diagram.tsx";
 import type { KeptDrawings } from "./keptDrawings.ts";
@@ -51,7 +51,6 @@ import type { RegistryApp } from "./files.tsx";
 import { FileView } from "./FileView.tsx";
 import { guest } from "./guest.ts";
 import { HELP, toast } from "./help.ts";
-import type { PlainText } from "./hubLoad.ts";
 import { type CodeLook, NoteCell, PropsEditor } from "./Note.tsx";
 import { NOTE_SIZES } from "./noteSize.ts";
 import { PointerMenu } from "./PointerMenu.tsx";
@@ -155,7 +154,6 @@ export type NoteBayProps = {
   runs: Record<string, Run>;
   setCtx: Dispatch<SetStateAction<{ x: number; y: number; at: number | null } | null>>;
   setMode: Dispatch<SetStateAction<Mode>>;
-  setPlain: Dispatch<SetStateAction<PlainText | null>>;
   setProps: (next: Props) => void;
   show: ReturnType<typeof useToasts>["show"];
   showVersions: (path: string) => void;
@@ -229,7 +227,6 @@ export function NoteBay(o: NoteBayProps) {
     runs,
     setCtx,
     setMode,
-    setPlain,
     setProps,
     show,
     stopCell,
@@ -578,14 +575,18 @@ export function NoteBay(o: NoteBayProps) {
               text={plain}
               readOnly={ro || own(current)}
               backup={keepBackup(current)}
-              save={(d, base) => {
-                const svg = toSvg(d);
-                return api.saveDrawing(current, svg, base).then((at) => {
-                  setPlain({ path: at, text: svg });
-                  drawings.drop(at); // drawn on while it saved: the surface says so again at once
-                  show(toast("malachite.msg.drawing-saved", { path: at }));
-                }, fail);
-              }}
+              save={(d, base) =>
+                drawings.save(current, d, base).then(
+                  (end) => {
+                    if (end && !end.theirs) show(toast("malachite.msg.drawing-saved", { path: end.at }));
+                    return !!end;
+                  },
+                  (e) => {
+                    fail(e);
+                    return false;
+                  },
+                )
+              }
               plain={
                 <FileView
                   path={current}

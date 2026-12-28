@@ -17,7 +17,7 @@ import { MediaEmbed, WebPicture } from "./Media.tsx";
 import { ResultsEmbed } from "./ResultsEmbed.tsx";
 import { RunCard, type CardActs, type CodeLook } from "./Note.tsx";
 import { count } from "./viewFiles.ts";
-import { isDiagram, toSvg } from "../shared/diagram.ts";
+import { isDiagram } from "../shared/diagram.ts";
 import { twinOf } from "../shared/reader/pairs.ts";
 import { isWebAddress, webWords } from "../shared/wikilink.ts";
 import { isWebPicture, type Resolve } from "../shared/reader/embeds.ts";
@@ -54,7 +54,6 @@ export type EmbedEnv = {
   open: (p: string) => void;
   onLink: (target: string, missing: boolean, embed?: boolean) => unknown;
   keepBackup: (p: string) => (text: string) => Promise<void>;
-  reload: () => void;
   show: (t: Omit<Toast, "id"> & { id?: number }) => number;
   fail: (e: unknown) => void;
   /** The window's keys for files, and its picture editor (Media.tsx `usePictureEditor`). */
@@ -85,7 +84,6 @@ export function embedViews(env: EmbedEnv) {
     open,
     onLink,
     keepBackup,
-    reload,
     show,
     fail,
     keys,
@@ -236,13 +234,13 @@ export function embedViews(env: EmbedEnv) {
                 show(toast("malachite.msg.nothing-drawn"));
                 return;
               }
-              void api.saveDrawing(p, toSvg(d)).then(() => {
-                drawings.drop(p);
-                reload();
+              void drawings.save(p, d, undefined).then((end) => {
+                if (!end) return;
                 e.set?.({ draft: false });
+                if (end.theirs) return;
                 show(
                   toast("malachite.msg.diagram-saved", {
-                    path: p,
+                    path: end.at,
                     shapes: count(d.shapes.length, "shape"),
                     arrows: count(d.arrows.length, "arrow"),
                   }),
@@ -280,14 +278,14 @@ export function embedViews(env: EmbedEnv) {
           load={(at) => api.text(at)}
           backup={(at, text) => keepBackup(at)(text)}
           save={(d, at, base) =>
-            api.saveDrawing(at, toSvg(d), base).then(
-              (to) => {
-                reload();
-                show(toast("malachite.msg.drawing-saved", { path: to }));
+            drawings.save(at, d, base).then(
+              (end) => {
+                if (end && !end.theirs) show(toast("malachite.msg.drawing-saved", { path: end.at }));
+                return !!end;
               },
               (err) => {
                 fail(err);
-                throw err;
+                return false;
               },
             )
           }

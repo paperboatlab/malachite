@@ -1,11 +1,14 @@
 // The drawings not yet saved: one for a drawing's file, drawn in a note or in the file's own tab. It stays in the window
 // while other files show, is there again with its tab marked, and is asked about as any text that can't be saved.
-// Nothing writes one by itself: Done, Save, or Save in that question does.
+// Nothing writes one by itself: Done, Save, or Save in that question does. A file somebody else changed meanwhile isn't
+// written over: which drawing stays is asked, as of a note (ClashDialog.tsx).
 import { baseName, useUnsavedFiles } from "@paperboatlab/ui/workspace";
 import { useCallback, useReducer, useRef, useState } from "react";
 import { type Diagram, toSvg } from "../shared/diagram.ts";
-import { api } from "./api.ts";
+import { api, movedOn, wentTo } from "./api.ts";
+import { clashTitle } from "./ClashDialog.tsx";
 import { useOtherWindows } from "./otherWindows.ts";
+import type { Pick } from "./useDraft.ts";
 
 export type Kept = {
   /** As it is on screen. */
@@ -18,16 +21,123 @@ export type Kept = {
 
 export type KeptDrawings = ReturnType<typeof useKeptDrawings>;
 
-export function useKeptDrawings() {
+/** How a save ended: the file written `at` holds what was drawn here, or `theirs`, what somebody else wrote there. */
+export type Saved = { at: string; theirs: boolean };
+
+type Question = {
+  path: string;
+  d: Diagram;
+  /** What the file holds. */
+  theirs: string;
+  /** Why Keep mine, pressed before, wrote nothing. */
+  refused?: string;
+  end: (saved?: Saved) => void;
+};
+
+/** `holds`: told what a file holds now, written from here or taken. */
+export function useKeptDrawings(holds: (path: string, svg: string) => void) {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const told = useRef(holds);
+  told.current = holds;
   const [store] = useState(() => {
     const all = new Map<string, Kept>();
-    /** The last write of each file from the window's question: an editor still open is drawn on that now. */
-    const writes = new Map<string, { from?: string; to: string }>();
+    /** What was last written into each file, and the texts it came after: an editor still open on one of those is drawn
+     *  on the newest now. */
+    const writes = new Map<string, { from: Set<string | undefined>; to: string }>();
+    /** How often each file's drawing was taken over what was drawn here: its surface starts again from it. */
+    const takes = new Map<string, number>();
+    let question: Question | undefined;
+    const close = () => {
+      const q = question;
+      if (!q) return;
+      question = undefined;
+      q.end();
+      redraw();
+    };
     const drop = (p: string) => {
+      if (question?.path === p) close();
       if (all.delete(p)) redraw();
     };
+    const take = (p: string, theirs: string) => {
+      drop(p);
+      takes.set(p, (takes.get(p) ?? 0) + 1);
+      told.current(p, theirs);
+      redraw();
+    };
+    /** Writes `d` as the drawing `p`, made on `base` (none: a new one). A file that holds another by now isn't written:
+     *  answers with its text. */
+    const write = async (p: string, d: Diagram, base: string | undefined): Promise<{ at: string; theirs?: string }> => {
+      const svg = toSvg(d);
+      try {
+        // a new drawing: a file made there meanwhile is asked about too
+        const there =
+          base === undefined
+            ? await api.text(p).catch((e) => {
+                // none there, or only the name one was renamed from
+                if ((e as { status?: number }).status !== 404 && wentTo(e) === undefined) throw e;
+                return undefined;
+              })
+            : undefined;
+        if (there !== undefined && there !== svg) return { at: p, theirs: there };
+        const at = await api.saveDrawing(p, svg, base);
+        const was = writes.get(at);
+        writes.set(at, { from: was && was.to === base ? was.from.add(base) : new Set([base]), to: svg });
+        const kept = all.get(at);
+        if (kept && toSvg(kept.d) === svg) drop(at);
+        else if (kept) all.set(at, { ...kept, base: svg }); // drawn on while it saved: that stays, on what was written
+        told.current(at, svg);
+        return { at };
+      } catch (e) {
+        const theirs = movedOn(e);
+        if (theirs === undefined) throw e;
+        return { at: (e as { at?: string }).at ?? p, theirs };
+      }
+    };
+    /** Asks which of the two stays. Ends with nothing for Not now. */
+    const ask = (path: string, d: Diagram, theirs: string) => {
+      close();
+      return new Promise<Saved | undefined>((end) => {
+        question = { path, d, theirs, end };
+        redraw();
+      });
+    };
     return {
+      write,
+      ask,
+      /** A surface's Save or Done; nothing when the question was put off, and what was drawn stays. */
+      async save(p: string, d: Diagram, base: string | undefined): Promise<Saved | undefined> {
+        const { at, theirs } = await write(p, d, base);
+        if (theirs === undefined) return { at, theirs: false };
+        if (all.has(at)) return ask(at, d, theirs);
+        take(at, theirs); // nothing was drawn here: there is nothing to ask about
+        return { at, theirs: true };
+      },
+      /** The question on screen. */
+      question: () => question,
+      later: close,
+      /** Keep mine or Load from disk. Before theirs is written over, it is kept as a version: when it can't be, nothing
+       *  is written, and the question is there again with the reason. */
+      async answer(pick: Pick) {
+        const q = question;
+        if (!q) return;
+        question = undefined;
+        redraw();
+        if (pick === "theirs") {
+          take(q.path, q.theirs);
+          return q.end({ at: q.path, theirs: true });
+        }
+        try {
+          await api.keepVersion(q.path);
+          const { at, theirs } = await write(q.path, all.get(q.path)?.d ?? q.d, q.theirs);
+          if (theirs === undefined) return q.end({ at, theirs: false });
+          question = { ...q, path: at, theirs, refused: undefined }; // changed once more meanwhile
+        } catch (e) {
+          question = { ...q, refused: (e as Error).message ?? String(e) };
+        }
+        redraw();
+      },
+      /** How often the drawing of `p` was taken from its file. */
+      taken: (p: string) => takes.get(p) ?? 0,
       of: (p: string) => all.get(p),
       files: () => [...all.keys()],
       /** The drawings not saved that the tab of `path` holds: its own, and those drawn in it. */
@@ -48,13 +158,13 @@ export function useKeptDrawings() {
         if (was?.in !== now.in) redraw();
       },
       drop,
-      wrote: (p: string, from: string | undefined, to: string) => void writes.set(p, { from, to }),
       /** The file's text now, for an editor drawn on `base`. */
       base(p: string, base: string | undefined) {
         const write = writes.get(p);
-        return write && write.from === base ? write.to : base;
+        return write?.from.has(base) ? write.to : base;
       },
       clear() {
+        close();
         if (!all.size) return;
         all.clear();
         redraw();
@@ -62,6 +172,8 @@ export function useKeptDrawings() {
       /** `from` (a file or a folder) is called `to` now. */
       moved(from: string, to: string) {
         const at = (p: string) => (p === from || p.startsWith(`${from}/`) ? to + p.slice(from.length) : p);
+        if (question) question.path = at(question.path);
+        for (const [p, w] of [...writes]) if (at(p) !== p) writes.delete(p) && writes.set(at(p), w);
         for (const [p, k] of [...all]) {
           if (at(p) === p && at(k.in) === k.in) continue;
           all.delete(p);
@@ -88,8 +200,8 @@ type Texts = {
 export function useAsked(o: {
   texts: Texts;
   drawings: KeptDrawings;
-  /** A drawing written from here: what shows of it follows. */
-  written: (path: string, svg: string) => void;
+  /** A drawing written because this asked for it. */
+  saved: (path: string) => void;
   fail: (error: unknown) => void;
 }): Texts {
   const on = useRef(o);
@@ -102,16 +214,18 @@ export function useAsked(o: {
     return kept ? toSvg(kept.d) : on.current.texts.textOf(p);
   }, []);
   const write = useCallback(async (p: string) => {
-    const { drawings, written, fail } = on.current,
+    const { drawings, saved, fail } = on.current,
       kept = drawings.of(p);
     if (!kept) return true;
-    const svg = toSvg(kept.d);
     whys.current.delete(p);
     try {
-      const at = await api.saveDrawing(p, svg, kept.base);
-      drawings.wrote(at, kept.base, svg);
-      if (drawings.of(at)?.d === kept.d) drawings.drop(at); // drawn on while it saved: that stays
-      written(at, svg);
+      const { at, theirs } = await drawings.write(p, kept.d, kept.base);
+      // as a note's: asked, and what waited for the save goes no further
+      if (theirs !== undefined) {
+        void drawings.ask(at, kept.d, theirs).then((end) => end && !end.theirs && on.current.saved(end.at));
+        return false;
+      }
+      saved(at);
       return !drawings.of(at);
     } catch (e) {
       whys.current.set(p, (e as Error).message ?? String(e));
@@ -133,7 +247,11 @@ export function useAsked(o: {
     on.current.texts.dropDraft(p);
     on.current.drawings.drop(p);
   }, []);
-  const whyNot = useCallback((p: string) => whys.current.get(p) ?? on.current.texts.whyNot(p), []);
+  const whyNot = useCallback(
+    (p: string) =>
+      on.current.drawings.question()?.path === p ? clashTitle(p) : (whys.current.get(p) ?? on.current.texts.whyNot(p)),
+    [],
+  );
   // Closing or leaving the page asks while something isn't saved; a Paperboat window names the files and offers to save
   // them.
   useUnsavedFiles(unsavedFiles().map(baseName), async () => {
