@@ -5,6 +5,7 @@ import { openSearchPanel } from "@codemirror/search";
 import type { EditorView } from "@codemirror/view";
 import {
   type Command,
+  download,
   type Example,
   hubsWindow,
   type MenuEntry,
@@ -240,11 +241,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
             show(toast("malachite.msg.note-html-saved", { note: baseName(current), path: r.shown ?? to }));
           } else {
             const r = await api.noteHtml(current);
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(new Blob([r.html ?? ""], { type: "text/html" }));
-            a.download = r.name;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+            download(r.name, new Blob([r.html ?? ""], { type: "text/html" }));
           }
         } catch (e) {
           fail(e, "Couldn't export the note as HTML");
