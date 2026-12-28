@@ -294,8 +294,10 @@ export class Sessions {
   outputs(noteId: string): Record<string, Run> {
     const dir = this.outDir(noteId),
       out: Record<string, Run> = {};
-    // a first run has no folder yet, and runs all the same: a page that comes back shows it
-    for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+    // a first run has no folder yet, and runs all the same: a page that comes back shows it. A folder that is a link
+    // isn't listed (an example's outputs are beside the hubs, not in it)
+    const listed = !(this.hub.within && this.hub.linked(this.hub.rel(dir))) && fs.existsSync(dir);
+    for (const f of listed ? fs.readdirSync(dir) : []) {
       if (!f.endsWith(".json")) continue;
       try {
         out[f.slice(0, -5)] = JSON.parse(this.kept(path.join(dir, f)));

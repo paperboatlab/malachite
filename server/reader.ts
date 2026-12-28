@@ -10,7 +10,7 @@ import { SEARCH_SCHEMA, searchPage, type SearchPage } from "../shared/reader/boo
 import { contents, type Contents } from "../shared/reader/contents.ts";
 import type { ReaderHub, ResultsFiles } from "../shared/reader/render.server.ts";
 import type { Hub } from "./hub.ts";
-import { ownGuide, pictureSizeOf, platformIn, readerFile, shotsScale } from "./readerConf.ts";
+import { ownGuide, pictureSizeOf, platformIn, readerText, shotsScale } from "./readerConf.ts";
 import type { Index, Item } from "./noteIndex.ts";
 import { parse } from "./note.ts";
 import { split } from "../shared/frontmatter.ts";
@@ -39,14 +39,6 @@ export function renderModule(file = RENDER_JS): Promise<Render> {
 /** Types an embed reads as text (the rest are pictures, video, sound, or named only). */
 const TEXT = /\.(md|csv|tsv|txt|mo|psf|pss|json|toml|jl|py)$/i;
 
-const readerText = (hub: Hub) => {
-  try {
-    return fs.readFileSync(readerFile(hub.root), "utf8");
-  } catch {
-    return "";
-  }
-};
-
 /** What the renderer is given of the hub for the note `rel`: its files, read only when an embed asks for them. */
 export function readerHub(
   o: { hub: Hub; index: Pick<Index, "resolve">; sessions: Pick<Sessions, "cells" | "outputs"> },
@@ -55,7 +47,7 @@ export function readerHub(
   const { hub, index, sessions } = o;
   const n = parse(hub.read(rel), path.basename(rel, ".md"));
   const id = typeof n.props.id === "string" ? n.props.id : rel,
-    conf = readerText(hub),
+    conf = readerText(hub.root),
     { scale } = shotsScale(conf);
   return {
     title: n.title,

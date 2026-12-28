@@ -5,7 +5,7 @@
 // (comments, keys Malachite doesn't know, tables) stays as written; a key set back to its default goes.
 import fs from "node:fs";
 import path from "node:path";
-import { checkWritable, removeWithin, writeWhole } from "@paperboatlab/ui/write-server";
+import { checkWritable, readWithin, removeWithin, WriteError, writeWhole } from "@paperboatlab/ui/write-server";
 import { type Hub, HubError } from "./hub.ts";
 import { valueEnd } from "./hubToml.ts";
 import { kitIcons } from "./icons.ts";
@@ -59,6 +59,25 @@ const HEAD = "# How Malachite reader shows this hub. Set from Settings â€º Hub â
 const isHead = (line: string) => line.startsWith("# How Malachite reader shows this hub.");
 
 export const readerFile = (root: string) => path.join(root, ".paperboat", "reader.toml");
+
+/** The text of the hub's reader.toml, "" when it has none. Read as it is written, inside the hub: a link to somewhere
+ *  else is refused. */
+function checkedText(root: string): string {
+  try {
+    return readWithin(root, readerFile(root)).toString("utf8");
+  } catch (e) {
+    if (e instanceof WriteError && e.status === 404) return "";
+    throw e;
+  }
+}
+/** The same for what only shows the settings: "" for a file that can't be read. */
+export function readerText(root: string): string {
+  try {
+    return checkedText(root);
+  } catch {
+    return "";
+  }
+}
 
 type Line = { line: number; last: number; key: string; prefix: string; value: string; rest: string };
 const KEY = /^(\s*(?:"([\w-]+)"|([\w-]+))\s*=\s*)(.*)$/;
@@ -321,13 +340,8 @@ export function shotsScale(text: string): { scale: number; wrong?: Said } {
 /** The hub's reader settings: each key as written, what the reader shows, and why a key reads as its default.
  *  `notes`: the hub's notes, for the first by path when `start` isn't one. */
 export function readerConf(hub: Hub, notes: string[]): ReaderConf {
-  let text = "";
-  try {
-    text = fs.readFileSync(readerFile(hub.root), "utf8");
-  } catch {
-    /* no file: the defaults */
-  }
-  const read = readerValues(text),
+  const text = readerText(hub.root), // no file: the defaults
+    read = readerValues(text),
     wrong: ReaderConf["wrong"] = {};
   const written = Object.fromEntries(READER_KEYS.map((k) => [k, read[k] ?? ""])) as Record<ReaderKey, string>;
   for (const k of READER_KEYS)
@@ -418,13 +432,7 @@ export function readerConf(hub: Hub, notes: string[]): ReaderConf {
  *  name's first word in lower case ("Julix docs" is `julix`); "" when the name gives none, or gives "paperboat" (only
  *  the platform guide is that). */
 export function ownGuide(hub: Hub): string {
-  let text = "";
-  try {
-    text = fs.readFileSync(readerFile(hub.root), "utf8");
-  } catch {
-    /* none */
-  }
-  if (platformIn(text)) return "paperboat";
+  if (platformIn(readerText(hub.root))) return "paperboat";
   const w = hub.name.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
   return /^[a-z][a-z\d-]*$/.test(w) && w !== "paperboat" ? w : "";
 }
@@ -485,13 +493,8 @@ export function setReader(hub: Hub, key: string, value: string) {
   if (k === "margin") v = readerMargin(v); // Zen, Normal or Fill: anything else is the default (and leaves the file)
   if (k === "start" && !v) v = READER_DEFAULTS.start;
   if ((k === "icon" || k === "start") && v) v = hub.rel(hub.resolve(v)); // in the hub, as a hub path
-  const file = readerFile(hub.root);
-  let was = "";
-  try {
-    was = fs.readFileSync(file, "utf8");
-  } catch {
-    /* none yet */
-  }
+  const file = readerFile(hub.root),
+    was = checkedText(hub.root);
   const from = readerValues(was)[k];
   if (from === v || (from === "" && v === READER_DEFAULTS[k])) return;
   const now = withReaderKey(was, k, v);
