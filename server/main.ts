@@ -30,7 +30,7 @@ import { Live, type LiveTimes } from "./live.ts";
 import { kept, notKept as notWritten } from "./kept.ts";
 import { hold, isBusy, LONG_MS, whenFree, withLock } from "./fileLock.ts";
 import { CLOSED_CHANGES, finishPacks, History, historyLock, plainGit } from "./history.ts";
-import { exampleAt, Hub, HubError, isViewPath, launched, Moved, peek } from "./hub.ts";
+import { exampleAt, Hub, HubError, isViewPath, launched, Moved, NoStream, peek } from "./hub.ts";
 import { addRecent, hubAbove, remember, settings, watchSettings } from "./knownHubs.ts";
 import { asksVersions, mayAsk, sharer, sharerVersions, shares, sharesNot } from "./sharing.ts";
 import { say } from "../shared/messages.ts";
@@ -604,7 +604,8 @@ export function serve(
           console.error(`malachite: share: ${e.message}`);
           return no(500, untold());
         }
-        return no(e.status, { error: e.message, id: e.id, ...(e instanceof Moved && { moved: e.to }) });
+        const more = e instanceof Moved ? { moved: e.to } : e instanceof NoStream && { noStream: true };
+        return no(e.status, { error: e.message, id: e.id, ...more });
       }
       if (e instanceof ControlError) return no(503, { error: e.message, id: e.id });
       if (e instanceof NoSession) return no(409, { error: e.message, id: e.id });
@@ -659,6 +660,7 @@ export function serve(
       hub: () => cur?.hub,
       isPage: (p) => !!distFile(p),
       answer,
+      narrowed: () => cur?.sessions.withdraw(),
       live,
     });
     if (gateway) shared.attachGateway(server, gateway);

@@ -13,6 +13,7 @@ import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { parse } from "../shared/noteDocument.ts";
 import { observeTyping } from "./typing.ts";
+import { fakeDaemon, fakeRuntime } from "./fakes.ts";
 import { Control } from "../server/control.ts";
 import type { LiveTimes } from "../server/live.ts";
 import { serve } from "../server/main.ts";
@@ -2598,17 +2599,26 @@ test("a hub shared by Paperboat: the icon's window has its name and Sign out, th
 
 /** A hub as Paperboat shares it, with a stand-in for its gateway: who asks goes with each request. `cut` ends what the
  *  guest has open, as the gateway does when it takes them out or changes what they may do. */
-async function paperboat() {
+async function paperboat(note = NOTE) {
   const tmp = tempDir("mlc-gateway-");
   const hub = makeHub(path.join(tmp, "hub"), { id: "h_shared", name: "lab" });
   const file = path.join(hub, "a.md");
-  fs.writeFileSync(file, NOTE);
+  fs.writeFileSync(file, note);
+  // a stand-in paperboatd and runtime, for the cells that are run
+  const ipc = path.join(tmp, "ipc"),
+    sock = path.join(tmp, "control.sock"),
+    evals: string[] = [];
+  fs.mkdirSync(ipc);
+  const runtime = fakeRuntime(path.join(ipc, "runtime.sock"), evals),
+    paperboatd = fakeDaemon(sock, ipc, { calls: [] });
   const key = "x".repeat(48);
   process.env.PAPERBOAT_GATEWAY_TOKEN = key;
-  const t = await startApp(hub, { tmp }).finally(() => delete process.env.PAPERBOAT_GATEWAY_TOKEN);
+  const t = await startApp(hub, { tmp, sock }).finally(() => delete process.env.PAPERBOAT_GATEWAY_TOKEN);
   /** `takenBy`: who took the guest out. */
   const guest = { may: "edit" as "edit" | "run", takenBy: "" };
-  const open = new Set<Duplex>();
+  const open = new Set<Duplex>(),
+    upgraded = new Set<Duplex>(),
+    streams = new Set<() => void>(); // each ends the server's side of an event stream, and leaves the window's open
   const app = new URL(t.url);
   const forward = (req: http.IncomingMessage) =>
     http.request({
@@ -2635,13 +2645,22 @@ async function paperboat() {
         .writeHead(401, { "content-type": "application/json" })
         .end(JSON.stringify({ gone: { by: guest.takenBy } }));
     const on = forward(req);
+    let held = false;
     open.add(res.socket!);
     on.on("response", (r) => {
       res.writeHead(r.statusCode!, r.headers);
       res.flushHeaders();
       r.pipe(res);
+      if (!req.url!.includes("/events")) return;
+      const hold = () => {
+        held = true;
+        r.unpipe(res);
+        on.destroy();
+      };
+      streams.add(hold);
+      res.once("close", () => streams.delete(hold));
     });
-    on.on("error", () => res.destroy());
+    on.on("error", () => held || res.destroy());
     res.on("close", () => on.destroy());
     req.pipe(on);
   });
@@ -2649,6 +2668,7 @@ async function paperboat() {
     if (guest.takenBy) return void socket.end("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n");
     const on = forward(req);
     open.add(socket);
+    upgraded.add(socket);
     on.on("upgrade", (r, there, first) => {
       const lines = Object.entries(r.headers).map(([name, value]) => `${name}: ${value}\r\n`);
       socket.write(`HTTP/1.1 101 Switching Protocols\r\n${lines.join("")}\r\n`);
@@ -2668,6 +2688,7 @@ async function paperboat() {
     file,
     guest,
     errors,
+    evals,
     /** A window of the guest's with the note open. */
     window: async () => {
       const page = await context.newPage();
@@ -2680,10 +2701,29 @@ async function paperboat() {
       for (const socket of open) socket.destroy();
       open.clear();
     },
+    /** As `cut`, by a proxy that doesn't pass on that an event stream ended: the window's live sockets go, the server's
+     *  side of its streams too, and the window's side stays open, with nothing on it. */
+    hold: () => {
+      for (const hold of streams) hold();
+      streams.clear();
+      for (const socket of upgraded) socket.destroy();
+      upgraded.clear();
+    },
+    /** Paperboat's message of the guest's right. */
+    rights: async () => {
+      const r = await fetch(t.url + "_paperboat/rights", {
+        method: "POST",
+        headers: { "x-paperboat-gateway": key, "content-type": "application/json" },
+        body: JSON.stringify({ sessionId: "guest1", may: guest.may }),
+      });
+      return r.status;
+    },
     close: async () => {
       gateway.close();
       gateway.closeAllConnections();
       await t.close();
+      runtime.close();
+      paperboatd.close();
     },
   };
 }
@@ -2748,6 +2788,48 @@ test("a right Paperboat changes shows in the guest's window within two seconds o
       const after = Date.now() - changed;
       assert.ok(after < 2500, `it showed after ${after} ms`);
     }
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a right the host takes away reaches the guest's open page though a proxy holds its event stream open", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  // the first cell never ends, so the second one waits
+  const t = await paperboat("# Shared\n\nalpha line\n\n```julia\nhang\n```\n\n```julia\nsecond\n```\n\nbeta line\n");
+  try {
+    t.guest.may = "run";
+    const page = await t.window(),
+      cells = page.locator(".cell");
+    for (const [at, state] of ["running", "queued"].entries()) {
+      await cells
+        .nth(at)
+        .getByRole("button", { name: /^Run\b/ })
+        .click();
+      await cells.nth(at).getByText(state).waitFor();
+    }
+    await at(page, "alpha line");
+    await page.evaluate(() => Object.assign(window, { stayed: true }));
+    // as Paperboat does when the host changes a right: it ends what the person has open, then tells the server
+    t.guest.may = "edit";
+    const changed = Date.now();
+    t.hold();
+    assert.equal(await t.rights(), 204);
+    await page.keyboard.insertText(" and this");
+    await cells.nth(1).getByText("skipped").waitFor({ timeout: 15_000 });
+    await cells.nth(1).getByText("doesn't run from this computer").waitFor({ timeout: 15_000 });
+    const after = Date.now() - changed;
+    assert.ok(after < 2500, `it showed after ${after} ms`);
+    await waitForFile(t.file, (s) => s.includes("alpha line and this"), 3000);
+    const said = page.getByText(/the host hasn't let you run code in this hub$/i);
+    await said.waitFor();
+    await page.waitForTimeout(1500);
+    assert.equal(await said.count(), 1);
+    assert.ok(await page.evaluate(() => "stayed" in window), "without a reload");
+    assert.deepEqual(t.evals, ["hang"]);
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();

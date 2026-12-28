@@ -20,6 +20,9 @@ import type { CardActs } from "./Note.tsx";
 import { useDialogs, useLayout, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
 
+/** The cells this window asked to run, by hash: one that still waits when the host takes the right to run won't run. */
+export const asked = new Set<string>();
+
 export type WindowActionsOf = {
   sharedView?: import("@paperboatlab/ui/workspace").SharedHub;
   apps: RegistryApp[];
@@ -76,7 +79,7 @@ export function useWindowActions(o: WindowActionsOf) {
   const runCell = (c: Cell) => {
     if (current) {
       keep(current);
-      api.run(current, c.hash).catch(fail);
+      api.run(current, c.hash).then((r) => asked.add(r.hash), fail);
     }
   };
   const stopCell = (c: Cell) => {
@@ -164,7 +167,7 @@ export function useWindowActions(o: WindowActionsOf) {
     if (draft.current) await flush.current();
     if (clashed(current)) return; // which lines run waits for the answer
     keep(current);
-    api.runAll(current).catch(fail);
+    api.runAll(current).then((runs) => runs.forEach((r) => asked.add(r.hash)), fail);
   };
   /** Files links name that aren't written yet, made from their starters; a link's opens, an embed's
    *  draws in place. One that can't be made says why, and the rest are still made. Undo moves them to the trash and

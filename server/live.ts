@@ -22,7 +22,7 @@ import { parse, serialize } from "../shared/noteDocument.ts";
 import { become, mergeText, readBefore, rewritten, take } from "../shared/noteMerge.ts";
 import type { Presence } from "../shared/types.ts";
 import type { Edits, Part } from "./edits.ts";
-import { type Hub, HubError, Moved, MovedOn, textHash, withoutPlaces } from "./hub.ts";
+import { type Hub, HubError, NoStream, Moved, MovedOn, textHash, withoutPlaces } from "./hub.ts";
 import { split } from "./note.ts";
 import { Reply } from "./routes/context.ts";
 import { actAs, asAuthor, type Who } from "./who.ts";
@@ -438,7 +438,7 @@ export class Live {
       throw new HubError(say("malachite.msg.bad-request", { why: "the window" }), 400);
     const w = this.windows.get(id);
     if (!w || !same(w.who, who)) throw new HubError(say("malachite.msg.share-closed"), 403);
-    if (!w.res) throw new HubError(say("malachite.msg.bad-request", { why: "the window is not open" }), 409);
+    if (!w.res) throw new NoStream();
     w.seen = this.now();
     return w;
   }

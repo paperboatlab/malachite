@@ -288,6 +288,9 @@ test("Paperboat's message of a changed right counts at once, over what a request
     // no request of Ada's says it, and Paperboat may send it again
     assert.equal(await t.rights("s-Ada", "edit"), 204);
     assert.equal(await t.rights("s-Ada", "edit"), 204);
+    // what waits is over at once, before the cell ahead of it has even begun
+    await until(() => stateOf(a, second) === "skipped");
+    assert.equal(stateOf(a, slow), "running");
     // requests that were on their way still say "run", from either of her sign-ins
     assert.equal(await ada.status("run", { path: "a.md", hash: second }), 403);
     assert.equal(await other.status("run", { path: "a.md", hash: second }), 403);
@@ -354,8 +357,7 @@ test("a right taken away ends what waits, a cell whose runtime is starting too; 
     assert.equal(await ada.status("run-all", { path: "a.md" }), 200);
     await until(() => t.evals.length === 5);
     await other.stream("ada-window-2");
-    await until(() => stateOf(a, second) === "skipped");
-    assert.equal(stateOf(a, slow), "done");
+    await until(() => stateOf(a, second) === "skipped" && stateOf(a, slow) === "done");
     assert.equal(t.evals.length, 5);
     assert.deepEqual(text(second), ["second\n"]);
   } finally {

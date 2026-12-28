@@ -85,6 +85,13 @@ export class MovedOn extends HubError {
     this.text = text;
   }
 }
+/** A live request of a window whose event stream is closed here: the page opens another (client/connection.ts). Its
+ *  own may still look open to it, where a proxy holds it. */
+export class NoStream extends HubError {
+  constructor() {
+    super(say("malachite.msg.bad-request", { why: "the window is not open" }), 409);
+  }
+}
 /** A file asked for by a name it no longer has: a rename or a move took it, and it is `to` now. */
 export class Moved extends HubError {
   readonly to: string;

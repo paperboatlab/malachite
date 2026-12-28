@@ -75,6 +75,7 @@ let turn = 0,
   soon = 0, // how long until the stream is opened again, while it keeps breaking with the server there
   joined = false, // a stream has been open before
   heard = 0, // when anything last came on it: the server says it is there every ten seconds
+  spoke = false, // something has come on the stream as it is now
   later: ReturnType<typeof setTimeout> | undefined,
   stop: (() => void) | undefined;
 // Plain HTTP pages have getRandomValues, even when randomUUID isn't available.
@@ -123,17 +124,27 @@ function openStream() {
   stop = undefined;
   if (!hearing.size) return;
   opened = heard = Date.now();
+  spoke = false;
   const off = [
     onServerReplaced(() => void look(), stream()),
     eventStream(stream())((event) => {
       // Socket edits can continue when the stream carrying write failures stalls.
       heard = Date.now();
+      spoke = true;
       tell(event);
     }),
   ];
   stop = () => {
     for (const f of off) f();
   };
+}
+/** The server has no stream for this window, though the page's may look open (a proxy can hold one that ended): another
+ *  one, which says anew what may run from here. A stream that nothing has come on yet is on its way, and waited for. */
+function renewStream() {
+  if (!spoke) return;
+  turn++;
+  if (id !== undefined) heardServer(stream(), id);
+  openStream();
 }
 /** Server-Sent Events: files, cells, runtimes, the log; one stream for the page, whichever connection it is. */
 export const listen: Listen = (f) => {
@@ -338,6 +349,7 @@ export async function ask(input: string, init: RequestInit = {}): Promise<Respon
     void look();
     throw new NoAnswer(true, read);
   }
+  if (refused?.noStream) renewStream();
   return r;
 }
 
