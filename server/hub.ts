@@ -479,11 +479,14 @@ export class Hub {
   constructor(root: string, o: { readOnly?: boolean } = {}) {
     this.root = fs.realpathSync(root);
     this.readOnly = !!o.readOnly;
+    // everything Malachite keeps of a hub is in .paperboat/, and Git records nothing through a link there: a hub with
+    // one is not opened, an example neither, before a byte of it is read or written (malachite#545)
+    const dot = path.join(this.root, ".paperboat");
+    if (fs.lstatSync(dot, { throwIfNoEntry: false })?.isSymbolicLink())
+      throw new HubError(say("malachite.msg.hub-folder-link", { path: dot }));
     if (this.readOnly) {
       this.example = null; // not asked: asking may run paperboat
-      this.state = path.join(this.root, ".paperboat");
-      if (fs.lstatSync(this.state, { throwIfNoEntry: false })?.isSymbolicLink())
-        throw new HubError(say("malachite.msg.hub-folder-link", { path: this.state }));
+      this.state = dot;
       const c = peek(this.root) ?? { schema: SCHEMA };
       if (c.schema > SCHEMA)
         throw new HubError(say("malachite.msg.hub-schema-newer", { schema: String(c.schema), reads: SCHEMA }));
@@ -507,7 +510,7 @@ export class Hub {
           "examples",
           ...this.example.id.split("/").map((s) => s.replace(/[^\w.-]+/g, "_")),
         )
-      : path.join(this.root, ".paperboat");
+      : dot;
     if (this.example) {
       // as it is: its settings read, never written (nor upgraded)
       const c = peek(this.root) ?? { schema: SCHEMA };
@@ -524,10 +527,6 @@ export class Hub {
       };
       return;
     }
-    // everything Malachite keeps of a hub is written in .paperboat/, and Git records nothing through a link there: a
-    // hub with one is not opened, before a byte of it is written (malachite#545)
-    if (fs.lstatSync(this.state, { throwIfNoEntry: false })?.isSymbolicLink())
-      throw new HubError(say("malachite.msg.hub-folder-link", { path: this.state }));
     const file = configFile(this.root),
       own = ownToml(this.root), // refused here when it can't be read: a new id would be written over the hub's
       old = own === undefined ? oldToml(this.root) : undefined;
@@ -1643,7 +1642,9 @@ export class Hub {
   /** The newest events first, optionally for one file. A damaged line is shown, not repaired. */
   events(limit = 200, target?: string): (Event | { damaged: string })[] {
     const dir = path.join(this.state, "log");
-    if (!fs.existsSync(dir)) return [];
+    // a log, or a month of it, that is a link isn't read (an example's is beside the hubs, not in it)
+    const plain = (p: string) => !(this.within && this.linked(this.rel(p))) && fs.existsSync(p);
+    if (!plain(dir)) return [];
     const machines = fs
       .readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isDirectory())
@@ -1655,7 +1656,7 @@ export class Hub {
     for (const f of months) {
       // a month at a time: every machine's lines, newest first
       const all: { t: string; e: Event | { damaged: string } }[] = [];
-      for (const m of machines.filter((m) => fs.existsSync(path.join(dir, m, f)))) {
+      for (const m of machines.filter((m) => plain(path.join(dir, m, f)))) {
         let t = ""; // a damaged line sits where it was: at the time of the line before it
         for (const l of fs
           .readFileSync(path.join(dir, m, f), "utf8")

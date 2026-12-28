@@ -246,11 +246,12 @@ export class History {
    *  `info/exclude`, so a hub that ignores `.paperboat/*` (the examples do) would leave them out; they are added by name. */
   private always(): string[] {
     const out: string[] = [];
+    // one behind a link is left out: Git takes no file there
     const file = (rel: string) => {
       try {
-        if (fs.lstatSync(path.join(this.hub.root, rel)).isFile()) out.push(rel);
+        if (plainFile(this.hub.root, rel)) out.push(rel);
       } catch {
-        /* not there */
+        /* can't be looked at */
       }
     };
     for (const f of ["hub.toml", "reader.toml", "icons.toml"]) file(`.paperboat/${f}`);
