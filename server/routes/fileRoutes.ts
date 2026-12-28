@@ -603,7 +603,9 @@ export const fileRoutes: Routes<HubCtx> = {
   "GET /api/raw": async ({ q, req, res, hub }) => {
     const rel = q("path");
     followed(hub, rel);
-    const type = TYPES[path.extname(rel).toLowerCase()] ?? "application/octet-stream";
+    const known = TYPES[path.extname(rel).toLowerCase()] ?? "application/octet-stream";
+    // a script is handed out as the text it is
+    const type = known.startsWith("text/javascript") ? "text/plain; charset=utf-8" : known;
     // HTML, XML and SVG, which a browser shows as pages, are sandboxed pages: a link may open a new window, which stays
     // in the sandbox, no form is sent and nothing downloads. The rest as it is
     const page = /[/+](html|xml)\b/.test(type) ? "; sandbox allow-popups; form-action 'none'" : "";
