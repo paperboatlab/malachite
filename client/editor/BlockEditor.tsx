@@ -1005,7 +1005,7 @@ export function BlockEditor({
   const fence = useRef(false); // the caret is still behind the three that made one: a language's name may follow
   const drawing = useRef(false); // a new diagram asked for here: the keyboard goes to its drawing once that is there
   const choosing = useRef(false); // a Create on its way: the picker has closed, the block waits for the file
-  const [embedSlots, setEmbedSlots] = useState<{ el: HTMLElement; e: EmbedSlot }[]>([]);
+  const [embedSlots, setEmbedSlots] = useState<{ id: number; el: HTMLElement; e: EmbedSlot }[]>([]);
   // the new diagram stands above the line the caret was put on; its keys draw, they aren't the note's text
   useEffect(() => {
     const v = viewRef.current;
@@ -1128,7 +1128,8 @@ export function BlockEditor({
     const mounted = [...own, ...plugins(!!session)];
     // the history kept for this note: this mount's plugins over the kept state (prosemirror-history's field carries
     // over by its key); a note changed on disk meanwhile comes in as one more step
-    let linkId = 0;
+    let linkId = 0,
+      embedId = 0;
     const acts: LinkActs = {
       mount: (el, get, title, embed) =>
         setLinkSlots((l) => [...l.filter((x) => x.el !== el), { id: linkId++, el, get, title, embed }]),
@@ -1155,7 +1156,13 @@ export function BlockEditor({
           unmount: (el) => setSlots((l) => l.filter((x) => x.el !== el)),
         },
         embeds && {
-          mount: (el, e) => setEmbedSlots((l) => [...l.filter((x) => x.el !== el), { el, e }]),
+          // one id for as long as its element is there: what is drawn in it (an editor open) stays as its embed changes
+          mount: (el, e) =>
+            setEmbedSlots((l) =>
+              l.some((x) => x.el === el)
+                ? l.map((x) => (x.el === el ? { ...x, e } : x))
+                : [...l, { id: embedId++, el, e }],
+            ),
           unmount: (el) => setEmbedSlots((l) => l.filter((x) => x.el !== el)),
           pick: (el, e) => {
             const r = el.getBoundingClientRect(),
@@ -1707,7 +1714,7 @@ export function BlockEditor({
           aria-label={ctx.embed ? "Embed actions" : "Link actions"}
         />
       )}
-      {embedSlots.map((s, i) => embeds && createPortal(embeds.render(s.e), s.el, `embed-${i}`))}
+      {embedSlots.map((s) => embeds && createPortal(embeds.render(s.e), s.el, `embed-${s.id}`))}
       {pick && (
         <Search
           line={pick.line}

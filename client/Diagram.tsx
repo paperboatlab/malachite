@@ -34,11 +34,13 @@ import {
   createContext,
   useContext,
   useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
 } from "react";
 import {
   GRID,
@@ -57,6 +59,7 @@ import {
   type Kind,
   type Shape,
 } from "../shared/diagram.ts";
+import type { SteadyKeys } from "./steadyKeys.ts";
 
 type SN = Node<{ kind: Kind; text: string }, "shape">;
 type AE = Edge<{ text: string }, "arrow">;
@@ -299,9 +302,11 @@ type SurfaceProps = {
   onDone: (d: Diagram) => void;
   onCancel?: () => void;
   states?: DocStates;
+  /** Set to what reads the drawing as it is on screen; nothing of one that Save wouldn't keep whole. */
+  screen?: Ref<() => Diagram | undefined>;
 };
 
-function Surface({ diagram, path, readOnly: ro = false, focus, done, onDone, onCancel, states }: SurfaceProps) {
+function Surface({ diagram, path, readOnly: ro = false, focus, done, onDone, onCancel, states, screen }: SurfaceProps) {
   const readOnly = ro || diagram.over !== undefined; // more shapes than it reads: a save would drop the rest
   const [init] = useState(() => toFlow(diagram));
   const [nodes, setNodes] = useState<SN[]>(init[0]);
@@ -463,6 +468,7 @@ function Surface({ diagram, path, readOnly: ro = false, focus, done, onDone, onC
   }, [nodes]);
 
   const finish = () => onDone(fromFlow(nodes, edges));
+  useImperativeHandle(screen, () => () => (readOnly ? undefined : fromFlow(nodes, edges)), [readOnly, nodes, edges]);
   const keys = (e: KeyboardEvent) => {
     const tag = (e.target as HTMLElement).tagName;
     if (tag === "INPUT" || tag === "TEXTAREA") return; // the text being written: the canvas's keys are not its own
@@ -757,9 +763,13 @@ function Unreadable({ path, start }: { path: string; start?: () => void }) {
 }
 const EMPTY: Diagram = { shapes: [], arrows: [] };
 
-/** A note's diagram, as the note draws it: the picture, its alt text and file, and Edit, which opens the surface in its place. */
+/** A note's diagram, as the note draws it: the picture, its alt text and file, and Edit, which opens the surface in its
+ *  place. It stays this component while its file isn't there (`path` null: `missing` is drawn), so an open surface stays,
+ *  with what isn't saved, when the file is renamed, trashed or restored. */
 export function DiagramEmbed({
   path,
+  missing,
+  keys,
   alt,
   src,
   readOnly,
@@ -768,43 +778,50 @@ export function DiagramEmbed({
   backup,
   why,
 }: {
-  path: string;
+  path: string | null;
+  missing: ReactNode;
+  /** The window's keys for files: the open surface's file is found under a new name. */
+  keys: SteadyKeys;
   alt: string;
   src: string;
   readOnly: boolean;
-  load: () => Promise<string>;
-  save: (d: Diagram) => Promise<unknown>;
-  backup: (text: string) => Promise<unknown>;
+  load: (path: string) => Promise<string>;
+  save: (d: Diagram, path: string) => Promise<unknown>;
+  backup: (path: string, text: string) => Promise<unknown>;
   why?: string;
 }): ReactNode {
-  const [d, setD] = useState<Diagram | null>(null);
+  const [open, setOpen] = useState<{ d: Diagram; key: number; path: string } | null>(null);
   const [broken, setBroken] = useState<string | null>(null);
   const [v, setV] = useState(0);
+  const start = (d: Diagram, p: string) => setOpen({ d, key: keys.of(p), path: p });
   // a failed save keeps the drawing open
-  if (d)
+  if (open) {
+    const at = keys.at(open.key) ?? open.path;
     return (
       <DiagramSurface
-        diagram={d}
-        path={path}
+        diagram={open.d}
+        path={at}
         focus
         done="Done"
         onDone={(n) => {
-          void save(n).then(
+          void save(n, at).then(
             () => {
-              setD(null);
+              setOpen(null);
               setV(Date.now());
             },
             () => {},
           );
         }}
-        onCancel={() => setD(null)}
+        onCancel={() => setOpen(null)}
       />
     );
+  }
+  if (path === null) return missing;
   const edit = () => {
     if (!readOnly)
-      void load().then((s) => {
+      void load(path).then((s) => {
         const r = fromSvg(s);
-        if (r) setD(r);
+        if (r) start(r, path);
         else setBroken(s);
       });
   };
@@ -830,10 +847,10 @@ export function DiagramEmbed({
         <Unreadable
           path={path}
           start={() => {
-            void backup(broken).then(
+            void backup(path, broken).then(
               () => {
                 setBroken(null);
-                setD(EMPTY);
+                start(EMPTY, path);
               },
               () => {},
             );
@@ -855,8 +872,10 @@ export function DiagramFile({
   backup,
   plain,
   states,
+  screen,
 }: {
   states?: DocStates;
+  screen?: SurfaceProps["screen"];
   path: string;
   text: string | null;
   readOnly: boolean;
@@ -896,6 +915,7 @@ export function DiagramFile({
         diagram={d}
         path={path}
         states={states}
+        screen={screen}
         readOnly={readOnly}
         done="Save"
         onDone={(n) => {

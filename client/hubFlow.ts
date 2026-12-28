@@ -46,6 +46,8 @@ export type HubFlowOf = {
   closeTabs: (paths: string[]) => void;
   current: string | null;
   draft: RefObject<Draft | null>;
+  /** The drawing open as `path`, as its surface holds it, saved or not. */
+  drawn: (path: string) => string | undefined;
   dropDraft: (path?: string) => void;
   saveAll: (paths?: string[]) => Promise<boolean>;
   savingOf: (path: string) => Promise<void> | undefined;
@@ -85,6 +87,7 @@ export function useHubFlow(o: HubFlowOf) {
     closeTabs,
     current,
     draft,
+    drawn,
     dropDraft,
     saveAll,
     savingOf,
@@ -391,7 +394,7 @@ export function useHubFlow(o: HubFlowOf) {
       flush.current();
       return;
     }
-    const text = asCopy(current, draft.current?.text ?? note?.text ?? plain ?? "");
+    const text = asCopy(current, drawn(current) ?? draft.current?.text ?? note?.text ?? plain ?? "");
     setDlg("");
     api.save(to, text).then(() => {
       dropDraft(current); // saved as another file: a question about this one's text goes with it

@@ -88,6 +88,7 @@ import { OpenDialogs } from "./OpenDialogs.tsx";
 import { OtherPages } from "./OtherPages.tsx";
 import { useServerEvents } from "./serverEvents.ts";
 import { useSteadyKeys } from "./steadyKeys.ts";
+import { type Diagram, toSvg } from "../shared/diagram.ts";
 import { goneNotes, useGone } from "./useGone.ts";
 import { SharedStates } from "./sharedStates.ts";
 import { appBase, cellsSaid, guest, noCells, onCells, sharedHub } from "./guest.ts";
@@ -452,6 +453,12 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const steady = useSteadyKeys();
   const movedToRef = useRef<(from: string, to: string) => void>(() => {});
   const moved = useCallback((from: string, to: string) => movedToRef.current(from, to), []);
+  // the open drawing file as its surface holds it: Save as and Download write that
+  const drawing = useRef<() => Diagram | undefined>(null);
+  const drawn = (p: string) => {
+    const d = p === currentRef.current ? drawing.current?.() : undefined;
+    return d && toSvg(d);
+  };
   const follow = (from: string, to: string) => {
     const at = (p: string) => (p === from || p.startsWith(`${from}/`) ? to + p.slice(from.length) : p);
     const named = <T extends { path: string }>(x: T | null) =>
@@ -861,6 +868,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     setNote,
     setPlain,
     textOf,
+    drawn,
     onDisk,
     liveLeft,
     saveAll,
@@ -989,6 +997,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     noteExt,
     noteKeys,
     noteMenu,
+    pictureDialog,
     renderEmbed,
     setProps,
     toc,
@@ -1005,6 +1014,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     flush,
     glance,
     items,
+    keys: steady,
     locked,
     lockedRef,
     look,
@@ -1053,6 +1063,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   } = useHubFlow({
     closeTabs,
     current,
+    drawn,
     draft,
     dropDraft,
     example,
@@ -1282,6 +1293,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     actions,
                     apps,
                     editorKey: steady.of,
+                    screen: drawing,
                     blockRun,
                     blocksApi,
                     closeTabs,
@@ -1458,6 +1470,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         />
         <AboutDialog />
         {shot.element}
+        {pictureDialog}
         <DocsWindow docs={docsWindow} shortcuts={() => setSettings("shortcuts")} />
         <Toasts toasts={toasts} onDismiss={dismiss} />
         <Disconnected

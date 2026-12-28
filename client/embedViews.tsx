@@ -20,6 +20,7 @@ import { isDiagram, toSvg } from "../shared/diagram.ts";
 import { twinOf } from "../shared/reader/pairs.ts";
 import { isWebAddress, webWords } from "../shared/wikilink.ts";
 import { isWebPicture, type Resolve } from "../shared/reader/embeds.ts";
+import type { SteadyKeys } from "./steadyKeys.ts";
 
 /** a/b/../c → a/c */
 const normalise = (p: string) =>
@@ -52,6 +53,9 @@ export type EmbedEnv = {
   reload: () => void;
   show: (t: Omit<Toast, "id"> & { id?: number }) => number;
   fail: (e: unknown) => void;
+  /** The window's keys for files, and its picture editor (Media.tsx `usePictureEditor`). */
+  keys: SteadyKeys;
+  editPicture: (path: string, src: string) => void;
 };
 
 /** The page's embed drawing, given what it needs. */
@@ -77,6 +81,8 @@ export function embedViews(env: EmbedEnv) {
     reload,
     show,
     fail,
+    keys,
+    editPicture,
   } = env;
   const mtimeOf = (p: string) => items.find((i) => i.path === p)?.mtime;
   /** A picture, a video or a sound, wherever a note embeds one and in the file view; `pair`: a picture with its
@@ -91,13 +97,8 @@ export function embedViews(env: EmbedEnv) {
         alt={alt}
         version={path ? items.find((i) => i.path === path)?.mtime : undefined}
         twin={t && { path: t.path, version: t.mtime }}
-        fail={fail}
-        readOnly={ro}
+        onEdit={ro ? undefined : editPicture}
         inline={inline}
-        onSaved={(p) => {
-          reload();
-          show(toast("malachite.msg.media-saved", { path: p }));
-        }}
       />
     );
   };
@@ -236,13 +237,41 @@ export function embedViews(env: EmbedEnv) {
     const p = embedPath(e.target, e.wiki),
       c = p ? note.cells.find((x) => x.file === p) : undefined,
       to = p ? "" : createPath(e.target, e.wiki, note.path);
-    if (to && startable(to) && !ro)
-      return (
+    const create =
+      to && startable(to) && !ro ? (
         <button type="button" className="embed-card miss" title={`Create ${to}`} onClick={() => onLink(to, true, true)}>
           <b>{e.target}</b>
           <small>not written yet · click to create {to}</small>
         </button>
+      ) : null;
+    // one component for a drawing's embed while its file is there and while it isn't: an open editor stays in it
+    if (!c && isDiagram(p ?? e.target))
+      return (
+        <DiagramEmbed
+          path={p}
+          missing={create ?? mediaFor(null, e.alt || e.target, true, e.inline)}
+          keys={keys}
+          alt={e.alt}
+          src={p ? api.raw(p, items.find((i) => i.path === p)?.mtime) : ""}
+          readOnly={fixed}
+          why={locked}
+          load={(at) => api.text(at)}
+          backup={(at, text) => keepBackup(at)(text)}
+          save={(d, at) =>
+            api.saveOver(at, toSvg(d)).then(
+              (to) => {
+                reload();
+                show(toast("malachite.msg.drawing-saved", { path: to }));
+              },
+              (err) => {
+                fail(err);
+                throw err;
+              },
+            )
+          }
+        />
       );
+    if (create) return create;
     return c ? (
       <RunCard
         cell={c}
@@ -255,28 +284,6 @@ export function embedViews(env: EmbedEnv) {
       />
     ) : p && (/\.(ps[fst]|md|csv|pbr|mo)$/i.test(p) || isMesh(p)) ? (
       embedFor(p, e.part)
-    ) : p && isDiagram(p) ? (
-      <DiagramEmbed
-        path={p}
-        alt={e.alt}
-        src={api.raw(p, items.find((i) => i.path === p)?.mtime)}
-        readOnly={fixed}
-        why={locked}
-        load={() => api.text(p)}
-        backup={keepBackup(p)}
-        save={(d) =>
-          api.saveOver(p, toSvg(d)).then(
-            (at) => {
-              reload();
-              show(toast("malachite.msg.drawing-saved", { path: at }));
-            },
-            (err) => {
-              fail(err);
-              throw err;
-            },
-          )
-        }
-      />
     ) : field && p && mediaOf(p) ? (
       captioned(mediaFor(p, "", true))
     ) : (
