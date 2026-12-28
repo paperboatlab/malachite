@@ -1,7 +1,6 @@
-// What a browser keeps from a page over plain http (a hub shared on a home network, server/share.ts) and Malachite uses:
-// the clipboard and the capture of its tab. Text is copied the older way; what has none says so in plain words. On
-// localhost, in Malachite's own window, the browser has them all and nothing here acts.
-import type { Command } from "@paperboatlab/ui";
+// The editor's Vim and Helix ask the browser's clipboard themselves (their `+` register), and a page over plain http (a
+// hub shared on a home network, server/share.ts) has none: it gets one that copies text the older way. The window's own
+// copying is the kit's `copyText`. On localhost, in Malachite's own window, the browser has it and nothing here acts.
 import { toast } from "./help.ts";
 
 const unsafe = (what: string) => {
@@ -34,9 +33,3 @@ if (typeof window !== "undefined" && !window.isSecureContext && !navigator.clipb
   // named before `write` is called with one
   (window as { ClipboardItem?: unknown }).ClipboardItem ??= class {};
 }
-
-/** Screenshot and annotate's commands, off with why where the browser can't capture the tab. */
-export const captureCommands = (commands: Command[]): Command[] =>
-  typeof navigator === "undefined" || navigator.mediaDevices
-    ? commands
-    : commands.map((c) => ({ ...c, enabled: false, why: unsafe("The capture of this tab") }));

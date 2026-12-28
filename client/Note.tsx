@@ -1,6 +1,7 @@
 // A note's parts around its text: the properties table (the front matter, time and author set by the app) and a
 // cell's run card and output, which Blocks draws under a snippet and for a run card's embed.
 import {
+  copyText,
   commandKey,
   describe,
   clockTime,
@@ -475,7 +476,7 @@ export function RunCard({
               label: "Copy path",
               icon: "copy",
               run: () => {
-                navigator.clipboard?.writeText(file).catch(() => {});
+                void copyText(file);
               },
             },
             "-",

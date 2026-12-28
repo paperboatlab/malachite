@@ -13,6 +13,7 @@ import { expandKey } from "@paperboatlab/ui/reader";
 import { flowPreviewSvg } from "@paperboatlab/ui/flowpreview";
 import { graphProblem, parseFlow, parsePss, type FlowFile, type FlowFileGraph } from "@paperboatlab/ui/flowfile";
 import { baseName } from "@paperboatlab/ui/workspace";
+import { endState, madeBy, type ResultsFacts, type ResultsState, sourceState } from "@paperboatlab/ui/results";
 import { cardState, runResults } from "../cells.ts";
 import { split } from "../frontmatter.ts";
 import type { Cell, Output, Run, StationInfo } from "../types.ts";
@@ -23,10 +24,23 @@ import type { Guides } from "./guides.ts";
 import { highlight, highlightLang } from "./highlight.ts";
 import { csvPlotHtml, plotOf } from "./plotSvg.ts";
 import { ranTime } from "./ranTime.ts";
-import { endState, madeBy, type ResultsState, sourceState, type StillResults } from "./results.ts";
 
 /** `[[x]]` to a hub path, from the note `from`; null when there is none. */
 export type Resolve = (link: string, from?: string) => string | null;
+
+/** What the still form of a file shows (resultsStill.ts): `svg`, its plot as the page takes it (two drawings, with its
+ *  title and names as text: plotNarrow.ts), or why there is none (`why`), or, when it has no view of the name asked
+ *  for, the names of those it has (`views`). */
+export type StillResults = {
+  facts?: ResultsFacts;
+  /** The run never came to its end, as the file itself says. */
+  stopped?: boolean;
+  /** `stale` or `missing`: the file it was made of, now. */
+  source?: string;
+  svg?: string;
+  why?: string;
+  views?: string[];
+};
 
 /** What a page knows of the hub beside the note it draws. Only `resolve` is needed: an embed whose file it can't
  *  read is named, not drawn. */

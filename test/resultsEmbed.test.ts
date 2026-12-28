@@ -63,9 +63,9 @@ test("results files in a note: the first view and a named one, stale once the so
 
     // the first view: its signal and no other, under what the file was made of
     const first = card("runs/motor.pbr");
-    await first.locator(".pbrplot canvas").first().waitFor();
-    assert.match(await first.locator(".pbrplot").innerText(), /Motor speed/);
-    assert.doesNotMatch(await first.locator(".pbrplot").innerText(), /Command/);
+    await first.locator(".pb-results-figure canvas").first().waitFor();
+    assert.match(await first.locator(".pb-results-figure").innerText(), /Motor speed/);
+    assert.doesNotMatch(await first.locator(".pb-results-figure").innerText(), /Command/);
     assert.match(
       await head("runs/motor.pbr"),
       /runs\/motor\.pbr results flows\/motor\.psf · Simplicial 0\.17\.0 · .*\d\d:\d\d guaranteed Open in Simplicial/,
@@ -74,9 +74,9 @@ test("results files in a note: the first view and a named one, stale once the so
     await shoot("runs/motor.pbr", "first");
 
     // a view by its name, in any case; one it hasn't: the ones it has
-    await card("runs/motor.pbr#command").locator(".pbrplot canvas").first().waitFor();
-    assert.match(await card("runs/motor.pbr#command").locator(".pbrplot").innerText(), /Command/);
-    assert.doesNotMatch(await card("runs/motor.pbr#command").locator(".pbrplot").innerText(), /Motor speed/);
+    await card("runs/motor.pbr#command").locator(".pb-results-figure canvas").first().waitFor();
+    assert.match(await card("runs/motor.pbr#command").locator(".pb-results-figure").innerText(), /Command/);
+    assert.doesNotMatch(await card("runs/motor.pbr#command").locator(".pb-results-figure").innerText(), /Motor speed/);
     assert.match(
       (await card("runs/motor.pbr#Nope").innerText()).replace(/\s+/g, " "),
       /runs\/motor\.pbr has no view “Nope”\. It has: Speed Command/,
@@ -86,7 +86,7 @@ test("results files in a note: the first view and a named one, stale once the so
     await card("runs/edited.pbr").getByRole("button", { name: "Edited", exact: true }).waitFor();
     assert.doesNotMatch(await head("runs/edited.pbr"), /guaranteed/);
     // stopped before its end, by a script: no app opens it
-    await card("runs/stopped.pbr").locator(".pbrplot canvas").first().waitFor();
+    await card("runs/stopped.pbr").locator(".pb-results-figure canvas").first().waitFor();
     assert.match(await head("runs/stopped.pbr"), /script · .* stopped/);
     await card("runs/stopped.pbr").getByRole("button", { name: "Open the file" }).waitFor();
     // one that is no results file says so, and one that isn't there is named
@@ -104,7 +104,7 @@ test("results files in a note: the first view and a named one, stale once the so
 
     // the source changes: every card of the file says it, the plot as it was
     await page.evaluate(() => {
-      (window as any).kept = document.querySelector(".pbrplot canvas");
+      (window as any).kept = document.querySelector(".pb-results-figure canvas");
     });
     fs.writeFileSync(path.join(hub, "flows/motor.psf"), '{"flow":"motor","gain":2}\n');
     await first.getByText("stale · source changed").waitFor();
@@ -116,7 +116,7 @@ test("results files in a note: the first view and a named one, stale once the so
       path.join(hub, "runs/motor.pbr"),
       await resultsFile({ source: { path: "flows/motor.psf", text: '{"flow":"motor","gain":2}\n' }, status: "failed" }),
     );
-    await first.locator(".rstate.error", { hasText: "failed" }).waitFor();
+    await first.locator(".pb-results-state.error", { hasText: "failed" }).waitFor();
     assert.doesNotMatch(await head("runs/motor.pbr"), /stale/);
     fs.rmSync(path.join(hub, "flows/motor.psf"));
     await first.getByText("source not here").waitFor();
@@ -124,7 +124,7 @@ test("results files in a note: the first view and a named one, stale once the so
     // in a tab of its own
     await page.getByRole("treeitem", { name: /^runs/ }).click();
     await page.getByRole("treeitem", { name: /^motor\.pbr/ }).click();
-    await page.locator(".fileview .pbrplot canvas").first().waitFor();
+    await page.locator(".fileview .pb-results-figure canvas").first().waitFor();
     await page.locator(".fileview").getByRole("button", { name: "Open in Simplicial" }).waitFor();
     if (shots) await page.screenshot({ path: path.join(shots, "results-tab.png") });
 

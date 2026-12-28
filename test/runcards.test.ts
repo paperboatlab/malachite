@@ -269,7 +269,7 @@ test("the results files a run wrote are under its output, as in a note, and stay
       daemon.tell!({ event: "pbr.finished", lease: "l-1", root: "project", path: `runs/${i}.pbr`, kind: "results" });
     }
     const plot = files.getByRole("group", { name: "Embed runs/1.pbr", exact: true });
-    await plot.locator(".pbrplot canvas").first().waitFor();
+    await plot.locator(".pb-results-figure canvas").first().waitFor();
     assert.match(await plot.innerText(), /Motor speed/);
     // the first four are drawn, the others named: a click opens one
     assert.equal(await files.getByRole("group", { name: /^Embed runs/ }).count(), 4);
@@ -281,10 +281,10 @@ test("the results files a run wrote are under its output, as in a note, and stay
     }
     // the note opened again has them, with nothing run
     await page.reload();
-    await plot.locator(".pbrplot canvas").first().waitFor();
+    await plot.locator(".pb-results-figure canvas").first().waitFor();
     assert.equal(evals.length, 1);
     await files.getByRole("button", { name: "runs/5.pbr" }).click();
-    await page.locator(".fileview .pbrplot canvas").first().waitFor();
+    await page.locator(".fileview .pb-results-figure canvas").first().waitFor();
   } finally {
     await close();
     await service.close();

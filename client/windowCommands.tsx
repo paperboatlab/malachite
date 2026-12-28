@@ -26,7 +26,6 @@ import type { BlockApi } from "./editor/BlockEditor.tsx";
 import type { FileActions } from "./fileMenu.ts";
 import { guest, guestCommands } from "./guest.ts";
 import { f1Key, HELP, openDocs, toast } from "./help.ts";
-import { captureCommands } from "./plainHttp.ts";
 import { screenshotSave } from "./screenshot.ts";
 import { searchItems } from "./searchItems.ts";
 import { useDialogs, useLayout, useTabs, useViews } from "./state/context.tsx";
@@ -359,7 +358,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
       switchApp: openSwitcher,
     },
   });
-  const commands = guestCommands([...all, ...captureCommands(shot.commands)]); // from another computer: what it may do
+  const commands = guestCommands([...all, ...shot.commands]); // from another computer: what it may do
   useShortcuts(commands);
   // F1: the docs window at the page of the panel, page or dialog with the focus (its help id); elsewhere, shown or hidden
   useEffect(() => {

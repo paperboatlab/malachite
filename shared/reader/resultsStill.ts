@@ -1,13 +1,13 @@
 // A results file's still form (`![[runs/x.pbr]]` in the reader, a site export, a note exported as HTML): its first saved
 // view, or the one its link names, drawn as an SVG by the kit with no page and no service (twice: plotNarrow.ts), and
-// what stands beside its name (results.ts). Reading a file takes time, and a note is drawn in one go: `renderResults`
+// what stands beside its name (embeds.ts). Reading a file takes time, and a note is drawn in one go: `renderResults`
 // draws the note once to learn which files it shows, reads them, then draws it with them. Bundled for the server alone
 // (render.server.ts).
 import { figureSvg, PbrError, type PbrBytes, readResults, resultsFigure } from "@paperboatlab/ui/pbr/node";
-import { esc } from "./embeds.ts";
+import { resultsFacts, type ResultsFacts, viewNamed } from "@paperboatlab/ui/results";
+import { esc, type StillResults } from "./embeds.ts";
 import { idOf, INKS, marked, namesHtml, NARROW, narrowSize, twice, WIDE } from "./plotNarrow.ts";
 import { type ReaderHub, renderNote } from "./render.ts";
-import { resultsFacts, type ResultsFacts, type StillResults, viewNamed } from "./results.ts";
 
 /** The hub's files as the still form reads them. Null: not there, or not to be read. */
 export type ResultsFiles = {
