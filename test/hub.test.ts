@@ -972,13 +972,14 @@ test("media: byte ranges for seeking; uploads never overwrite (a replaced file g
   server.close();
 });
 
-test("raw files: HTML and SVG are sandboxed pages with no form to send, a script is plain text", async () => {
+test("raw files: HTML and SVG are sandboxed pages, a script is plain text, a video and a sound may load", async () => {
   const dir = tmp();
   const { server } = serve(dir, 0, new Control(path.join(dir, "none.sock"), false));
   await new Promise((r) => server.once("listening", r));
   const base = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
   const plain = "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
-    page = `${plain}; sandbox allow-popups; form-action 'none'`;
+    page = `${plain}; sandbox allow-popups; form-action 'none'`,
+    media = `${plain}; media-src 'self'`;
   try {
     for (const [name, type, policy] of [
       ["page.html", "text/html; charset=utf-8", page],
@@ -986,8 +987,8 @@ test("raw files: HTML and SVG are sandboxed pages with no form to send, a script
       ["data.xml", "application/octet-stream", plain], // saved by a browser, not shown
       ["paper.pdf", "application/pdf", plain],
       ["rig.png", "image/png", plain],
-      ["clip.mp4", "video/mp4", plain],
-      ["tone.wav", "audio/wav", plain],
+      ["clip.mp4", "video/mp4", media],
+      ["tone.wav", "audio/wav", media],
       ["notes.md", "application/octet-stream", plain],
       ["tool.js", "text/plain; charset=utf-8", plain],
     ]) {
