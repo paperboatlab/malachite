@@ -194,7 +194,6 @@ test("a thinned line keeps the first, lowest, highest and last point of each col
 });
 
 test("up to three axes stand side by side on a narrow card; from four on each has its lane", () => {
-  const axes = (n: number) => '<text transform="rotate(-90 8 9)">V</text>'.repeat(n);
-  assert.deepEqual(narrowSize(axes(3)), { width: 360, height: 300 });
-  assert.deepEqual(narrowSize(axes(4)), { width: 360, height: 666, layout: "lanes" });
+  assert.deepEqual(narrowSize(3), { width: 360, height: 278 });
+  assert.deepEqual(narrowSize(4), { width: 360, height: 644, layout: "lanes" });
 });

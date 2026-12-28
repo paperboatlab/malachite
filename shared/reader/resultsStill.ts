@@ -3,9 +3,16 @@
 // what stands beside its name (results.ts). Reading a file takes time, and a note is drawn in one go: `renderResults`
 // draws the note once to learn which files it shows, reads them, then draws it with them. Bundled for the server alone
 // (render.server.ts).
-import { PbrError, type PbrBytes, readResults, resultsSvg, type SvgInks } from "@paperboatlab/ui/pbr/node";
+import {
+  figureSvg,
+  PbrError,
+  type PbrBytes,
+  readResults,
+  resultsFigure,
+  type SvgInks,
+} from "@paperboatlab/ui/pbr/node";
 import { esc } from "./embeds.ts";
-import { namesHtml, narrowSize, takeNames, thinDrawing, twice, WIDE } from "./plotNarrow.ts";
+import { namesHtml, NARROW, narrowSize, twice, WIDE } from "./plotNarrow.ts";
 import { type ReaderHub, renderNote } from "./render.ts";
 import { resultsFacts, type ResultsFacts, type StillResults, viewNamed } from "./results.ts";
 
@@ -94,20 +101,26 @@ async function draw(at: PbrBytes, path: string, part: string, most: number): Pro
         .replace("<svg ", () => `<svg class="${cls}" role="img" aria-label="Plot of ${label}" `)
         .replaceAll('<clipPath id="', `<clipPath id="${ids}-`)
         .replaceAll('clip-path="url(#', `clip-path="url(#${ids}-`);
-    // the kit's picture at a size, its title and names left to the page's text
-    const drawing = async (size: ReturnType<typeof narrowSize>) => {
+    // the kit's picture at a size, its title and names left to the page's text; `px` thins a long run for it
+    const drawing = async (size: ReturnType<typeof narrowSize>, px?: number) => {
       left = most; // the tables are read again
-      return takeNames(await resultsSvg(r, { view, inks: INKS, title: false, ...size }), size);
+      const fig = await resultsFigure(r, { view, title: false, layout: size.layout, px });
+      return { fig, svg: figureSvg({ ...fig, legend: [] }, { ...size, inks: INKS }) };
     };
     const wide = await drawing(WIDE),
-      narrow = await drawing(narrowSize(wide.svg));
+      narrow = await drawing(narrowSize(wide.fig.axes.length), NARROW);
+    const names = wide.fig.legend.map((l) => ({
+      colour: INKS.series[l.slot % INKS.series.length],
+      attrs: l.dash.length ? ` stroke-dasharray="${l.dash.join(" ")}"` : "",
+      label: esc(l.unit ? `${l.label} · ${l.unit}` : l.label),
+    }));
     const title = r.manifest.title;
     return {
       ...known,
       svg:
         (typeof title === "string" && title ? `<div class="rd-plot-title">${esc(title)}</div>` : "") +
-        twice(marked(wide.svg, "rd-plot", id), thinDrawing(marked(narrow.svg, "rd-plot-small", `${id}-small`))) +
-        (wide.names.length ? namesHtml(wide.names) : ""),
+        twice(marked(wide.svg, "rd-plot", id), marked(narrow.svg, "rd-plot-small", `${id}-small`)) +
+        (names.length ? namesHtml(names) : ""),
     };
   } catch (e) {
     const none = e instanceof PbrError && (e.reason === "zip" || e.reason === "not-container");

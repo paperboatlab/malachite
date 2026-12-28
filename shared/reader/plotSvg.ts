@@ -2,7 +2,7 @@
 // as the page's CsvPlot draws them with the kit's Plot2D, and over it the lines' names, as the page's text: the browser
 // knows how wide they are, and sets them in as many rows as they need (app.css, `.rd-plot-legend`). The plot is drawn
 // twice (plotNarrow.ts). Pure, no DOM. Drawn in currentColor, each line in the colour it has there.
-// shortcut: lines only, no legend past the names; a results file is drawn by the kit's `resultsSvg` (resultsStill.ts).
+// shortcut: lines only, no legend past the names; a results file is drawn by the kit's `figureSvg` (resultsStill.ts).
 
 import { NARROW, namesHtml, thinPath, twice } from "./plotNarrow.ts";
 
