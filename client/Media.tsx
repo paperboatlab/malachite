@@ -13,6 +13,7 @@ import { api } from "./api.ts";
 import { EDITABLE, mediaOf, extOf } from "./files.tsx";
 import { NOT_LOADED } from "../shared/reader/embeds.ts";
 import { sideOf } from "../shared/reader/pairs.ts";
+import type { SteadyKeys } from "./steadyKeys.ts";
 
 /** A picture from the web (`![[https://…png]]`), drawn as a hub picture is: loaded by this browser with no referrer,
  *  and nothing of it written to the note. One that can't load, a card with its address. */
@@ -57,29 +58,23 @@ const FullScreen = ({ of }: { of: RefObject<HTMLElement | null> }) => (
   />
 );
 
-/** `readOnly`: no Edit (an example where it is). `twin`: the other picture of the pair `path` is one of, and its
- *  version. `inline`: inside a sentence, where its words are its alternative text and no caption. */
+/** `onEdit`: opens the picture editor; without one, no Edit (an example). `twin`: the other picture of the pair `path` is
+ *  one of, and its version. `inline`: inside a sentence, where its words are its alternative text and no caption. */
 export function MediaEmbed({
   path,
   alt,
   version,
   twin,
-  onSaved,
-  fail,
-  readOnly,
+  onEdit,
   inline,
 }: {
   path: string | null;
   alt: string;
   version?: number;
   twin?: { path: string; version?: number };
-  onSaved?: (p: string) => void;
-  fail: (e: unknown) => void;
-  readOnly?: boolean;
+  onEdit?: (path: string, src: string) => void;
   inline?: boolean;
 }) {
-  const [editing, setEditing] = useState<{ path: string; src: string } | null>(null),
-    [stamp, setStamp] = useState(0);
   const fig = useRef<HTMLElement>(null);
   if (!path)
     return (
@@ -89,9 +84,9 @@ export function MediaEmbed({
       </span>
     );
   const kind = mediaOf(path),
-    src = api.raw(path, (version ?? 0) + stamp),
+    src = api.raw(path, version),
     name = baseName(path);
-  const other = twin && { path: twin.path, src: api.raw(twin.path, (twin.version ?? 0) + stamp) };
+  const other = twin && { path: twin.path, src: api.raw(twin.path, twin.version) };
   const pair =
     kind === "image" && other
       ? sideOf(path) === "light"
@@ -111,7 +106,7 @@ export function MediaEmbed({
         <small>a file in the hub</small>
       </span>
     );
-  const type = readOnly ? undefined : EDITABLE[extOf(path)];
+  const edit = EDITABLE[extOf(path)] ? onEdit : undefined;
   return (
     <figure ref={fig} className="media img">
       {pair ? (
@@ -123,50 +118,68 @@ export function MediaEmbed({
         <img src={src} alt={alt || name} loading="lazy" />
       )}
       <span className="mkeys" data-keep>
-        {type && (
+        {edit && (
           <Key
             size="sm"
             kind="quiet"
             round
             icon="edit"
             label="Edit (crop, rotate)"
-            onClick={() =>
+            onClick={() => {
               // of a pair, the one the theme shows
-              setEditing(
-                pair ? (document.documentElement.dataset.theme === "dark" ? pair.dark : pair.light) : { path, src },
-              )
-            }
+              const shown = pair ? (document.documentElement.dataset.theme === "dark" ? pair.dark : pair.light) : null;
+              edit(shown?.path ?? path, shown?.src ?? src);
+            }}
           />
         )}
         <FullScreen of={fig} />
       </span>
       {alt && !inline && <figcaption>{alt}</figcaption>}
-      {editing &&
-        type &&
-        createPortal(
-          <Dialog
-            full
-            title={`Edit ${baseName(editing.path)}`}
-            icon={<FileIcon name={editing.path} />}
-            aside="Save writes over the file; the original goes to the trash."
-            onClose={() => setEditing(null)}
-          >
-            <ImageEditor
-              src={editing.src}
-              type={type}
-              name={baseName(editing.path)}
-              onCancel={() => setEditing(null)}
-              onSave={(blob) =>
-                api.uploadOver(editing.path, blob).then(({ path }) => {
-                  setStamp(Date.now());
-                  setEditing(null);
-                  onSaved?.(path);
-                }, fail)
-              }
-            />
-          </Dialog>,
-          document.body,
-        )}
     </figure>
   );
+}
+
+/** The picture editor. The window holds it, not what it was opened from: an embed is drawn anew, or not at all, when its
+ *  picture is renamed or trashed, and what isn't saved stays on the screen. Save writes under the new name; a picture
+ *  in the trash isn't made again. */
+export function usePictureEditor({
+  keys,
+  saved,
+  fail,
+}: {
+  keys: SteadyKeys;
+  saved: (path: string) => void;
+  fail: (e: unknown) => void;
+}) {
+  const [open, setOpen] = useState<{ key: number; path: string; src: string } | null>(null);
+  const path = open && (keys.at(open.key) ?? open.path);
+  return {
+    edit: (path: string, src: string) => setOpen({ key: keys.of(path), path, src }),
+    dialog:
+      open &&
+      path &&
+      createPortal(
+        <Dialog
+          full
+          title={`Edit ${baseName(path)}`}
+          icon={<FileIcon name={path} />}
+          aside="Save writes over the file; the original goes to the trash."
+          onClose={() => setOpen(null)}
+        >
+          <ImageEditor
+            src={open.src}
+            type={EDITABLE[extOf(open.path)]!}
+            name={baseName(path)}
+            onCancel={() => setOpen(null)}
+            onSave={(blob) =>
+              api.uploadOver(path, blob).then((r) => {
+                setOpen(null);
+                saved(r.path);
+              }, fail)
+            }
+          />
+        </Dialog>,
+        document.body,
+      ),
+  };
 }

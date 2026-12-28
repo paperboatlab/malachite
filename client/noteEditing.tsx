@@ -27,6 +27,8 @@ import { tableEdit } from "./sourceTable.tsx";
 import { insertTable } from "./SourceTableBar.tsx";
 import type { Draft } from "./useDraft.ts";
 import { useTocLook } from "./tocLook.ts";
+import { usePictureEditor } from "./Media.tsx";
+import type { SteadyKeys } from "./steadyKeys.ts";
 import type { Contents } from "../shared/reader/contents.ts";
 import type { tocFixes } from "./tocFixes.ts";
 
@@ -48,6 +50,8 @@ export type NoteEditingOf = {
   flush: RefObject<() => Promise<void>>;
   glance: (p: string) => void;
   items: Item[];
+  /** A key for each file that stays with it under a new name (steadyKeys.ts). */
+  keys: SteadyKeys;
   locked: string | undefined;
   lockedRef: RefObject<string | undefined>;
   look: CodeLook;
@@ -81,6 +85,7 @@ export function useNoteEditing(o: NoteEditingOf) {
     flush,
     glance,
     items,
+    keys,
     locked,
     lockedRef,
     look,
@@ -292,6 +297,14 @@ export function useNoteEditing(o: NoteEditingOf) {
     if (draft.current) await flush.current();
     if (!current || !clashed(current)) runCell(c); // which lines run waits for the answer
   };
+  const picture = usePictureEditor({
+    keys,
+    saved: (p) => {
+      reload();
+      show(toast("malachite.msg.media-saved", { path: p }));
+    },
+    fail,
+  });
   // how an embed is drawn (embedViews.tsx): media, another kind of file, a run card, a diagram, a draft
   const { mediaFor, renderEmbed } = embedViews({
     note,
@@ -314,6 +327,8 @@ export function useNoteEditing(o: NoteEditingOf) {
     reload,
     show,
     fail,
+    keys,
+    editPicture: picture.edit,
   });
   const editExt = useMemo(() => [editTables, dropExt], [editTables, dropExt]);
   const noteExt = editExt;
@@ -477,6 +492,7 @@ export function useNoteEditing(o: NoteEditingOf) {
     },
   ];
   return {
+    pictureDialog: picture.dialog,
     blockRun,
     blocksApi,
     codePalette,

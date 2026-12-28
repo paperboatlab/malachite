@@ -37,7 +37,7 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
-import { diagramPath, linkPath, toSvg } from "../shared/diagram.ts";
+import { type Diagram, diagramPath, linkPath, toSvg } from "../shared/diagram.ts";
 import { LANGS } from "../shared/langs.ts";
 import { api, type Cell, type HubConf, type Item, type Links, type NoteData, type Props, type Run } from "./api.ts";
 import type { Mode } from "./commands.ts";
@@ -75,6 +75,8 @@ export type NoteBayProps = {
   docStates: DocStates;
   /** The key of a file's editor: the same while it is renamed or moved (steadyKeys.ts). */
   editorKey: (path: string) => number;
+  /** Set to what reads the open drawing file as it is on screen. */
+  screen: RefObject<(() => Diagram | undefined) | null>;
   draft: RefObject<Draft | null>;
   dropBlocks: (files: File[]) => Promise<Dropped[]>;
   embedCreatable: (name: string) => boolean;
@@ -176,6 +178,7 @@ export function NoteBay(o: NoteBayProps) {
     others,
     docStates,
     editorKey,
+    screen,
     draft,
     dropBlocks,
     embedCreatable,
@@ -569,6 +572,7 @@ export function NoteBay(o: NoteBayProps) {
             <DiagramFile
               key={editorKey(current)}
               states={docStates}
+              screen={screen}
               path={current}
               text={plain}
               readOnly={ro || own(current)}
