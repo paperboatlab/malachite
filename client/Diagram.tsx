@@ -845,7 +845,8 @@ export function DiagramEmbed({
 }
 
 /** A .diagram.svg opened on its own: the surface, Save writing the file back (view-only in an example); a picture
- *  without Malachite's metadata is `plain` (an image, as any SVG), and one whose metadata won't read says so. */
+ *  without Malachite's metadata is `plain` (an image, as any SVG), and one whose metadata won't read says so.
+ *  Keyed by the caller for its file, and by the same key under a new name: what is drawn stays through a rename. */
 export function DiagramFile({
   path,
   text,
@@ -863,9 +864,9 @@ export function DiagramFile({
   backup: (text: string) => Promise<unknown>;
   plain: ReactNode;
 }): ReactNode {
-  const [fresh, setFresh] = useState<string | null>(null); // started over: the path whose drawing is new
+  const [fresh, setFresh] = useState(false); // started over: its drawing is new
   if (text === null) return null;
-  const d = fresh === path ? EMPTY : fromSvg(text);
+  const d = fresh ? EMPTY : fromSvg(text);
   if (!d && !text.includes('<metadata id="malachite-diagram">')) return plain;
   if (!d)
     return (
@@ -879,7 +880,7 @@ export function DiagramFile({
                 ? undefined
                 : () => {
                     void backup(text).then(
-                      () => setFresh(path),
+                      () => setFresh(true),
                       () => {},
                     );
                   }
@@ -891,14 +892,14 @@ export function DiagramFile({
   return (
     <div className="dg-file">
       <DiagramSurface
-        key={`${path}${fresh === path ? ":new" : ""}`}
+        key={fresh ? "new" : "read"}
         diagram={d}
         path={path}
         states={states}
         readOnly={readOnly}
         done="Save"
         onDone={(n) => {
-          void save(n).then(() => setFresh(null));
+          void save(n).then(() => setFresh(false));
         }}
       />
     </div>

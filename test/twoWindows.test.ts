@@ -9,6 +9,7 @@ import net from "node:net";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
+import { toSvg } from "../shared/diagram.ts";
 import { CTRL, END, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
 import { fullGit } from "./standIn.ts";
 
@@ -1098,6 +1099,55 @@ test("a note renamed by a second server on the hub: the save goes to the new nam
     assert.deepEqual(t.errors, []);
   } finally {
     other?.kill();
+    await t.close();
+  }
+});
+
+const DRAWING = toSvg({ shapes: [{ id: "n1", kind: "box", x: 0, y: 0, w: 120, h: 44, text: "Tank" }], arrows: [] });
+
+test("a drawing open while another window renames or trashes it: what isn't saved stays, no old file is made", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const d = path.join(t.hub, "d.diagram.svg"),
+      e = path.join(t.hub, "e.diagram.svg");
+    fs.writeFileSync(d, DRAWING);
+    const a = await t.open(),
+      b = await t.open();
+    await file(a, "d.diagram.svg").dblclick();
+    const surf = a.locator(".dg-surf"),
+      save = a.getByRole("button", { name: /^Save\s*Esc$/ });
+    /** The drawing's one shape, its text written anew and not saved. */
+    const rewrite = async (text: string) => {
+      await surf.locator(".react-flow__node").first().dblclick();
+      await a.keyboard.press(`${MOD}+a`);
+      await a.keyboard.type(text);
+      await a.keyboard.press("Enter");
+      await surf.getByText(text).waitFor();
+    };
+    await rewrite("Pump");
+    assert.equal(await move(b, "d.diagram.svg", "e.diagram.svg"), 200);
+    await tab(a, "e.diagram.svg").waitFor();
+    await surf.getByText("Pump").waitFor({ timeout: 4000 }); // not drawn anew from the file
+    await save.click();
+    await waitForFile(e, (s) => s.includes(">Pump<"), 10_000);
+    assert.ok(!fs.existsSync(d), "the old name isn't made again");
+    // trashed: what isn't saved stays on screen, and Save writes nothing till it is back
+    await rewrite("Valve");
+    assert.equal(await toTrash(b, "e.diagram.svg"), 200);
+    await strip(a).filter({ hasText: "Moved to the trash" }).waitFor();
+    await save.click();
+    await a.getByText("e.diagram.svg not found").first().waitFor();
+    assert.ok(!fs.existsSync(e), "what is in the trash isn't made again");
+    await strip(a).getByRole("button", { name: "Restore" }).click();
+    await strip(a).waitFor({ state: "detached" });
+    await surf.getByText("Valve").waitFor({ timeout: 4000 });
+    await save.click();
+    await waitForFile(e, (s) => s.includes(">Valve<"), 10_000);
+    assert.deepEqual(t.errors, []);
+  } finally {
     await t.close();
   }
 });

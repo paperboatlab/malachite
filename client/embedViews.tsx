@@ -265,10 +265,10 @@ export function embedViews(env: EmbedEnv) {
         load={() => api.text(p)}
         backup={keepBackup(p)}
         save={(d) =>
-          api.save(p, toSvg(d)).then(
-            () => {
+          api.saveOver(p, toSvg(d)).then(
+            (at) => {
               reload();
-              show(toast("malachite.msg.drawing-saved", { path: p }));
+              show(toast("malachite.msg.drawing-saved", { path: at }));
             },
             (err) => {
               fail(err);

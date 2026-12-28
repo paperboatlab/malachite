@@ -567,6 +567,7 @@ export function NoteBay(o: NoteBayProps) {
             })()}
           {current && t === "svg" && (
             <DiagramFile
+              key={editorKey(current)}
               states={docStates}
               path={current}
               text={plain}
@@ -574,9 +575,9 @@ export function NoteBay(o: NoteBayProps) {
               backup={keepBackup(current)}
               save={(d) => {
                 const svg = toSvg(d);
-                return api.save(current, svg).then(() => {
-                  setPlain({ path: current, text: svg });
-                  show(toast("malachite.msg.drawing-saved", { path: current }));
+                return api.saveOver(current, svg).then((at) => {
+                  setPlain({ path: at, text: svg });
+                  show(toast("malachite.msg.drawing-saved", { path: at }));
                 }, fail);
               }}
               plain={
