@@ -92,8 +92,7 @@ import { toSvg } from "../shared/diagram.ts";
 import { goneNotes, useGone } from "./useGone.ts";
 import { SharedStates } from "./sharedStates.ts";
 import { appBase, cellsSaid, guest, noCells, onCells, sharedHub } from "./guest.ts";
-import { freshUrl, onBack, onLeft, onWay, showsHub, tell, waitForHub, wayNow } from "./connection.ts";
-import { useFocusBack } from "./focusBack.ts";
+import { freshUrl, onBack, onLeft, showsHub, tell, waitForHub } from "./connection.ts";
 import { StartPage } from "./StartPage.tsx";
 import { PageProvider, useDialogs, useLayout, useTabs } from "./state/context.tsx";
 import { useNoteHistory } from "./noteHistory.ts";
@@ -683,7 +682,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   useEffect(() => {
     if (page === "log") api.log().then(setLog, fail);
   }, [page, fail]);
-  useFocusBack(useSyncExternalStore(onWay, wayNow) !== "here" || !!clash);
   // the page hears only of what changes: which runtimes run a cell is asked when a hub shows, and after a loss
   const readRunning = useCallback(
     () =>
