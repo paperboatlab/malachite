@@ -2,10 +2,25 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import type { Presence } from "../shared/types.ts";
-import { peopleRows } from "../client/peopleRows.ts";
+import { pathToFileURL } from "node:url";
+import { build } from "esbuild";
 import { readCode, spoken } from "../server/shareCode.ts";
+import type { Presence } from "../shared/types.ts";
 import { makeHub, skip, startApp, tempDir } from "./browser.ts";
+
+// the kit ships TypeScript, which node doesn't strip under node_modules: bundled
+const out = path.join(import.meta.dirname, "../node_modules/.cache/people-rows-test.mjs");
+await build({
+  entryPoints: [path.join(import.meta.dirname, "../client/peopleRows.ts")],
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  outfile: out,
+  jsx: "automatic",
+  loader: { ".css": "empty", ".woff2": "empty", ".woff": "empty", ".ttf": "empty", ".webp": "empty", ".png": "empty" },
+  logLevel: "silent",
+});
+const { peopleRows }: typeof import("../client/peopleRows.ts") = await import(pathToFileURL(out).href);
 
 test("desktop people rows keep actor identity, every window location, lost time, and disabled paths", () => {
   const rows = peopleRows([
