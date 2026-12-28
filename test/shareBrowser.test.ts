@@ -5,7 +5,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import path from "node:path";
+import type { Duplex } from "node:stream";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { parse } from "../shared/noteDocument.ts";
@@ -2588,6 +2591,164 @@ test("a hub shared by Paperboat: the icon's window has its name and Sign out, th
     await hubWindow.getByRole("button", { name: "Sign out", exact: true }).click();
     await page.waitForURL("**/h/h_shared/auth/sign-out");
     assert.deepEqual(signOuts, ["POST"]);
+  } finally {
+    await t.close();
+  }
+});
+
+/** A hub as Paperboat shares it, with a stand-in for its gateway: who asks goes with each request. `cut` ends what the
+ *  guest has open, as the gateway does when it takes them out or changes what they may do. */
+async function paperboat() {
+  const tmp = tempDir("mlc-gateway-");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_shared", name: "lab" });
+  const file = path.join(hub, "a.md");
+  fs.writeFileSync(file, NOTE);
+  const key = "x".repeat(48);
+  process.env.PAPERBOAT_GATEWAY_TOKEN = key;
+  const t = await startApp(hub, { tmp }).finally(() => delete process.env.PAPERBOAT_GATEWAY_TOKEN);
+  /** `takenBy`: who took the guest out. */
+  const guest = { may: "edit" as "edit" | "run", takenBy: "" };
+  const open = new Set<Duplex>();
+  const app = new URL(t.url);
+  const forward = (req: http.IncomingMessage) =>
+    http.request({
+      host: app.hostname,
+      port: app.port,
+      method: req.method,
+      path: req.url!.replace(/^\/h\/h_shared\/malachite(?=\/)/, ""),
+      agent: false,
+      headers: {
+        ...req.headers,
+        "x-paperboat-gateway": key,
+        "x-paperboat-hub-id": "h_shared",
+        "x-paperboat-base": "/h/h_shared/malachite",
+        "x-paperboat-person-id": "ada",
+        "x-paperboat-person-name": "Ada",
+        "x-paperboat-person-color": "1",
+        "x-paperboat-person-may": guest.may,
+        "x-paperboat-session-id": "guest1",
+      },
+    });
+  const gateway = http.createServer((req, res) => {
+    if (guest.takenBy)
+      return void res
+        .writeHead(401, { "content-type": "application/json" })
+        .end(JSON.stringify({ gone: { by: guest.takenBy } }));
+    const on = forward(req);
+    open.add(res.socket!);
+    on.on("response", (r) => {
+      res.writeHead(r.statusCode!, r.headers);
+      res.flushHeaders();
+      r.pipe(res);
+    });
+    on.on("error", () => res.destroy());
+    res.on("close", () => on.destroy());
+    req.pipe(on);
+  });
+  gateway.on("upgrade", (req, socket, head) => {
+    if (guest.takenBy) return void socket.end("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n");
+    const on = forward(req);
+    open.add(socket);
+    on.on("upgrade", (r, there, first) => {
+      const lines = Object.entries(r.headers).map(([name, value]) => `${name}: ${value}\r\n`);
+      socket.write(`HTTP/1.1 101 Switching Protocols\r\n${lines.join("")}\r\n`);
+      socket.write(first);
+      there.write(head);
+      there.on("error", () => socket.destroy()).on("close", () => socket.destroy());
+      socket.on("error", () => there.destroy()).on("close", () => there.destroy());
+      socket.pipe(there).pipe(socket);
+    });
+    on.on("error", () => socket.destroy());
+    on.end();
+  });
+  await new Promise<void>((done) => gateway.listen(0, "127.0.0.1", done));
+  const context = await t.browser.newContext(),
+    errors: string[] = [];
+  return {
+    file,
+    guest,
+    errors,
+    /** A window of the guest's with the note open. */
+    window: async () => {
+      const page = await context.newPage();
+      page.on("pageerror", (e) => errors.push(String(e)));
+      await page.goto(`http://127.0.0.1:${(gateway.address() as AddressInfo).port}/h/h_shared/malachite/?open=a.md`);
+      await page.locator(".pm-doc").getByText("beta line").waitFor();
+      return page;
+    },
+    cut: () => {
+      for (const socket of open) socket.destroy();
+      open.clear();
+    },
+    close: async () => {
+      gateway.close();
+      gateway.closeAllConnections();
+      await t.close();
+    },
+  };
+}
+
+test("a guest taken out of a hub Paperboat shares reads who did it, and keeps what wasn't saved", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await paperboat();
+  try {
+    const idle = await t.window(),
+      writing = await t.window();
+    await at(writing, "alpha line");
+    t.guest.takenBy = "Grace";
+    t.cut();
+    await writing.keyboard.insertText(" and this"); // at once: the dialog takes the next key
+    for (const page of [writing, idle]) {
+      const dialog = page.getByRole("dialog", { name: "Taken out of this hub" });
+      await dialog.waitFor({ timeout: 15_000 });
+      await dialog.getByText("Grace has taken you out of this hub.", { exact: true }).waitFor();
+      await dialog.getByText("To come back, ask for a new invitation.", { exact: true }).waitFor();
+      assert.equal(await dialog.getByRole("button", { name: "Try now" }).count(), 0);
+    }
+    const dialog = writing.getByRole("dialog", { name: "Taken out of this hub" });
+    assert.match(await dialog.getByRole("textbox").inputValue(), /alpha line and this/);
+    assert.ok(!fs.readFileSync(t.file, "utf8").includes("and this"));
+    // it stays said, and can be put away
+    await idle.keyboard.press("Escape");
+    await idle.getByRole("dialog").waitFor({ state: "detached" });
+    await idle.waitForTimeout(2500);
+    assert.equal(await idle.getByRole("dialog").count(), 0);
+    // let in again, the window that waited goes on by itself, and saves
+    t.guest.takenBy = "";
+    await dialog.waitFor({ state: "detached", timeout: 15_000 });
+    await waitForFile(t.file, (s) => s.includes("alpha line and this"), 15_000);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a right Paperboat changes shows in the guest's window within two seconds or so", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await paperboat();
+  try {
+    t.guest.may = "run";
+    const page = await t.window(),
+      refused = page.locator(".nocell");
+    await page
+      .getByRole("button", { name: /^Run\b/ })
+      .first()
+      .waitFor();
+    assert.equal(await refused.count(), 0);
+    for (const may of ["edit", "run"] as const) {
+      t.guest.may = may;
+      const changed = Date.now();
+      t.cut();
+      await refused.first().waitFor({ state: may === "edit" ? "attached" : "detached", timeout: 15_000 });
+      // the browser's own wait before it opens a cut stream again is three seconds
+      const after = Date.now() - changed;
+      assert.ok(after < 2500, `it showed after ${after} ms`);
+    }
+    assert.deepEqual(t.errors, []);
   } finally {
     await t.close();
   }

@@ -603,9 +603,17 @@ export const fileRoutes: Routes<HubCtx> = {
   "GET /api/raw": async ({ q, req, res, hub }) => {
     const rel = q("path");
     followed(hub, rel);
-    const type = TYPES[path.extname(rel).toLowerCase()] ?? "application/octet-stream";
-    // HTML, XML and SVG, which a browser shows as pages, are sandboxed pages with no form to send; the rest as it is
-    const page = /[/+](html|xml)\b/.test(type) ? "; sandbox; form-action 'none'" : "";
+    const known = TYPES[path.extname(rel).toLowerCase()] ?? "application/octet-stream";
+    // a script is handed out as the text it is
+    const type = known.startsWith("text/javascript") ? "text/plain; charset=utf-8" : known;
+    // HTML, XML and SVG, which a browser shows as pages, are sandboxed pages: a link may open a new window, which stays
+    // in the sandbox, no form is sent and nothing downloads. A video or a sound opened alone is shown by a page of the
+    // browser's own, which has to be let load it. The rest is as it is
+    const page = /[/+](html|xml)\b/.test(type)
+      ? "; sandbox allow-popups; form-action 'none'"
+      : /^(video|audio)\//.test(type)
+        ? "; media-src 'self'"
+        : "";
     stream(
       res,
       hub.open(rel),

@@ -1,9 +1,11 @@
 // The window while its Malachite doesn't answer (connection.ts, malachite#558), one with something not saved whose hub
-// is no longer the open one, and others' page whose sign-in ended or whose hub was closed. It goes on by itself once its own hub answers, so there is nothing to choose: the dialog says
-// what it waits for and whether something typed isn't saved, and gives that to read and to copy.
+// is no longer the open one, and others' page whose sign-in ended, whose hub was closed, or who was taken out of it. It
+// goes on by itself once its own hub answers, so there is nothing to choose: the dialog says what it waits for and
+// whether something typed isn't saved, and gives that to read and to copy.
 import { Banner, Dialog, Key, windowControls } from "@paperboatlab/ui";
+import { HubGone } from "@paperboatlab/ui/hub";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { freshUrl, look, lostSince, onWay, type Way, wayNow } from "./connection.ts";
+import { freshUrl, look, lostSince, onWay, takenOutBy, type Way, wayNow } from "./connection.ts";
 import { guest } from "./guest.ts";
 import { HELP } from "./help.ts";
 
@@ -17,8 +19,10 @@ const TITLE: Record<Exclude<Way, "here">, string> = {
   switched: "Another hub is open",
   "signed-out": "Sign in again",
   "hub-closed": "The hub is closed",
+  "taken-out": "Taken out of this hub",
 };
-const WORDS: Record<Exclude<Way, "here">, string> = {
+/** A removed guest reads the kit's words (HubGone). */
+const WORDS: Record<Exclude<Way, "here" | "taken-out">, string> = {
   lost: "This window keeps trying, and goes on by itself once Malachite answers.",
   other:
     "Another hub, or another app, answers at this window's address now. The window can't go on with it: copy what you need, then reload.",
@@ -61,7 +65,8 @@ export function Disconnected({ unsaved, live }: { live?: boolean; unsaved: () =>
         No connection · You can keep typing
       </Banner>
     );
-  const ended = way === "signed-out" || way === "hub-closed",
+  const out = way === "taken-out",
+    ended = way === "signed-out" || way === "hub-closed" || out,
     stopped = way === "lost" && lasted >= STOPPED_MS,
     texts = unsaved(),
     win = windowControls();
@@ -75,29 +80,38 @@ export function Disconnected({ unsaved, live }: { live?: boolean; unsaved: () =>
       help={HELP["server-gone"]}
       className="disconnected"
       title={stopped ? TITLE.other : TITLE[way]}
-      wait
+      wait={!out}
       onClose={() => ended && setClosed(way)}
       actions={
-        <>
-          {way === "signed-out" && <Key onClick={() => window.open("/", "_blank")}>Sign in, in a new tab</Key>}
-          {win && !guest && <Key onClick={() => win.close()}>Close window</Key>}
-          {way === "other" || way === "switched" ? (
-            <Key kind="primary" onClick={() => (way === "switched" ? location.replace(freshUrl()) : location.reload())}>
-              Reload
-            </Key>
-          ) : (
-            <Key kind="primary" onClick={() => void look().then(() => setTried(true))}>
-              Try now
-            </Key>
-          )}
-        </>
+        out ? undefined : (
+          <>
+            {way === "signed-out" && <Key onClick={() => window.open("/", "_blank")}>Sign in, in a new tab</Key>}
+            {win && !guest && <Key onClick={() => win.close()}>Close window</Key>}
+            {way === "other" || way === "switched" ? (
+              <Key
+                kind="primary"
+                onClick={() => (way === "switched" ? location.replace(freshUrl()) : location.reload())}
+              >
+                Reload
+              </Key>
+            ) : (
+              <Key kind="primary" onClick={() => void look().then(() => setTried(true))}>
+                Try now
+              </Key>
+            )}
+          </>
+        )
       }
     >
-      <p>
-        {stopped && "Nothing has answered at this window's address for a minute. "}
-        {WORDS[way]}
-        {way === "lost" && guest && " The computer that shares this hub may be off, or this one off its network."}
-      </p>
+      {way === "taken-out" ? (
+        <HubGone by={takenOutBy()} />
+      ) : (
+        <p>
+          {stopped && "Nothing has answered at this window's address for a minute. "}
+          {WORDS[way]}
+          {way === "lost" && guest && " The computer that shares this hub may be off, or this one off its network."}
+        </p>
+      )}
       {tried && way !== "other" && (
         <p role="alert">
           {way === "signed-out"
@@ -111,7 +125,7 @@ export function Disconnected({ unsaved, live }: { live?: boolean; unsaved: () =>
         <>
           <p>
             <b>Not saved yet</b>
-            {way === "other" ? ":" : ", and saved as soon as the window goes on:"}
+            {way === "other" || out ? ":" : ", and saved as soon as the window goes on:"}
           </p>
           {texts.map(({ path, text }) => (
             <div key={path} className="unsaved-text">

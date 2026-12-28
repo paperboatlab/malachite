@@ -5,6 +5,7 @@
 // switched hubs leaves the page nowhere to go on: it is loaded again, or waits for its own hub while something in it
 // isn't saved. `Disconnected.tsx` is what the user sees. The kit's eventStream follows one server for good, so each
 // connection has an address of its own.
+import { hubGoneWords } from "@paperboatlab/ui/gone-words";
 import {
   eventStream,
   heardServer,
@@ -20,8 +21,8 @@ import { toast } from "./help.ts";
 import { answerWindows, goodbye, heardWindows } from "./otherWindows.ts";
 
 /** "lost": nothing answers; "other": something else does, or another server on another hub; "switched": the server
- *  opened another hub than the page's, or closed it; a guest's: signed out, the hub closed. */
-export type Way = "here" | "lost" | "other" | "switched" | Gone;
+ *  opened another hub than the page's, or closed it; a guest's: signed out, the hub closed, taken out of it. */
+export type Way = "here" | "lost" | "other" | "switched" | "taken-out" | Gone;
 type Hub = { hub: string; root: string } | null;
 
 let way: Way = "here",
@@ -160,6 +161,17 @@ export const serverName = stream;
 
 // ── who answers ──
 
+let takenBy = ""; // who took this guest out of the hub
+export const takenOutBy = () => takenBy;
+const takenOutError = () => Object.assign(new Error(hubGoneWords(takenBy).join(" ")), { status: 401 });
+/** Paperboat's answer to somebody who was taken out of a shared hub says who did it. */
+function takenOut(status: number, body: unknown): boolean {
+  const by = guest && status === 401 ? (body as { gone?: { by?: unknown } } | undefined)?.gone?.by : undefined;
+  if (typeof by !== "string") return false;
+  takenBy = by;
+  return true;
+}
+
 /** The hub the page is on, on a request: the server answers for that hub only. */
 const onHub = (headers: Headers) => {
   if (place && !guest) headers.set(HUB_HEADER, place);
@@ -185,6 +197,7 @@ async function who(): Promise<{ way: Way; id?: string; moved?: boolean; left?: b
   }
   const gone = goneBy(j?.id);
   if (gone) return { way: gone };
+  if (takenOut(r.status, j)) return { way: "taken-out" };
   if (r.status >= 500) return { way: "lost" }; // something between here and there, with nothing behind it
   if (!r.ok || !j || j.workspace === undefined) return { way: "other" };
   const server = r.headers.get(SERVER_HEADER) ?? undefined,
@@ -207,7 +220,8 @@ export function look(): Promise<void> {
     else if (w.moved)
       tell({ type: "workspace" }); // a hub opened where there was none, and the page is about to hear it
     else if (w.way === "here") goOn(w.id);
-    else lose(w.way);
+    // who was taken out is told so until they are in again, whatever answers meanwhile
+    else lose(way === "taken-out" ? way : w.way);
   });
   return asking;
 }
@@ -260,6 +274,7 @@ export class NoAnswer extends Error {
 export async function ask(input: string, init: RequestInit = {}): Promise<Response> {
   const read = (init.method ?? "GET") === "GET";
   if (way === "lost" || way === "other" || way === "switched") throw new NoAnswer(true, read);
+  if (way === "taken-out") throw takenOutError();
   if (way !== "here") throw Object.assign(new Error(toast(GONE[way]).title), { id: GONE[way], status: 401 });
   const headers = onHub(new Headers(init.headers));
   if (id !== undefined) headers.set(SERVER_HEADER, id);
@@ -305,14 +320,19 @@ export async function ask(input: string, init: RequestInit = {}): Promise<Respon
     }
     id = from;
   }
-  // refused: the server is on another hub by now, and did nothing. The page hears it, and holds what was typed
+  // refused: the server is on another hub by now, and did nothing. The page hears it, and holds what was typed. Or
+  // Paperboat refused somebody who was taken out
   const refused =
-    r.status === 409
+    r.status === 409 || r.status === 401
       ? await r
           .clone()
           .json()
           .catch(() => undefined)
       : undefined;
+  if (takenOut(r.status, refused)) {
+    lose("taken-out");
+    throw takenOutError();
+  }
   if (refused?.id === "malachite.msg.other-hub") {
     missed = true;
     void look();
@@ -323,5 +343,5 @@ export async function ask(input: string, init: RequestInit = {}): Promise<Respon
 
 /** A request refused because the sign-in ended or the hub was closed, or the event stream said so. */
 export function refusedAs(g: Gone | undefined) {
-  if (guest && g && way !== g) lose(g);
+  if (guest && g && way !== g && way !== "taken-out") lose(g);
 }
