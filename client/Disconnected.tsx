@@ -2,7 +2,7 @@
 // is no longer the open one, and others' page whose sign-in ended, whose hub was closed, or who was taken out of it. It
 // goes on by itself once its own hub answers, so there is nothing to choose: the dialog says what it waits for and
 // whether something typed isn't saved, and gives that to read and to copy.
-import { Dialog, Key, NoConnection, windowControls } from "@paperboatlab/ui";
+import { copyText, Dialog, Key, NoConnection, windowControls } from "@paperboatlab/ui";
 import { HubGone } from "@paperboatlab/ui/hub";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { freshUrl, look, lostSince, onWay, takenOutBy, type Way, wayNow } from "./connection.ts";
@@ -60,11 +60,7 @@ export function Disconnected({ unsaved, live }: { live?: boolean; unsaved: () =>
     stopped = way === "lost" && lasted >= STOPPED_MS,
     texts = unsaved(),
     win = windowControls();
-  const copy = (path: string, text: string) =>
-    navigator.clipboard.writeText(text).then(
-      () => setCopied(path),
-      () => setCopied(""),
-    );
+  const copy = (path: string, text: string) => copyText(text).then((copied) => setCopied(copied ? path : ""));
   return (
     <Dialog
       help={HELP["server-gone"]}

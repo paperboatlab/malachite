@@ -5,6 +5,7 @@
 // switched hubs leaves the page nowhere to go on: it is loaded again, or waits for its own hub while something in it
 // isn't saved. `Disconnected.tsx` is what the user sees. The kit's eventStream follows one server for good, so each
 // connection has an address of its own.
+import { newId } from "@paperboatlab/ui";
 import { hubGoneWords } from "@paperboatlab/ui/gone-words";
 import {
   eventStream,
@@ -78,10 +79,7 @@ let turn = 0,
   spoke = false, // something has come on the stream as it is now
   later: ReturnType<typeof setTimeout> | undefined,
   stop: (() => void) | undefined;
-// Plain HTTP pages have getRandomValues, even when randomUUID isn't available.
-export const windowId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
-  n.toString(16).padStart(2, "0"),
-).join("");
+export const windowId = newId(); // a page over plain http has it too
 const stream = () => {
   const q = new URLSearchParams({ window: windowId });
   if (turn) q.set("again", String(turn));

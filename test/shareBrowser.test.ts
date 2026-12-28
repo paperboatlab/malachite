@@ -2597,9 +2597,23 @@ test("a hub shared by Paperboat: the icon's window has its name and Sign out, th
   }
 });
 
+test("a hub shared by Paperboat over plain http at another address: the page starts", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await paperboat(NOTE, "hub.test");
+  try {
+    const page = await t.window();
+    assert.equal(await page.evaluate(() => window.isSecureContext), false);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 /** A hub as Paperboat shares it, with a stand-in for its gateway: who asks goes with each request. `cut` ends what the
  *  guest has open, as the gateway does when it takes them out or changes what they may do. */
-async function paperboat(note = NOTE) {
+async function paperboat(note = NOTE, name = "127.0.0.1") {
   const tmp = tempDir("mlc-gateway-");
   const hub = makeHub(path.join(tmp, "hub"), { id: "h_shared", name: "lab" });
   const file = path.join(hub, "a.md");
@@ -2613,7 +2627,8 @@ async function paperboat(note = NOTE) {
     paperboatd = fakeDaemon(sock, ipc, { calls: [] });
   const key = "x".repeat(48);
   process.env.PAPERBOAT_GATEWAY_TOKEN = key;
-  const t = await startApp(hub, { tmp, sock }).finally(() => delete process.env.PAPERBOAT_GATEWAY_TOKEN);
+  const args = [`--host-resolver-rules=MAP ${name} 127.0.0.1`];
+  const t = await startApp(hub, { tmp, sock, args }).finally(() => delete process.env.PAPERBOAT_GATEWAY_TOKEN);
   /** `takenBy`: who took the guest out. */
   const guest = { may: "edit" as "edit" | "run", takenBy: "" };
   const open = new Set<Duplex>(),
@@ -2693,7 +2708,7 @@ async function paperboat(note = NOTE) {
     window: async () => {
       const page = await context.newPage();
       page.on("pageerror", (e) => errors.push(String(e)));
-      await page.goto(`http://127.0.0.1:${(gateway.address() as AddressInfo).port}/h/h_shared/malachite/?open=a.md`);
+      await page.goto(`http://${name}:${(gateway.address() as AddressInfo).port}/h/h_shared/malachite/?open=a.md`);
       await page.locator(".pm-doc").getByText("beta line").waitFor();
       return page;
     },
