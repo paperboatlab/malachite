@@ -545,8 +545,11 @@ export class Share {
           "cache-control": "no-cache",
           connection: "keep-alive",
         });
-        // and what may run from here: Paperboat ends the streams of a person whose right changes, and theirs open again
-        res.write(`: malachite\n\n${this.o.hello}data: ${JSON.stringify({ type: "cells", cells: said })}\n\n`);
+        // and what may run from here: Paperboat ends the streams of a person whose right changes, and theirs open again,
+        // after a second and not the browser's three
+        res.write(
+          `: malachite\nretry: 1000\n\n${this.o.hello}data: ${JSON.stringify({ type: "cells", cells: said })}\n\n`,
+        );
         person.streams.add(res);
         res.once("close", () => {
           person.streams.delete(res);
