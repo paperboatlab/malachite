@@ -228,13 +228,6 @@ export function useFileActions(o: FileActionsOf) {
     wasOpen.current.clear();
     prune.current.clear();
   }, [wsId]); // another hub: its own steps
-  // Edit › Undo follows the focus: the file tree's steps while it had it last, else the editor's
-  const [focusIn, setFocusIn] = useState(undoFocus());
-  useEffect(() => {
-    const f = () => queueMicrotask(() => setFocusIn(undoFocus()));
-    window.addEventListener("focusin", f);
-    return () => window.removeEventListener("focusin", f);
-  }, []);
   // the Views page has no editor, so Edit › Undo and Ctrl Z there are the window's steps: a view's rename or delete too.
   // The key is heard on the page (the file tree has its own); a text field keeps it for its own text, and behind a
   // dialog it does nothing
@@ -251,7 +244,9 @@ export function useFileActions(o: FileActionsOf) {
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
   }, [page, fileSteps]);
-  const inFiles = focusIn === "files" || page === "views",
+  // Edit › Undo follows the focus: the file tree's steps while it had it last, else the editor's (useFileHistory draws
+  // this again as the focus moves)
+  const inFiles = undoFocus() === "files" || page === "views",
     undoWords = inFiles
       ? { files: true, undo: fileSteps.label().undo ?? "Undo", redo: fileSteps.label().redo ?? "Redo" }
       : editUndoLabels(fileSteps); // "Undo move of fit.jl", "Undo typing"
