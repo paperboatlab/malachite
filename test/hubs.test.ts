@@ -76,3 +76,13 @@ test("a conflict copy of a view, in .paperboat/views, says so too", () => {
   fs.writeFileSync(path.join(dir, ".paperboat", "views", "board (Ana's conflicted copy 2026-11-25).toml"), "x");
   assert.deepEqual(listed("h_views").conflicts, [".paperboat/views/board (Ana's conflicted copy 2026-11-25).toml"]);
 });
+
+// a link to a folder needs a right most Windows accounts don't have
+test("a views folder that is a link isn't looked into", { skip: process.platform === "win32" }, () => {
+  const dir = lab("h_linked", "Dropbox/linkedlab"),
+    beside = path.join(tmp, "beside-linkedlab");
+  fs.mkdirSync(beside);
+  fs.writeFileSync(path.join(beside, "board (Ana's conflicted copy 2026-11-25).toml"), "x");
+  fs.symlinkSync(beside, path.join(dir, ".paperboat", "views"));
+  assert.equal(listed("h_linked").conflicts, undefined);
+});
