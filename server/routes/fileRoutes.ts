@@ -387,10 +387,12 @@ export const fileRoutes: Routes<HubCtx> = {
       outputs: sessions.outputs(id),
     };
   },
-  // `base`: the hash of the text the page's was made on; a file that moved on is a 409 with the text it holds now
+  // `base`: the hash of the text the page's was made on; a file that moved on is a 409 with the text it holds now.
+  // `there`: a save of a file that was there, with no such text (a drawing's)
   "PUT /api/note": async ({ body, q, hub, index }) => {
+    const base = typeof body.base === "string" ? body.base : undefined;
     try {
-      hub.write(q("path"), String(body.text ?? ""), typeof body.base === "string" ? body.base : undefined);
+      hub.write(q("path"), String(body.text ?? ""), base, base !== undefined || body.there === true);
     } catch (e) {
       if (e instanceof MovedOn) return new Reply(409, { error: e.message, id: e.id, text: e.text });
       throw e;

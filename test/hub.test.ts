@@ -972,6 +972,50 @@ test("media: byte ranges for seeking; uploads never overwrite (a replaced file g
   server.close();
 });
 
+test("a drawing's or a picture's save doesn't make a file again that was renamed or trashed meanwhile", async () => {
+  const { serve } = await import("../server/main.ts");
+  const { Control } = await import("../server/control.ts");
+  const dir = tmp();
+  const served = serve(dir, 0, new Control(path.join(dir, "none.sock"), false)),
+    { server } = served,
+    hub = served.hub!;
+  await new Promise((r) => server.once("listening", r));
+  const base = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
+  const send = async (method: string, url: string, body: string, type: string) => {
+    const r = await fetch(base + url, { method, body, headers: { origin: base, "content-type": type } });
+    return [r.status, ((await r.json()) as { moved?: string }).moved];
+  };
+  // as the drawing's editor saves, and the picture's: `there` says the file was there when it was opened
+  const drawing = (at: string, there?: boolean) =>
+    send("PUT", `/api/note?path=${at}`, JSON.stringify({ text: "<svg/>", there }), "application/json");
+  const picture = (at: string, more = "&replace=1&there=1") =>
+    send("POST", `/api/upload?path=${at}${more}`, "bytes", "image/png");
+  const files = () => fs.readdirSync(hub.resolve("media")).sort();
+  try {
+    fs.mkdirSync(hub.resolve("media"));
+    fs.writeFileSync(hub.resolve("media/d.diagram.svg"), "<svg/>");
+    fs.writeFileSync(hub.resolve("media/p.png"), "png");
+    assert.deepEqual(await drawing("media/d.diagram.svg", true), [200, undefined]);
+    assert.deepEqual(await picture("media/p.png"), [200, undefined]);
+    hub.rename("media/d.diagram.svg", "media/e.diagram.svg");
+    hub.rename("media/p.png", "media/q.png");
+    assert.deepEqual(await drawing("media/d.diagram.svg", true), [409, "media/e.diagram.svg"]);
+    assert.deepEqual(await picture("media/p.png"), [409, "media/q.png"]);
+    assert.deepEqual(files(), ["e.diagram.svg", "q.png"]);
+    hub.trash("media/e.diagram.svg");
+    hub.trash("media/q.png");
+    assert.deepEqual(await drawing("media/e.diagram.svg", true), [404, undefined]);
+    assert.deepEqual(await picture("media/q.png"), [404, undefined]);
+    assert.deepEqual(files(), []);
+    // a new drawing, and a screenshot saved over what isn't there yet, are written
+    assert.deepEqual(await drawing("media/new.diagram.svg"), [200, undefined]);
+    assert.deepEqual(await picture("media/shot.png", "&replace=1"), [200, undefined]);
+    assert.deepEqual(files(), ["new.diagram.svg", "shot.png"]);
+  } finally {
+    server.close();
+  }
+});
+
 test("raw files: HTML and SVG are sandboxed pages, a script is plain text, a video and a sound may load", async () => {
   const dir = tmp();
   const { server } = serve(dir, 0, new Control(path.join(dir, "none.sock"), false));

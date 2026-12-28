@@ -1272,19 +1272,19 @@ export class Hub {
 
   /** Writes a note; a sealed one refuses (corrections go in a new note). `base`: the hash of the text
    *  the new one was made on; a file that holds another by now (another window or program wrote it) is left, and said
-   *  (`MovedOn`), and one that was renamed or moved away (`Moved`), trashed or deleted (404) isn't made again. Without
-   *  one, written whatever is there. */
-  write(rel: string, text: string, base?: string) {
+   *  (`MovedOn`). `there`: the text was made from what this file held (any with a `base`; a drawing's save has none), so
+   *  one that was renamed or moved away (`Moved`), trashed or deleted (404) isn't made again. Without either, written
+   *  whatever is there. */
+  write(rel: string, text: string, base?: string, there = base !== undefined) {
     this.writable(rel);
     const abs = this.resolve(rel);
     // asked of the file as it is when the new one is whole, right before that takes its place
     const check = () => {
       const now = fs.existsSync(abs) ? this.read(rel) : null;
-      const to = base !== undefined ? this.movedTo(rel) : undefined;
+      const to = there ? this.movedTo(rel) : undefined;
       if (to) throw new Moved(rel, to);
       // what is gone, to the trash or for good, isn't made again by a save of what was in it: it stays so until a Restore
-      if (base !== undefined && now === null)
-        throw new HubError(say("malachite.msg.file-not-found", { path: rel }), 404);
+      if (there && now === null) throw new HubError(say("malachite.msg.file-not-found", { path: rel }), 404);
       if (now !== null && split(now).props.sealed)
         throw new HubError(say("malachite.msg.note-sealed", { path: rel }), 409);
       if (split(text).props.sealed) throw new HubError(say("malachite.msg.seal-by-writing"), 409);
@@ -1292,7 +1292,7 @@ export class Hub {
     };
     // the check and the write are one for every server on this hub (a share's too), and for Paperboat's own programs
     held(this.real(abs), () => {
-      if (base !== undefined && !fs.existsSync(abs)) check(); // refused before the write makes its folder again
+      if (there && !fs.existsSync(abs)) check(); // refused before the write makes its folder again
       this.put(abs, text, check);
     });
     this.log("note.updated", rel);

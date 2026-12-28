@@ -157,10 +157,10 @@ export function MediaEmbed({
               name={baseName(editing.path)}
               onCancel={() => setEditing(null)}
               onSave={(blob) =>
-                api.upload(editing.path, blob, true).then(() => {
+                api.uploadOver(editing.path, blob).then(({ path }) => {
                   setStamp(Date.now());
                   setEditing(null);
-                  onSaved?.(editing.path);
+                  onSaved?.(path);
                 }, fail)
               }
             />

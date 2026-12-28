@@ -524,7 +524,8 @@ export function serve(
         const done = l?.hold([hub.rel(hub.resolve(q("path")))]);
         const put = async () => {
           try {
-            return await upload(req, hub, q("path"), url.searchParams.get("replace") === "1");
+            const on = (k: string) => url.searchParams.get(k) === "1";
+            return await upload(req, hub, q("path"), on("replace"), on("there"));
           } finally {
             done?.();
           }
@@ -754,10 +755,22 @@ function respond(res: http.ServerResponse, out: unknown) {
 
 /** A file written from the request's bytes: to a temporary name, then renamed, so a cut-off upload leaves
  *  nothing half-written. `replace` sends what was there to the trash (it can come back) once the new file is whole; otherwise
- *  a taken name becomes "<name> (2)". Returns the path written. */
-async function upload(req: http.IncomingMessage, hub: Hub, rel: string, replace: boolean): Promise<string> {
+ *  a taken name becomes "<name> (2)". `there`: an edit of the file at `rel` (a picture's), so one renamed, moved or gone
+ *  since isn't made again. Returns the path written. */
+async function upload(
+  req: http.IncomingMessage,
+  hub: Hub,
+  rel: string,
+  replace: boolean,
+  there: boolean,
+): Promise<string> {
   let to = rel;
   if (!path.extname(to) || /(^|\/)\./.test(to)) throw new HubError(say("malachite.msg.upload-name", { path: rel }));
+  if (there && !fs.existsSync(hub.resolve(to))) {
+    req.resume(); // read and let go, so the refusal reaches the page
+    const now = hub.movedTo(to);
+    throw now ? new Moved(to, now) : new HubError(say("malachite.msg.file-not-found", { path: rel }), 404);
+  }
   fs.mkdirSync(path.dirname(hub.resolve(to)), { recursive: true });
   let claimed = false;
   const replacing = replace && fs.existsSync(hub.resolve(to));

@@ -179,6 +179,27 @@ async function asked<T>(p: string, answer: Promise<T>): Promise<T> {
   return got;
 }
 
+/** `write` at a file's name; one renamed or moved since the page last heard is written under its new name. */
+async function following<T>(p: string, write: (p: string) => Promise<T>): Promise<T> {
+  try {
+    return await write(p);
+  } catch (e) {
+    const to = wentTo(e);
+    if (to === undefined) throw e;
+    return following(to, write);
+  }
+}
+
+/** Bytes into the hub: a new file gets a free name; `replace` sends the old one to the trash first, and "there" is
+ *  refused besides when that one was renamed, moved or is gone. */
+async function upload(p: string, body: Blob, replace: boolean | "there" = false) {
+  const over = replace ? `&replace=1${replace === "there" ? "&there=1" : ""}` : "";
+  const r = await ask(`/api/upload?path=${q(p)}${over}`, { method: "POST", body });
+  const j = await r.json().catch(() => ({ error: r.statusText }));
+  if (!r.ok) throw refused(r, j);
+  return j as { path: string };
+}
+
 export const api = {
   hub: () => call<HubConf>("GET", "/api/hub"),
   hubs: () => call<KnownHub[]>("GET", "/api/hubs"),
@@ -312,6 +333,10 @@ export const api = {
         ...(base !== undefined ? { base: textHash(base) } : {}),
       }),
     ),
+  /** Writes over the file a drawing's editor read, whatever it holds by now: under its new name if it was renamed or
+   *  moved since, refused (404) if it is gone. Answers with the name written. */
+  saveOver: (p: string, text: string) =>
+    following(p, (at) => asked(at, call("PUT", `/api/note?path=${q(at)}`, { text, there: true })).then(() => at)),
   /** A file a link names, not written yet, from its starter (shared/starters.ts). */
   createFile: (p: string) => call<{ path: string; dirs: string[]; expect?: Stamp }>("POST", "/api/create", { path: p }),
   create: (dir: string, title: string, kind = "note") =>
@@ -402,13 +427,9 @@ export const api = {
   },
   /** A file's bytes; `v` (its mtime) makes a changed file load again. */
   raw: (p: string, v?: number) => appBase + `/api/raw?path=${q(p)}${v ? `&v=${Math.round(v)}` : ""}`,
-  /** Bytes into the hub: a new file gets a free name; `replace` sends the old one to the trash first. */
-  upload: async (p: string, body: Blob, replace = false) => {
-    const r = await ask(`/api/upload?path=${q(p)}${replace ? "&replace=1" : ""}`, { method: "POST", body });
-    const j = await r.json().catch(() => ({ error: r.statusText }));
-    if (!r.ok) throw refused(r, j);
-    return j as { path: string };
-  },
+  upload,
+  /** A picture's editor writes over the file it opened, as `saveOver` does. */
+  uploadOver: (p: string, body: Blob) => following(p, (at) => upload(at, body, "there")),
 };
 
 /** settings.json through the kit, from the server as it is named now (connection.ts). */
