@@ -333,10 +333,15 @@ export const api = {
         ...(base !== undefined ? { base: textHash(base) } : {}),
       }),
     ),
-  /** Writes over the file a drawing's editor read, whatever it holds by now: under its new name if it was renamed or
-   *  moved since, refused (404) if it is gone. Answers with the name written. */
-  saveOver: (p: string, text: string) =>
-    following(p, (at) => asked(at, call("PUT", `/api/note?path=${q(at)}`, { text, there: true })).then(() => at)),
+  /** A drawing's file, under the name it has by now. `base`: the text it was drawn on, so a file changed meanwhile is
+   *  refused (409, `movedOn`); none: a new drawing, written where there is none. */
+  saveDrawing: (p: string, text: string, base?: string) =>
+    following(p, (at) =>
+      asked(
+        at,
+        call("PUT", `/api/note?path=${q(at)}`, { text, ...(base !== undefined && { base: textHash(base) }) }),
+      ).then(() => at),
+    ),
   /** A file a link names, not written yet, from its starter (shared/starters.ts). */
   createFile: (p: string) => call<{ path: string; dirs: string[]; expect?: Stamp }>("POST", "/api/create", { path: p }),
   create: (dir: string, title: string, kind = "note") =>
@@ -428,7 +433,8 @@ export const api = {
   /** A file's bytes; `v` (its mtime) makes a changed file load again. */
   raw: (p: string, v?: number) => appBase + `/api/raw?path=${q(p)}${v ? `&v=${Math.round(v)}` : ""}`,
   upload,
-  /** A picture's editor writes over the file it opened, as `saveOver` does. */
+  /** A picture's editor writes over the file it opened, whatever it holds by now: under its new name if it was renamed or
+   *  moved since, refused (404) if it is gone. */
   uploadOver: (p: string, body: Blob) => following(p, (at) => upload(at, body, "there")),
 };
 

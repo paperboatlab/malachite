@@ -11,13 +11,12 @@
 import type { Had, LiveSession } from "./liveSession.ts";
 import type { Toast } from "@paperboatlab/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { baseName, useUnsavedFiles } from "@paperboatlab/ui/workspace";
+import { baseName } from "@paperboatlab/ui/workspace";
 import { api, movedOn, NoAnswer, wentTo } from "./api.ts";
 import { clashTitle } from "./ClashDialog.tsx";
 import { sameNote } from "./editor/mergeDoc.ts";
 import { extOf } from "./files.tsx";
 import { toast } from "./help.ts";
-import { useOtherWindows } from "./otherWindows.ts";
 import { merge3 } from "@paperboatlab/collab/merge";
 
 export type Draft = { path: string; text: string };
@@ -480,18 +479,11 @@ export function useDraft(o: {
     if (left) void send(p);
     return left;
   };
-  // Closing or leaving the page asks while something typed isn't saved; a Paperboat window names the files and offers
-  // to save them.
+  // why a text isn't saved, for whoever asks before something closes (keptDrawings.ts `useAsked`)
   const whyNot = (p: string) =>
     on.current.gone.has(p) ? on.current.gone.words(p) : held.current.has(p) ? clashTitle(p) : whys.current.get(p);
-  useUnsavedFiles(unsavedFiles().map(baseName), async () => {
-    await saveAll();
-    const why = unsavedFiles().map(whyNot).find(Boolean);
-    if (why) throw new Error(why);
-  });
-  // another window that closes or switches the hub hears of the same files
-  useOtherWindows({ unsavedFiles, textOf, saveAll, dropDraft, whyNot });
   return {
+    whyNot,
     liveText,
     liveFailed,
     liveEnded,

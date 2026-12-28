@@ -15,12 +15,17 @@ export type TabActionsOf = {
   unsavedFiles: () => string[];
   /** A tab that no other file takes: its file is gone, and the window holds what showed of it. */
   held: (path: string) => boolean;
-  /** Asks what becomes of the words held for such a file, then `then`. */
+  /** Asks what becomes of the words held for such a file, or of a drawing, then `then`. */
   ask: (path: string, then: () => void) => void;
+  /** The drawings not yet saved (keptDrawings.ts): a tab holding one is marked, and asks before it goes. */
+  drawings: {
+    held: (path: string) => string[];
+    lost: (closing: string[], strip: string[]) => string | undefined;
+  };
 };
 
 export function useTabActions(o: TabActionsOf) {
-  const { ask, currentRef, editor, held, loadRecent, saveAll, setMode, strip, unsavedFiles } = o;
+  const { ask, currentRef, drawings, editor, held, loadRecent, saveAll, setMode, strip, unsavedFiles } = o;
   const { tabs, setTabs, current, setCurrent, preview, setPreview, pinned, setPinned } = useTabs();
   const { setPage } = useLayout();
   /** Opens a file in a tab (to the side: kept, beside the current one, not shown); a note opens in Blocks unless asked
@@ -35,8 +40,9 @@ export function useTabActions(o: TabActionsOf) {
         api.opened(p).then(loadRecent, () => {});
       } // Open recent's files
       const was = strip_.current;
-      // a gone file's tab stays, as one with unsaved text does: the window holds its words
-      const how = { keep: side || !glance || !was.previews, pinned: was.pinned, dirty: held, limit: 12 };
+      // a gone file's tab stays, and one with a drawing not saved: the window holds them
+      const dirty = (p: string) => held(p) || drawings.held(p).length > 0;
+      const how = { keep: side || !glance || !was.previews, pinned: was.pinned, dirty, limit: 12 };
       const next = openTab(was, p, how);
       strip_.current = { ...was, ...next, current: side ? was.current : p };
       setTabs(next.tabs);
@@ -51,11 +57,11 @@ export function useTabActions(o: TabActionsOf) {
   const keep = useCallback((p: string | null) => {
     setPreview((v) => (p !== null && v === p ? null : v));
   }, []);
-  // a diagram file has no keystroke and its drawing waits for Save: a press in it keeps the preview, so the next look
-  // never takes a drawing away
+  // a drawing has no keystroke and waits for Save or Done: a press in it keeps the preview, so the next look never takes
+  // it away
   useEffect(() => {
     const press = (e: PointerEvent) => {
-      if ((e.target as Element | null)?.closest?.(".dg-file")) keep(currentRef.current);
+      if ((e.target as Element | null)?.closest?.(".dg-file, .dg-surf")) keep(currentRef.current);
     };
     document.addEventListener("pointerdown", press, true);
     return () => document.removeEventListener("pointerdown", press, true);
@@ -65,6 +71,8 @@ export function useTabActions(o: TabActionsOf) {
   const shown = useRef({ strip, current });
   shown.current = { strip, current };
   const closeTabs = (paths: string[]) => {
+    const drawn = drawings.lost(paths, shown.current.strip); // never written by itself: asked, one at a time
+    if (drawn) return ask(drawn, () => closeTabs(paths));
     const close = (gone: string[]) => {
       const { strip, current } = shown.current;
       const next = afterClose(strip, current, gone);

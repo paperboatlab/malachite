@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import { folderOf } from "@paperboatlab/ui/hub";
 import type { Toast } from "@paperboatlab/ui";
+import type { DocStates } from "@paperboatlab/ui/editor";
 import { isPbr } from "@paperboatlab/ui/workspace";
 import { api, type Cell, type Item, type NoteData, type Run } from "./api.ts";
 import { createPath, decoded, startable } from "./create.ts";
@@ -20,7 +21,10 @@ import { isDiagram, toSvg } from "../shared/diagram.ts";
 import { twinOf } from "../shared/reader/pairs.ts";
 import { isWebAddress, webWords } from "../shared/wikilink.ts";
 import { isWebPicture, type Resolve } from "../shared/reader/embeds.ts";
+import type { KeptDrawings } from "./keptDrawings.ts";
 import type { SteadyKeys } from "./steadyKeys.ts";
+
+const NOTHING = { shapes: [], arrows: [] };
 
 /** a/b/../c → a/c */
 const normalise = (p: string) =>
@@ -55,6 +59,9 @@ export type EmbedEnv = {
   fail: (e: unknown) => void;
   /** The window's keys for files, and its picture editor (Media.tsx `usePictureEditor`). */
   keys: SteadyKeys;
+  /** The drawings not yet saved, and the window's kept histories. */
+  drawings: KeptDrawings;
+  states?: DocStates;
   editPicture: (path: string, src: string) => void;
 };
 
@@ -82,6 +89,8 @@ export function embedViews(env: EmbedEnv) {
     show,
     fail,
     keys,
+    drawings,
+    states,
     editPicture,
   } = env;
   const mtimeOf = (p: string) => items.find((i) => i.path === p)?.mtime;
@@ -204,35 +213,44 @@ export function embedViews(env: EmbedEnv) {
     if (e.draft && current) {
       const dir = folderOf(current),
         p = normalise(dir ? `${dir}/${decoded(e.target)}` : decoded(e.target));
-      return (
-        <DiagramSurface
-          diagram={{ shapes: [], arrows: [] }}
-          path={p}
-          done="Done"
-          onCancel={() => {
-            e.remove?.();
-            show(toast("malachite.msg.nothing-drawn"));
-          }}
-          onDone={(d) => {
-            if (!d.shapes.length) {
+      // written since, by Save in the window's question: it is a drawing like any other now
+      if (drawings.of(p) || !items.some((i) => i.path === p))
+        return (
+          <DiagramSurface
+            diagram={drawings.of(p)?.d ?? NOTHING}
+            saved={NOTHING}
+            onUnsaved={(d) => drawings.put(p, d && { d, in: note.path })}
+            states={states}
+            path={p}
+            done="Done"
+            onCancel={() => {
+              drawings.drop(p);
+              states?.drop(p);
               e.remove?.();
               show(toast("malachite.msg.nothing-drawn"));
-              return;
-            }
-            void api.save(p, toSvg(d)).then(() => {
-              reload();
-              e.set?.({ draft: false });
-              show(
-                toast("malachite.msg.diagram-saved", {
-                  path: p,
-                  shapes: count(d.shapes.length, "shape"),
-                  arrows: count(d.arrows.length, "arrow"),
-                }),
-              );
-            }, fail);
-          }}
-        />
-      );
+            }}
+            onDone={(d) => {
+              if (!d.shapes.length) {
+                drawings.drop(p);
+                e.remove?.();
+                show(toast("malachite.msg.nothing-drawn"));
+                return;
+              }
+              void api.saveDrawing(p, toSvg(d)).then(() => {
+                drawings.drop(p);
+                reload();
+                e.set?.({ draft: false });
+                show(
+                  toast("malachite.msg.diagram-saved", {
+                    path: p,
+                    shapes: count(d.shapes.length, "shape"),
+                    arrows: count(d.arrows.length, "arrow"),
+                  }),
+                );
+              }, fail);
+            }}
+          />
+        );
     }
     const p = embedPath(e.target, e.wiki),
       c = p ? note.cells.find((x) => x.file === p) : undefined,
@@ -249,16 +267,20 @@ export function embedViews(env: EmbedEnv) {
       return (
         <DiagramEmbed
           path={p}
+          file={p ?? to}
+          note={note.path}
           missing={create ?? mediaFor(null, e.alt || e.target, true, e.inline)}
           keys={keys}
+          drawings={drawings}
+          states={states}
           alt={e.alt}
           src={p ? api.raw(p, items.find((i) => i.path === p)?.mtime) : ""}
           readOnly={fixed}
           why={locked}
           load={(at) => api.text(at)}
           backup={(at, text) => keepBackup(at)(text)}
-          save={(d, at) =>
-            api.saveOver(at, toSvg(d)).then(
+          save={(d, at, base) =>
+            api.saveDrawing(at, toSvg(d), base).then(
               (to) => {
                 reload();
                 show(toast("malachite.msg.drawing-saved", { path: to }));

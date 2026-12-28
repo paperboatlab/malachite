@@ -37,11 +37,12 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
-import { type Diagram, diagramPath, linkPath, toSvg } from "../shared/diagram.ts";
+import { diagramPath, linkPath, toSvg } from "../shared/diagram.ts";
 import { LANGS } from "../shared/langs.ts";
 import { api, type Cell, type HubConf, type Item, type Links, type NoteData, type Props, type Run } from "./api.ts";
 import type { Mode } from "./commands.ts";
 import { DiagramFile } from "./Diagram.tsx";
+import type { KeptDrawings } from "./keptDrawings.ts";
 import { type BlockApi, BlockEditor, type Dropped, type EmbedTarget } from "./editor/BlockEditor.tsx";
 import type { TocLook } from "./editor/toctreeBlock.ts";
 import { typeHeld } from "./fileActions.ts";
@@ -75,8 +76,8 @@ export type NoteBayProps = {
   docStates: DocStates;
   /** The key of a file's editor: the same while it is renamed or moved (steadyKeys.ts). */
   editorKey: (path: string) => number;
-  /** Set to what reads the open drawing file as it is on screen. */
-  screen: RefObject<(() => Diagram | undefined) | null>;
+  /** The drawings not yet saved: their tabs are marked, and the open drawing file shows its own. */
+  drawings: KeptDrawings;
   draft: RefObject<Draft | null>;
   dropBlocks: (files: File[]) => Promise<Dropped[]>;
   embedCreatable: (name: string) => boolean;
@@ -178,7 +179,7 @@ export function NoteBay(o: NoteBayProps) {
     others,
     docStates,
     editorKey,
-    screen,
+    drawings,
     draft,
     dropBlocks,
     embedCreatable,
@@ -330,7 +331,7 @@ export function NoteBay(o: NoteBayProps) {
             id: p,
             label: baseName(p).replace(/\.md$/, ""),
             pinned: pinned.has(p),
-            dirty: (p === current && dirty) || others.has(p),
+            dirty: (p === current && dirty) || others.has(p) || drawings.held(p).length > 0,
             preview: p === preview,
           }))}
         />
@@ -572,15 +573,16 @@ export function NoteBay(o: NoteBayProps) {
             <DiagramFile
               key={editorKey(current)}
               states={docStates}
-              screen={screen}
+              drawings={drawings}
               path={current}
               text={plain}
               readOnly={ro || own(current)}
               backup={keepBackup(current)}
-              save={(d) => {
+              save={(d, base) => {
                 const svg = toSvg(d);
-                return api.saveOver(current, svg).then((at) => {
+                return api.saveDrawing(current, svg, base).then((at) => {
                   setPlain({ path: at, text: svg });
+                  drawings.drop(at); // drawn on while it saved: the surface says so again at once
                   show(toast("malachite.msg.drawing-saved", { path: at }));
                 }, fail);
               }}
