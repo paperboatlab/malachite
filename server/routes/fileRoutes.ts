@@ -604,8 +604,9 @@ export const fileRoutes: Routes<HubCtx> = {
     const rel = q("path");
     followed(hub, rel);
     const type = TYPES[path.extname(rel).toLowerCase()] ?? "application/octet-stream";
-    // HTML, XML and SVG, which a browser shows as pages, are sandboxed pages with no form to send; the rest as it is
-    const page = /[/+](html|xml)\b/.test(type) ? "; sandbox; form-action 'none'" : "";
+    // HTML, XML and SVG, which a browser shows as pages, are sandboxed pages: a link may open a new window, which stays
+    // in the sandbox, no form is sent and nothing downloads. The rest as it is
+    const page = /[/+](html|xml)\b/.test(type) ? "; sandbox allow-popups; form-action 'none'" : "";
     stream(
       res,
       hub.open(rel),

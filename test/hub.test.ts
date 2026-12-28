@@ -978,7 +978,7 @@ test("raw files: HTML and SVG are sandboxed pages with no form to send; every ot
   await new Promise((r) => server.once("listening", r));
   const base = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
   const plain = "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
-    page = `${plain}; sandbox; form-action 'none'`;
+    page = `${plain}; sandbox allow-popups; form-action 'none'`;
   try {
     for (const [name, type, policy] of [
       ["page.html", "text/html; charset=utf-8", page],
