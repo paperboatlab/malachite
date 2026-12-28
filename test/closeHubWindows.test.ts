@@ -301,10 +301,13 @@ test("a window with nothing left unsaved, or one that waits for another hub, is 
     await unsavable(r, a, "two", " Kept words.");
 
     // the server is taken to another hub by no window's asking: the first window waits for its own with the note
+    // the second window has nothing to keep, so it is loaded again on the other hub (which has an index.md too). What
+    // the windows hold is said on the asking one's event stream, so it closes the hub once its new page's is open
+    const streamed = b.waitForResponse((r) => new URL(r.url()).pathname === "/events");
     await enter(other);
     await a.getByRole("dialog", { name: "Another hub is open" }).waitFor();
-    await b.getByRole("treeitem", { name: /^index\.md/ }).waitFor();
-    await b.waitForTimeout(800);
+    await streamed;
+    await b.waitForFunction(() => document.title === "Other hub · Malachite");
     const from = Date.now();
     await menu(b, /^Close hub/);
     await start(b).waitFor();
