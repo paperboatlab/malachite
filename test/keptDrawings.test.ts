@@ -338,3 +338,171 @@ test("a new drawing not written yet is kept too", { skip, timeout: 90_000 }, asy
     await t.close();
   }
 });
+
+const changed = (page: Page, file = "d.diagram.svg") => page.getByRole("dialog", { name: `${file} changed on disk` });
+const pick = (page: Page, key: string, file?: string) =>
+  changed(page, file)
+    .getByRole("button", { name: new RegExp(`^${key}( Esc)?$`) })
+    .click();
+/** What each version of the drawing holds. */
+const versions = (page: Page) =>
+  page.evaluate(async () => {
+    const get = async (url: string) => (await fetch(url)).json();
+    const { versions } = await get("/api/versions?path=d.diagram.svg");
+    return Promise.all(
+      (versions as { id: string }[]).map(
+        async (v) => (await get(`/api/version-diff?path=d.diagram.svg&id=${v.id}`)).before as string,
+      ),
+    );
+  });
+
+test("a file somebody else changed is asked about at Done, as a note's: Not now, Keep mine, theirs in versions", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await rig();
+  const { page } = t;
+  try {
+    await edit(page);
+    await rewrite(page, inNote(page), "Pump");
+    fs.writeFileSync(t.d, drawing("Fan"));
+    await done(page);
+    await changed(page).waitFor();
+    await pick(page, "Not now");
+    await changed(page).waitFor({ state: "detached" });
+    assert.equal(t.read(), drawing("Fan"), "nothing written");
+    await says(inNote(page), "Pump");
+    assert.equal(await marked(page, "a.md"), 1);
+    await done(page);
+    await pick(page, "Keep mine");
+    await waitForFile(t.d, (s) => s.includes(">Pump<"), 10_000);
+    await page.locator(".pm-doc .dg-fig").waitFor();
+    await tab(page, "a.md").locator(".editor-tab-dirty").waitFor({ state: "detached" });
+    assert.ok((await versions(page)).includes(drawing("Fan")), "theirs is a version");
+    assert.equal(await asks(page), false);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("Load from disk takes their drawing, yours one Undo back; with nothing drawn, Done just takes theirs", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await rig();
+  const { page } = t;
+  try {
+    await edit(page);
+    await rewrite(page, inNote(page), "Pump");
+    fs.writeFileSync(t.d, drawing("Fan"));
+    await done(page);
+    await pick(page, "Load from disk");
+    await page.locator(".pm-doc .dg-fig").waitFor();
+    await tab(page, "a.md").locator(".editor-tab-dirty").waitFor({ state: "detached" });
+    assert.equal(t.read(), drawing("Fan"));
+    await edit(page);
+    await says(inNote(page), "Fan");
+    await page.waitForTimeout(400);
+    await inNote(page).getByRole("button", { name: "Undo" }).click();
+    await says(inNote(page), "Pump");
+    await tab(page, "a.md").locator(".editor-tab-dirty").waitFor();
+    await inNote(page).getByRole("button", { name: "Cancel", exact: true }).click();
+    await edit(page);
+    await says(inNote(page), "Fan");
+    // nothing drawn: a question about nothing is none
+    fs.writeFileSync(t.d, drawing("Belt"));
+    await done(page);
+    await page.locator(".pm-doc .dg-fig").waitFor();
+    assert.equal(await changed(page).count(), 0);
+    assert.equal(t.read(), drawing("Belt"));
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("the drawing's own tab asks at Save, and so does Save in the window's question", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await rig(TOLD);
+  const { page } = t;
+  const save = () => inTab(page).getByRole("button", { name: /^Save/ }).click();
+  try {
+    await open(page, "d.diagram.svg");
+    await rewrite(page, inTab(page), "Pump");
+    fs.writeFileSync(t.d, drawing("Fan"));
+    await save();
+    await pick(page, "Load from disk");
+    await says(inTab(page), "Fan");
+    await tab(page, "d.diagram.svg").locator(".editor-tab-dirty").waitFor({ state: "detached" });
+    await page.waitForTimeout(400);
+    await inTab(page).getByRole("button", { name: "Undo" }).click();
+    await says(inTab(page), "Pump");
+    await tab(page, "d.diagram.svg").locator(".editor-tab-dirty").waitFor();
+    await save();
+    await waitForFile(t.d, (s) => s.includes(">Pump<"), 10_000);
+    await tab(page, "d.diagram.svg").locator(".editor-tab-dirty").waitFor({ state: "detached" });
+    assert.equal(await changed(page).count(), 0, "theirs was taken: no question of it again");
+
+    // closing the tab: Save, and the question of the file; nothing closes until both are answered
+    await rewrite(page, inTab(page), "Motor");
+    fs.writeFileSync(t.d, drawing("Belt"));
+    await closeTab(page, "d.diagram.svg");
+    await answer(page, "Save");
+    await pick(page, "Not now");
+    assert.equal(await marked(page, "d.diagram.svg"), 1);
+    assert.equal(t.read(), drawing("Belt"));
+    // a Paperboat window is told why it isn't saved
+    const why = await page.evaluate(() =>
+      (window as unknown as { saveNamed: () => Promise<unknown> }).saveNamed().then(
+        () => "saved",
+        (e: Error) => e.message,
+      ),
+    );
+    assert.equal(why, "d.diagram.svg changed on disk");
+    await pick(page, "Keep mine");
+    await waitForFile(t.d, (s) => s.includes(">Motor<"), 10_000);
+    await tab(page, "d.diagram.svg").locator(".editor-tab-dirty").waitFor({ state: "detached" });
+    await says(inTab(page), "Motor");
+    assert.ok((await versions(page)).includes(drawing("Belt")));
+    await closeTab(page, "d.diagram.svg");
+    await tab(page, "d.diagram.svg").waitFor({ state: "detached" });
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a new drawing whose file was made meanwhile is asked about too", { skip, timeout: 90_000 }, async () => {
+  const t = await rig();
+  const { page, hub } = t;
+  const made = path.join(hub, "diagrams", "a-1.diagram.svg");
+  try {
+    await page.locator(".pm-doc").getByText("beta line").click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/");
+    await page.locator(".search.line").waitFor();
+    await page.keyboard.type("diagram");
+    await page.keyboard.press("Enter");
+    const surf = page.locator(".pm-doc .dg-surf");
+    await surf.getByRole("button", { name: "Three steps" }).click();
+    await surf.locator(".dg-n").nth(2).waitFor();
+    fs.mkdirSync(path.dirname(made), { recursive: true });
+    fs.writeFileSync(made, drawing("Fan"));
+    await done(page);
+    await changed(page, "a-1.diagram.svg").waitFor();
+    assert.equal(fs.readFileSync(made, "utf8"), drawing("Fan"), "nothing written");
+    await pick(page, "Load from disk", "a-1.diagram.svg");
+    await page.locator(".pm-doc .dg-fig img").nth(1).waitFor();
+    assert.equal(await surf.count(), 0);
+    assert.equal(fs.readFileSync(made, "utf8"), drawing("Fan"));
+    await tab(page, "a.md").locator(".editor-tab-dirty").waitFor({ state: "detached" }); // the note's own line saved
+    assert.equal(await asks(page), false);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
