@@ -87,3 +87,15 @@ test("one that said goodbye, or stayed away, is closed: neither asked nor waited
   assert.deepEqual([found().left, found().silent], [[], []]);
   assert.equal(b.heard.filter((e) => e.do === "found").length, 2);
 });
+
+test("a round over before its window's stream is open is said to it once the stream is", async () => {
+  const windows = new Windows(),
+    first = stream(),
+    again = stream();
+  const round = windows.ask(A, "hub"); // no other window: over at once
+  await turn();
+  windows.open(first.res, A);
+  assert.deepEqual(first.heard, [{ type: "windows", do: "found", round, held: [], silent: [], left: [] }]);
+  windows.open(again.res, A);
+  assert.deepEqual(again.heard, []); // it had it
+});

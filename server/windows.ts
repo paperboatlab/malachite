@@ -27,8 +27,9 @@ const ROUNDS = 50;
 
 /** What came of a question: the answer, or none in time, or the window went. */
 type Came = Answer | "silent" | "gone";
-/** A round of questions for the window `from`, about the hub `hub`; `found` once it is over. */
-type Round = { from: string; hub: string; found?: Found };
+/** A round of questions for the window `from`, about the hub `hub`; `found` once it is over, `unheard` while no stream
+ *  of `from` has had that. */
+type Round = { from: string; hub: string; found?: Found; unheard?: boolean };
 
 export class Windows {
   private streams = new Map<http.ServerResponse, string>();
@@ -44,6 +45,8 @@ export class Windows {
     this.away.delete(window);
     // what it was asked while it was away
     for (const w of this.waiting.values()) if (w.window === window) this.say(window, w.event);
+    // and what a round of its own found meanwhile: one can be over before the window's first stream is open
+    for (const [n, r] of this.rounds) if (r.from === window && r.unheard) this.report(n, r);
   }
 
   /** A stream broke. Its window is still open until it says goodbye, or stays away. */
@@ -80,7 +83,7 @@ export class Windows {
     for (const old of this.rounds.keys()) if (this.rounds.size > ROUNDS) this.rounds.delete(old);
     void this.run(from, hub, said).then((found) => {
       round.found = found;
-      this.say(from, { type: "windows", do: "found", round: n, ...found });
+      this.report(n, round);
     });
     return n;
   }
@@ -139,9 +142,20 @@ export class Windows {
     return new Set([...this.streams.values(), ...this.away.keys()]);
   }
 
+  private report(n: number, round: Round) {
+    round.unheard = !this.say(round.from, { type: "windows", do: "found", round: n, ...round.found });
+  }
+
+  /** Writes `event` on the streams of `window`; false where it has none. */
   private say(window: string, event: object) {
     const data = `data: ${JSON.stringify(event)}\n\n`;
-    for (const [res, id] of this.streams) if (id === window && !res.writableEnded && !res.destroyed) res.write(data);
+    let said = false;
+    for (const [res, id] of this.streams)
+      if (id === window && !res.writableEnded && !res.destroyed) {
+        res.write(data);
+        said = true;
+      }
+    return said;
   }
 
   private question(window: string, q: Asked, ms: number): Promise<Came> {
