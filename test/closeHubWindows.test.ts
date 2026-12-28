@@ -33,8 +33,10 @@ async function rig() {
     }).then((r) => assert.equal(r.status, 200));
   await enter(other);
   await enter(hub);
-  const open = async () => {
+  /** A window of the hub; `before` runs on its page before the page is loaded. */
+  const open = async (before?: (page: Page) => Promise<unknown>) => {
     const page = await (await app.browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    await before?.(page);
     await page.goto(app.url);
     await page.getByRole("treeitem", { name: /^index\.md/ }).waitFor();
     return page;
@@ -189,6 +191,26 @@ test("both windows hold one: the question names both, and Don't save drops both"
     await start(a).waitFor();
     assert.doesNotMatch(read("one"), /First words/);
     assert.doesNotMatch(read("two"), /Second words/);
+  } finally {
+    await close();
+  }
+});
+
+test("Close hub pressed before the window's event stream is open closes the hub once it is", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const r = await rig(),
+    { open, close } = r;
+  try {
+    const other = await open();
+    let stream!: Awaited<ReturnType<typeof held>>;
+    const page = await open(async (p) => (stream = await held(p, "/events", "GET")));
+    const answered = other.waitForResponse((res) => res.url().endsWith("/api/windows/answer"));
+    await menu(page, /^Close hub/);
+    await answered; // the round is over now, and the page that asked has had no stream to hear it on
+    stream.go();
+    await start(page).waitFor({ timeout: 8000 });
   } finally {
     await close();
   }
