@@ -219,9 +219,10 @@ export class Sessions {
     }
     entry.lease = lease.id;
     try {
-      if (remote && (lease.backend !== "podman" || !lease.readonly))
-        throw new Error("Shared Julia needs a read-only Podman workspace.");
+      // Paperboat's own reason first; a guest's cell then runs in nothing but the container it asked for
       if (lease.state === "failed") throw new Error(lease.error ?? `${lang} failed to start`);
+      if (remote && (lease.backend !== "podman" || !lease.readonly))
+        throw new Error(say("malachite.msg.share-julia-box").title);
       entry.abort.signal.throwIfAborted();
       const rt = await Runtime.connect(path.join(lease.ipc, "runtime.sock"), 120_000, entry.abort.signal);
       rt.onClose = () => {

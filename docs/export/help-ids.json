@@ -1133,6 +1133,11 @@
       "title": "the host hasn't let you run code in this hub"
     },
     {
+      "id": "malachite.msg.share-julia-box",
+      "kind": "message",
+      "title": "a shared hub runs Julia only in Podman, where it can't change the hub's files: install or update podman (podman.io) on the computer that shares the hub"
+    },
+    {
       "id": "malachite.msg.share-hidden",
       "kind": "message",
       "title": "{path} isn't open to other computers"
