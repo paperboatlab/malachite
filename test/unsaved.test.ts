@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { makeHub, skip, startApp, tempDir, TOLD, waitForFile, type Told } from "./browser.ts";
+import { makeHub, PAPERBOAT_WINDOW, skip, startApp, tempDir, TOLD, waitForFile, type Told } from "./browser.ts";
 
 const cannot =
   skip || (process.platform === "win32" || process.getuid?.() === 0 ? "a read-only folder can't be made here" : false);
@@ -520,3 +520,33 @@ test("closing the window: each file with unsaved work is named, and Save writes 
     await close();
   }
 });
+
+// The Hub window's "Open hub page" leaves the page in the same go as the answer: what was answered isn't asked about a
+// second time, by the browser's own "Leave site?". `leave` stands for it: it says whether the page still holds on.
+const LEAVES = `${PAPERBOAT_WINDOW} window.paperboatWindow.onLeave = (ask) => { window.leave = () => ask(() => {
+  const e = new Event("beforeunload", { cancelable: true });
+  dispatchEvent(e);
+  window.held = e.defaultPrevented;
+}); return () => {}; };`;
+for (const answer of ["Save", "Don't save"])
+  test(`leaving the page, ${answer}: the page no longer holds on to what was answered`, {
+    skip: cannot,
+    timeout: 90_000,
+  }, async () => {
+    const { page, readOnly, close } = await rig(LEAVES);
+    try {
+      await show(page, "one");
+      readOnly("one", true);
+      await typeIn(page, "one", " First words.");
+      await failed(page, "one").first().waitFor();
+      readOnly("one", false);
+      await page.evaluate(() => (window as unknown as { leave: () => void }).leave());
+      await question(page)
+        .getByRole("button", { name: answer, exact: answer === "Save" })
+        .click();
+      await page.waitForFunction(() => "held" in window);
+      assert.equal(await page.evaluate(() => (window as unknown as { held: boolean }).held), false);
+    } finally {
+      await close();
+    }
+  });
