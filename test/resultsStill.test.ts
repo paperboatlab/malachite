@@ -151,3 +151,21 @@ test("data over the limit is not read to its end, the same file is read once, an
   assert.equal(read, reads);
   assert.equal(open, 0);
 });
+
+test("a CSV's numbers along an axis never read the same, a Unix time or a narrow range of a large value", {
+  skip,
+}, async () => {
+  const rows = [0, 1, 2, 3].map((i) => `${1766700000 + i * 200},${1000000 + i}`);
+  const html = await page({ "a.md": "![[log.csv]]\n", "log.csv": `t,count\n${rows.join("\n")}\n` });
+  for (const svg of html.match(/<svg class="rd-plot(-small)?"[\s\S]*?<\/svg>/g)!) {
+    for (const anchor of ["middle", "end"]) {
+      // the last middle text is the axis' name, not a number
+      const found = [...svg.matchAll(new RegExp(`<text[^>]* text-anchor="${anchor}"[^>]*>([^<]*)<`, "g"))].map(
+        (m) => m[1],
+      );
+      const numbers = found.filter((t) => /^-?[\d.]+(e[+-]?\d+)?$/.test(t!));
+      assert.ok(numbers.length > 1, `${anchor}: ${found}`);
+      assert.equal(new Set(numbers).size, numbers.length, `${anchor}: ${numbers}`);
+    }
+  }
+});

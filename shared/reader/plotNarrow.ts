@@ -2,13 +2,36 @@
 // wide one scaled down would have text of 4 px. app.css shows the one or the other by the card's width; the other is not
 // shown at all, so it is neither read aloud, found nor copied. The narrow one is drawn `NARROW` wide, keeps its 10 px
 // text and is thinned for that width. A plot's names are the page's text, once for both, in as many rows as they need
-// (a results file's title too): the drawings have none. Pure, no DOM.
+// (a results file's title too): the drawings have none. Both a CSV's plot and a results file's are drawn by the kit.
+// Pure, no DOM.
 
 export const NARROW = 360;
 /** How large a results file's wide drawing is made. */
 export const WIDE = { width: 720, height: 338 };
 /** How high its narrow one is with up to three axes. */
 const HIGH = 278;
+
+/** The page's colours, so that one picture follows its theme. */
+export const INKS = {
+  paper: "none",
+  ink: "currentColor",
+  muted: "var(--text-muted)",
+  grid: "var(--line)",
+  strong: "var(--line-strong)",
+  series: [1, 2, 3, 4, 5, 6].map((i) => `var(--series-${i})`),
+  font: "var(--font-mono)",
+};
+
+/** A name for an element of a picture, its own in a page of several: a path as letters and digits. */
+export const idOf = (s: string) => `pbr-${s.replace(/[^A-Za-z0-9]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)}`;
+
+/** The kit's drawing as the page takes it: its class, what it is read as (`label`, escaped), and ids of its own (the
+ *  drawing's own text has no `<` and no `"` in it: these are its elements). */
+export const marked = (svg: string, cls: string, ids: string, label: string) =>
+  svg
+    .replace("<svg ", () => `<svg class="${cls}" role="img" aria-label="${label}" `)
+    .replaceAll('<clipPath id="', `<clipPath id="${ids}-`)
+    .replaceAll('clip-path="url(#', `clip-path="url(#${ids}-`);
 
 export const twice = (wide: string, narrow: string) =>
   `<div class="rd-wide">${wide}</div><div class="rd-narrow">${narrow}</div>`;
@@ -62,6 +85,10 @@ export function thinPath(d: string): string {
     )
     .join("");
 }
+
+/** A drawing's lines thinned for its width. */
+export const thinDrawing = (svg: string) =>
+  svg.replace(/<path d="([^"]*)"/g, (_, d: string) => `<path d="${thinPath(d)}"`);
 
 /** How the narrow drawing of a results file with `axes` of them is made: side by side as the view has them, and from
  *  four on a lane for each, since four side by side leave the plot no width. */

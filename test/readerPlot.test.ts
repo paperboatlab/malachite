@@ -60,7 +60,7 @@ test("a CSV's plot: every number of its axes is inside it", { skip, timeout: 60_
       cut.push(
         ...(await page.locator(SHOWN).evaluate((svg) => {
           const box = svg.getBoundingClientRect();
-          return [...svg.querySelectorAll(".rd-plot-tick text")]
+          return [...svg.querySelectorAll("text")]
             .filter((t) => {
               const r = t.getBoundingClientRect();
               return r.left < box.left || r.right > box.right;
@@ -103,7 +103,7 @@ test("Read mode: every line of a CSV's plot is named over it, no name cut off or
       const plots = await page.locator(".csvplot").evaluateAll((all) =>
         all.map((plot) => {
           const box = plot.getBoundingClientRect(),
-            frame = [...plot.querySelectorAll(".rd-plot-frame")]
+            frame = [...plot.querySelectorAll('svg > rect[fill="none"]')]
               .map((f) => f.getBoundingClientRect())
               .find((r) => r.width)!,
             names = [...plot.querySelectorAll(".rd-plot-legend > *")].map((el) => el.getBoundingClientRect());
@@ -159,7 +159,7 @@ test("an exported site: a CSV's lines and their names in the colours of the note
       const inNote = await strokes(".pb-plot2d-legend-btn line");
       await page.goto(`${url}site/`);
       await page.locator(".mr-root svg.rd-plot").waitFor({ timeout: 15_000 });
-      assert.deepEqual(await strokes("svg.rd-plot .rd-plot-line"), inNote, `${colorScheme}: the lines`);
+      assert.deepEqual(await strokes("svg.rd-plot > path"), inNote, `${colorScheme}: the lines`);
       assert.deepEqual(await strokes(".rd-plot-legend path"), inNote, `${colorScheme}: beside their names`);
       assert.equal(new Set(inNote).size, 6);
       seen.push(inNote);
