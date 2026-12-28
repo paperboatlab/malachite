@@ -8,6 +8,7 @@ import type { EditorView } from "@codemirror/view";
 import {
   commandKey,
   DocsScope,
+  download,
   type Example,
   readStored,
   type Theme,
@@ -24,7 +25,7 @@ import {
 } from "@paperboatlab/ui";
 import { editorOf, editorPatch, type EditorSettings, orderTabs } from "@paperboatlab/ui/editor";
 import { DocsWindow, normalizeReaderMargin, READER_MARGINS } from "@paperboatlab/ui/reader";
-import type { FileEntry, FileTreeHandle } from "@paperboatlab/ui/files";
+import { type FileEntry, type FileTreeHandle, GoneBanner } from "@paperboatlab/ui/files";
 import {
   baseName,
   fileClick,
@@ -79,7 +80,6 @@ import { useHubNeeds } from "./hubNeeds.ts";
 import { useHubPageActs } from "./hubPageActs.ts";
 import { LinksPanel } from "./LinksPanel.tsx";
 import type { CodeLook } from "./Note.tsx";
-import { GoneBanner } from "./GoneBanner.tsx";
 import { NoteBay } from "./NoteBay.tsx";
 import { useNoteEditing } from "./noteEditing.tsx";
 import { mergeView } from "@paperboatlab/collab/merge/view";
@@ -766,6 +766,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
           people: sharedView ? sharedView.files[e.path] : present.filter((p) => p.path === e.path).map((p) => p.disc),
           ...(badge ? { badge } : {}),
           ...(e.icon ? { icon: e.icon } : {}),
+          // the Open picker says these (the kit's OpenFile)
+          ...(e.kind === "file" ? { modifiedAt: e.mtime, size: e.size } : {}),
         });
         if (e.children) walk(e.children, depth + 1);
         if (e.children?.length && out.length === at) out.pop(); // a folder of minor files only (views/): hidden with them
@@ -1330,12 +1332,14 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     notSaved: !!current && (clashed(current) || unsent.has(current) || !!gone.of(current)?.said),
                     gone: current && gone.of(current)?.said && (
                       <GoneBanner
-                        path={current}
-                        gone={gone.of(current)!}
-                        words={gone.words(current)}
-                        text={() => goneRef.current.textOf(current)}
-                        onRestore={(entry) => void goneRef.current.restore(current, entry)}
+                        className="file-strip"
+                        onRestore={
+                          gone.of(current)!.trash &&
+                          (() => void goneRef.current.restore(current, gone.of(current)!.trash!))
+                        }
                         onSaveAs={() => goneRef.current.saveAs(current)}
+                        onDownload={() => download(baseName(current), new Blob([goneRef.current.textOf(current)]))}
+                        why={gone.of(current)!.why}
                       />
                     ),
                     unsaved,

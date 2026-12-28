@@ -86,6 +86,8 @@ export function fakeDaemon(
     execLog?: string | string[];
     execError?: string;
     keeps?: boolean;
+    /** What a lease says in place of the usual, as a Paperboat that gives something else than was asked. */
+    lease?: object;
     /** While there is one, a lease isn't answered: its runtime is still starting. */
     starting?: Promise<unknown>;
     /** Set here: sends an event to who is connected. */
@@ -130,6 +132,7 @@ export function fakeDaemon(
               readonly: m.args.readonly,
               log,
               readonly_paths: o.keeps === false ? [] : (m.args.readonly_paths ?? []),
+              ...o.lease,
             });
             result = leases.get(id);
           } else if (m.op === "ps") {

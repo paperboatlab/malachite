@@ -2,15 +2,36 @@
 // wide one scaled down would have text of 4 px. app.css shows the one or the other by the card's width; the other is not
 // shown at all, so it is neither read aloud, found nor copied. The narrow one is drawn `NARROW` wide, keeps its 10 px
 // text and is thinned for that width. A plot's names are the page's text, once for both, in as many rows as they need
-// (a results file's title too): the kit draws them in one line, which runs off the picture's edge. Pure, no DOM.
+// (a results file's title too): the drawings have none. Both a CSV's plot and a results file's are drawn by the kit.
+// Pure, no DOM.
 
 export const NARROW = 360;
-/** How large the kit draws the wide one of a results file (its own default, said so that the two agree). */
-export const WIDE = { width: 720, height: 360 };
-/** How high the kit draws the narrow one of a results file with one or two axes. */
-const HIGH = 300;
-/** The kit's room for its row of names under a drawing (its `LEGEND_H`), given back when they are taken out. */
-const NAMES_H = 22;
+/** How large a results file's wide drawing is made. */
+export const WIDE = { width: 720, height: 338 };
+/** How high its narrow one is with up to three axes. */
+const HIGH = 278;
+
+/** The page's colours, so that one picture follows its theme. */
+export const INKS = {
+  paper: "none",
+  ink: "currentColor",
+  muted: "var(--text-muted)",
+  grid: "var(--line)",
+  strong: "var(--line-strong)",
+  series: [1, 2, 3, 4, 5, 6].map((i) => `var(--series-${i})`),
+  font: "var(--font-mono)",
+};
+
+/** A name for an element of a picture, its own in a page of several: a path as letters and digits. */
+export const idOf = (s: string) => `pbr-${s.replace(/[^A-Za-z0-9]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)}`;
+
+/** The kit's drawing as the page takes it: its class, what it is read as (`label`, escaped), and ids of its own (the
+ *  drawing's own text has no `<` and no `"` in it: these are its elements). */
+export const marked = (svg: string, cls: string, ids: string, label: string) =>
+  svg
+    .replace("<svg ", () => `<svg class="${cls}" role="img" aria-label="${label}" `)
+    .replaceAll('<clipPath id="', `<clipPath id="${ids}-`)
+    .replaceAll('clip-path="url(#', `clip-path="url(#${ids}-`);
 
 export const twice = (wide: string, narrow: string) =>
   `<div class="rd-wide">${wide}</div><div class="rd-narrow">${narrow}</div>`;
@@ -65,33 +86,12 @@ export function thinPath(d: string): string {
     .join("");
 }
 
-/** The kit's row of names under a drawing, each a swatch and its words: it runs off a narrow picture. */
-const KIT_NAME =
-  /<line [^>]*? stroke="([^"]*)" stroke-width="2"( stroke-dasharray="[^"]*")?\/>\n<text [^>]*>([^<]*)<\/text>\n/g;
-
-/** How the kit is asked for the narrow drawing of a results file whose wide one is `wide`: its axes side by side as the
- *  view has them, and from four on a lane for each, since four side by side leave the plot no width. */
-export function narrowSize(wide: string): { width: number; height: number; layout?: "lanes" } {
-  const axes = wide.split('transform="rotate(-90 ').length - 1;
-  return axes > 3 ? { width: NARROW, height: 66 + axes * 150, layout: "lanes" } : { width: NARROW, height: HIGH };
-}
-
-/** The kit's drawing, made `width` by `height`, without its row of names and the room that had; the names apart, to
- *  stand as the page's text (`namesHtml`). */
-export function takeNames(svg: string, { width, height }: { width: number; height: number }) {
-  const names = [...svg.matchAll(KIT_NAME)].map(([, colour, attrs, label]) => ({ colour, attrs, label }));
-  const high = names.length ? height - NAMES_H : height;
-  return {
-    names,
-    svg: svg
-      .replace(KIT_NAME, "")
-      .replace(
-        `height="${height}" viewBox="0 0 ${width} ${height}"`,
-        `height="${high}" viewBox="0 0 ${width} ${high}"`,
-      ),
-  };
-}
-
 /** A drawing's lines thinned for its width. */
 export const thinDrawing = (svg: string) =>
   svg.replace(/<path d="([^"]*)"/g, (_, d: string) => `<path d="${thinPath(d)}"`);
+
+/** How the narrow drawing of a results file with `axes` of them is made: side by side as the view has them, and from
+ *  four on a lane for each, since four side by side leave the plot no width. */
+export function narrowSize(axes: number): { width: number; height: number; layout?: "lanes" } {
+  return axes > 3 ? { width: NARROW, height: 44 + axes * 150, layout: "lanes" } : { width: NARROW, height: HIGH };
+}

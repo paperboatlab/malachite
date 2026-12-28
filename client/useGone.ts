@@ -1,6 +1,7 @@
 // The open files that aren't there any more: somebody put one in the trash, or it was deleted. Its text stays in the
-// window, with what can be done about it (GoneBanner.tsx), and nothing is written to it until it is back.
+// window, with what can be done about it (the kit's GoneBanner), and nothing is written to it until it is back.
 import type { Ask } from "@paperboatlab/ui";
+import { goneTitle, tookFile } from "@paperboatlab/ui/files";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { useReducer, useState } from "react";
 import { split } from "../shared/frontmatter.ts";
@@ -35,7 +36,7 @@ export function useGone() {
       has: (p: string) => all.has(p),
       paths: () => [...all.keys()],
       /** What is said of it. */
-      words: (p: string) => (all.get(p)?.trash ? "Moved to the trash" : "This file is no longer there"),
+      words: (p: string) => goneTitle(!!all.get(p)?.trash),
       put(p: string, what: Partial<Gone>) {
         all.set(p, { text: "", from: p, ...all.get(p), ...what });
         redraw();
@@ -65,10 +66,10 @@ export function useGone() {
   return store;
 }
 
-/** The trash entry that took `p`: one made since this window had it (at `since`), not an older one of its name. */
+/** The trash entry that took `p`, which this window had at `since`. */
 const taking = (p: string, since: number) =>
   api.trashed().then(
-    (list) => list.find((t) => under(p, t.path) && t.age <= Date.now() - since),
+    (list) => tookFile(list, p, since),
     () => undefined,
   );
 

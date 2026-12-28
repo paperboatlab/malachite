@@ -3,9 +3,9 @@
 // what stands beside its name (results.ts). Reading a file takes time, and a note is drawn in one go: `renderResults`
 // draws the note once to learn which files it shows, reads them, then draws it with them. Bundled for the server alone
 // (render.server.ts).
-import { PbrError, type PbrBytes, readResults, resultsSvg, type SvgInks } from "@paperboatlab/ui/pbr/node";
+import { figureSvg, PbrError, type PbrBytes, readResults, resultsFigure } from "@paperboatlab/ui/pbr/node";
 import { esc } from "./embeds.ts";
-import { namesHtml, narrowSize, takeNames, thinDrawing, twice, WIDE } from "./plotNarrow.ts";
+import { idOf, INKS, marked, namesHtml, NARROW, narrowSize, twice, WIDE } from "./plotNarrow.ts";
 import { type ReaderHub, renderNote } from "./render.ts";
 import { resultsFacts, type ResultsFacts, type StillResults, viewNamed } from "./results.ts";
 
@@ -21,20 +21,6 @@ export type ResultsFiles = {
 /** The most text a picture is drawn from: a longer run is for the app, or for the note's own plot. */
 export const STILL_MAX = 32 << 20;
 class TooLong extends Error {}
-
-/** The page's colours, so that one picture follows its theme. */
-const INKS: SvgInks = {
-  paper: "none",
-  ink: "currentColor",
-  muted: "var(--text-muted)",
-  grid: "var(--line)",
-  strong: "var(--line-strong)",
-  series: [1, 2, 3, 4, 5, 6].map((i) => `var(--series-${i})`),
-  font: "var(--font-mono)",
-};
-
-/** A name for an element of the picture, its own in a page of several: a path as letters and digits. */
-const idOf = (s: string) => `pbr-${s.replace(/[^A-Za-z0-9]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)}`;
 
 /** What was drawn last, by file, version and view: a page is asked for more often than a run is made. */
 const kept = new Map<string, StillResults>();
@@ -88,26 +74,29 @@ async function draw(at: PbrBytes, path: string, part: string, most: number): Pro
     const name = part ? `${path}#${part}` : path,
       id = idOf(name),
       label = esc(name);
-    // the drawing's own text has no `<` and no `"` in it: these are its elements (a `$` in the name is a letter here)
-    const marked = (svg: string, cls: string, ids: string) =>
-      svg
-        .replace("<svg ", () => `<svg class="${cls}" role="img" aria-label="Plot of ${label}" `)
-        .replaceAll('<clipPath id="', `<clipPath id="${ids}-`)
-        .replaceAll('clip-path="url(#', `clip-path="url(#${ids}-`);
-    // the kit's picture at a size, its title and names left to the page's text
-    const drawing = async (size: ReturnType<typeof narrowSize>) => {
+    // the kit's picture at a size, its title and names left to the page's text; `px` thins a long run for it
+    const drawing = async (size: ReturnType<typeof narrowSize>, px?: number) => {
       left = most; // the tables are read again
-      return takeNames(await resultsSvg(r, { view, inks: INKS, title: false, ...size }), size);
+      const fig = await resultsFigure(r, { view, title: false, layout: size.layout, px });
+      return { fig, svg: figureSvg({ ...fig, legend: [] }, { ...size, inks: INKS }) };
     };
     const wide = await drawing(WIDE),
-      narrow = await drawing(narrowSize(wide.svg));
+      narrow = await drawing(narrowSize(wide.fig.axes.length), NARROW);
+    const names = wide.fig.legend.map((l) => ({
+      colour: INKS.series[l.slot % INKS.series.length],
+      attrs: l.dash.length ? ` stroke-dasharray="${l.dash.join(" ")}"` : "",
+      label: esc(l.unit ? `${l.label} · ${l.unit}` : l.label),
+    }));
     const title = r.manifest.title;
     return {
       ...known,
       svg:
         (typeof title === "string" && title ? `<div class="rd-plot-title">${esc(title)}</div>` : "") +
-        twice(marked(wide.svg, "rd-plot", id), thinDrawing(marked(narrow.svg, "rd-plot-small", `${id}-small`))) +
-        (wide.names.length ? namesHtml(wide.names) : ""),
+        twice(
+          marked(wide.svg, "rd-plot", id, `Plot of ${label}`),
+          marked(narrow.svg, "rd-plot-small", `${id}-small`, `Plot of ${label}`),
+        ) +
+        (names.length ? namesHtml(names) : ""),
     };
   } catch (e) {
     const none = e instanceof PbrError && (e.reason === "zip" || e.reason === "not-container");

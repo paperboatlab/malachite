@@ -10,6 +10,7 @@ import {
   MenuKey,
   RemoveKey,
   Spinner,
+  TextField,
   type IconName,
   type MenuEntry,
 } from "@paperboatlab/ui";
@@ -149,15 +150,12 @@ export function PropsEditor({
                 <Icon name="chevron-down" />
               </MenuKey>
             ) : (
-              <input
-                key={v}
+              <TextField
                 className="pv"
-                defaultValue={v}
+                value={v}
                 aria-label={k}
                 type={/^\d{4}-\d\d-\d\d$/.test(v) ? "date" : "text"}
-                // the field drops a text's line ends: that alone is no change
-                onBlur={(e) => e.target.value !== v.replace(/[\r\n]/g, "") && set(k, e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+                onDone={(text) => set(k, text)}
               />
             )}
             {k === "created" && <span className="auto">set by Malachite</span>}

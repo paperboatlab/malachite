@@ -2084,6 +2084,14 @@
       "fix": "Ask the host to allow it."
     },
     {
+      "id": "malachite.msg.share-julia-box",
+      "level": "error",
+      "from": "server",
+      "title": "a shared hub runs Julia only in Podman, where it can't change the hub's files: install or update podman (podman.io) on the computer that shares the hub",
+      "meaning": "A cell run from another computer runs in a Podman container that can't change the hub's files. This computer couldn't give it one, so nothing ran.",
+      "fix": "On the computer that shares the hub, install Podman (podman.io), or update it and Paperboat, then run the cell again."
+    },
+    {
       "id": "malachite.msg.share-hidden",
       "level": "error",
       "from": "server",

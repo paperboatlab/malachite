@@ -4,6 +4,8 @@
 // tokenizer per language, not a grammar: it names what a reader's eye picks out, and leaves everything else as it was.
 // A language it doesn't know is the text, escaped.
 
+import { RESERVED_WORDS } from "@paperboatlab/ui/modelica/words";
+
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -30,11 +32,6 @@ const SHELL_IN = new RegExp(
   String.raw`(?<=(?<![\w./:=~-])(?:for|case|select)[ \t]+[^\s;&|]+[ \t]+)in${SHELL_END}`,
   "y",
 );
-const MODELICA_KW = `algorithm and annotation block break class connect connector constant constrainedby der discrete each else
-  elseif elsewhen encapsulated end enumeration equation expandable extends external false final flow for function if
-  import impure in initial inner input loop model not or outer output package parameter partial protected public pure
-  record redeclare replaceable return stream then true type when while within`;
-
 const CPP_KW = `alignas alignof asm auto break case catch class co_await co_return co_yield concept const const_cast
   consteval constexpr constinit continue decltype default delete do dynamic_cast else enum explicit export extern false
   final for friend goto if inline mutable namespace new noexcept nullptr operator override private protected public
@@ -131,7 +128,7 @@ const RULES: Record<string, Rule[]> = {
   modelica: [
     ["c", /\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*/y],
     ["s", /"(?:\\.|[^"\\])*"?/y],
-    ["k", words(MODELICA_KW)],
+    ["k", words([...RESERVED_WORDS].join(" "))],
     ["n", NUMBER],
     ["t", /\b(?:Real|Integer|Boolean|String)\b/y],
     ["f", /\b[A-Za-z_]\w*(?=\()/y],

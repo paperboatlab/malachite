@@ -168,6 +168,31 @@ test("the request that Paperboat starts with is told that each person's right co
   }
 });
 
+test("a cell run from another computer says why no Julia started: Paperboat's reason, else what to install", async () => {
+  const t = await rig();
+  try {
+    const ada = t.person("Ada", "run"),
+      a = await ada.stream("ada-window-1");
+    await until(() => a.of("cells").length === 1);
+    const [slow] = await ada.hashes();
+    const failed = () => a.of("session").filter((e) => e.state === "failed");
+    for (const [lease, said] of [
+      // Paperboat gave something else than the Podman container that was asked for
+      [{ backend: "docker" }, /only in Podman.*install or update podman \(podman\.io\)/],
+      // it gave a reason of its own
+      [{ state: "failed", readonly: false, error: "there is no room left" }, /^there is no room left$/],
+    ] as const) {
+      const before = failed().length;
+      t.daemon.lease = lease;
+      assert.equal(await ada.status("run", { path: "a.md", hash: slow }), 200);
+      await until(() => failed().length > before);
+      assert.match(failed().at(-1)!.error, said);
+    }
+  } finally {
+    await t.close();
+  }
+});
+
 test("one may run and one may only edit: requests, events, the page, live editing over requests and a socket", async () => {
   const t = await rig();
   try {

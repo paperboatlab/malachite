@@ -29,6 +29,7 @@ import { baseName } from "@paperboatlab/ui/workspace";
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type Dispatch,
   type JSX,
@@ -108,7 +109,7 @@ export type NoteBayProps = {
   noteMenu: (at?: number | null) => MenuEntry[];
   /** The shown file waits for the answer about another's change. */
   notSaved: boolean;
-  /** The line over a file that is in the trash or deleted (GoneBanner.tsx). */
+  /** The line over a file that is in the trash or deleted (the kit's GoneBanner). */
   gone: ReactNode;
   /** The note column's width (Settings › Malachite › Margin, client/App.tsx): 580px, 760px or 100%. */
   noteDocMax: string;
@@ -234,6 +235,9 @@ export function NoteBay(o: NoteBayProps) {
     typed,
   } = o;
   const { current, preview, pinned, setPinned } = useTabs();
+  // the note shown now: a property's text is also taken as its field goes, and must not reach another note
+  const shownNote = useRef(note?.path);
+  shownNote.current = note?.path;
   const [lines, setLines] = useState(0);
   const icon = fileIconFor(current ?? "", "file").icon;
   const typeLabel = note ? "Markdown" : t.toUpperCase();
@@ -428,9 +432,10 @@ export function NoteBay(o: NoteBayProps) {
               {ctx && <PointerMenu at={ctx} label="Note" entries={noteMenu(null)} onClose={() => setCtx(null)} />}
               <div className="livecol">
                 <PropsEditor
+                  key={note.path}
                   props={liveProps}
                   sealed={note.sealed || ro}
-                  onChange={setProps}
+                  onChange={(next) => shownNote.current === note.path && setProps(next)}
                   choices={(k) => {
                     const used = valuesIn(
                       items.filter((i) => i.type === "md"),
