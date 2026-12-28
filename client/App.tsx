@@ -90,7 +90,7 @@ import { useServerEvents } from "./serverEvents.ts";
 import { useSteadyKeys } from "./steadyKeys.ts";
 import { goneNotes, useGone } from "./useGone.ts";
 import { SharedStates } from "./sharedStates.ts";
-import { appBase, cellsSaid, guest, onCells, sharedHub } from "./guest.ts";
+import { appBase, cellsSaid, guest, noCells, onCells, sharedHub } from "./guest.ts";
 import { freshUrl, onBack, onLeft, onWay, showsHub, tell, waitForHub, wayNow } from "./connection.ts";
 import { useFocusBack } from "./focusBack.ts";
 import { StartPage } from "./StartPage.tsx";
@@ -106,7 +106,7 @@ import { useLive } from "./useLive.ts";
 import { useDraft } from "./useDraft.ts";
 import { FILES_W, LINKS_W, NOTE_MIN, ROW_FIXED } from "./widths.ts";
 import { useViewFiles } from "./useViewFiles.ts";
-import { useWindowActions } from "./windowActions.ts";
+import { asked, useWindowActions } from "./windowActions.ts";
 import { useWindowCommands } from "./windowCommands.tsx";
 import { WindowDialogs } from "./WindowDialogs.tsx";
 import { WindowRail } from "./WindowRail.tsx";
@@ -255,6 +255,24 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const notes = useToasts();
   const opener = useOpening(); // a hub on its way: Start, the well and Open a hub say so
   const { toasts, show, dismiss, copy } = notes;
+  // the host took the right to run while the page is open: it is said once, and what this window asked for and still
+  // waits reads skipped at once (the server has dropped it, sessions.ts)
+  useEffect(
+    () =>
+      onCells(() => {
+        if (!noCells()) return;
+        show(toast("malachite.msg.share-cells-off"));
+        setRuns((m) =>
+          Object.fromEntries(
+            Object.entries(m).map(([hash, r]) => [
+              hash,
+              r.state === "queued" && asked.has(hash) ? { ...r, state: "skipped" } : r,
+            ]),
+          ),
+        );
+      }),
+    [show],
+  );
   // what the page only read isn't said while the window waits for its server: it is read again then (connection.ts)
   const fail: typeof notes.fail = useCallback(
     (e, title) => (e instanceof NoAnswer && e.again && e.read ? -1 : notes.fail(e, title)),

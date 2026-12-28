@@ -93,6 +93,8 @@ export class Sessions {
   /** What a session's results files are told to, by its lease: the run card it ran last. */
   private wrote = new Map<string, (e: Record<string, unknown>) => void>();
   private where = new WeakMap<Run, { path: string; title: string }>(); // for the peek, never saved with the run
+  /** The cells that wait their turn for somebody who may lose the right: each skips itself if they have (`withdraw`). */
+  private waiting = new Set<() => void>();
   /** The hub closed (`stop`): no session starts for it again, and its queued cells don't run. */
   private closed = false;
 
@@ -351,6 +353,11 @@ export class Sessions {
       });
   }
 
+  /** Somebody may run no more: their cells that wait are skipped now, not when their turns come. */
+  withdraw() {
+    for (const drop of this.waiting) drop();
+  }
+
   /** Queues a cell behind its language's queue and `after` (the cell before it in a Run all). */
   private queue(rel: string, n: Note, cell: Cell, after?: Promise<Run>): { run: Run; done: Promise<Run> } {
     const noteId = typeof n.props.id === "string" ? n.props.id : rel,
@@ -391,8 +398,17 @@ export class Sessions {
       skip();
       return true;
     };
+    const drop = () => {
+      if (permit && !permit()) {
+        this.waiting.delete(drop);
+        skip();
+      }
+    };
+    if (permit) this.waiting.add(drop);
     const next = Promise.all([prev, after])
       .then(async ([, before]) => {
+        this.waiting.delete(drop);
+        if (run.state === "skipped") return; // dropped already (withdraw)
         // the hub closed or who asked may run no more before its turn, or a cell before it failed
         if (this.closed || (permit && !permit()) || (before && before.state !== "done")) return skip();
         run.state = "running";

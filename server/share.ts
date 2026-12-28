@@ -116,6 +116,8 @@ export type ShareOf = {
   /** Whether a path is a file of the app's page (dist/). */
   isPage: (pathname: string) => boolean;
   answer: (req: http.IncomingMessage, res: http.ServerResponse, guest: Guest) => Promise<unknown>;
+  /** A person's right became less: what they asked for and hasn't begun is over. */
+  narrowed?: () => void;
   /** The live notes of the hub (live.ts): each window's stream is its own. */
   live?: Live;
   maxPayload?: number;
@@ -217,7 +219,12 @@ export class Share {
     const may = req.headers["x-paperboat-person-may"];
     if (typeof may !== "string") return;
     for (const [session, p] of this.people.gateway)
-      if (p.id === person.id) p.may = this.told.get(session) ?? (may === "run" ? "run" : "edit");
+      if (p.id === person.id) this.rightIs(p, this.told.get(session) ?? (may === "run" ? "run" : "edit"));
+  }
+  private rightIs(p: Person, may: "run" | "edit") {
+    const less = p.may === "run" && may === "edit";
+    p.may = may;
+    if (less) this.o.narrowed?.();
   }
   /** Paperboat's message that a sign-in's right changed: the person's from now, with no request of theirs. One for a
    *  sign-in that has asked for nothing yet is kept for its first request. */
@@ -228,7 +235,7 @@ export class Share {
     for (const [other, p] of this.people.gateway)
       if (p.id === id) {
         this.told.set(other, may);
-        p.may = may;
+        this.rightIs(p, may);
       }
   }
 
