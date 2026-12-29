@@ -25,7 +25,7 @@ function settle(img: EventTarget | null, loaded: boolean) {
 }
 
 /** A picture alone in its figure that says no size (a drawing with a viewBox alone): in a box of no width it is drawn at
- *  none, where one with a size keeps it. Its img says `data-unsized` then, as the renderer writes it for a drawing of
+ *  none, where one with a size keeps it. Its img has the class `unsized` then, as the renderer writes it for a drawing of
  *  the hub. */
 function measure(img: EventTarget | null) {
   if (!(img instanceof HTMLImageElement)) return;
@@ -34,7 +34,7 @@ function measure(img: EventTarget | null) {
   if (!figure || !img.getClientRects().length) return;
   figure.style.width = "0";
   img.style.maxWidth = "none";
-  img.toggleAttribute("data-unsized", !img.offsetWidth);
+  img.classList.toggle("unsized", !img.offsetWidth);
   figure.style.width = img.style.maxWidth = "";
 }
 
