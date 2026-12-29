@@ -11,7 +11,7 @@ import {
   useFileHistory,
 } from "@paperboatlab/ui/files";
 import { folderOf } from "@paperboatlab/ui/hub";
-import { baseName, openInItem } from "@paperboatlab/ui/workspace";
+import { baseName, openInItem, under } from "@paperboatlab/ui/workspace";
 import {
   createElement,
   type Dispatch,
@@ -167,7 +167,6 @@ export function useFileActions(o: FileActionsOf) {
 
   // undo in Files: a rename or move, Move to trash and a new file, note or folder are steps of the
   // window's; Ctrl Z in the tree, the toast's key and Edit › Undo (while Files has the focus) take them back
-  const under = (x: string, from: string) => x === from || x.startsWith(`${from}/`);
   const moveIn = (x: string, from: string, to: string) => (under(x, from) ? to + x.slice(from.length) : x);
   /** What follows a move: tabs, pinned tabs, the shown file, the kept editor states and the root of the Graph's tree. */
   const movedTo = (from: string, to: string) =>
