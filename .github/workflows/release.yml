@@ -4,12 +4,14 @@ name: release
 # dist/, ...; scripts/pack.sh: with the one kit module the server imports, malachite#209), one per machine as paperboat
 # picks them (paperboat#605): malachite-<version>.tar.gz for Linux x86_64 (the plain name, as earlier releases) and
 # malachite-<version>-darwin-arm64.tar.gz for a Mac. A tag with a pre-release part (v0.1.0-beta.1) is a prerelease:
-# only the beta channel sees it.
+# only the beta channel sees it. The release is out with Linux's archives as soon as its jobs and journeys pass, and the
+# Mac's are added to it once the Mac's job does (publish-macos): GitHub often has no Mac, and nothing waits for one. When
+# there was none, Re-run failed jobs adds them later.
 
 on:
   push:
     tags: ['v*']
-  pull_request:  # a change to this file builds the archives at package.json's version, never publishes them
+  pull_request:  # a change to this file builds Linux's archives at package.json's version, never publishes them
     paths: [.github/workflows/release.yml]
   # by hand, on a branch or a commit: Linux's archive at package.json's version and the journeys on it. It publishes
   # nothing, whatever it is started on:  gh workflow run release.yml --ref <branch> [-f commit=<sha>]
@@ -53,7 +55,7 @@ jobs:
   # the Mac's archive: the same files, packed and started on an arm64 Mac (the app is Node's: nothing in it is built
   # for one machine, so this checks the archive runs there)
   macos-arm:
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name == 'push'  # never a pull request's: GitHub often has no Mac
     # the Mac of a tag's push is the one MAC_RELEASE_RUNNER names (arm64, macOS 15), where it is set; any other run's is
     # GitHub's. It needs no more than Xcode and node
     runs-on: ${{ github.event_name == 'push' && github.ref_type == 'tag' && vars.MAC_RELEASE_RUNNER || 'macos-15' }}
@@ -99,14 +101,34 @@ jobs:
     with: { app: malachite, artifacts: release, ref: 704334e84b95f37fe335f20a3a2a2eaea2510c2f }  # the same pin: the specs that go with the workflow
 
   publish:
-    needs: [journeys, macos-arm, index-entry]
+    needs: journeys
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v4
-        with: { pattern: "release*", merge-multiple: true }
+        with: { name: release }
+      - uses: actions/download-artifact@v4
+        with: { name: release-app }
       - run: gh release create "$GITHUB_REF_NAME" *.tar.gz --repo "$GITHUB_REPOSITORY" --generate-notes $(case $GITHUB_REF_NAME in *-*) echo --prerelease ;; esac)
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # the Mac's archives and the index's entry (it needs both systems'), added to the release once the Mac's job has passed.
+  # It can run any number of times: it replaces what the release has
+  publish-macos:
+    needs: [publish, macos-arm, index-entry]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: release-darwin-arm64 }
+      - uses: actions/download-artifact@v4
+        with: { name: release-app-darwin-arm64 }
+      - uses: actions/download-artifact@v4
+        with: { pattern: release-index-entry, merge-multiple: true }  # a prerelease has none
+      - run: gh release upload "$GITHUB_REF_NAME" *.tar.gz --clobber --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
