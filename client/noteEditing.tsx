@@ -2,7 +2,7 @@
 import { toggleComment } from "@codemirror/commands";
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import type { MenuEntry, useToasts } from "@paperboatlab/ui";
-import { paletteOf } from "@paperboatlab/ui/editor";
+import { type DocStates, paletteOf } from "@paperboatlab/ui/editor";
 import { folderOf } from "@paperboatlab/ui/hub";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { type RefObject, useEffect, useMemo, useRef } from "react";
@@ -29,6 +29,7 @@ import type { Draft } from "./useDraft.ts";
 import { useTocLook } from "./tocLook.ts";
 import { usePictureEditor } from "./Media.tsx";
 import type { SteadyKeys } from "./steadyKeys.ts";
+import type { KeptDrawings } from "./keptDrawings.ts";
 import type { Contents } from "../shared/reader/contents.ts";
 import type { tocFixes } from "./tocFixes.ts";
 
@@ -52,6 +53,8 @@ export type NoteEditingOf = {
   items: Item[];
   /** A key for each file that stays with it under a new name (steadyKeys.ts). */
   keys: SteadyKeys;
+  drawings: KeptDrawings;
+  states: DocStates;
   locked: string | undefined;
   lockedRef: RefObject<string | undefined>;
   look: CodeLook;
@@ -324,10 +327,11 @@ export function useNoteEditing(o: NoteEditingOf) {
     open,
     onLink,
     keepBackup,
-    reload,
     show,
     fail,
     keys,
+    drawings: o.drawings,
+    states: o.states,
     editPicture: picture.edit,
   });
   const editExt = useMemo(() => [editTables, dropExt], [editTables, dropExt]);

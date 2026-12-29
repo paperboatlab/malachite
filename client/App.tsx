@@ -88,7 +88,7 @@ import { OpenDialogs } from "./OpenDialogs.tsx";
 import { OtherPages } from "./OtherPages.tsx";
 import { useServerEvents } from "./serverEvents.ts";
 import { useSteadyKeys } from "./steadyKeys.ts";
-import { type Diagram, toSvg } from "../shared/diagram.ts";
+import { toSvg } from "../shared/diagram.ts";
 import { goneNotes, useGone } from "./useGone.ts";
 import { SharedStates } from "./sharedStates.ts";
 import { appBase, cellsSaid, guest, noCells, onCells, sharedHub } from "./guest.ts";
@@ -98,6 +98,7 @@ import { StartPage } from "./StartPage.tsx";
 import { PageProvider, useDialogs, useLayout, useTabs } from "./state/context.tsx";
 import { useNoteHistory } from "./noteHistory.ts";
 import { useTabActions } from "./tabActions.ts";
+import { useAsked, useKeptDrawings } from "./keptDrawings.ts";
 import type { TemplateShelf } from "./templateWords.ts";
 import { TopBar } from "./TopBar.tsx";
 import { useSharedHub, HubPeople } from "@paperboatlab/ui/workspace";
@@ -166,7 +167,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const { setAbout, setAsk, setNotHub, setSettings, unsaved, setUnsaved } = useDialogs();
   const askUnsaved = (path: string, run: () => void) => {
     const then = (answer: "save" | "drop") => {
-      if (answer === "drop") dropDraft(path);
+      if (answer === "drop") allUnsaved.dropDraft(path);
       run();
     };
     setUnsaved({ path, then });
@@ -318,6 +319,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     unsent,
     resolve: answer,
     later,
+    whyNot,
   } = useDraft({
     onMoved: (from, to) => movedToRef.current(from, to),
     gone,
@@ -356,6 +358,21 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     show,
     asking: !!unsaved,
   });
+  // the drawings not yet saved, and with them all that is asked about before it would go
+  const drawings = useKeptDrawings((p, svg) => {
+    reload();
+    if (currentRef.current === p) setPlain({ path: p, text: svg });
+  });
+  const changed = drawings.question();
+  const allUnsaved = useAsked({
+    texts: { unsavedFiles, textOf, saveAll, dropDraft, whyNot },
+    drawings,
+    saved: (p) => show(toast("malachite.msg.drawing-saved", { path: p })),
+    fail: (e) => fail(e),
+  });
+  // nothing is written into a file that is gone, a drawing's shown or not: it is asked about as Save as
+  const notThere = (p: string) =>
+    gone.has(p) || (drawings.of(p)?.base !== undefined && !items.some((i) => i.path === p));
   const { answerHub, answering, hubNeeds, installNeeds, needs, needsHub } = useHubNeeds({ fail, show });
   const currentRef = useRef(current);
   currentRef.current = current;
@@ -383,7 +400,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const plainView = useRef<EditorView | null>(null);
-  docStates.hold = (p) => p === currentRef.current || pinned.has(p) || unsavedFiles().includes(p);
+  docStates.hold = (p) =>
+    p === currentRef.current || pinned.has(p) || allUnsaved.unsavedFiles().includes(p) || drawings.held(p).length > 0;
   const sessionNote = useRef<Partial<Record<Lang, number>>>({});
 
   const wsId = ws?.hub ?? null;
@@ -423,9 +441,10 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       savedAgain(p);
       if (textOf(p) !== undefined) {
         dropDraft(p);
-        const asked = unsaved?.path ?? currentRef.current;
+        const about = unsaved?.path ?? currentRef.current;
         // a question about other windows' files too stays
-        if (unsaved && !unsaved.others && (unsaved.closing ? !unsavedFiles().length : asked === p)) setUnsaved(null);
+        if (unsaved && !unsaved.others && (unsaved.closing ? !allUnsaved.unsavedFiles().length : about === p))
+          setUnsaved(null);
         if (currentRef.current === p) load(p, true);
       }
     },
@@ -453,17 +472,17 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const steady = useSteadyKeys();
   const movedToRef = useRef<(from: string, to: string) => void>(() => {});
   const moved = useCallback((from: string, to: string) => movedToRef.current(from, to), []);
-  // the open drawing file as its surface holds it: Save as and Download write that
-  const drawing = useRef<() => Diagram | undefined>(null);
+  // a drawing not saved, as it is on screen: Save as and Download write that
   const drawn = (p: string) => {
-    const d = p === currentRef.current ? drawing.current?.() : undefined;
-    return d && toSvg(d);
+    const kept = drawings.of(p);
+    return kept && toSvg(kept.d);
   };
   const follow = (from: string, to: string) => {
     const at = (p: string) => (p === from || p.startsWith(`${from}/`) ? to + p.slice(from.length) : p);
     const named = <T extends { path: string }>(x: T | null) =>
       x && at(x.path) !== x.path ? { ...x, path: at(x.path) } : x;
     gone.moved(from, to); // first: nothing is written to a gone note under its new name either
+    drawings.moved(from, to);
     draftMoved(from, to);
     liveMoved(from, to);
     steady.moved(from, to);
@@ -526,8 +545,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const [leaving, setLeaving] = useState<{ open?: string }>();
   const leave = useCallback(
     // once: what asked for the switch says which file to open, and a second word of the switch doesn't
-    (open?: string) => (unsavedFiles().length ? waitForHub() : setLeaving((was) => was ?? { open })),
-    [unsavedFiles],
+    (open?: string) => (allUnsaved.unsavedFiles().length ? waitForHub() : setLeaving((was) => was ?? { open })),
+    [allUnsaved.unsavedFiles],
   );
   useEffect(() => onLeft(() => void (switching.current || leave())), [leave]);
   // as an effect: by then nothing of the page's asks whether to leave it (useDraft)
@@ -594,7 +613,10 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     currentRef,
     docStates,
     draft,
-    dropAll,
+    dropAll: () => {
+      dropAll();
+      drawings.clear();
+    },
     dropDraft,
     fail,
     gone,
@@ -709,6 +731,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     unsavedFiles,
     held: gone.has,
     ask: askUnsaved,
+    drawings,
   });
   // words typed here are only in a version now: one toast a note, for the last such version
   const keptToasts = useRef(new Map<string, number>());
@@ -872,7 +895,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     onDisk,
     liveLeft,
     saveAll,
-    dropDraft,
+    dropDraft: allUnsaved.dropDraft,
     load,
     rejoin,
     moved: movedTo,
@@ -1015,6 +1038,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     glance,
     items,
     keys: steady,
+    drawings,
+    states: docStates,
     locked,
     lockedRef,
     look,
@@ -1065,7 +1090,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     current,
     drawn,
     draft,
-    dropDraft,
+    dropDraft: allUnsaved.dropDraft,
     example,
     examples,
     fail,
@@ -1086,11 +1111,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     show,
     ws,
     wsRef,
-    saveAll,
+    saveAll: allUnsaved.saveAll,
     savingOf,
     setAside,
-    unsavedFiles,
-    held: gone.has,
+    unsavedFiles: allUnsaved.unsavedFiles,
+    held: notThere,
     switching,
     leave,
   });
@@ -1293,7 +1318,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     actions,
                     apps,
                     editorKey: steady.of,
-                    screen: drawing,
+                    drawings,
                     blockRun,
                     blocksApi,
                     closeTabs,
@@ -1351,7 +1376,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     runs,
                     setCtx,
                     setMode,
-                    setPlain,
                     setProps,
                     show,
                     stopCell,
@@ -1359,7 +1383,12 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     t,
                     tabItems,
                     typed,
-                    notSaved: !!current && (clashed(current) || unsent.has(current) || !!gone.of(current)?.said),
+                    notSaved:
+                      !!current &&
+                      (clashed(current) ||
+                        unsent.has(current) ||
+                        !!gone.of(current)?.said ||
+                        drawings.held(current).length > 0),
                     gone: current && gone.of(current)?.said && (
                       <GoneBanner
                         className="file-strip"
@@ -1446,13 +1475,22 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             answer={(pick) => void answer(clash, pick, api.keepVersion).catch(fail)}
           />
         )}
+        {changed && (
+          <ClashDialog
+            drawing
+            path={changed.path}
+            refused={changed.refused}
+            later={drawings.later}
+            answer={(pick) => void drawings.answer(pick).catch(fail)}
+          />
+        )}
         {/* before the others: Make a package asks for its folder over itself */}
         <HubDialogs {...{ answerHub, answering, apps, fail, home, hub, loadShelf, pickFolder, setHubs, show }} />
         <OpenDialogs
           {...{
-            saveAll,
-            unsavedFiles,
-            held: gone.has,
+            saveAll: allUnsaved.saveAll,
+            unsavedFiles: allUnsaved.unsavedFiles,
+            held: notThere,
             saveElsewhere: (p: string, then: () => void) => goneRef.current.saveAs(p, then),
             copyExample,
             current,
@@ -1475,7 +1513,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         <Toasts toasts={toasts} onDismiss={dismiss} />
         <Disconnected
           live={!!session}
-          unsaved={() => unsavedFiles().map((path) => ({ path, text: textOf(path) ?? "" }))}
+          unsaved={() => allUnsaved.unsavedFiles().map((path) => ({ path, text: allUnsaved.textOf(path) ?? "" }))}
         />
       </div>
     </DocsScope>

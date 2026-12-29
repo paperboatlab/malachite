@@ -48,7 +48,7 @@ export type HubFlowOf = {
   draft: RefObject<Draft | null>;
   /** The drawing open as `path`, as its surface holds it, saved or not. */
   drawn: (path: string) => string | undefined;
-  dropDraft: (path?: string) => void;
+  dropDraft: (path: string) => void;
   saveAll: (paths?: string[]) => Promise<boolean>;
   savingOf: (path: string) => Promise<void> | undefined;
   unsavedFiles: () => string[];
@@ -261,10 +261,12 @@ export function useHubFlow(o: HubFlowOf) {
   useEffect(() => going?.go(), [going]);
   const closeFile = () =>
     current &&
-    guard(undefined, () => {
-      dropDraft(current);
-      closeTabs([current]);
-    });
+    (drawn(current) !== undefined
+      ? closeTabs([current]) // a drawing not saved: asked there, unless another tab holds it too
+      : guard(undefined, () => {
+          dropDraft(current);
+          closeTabs([current]);
+        }));
   const newHub = () =>
     setAsk({
       help: HELP["new-hub"],

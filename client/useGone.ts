@@ -200,7 +200,7 @@ export function goneNotes(o: {
         o.forget(p);
         open();
       };
-      if (o.textOf(p) === undefined) another();
+      if (o.textOf(p) === undefined && o.drawn(p) === undefined) another();
       else o.ask(p, another);
     },
     /** The words of `p` into another file (a name that is taken gets a free one beside it), which then shows; `then`

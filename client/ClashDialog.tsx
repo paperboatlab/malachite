@@ -1,5 +1,5 @@
 // A file typed in here and changed elsewhere in the same lines (malachite#523): which lines stay. As Julix asks of a
-// script changed on disk; nothing is written until it is answered.
+// script changed on disk; nothing is written until it is answered. The same of a drawing drawn on (keptDrawings.ts).
 import { Dialog, Key } from "@paperboatlab/ui";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { HELP } from "./help.ts";
@@ -13,8 +13,11 @@ export function ClashDialog({
   refused,
   answer,
   later,
+  drawing,
 }: {
   path: string;
+  /** A drawing: one of the two stays whole. */
+  drawing?: boolean;
   /** Why Keep mine, pressed before, wrote nothing. */
   refused?: string;
   answer: (pick: Pick) => void;
@@ -37,12 +40,24 @@ export function ClashDialog({
         </>
       }
     >
-      <p>
-        It was changed outside this window, in lines you have typed in. Load from disk takes the other lines there; Keep
-        mine saves yours over them, and the file as it is now stays in its versions. Changes in other lines are both
-        kept. Not now saves neither: Malachite asks again when you save or type on.
-      </p>
-      {refused && <p role="alert">Yours isn't saved: {refused}. What you typed is still here.</p>}
+      {drawing ? (
+        <p>
+          It was changed outside this window after you drew on it. Load from disk takes the drawing there; Keep mine
+          saves yours over it, and the file as it is now stays in its versions. Not now saves neither: Malachite asks
+          again when you save.
+        </p>
+      ) : (
+        <p>
+          It was changed outside this window, in lines you have typed in. Load from disk takes the other lines there;
+          Keep mine saves yours over them, and the file as it is now stays in its versions. Changes in other lines are
+          both kept. Not now saves neither: Malachite asks again when you save or type on.
+        </p>
+      )}
+      {refused && (
+        <p role="alert">
+          Yours isn't saved: {refused}. What you {drawing ? "drew" : "typed"} is still here.
+        </p>
+      )}
     </Dialog>
   );
 }
