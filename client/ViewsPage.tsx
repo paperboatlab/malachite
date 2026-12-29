@@ -285,7 +285,7 @@ function List({ items, onOpen }: { items: Item[]; onOpen: (p: string) => void })
   const rows = [...items].sort((a, b) => first(b, "created").localeCompare(first(a, "created")));
   return (
     <div className="listw">
-      <table className="t">
+      <table className="table">
         <thead>
           <tr>
             <th>title</th>
@@ -303,8 +303,11 @@ function List({ items, onOpen }: { items: Item[]; onOpen: (p: string) => void })
             return (
               <tr key={i.path} onClick={() => onOpen(i.path)}>
                 <td>
-                  <FileIcon name={i.path} className="fi" />
-                  {i.title}
+                  {/* the row's key from the keyboard; its click is the row's */}
+                  <button type="button">
+                    <FileIcon name={i.path} className="fi" />
+                    {i.title}
+                  </button>
                 </td>
                 <td>{first(i, "kind")}</td>
                 <td>{first(i, "status") && <span className="st">{first(i, "status")}</span>}</td>
@@ -316,8 +319,8 @@ function List({ items, onOpen }: { items: Item[]; onOpen: (p: string) => void })
                   ))}
                 </td>
                 <td>{first(i, "author")}</td>
-                <td className="v">{d !== null ? short(d) : ""}</td>
-                <td className="v muted">{i.path}</td>
+                <td className="mono">{d !== null ? short(d) : ""}</td>
+                <td className="mono muted">{i.path}</td>
               </tr>
             );
           })}

@@ -355,14 +355,14 @@ button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-
 .ic2 .bot { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .who { width: 20px; height: 20px; border-radius: 50%; background: var(--surface-sunken); border: 1px solid var(--line); display: inline-grid; place-items: center; font: 600 10px var(--font-sans); color: var(--text-muted); margin-left: auto; flex: none; }
 .listw { overflow: auto; flex: 1; }
-table.t { width: 100%; border-collapse: collapse; font-size: var(--size-sm); }
-table.t th { position: sticky; top: 0; background: var(--surface-panel); text-align: left; font: 500 var(--size-2xs) var(--font-sans); color: var(--text-muted); padding: 8px 12px; border-bottom: 1px solid var(--line); }
-table.t td { padding: 7px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-table.t td .fi { vertical-align: -3px; margin-right: 6px; }
-table.t td .tg + .tg { margin-left: 4px; }
-table.t td.v { font: var(--size-2xs) var(--font-mono); }
-table.t tbody tr { cursor: pointer; }
-table.t tbody tr:hover { background: var(--row-hover); }
+/* the Views list is the kit's table: its head stays while the list scrolls, and a row opens its note */
+.listw th { position: sticky; top: 0; background: var(--surface-panel); }
+.listw tbody tr { cursor: pointer; }
+.listw tbody tr:hover { background: var(--row-hover); }
+.listw td button { border: 0; padding: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.listw td button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.listw td .fi { vertical-align: -3px; margin-right: 6px; }
+.listw td .tg + .tg { margin-left: 4px; }
 .tl { flex: 1; overflow: auto; position: relative; display: grid; grid-template-columns: 300px 1fr; align-content: start; }
 .tl .hd { position: sticky; top: 0; background: var(--surface-panel); z-index: 1; height: 44px; border-bottom: 1px solid var(--line); display: flex; align-items: flex-end; }
 .tl .hd.nmh { padding: 0 var(--panel-pad) 6px; font: var(--size-2xs) var(--font-sans); color: var(--text-muted); }

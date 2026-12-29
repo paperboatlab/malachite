@@ -334,9 +334,36 @@ test("Keep mine pressed as the network goes: it is asked again, and works once t
     await lost(page).waitFor({ state: "detached", timeout: 15_000 });
     await asked.getByRole("button", { name: "Keep mine" }).click();
     await waitForFile(t.file, NOTE.replace("The rack.", "The rack. mine"));
+    await page.keyboard.type(" on"); // after two dialogs, one over the other: without a click
+    await waitForFile(t.file, (s) => s.includes("The rack. mine on"));
     assert.deepEqual(t.errors, []);
   } finally {
     way.close();
+    await t.close();
+  }
+});
+
+test("its server back and its file changed meanwhile: after both dialogs, typing goes on in the note", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await rig();
+  try {
+    const page = await t.open();
+    await t.stop();
+    await page.keyboard.type(" mine");
+    await lost(page).waitFor({ timeout: 10_000 });
+    fs.writeFileSync(t.file, NOTE.replace("The rack.", "The rack. theirs"));
+    await t.start();
+    const asked = page.getByRole("dialog", { name: "motor.md changed on disk" });
+    await asked.waitFor({ timeout: 15_000 });
+    await lost(page).waitFor({ state: "detached", timeout: 10_000 });
+    await page.keyboard.press("Escape"); // Not now
+    await asked.waitFor({ state: "detached" });
+    await page.keyboard.type(" on"); // without a click
+    await page.locator(".pm-doc p", { hasText: "The rack. mine on" }).waitFor({ timeout: 5000 });
+    assert.deepEqual(t.errors, []);
+  } finally {
     await t.close();
   }
 });
