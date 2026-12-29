@@ -1053,6 +1053,16 @@ export const MESSAGES = msg([
     fix: "Rename the file, or drop it elsewhere.",
   },
   {
+    id: "malachite.msg.add-name",
+    level: "error",
+    from: "server",
+    title: "a name the hub doesn't take",
+    params: { path: "the file or folder" },
+    meaning:
+      "A file or folder dropped on Files can't be Git's own folder (.git) or the hub's settings (.paperboat), nor have a line break or another control character in its name.",
+    fix: "Rename it, then drop it again.",
+  },
+  {
     id: "malachite.msg.upload-too-large",
     level: "error",
     from: "server",

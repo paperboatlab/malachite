@@ -14,7 +14,7 @@ import type { HubPlace } from "@paperboatlab/ui/hub";
 import type { FileOpReason, FileOps, Stamp } from "@paperboatlab/ui/files";
 import { httpSettingsIO, type SettingsIO, type AppSession, type RecentStore } from "@paperboatlab/ui/workspace";
 import type { RegistryApp } from "./files.tsx";
-import { ask, listen, NoAnswer, refusedAs, serverName, windowId } from "./connection.ts";
+import { ask, askBy, listen, NoAnswer, refusedAs, serverName, windowId } from "./connection.ts";
 import { goneBy, guest, guestSettings, noCells, unasked } from "./guest.ts";
 import { docsUrl } from "./help.ts";
 import type { Contents } from "../shared/reader/contents.ts";
@@ -204,7 +204,18 @@ async function upload(p: string, body: Blob, replace: boolean | "there" = false)
   return j as { path: string };
 }
 
+/** A file dropped on Files, into a new one at `p`: `send` posts it (the kit's sendFile). Refused as "taken" where a
+ *  name is, and the kit takes the next free one. */
+async function addFile(p: string, send: (url: string, headers: Record<string, string>) => Promise<Response>) {
+  const r = await askBy(`/api/upload?path=${q(p)}&new=1`, send);
+  const j = await r.json().catch(() => ({ error: r.statusText }));
+  if (!r.ok) throw refused(r, j);
+  return j as { path: string; expect?: Stamp };
+}
+
 export const api = {
+  addFile,
+  addFolder: (p: string) => call<{ path: string; expect?: Stamp }>("POST", "/api/folder", { path: p, new: true }),
   hub: () => call<HubConf>("GET", "/api/hub"),
   hubs: () => call<KnownHub[]>("GET", "/api/hubs"),
   hubSet: (key: "name" | "author" | "keep" | "ignore", value: string) =>

@@ -22,6 +22,7 @@ import {
   removeWithin,
   WriteError,
   writeNew,
+  writeNewFrom,
   writeWhole,
 } from "@paperboatlab/ui/write-server";
 import { checkWho, mayRead, mayWrite, whoActs } from "./who.ts";
@@ -1409,6 +1410,55 @@ export class Hub {
       const s = fs.statSync(at, { throwIfNoEntry: false });
       if (s && !s.isDirectory()) throw new HubError(say("malachite.msg.not-a-folder", { path: this.rel(at) }), 409);
     }
+  }
+
+  /** A name a dropped file or folder may take: no way up or aside, no control character, and nothing of Git's (a .git
+   *  folder's hooks and settings run on this computer) or of the hub's own settings, in any case, as it is written and
+   *  where a link leads. */
+  private dropName(rel: string) {
+    const no = (part: string) =>
+      !part || part === "." || part === ".." || /\p{Cc}/u.test(part) || /^\.(git|paperboat)$/i.test(part);
+    const refuse = (p: string) => {
+      if (p.split("/").some(no)) throw new HubError(say("malachite.msg.add-name", { path: rel }), 400);
+    };
+    refuse(rel);
+    refuse(this.rel(this.real(this.resolve(rel))));
+  }
+
+  /** A file a drop on Files brought: a new one, of any kind, whole or not at all and never over one that is there (409:
+   *  the page takes the next free name). Returns where it is. */
+  async addFile(rel: string, bytes: AsyncIterable<Uint8Array>, limit: number): Promise<string> {
+    this.dropName(rel);
+    this.writable(rel);
+    this.noFileAt(path.posix.dirname(rel));
+    const abs = this.resolve(rel);
+    try {
+      await writeNewFrom(abs, bytes, { within: this.root, limit });
+    } catch (e) {
+      const { code, reason } = e as WriteError;
+      if (code === "EEXIST") throw new HubError(say("malachite.msg.file-exists", { path: rel }), 409);
+      if (reason === "too-large") throw new HubError(say("malachite.msg.upload-too-large"), 413);
+      throw e;
+    }
+    this.log("file.added", this.rel(abs), { bytes: fs.statSync(abs).size });
+    return this.rel(abs);
+  }
+
+  /** A folder a drop on Files brought: a new one (409 where anything is). */
+  addFolder(rel: string) {
+    this.dropName(rel);
+    this.writable(rel);
+    this.noFileAt(path.posix.dirname(rel));
+    const abs = this.resolve(rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    try {
+      fs.mkdirSync(abs);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "EEXIST")
+        throw new HubError(say("malachite.msg.file-exists", { path: rel }), 409);
+      throw e;
+    }
+    this.log("folder.created", this.rel(abs));
   }
 
   mkdir(rel: string) {

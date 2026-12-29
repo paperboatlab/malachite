@@ -279,6 +279,26 @@ export class NoAnswer extends Error {
   }
 }
 
+/** A request the page sends by another way than `ask`'s (a dropped file, which says how far it is), with what `ask` puts
+ *  on one: refused at once while the server isn't there, and the server looked for when no answer came. */
+export async function askBy(
+  input: string,
+  send: (url: string, headers: Record<string, string>) => Promise<Response>,
+): Promise<Response> {
+  if (way === "taken-out") throw takenOutError();
+  if (way === "lost" || way === "other" || way === "switched") throw new NoAnswer(true, false);
+  if (way !== "here") throw Object.assign(new Error(toast(GONE[way]).title), { id: GONE[way], status: 401 });
+  const headers = onHub(new Headers());
+  if (id !== undefined) headers.set(SERVER_HEADER, id);
+  try {
+    return await send(appBase + input, Object.fromEntries(headers));
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    void look();
+    throw new NoAnswer(true, false);
+  }
+}
+
 /** `fetch` from the page's own server and from no other. `waiting`: asked also by a page that waits for its own hub,
  *  which asks for nothing but what is open and its own hub again (OtherPlace.tsx). */
 export async function ask(input: string, init: RequestInit = {}, waiting = false): Promise<Response> {

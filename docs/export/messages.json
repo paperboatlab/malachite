@@ -1218,6 +1218,17 @@
       "fix": "Rename the file, or drop it elsewhere."
     },
     {
+      "id": "malachite.msg.add-name",
+      "level": "error",
+      "from": "server",
+      "title": "a name the hub doesn't take",
+      "params": {
+        "path": "the file or folder"
+      },
+      "meaning": "A file or folder dropped on Files can't be Git's own folder (.git) or the hub's settings (.paperboat), nor have a line break or another control character in its name.",
+      "fix": "Rename it, then drop it again."
+    },
+    {
       "id": "malachite.msg.upload-too-large",
       "level": "error",
       "from": "server",
@@ -2513,6 +2524,70 @@
       },
       "meaning": "The new file or folder is there.",
       "fix": "Undo on the toast or Ctrl Z in Files moves it to the trash."
+    },
+    {
+      "id": "kit.msg.adding",
+      "level": "info",
+      "from": "kit",
+      "title": "Adding {what} to {where}",
+      "detail": "{progress}",
+      "params": {
+        "what": "a file or folder, or how many",
+        "where": "the folder they go into",
+        "progress": "how much has gone (none for empty folders)"
+      },
+      "meaning": "Files dropped on the file tree are being copied into the folder. The originals stay where they are.",
+      "fix": "Stop on the toast ends it: what was already added stays, and what was half written goes."
+    },
+    {
+      "id": "kit.msg.added",
+      "level": "done",
+      "from": "kit",
+      "title": "{what} added to {where}",
+      "params": {
+        "what": "a file or folder, or how many",
+        "where": "the folder they are in"
+      },
+      "meaning": "Copies of the dropped files are in the folder. A name that was there already is kept, and the new file got the next free one.",
+      "fix": "Undo on the toast or Ctrl Z in Files moves them to the trash."
+    },
+    {
+      "id": "kit.msg.added-stopped",
+      "level": "done",
+      "from": "kit",
+      "title": "{what} added to {where}",
+      "detail": "stopped: the rest was not added",
+      "params": {
+        "what": "a file or folder, or how many",
+        "where": "the folder they are in"
+      },
+      "meaning": "You stopped the copy. What had been added before stays; drop the others again to add them.",
+      "fix": "Undo on the toast or Ctrl Z in Files moves what was added to the trash."
+    },
+    {
+      "id": "kit.msg.add-stopped",
+      "level": "info",
+      "from": "kit",
+      "title": "Stopped adding {what}",
+      "detail": "nothing was added",
+      "params": {
+        "what": "a file or folder, or how many"
+      },
+      "meaning": "You stopped the copy before the first file was whole. Nothing is left of it.",
+      "fix": "Drop the files again when you want them."
+    },
+    {
+      "id": "kit.msg.not-added",
+      "level": "error",
+      "from": "kit",
+      "title": "Couldn't add {what}",
+      "detail": "{why}",
+      "params": {
+        "what": "the file or folder, or how many",
+        "why": "why, as the app's server said"
+      },
+      "meaning": "These didn't come: the disk is full, a file couldn't be read, it is larger than the server takes, or you may not write there. The others were added.",
+      "fix": "Details on the toast has each file and why. Put that right and drop them again."
     },
     {
       "id": "kit.msg.restored",
