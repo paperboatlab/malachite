@@ -364,9 +364,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     if (currentRef.current === p) setPlain({ path: p, text: svg });
   });
   const changed = drawings.question();
+  const [picture, setPicture] = useState<string>(); // changed in its editor, not saved
   const allUnsaved = useAsked({
     texts: { unsavedFiles, textOf, saveAll, dropDraft, whyNot },
     drawings,
+    picture,
     saved: (p) => show(toast("malachite.msg.drawing-saved", { path: p })),
     fail: (e) => fail(e),
   });
@@ -1048,6 +1050,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     mode,
     note,
     onLink,
+    onPicture: setPicture,
     open,
     openApp,
     reload,
