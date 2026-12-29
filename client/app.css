@@ -361,7 +361,8 @@ button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-
 .listw tbody tr:hover { background: var(--row-hover); }
 .listw td button { border: 0; padding: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .listw td button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.listw td .fi { vertical-align: -3px; margin-right: 6px; }
+/* no line height of its own: a taller line would lift the title above the other words of its row */
+.listw td .fi { display: inline-block; line-height: 0; vertical-align: -3px; margin-right: 6px; }
 .listw td .tg + .tg { margin-left: 4px; }
 .tl { flex: 1; overflow: auto; position: relative; display: grid; grid-template-columns: 300px 1fr; align-content: start; }
 .tl .hd { position: sticky; top: 0; background: var(--surface-panel); z-index: 1; height: 44px; border-bottom: 1px solid var(--line); display: flex; align-items: flex-end; }
