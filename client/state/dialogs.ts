@@ -1,8 +1,8 @@
 // The window's dialogs, each shown while it holds what it asks for: Settings (on a page), Ctrl K's search, About, the
 // trash, the workflow's (Open asks, a typed path, Save as, Copy to), a folder that isn't a hub, the unsaved note before
 // the hub or the file goes, a name or a yes (`ask`), New note from a template, Make a package, Remove a hub, a hub's
-// question about its packages, Switch app, and the offer of an example's package. Pure; test/dialogsState.test.ts runs it.
-import type { Ask, OfferedAddon } from "@paperboatlab/ui";
+// question about its packages, and Switch app. Pure; test/dialogsState.test.ts runs it.
+import type { Ask } from "@paperboatlab/ui";
 import type { SwitchItem } from "@paperboatlab/ui/workspace";
 import type { Found } from "../../shared/otherWindows.ts";
 import type { HubPackages } from "../api.ts";
@@ -10,16 +10,6 @@ import type { Brought } from "../hubAsk.ts";
 
 /** The workflow's dialogs: Connect, Open (the hub's picker), Save as, a typed path for a folder or a file, Copy to. */
 export type OpenAsk = "" | "open" | "save" | "folder" | "file" | "copy";
-
-/** The offer to install the package of an example you don't have: which, and what the package adds. */
-export type PackageOffer = {
-  id: string;
-  name: string;
-  pkg: string;
-  version?: string;
-  index?: string;
-  adds?: OfferedAddon[];
-};
 
 export type DialogsView = {
   /** The page Settings is open on; null: shut. */
@@ -53,7 +43,6 @@ export type DialogsView = {
   removing: { id: string; name: string; brought: Brought } | null;
   /** Switch app (Alt A): this hub's apps and recent files. */
   switcher: SwitchItem[] | null;
-  offer: PackageOffer | null;
 };
 
 /** What a dialog holds, or how from what it held (as React's setters take it). */
@@ -78,7 +67,6 @@ export const NO_DIALOGS: DialogsView = {
   making: null,
   removing: null,
   switcher: null,
-  offer: null,
 };
 
 export function dialogsReducer(s: DialogsView, a: DialogsAction): DialogsView {
@@ -107,6 +95,5 @@ export const dialogSetters = (dispatch: (a: DialogsAction) => void) => {
     setMaking: show("making"),
     setRemoving: show("removing"),
     setSwitcher: show("switcher"),
-    setOffer: show("offer"),
   };
 };

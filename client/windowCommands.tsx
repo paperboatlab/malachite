@@ -9,6 +9,7 @@ import {
   type Example,
   hubsWindow,
   type MenuEntry,
+  type OfferedExample,
   type SearchItem,
   type Theme,
   type usePanelFit,
@@ -30,7 +31,6 @@ import { f1Key, HELP, openDocs, toast } from "./help.ts";
 import { screenshotSave } from "./screenshot.ts";
 import { searchItems } from "./searchItems.ts";
 import { useDialogs, useLayout, useTabs, useViews } from "./state/context.tsx";
-import type { PackageOffer } from "./state/dialogs.ts";
 import { NO_TEMPLATES, type TemplateShelf } from "./templateWords.ts";
 import { count, DEFAULT } from "./viewFiles.ts";
 
@@ -63,7 +63,7 @@ export type WindowCommandsOf = {
   note: NoteData | null;
   noteMenu: (at?: number | null) => MenuEntry[];
   noteSize: { size: number; bigger: () => void; smaller: () => void; usual: () => void };
-  offerExample: (o: PackageOffer) => void;
+  offerExample: (o: Omit<OfferedExample, "key" | "adds">) => void;
   openAbout: () => void;
   openExample: (id: string) => Promise<number | void | undefined>;
   openFile: () => void;
