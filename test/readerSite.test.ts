@@ -852,7 +852,7 @@ test("a drawing with a viewBox and no size of its own, alone on its page: as wid
   const web = hubOf("drawnweb", "h_sitedrawnweb", { "index.md": `# Rig\n\n![](${url}web.svg)\n` });
   await exportSite(web, path.join(dir, "drawnweb-export"), fileURLToPath(SITE));
   await page.goto(`${url}drawnweb-export/index.html`);
-  await page.locator(".reader-doc img[data-unsized]").waitFor({ timeout: 15_000 });
+  await page.locator(".reader-doc img.unsized").waitFor({ timeout: 15_000 });
   assert.deepEqual(await drawn(page), [column]);
   assert.deepEqual(failures(page), []);
 });
