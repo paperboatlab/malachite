@@ -4,7 +4,16 @@
 // Fill, the same presets as Settings › Malachite › Margin), On this page and Hidden (the folders, files and globs the
 // reader leaves out: a chip each, a picker for the hub's own and a well for a glob); a key that reads as its default says why under its row.
 // An example shows them read-only.
-import { Icon, Segmented, Select, SettingRow, SettingsSection, TextField, type SelectOption } from "@paperboatlab/ui";
+import {
+  Icon,
+  Segmented,
+  Select,
+  SettingRow,
+  SettingsSection,
+  TextField,
+  type SelectOption,
+  composing,
+} from "@paperboatlab/ui";
 import { READER_ACCENTS, READER_MARGINS } from "@paperboatlab/ui/reader";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "./api.ts";
@@ -233,7 +242,7 @@ export function ReaderSettings({ readOnly, onFail }: { readOnly?: boolean; onFai
                   onChange={(e) => setGlob(e.target.value)}
                   onKeyDown={(e) => {
                     const typed = glob.trim();
-                    if (e.key !== "Enter" || !typed) return;
+                    if (e.key !== "Enter" || composing(e) || !typed) return;
                     const added = hidden.includes(typed)
                       ? undefined
                       : set("hidden", JSON.stringify([...hidden, typed]));

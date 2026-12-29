@@ -27,7 +27,7 @@ import {
   type NodeProps,
   type OnConnect,
 } from "@xyflow/react";
-import { commandKey, describe, Key } from "@paperboatlab/ui";
+import { commandKey, composing, describe, Key } from "@paperboatlab/ui";
 import { usePortsMeasured, useUndo } from "@paperboatlab/ui/canvas";
 import type { DocStates } from "@paperboatlab/ui/editor";
 import {
@@ -181,6 +181,7 @@ function TextInput({
       onFocus={(e) => e.currentTarget.select()}
       onKeyDown={(e) => {
         e.stopPropagation();
+        if (composing(e)) return;
         if (e.key === "Escape" || (e.key === "Enter" && (commandKey(e) || !onLive))) {
           e.preventDefault();
           back(e.currentTarget);
