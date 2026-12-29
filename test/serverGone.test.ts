@@ -9,16 +9,18 @@ import path from "node:path";
 import os from "node:os";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
+import type { Duplex } from "node:stream";
 import type { Page } from "playwright-core";
 import { network } from "./network.ts";
 import { END, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
+import { openStream } from "./stream.ts";
 
 async function hello(base: string): Promise<unknown> {
   const stop = new AbortController(),
     late = setTimeout(() => stop.abort(), 5000); // a server that says nothing
   try {
-    const r = await fetch(`${base}/events`, { signal: stop.signal });
-    const reader = r.body!.getReader(),
+    const r = await openStream(`${base}/events`, { signal: stop.signal });
+    const reader = r.body.getReader(),
       dec = new TextDecoder();
     let text = "";
     for (;;) {
@@ -104,16 +106,29 @@ async function rig() {
     file = path.join(hub, "motor.md");
   fs.writeFileSync(file, NOTE);
   const app = await startApp(hub, { tmp });
+  // the event streams' sockets, which closeAllConnections() doesn't reach: a server's process ending takes them too
+  const sockets = new Set<Duplex>();
+  const track = (server: typeof app.server) =>
+    server.on("upgrade", (_, socket: Duplex) => {
+      sockets.add(socket);
+      socket.once("close", () => sockets.delete(socket));
+    });
+  track(app.server);
+  const drop = (s: typeof app.server) => {
+    s.closeAllConnections();
+    for (const socket of sockets) socket.destroy();
+  };
   const port = Number(new URL(app.url).port),
     stop = (s = app.server) => {
       const closed = new Promise((r) => s.close(r));
-      s.closeAllConnections();
+      drop(s);
       return closed;
     };
   const started: (typeof app.server)[] = [];
   const start = async (dir = hub) => {
     const { server } = serve(dir, port, new Control(path.join(tmp, "none.sock"), false));
     started.push(server);
+    track(server);
     await new Promise((r) => server.once("listening", r));
     return server;
   };
@@ -136,7 +151,7 @@ async function rig() {
     for (const s of started) if (s.listening) await stop(s);
     await app.close();
   };
-  const cut = () => app.server.closeAllConnections();
+  const cut = () => drop(app.server);
   return { tmp, hub, file, port, stop, start, cut, open, errors, close };
 }
 const lost = (page: Page) => page.getByRole("dialog", { name: "Malachite isn't answering" });

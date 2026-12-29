@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 import { makeHub, skip, startApp, tempDir } from "./browser.ts";
+import { openStream } from "./stream.ts";
 
 test("settings.json: the file as it is, a per-key patch, and every change pushed to the page", {
   skip: process.platform === "win32",
@@ -77,8 +78,8 @@ console.log(JSON.stringify(s));
 
     // another app writes the file (as the servers do: a temp file renamed over it): the page hears the file as it is
     const got: unknown[] = [];
-    const r = await fetch(`${base}/events`, { signal: events.signal });
-    const reader = r.body!.getReader(),
+    const r = await openStream(`${base}/events`, { signal: events.signal });
+    const reader = r.body.getReader(),
       dec = new TextDecoder();
     void (async () => {
       try {
