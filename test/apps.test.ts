@@ -347,6 +347,46 @@ test("what runs now, for Switch app…: the CLI's sessions as it lists them", as
   }
 });
 
+test("an install with a hub open asks Paperboat to list the package in it, from 0.19.1", async () => {
+  const dir = tmp("apps-hub-"),
+    fake = path.join(dir, "paperboat"),
+    said = path.join(dir, "args"),
+    hub = path.join(dir, "study");
+  fs.mkdirSync(hub);
+  fs.writeFileSync(fake, `#!/bin/sh\necho "$*" >> "${said}"\necho '[]'\n`, { mode: 0o755 });
+  const daemon = path.join(dir, "paperboatd"); // only its --version is asked
+  const is = (v: string) => fs.writeFileSync(daemon, `#!/bin/sh\necho "paperboatd ${v}"\n`, { mode: 0o755 });
+  const was = [process.env.PAPERBOAT_BIN, process.env.PAPERBOATD];
+  process.env.PAPERBOAT_BIN = fake;
+  process.env.PAPERBOATD = daemon;
+  const { server, hub: open } = serve(hub, 0, new Control(path.join(home, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const port = (server.address() as import("node:net").AddressInfo).port;
+  const install = async (v: string) => {
+    is(v);
+    fs.rmSync(said, { force: true });
+    const r = await fetch(`http://127.0.0.1:${port}/api/examples/install`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: `http://127.0.0.1:${port}` },
+      body: JSON.stringify({ package: "tanks", version: "1.0.0" }),
+    });
+    assert.equal(r.status, 200);
+    return fs
+      .readFileSync(said, "utf8")
+      .split("\n")
+      .find((l) => l.startsWith("package install"));
+  };
+  try {
+    const listed = `package install tanks@1.0.0 --hub ${open!.root} --json`;
+    assert.equal(await install("0.19.1"), listed);
+    assert.equal(await install("0.20.0-dev"), listed);
+    assert.equal(await install("0.19.0"), "package install tanks@1.0.0 --json");
+  } finally {
+    server.close();
+    [process.env.PAPERBOAT_BIN, process.env.PAPERBOATD] = was;
+  }
+});
+
 test("an example of a package you don't have: listed, open says the install, the plan and the install", async () => {
   // a paperboat with no --index first: the list without it; then one with it
   const dir = tmp("apps-idx-"),

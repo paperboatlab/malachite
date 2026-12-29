@@ -1,9 +1,17 @@
 // The examples: list, open, the package one needs (its dry run and install), and copying one out as a hub.
 import path from "node:path";
+import { paperboatVersion } from "../control.ts";
 import { HubError, detach, exampleAbove } from "../hub.ts";
 import { exampleId, examples, folderArg, packageName, paperboat } from "../paperboatCli.ts";
 import { say } from "../../shared/messages.ts";
 import { type Ctx, type Routes, Reply, refusal } from "./context.ts";
+
+/** Whether `package install <name> --hub <hub>` installs for you and lists the package in the hub: Paperboat 0.19.1 and
+ *  newer (before, --hub asked for one of the hub's own packages, and the install was refused). */
+const listsInHubs = (version: string | null) => {
+  const [major, minor, patch] = (version ?? "").split(/[.+-]/).map(Number);
+  return major > 0 || minor > 19 || (minor === 19 && patch >= 1);
+};
 
 export const exampleRoutes: Routes<Ctx> = {
   // Ctrl+K's Open example: <name>: none without the CLI. It opens where it is (the
@@ -31,12 +39,18 @@ export const exampleRoutes: Routes<Ctx> = {
   },
   "POST /api/examples/plan": async ({ body }) =>
     await paperboat(["package", "install", packageName(body.package), "--dry-run"], undefined, 120_000),
-  "POST /api/examples/install": async ({ body }) => {
+  "POST /api/examples/install": async ({ body, current }) => {
     const name = packageName(body.package),
       version = String(body.version ?? "");
     if (version && !/^[0-9A-Za-z.+-]{1,64}$/.test(version))
       throw new HubError(say("malachite.msg.not-a-version", { version }), 400);
-    await paperboat(["package", "install", version ? `${name}@${version}` : name], undefined, 30 * 60_000);
+    const hub = current()?.hub; // your hub, open: the package is listed in it too (an example's is never written)
+    const lists = hub && !hub.example && listsInHubs(await paperboatVersion());
+    await paperboat(
+      ["package", "install", version ? `${name}@${version}` : name, ...(lists ? ["--hub", hub.root] : [])],
+      undefined,
+      30 * 60_000,
+    );
     return await examples();
   },
   // the banner's Copy: into <to>/<its folder>, made a hub of its own, then opened in a new window
