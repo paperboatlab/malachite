@@ -6,7 +6,7 @@
 // isn't saved. `Disconnected.tsx` is what the user sees. The kit's eventStream follows one server for good, so each
 // connection has an address of its own.
 import { newId } from "@paperboatlab/ui";
-import { hubGoneWords } from "@paperboatlab/ui/gone-words";
+import { goneBy as whoTookOut, hubGoneWords } from "@paperboatlab/ui/gone-words";
 import {
   eventStream,
   heardServer,
@@ -175,8 +175,8 @@ export const takenOutBy = () => takenBy;
 const takenOutError = () => Object.assign(new Error(hubGoneWords(takenBy).join(" ")), { status: 401 });
 /** Paperboat's answer to somebody who was taken out of a shared hub says who did it. */
 function takenOut(status: number, body: unknown): boolean {
-  const by = guest && status === 401 ? (body as { gone?: { by?: unknown } } | undefined)?.gone?.by : undefined;
-  if (typeof by !== "string") return false;
+  const by = guest ? whoTookOut(status, body) : undefined;
+  if (by === undefined) return false;
   takenBy = by;
   return true;
 }
