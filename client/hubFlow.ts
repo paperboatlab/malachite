@@ -11,7 +11,7 @@ import {
   tilde,
   type useOpening,
 } from "@paperboatlab/ui/workspace";
-import { type Dispatch, type RefObject, type SetStateAction, useEffect, useState } from "react";
+import { type Dispatch, type RefObject, type SetStateAction } from "react";
 import { type Found, holdsBack, type Left, type Said } from "../shared/otherWindows.ts";
 import { api, type Entered, type KnownHub, type NoteData, type Workspace } from "./api.ts";
 import { showsHub } from "./connection.ts";
@@ -246,11 +246,7 @@ export function useHubFlow(o: HubFlowOf) {
   const closeHub = () => leaving((said) => api.enter({}, said))();
   /** This window, and no other, is about to leave the hub (the Launcher takes it to another, or Open hub page): what is
    *  typed here is asked about. */
-  const leaveHub = (go: () => void) => guard("the hub", () => setGoing({ go }));
-  // once the page has drawn what was saved or dropped: `go` may leave it at once, and a page that still holds text asks
-  // "Leave site?" of its own
-  const [going, setGoing] = useState<{ go: () => void }>();
-  useEffect(() => going?.go(), [going]);
+  const leaveHub = (go: () => void) => guard("the hub", go);
   const closeFile = () =>
     current &&
     (drawn(current) !== undefined
