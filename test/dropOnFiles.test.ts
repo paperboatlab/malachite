@@ -145,6 +145,42 @@ test("files and a folder dropped on the tree from this computer are copied in, a
     await row("meshes/parts").and(page.locator("[aria-selected=true]")).waitFor();
     assert.equal(fs.readdirSync(at("meshes/parts")).length, 101);
     assert.equal(fs.readFileSync(at("meshes/parts/drawings/base.png"), "utf8"), "png");
+    // a 409 that isn't the name's (no hub open by now, another one) is said, not tried under one name after another
+    for (const [id, name] of [
+      ["malachite.msg.no-hub-open", "motor.stl"],
+      ["malachite.msg.other-hub", "swing up.md"],
+    ]) {
+      let asked = 0;
+      await page.route(/\/api\/upload\?/, (route) => {
+        asked++;
+        const body = JSON.stringify({ error: "not this hub", id });
+        return route.fulfill({ status: 409, contentType: "application/json", body });
+      });
+      await drop([name], "meshes");
+      await page.getByText(`Couldn't add ${name}`).waitFor();
+      assert.equal(asked, 1, id);
+      await page.unroute(/\/api\/upload\?/);
+    }
+  } finally {
+    await app.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("a file dropped where nothing takes it stays out of the window, on the Start page too", { skip }, async () => {
+  const tmp = tempDir("mlc-beside-");
+  const app = await startApp(null, { tmp });
+  try {
+    const page = await app.browser.newPage();
+    await page.goto(app.url);
+    await page.locator(".start-page").waitFor();
+    const taken = await page.evaluate(() => {
+      const data = new DataTransfer();
+      data.items.add(new File(["x"], "motor.stl"));
+      const at = { bubbles: true, cancelable: true, dataTransfer: data };
+      return ["dragover", "drop"].map((type) => !document.body.dispatchEvent(new DragEvent(type, at)));
+    });
+    assert.deepEqual(taken, [true, true]);
   } finally {
     await app.close();
     fs.rmSync(tmp, { recursive: true, force: true });

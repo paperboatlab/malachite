@@ -1056,7 +1056,7 @@ export const MESSAGES = msg([
     id: "malachite.msg.add-name",
     level: "error",
     from: "server",
-    title: "a name the hub doesn't take",
+    title: "{path}: a name the hub doesn't take",
     params: { path: "the file or folder" },
     meaning:
       "A file or folder dropped on Files can't be Git's own folder (.git) or the hub's settings (.paperboat), nor have a line break or another control character in its name.",

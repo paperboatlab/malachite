@@ -212,10 +212,18 @@ async function addFile(p: string, send: (url: string, headers: Record<string, st
   if (!r.ok) throw refused(r, j);
   return j as { path: string; expect?: Stamp };
 }
+/** What a drop makes anew is "taken" only where the name is, and then tried under the next one: any other 409 (no hub
+ *  open, another server at this address) is said. */
+function onlyName(e: unknown): never {
+  const x = e as { id?: string; reason?: string };
+  if (x.reason === "taken" && x.id !== "malachite.msg.file-exists") x.reason = "refused";
+  throw e;
+}
 
 export const api = {
-  addFile,
-  addFolder: (p: string) => call<{ path: string; expect?: Stamp }>("POST", "/api/folder", { path: p, new: true }),
+  addFile: (p: string, send: Parameters<typeof addFile>[1]) => addFile(p, send).catch(onlyName),
+  addFolder: (p: string) =>
+    call<{ path: string; expect?: Stamp }>("POST", "/api/folder", { path: p, new: true }).catch(onlyName),
   hub: () => call<HubConf>("GET", "/api/hub"),
   hubs: () => call<KnownHub[]>("GET", "/api/hubs"),
   hubSet: (key: "name" | "author" | "keep" | "ignore", value: string) =>

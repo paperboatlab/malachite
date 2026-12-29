@@ -1221,7 +1221,7 @@
       "id": "malachite.msg.add-name",
       "level": "error",
       "from": "server",
-      "title": "a name the hub doesn't take",
+      "title": "{path}: a name the hub doesn't take",
       "params": {
         "path": "the file or folder"
       },

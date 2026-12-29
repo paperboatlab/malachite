@@ -290,13 +290,16 @@ export async function askBy(
   if (way !== "here") throw Object.assign(new Error(toast(GONE[way]).title), { id: GONE[way], status: 401 });
   const headers = onHub(new Headers());
   if (id !== undefined) headers.set(SERVER_HEADER, id);
+  let r: Response;
   try {
-    return await send(appBase + input, Object.fromEntries(headers));
+    r = await send(appBase + input, Object.fromEntries(headers));
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
     void look();
     throw new NoAnswer(true, false);
   }
+  await heardRefusal(r, false);
+  return r;
 }
 
 /** `fetch` from the page's own server and from no other. `waiting`: asked also by a page that waits for its own hub,
@@ -352,8 +355,14 @@ export async function ask(input: string, init: RequestInit = {}, waiting = false
     }
     id = from;
   }
-  // refused: the server is on another hub by now, and did nothing. The page hears it, and holds what was typed. Or
-  // Paperboat refused somebody who was taken out
+  const refused = await heardRefusal(r, read);
+  if (refused?.noStream) renewStream();
+  return r;
+}
+
+/** What a refusal says of the connection itself: the server is on another hub by now, and did nothing (the page hears
+ *  it, and holds what was typed), or Paperboat refused somebody who was taken out. Else the refusal's body. */
+async function heardRefusal(r: Response, read: boolean) {
   const refused =
     r.status === 409 || r.status === 401
       ? await r
@@ -370,8 +379,7 @@ export async function ask(input: string, init: RequestInit = {}, waiting = false
     void look();
     throw new NoAnswer(true, read);
   }
-  if (refused?.noStream) renewStream();
-  return r;
+  return refused;
 }
 
 /** A request refused because the sign-in ended or the hub was closed, or the event stream said so. */

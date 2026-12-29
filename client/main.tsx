@@ -7,12 +7,14 @@ import "./plainHttp.ts"; // before the kit asks for a clipboard
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { writeStored } from "@paperboatlab/ui";
+import { keepPage } from "@paperboatlab/ui/files";
 import { loadSettings } from "@paperboatlab/ui/workspace";
 import { App } from "./App.tsx";
 import { settingsIO } from "./api.ts";
 import { watchPictures } from "./webPictures.ts";
 
 document.documentElement.dataset.app = "malachite";
+keepPage(); // a file dropped where nothing takes it never leaves the page for that file
 watchPictures(document); // the editor's own, and those of the notes the reader draws here (an embedded note)
 // the settings first (theme, size: the first frame has them), then the app; the editor's old copy here goes
 // (malachite.toml was its source, and loadSettings moves that)

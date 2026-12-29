@@ -755,7 +755,7 @@
     {
       "id": "malachite.msg.add-name",
       "kind": "message",
-      "title": "a name the hub doesn't take"
+      "title": "{path}: a name the hub doesn't take"
     },
     {
       "id": "malachite.msg.upload-too-large",
