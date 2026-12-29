@@ -6,6 +6,7 @@ import type { Node } from "prosemirror-model";
 import { Plugin, PluginKey, TextSelection, type EditorState } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import { useEffect, useRef, useState } from "react";
+import { composing } from "@paperboatlab/ui";
 
 export type Query = { text: string; caseSensitive: boolean; regexp: boolean; word: boolean };
 type Match = { from: number; to: number; groups: RegExpExecArray };
@@ -132,6 +133,7 @@ export function FindBar({ view, readOnly, onClose }: { view: EditorView; readOnl
     redraw((n) => n + 1);
   };
   const keys = (e: React.KeyboardEvent) => {
+    if (composing(e)) return;
     if (e.key === "Escape") {
       e.preventDefault();
       onClose();

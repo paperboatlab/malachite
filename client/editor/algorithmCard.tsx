@@ -3,7 +3,7 @@
 // (shared/algorithm.ts says which); the caret in it is the editor's selection too, at the same place in the text, so the
 // note's history and the other people in it know where it is. Rows are kept from one drawing to the next: the field one
 // types in is never made again.
-import { type DropPlace, Menu, Popover, panelOverlayOpen, pressGrip } from "@paperboatlab/ui";
+import { composing, type DropPlace, Menu, Popover, panelOverlayOpen, pressGrip } from "@paperboatlab/ui";
 import { closeHistory } from "prosemirror-history";
 import { type Command, TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
@@ -711,7 +711,7 @@ export class AlgorithmCard {
   }
 
   private key(e: KeyboardEvent) {
-    if (e.isComposing) return;
+    if (composing(e)) return;
     const f = this.fieldOf(e.target),
       moved = this.steps.find((s) => s.grip === e.target),
       command = e.ctrlKey || e.metaKey,
