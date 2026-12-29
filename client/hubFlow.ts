@@ -1,14 +1,7 @@
 // The one file workflow (plans/2026-11-26_11-05_one_file_workflow.md): Malachite works in hubs only. Entering a hub
 // or none, opening a path (a folder becomes a hub first), the unsaved note settled before the hub or file goes, Switch,
 // Close, New hub, an example's copy and its package's offer, the recent list, Open, Save as.
-import {
-  type Example,
-  exampleFromUrl,
-  installOffer,
-  type OfferedAddon,
-  offeredAddons,
-  type useToasts,
-} from "@paperboatlab/ui";
+import { copyExampleTo, type Example, exampleFromUrl, useExampleOffer, type useToasts } from "@paperboatlab/ui";
 import {
   baseName,
   type RecentEntry,
@@ -22,7 +15,6 @@ import { type Dispatch, type RefObject, type SetStateAction, useEffect, useState
 import { type Found, holdsBack, type Left, type Said } from "../shared/otherWindows.ts";
 import { api, type Entered, type KnownHub, type NoteData, type Workspace } from "./api.ts";
 import { showsHub } from "./connection.ts";
-import { createExampleOfferAdapter } from "./exampleOfferAdapter.ts";
 import type { Mode } from "./commands.ts";
 import { asCopy } from "./files.tsx";
 import { failed, HELP, toast } from "./help.ts";
@@ -117,7 +109,7 @@ export function useHubFlow(o: HubFlowOf) {
     switching,
     leave,
   } = o;
-  const { setDlg, setNotHub, setUnsaved, setAsk, offer, setOffer } = useDialogs();
+  const { setDlg, setNotHub, setUnsaved, setAsk } = useDialogs();
   // ── the one file workflow (plans/2026-11-26_11-05_one_file_workflow.md): Malachite works in hubs only ──
   /** A hub opened (or none): its file, when one was asked for, opens in it. */
   const enter = (r: Entered) => {
@@ -307,65 +299,32 @@ export function useHubFlow(o: HubFlowOf) {
         );
   };
   // Open example: where it is, in a new window (paperboat example open). One of a package you don't have, from the
-  // indexes or a link, is offered first (the kit's ExampleOffer: what the package adds, from its
-  // install's dry run); Install and open installs it for you, then opens it.
-  type Offer = NonNullable<typeof offer>;
-  const offerExample = (o: Offer) => {
-    setOffer(o);
-    const said = (adds: OfferedAddon[]) => setOffer((x) => (x && x.id === o.id ? { ...x, adds } : x));
-    api.examplePlan(o.pkg).then(
-      (plan) => said(offeredAddons(plan)),
-      () => said([]),
-    );
-  };
-  const openExample = (id: string) =>
-    api.openExample(id, opened ? (opened.to ?? null) : undefined).then(
-      () => {},
-      (e) => {
-        const i = installOffer(e);
-        if (!i) return fail(e);
-        offerExample({
-          id,
-          name: examples.find((x) => x.id === id)?.name ?? id.split("/").pop()!,
-          pkg: i.package,
-          version: i.version || undefined,
-        });
-      },
-    );
-  const exampleOfferAdapter = (o: Offer) =>
-    createExampleOfferAdapter(o, {
-      install: (offer) => api.installExamplePackage(offer.pkg, offer.version),
-      open: (offer) => api.openExample(offer.id, opened ? (opened.to ?? null) : undefined),
-      installing: (offer) =>
-        show({
-          ...toast("malachite.msg.example-installing", { package: offer.pkg, example: offer.name }),
-          state: "working",
+  // indexes or a link, is offered first, and installed and opened from there (the kit's useExampleOffer).
+  const {
+    offer,
+    offerExample,
+    closeOffer,
+    openExample,
+    adapter: exampleOfferAdapter,
+  } = useExampleOffer({
+    examples,
+    open: (id) => api.openExample(id, opened ? (opened.to ?? null) : undefined),
+    plan: api.examplePlan,
+    install: async (o) => setExamples(await api.installExamplePackage(o.pkg, o.version)),
+    show,
+    said: {
+      installing: (o) => toast("malachite.msg.example-installing", { package: o.pkg, example: o.name }),
+      installed: (o) =>
+        toast("malachite.msg.example-installed", {
+          package: `${o.pkg}${o.version ? ` ${o.version}` : ""}`,
+          example: o.name,
         }),
-      installed: (offer, toastId, list) => {
-        setExamples(list);
-        show({
-          id: toastId,
-          ...toast("malachite.msg.example-installed", {
-            package: `${offer.pkg}${offer.version ? ` ${offer.version}` : ""}`,
-            example: offer.name,
-          }),
-        });
-      },
-      failed: (offer, toastId, cause) =>
-        show({
-          id: toastId,
-          ...failed("malachite.msg.example-not-installed", cause instanceof Error ? cause.message : cause, {
-            package: offer.pkg,
-          }),
-        }),
-      openFailed: (cause) => void fail(cause),
-    });
-  const copyTo = () => {
-    if (opened?.to) return copyExample(opened.to);
-    const sh = shell();
-    if (sh) sh.pickFolder("Copy the example to a folder").then((p) => p && copyExample(p), fail);
-    else setDlg("copy");
-  };
+      notInstalled: (o, e) =>
+        failed("malachite.msg.example-not-installed", e instanceof Error ? e.message : e, { package: o.pkg }),
+    },
+    failed: fail,
+  });
+  const copyTo = () => copyExampleTo({ from: opened?.to, copy: copyExample, ask: () => setDlg("copy"), failed: fail });
   const openFolder = () => {
     const sh = shell();
     if (sh) sh.pickFolder("Open a hub or a folder").then((p) => p && openPath(p), fail);
@@ -410,6 +369,8 @@ export function useHubFlow(o: HubFlowOf) {
     copyExample,
     copyTo,
     exampleOfferAdapter,
+    offer,
+    closeOffer,
     leaveHub,
     newHub,
     offerExample,

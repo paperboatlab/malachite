@@ -5,6 +5,7 @@ import {
   exampleFooter,
   ExampleOffer,
   type ExampleOfferAdapter,
+  type OfferedExample,
   firstSteps,
   HelpScope,
   Search,
@@ -20,7 +21,6 @@ import { usePaperboatRows } from "./paperboatRows.ts";
 import { FIRST } from "./searchItems.ts";
 import { type HubPageActs, SettingsDialog, settingRows } from "./SettingsDialog.tsx";
 import { useDialogs } from "./state/context.tsx";
-import type { PackageOffer } from "./state/dialogs.ts";
 
 export type WindowDialogsProps = {
   appFor: (p: string) => RegistryApp | undefined;
@@ -31,7 +31,9 @@ export type WindowDialogsProps = {
   examples: Example[];
   hub: HubConf | null;
   hubPageActs: HubPageActs;
-  exampleOfferAdapter: (o: PackageOffer) => ExampleOfferAdapter;
+  offer: OfferedExample | null;
+  closeOffer: () => void;
+  exampleOfferAdapter: (o: OfferedExample) => ExampleOfferAdapter;
   locked: string | undefined;
   /** What Ctrl K's rows from Paperboat's list do here (paperboatRows.ts). */
   fromPaperboat: Omit<Parameters<typeof usePaperboatRows>[0], "searching" | "sharedView">;
@@ -57,6 +59,8 @@ export function WindowDialogs(o: WindowDialogsProps) {
     hub,
     hubPageActs,
     exampleOfferAdapter,
+    offer,
+    closeOffer,
     locked,
     open,
     openApp,
@@ -67,7 +71,7 @@ export function WindowDialogs(o: WindowDialogsProps) {
     switchTo,
     ws,
   } = o;
-  const { settings, search, switcher, offer, setSettings, setSearch, setSwitcher, setOffer } = useDialogs();
+  const { settings, search, switcher, setSettings, setSearch, setSwitcher } = useDialogs();
   const fromPaperboat = usePaperboatRows({ ...o.fromPaperboat, searching: search, sharedView: o.sharedView });
   const found = search
     ? [...searchItems(), ...fromPaperboat.items, ...settingRows((page) => setSettings(page)), ...GUIDE_ITEMS]
@@ -109,13 +113,14 @@ export function WindowDialogs(o: WindowDialogsProps) {
       {offer && (
         <HelpScope id={HELP["example-offer"]}>
           <ExampleOffer
+            key={offer.key}
             name={offer.name}
             pkg={offer.pkg}
             version={offer.version}
             index={offer.index}
             adds={offer.adds}
             adapter={exampleOfferAdapter(offer)}
-            onClose={() => setOffer(null)}
+            onClose={closeOffer}
           />
         </HelpScope>
       )}
