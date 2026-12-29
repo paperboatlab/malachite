@@ -7,6 +7,7 @@ import { useCallback, useReducer, useRef, useState } from "react";
 import { type Diagram, toSvg } from "../shared/diagram.ts";
 import { api, movedOn, wentTo } from "./api.ts";
 import { clashTitle } from "./ClashDialog.tsx";
+import type { ChangedPicture } from "./Media.tsx";
 import { useOtherWindows } from "./otherWindows.ts";
 import type { Pick } from "./useDraft.ts";
 
@@ -196,13 +197,13 @@ type Texts = {
 
 /** What the window asks about, as one: the texts not yet saved (useDraft.ts) and the drawings. Saving with no paths
  *  named, as before a rename or once the server is back, saves texts alone: a drawing is written when somebody says so.
- *  Also tells the page, a Paperboat window and the hub's other windows of them, and of a picture changed in its editor,
- *  which only the editor can save, the first two. */
+ *  Also tells the page, a Paperboat window and the hub's other windows of them, and the first two of a picture changed
+ *  in its editor, which the window's Save writes too. */
 export function useAsked(o: {
   texts: Texts;
   drawings: KeptDrawings;
   /** The picture whose editor holds changes not saved. */
-  picture?: string;
+  picture?: ChangedPicture;
   /** A drawing written because this asked for it. */
   saved: (path: string) => void;
   fail: (error: unknown) => void;
@@ -257,12 +258,11 @@ export function useAsked(o: {
   );
   // Closing or leaving the page asks while something isn't saved; a Paperboat window names the files and offers to save
   // them.
-  useUnsavedFiles([...unsavedFiles(), ...(o.picture ? [o.picture] : [])].map(baseName), async () => {
+  useUnsavedFiles([...unsavedFiles(), ...(o.picture ? [o.picture.path] : [])].map(baseName), async () => {
     await saveAll(unsavedFiles());
+    await on.current.picture?.save();
     const why = unsavedFiles().map(whyNot).find(Boolean);
     if (why) throw new Error(why);
-    const { picture } = on.current;
-    if (picture) throw new Error(`Save ${baseName(picture)} in the picture editor first`);
   });
   // another window that closes or switches the hub hears of the same files
   useOtherWindows({ unsavedFiles, textOf, saveAll, dropDraft, whyNot });

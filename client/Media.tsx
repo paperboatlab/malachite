@@ -139,10 +139,14 @@ export function MediaEmbed({
   );
 }
 
+/** A picture drawn, cropped or turned in its editor and not saved: `save` is that editor's Save, and rejects with why the
+ *  picture wasn't written. */
+export type ChangedPicture = { path: string; save: () => Promise<void> };
+
 /** The picture editor. The window holds it, not what it was opened from: an embed is drawn anew, or not at all, when its
  *  picture is renamed or trashed, and what isn't saved stays on the screen. Save writes under the new name; a picture
- *  in the trash isn't made again. `unsaved`: told the picture while something in its editor was drawn, cropped or
- *  turned, and nothing once that is no more, for the question at the window's close. */
+ *  in the trash isn't made again. `unsaved`: told the picture while something in its editor is changed, and nothing once
+ *  that is no more, for the question at the window's close. */
 export function usePictureEditor({
   keys,
   saved,
@@ -152,13 +156,15 @@ export function usePictureEditor({
   keys: SteadyKeys;
   saved: (path: string) => void;
   fail: (e: unknown) => void;
-  unsaved: (path: string | undefined) => void;
+  unsaved: (picture: ChangedPicture | undefined) => void;
 }) {
   const [open, setOpen] = useState<{ key: number; path: string; src: string } | null>(null);
   const path = open && (keys.at(open.key) ?? open.path);
-  const [drawn, setDrawn] = useState(false);
-  const changed = drawn && path ? path : undefined;
-  useEffect(() => unsaved(changed), [changed]);
+  // the editor's Save, while there is something to save
+  const [save, setSave] = useState<() => Promise<void>>();
+  // why the last write didn't work: the editor's own Save only shows the toast, the window's question says it too
+  const why = useRef<unknown>(undefined);
+  useEffect(() => unsaved(path && save ? { path, save } : undefined), [path, save]);
   return {
     edit: (path: string, src: string) => setOpen({ key: keys.of(path), path, src }),
     dialog:
@@ -177,12 +183,28 @@ export function usePictureEditor({
             type={EDITABLE[extOf(open.path)]!}
             name={baseName(path)}
             onCancel={() => setOpen(null)}
-            onChanged={setDrawn}
+            onChanged={(changed, write) =>
+              setSave(() =>
+                changed && write
+                  ? async () => {
+                      why.current = undefined;
+                      await write();
+                      if (why.current) throw why.current;
+                    }
+                  : undefined,
+              )
+            }
             onSave={(blob) =>
-              api.uploadOver(path, blob).then((r) => {
-                setOpen(null);
-                saved(r.path);
-              }, fail)
+              api.uploadOver(path, blob).then(
+                (r) => {
+                  setOpen(null);
+                  saved(r.path);
+                },
+                (e) => {
+                  why.current = e;
+                  fail(e);
+                },
+              )
             }
           />
         </Dialog>,
