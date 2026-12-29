@@ -327,14 +327,14 @@ test("a window with nothing left unsaved, or one that waits for another hub, is 
     // the windows hold is said on the asking one's event stream, so it closes the hub once its new page's is open
     const streamed = b.waitForResponse((r) => new URL(r.url()).pathname === "/events");
     await enter(other);
-    await a.getByRole("dialog", { name: "Another hub is open" }).waitFor();
+    await a.getByRole("dialog", { name: /aren't saved$/ }).waitFor();
     await streamed;
     await b.waitForFunction(() => document.title === "Other hub · Malachite");
     const from = Date.now();
     await menu(b, /^Close hub/);
     await start(b).waitFor();
     assert.ok(Date.now() - from < 2500, "not asked, nor waited for");
-    await a.getByRole("dialog", { name: "Another hub is open" }).waitFor();
+    await a.getByRole("dialog", { name: /aren't saved$/ }).waitFor();
   } finally {
     await close();
   }
@@ -525,7 +525,7 @@ test("Don't save drops the text that was named: words typed after it are asked a
     await more(a, "one", " Last.");
     answer.go();
     await b.getByRole("dialog", { name: /^Save changes/ }).waitFor({ state: "detached" });
-    await a.getByRole("dialog", { name: "Another hub is open" }).waitFor({ timeout: 8000 });
+    await a.getByRole("dialog", { name: /aren't saved$/ }).waitFor({ timeout: 8000 });
     await doc(a).getByText("Text of one. First words. Later. Last.").waitFor({ timeout: 3000 });
     assert.doesNotMatch(read("one"), /First words/);
   } finally {

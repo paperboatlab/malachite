@@ -27,6 +27,8 @@ export type DialogsView = {
     closing?: string;
     path?: string;
     others?: Found;
+    /** Only those are asked about: this window's own stays with it (OtherPlace.tsx). */
+    theirsOnly?: boolean;
     /** The save that was on its way as it asked: true once it has written all that was asked about. */
     saving?: Promise<boolean>;
     then: (answer: "save" | "drop") => void;

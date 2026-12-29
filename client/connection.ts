@@ -279,12 +279,15 @@ export class NoAnswer extends Error {
   }
 }
 
-/** `fetch` from the page's own server and from no other. */
-export async function ask(input: string, init: RequestInit = {}): Promise<Response> {
+/** `fetch` from the page's own server and from no other. `waiting`: asked also by a page that waits for its own hub,
+ *  which asks for nothing but what is open and its own hub again (OtherPlace.tsx). */
+export async function ask(input: string, init: RequestInit = {}, waiting = false): Promise<Response> {
   const read = (init.method ?? "GET") === "GET";
-  if (way === "lost" || way === "other" || way === "switched") throw new NoAnswer(true, read);
+  if (way === "lost" || way === "other" || (way === "switched" && !waiting)) throw new NoAnswer(true, read);
   if (way === "taken-out") throw takenOutError();
-  if (way !== "here") throw Object.assign(new Error(toast(GONE[way]).title), { id: GONE[way], status: 401 });
+  // "switched" is here only for a request that a waiting window may make
+  if (way !== "here" && way !== "switched")
+    throw Object.assign(new Error(toast(GONE[way]).title), { id: GONE[way], status: 401 });
   const headers = onHub(new Headers(init.headers));
   if (id !== undefined) headers.set(SERVER_HEADER, id);
   const ctl = new AbortController(),
