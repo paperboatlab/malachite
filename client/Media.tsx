@@ -169,7 +169,7 @@ export function usePictureEditor({
       path &&
       createPortal(
         <Dialog
-          full
+          type="workbench"
           title={`Edit ${baseName(path)}`}
           icon={<FileIcon name={path} />}
           aside="Save writes over the file; the original goes to the trash."

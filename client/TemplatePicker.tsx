@@ -28,6 +28,7 @@ export function TemplatePicker({
   const next = () => pick(on);
   return (
     <Dialog
+      type="finder"
       title="New note from a template"
       className="template-picker"
       onClose={onClose}
@@ -43,23 +44,27 @@ export function TemplatePicker({
         </>
       }
     >
-      <ChoiceList
-        label="Templates"
-        look="pick"
-        groupIcon="package"
-        className="template-list"
-        chosen={on?.key ?? null}
-        onChoose={setChosen}
-        find={{ value: filter, onChange: setFilter, label: "Find a template", autoFocus: true, onEnter: next }}
-        onPick={(k) => pick(rows.find((r) => r.key === k))}
-        onEnter={(k) => pick(rows.find((r) => r.key === k))}
-        rows={rows.map((r) => ({ key: r.key, head: r.title, sub: r.file, icon: "file", group: r.group }))}
-      />
-      {on && (
-        <pre className="template-look" aria-label={`How ${on.title} starts`}>
-          {on.look}
-        </pre>
-      )}
+      <div className="template-columns">
+        <div className="template-pick">
+          <ChoiceList
+            label="Templates"
+            look="pick"
+            groupIcon="package"
+            className="template-list"
+            chosen={on?.key ?? null}
+            onChoose={setChosen}
+            find={{ value: filter, onChange: setFilter, label: "Find a template", autoFocus: true, onEnter: next }}
+            onPick={(k) => pick(rows.find((r) => r.key === k))}
+            onEnter={(k) => pick(rows.find((r) => r.key === k))}
+            rows={rows.map((r) => ({ key: r.key, head: r.title, sub: r.file, icon: "file", group: r.group }))}
+          />
+        </div>
+        {on && (
+          <pre className="template-look" aria-label={`How ${on.title} starts`}>
+            {on.look}
+          </pre>
+        )}
+      </div>
     </Dialog>
   );
 }
