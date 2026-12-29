@@ -71,6 +71,7 @@ import { hubLinks } from "./Graph.tsx";
 import { docsAt, docsWindow, HELP, news, toast } from "./help.ts";
 import type { MessageId } from "../shared/messages.ts";
 import { Disconnected } from "./Disconnected.tsx";
+import { OtherPlace } from "./OtherPlace.tsx";
 import type { AskedVersion } from "./Side.tsx";
 import { HubBanners } from "./HubBanners.tsx";
 import { HubDialogs } from "./HubDialogs.tsx";
@@ -545,6 +546,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   // waits for its own hub instead (Disconnected.tsx)
   const switching = useRef(false); // this window asked for the switch: its answer says what to open (hubFlow.ts)
   const [leaving, setLeaving] = useState<{ open?: string }>();
+  const unsavedTexts = () => allUnsaved.unsavedFiles().map((path) => ({ path, text: allUnsaved.textOf(path) ?? "" }));
   const leave = useCallback(
     // once: what asked for the switch says which file to open, and a second word of the switch doesn't
     (open?: string) => (allUnsaved.unsavedFiles().length ? waitForHub() : setLeaving((was) => was ?? { open })),
@@ -1075,6 +1077,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     closeHub,
     copyExample,
     copyTo,
+    goBack,
     offer,
     leaveHub,
     newHub,
@@ -1513,10 +1516,19 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         {pictureDialog}
         <DocsWindow docs={docsWindow} shortcuts={() => setSettings("shortcuts")} />
         <Toasts toasts={toasts} onDismiss={dismiss} />
-        <Disconnected
-          live={!!session}
-          unsaved={() => allUnsaved.unsavedFiles().map((path) => ({ path, text: allUnsaved.textOf(path) ?? "" }))}
-        />
+        <Disconnected live={!!session} unsaved={unsavedTexts} />
+        {ws && (
+          <OtherPlace
+            own={ws}
+            unsaved={unsavedTexts}
+            asking={!!unsaved}
+            onBack={goBack}
+            onDiscard={() => {
+              for (const path of allUnsaved.unsavedFiles()) allUnsaved.dropDraft(path);
+              setLeaving({});
+            }}
+          />
+        )}
       </div>
     </DocsScope>
   );

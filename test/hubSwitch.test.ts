@@ -77,7 +77,7 @@ const doc = (page: Page) => page.locator(".livecol .pm-doc").first();
 const source = (page: Page) => page.locator(".cm-content").first();
 const linked = (page: Page, note: string) => page.locator(".bl", { hasText: note });
 const asked = (page: Page) => page.getByRole("dialog", { name: /^Save changes to/ });
-const waiting = (page: Page) => page.getByRole("dialog", { name: "Another hub is open" });
+const waiting = (page: Page) => page.getByRole("dialog", { name: "Your changes to same.md aren't saved" });
 
 // a page in a browser goes to another hub through File (the hub's key opens the Launcher's window, or says the hub)
 async function switchTo(page: Page, n: Name) {
@@ -277,10 +277,7 @@ test("two windows: the other shows the open hub too, and one with text not saved
 
     // the third keeps its text, and writes it nowhere
     await waiting(three).waitFor();
-    assert.match(
-      await waiting(three).getByRole("textbox", { name: "What you typed in same.md" }).inputValue(),
-      /Typed in the third\./,
-    );
+    await waiting(three).getByText("Another Malachite window opened the hub alpha").waitFor();
     await saves.go();
     await three.waitForTimeout(2000);
     assert.equal(t.read("alpha", "same.md"), SAME);
@@ -328,6 +325,87 @@ test("Close hub, then another opened from the Start page: only its files", { ski
     await t.open("alpha");
     await page.getByRole("treeitem", { name: /^README\.md/ }).dblclick();
     await shows(page, "alpha");
+  } finally {
+    await t.close();
+  }
+});
+
+/** Beta open in two windows, then alpha by no window's asking: the second window keeps what was typed in beta's
+ *  same.md and waits. */
+async function waits(t: Awaited<ReturnType<typeof rig>>) {
+  const one = await t.window(),
+    two = await t.window("?open=same.md");
+  await shows(one, "beta");
+  await doc(two).getByText("A line both hubs have.").waitFor();
+  const saves = await holdSaves(two);
+  await typeAfter(two, "A line both hubs have.", " Typed in beta.");
+  await saves.one();
+  await t.open("alpha");
+  await shows(one, "alpha");
+  await waiting(two).waitFor();
+  return { one, two, saves };
+}
+
+test("a window that waits goes back to its hub by its own key, the other hub's windows asked first", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const t = await rig();
+  try {
+    const { one, two, saves } = await waits(t);
+    await saves.go();
+    // the window on the open hub holds words of its own by now
+    const theirs = await holdSaves(one);
+    await typeAfter(one, "The readme of alpha.", " Typed in alpha.");
+    await theirs.one();
+    const back = () => waiting(two).getByRole("button", { name: "Go back to beta" }).click();
+    await back();
+    await asked(two).waitFor();
+    assert.equal(await waiting(two).count(), 0, "one question at a time");
+    await asked(two)
+      .getByRole("button", { name: /^Cancel/ })
+      .click();
+    await waiting(two).waitFor();
+    assert.equal(t.read("beta", "same.md"), SAME);
+
+    await back();
+    await asked(two).getByRole("button", { name: "Save", exact: true }).click();
+    await theirs.go();
+    await waitForFile(t.file("beta", "same.md"), (s) => s.includes("Typed in beta."));
+    await waitForFile(t.file("alpha"), (s) => s.includes("Typed in alpha."));
+    await waiting(two).waitFor({ state: "detached" });
+    // the other window follows, on whichever of the hub's notes was opened last
+    await one.getByRole("treeitem", { name: /^to-beta\.md/ }).waitFor();
+    assert.equal(await one.getByRole("dialog").count(), 0);
+    assert.equal(t.read("alpha", "same.md"), SAME);
+    assert.equal(t.read("beta"), readme("beta"));
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("Discard changes lets a waiting window go to the open hub, without its words and without another question", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await rig();
+  try {
+    const { two, saves } = await waits(t);
+    let questions = 0;
+    two.on("dialog", (d) => {
+      questions++;
+      void d.accept();
+    });
+    await waiting(two).getByRole("button", { name: "Discard changes" }).click();
+    await two.getByRole("treeitem", { name: /^to-alpha\.md/ }).waitFor();
+    await saves.go();
+    await two.waitForTimeout(1500);
+    assert.equal(await two.getByText("Typed in beta.").count(), 0);
+    assert.equal(questions, 0, "the browser asks nothing");
+    assert.equal(t.read("alpha", "same.md"), SAME);
+    assert.equal(t.read("beta", "same.md"), SAME);
+    assert.deepEqual(t.errors, []);
   } finally {
     await t.close();
   }

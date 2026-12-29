@@ -129,15 +129,19 @@ export type Peek = { sessions: Session[]; runtimes: { name: string; version: str
  *  its trash entry gone; anything else the server's usual refusal. */
 const REASONS: Record<number, FileOpReason> = { 409: "taken", 404: "missing", 410: "trash-gone" };
 
-async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
+async function call<T>(method: string, url: string, body?: unknown, waiting = false): Promise<T> {
   const none = unasked(method, url); // from another computer (guest.ts): what it would be refused
   if (none !== undefined) return none as T;
-  const r = await ask(url, {
-    method,
-    // the server takes a change only as JSON, one that says nothing more included
-    headers: method === "GET" ? {} : { "content-type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  const r = await ask(
+    url,
+    {
+      method,
+      // the server takes a change only as JSON, one that says nothing more included
+      headers: method === "GET" ? {} : { "content-type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    },
+    waiting,
+  );
   const j = await r.json().catch(() => ({ error: r.statusText }));
   // a refusal names its catalogue message (shared/messages.ts): its toast offers Learn more on the docs' page
   if (!r.ok) throw refused(r, j);
@@ -270,6 +274,10 @@ export const api = {
   enter: (to: { id: string } | { path: string; make?: boolean } | Record<string, never>, said?: Said) =>
     call<Entered>("POST", "/api/workspace", { ...to, window: windowId, ...said }),
   hubNew: (name: string, said?: Said) => call<Entered>("POST", "/api/hubs/new", { name, window: windowId, ...said }),
+  /** For a window that waits for its own hub (OtherPlace.tsx): what is open now, and its hub opened again. */
+  openNow: () => call<{ workspace: Workspace | null }>("GET", "/api/workspace", undefined, true),
+  goBack: (path: string, said?: Said) =>
+    call<Entered>("POST", "/api/workspace", { path, window: windowId, ...said }, true),
   recent: () => call<RecentStore>("GET", "/api/recent"),
   opened: (p: string) => call("POST", "/api/recent", { path: p }),
   clearRecent: () => call("POST", "/api/recent/clear", {}),

@@ -1,11 +1,11 @@
-// The window while its Malachite doesn't answer (connection.ts, malachite#558), one with something not saved whose hub
-// is no longer the open one, and others' page whose sign-in ended, whose hub was closed, or who was taken out of it. It
-// goes on by itself once its own hub answers, so there is nothing to choose: the dialog says what it waits for and
-// whether something typed isn't saved, and gives that to read and to copy.
+// The window while its Malachite doesn't answer (connection.ts, malachite#558), and others' page whose sign-in ended,
+// whose hub was closed, or who was taken out of it. It goes on by itself once its own hub answers, so there is nothing
+// to choose: the dialog says what it waits for and whether something typed isn't saved, and gives that to read and to
+// copy. A window that another hub took the server from has a dialog of its own (OtherPlace.tsx).
 import { copyText, Dialog, Key, NoConnection, windowControls } from "@paperboatlab/ui";
 import { HubGone } from "@paperboatlab/ui/hub";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { freshUrl, look, lostSince, onWay, takenOutBy, type Way, wayNow } from "./connection.ts";
+import { look, lostSince, onWay, takenOutBy, type Way, wayNow } from "./connection.ts";
 import { guest } from "./guest.ts";
 import { HELP } from "./help.ts";
 
@@ -13,21 +13,19 @@ import { HELP } from "./help.ts";
 const SAY_MS = 700,
   STOPPED_MS = 60_000;
 
-const TITLE: Record<Exclude<Way, "here">, string> = {
+type Said = Exclude<Way, "here" | "switched">;
+const TITLE: Record<Said, string> = {
   lost: "Malachite isn't answering",
   other: "Malachite stopped",
-  switched: "Another hub is open",
   "signed-out": "Sign in again",
   "hub-closed": "The hub is closed",
   "taken-out": "Taken out of this hub",
 };
 /** A removed guest reads the kit's words (HubGone). */
-const WORDS: Record<Exclude<Way, "here" | "taken-out">, string> = {
+const WORDS: Record<Exclude<Said, "taken-out">, string> = {
   lost: "This window keeps trying, and goes on by itself once Malachite answers.",
   other:
     "Another hub, or another app, answers at this window's address now. The window can't go on with it: copy what you need, then reload.",
-  switched:
-    "What isn't saved here is for this window's hub, and goes into no other. The window goes on by itself once its own hub is open again; or copy what you need, then reload.",
   "signed-out":
     "Your sign-in here ended. Sign in in a new tab, and this one goes on by itself: what you typed is still here, and is saved then.",
   "hub-closed":
@@ -54,7 +52,7 @@ export function Disconnected({ unsaved, live }: { live?: boolean; unsaved: () =>
   // a live page goes on taking what is typed: it only says so. The kit's line waits its own moment, so it stands here
   // while the server answers too
   if (live && (way === "here" || way === "lost")) return <NoConnection up={way === "here"} onTry={() => void look()} />;
-  if (way === "here" || way === closed || (way === "lost" && lasted < SAY_MS)) return null;
+  if (way === "here" || way === "switched" || way === closed || (way === "lost" && lasted < SAY_MS)) return null;
   const out = way === "taken-out",
     ended = way === "signed-out" || way === "hub-closed" || out,
     stopped = way === "lost" && lasted >= STOPPED_MS,
@@ -73,11 +71,8 @@ export function Disconnected({ unsaved, live }: { live?: boolean; unsaved: () =>
           <>
             {way === "signed-out" && <Key onClick={() => window.open("/", "_blank")}>Sign in, in a new tab</Key>}
             {win && !guest && <Key onClick={() => win.close()}>Close window</Key>}
-            {way === "other" || way === "switched" ? (
-              <Key
-                kind="primary"
-                onClick={() => (way === "switched" ? location.replace(freshUrl()) : location.reload())}
-              >
+            {way === "other" ? (
+              <Key kind="primary" onClick={() => location.reload()}>
                 Reload
               </Key>
             ) : (
