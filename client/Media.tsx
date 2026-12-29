@@ -7,7 +7,7 @@ import { Dialog, Key } from "@paperboatlab/ui";
 import { FileIcon } from "@paperboatlab/ui/files";
 import { ImageEditor, MediaPlayer } from "@paperboatlab/ui/media";
 import { baseName } from "@paperboatlab/ui/workspace";
-import { type RefObject, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "./api.ts";
 import { EDITABLE, mediaOf, extOf } from "./files.tsx";
@@ -141,18 +141,24 @@ export function MediaEmbed({
 
 /** The picture editor. The window holds it, not what it was opened from: an embed is drawn anew, or not at all, when its
  *  picture is renamed or trashed, and what isn't saved stays on the screen. Save writes under the new name; a picture
- *  in the trash isn't made again. */
+ *  in the trash isn't made again. `unsaved`: told the picture while something in its editor was drawn, cropped or
+ *  turned, and nothing once that is no more, for the question at the window's close. */
 export function usePictureEditor({
   keys,
   saved,
   fail,
+  unsaved,
 }: {
   keys: SteadyKeys;
   saved: (path: string) => void;
   fail: (e: unknown) => void;
+  unsaved: (path: string | undefined) => void;
 }) {
   const [open, setOpen] = useState<{ key: number; path: string; src: string } | null>(null);
   const path = open && (keys.at(open.key) ?? open.path);
+  const [drawn, setDrawn] = useState(false);
+  const changed = drawn && path ? path : undefined;
+  useEffect(() => unsaved(changed), [changed]);
   return {
     edit: (path: string, src: string) => setOpen({ key: keys.of(path), path, src }),
     dialog:
@@ -171,6 +177,7 @@ export function usePictureEditor({
             type={EDITABLE[extOf(open.path)]!}
             name={baseName(path)}
             onCancel={() => setOpen(null)}
+            onChanged={setDrawn}
             onSave={(blob) =>
               api.uploadOver(path, blob).then((r) => {
                 setOpen(null);

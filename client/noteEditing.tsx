@@ -60,6 +60,8 @@ export type NoteEditingOf = {
   look: CodeLook;
   mode: Mode;
   note: NoteData | null;
+  /** Told the picture whose editor holds changes not saved. */
+  onPicture: (path: string | undefined) => void;
   onLink: (target: string, missing: boolean, embed?: boolean) => number | void;
   open: (p: string, side?: boolean, view?: Mode, glance?: boolean) => void;
   openApp: (app: string, p: string, copy: boolean) => Promise<number | void>;
@@ -307,6 +309,7 @@ export function useNoteEditing(o: NoteEditingOf) {
       show(toast("malachite.msg.media-saved", { path: p }));
     },
     fail,
+    unsaved: o.onPicture,
   });
   // how an embed is drawn (embedViews.tsx): media, another kind of file, a run card, a diagram, a draft
   const { mediaFor, renderEmbed } = embedViews({

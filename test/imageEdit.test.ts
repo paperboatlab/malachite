@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { END, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
+import { END, makeHub, skip, startApp, tempDir, type Told, TOLD, waitForFile } from "./browser.ts";
 import { png } from "./png.ts";
 
 const NOTE = "# Pictures\n\n![[pics/rig.png|The rig]]\n";
@@ -133,6 +133,64 @@ test("Edit opens the picture editor; the pen and the crop are saved to the file;
     assert.deepEqual(errors, [], "no script error");
   } finally {
     await close();
+  }
+});
+
+test("the window's close asks only while something in the picture editor is changed and not saved", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const tmp = tempDir("malachite-imgask-"),
+    hub = makeHub(path.join(tmp, "hub"), { id: "h_imgask", name: "Pictures" }),
+    file = path.join(hub, "rig.png");
+  const bytes = png(600, 400, [204, 51, 51]);
+  fs.writeFileSync(file, bytes);
+  fs.writeFileSync(path.join(hub, "pictures.md"), "# Pictures\n\n![[rig.png|The rig]]\n");
+  const app = await startApp(hub, { tmp });
+  try {
+    const page = await app.browser.newPage({ viewport: { width: 1280, height: 860 } });
+    await page.addInitScript(TOLD);
+    await page.goto(`${app.url}?open=pictures.md&mode=blocks`);
+    const figure = page.locator(".pm-doc figure.media").first(),
+      editor = page.locator(".pb-imgedit");
+    const edit = async () => {
+      await figure.hover();
+      await figure.getByRole("button", { name: "Edit (crop, rotate)" }).click();
+      await page.locator(".shot-image svg image").first().waitFor({ state: "attached" });
+    };
+    const asks = () => page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+    const named = () => page.evaluate(() => (window as unknown as Told).named ?? []);
+    const turn = () => page.getByRole("button", { name: "Rotate right" }).click();
+    await edit();
+    assert.deepEqual([await asks(), await named()], [false, []], "opened, nothing done: nothing to ask about");
+    await turn();
+    await page.waitForFunction(() => (window as unknown as Told).named?.length === 1);
+    assert.deepEqual([await asks(), await named()], [true, ["rig.png"]]);
+    // only the editor can save it: a Paperboat window's Save says so, and writes nothing
+    const why = await page.evaluate(() =>
+      (window as unknown as Told).saveNamed().then(
+        () => "saved",
+        (e: Error) => e.message,
+      ),
+    );
+    assert.equal(why, "Save rig.png in the picture editor first");
+    assert.ok(fs.readFileSync(file).equals(bytes));
+    await page.locator(".pb-imgedit-foot button", { hasText: /^Reset$/ }).click();
+    await page.waitForFunction(() => (window as unknown as Told).named?.length === 0);
+    assert.equal(await asks(), false, "back as it was");
+    await turn();
+    await page.locator(".pb-imgedit-foot button", { hasText: /^Cancel$/ }).click();
+    await page.getByRole("button", { name: "Discard" }).click();
+    await editor.waitFor({ state: "detached" });
+    assert.deepEqual([await asks(), await named()], [false, []], "given up");
+    await edit();
+    await turn();
+    await page.locator(".pb-imgedit-foot button", { hasText: /^Save$/ }).click();
+    await editor.waitFor({ state: "detached", timeout: 15_000 });
+    assert.ok(!fs.readFileSync(file).equals(bytes), "written");
+    assert.deepEqual([await asks(), await named()], [false, []], "saved");
+  } finally {
+    await app.close();
   }
 });
 
