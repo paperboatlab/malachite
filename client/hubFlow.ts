@@ -300,13 +300,7 @@ export function useHubFlow(o: HubFlowOf) {
   };
   // Open example: where it is, in a new window (paperboat example open). One of a package you don't have, from the
   // indexes or a link, is offered first, and installed and opened from there (the kit's useExampleOffer).
-  const {
-    offer,
-    offerExample,
-    closeOffer,
-    openExample,
-    adapter: exampleOfferAdapter,
-  } = useExampleOffer({
+  const { offer, offerExample, openExample } = useExampleOffer({
     examples,
     open: (id) => api.openExample(id, opened ? (opened.to ?? null) : undefined),
     plan: api.examplePlan,
@@ -368,9 +362,7 @@ export function useHubFlow(o: HubFlowOf) {
     closeHub,
     copyExample,
     copyTo,
-    exampleOfferAdapter,
     offer,
-    closeOffer,
     leaveHub,
     newHub,
     offerExample,
