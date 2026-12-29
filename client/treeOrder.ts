@@ -6,6 +6,7 @@
 // note whose toctree lists a note twice, its parent, or something that is no link says so on its row. Pure: tested
 // in test/treeOrder.test.ts.
 import type { FileEntry } from "@paperboatlab/ui/files";
+import { folderOf } from "@paperboatlab/ui/hub";
 import type { Contents, Problem } from "../shared/reader/contents.ts";
 
 /** Files' order (the setting `malachite.files.order`). */
@@ -13,8 +14,6 @@ export type FilesOrder = "contents" | "name";
 
 /** A toctree line to no note: the row Files draws for it. */
 export type Ghost = Extract<Problem, { kind: "no-such-note" | "names-a-folder" }>;
-
-const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 
 /** Whether the contents start anywhere: the start note is there and has a toctree (Contents order is then the default). */
 export function hasToctree(c: Contents | null): c is Contents & { start: NonNullable<Contents["start"]> } {
@@ -60,7 +59,7 @@ export function inContentsOrder(
   // a folder's place: its first listed note's
   const firstIn = new Map<string, number>();
   c.order.forEach((p, i) => {
-    for (let d = dirOf(p); d; d = dirOf(d)) if (!firstIn.has(d)) firstIn.set(d, i);
+    for (let d = folderOf(p); d; d = folderOf(d)) if (!firstIn.has(d)) firstIn.set(d, i);
   });
   const roots: Node[] = [],
     folders = new Map<string, Node>(),
@@ -81,7 +80,7 @@ export function inContentsOrder(
   let seq = 0;
   for (const p of c.problems) {
     if (p.kind !== "no-such-note" && p.kind !== "names-a-folder") continue;
-    const dir = dirOf(p.note),
+    const dir = folderOf(p.note),
       holder = dir ? folders.get(dir) : undefined;
     if (dir && !holder) continue;
     const t = p.target.replace(/\\/g, "/").replace(/\/+$/, "");
