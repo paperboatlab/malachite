@@ -251,7 +251,7 @@ test("a drawing with a viewBox and no size of its own, on a line of its own: dra
       .click();
     const pictures = page.locator(".pm-doc figure.media img");
     await pictures.nth(2).waitFor();
-    await page.locator(".pm-doc img[data-unsized]").waitFor();
+    await page.locator(".pm-doc img.unsized").waitFor();
     const widths = await pictures.evaluateAll(async (all) => {
       await Promise.all(all.map((el) => (el as HTMLImageElement).decode()));
       return all.map((el) =>
@@ -263,7 +263,7 @@ test("a drawing with a viewBox and no size of its own, on a line of its own: dra
     // one with a size, or only a width, keeps it, and its figure is no wider: Full screen stays at its corner
     assert.deepEqual(sized.slice(0, 2), [200, 200]);
     assert.deepEqual(narrow.slice(0, 2), [120, 120]);
-    assert.equal(await page.locator(".pm-doc img[data-unsized]").count(), 1);
+    assert.equal(await page.locator(".pm-doc img.unsized").count(), 1);
   } finally {
     await app.close();
   }
