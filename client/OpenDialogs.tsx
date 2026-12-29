@@ -62,7 +62,7 @@ export function OpenDialogs(o: OpenDialogsProps) {
   }, [ask]);
   // what Save and Don't save are about here: before the hub goes every file with unsaved text, else the one that closes
   const one = unsaved?.path ?? current;
-  const asked = () => (unsaved?.closing ? unsavedFiles() : one ? [one] : []);
+  const asked = () => (unsaved?.theirsOnly ? [] : unsaved?.closing ? unsavedFiles() : one ? [one] : []);
   // what the question names: those, and before the hub goes the other windows' too (malachite#541)
   const theirs = unsaved?.others?.held.flatMap((h) => h.files.map((f) => f.path)) ?? [];
   const names = [...new Set([...asked(), ...theirs])];

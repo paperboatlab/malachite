@@ -11,10 +11,10 @@ import {
   tilde,
   type useOpening,
 } from "@paperboatlab/ui/workspace";
-import { type Dispatch, type RefObject, type SetStateAction, useEffect, useState } from "react";
+import { type Dispatch, type RefObject, type SetStateAction } from "react";
 import { type Found, holdsBack, type Left, type Said } from "../shared/otherWindows.ts";
 import { api, type Entered, type KnownHub, type NoteData, type Workspace } from "./api.ts";
-import { showsHub } from "./connection.ts";
+import { look, showsHub } from "./connection.ts";
 import type { Mode } from "./commands.ts";
 import { asCopy } from "./files.tsx";
 import { failed, HELP, toast } from "./help.ts";
@@ -244,13 +244,27 @@ export function useHubFlow(o: HubFlowOf) {
       (going) => opener.open({ name: hubs.find((h) => h.id === id)?.name ?? "the hub", hub: id }, going),
     )();
   const closeHub = () => leaving((said) => api.enter({}, said))();
+  /** This window's hub opened again while it waits for it (OtherPlace.tsx): the open hub's windows are asked first, as
+   *  before any switch, about their files alone. */
+  const goBack = (root: string) => {
+    const go = (said: Said): Promise<void> =>
+      through((now) => api.goBack(root, now), said, unsavedFiles()).then(
+        () => look(),
+        (e) => {
+          if (!(e instanceof HeldBack)) throw e;
+          const { found } = e,
+            [left] = found.left;
+          if (left) throw new Error(notSaved(left).title);
+          const then = (answer: "save" | "drop") =>
+            void go({ others: { answer, named: found.held, silent: found.silent } }).catch(fail);
+          setUnsaved({ closing: "the hub", others: found, theirsOnly: true, then });
+        },
+      );
+    return go({});
+  };
   /** This window, and no other, is about to leave the hub (the Launcher takes it to another, or Open hub page): what is
    *  typed here is asked about. */
-  const leaveHub = (go: () => void) => guard("the hub", () => setGoing({ go }));
-  // once the page has drawn what was saved or dropped: `go` may leave it at once, and a page that still holds text asks
-  // "Leave site?" of its own
-  const [going, setGoing] = useState<{ go: () => void }>();
-  useEffect(() => going?.go(), [going]);
+  const leaveHub = (go: () => void) => guard("the hub", go);
   const closeFile = () =>
     current &&
     (drawn(current) !== undefined
@@ -362,6 +376,7 @@ export function useHubFlow(o: HubFlowOf) {
     closeHub,
     copyExample,
     copyTo,
+    goBack,
     offer,
     leaveHub,
     newHub,

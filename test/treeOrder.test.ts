@@ -1,10 +1,26 @@
 // Files in contents order (malachite#378): the tree's rows as the contents walk them, ghost rows for the lines to no
 // note, the other-page tag and the warnings on index rows (client/treeOrder.ts), on the mockup's hub.
 import assert from "node:assert/strict";
+import path from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import type { FileEntry } from "@paperboatlab/ui/files";
+import { build } from "esbuild";
 import { contents } from "../shared/reader/contents.ts";
-import { hasToctree, inContentsOrder, ordered } from "../client/treeOrder.ts";
+
+// the module takes the kit's folderOf, TypeScript that node doesn't strip under node_modules: bundled
+const out = path.join(import.meta.dirname, "../node_modules/.cache/tree-order-test.mjs");
+await build({
+  entryPoints: [path.join(import.meta.dirname, "../client/treeOrder.ts")],
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  outfile: out,
+  logLevel: "silent",
+});
+const { hasToctree, inContentsOrder, ordered } = (await import(
+  pathToFileURL(out).href
+)) as typeof import("../client/treeOrder.ts");
 
 /** The mockup's hub, Pump rig guide: its files and its toctrees. */
 const TOC: Record<string, string[]> = {

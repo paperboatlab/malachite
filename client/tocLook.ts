@@ -3,6 +3,7 @@
 // note, from `GET /api/reader/contents` (shared/reader/contents.ts, as the reader and the export build them). Those are
 // fetched (useHubContents) while Files is in contents order or the open note has a toctree block, again as the hub's
 // files change.
+import { folderOf } from "@paperboatlab/ui/hub";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { type Contents, toctreeFence } from "../shared/reader/contents.ts";
@@ -12,8 +13,6 @@ import type { TocLook } from "./editor/toctreeBlock.ts";
 import { targetFor } from "./tocEdits.ts";
 import { fixedTarget, type tocFixes } from "./tocFixes.ts";
 import type { Ghost } from "./treeOrder.ts";
-
-const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 
 /** Whether a note's text has a toctree block. */
 export const hasTocBlock = (text?: string | null) => !!text?.split("\n").some(toctreeFence);
@@ -79,7 +78,7 @@ export function useTocLook(o: {
           ? { say: `renamed to ${baseName(g.renamed)}`, ...(to ? { to } : {}) }
           : { say: "no such note" };
       },
-      free: () => (here ? fix.current.free(dirOf(here)) : []),
+      free: () => (here ? fix.current.free(folderOf(here)) : []),
       create: (t) => here && fix.current.create(here, t),
       lineRenamed: (p, t) => here && fix.current.lineRenamed(here, p, t),
     };

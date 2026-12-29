@@ -13,6 +13,7 @@ import { cellBlocks, schema } from "../../shared/noteDocument.ts";
 import { isAlgorithm } from "../../shared/algorithm.ts";
 import { toctreeInfo } from "../../shared/reader/contents.ts";
 import { languageOf } from "./highlight.ts";
+import { composing } from "@paperboatlab/ui";
 import { isToc } from "./toctreeBlock.ts";
 
 /** Where a runnable snippet's cell is drawn: `mount` on making, `unmount` on going (the app portals into `el`). */
@@ -80,7 +81,7 @@ export class SnippetView implements NodeView {
     this.lang.readOnly = !view.editable || this.closed; // read-only (an example, a sealed note, a closed block): shown, never changed
     this.lang.addEventListener("change", () => this.setLang(this.lang.value.trim()));
     this.lang.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === "Escape") {
+      if ((e.key === "Enter" || e.key === "Escape") && !composing(e)) {
         e.preventDefault();
         this.setLang(this.lang.value.trim());
         this.view.focus();

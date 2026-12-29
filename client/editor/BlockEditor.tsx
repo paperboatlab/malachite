@@ -13,6 +13,7 @@ import {
   mathLoaded,
   pageZoom,
   useDismiss,
+  composing,
   type CursorRect,
   type FormatBarEntry,
   type MenuEntry,
@@ -566,7 +567,7 @@ function MathPop({
         spellCheck={false}
         onChange={(e) => onTex(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter") {
+          if (e.key === "Enter" && !composing(e)) {
             e.preventDefault();
             onClose("done");
           }
