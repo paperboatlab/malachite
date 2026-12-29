@@ -308,7 +308,6 @@ export function useNoteEditing(o: NoteEditingOf) {
       reload();
       show(toast("malachite.msg.media-saved", { path: p }));
     },
-    fail,
     unsaved: o.onPicture,
   });
   // how an embed is drawn (embedViews.tsx): media, another kind of file, a run card, a diagram, a draft
