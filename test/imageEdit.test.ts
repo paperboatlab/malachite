@@ -160,21 +160,20 @@ test("the window's close asks only while something in the picture editor is chan
     };
     const asks = () => page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
     const named = () => page.evaluate(() => (window as unknown as Told).named ?? []);
+    /** The Paperboat window's Save in its question. */
+    const save = () =>
+      page.evaluate(() =>
+        (window as unknown as Told).saveNamed().then(
+          () => "saved",
+          (e: Error) => e.message,
+        ),
+      );
     const turn = () => page.getByRole("button", { name: "Rotate right" }).click();
     await edit();
     assert.deepEqual([await asks(), await named()], [false, []], "opened, nothing done: nothing to ask about");
     await turn();
     await page.waitForFunction(() => (window as unknown as Told).named?.length === 1);
     assert.deepEqual([await asks(), await named()], [true, ["rig.png"]]);
-    // only the editor can save it: a Paperboat window's Save says so, and writes nothing
-    const why = await page.evaluate(() =>
-      (window as unknown as Told).saveNamed().then(
-        () => "saved",
-        (e: Error) => e.message,
-      ),
-    );
-    assert.equal(why, "Save rig.png in the picture editor first");
-    assert.ok(fs.readFileSync(file).equals(bytes));
     await page.locator(".pb-imgedit-foot button", { hasText: /^Reset$/ }).click();
     await page.waitForFunction(() => (window as unknown as Told).named?.length === 0);
     assert.equal(await asks(), false, "back as it was");
@@ -189,6 +188,29 @@ test("the window's close asks only while something in the picture editor is chan
     await editor.waitFor({ state: "detached", timeout: 15_000 });
     assert.ok(!fs.readFileSync(file).equals(bytes), "written");
     assert.deepEqual([await asks(), await named()], [false, []], "saved");
+
+    // the question's Save writes it as the editor's would
+    const saved = fs.readFileSync(file);
+    await edit();
+    await turn();
+    await page.waitForFunction(() => (window as unknown as Told).named?.length === 1);
+    assert.equal(await save(), "saved");
+    await editor.waitFor({ state: "detached", timeout: 15_000 });
+    assert.ok(!fs.readFileSync(file).equals(saved), "written");
+    await page.waitForFunction(() => (window as unknown as Told).named?.length === 0);
+    assert.equal(await asks(), false);
+
+    // one that can't be written: the question says why, and the picture stays as changed
+    const kept = fs.readFileSync(file);
+    await edit();
+    await turn();
+    await page.waitForFunction(() => (window as unknown as Told).named?.length === 1);
+    fs.chmodSync(file, 0o444);
+    const why = await save();
+    assert.equal(why, "rig.png is read-only");
+    assert.ok(await editor.isVisible(), "still open");
+    assert.deepEqual([await asks(), await named()], [true, ["rig.png"]]);
+    assert.ok(fs.readFileSync(file).equals(kept), "as it was");
   } finally {
     await app.close();
   }

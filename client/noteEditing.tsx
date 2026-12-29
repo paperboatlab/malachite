@@ -27,7 +27,7 @@ import { tableEdit } from "./sourceTable.tsx";
 import { insertTable } from "./SourceTableBar.tsx";
 import type { Draft } from "./useDraft.ts";
 import { useTocLook } from "./tocLook.ts";
-import { usePictureEditor } from "./Media.tsx";
+import { type ChangedPicture, usePictureEditor } from "./Media.tsx";
 import type { SteadyKeys } from "./steadyKeys.ts";
 import type { KeptDrawings } from "./keptDrawings.ts";
 import type { Contents } from "../shared/reader/contents.ts";
@@ -61,7 +61,7 @@ export type NoteEditingOf = {
   mode: Mode;
   note: NoteData | null;
   /** Told the picture whose editor holds changes not saved. */
-  onPicture: (path: string | undefined) => void;
+  onPicture: (picture: ChangedPicture | undefined) => void;
   onLink: (target: string, missing: boolean, embed?: boolean) => number | void;
   open: (p: string, side?: boolean, view?: Mode, glance?: boolean) => void;
   openApp: (app: string, p: string, copy: boolean) => Promise<number | void>;

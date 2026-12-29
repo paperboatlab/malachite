@@ -79,6 +79,7 @@ import { type PlainText, useHubLoad } from "./hubLoad.ts";
 import { useHubNeeds } from "./hubNeeds.ts";
 import { useHubPageActs } from "./hubPageActs.ts";
 import { LinksPanel } from "./LinksPanel.tsx";
+import type { ChangedPicture } from "./Media.tsx";
 import type { CodeLook } from "./Note.tsx";
 import { NoteBay } from "./NoteBay.tsx";
 import { useNoteEditing } from "./noteEditing.tsx";
@@ -364,7 +365,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     if (currentRef.current === p) setPlain({ path: p, text: svg });
   });
   const changed = drawings.question();
-  const [picture, setPicture] = useState<string>(); // changed in its editor, not saved
+  const [picture, setPicture] = useState<ChangedPicture>(); // changed in its editor, not saved
   const allUnsaved = useAsked({
     texts: { unsavedFiles, textOf, saveAll, dropDraft, whyNot },
     drawings,
