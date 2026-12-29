@@ -9,7 +9,6 @@ import {
   type Example,
   hubsWindow,
   type MenuEntry,
-  type OfferedExample,
   type SearchItem,
   type Theme,
   type usePanelFit,
@@ -63,7 +62,7 @@ export type WindowCommandsOf = {
   note: NoteData | null;
   noteMenu: (at?: number | null) => MenuEntry[];
   noteSize: { size: number; bigger: () => void; smaller: () => void; usual: () => void };
-  offerExample: (o: Omit<OfferedExample, "key" | "adds">) => void;
+  offerExample: (e: Pick<Example, "id" | "name" | "package" | "version" | "index">) => void;
   openAbout: () => void;
   openExample: (id: string) => Promise<number | void | undefined>;
   openFile: () => void;
@@ -343,14 +342,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
       openExample: (id) => {
         void openExample(id);
       },
-      offerExample: (e) =>
-        offerExample({
-          id: e.id,
-          name: e.name,
-          pkg: e.package!,
-          version: e.version ?? undefined,
-          index: e.index ?? undefined,
-        }),
+      offerExample,
       files: showFiles,
       switchApp: openSwitcher,
     },

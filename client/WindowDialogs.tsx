@@ -3,9 +3,6 @@ import {
   type Command,
   type Example,
   exampleFooter,
-  ExampleOffer,
-  type ExampleOfferAdapter,
-  type OfferedExample,
   firstSteps,
   HelpScope,
   Search,
@@ -13,6 +10,7 @@ import {
 } from "@paperboatlab/ui";
 import type { EditorSettings } from "@paperboatlab/ui/editor";
 import { AppSwitcher, type SharedSettings, type SwitchItem, type useSettings } from "@paperboatlab/ui/workspace";
+import type { ReactNode } from "react";
 import type { HubConf, Workspace } from "./api.ts";
 import type { Mode } from "./commands.ts";
 import type { RegistryApp } from "./files.tsx";
@@ -31,9 +29,8 @@ export type WindowDialogsProps = {
   examples: Example[];
   hub: HubConf | null;
   hubPageActs: HubPageActs;
-  offer: OfferedExample | null;
-  closeOffer: () => void;
-  exampleOfferAdapter: (o: OfferedExample) => ExampleOfferAdapter;
+  /** The offer to install an example's package (the kit's useExampleOffer). */
+  offer: ReactNode;
   locked: string | undefined;
   /** What Ctrl K's rows from Paperboat's list do here (paperboatRows.ts). */
   fromPaperboat: Omit<Parameters<typeof usePaperboatRows>[0], "searching" | "sharedView">;
@@ -58,9 +55,7 @@ export function WindowDialogs(o: WindowDialogsProps) {
     examples,
     hub,
     hubPageActs,
-    exampleOfferAdapter,
     offer,
-    closeOffer,
     locked,
     open,
     openApp,
@@ -110,20 +105,7 @@ export function WindowDialogs(o: WindowDialogsProps) {
         </HelpScope>
       )}
       {fromPaperboat.offer && <HelpScope id={HELP["example-offer"]}>{fromPaperboat.offer}</HelpScope>}
-      {offer && (
-        <HelpScope id={HELP["example-offer"]}>
-          <ExampleOffer
-            key={offer.key}
-            name={offer.name}
-            pkg={offer.pkg}
-            version={offer.version}
-            index={offer.index}
-            adds={offer.adds}
-            adapter={exampleOfferAdapter(offer)}
-            onClose={closeOffer}
-          />
-        </HelpScope>
-      )}
+      {offer && <HelpScope id={HELP["example-offer"]}>{offer}</HelpScope>}
       {settings && (
         <HelpScope id={HELP.settings}>
           <SettingsDialog
