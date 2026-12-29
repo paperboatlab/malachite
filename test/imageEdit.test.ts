@@ -200,7 +200,7 @@ test("the window's close asks only while something in the picture editor is chan
     await page.waitForFunction(() => (window as unknown as Told).named?.length === 0);
     assert.equal(await asks(), false);
 
-    // one that can't be written: the question says why, and the picture stays as changed
+    // one that can't be written: the editor says why above its keys, the question says the same, and no toast
     const kept = fs.readFileSync(file);
     await edit();
     await turn();
@@ -208,9 +208,19 @@ test("the window's close asks only while something in the picture editor is chan
     fs.chmodSync(file, 0o444);
     const why = await save();
     assert.equal(why, "rig.png is read-only");
-    assert.ok(await editor.isVisible(), "still open");
+    const said = editor.getByRole("alert"),
+      toasts = page.locator(".toast.failed");
+    assert.equal(await said.textContent(), why);
     assert.deepEqual([await asks(), await named()], [true, ["rig.png"]]);
     assert.ok(fs.readFileSync(file).equals(kept), "as it was");
+    assert.equal(await toasts.count(), 0, "said once");
+    // the editor's own Save says it in the same place
+    await turn();
+    await said.waitFor({ state: "detached" });
+    await page.locator(".pb-imgedit-foot button", { hasText: /^Save$/ }).click();
+    await said.waitFor();
+    assert.equal(await said.textContent(), why);
+    assert.equal(await toasts.count(), 0, "said once");
   } finally {
     await app.close();
   }
