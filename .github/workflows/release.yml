@@ -86,7 +86,7 @@ jobs:
   # none
   index-entry:
     needs: [tarball, macos-arm]
-    uses: paperboatlab/paperboat/.github/workflows/app-index-entry.yml@3cf345b224bd3e7aff125400584e332d9904641d
+    uses: paperboatlab/paperboat/.github/workflows/app-index-entry.yml@a4be6586c32d358997c087a5a3b025224dc7c8ba
     with: { suffix: -app }
 
   # the release as a user installs it, with the newest paperboat and apps: nothing is published until its journeys
