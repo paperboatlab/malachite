@@ -80,8 +80,8 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .slide-block.card .fp-wrap:is(:hover, :focus-within) > .fp-tools,
 .slide .pb-tile .pb-results:is(:hover, :focus-within) :is(.pb-plot-add, .pb-plot-compare),
 .slide .pb-tile .pb-plot-add[aria-expanded="true"] { opacity: 1; }
-/* a plot keeps its names (the kit's tile hides its legend until the pointer comes) */
-.slide .pb-tile .pb-plot2d-main > .pb-plot2d-legend { opacity: 1; }
+/* a short figure's legend is set close, so that six names stand in its plot */
+.slide .pb-tile .pb-plot2d-main > .pb-plot2d-legend { top: 2px; gap: 0; padding: 1px 5px; }
 /* a plot stands on the slide's paper itself: no line round it, no ground of its own */
 .slide-block.card :is(.fplot, .pb-results) { border: 0; border-radius: 0; background: none; }
 /* at rest a curve is named as the kit's legends name one, by its line and its name, and one switched off isn't named;
