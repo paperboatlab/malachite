@@ -158,7 +158,6 @@ function Slide({
             .join(", ")}
         </p>
       )}
-      <span className="slide-number">{n}</span>
     </div>
   );
 }

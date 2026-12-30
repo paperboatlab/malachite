@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { makeHub, openNotch, skip, startApp, tempDir, waitForFile } from "./browser.ts";
 
 /** A window on a hub of these notes, the first of them open. */
@@ -35,7 +35,15 @@ const pick = (page: Page, name: string) =>
     .first()
     .click();
 
-const TALK = "# The talk\n\n---\n\n## Two\n\nsome words\n\n---\n\n## Three\n\nlast words\n";
+/** A callout's icon's height against the size of the text it stands beside. */
+const beside = (icon: Locator) =>
+  icon.evaluate((el) => {
+    const text = getComputedStyle(el.closest(".pm-doc")!).fontSize;
+    return parseFloat(getComputedStyle(el).height) / parseFloat(text);
+  });
+
+const TALK =
+  "# The talk\n\n---\n\n## Two\n\nsome words\n\n> [!note] Measured\n> on Tuesday\n\n---\n\n## Three\n\nlast words\n";
 
 test("a note with a separator shows as slides, and the notch changes with them", { skip, timeout: 90_000 }, () =>
   windowOn({ "Plain.md": "# Plain\n\nwords\n", "Talk.md": TALK }, async (page, hub) => {
@@ -45,11 +53,15 @@ test("a note with a separator shows as slides, and the notch changes with them",
 
     await pick(page, "Talk");
     await page.locator(".pm-doc h1", { hasText: "The talk" }).waitFor();
+    const inNote = await beside(page.locator(".note .edit.blocks .callout-icon"));
     await key(page).click();
     await page.locator(".slide").nth(2).locator(".pm-doc h2", { hasText: "Three" }).waitFor();
     assert.equal(await page.locator(".slide").count(), 3);
     assert.equal(await page.locator(".note .edit.blocks").count(), 0, "the slides stand in the note's place");
-    assert.equal(await page.locator(".slide").nth(1).locator(".slide-block").count(), 2);
+    assert.equal(await page.locator(".slide").nth(1).locator(".slide-block").count(), 3);
+    // a callout's icon grows with the slide's text: as large beside it as in the note
+    const onSlide = await beside(page.locator(".slide .callout-icon"));
+    assert.ok(Math.abs(onSlide - inNote) < 0.05, `the icon is ${onSlide} of the text, ${inNote} in the note`);
     assert.equal(await page.locator(".slide-short").count(), 0);
     await resting(page, /1\s*of 3/);
 
