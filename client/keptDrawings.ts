@@ -35,11 +35,16 @@ type Question = {
   end: (saved?: Saved) => void;
 };
 
-/** `holds`: told what a file holds now, written from here or taken. */
-export function useKeptDrawings(holds: (path: string, svg: string) => void) {
+/** `holds`: told what a file holds now, written from here or taken. `wrote`: told of a write from here alone. */
+export function useKeptDrawings(
+  holds: (path: string, svg: string) => void,
+  wrote: (path: string, was: string, now: string) => void,
+) {
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const told = useRef(holds);
   told.current = holds;
+  const own = useRef(wrote);
+  own.current = wrote;
   const [store] = useState(() => {
     const all = new Map<string, Kept>();
     /** What was last written into each file, and the texts it came after: an editor still open on one of those is drawn
@@ -66,8 +71,13 @@ export function useKeptDrawings(holds: (path: string, svg: string) => void) {
       redraw();
     };
     /** Writes `d` as the drawing `p`, made on `base` (none: a new one). A file that holds another by now isn't written:
-     *  answers with its text. */
-    const write = async (p: string, d: Diagram, base: string | undefined): Promise<{ at: string; theirs?: string }> => {
+     *  answers with its text. `over`: it writes over another's drawing, as Keep mine was answered. */
+    const write = async (
+      p: string,
+      d: Diagram,
+      base: string | undefined,
+      over = false,
+    ): Promise<{ at: string; theirs?: string }> => {
       const svg = toSvg(d);
       try {
         // a new drawing: a file made there meanwhile is asked about too
@@ -80,7 +90,8 @@ export function useKeptDrawings(holds: (path: string, svg: string) => void) {
               })
             : undefined;
         if (there !== undefined && there !== svg) return { at: p, theirs: there };
-        const at = await api.saveDrawing(p, svg, base);
+        const at = await api.saveDrawing(p, svg, base, over);
+        own.current(at, base ?? "", svg);
         const was = writes.get(at);
         writes.set(at, { from: was && was.to === base ? was.from.add(base) : new Set([base]), to: svg });
         const kept = all.get(at);
@@ -129,7 +140,7 @@ export function useKeptDrawings(holds: (path: string, svg: string) => void) {
         }
         try {
           await api.keepVersion(q.path);
-          const { at, theirs } = await write(q.path, all.get(q.path)?.d ?? q.d, q.theirs);
+          const { at, theirs } = await write(q.path, all.get(q.path)?.d ?? q.d, q.theirs, true);
           if (theirs === undefined) return q.end({ at, theirs: false });
           question = { ...q, path: at, theirs, refused: undefined }; // changed once more meanwhile
         } catch (e) {

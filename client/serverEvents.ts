@@ -7,6 +7,7 @@ import { api, type Entry, type Item, type Lang, listen, type LogEvent, type Note
 import { extOf } from "./files.tsx";
 import { news, toast } from "./help.ts";
 import { openFileAfter, packagesNews, sessionNews } from "./hubEvents.ts";
+import { windowId } from "./connection.ts";
 import type { Draft } from "./useDraft.ts";
 
 export type ServerEventsOf = {
@@ -26,6 +27,8 @@ export type ServerEventsOf = {
   patchIndex: (updated: Item[], gone: string[]) => void;
   /** Files the server says are there: one that was gone is back. */
   there: (items: Item[]) => void;
+  /** Another window's Keep mine wrote over `path`; `version` has it as it was before. */
+  replaced: (path: string, version: string) => void;
   reload: () => void;
   saved: RefObject<string>;
   sessionNote: RefObject<Partial<Record<Lang, number>>>;
@@ -53,6 +56,7 @@ export function useServerEvents(o: ServerEventsOf) {
     opener,
     patchIndex,
     there,
+    replaced,
     reload,
     saved,
     sessionNote,
@@ -75,7 +79,9 @@ export function useServerEvents(o: ServerEventsOf) {
           reload(); // Files and the index: the server's own have it already, so no "files" says so
         } else if (e.type === "opening")
           opener.detail(e.detail as string); // what the server is doing: "Indexing 4 812 files"
-        else if (e.type === "files") {
+        else if (e.type === "replaced") {
+          if (e.window !== windowId) replaced(e.path as string, e.version as string);
+        } else if (e.type === "files") {
           // the server says what changed: the index is patched, the tree asked for only when a file came or went
           const upd = e.items as Item[] | undefined,
             gone = e.gone as string[] | undefined;

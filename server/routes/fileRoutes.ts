@@ -17,6 +17,8 @@ import { say } from "../../shared/messages.ts";
 import { tilde } from "../knownHubs.ts";
 import { mayWrite } from "../who.ts";
 import { nameColors } from "../sharePeople.ts";
+import { type Replaced, tellSharer } from "../sharing.ts";
+import { WINDOW_ID } from "../live.ts";
 import { TEXT_MAX, asText } from "../history.ts";
 import { notKept, unkept } from "../kept.ts";
 import { moveIcons, pruneIcons, readIcons, setIcon, withIcons } from "../folderIcons.ts";
@@ -389,13 +391,25 @@ export const fileRoutes: Routes<HubCtx> = {
   },
   // `base`: the hash of the text the page's was made on; a file that moved on is a 409 with the text it holds now.
   // `there`: a save of a file that was there, with no such text (a drawing's)
-  "PUT /api/note": async ({ body, q, hub, index }) => {
+  "PUT /api/note": async ({ body, q, hub, index, history, edits, emit }) => {
     const base = typeof body.base === "string" ? body.base : undefined;
+    // Keep mine: the window `over` writes over another's lines. The others are told, with the version that has the
+    // file as it is now (the page had one made: /api/versions/keep)
+    const over = typeof body.over === "string" && WINDOW_ID.test(body.over) ? body.over : undefined;
+    const real = over ? hub.rel(hub.real(hub.resolve(q("path")))) : "";
+    const was = over && fs.existsSync(hub.resolve(real)) ? hub.bytes(real).toString("utf8") : undefined;
     try {
       hub.write(q("path"), String(body.text ?? ""), base, base !== undefined || body.there === true);
     } catch (e) {
       if (e instanceof MovedOn) return new Reply(409, { error: e.message, id: e.id, text: e.text });
       throw e;
+    }
+    const version = over && was !== undefined ? history.versionOf(real, was) : undefined;
+    if (over && version) {
+      const told: Replaced = { type: "replaced", path: hub.rel(hub.resolve(q("path"))), version, window: over };
+      emit(told);
+      // the hub's own window, while another server shares it: the windows there are told by that one (sharing.ts)
+      if (!edits) void tellSharer(hub, told);
     }
     return { mtime: index.update(q("path"))?.mtime };
   },

@@ -107,7 +107,7 @@ export class HostShare {
           const type = typeOf(e);
           // a share that ends lets go of every note: they aren't gone, and the page goes on with them alone
           if (type === "live-gone") void this.runs(share).then((yes) => yes && write(p, e));
-          else if (type === "who" || type.startsWith("live-")) write(p, e);
+          else if (type === "who" || type === "replaced" || type.startsWith("live-")) write(p, e);
         }
       });
       line.on("error", () => {});
@@ -146,7 +146,8 @@ const write = (p: Page, event: string) => {
   if (!p.res.writableEnded && !p.res.destroyed) p.res.write(`${event}\n\n`);
 };
 const tell = (p: Page, e: Record<string, unknown>) => write(p, `data: ${JSON.stringify(e)}`);
-/** What an event of the share is about: a page hears of the notes and who is in them. The rest its own server says. */
+/** What an event of the share is about: a page hears of the notes, who is in them, and a Keep mine that wrote over
+ *  somebody's lines. The rest its own server says. */
 function typeOf(event: string): string {
   if (!event.startsWith("data: ")) return "";
   return String((JSON.parse(event.slice("data: ".length)) as { type?: unknown }).type);
