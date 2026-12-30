@@ -18,7 +18,7 @@ import { Runtime, RuntimeError, type ErrorInfo } from "./runtime.ts";
 import { HubError, type Hub } from "./hub.ts";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
 import { newsNote, packageNews, usedKinds } from "./changes.ts";
-import { juliaPermit } from "./who.ts";
+import { juliaPermit, type Permit } from "./who.ts";
 import type { Output, Run } from "../shared/types.ts";
 
 export type { Output, Run };
@@ -95,6 +95,8 @@ export class Sessions {
   private where = new WeakMap<Run, { path: string; title: string }>(); // for the peek, never saved with the run
   /** The cells that wait their turn for somebody who may lose the right: each skips itself if they have (`withdraw`). */
   private waiting = new Set<() => void>();
+  /** And the cell of each language that has begun to run for one, which `withdraw` stops. */
+  private begun = new Map<Lang, Permit>();
   /** The hub closed (`stop`): no session starts for it again, and its queued cells don't run. */
   private closed = false;
 
@@ -355,9 +357,15 @@ export class Sessions {
       });
   }
 
-  /** Somebody may run no more: their cells that wait are skipped now, not when their turns come. */
+  /** Somebody may run no more (their sign-in or their right ended): their cells that wait are skipped now, not when
+   *  their turns come, and one that has begun to run is stopped, as by Stop. */
   withdraw() {
     for (const drop of this.waiting) drop();
+    for (const [lang, permit] of this.begun) {
+      if (permit()) continue;
+      this.begun.delete(lang); // once: it is on its way out
+      this.interrupt(lang);
+    }
   }
 
   /** Queues a cell behind its language's queue and `after` (the cell before it in a Run all). */
@@ -453,6 +461,7 @@ export class Sessions {
               if (run.ms !== undefined && this.saved(noteId, hash)) this.put(noteId, `${hash}.json`, run);
               send();
             });
+          if (permit) this.begun.set(cell.lang, permit);
           const result = await s.rt.request<{ data: Record<string, string> | null }>(
             "eval",
             { code: cell.code, cell: cell.file ? `${cell.file}:1` : `${rel}:${cell.line + 1}` },
@@ -481,6 +490,7 @@ export class Sessions {
         }
         run.ms = Date.now() - t0;
         this.running.delete(cell.lang);
+        this.begun.delete(cell.lang);
         try {
           if (cell.file) this.keep(noteId, cell.file, run);
           this.put(noteId, `${hash}.json`, run);

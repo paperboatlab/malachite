@@ -135,15 +135,18 @@ async function rig({ flag = false } = {}) {
     };
     return p;
   };
-  /** Paperboat's own message that a sign-in's right changed. */
-  const rights = async (sessionId: string, may: string, key = KEY) => {
-    const r = await fetch(`${url}/_paperboat/rights`, {
+  const tell = async (message: string, body: object, key = KEY) => {
+    const r = await fetch(`${url}/_paperboat/${message}`, {
       method: "POST",
       headers: { "x-paperboat-gateway": key, "content-type": "application/json" },
-      body: JSON.stringify({ sessionId, may }),
+      body: JSON.stringify(body),
     });
     return r.status;
   };
+  /** Paperboat's own message that a sign-in's right changed. */
+  const rights = (sessionId: string, may: string, key = KEY) => tell("rights", { sessionId, may }, key);
+  /** And that a sign-in is over: signed out, or taken out by the host. */
+  const revoke = (sessionId: string) => tell("revoke", { sessionId });
   const close = async () => {
     for (const stop of open) stop();
     app.server.closeAllConnections();
@@ -151,7 +154,7 @@ async function rig({ flag = false } = {}) {
     runtime.close();
     paperboatd.close();
   };
-  return { root, url, person, rights, calls, evals, daemon, close };
+  return { root, url, person, rights, revoke, calls, evals, daemon, close };
 }
 /** A run's state as a stream heard it last, by its cell's hash. */
 const stateOf = (s: { of: (type: string) => Record<string, any>[] }, hash: string) =>
@@ -318,7 +321,7 @@ test("Paperboat's message of a changed right counts at once, over what a request
   }
 });
 
-test("a right taken away ends what waits, a cell whose runtime is starting too; what has begun to run finishes", async () => {
+test("a right taken away ends what waits, a cell whose runtime is starting too, and stops what has begun", async () => {
   const t = await rig();
   try {
     const ada = t.person("Ada", "run"),
@@ -354,13 +357,63 @@ test("a right taken away ends what waits, a cell whose runtime is starting too; 
     assert.equal(await ada.status("run-all", { path: "a.md" }), 200);
     await until(() => stateOf(a, second) === "done" && t.evals.length === 4);
 
-    // taken while the first cell runs: it finishes, the second one, which waits, keeps the output it had
+    // taken while the first cell runs: it is asked to stop (this runtime finishes it all the same), and the second one,
+    // which waits, keeps the output it had
+    const interrupts = () => t.calls.filter((c) => c.op === "interrupt").length;
     assert.equal(await ada.status("run-all", { path: "a.md" }), 200);
     await until(() => t.evals.length === 5);
+    assert.equal(interrupts(), 0);
     await other.stream("ada-window-2");
     await until(() => stateOf(a, second) === "skipped" && stateOf(a, slow) === "done");
+    assert.equal(interrupts(), 1);
     assert.equal(t.evals.length, 5);
     assert.deepEqual(text(second), ["second\n"]);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a running cell stops once its person is signed out or may run no more, only theirs, and not for a closed window", async () => {
+  const t = await rig();
+  try {
+    // a cell that ends only as its session does, a moment after it was asked to stop
+    fs.writeFileSync(path.join(t.root, "b.md"), "# Rig\n\n```julia\nhang\n```\n");
+    const bo = t.person("Bo", "run"),
+      b = await bo.stream("bo-window-1"),
+      [, second] = await bo.hashes(),
+      note = (await (await bo.get("/api/note?path=b.md")).json()) as { cells: { hash: string }[] },
+      hang = note.cells[0].hash;
+    const interrupts = () => t.calls.filter((c) => c.op === "interrupt").length;
+    /** Their cell runs, and Bo's waits behind it. */
+    const behind = async (name: string) => {
+      const person = t.person(name, "run"),
+        window = await person.stream(`${name.toLowerCase()}-window-1`),
+        began = t.evals.length;
+      assert.equal(await person.status("run", { path: "b.md", hash: hang }), 200);
+      await until(() => t.evals.length === began + 1);
+      assert.equal(await bo.status("run", { path: "a.md", hash: second }), 200);
+      await until(() => stateOf(b, second) === "queued");
+      return { window, began };
+    };
+
+    const ada = await behind("Ada");
+    // her window closes, and somebody else's sign-in and right end: it goes on
+    ada.window.close();
+    const cy = t.person("Cy", "run");
+    await cy.stream("cy-window-1");
+    assert.equal(await t.rights("s-Cy", "edit"), 204);
+    assert.equal(await t.revoke("s-Cy"), 204);
+    await new Promise((r) => setTimeout(r, 500));
+    assert.deepEqual([interrupts(), stateOf(b, hang), stateOf(b, second)], [0, "running", "queued"]);
+    // she signs out, or the host takes her out: stopped, as by Stop, and the next one's turn comes
+    assert.equal(await t.revoke("s-Ada"), 204);
+    await until(() => t.evals.length === ada.began + 2 && stateOf(b, second) === "done");
+    assert.deepEqual([interrupts(), stateOf(b, hang)], [1, "failed"]);
+
+    const dee = await behind("Dee");
+    assert.equal(await t.rights("s-Dee", "edit"), 204);
+    await until(() => t.evals.length === dee.began + 2 && stateOf(b, second) === "done");
+    assert.deepEqual([interrupts(), stateOf(b, hang)], [2, "failed"]);
   } finally {
     await t.close();
   }
