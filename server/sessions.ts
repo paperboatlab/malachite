@@ -17,6 +17,7 @@ import { depsVolume, instantiate, missing, readonly } from "./juliaPackages.ts";
 import { Runtime, RuntimeError, type ErrorInfo } from "./runtime.ts";
 import { HubError, type Hub } from "./hub.ts";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
+import { FIGURE } from "../shared/cells.ts";
 import { newsNote, packageNews, usedKinds } from "./changes.ts";
 import { juliaPermit, type Permit } from "./who.ts";
 import type { Output, Run } from "../shared/types.ts";
@@ -58,7 +59,6 @@ const READ_ONLY_FS = /read-only file system/i;
 const NAME: Record<Lang, string> = { julia: "Julia", python: "Python" };
 /** A figure the app draws itself (paperboat/docs/runtime.md "Figures": JulixPlot's) comes with no picture.
  *  Malachite draws pictures only, so it asks the session for the figure's SVG, which the runtime keeps as `ans`. */
-const FIGURE = "application/vnd.paperboat.figure+json";
 const FIGURE_SVG =
   'let x = ans; showable(MIME"image/svg+xml"(), x) && print(sprint(show, MIME"image/svg+xml"(), x)) end; nothing';
 const INTERRUPT_GRACE_MS = 3000; // after an interrupt with no reply, the session restarts (docs/runtime.md)

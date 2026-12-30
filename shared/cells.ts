@@ -4,6 +4,9 @@ import { split } from "./frontmatter.ts";
 import { LANGS, type Lang } from "./langs.ts";
 import type { Cell, Run } from "./types.ts";
 
+/** The MIME type of a figure an app draws itself (paperboat's docs/runtime.md, "Figures": JulixPlot's). */
+export const FIGURE = "application/vnd.paperboat.figure+json";
+
 /** The fenced block that opens at `lines[i]`, if one does: its info word (the language) and the line that closes it,
  *  `lines.length` when none does. CommonMark's rule: a fence of the same character closes, at least as long as the one
  *  that opened and with nothing after it. A line with a backtick after its backticks is inline code. One that opens

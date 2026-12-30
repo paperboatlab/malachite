@@ -170,6 +170,7 @@ in Node and in the page (`test/reader.test.ts`).
 | `files.tsx`, `fileMenu.ts`, `filesShown.ts`, `create.ts` | File types, icons and owning apps; the Files menu; Important or All files; where a link's new file goes |
 | `EmbedCards.tsx` | Embeds of a note's section (drawn by `shared/reader/render.ts`), a CSV, a Modelica file and a 3D model |
 | `CsvPlot.tsx` | A CSV's plot, in a note, in its own tab and in an exported note |
+| `figureSlot.ts`, `figureScript.tsx` | A JulixPlot figure in a note: the kit's viewer (`FigureView`) over the run's picture once that comes on screen, the picture keeping the size and staying for paper. `dist/figure.js` is the viewer with React and three.js, an entry of its own, so a note with no figure in sight loads none of it |
 | `plotScript.tsx`, `plotSlot.ts`, `notePlot.ts` | A live plot in a page that is no app: the kit's plot (`Plot2D`, `ResultsPlot` over a results file read in the page) in place of a still picture once it comes near the screen, the picture staying for paper. `dist/note-plot.js` is that for a note exported as HTML |
 | `ResultsEmbed.tsx` | A results file (`.pbr`) in a note and in its own tab, drawn by the kit's `ResultsPlot`; Paperboat's pbr service reads it, through the relay in `server/main.ts` |
 | `meshSlot.ts` | Where a 3D model's view goes, in an embed, a file's tab, the reader and a site: a box of the view's height that loads `mesh.js` as it comes near the window |
