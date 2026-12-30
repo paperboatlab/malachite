@@ -330,12 +330,17 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     onGone: (p, had) => goneRef.current.went(p, had),
     session: (p) => sessions.get(p),
     locked: () => lockedRef.current,
-    onSaved: (p) => {
-      if (extOf(p) === "md")
-        api.note(p).then(
-          (n) => currentRef.current === p && setNote(n),
-          () => {},
-        ); // the note as saved (properties, cells)
+    onSaved: (p, text) => {
+      if (extOf(p) !== "md") return;
+      // The saved words are the note's from now, not from when it has been read again: an editor made in between (back
+      // from the slides, or from Edit source) starts on them, else its next save would take them out of the file.
+      if (text !== undefined) setNote((n) => (n?.path === p ? { ...n, text, body: split(text).body } : n));
+      const was = onDisk(p);
+      api.note(p).then(
+        // saved again while it was on its way: what was read may be from before
+        (n) => currentRef.current === p && onDisk(p) === was && setNote(n),
+        () => {},
+      ); // the note as saved (properties, cells)
     },
     onTyped: (path, text, first) => {
       typedIn.current.add(path);
