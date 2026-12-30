@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { skip, startApp, tempDir } from "./browser.ts";
 
 const FILES: Record<string, string> = {
@@ -95,7 +95,8 @@ test("embeds: a note's section, a note, a heading it hasn't, a CSV's plot and ro
 
     // the wheel over a note's plot scrolls the note; the plot takes Ctrl to zoom, and its hint says so (malachite#824)
     const run = card("runs/run.csv");
-    assert.match((await run.locator(".pb-plot2d-help").textContent())!, /ctrl\+wheel zoom/);
+    const moveHint = (at: Locator) => at.locator('.pb-plot2d-bar button[data-tip^="Move"]').getAttribute("data-tip");
+    assert.match((await moveHint(run))!, /and the wheel zoom$/);
     await run.locator(".csvplot .u-over").hover();
     const before = (await run.boundingBox())!.y;
     await page.mouse.wheel(0, 100);
@@ -142,7 +143,7 @@ test("embeds: a note's section, a note, a heading it hasn't, a CSV's plot and ro
 
     // the file's own view keeps the plain wheel
     await page.locator(".pm-doc p .cm-lp-wiki", { hasText: "runs/run.csv" }).click();
-    assert.match((await page.locator(".fileview .pb-plot2d-help").textContent())!, /drag pan · wheel zoom/);
+    assert.match((await moveHint(page.locator(".fileview")))!, /; the wheel zooms$/);
   } catch (e) {
     if (shots)
       for (const [i, c] of browser.contexts().entries())
