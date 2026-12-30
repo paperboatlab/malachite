@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parse } from "../shared/noteDocument.ts";
-import { arrange, type Place, SLIDE, type SlideBlock, slidesOf } from "../shared/slides.ts";
+import { arrange, type Place, problemsOf, SLIDE, type SlideBlock, separated, slidesOf } from "../shared/slides.ts";
 
 const note = (...blocks: string[]) => parse(`${blocks.join("\n\n")}\n`);
 /** Each slide as its blocks' kinds. */
@@ -56,6 +56,21 @@ test("a comment and a link's definition draw nothing", () => {
     [[0], [4]],
     "a block keeps its place among the note's blocks",
   );
+});
+
+test("asked of a note's text, a separator is where the slides have one", () => {
+  const texts = [
+    "a\n\n---\n\nb\n",
+    "a\r\n\r\n***\r\n",
+    "A title\n---\n",
+    "```\n---\n```\n",
+    "> ---\n",
+    "---\ntags: [a]\n---\n\ntext\n",
+    "<div>\n---\n</div>\n",
+    "a - b - c\n",
+  ];
+  for (const t of texts) assert.equal(separated(t), slidesOf(parse(t)) !== null, JSON.stringify(t));
+  assert.deepEqual(texts.map(separated), [true, true, false, false, false, false, false, false]);
 });
 
 // ── where the blocks go ──
@@ -136,4 +151,46 @@ test("no two places overlap and none passes the grid", () => {
           }
       }
     }
+});
+
+test("the list on the button: what doesn't fit, what isn't there and what is empty, slide by slide", () => {
+  const doc = note(
+    "# Talk",
+    "---",
+    "words",
+    "![[rig.stl]]",
+    "```julia\n1 + 1\n```",
+    "---",
+    "---",
+    "A ![gone](img/gone.png) picture and ![[also gone#Part|words]] and ![web](https://example.org/a.png).",
+    "![[runs/lost.pbr]]",
+  );
+  const there = (target: string) => target === "rig.stl" || target.startsWith("https:");
+  // the blocks' places among the note's: 0 the title, 2 the words, 3 the card, 4 the cell
+  assert.deepEqual(problemsOf(doc, new Set([2, 3, 4]), there), [
+    { slide: 2, at: 2, what: "text" },
+    { slide: 2, at: 3, what: "card", name: "rig.stl" },
+    { slide: 2, at: 4, what: "cell" },
+    { slide: 3, at: 5, what: "empty" },
+    { slide: 4, at: 7, what: "missing", name: "gone.png" },
+    { slide: 4, at: 7, what: "missing", name: "also gone" },
+    { slide: 4, at: 8, what: "missing", name: "lost.pbr" },
+  ]);
+  assert.deepEqual(
+    problemsOf(note("***", "", "---", "b"), new Set(), () => true),
+    [{ slide: 1, at: 0, what: "empty" }],
+    "an empty slide after the one a leading separator drops",
+  );
+  assert.deepEqual(
+    problemsOf(note("no slides", "![[nowhere]]"), new Set(), () => false),
+    [],
+  );
+  assert.deepEqual(
+    problemsOf(note("***", "one", "two", "![[a.png]]", "![[a.png]]"), new Set([1, 2]), () => false),
+    [
+      { slide: 1, at: 1, what: "text" },
+      { slide: 1, at: 3, what: "missing", name: "a.png" },
+    ],
+    "a line once a slide, going to the first",
+  );
 });

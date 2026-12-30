@@ -77,6 +77,8 @@ export type WindowCommandsOf = {
   runAll: () => Promise<void>;
   setEditor: (next: EditorSettings) => void;
   setMode: Dispatch<SetStateAction<Mode>>;
+  /** The note shown has a separator, so it can show as slides. */
+  separated: boolean;
   setShownFiles: (v: "important" | "all") => void;
   setTrashVersion: Dispatch<SetStateAction<number>>;
   shelf: TemplateShelf[];
@@ -131,6 +133,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
     runAll,
     setEditor,
     setMode,
+    separated,
     setShownFiles,
     setTrashVersion,
     shelf,
@@ -185,6 +188,8 @@ export function useWindowCommands(o: WindowCommandsOf) {
     setEditor,
     page,
     source: mode === "source",
+    slides: mode === "slides",
+    separated,
     shown: (side) => fit.shown(side),
     focus: { on: focusMode.on, onToggle: focusMode.toggle },
     files: allFiles ? "all" : "important",
@@ -321,6 +326,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
       toggle: fit.toggle,
       setFiles: setShownFiles,
       source: () => setMode((m) => (m === "source" ? "blocks" : "source")),
+      slides: () => setMode((m) => (m === "slides" ? "blocks" : "slides")),
       bigger: noteSize.bigger,
       smaller: noteSize.smaller,
       usual: noteSize.usual,

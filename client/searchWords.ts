@@ -80,6 +80,14 @@ export const COMMAND_WORDS: Readonly<Record<string, Words>> = {
     "build files",
   ),
   "view.source": words("The note as plain Markdown.", "markdown", "raw text", "source code", "plain text"),
+  "view.slides": words(
+    "The note as slides, one for each part between --- lines.",
+    "board view",
+    "presentation",
+    "deck",
+    "beamer",
+    "powerpoint",
+  ),
   "view.bigger": words(
     "One step larger, in every note.",
     "font size",

@@ -19,7 +19,8 @@ import { COMMAND_WORDS } from "./searchWords.ts";
 
 export type Page = "notes" | "views" | "graph" | "log";
 /** The note's mode: Blocks, or Source (its Markdown in the kit's editor). */
-export type Mode = "blocks" | "source";
+/** How the shown note stands: its blocks, its Markdown, or slides. */
+export type Mode = "blocks" | "source" | "slides";
 /** The menu bar: File, Edit, View, Malachite's own Note, Help. */
 export const MENUS: CommandMenu[] = [
   { id: "file", label: "File" },
@@ -60,6 +61,9 @@ export type CommandsOf = {
   setEditor: (e: EditorSettings) => void;
   page: Page;
   source: boolean;
+  /** The note shows as slides; `separated`: it has a separator, so it can. */
+  slides: boolean;
+  separated: boolean;
   shown: (side: "l" | "r") => boolean;
   focus: { on: boolean; onToggle: () => void };
   files: "important" | "all";
@@ -95,6 +99,7 @@ export type CommandsOf = {
     toggle: (side: "l" | "r") => void;
     setFiles: (v: "important" | "all") => void;
     source: () => void;
+    slides: () => void;
     bigger: () => void;
     smaller: () => void;
     usual: () => void;
@@ -215,7 +220,7 @@ export function malachiteCommands(c: CommandsOf): Command[] {
         shortcut: "Ctrl F",
         chord: { key: "f", ctrl: true },
         when: NOTE,
-        ...needNote(),
+        ...needNote(c.slides ? "the note shows as slides" : undefined),
         run: c.on.find,
       },
       ...(["notes", "views", "graph", "log"] as Page[]).map(
@@ -267,6 +272,17 @@ export function malachiteCommands(c: CommandsOf): Command[] {
         ...noHub,
         run: () => c.on.setFiles(c.files === "all" ? "important" : "all"),
       },
+      // the note as slides, and back
+      {
+        id: "view.slides",
+        label: "Slides",
+        menu: "view",
+        group: "note",
+        checked: c.slides,
+        when: NOTE,
+        ...needNote(c.separated || c.slides ? undefined : "no separator yet: type --- where the next slide begins"),
+        run: c.on.slides,
+      },
       // the note's Markdown, raw (CodeMirror), and back: the one way to the source
       {
         id: "view.source",
@@ -285,6 +301,7 @@ export function malachiteCommands(c: CommandsOf): Command[] {
         group: "size",
         shortcut: "Ctrl =",
         chord: { key: "=", ctrl: true },
+        ...(c.slides ? { enabled: false, why: "the slides keep their size" } : {}),
         run: c.on.bigger,
       },
       {
@@ -294,6 +311,7 @@ export function malachiteCommands(c: CommandsOf): Command[] {
         group: "size",
         chord: { key: "+", ctrl: true, shift: true },
         quiet: true,
+        ...(c.slides ? { enabled: false, why: "the slides keep their size" } : {}),
         run: c.on.bigger,
       }, // Ctrl + (a shifted =)
       {
@@ -303,6 +321,7 @@ export function malachiteCommands(c: CommandsOf): Command[] {
         group: "size",
         shortcut: "Ctrl -",
         chord: { key: "-", ctrl: true },
+        ...(c.slides ? { enabled: false, why: "the slides keep their size" } : {}),
         run: c.on.smaller,
       },
       {
@@ -312,6 +331,7 @@ export function malachiteCommands(c: CommandsOf): Command[] {
         group: "size",
         shortcut: "Ctrl 0",
         chord: { key: "0", ctrl: true },
+        ...(c.slides ? { enabled: false, why: "the slides keep their size" } : {}),
         run: c.on.usual,
       },
       {
