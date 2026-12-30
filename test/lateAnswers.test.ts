@@ -1,12 +1,14 @@
 // A late answer never replaces newer counts or rows (malachite#566): the whole index arriving after a file's change,
-// a note's links arriving after another note is open, and links from before a refresh. Needs the built page (npm run
-// build) and a Chrome (set CHROME).
+// a note's links arriving after another note is open, and links from before a refresh. Nor is an older text left to
+// come back: a file returned to before the one asked for meanwhile has come shows the disk's text, not the one it showed
+// before, which the next edit saved over another program's writing. Needs the built page (npm run build) and a Chrome
+// (set CHROME).
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Browser } from "playwright-core";
-import { makeHub, skip, startApp, tempDir } from "./browser.ts";
+import { makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
 
 /** A page on which the answer to `window.hold` (a path and query, `first` at its load) waits for `release`, and which
  *  says in data-files that a file event has come. */
@@ -128,6 +130,54 @@ test("after a refresh the open note's Backlinks are asked again, and links from 
     await page.waitForFunction(() => document.querySelectorAll(".bl small").length === 1);
     await release();
     assert.deepEqual(await rows.allInnerTexts(), ["1"], "c's row alone: b is left out now");
+  } finally {
+    await close();
+  }
+});
+
+test("back on a file before the one asked for has come, the disk's text shows and typing keeps it", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const tmp = tempDir("mlc-back-");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_back", name: "lab" });
+  const write = (file: string, text: string) => fs.writeFileSync(path.join(hub, file), text);
+  const texts: Record<string, string> = { "a.md": "# A\n\nold words\n", "b.txt": "old words\n" };
+  for (const [file, text] of Object.entries({ ...texts, "c.txt": "c\n", "m.md": "# M\n" })) write(file, text);
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    // the file shown, and the one asked for after it, whose answer is late: a text or a note, each after either
+    for (const [shown, late] of [
+      ["b.txt", "c.txt"],
+      ["b.txt", "m.md"],
+      ["a.md", "m.md"],
+    ]) {
+      write(shown, texts[shown]);
+      const { page, hold, held, release, open } = await holding(browser, "");
+      await page.goto(url);
+      const note = shown.endsWith(".md");
+      const view = page.locator(note ? ".pm-doc" : ".fedit .cm-content");
+      const shows = (words: string) => view.filter({ hasText: words }).waitFor({ timeout: 8000 });
+      const row = (file: string) => open(new RegExp(`^${file.replace(/\.md$/, "").replace(".", "\\.")}\\b`));
+      await row(shown);
+      await shows("old words");
+      await hold(`/api/${late.endsWith(".md") ? "note" : "raw"}?path=${late}`);
+      await row(late);
+      await held();
+      // another program writes the file not shown (a note's stays on screen until the other one comes)
+      const theirs = texts[shown].replace("old words", "words of another program");
+      write(shown, theirs);
+      await page.waitForFunction(() => document.documentElement.dataset.files === "yes");
+      await row(shown);
+      await shows("words of another program");
+      await release();
+      await view.click();
+      await page.keyboard.press("ControlOrMeta+End");
+      await page.keyboard.type(" typed");
+      // a note's typing goes at the end of its last line, a text file's after it
+      await waitForFile(path.join(hub, shown), note ? `${theirs.trimEnd()} typed\n` : `${theirs} typed`);
+      await page.context().close();
+    }
   } finally {
     await close();
   }
