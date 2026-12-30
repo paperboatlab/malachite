@@ -181,6 +181,11 @@ function takenOut(status: number, body: unknown): boolean {
   return true;
 }
 
+/** Paperboat refuses a page that isn't signed in by the status alone (Malachite's own share says it too). */
+const signedOut = (status: number) => !!guest && status === 401;
+/** What a request throws while others' page can't go on. */
+const goneError = (g: Gone) => Object.assign(new Error(toast(GONE[g]).title), { id: GONE[g], status: 401 });
+
 /** The hub the page is on, on a request: the server answers for that hub only. */
 const onHub = (headers: Headers) => {
   if (place && !guest) headers.set(HUB_HEADER, place);
@@ -207,6 +212,7 @@ async function who(): Promise<{ way: Way; id?: string; moved?: boolean; left?: b
   const gone = goneBy(j?.id);
   if (gone) return { way: gone };
   if (takenOut(r.status, j)) return { way: "taken-out" };
+  if (signedOut(r.status)) return { way: "signed-out" };
   if (r.status >= 500) return { way: "lost" }; // something between here and there, with nothing behind it
   if (!r.ok || !j || j.workspace === undefined) return { way: "other" };
   const server = r.headers.get(SERVER_HEADER) ?? undefined,
@@ -286,8 +292,7 @@ export async function ask(input: string, init: RequestInit = {}, waiting = false
   if (way === "lost" || way === "other" || (way === "switched" && !waiting)) throw new NoAnswer(true, read);
   if (way === "taken-out") throw takenOutError();
   // "switched" is here only for a request that a waiting window may make
-  if (way !== "here" && way !== "switched")
-    throw Object.assign(new Error(toast(GONE[way]).title), { id: GONE[way], status: 401 });
+  if (way !== "here" && way !== "switched") throw goneError(way);
   const headers = onHub(new Headers(init.headers));
   if (id !== undefined) headers.set(SERVER_HEADER, id);
   const ctl = new AbortController(),
@@ -344,6 +349,10 @@ export async function ask(input: string, init: RequestInit = {}, waiting = false
   if (takenOut(r.status, refused)) {
     lose("taken-out");
     throw takenOutError();
+  }
+  if (signedOut(r.status)) {
+    lose("signed-out");
+    throw goneError("signed-out");
   }
   if (refused?.id === "malachite.msg.other-hub") {
     missed = true;
