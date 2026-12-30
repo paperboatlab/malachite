@@ -37,6 +37,7 @@ import {
 } from "@paperboatlab/ui/workspace";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { split } from "../shared/frontmatter.ts";
+import { separated } from "../shared/slides.ts";
 import { LANGS } from "../shared/langs.ts";
 import { linkResolver, walkOrder } from "../shared/reader/paths.ts";
 import {
@@ -227,12 +228,14 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const [plainOf, setPlain] = useState<PlainText | null>(null);
   const plain = plainOf?.path === current ? plainOf.text : null;
   const [mode, setMode] = useState<Mode>("blocks");
+  // whether the note shown has a separator, so it can show as slides: asked of every text it has
+  const [hasSeparator, setHasSeparator] = useState(false);
   // the runtimes the manifest has a session for (runtimes.list): '/' offers a snippet in each, no other
   const [installed, setInstalled] = useState<string[]>([]);
   // a shared hub's page only: whether cells run from here, which may change while it is open (guest.ts)
   const cells = useSyncExternalStore(onCells, cellsSaid);
   useEffect(() => {
-    if (mode === "blocks")
+    if (mode !== "source")
       api.runtimes().then(
         (p) => setInstalled(p.runtimes.map((r) => r.name).filter((n) => n in LANGS)),
         () => setInstalled([]),
@@ -337,6 +340,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     onTyped: (path, text, first) => {
       typedIn.current.add(path);
       if (first) keep(path); // the first key in this file keeps a preview, even while another file's draft still saves
+      if (path === currentRef.current && extOf(path) === "md") setHasSeparator(separated(text));
       if (extOf(path) === "md") {
         // the properties table follows the front matter: redrawn only when it changes
         const m = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---(\r?\n|$)/.exec(text),
@@ -352,7 +356,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         if (path === currentRef.current && plainView.current) mergeView(plainView.current, merged, step);
       } else if (path === currentRef.current && noteRef.current?.path === path) {
         if (modeRef.current === "blocks") blocksApi.current?.merge(mine, merged, step);
-        else if (liveView.current) mergeView(liveView.current, merged, step);
+        else if (modeRef.current === "source" && liveView.current) mergeView(liveView.current, merged, step);
+        setHasSeparator(separated(merged));
         setFront(null); // the properties table reads the note again
       }
     },
@@ -437,6 +442,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       liveText(p, text);
       if (currentRef.current !== p) return;
       if (modeRef.current === "source" && liveView.current) mergeView(liveView.current, text, false);
+      setHasSeparator(separated(text));
       setFront({ path: p, text: text.slice(0, text.length - split(text).body.length) });
     },
     failed: liveFailed,
@@ -517,6 +523,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     if (wsId) writeStored(`malachite.pinned:${wsId}`, [...pinned]);
   }, [pinned]);
   const strip = useMemo(() => orderTabs(tabs, pinned), [tabs, pinned]);
+  // a note that shows: what was typed in it, else its file, else what others have typed
+  useEffect(() => {
+    if (note)
+      setHasSeparator(separated(session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text)));
+  }, [note, session]);
 
   // The index is read whole and patched by file events, in one order: an answer to an older read is dropped, and what
   // changed while a read was on its way goes on top of its answer.
@@ -986,8 +997,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const noteHistory = useNoteHistory(
     wsId,
     note?.path === current || (plain !== null && current && extOf(current) !== "svg") ? current : null,
+    mode === "slides" && !!note,
     filePaths,
-    open,
+    (p, slides) => open(p, false, slides ? "slides" : "blocks"),
   );
   const fixes = tocFixes({
     contents,
@@ -1171,6 +1183,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     runAll,
     setEditor,
     setMode,
+    separated: hasSeparator,
     setShownFiles,
     setTrashVersion,
     shelf,
@@ -1383,6 +1396,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     setMode,
                     setProps,
                     show,
+                    slides: hasSeparator,
                     stopCell,
                     strip,
                     t,

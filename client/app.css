@@ -14,6 +14,9 @@ body { background: var(--surface-ground); color: var(--text); font: var(--size-s
 body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gutter); bottom: auto; }
 /* the keys at a row's right end (the path line, a cell's head, the Views bar) */
 .row-end { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+/* in the note's head the path gives way before its keys do */
+.crumb > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.crumb .row-end { flex: none; }
 .pages { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
 .pages > .bay, .notes-page > .bay { flex: 1; display: flex; flex-direction: column; }
 .bay > .panel { flex: 1; }
@@ -31,6 +34,31 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .note-info { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .note-info .pb-icon { vertical-align: middle; }
 .notch-content[data-drop~="links"] .note-links { display: none; }
+
+/* the note as slides (client/Slides.tsx): pages of 16 by 9 one below the other, paper in both themes, scaled as a
+   whole, their text at the slide's own size (--note-scale, so every part of a block grows with it) */
+.slides { position: relative; flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 16px 24px; }
+.slides.empty { justify-content: center; color: var(--text-muted); text-align: center; }
+.slide { position: relative; flex: none; width: min(100%, var(--slide-width)); aspect-ratio: var(--slide-ratio); overflow: hidden; border-radius: var(--radius-md); background: var(--surface-raised); box-shadow: var(--shadow-1); --note-scale: 2.5; --glide: 0ms; }
+.slide.current { outline: 2px solid var(--accent); outline-offset: 2px; }
+.slide .board-page > .board-grid { padding: var(--slide-top) var(--slide-side); gap: var(--slide-gap); }
+.slide-block { flex: 1; min-height: 0; overflow: hidden; }
+.slide-block.card > .slide-body { height: 100%; }
+.slide-block.card img, .slide-block.card video { max-width: 100%; max-height: 100%; object-fit: contain; }
+.slide-block.centred { text-align: center; }
+.slide-body { display: flow-root; }
+.slide .pm-editor > .pm-doc.doc { min-height: 0; padding-bottom: 0; line-height: 1.4; }
+.slide .pm-doc :is(ul, ol) { padding-left: 1.5em; }
+.slide .pm-doc > :first-child { margin-top: 0; }
+.slide .pm-doc > :last-child { margin-bottom: 0; }
+.slide .pm-doc h1 { font-size: 56px; line-height: 1.15; }
+.slide .pm-doc h2 { font-size: 40px; }
+/* nothing stands over a slide */
+.slide :is(.pm-lacts, .pm-eacts) { display: none !important; }
+.slide .ProseMirror-selectednode { outline: none; }
+.slide-short { position: absolute; left: 10px; bottom: 6px; display: flex; align-items: center; gap: 6px; margin: 0; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--surface-raised); font: var(--size-meta) var(--font-mono); color: var(--danger-text); }
+.slide-number { position: absolute; right: 10px; bottom: 6px; font: var(--size-meta) var(--font-mono); color: var(--text-muted); }
+.slide-count { padding: 0 4px; white-space: nowrap; }
 @container (max-width: 650px) {
   .efoot { gap: 4px; }
 }

@@ -3,11 +3,12 @@
 // draws.
 import MarkdownIt from "markdown-it";
 import type { Node } from "prosemirror-model";
+import { split } from "./frontmatter.ts";
 import { cellBlocks, schema } from "./noteDocument.ts";
 import { uncommented } from "./reader/content.ts";
 
-/** The grid of a slide. */
-export const SLIDE = { columns: 12, rows: 8 } as const;
+/** The page of a slide: its grid, and its own px (16 by 9). */
+export const SLIDE = { columns: 12, rows: 8, width: 1280, height: 720 } as const;
 
 /** A block of a slide. `at` is its place among the note's blocks. */
 export type SlideBlock = { kind: "heading" | "text" | "card" | "cell"; node: Node; at: number };
@@ -15,7 +16,15 @@ export type SlideBlock = { kind: "heading" | "text" | "card" | "cell"; node: Nod
 /** Where a block stands on a slide, in grid cells. `centred`: a title slide's headings. */
 export type Place = { col: number; row: number; width: number; height: number; centred?: true };
 
-const md = MarkdownIt();
+const md = MarkdownIt("default", { html: true });
+/** A line that could be a separator. */
+const RULE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*\r?$/m;
+
+/** Whether a note's text has a separator, told quickly enough to ask as it is typed. */
+export function separated(text: string): boolean {
+  const { body } = split(text);
+  return RULE.test(body) && md.parse(body, {}).some((t) => t.type === "hr" && t.level === 0);
+}
 
 /** Whether a block draws anything: an HTML comment and a link's definition don't. */
 function draws(node: Node) {

@@ -493,6 +493,23 @@
       "first": "file.connect"
     },
     {
+      "id": "view.slides",
+      "label": "Slides",
+      "menu": [
+        "View"
+      ],
+      "keys": [],
+      "when": "a note is open",
+      "description": "The note as slides, one for each part between --- lines.",
+      "alias": [
+        "board view",
+        "presentation",
+        "deck",
+        "beamer",
+        "powerpoint"
+      ]
+    },
+    {
       "id": "view.source",
       "label": "Edit source",
       "menu": [

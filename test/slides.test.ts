@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parse } from "../shared/noteDocument.ts";
-import { arrange, type Place, SLIDE, type SlideBlock, slidesOf } from "../shared/slides.ts";
+import { arrange, type Place, SLIDE, type SlideBlock, separated, slidesOf } from "../shared/slides.ts";
 
 const note = (...blocks: string[]) => parse(`${blocks.join("\n\n")}\n`);
 /** Each slide as its blocks' kinds. */
@@ -56,6 +56,21 @@ test("a comment and a link's definition draw nothing", () => {
     [[0], [4]],
     "a block keeps its place among the note's blocks",
   );
+});
+
+test("asked of a note's text, a separator is where the slides have one", () => {
+  const texts = [
+    "a\n\n---\n\nb\n",
+    "a\r\n\r\n***\r\n",
+    "A title\n---\n",
+    "```\n---\n```\n",
+    "> ---\n",
+    "---\ntags: [a]\n---\n\ntext\n",
+    "<div>\n---\n</div>\n",
+    "a - b - c\n",
+  ];
+  for (const t of texts) assert.equal(separated(t), slidesOf(parse(t)) !== null, JSON.stringify(t));
+  assert.deepEqual(texts.map(separated), [true, true, false, false, false, false, false, false]);
 });
 
 // ── where the blocks go ──

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
 type History = { hub: string | null; visits: string[]; index: number };
+/** A note shown as slides is a step of its own; no file's name has a NUL. */
+export const SLIDES = "\0slides";
 export function recordVisit(history: History, hub: string | null, path: string | null, target?: number): History {
   const h = history.hub === hub ? history : { hub, visits: [], index: -1 };
   if (!path || h.visits[h.index] === path) return h;
@@ -11,10 +13,12 @@ export function recordVisit(history: History, hub: string | null, path: string |
 
 export function useNoteHistory(
   hub: string | null,
-  path: string | null,
+  file: string | null,
+  slides: boolean,
   paths: ReadonlySet<string>,
-  open: (path: string) => void,
+  open: (path: string, slides: boolean) => void,
 ) {
+  const path = file && slides ? file + SLIDES : file;
   const [history, setHistory] = useState<History>({ hub, visits: [], index: -1 });
   const pending = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -25,11 +29,12 @@ export function useNoteHistory(
   function action(direction: number) {
     if (hub !== history.hub || history.visits[history.index] !== path) return;
     for (let i = history.index + direction; i >= 0 && i < history.visits.length; i += direction) {
-      const dest = history.visits[i];
-      if (dest !== path && paths.has(dest))
+      const dest = history.visits[i],
+        there = dest.endsWith(SLIDES) ? dest.slice(0, -SLIDES.length) : dest;
+      if (dest !== path && paths.has(there))
         return () => {
           pending.current = i;
-          open(dest);
+          open(there, there !== dest);
         };
     }
   }

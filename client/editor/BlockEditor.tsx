@@ -178,6 +178,8 @@ export type BlockApi = {
   canRedo: () => boolean;
   /** The caret where the screen point is (a right click's Note menu inserts there). */
   caretAt: (x: number, y: number) => void;
+  /** The caret in the block that is `at` among the note's, and that block in sight. */
+  goTo: (at: number) => void;
   /** Ctrl F's bar (Edit › Find and replace, the window's: a read-only note takes no keys of its own). */
   find: () => void;
   /** A note just made (New note, From a template): the focus in it, the caret at the end of its title (its first
@@ -1396,6 +1398,20 @@ export function BlockEditor({
       caretAt: (x, y) => {
         const p = view.isDestroyed ? null : view.posAtCoords({ left: x, top: y });
         if (p) view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(p.pos))));
+        view.focus();
+      },
+      goTo: (at) => {
+        if (view.isDestroyed || at >= view.state.doc.childCount) return;
+        let pos = 0;
+        for (let i = 0; i < at; i++) pos += view.state.doc.child(i).nodeSize;
+        const node = view.state.doc.child(at);
+        view.dispatch(
+          view.state.tr
+            .setSelection(
+              node.isAtom ? NodeSelection.create(view.state.doc, pos) : Selection.near(view.state.doc.resolve(pos)),
+            )
+            .scrollIntoView(),
+        );
         view.focus();
       },
       find: () => setFinding(true),

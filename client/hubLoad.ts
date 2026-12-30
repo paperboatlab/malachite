@@ -241,11 +241,14 @@ export function useHubLoad(o: HubLoadOf) {
           // still on screen from before a file that never came, and written by another since: a change on disk too
           const behind = same && draft.current?.path !== p && onDisk(p) === was && n.text !== was;
           if ((disk || behind) && same && !live.current(p)) {
-            if (modeRef.current !== "blocks") {
+            if (modeRef.current === "source") {
               const v = liveView();
               if (v) takeText(v, n.text);
-            } else if (sharedHub() && was !== undefined) blocksApi()?.merge(was, n.text, false);
-            else blocksApi()?.reload(n.text);
+            } else if (modeRef.current === "blocks") {
+              // (the slides are drawn again from the note read)
+              if (sharedHub() && was !== undefined) blocksApi()?.merge(was, n.text, false);
+              else blocksApi()?.reload(n.text);
+            }
             dropDraft(p); // Edit source heard the new text as typing
           }
           // the disk's text is what typing here is made on once an editor takes it: a note read again keeps its own

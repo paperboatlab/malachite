@@ -20,6 +20,7 @@ import {
   type EditorPalette,
   EditorTabs,
   markdown,
+  paletteOf,
   type ThemeSpec,
   useCursorMode,
 } from "@paperboatlab/ui/editor";
@@ -56,6 +57,7 @@ import { NOTE_SIZES } from "./noteSize.ts";
 import { PointerMenu } from "./PointerMenu.tsx";
 import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
+import { Slides, THEME as SLIDE_THEME } from "./Slides.tsx";
 import { usePrinting } from "./usePrinting.ts";
 import { count, statuses, valuesIn } from "./viewFiles.ts";
 
@@ -156,6 +158,8 @@ export type NoteBayProps = {
   setMode: Dispatch<SetStateAction<Mode>>;
   setProps: (next: Props) => void;
   show: ReturnType<typeof useToasts>["show"];
+  /** The note shown has a separator, so it can show as slides. */
+  slides: boolean;
   showVersions: (path: string) => void;
   stopCell: (c: Cell) => void;
   strip: string[];
@@ -229,6 +233,7 @@ export function NoteBay(o: NoteBayProps) {
     setMode,
     setProps,
     show,
+    slides,
     stopCell,
     strip,
     t,
@@ -307,6 +312,30 @@ export function NoteBay(o: NoteBayProps) {
       : { ...cursorMode.snapshot, anchor: sourceAnchor };
   const { unsaved, setAsk } = useDialogs();
   const printing = usePrinting();
+  const inSlides = mode === "slides" && !!note;
+  const [onSlide, setOnSlide] = useState({ n: 0, of: 0 }); // the slide in the middle of the page, and how many
+  const goTo = useRef<number | undefined>(undefined); // the block a double click on a slide asked for
+  // the code on a slide in the slide's theme (kept: an editor colours again for a new one)
+  const paper = useMemo(
+    () => paletteOf(look.settings.theme, SLIDE_THEME, look.settings.themes),
+    [look.settings.theme, look.settings.themes],
+  );
+  const linked = {
+    targets: () => embedTargets({ wiki: true, target: "", accept: null }),
+    creatable: embedCreatable,
+    create: embedCreate,
+    look: linkLook,
+    follow: followLink,
+  };
+  /** How a snippet draws its cell under its code, its code's colours as `codeLook` says. */
+  const cellsIn = (of: NoteData, codeLook: CodeLook) => ({
+    langs: CELL_LANGS,
+    names: installed,
+    convert: mermaidToDrawing,
+    render: (lang: string, code: string) => (
+      <NoteCell lang={lang} code={code} note={of} runs={runs} look={codeLook} onStop={stopCell} onRun={blockRun} />
+    ),
+  });
   return (
     <div className="bay">
       <section
@@ -367,6 +396,24 @@ export function NoteBay(o: NoteBayProps) {
                               ? "sealed"
                               : "saved"}
                 </span>
+              )}
+              {note && !gone && (
+                <Key
+                  size="sm"
+                  icon="a-board"
+                  aria-pressed={mode === "slides"}
+                  disabled={!slides && mode !== "slides"}
+                  onClick={() => setMode(mode === "slides" ? "blocks" : "slides")}
+                  title={
+                    mode === "slides"
+                      ? "Back to the note"
+                      : slides
+                        ? "Show the note as slides"
+                        : "No separator yet: type --- on an empty line where the next slide begins"
+                  }
+                >
+                  Slides
+                </Key>
               )}
               {note && !note.sealed && !ro && !gone && (
                 <Key
@@ -462,6 +509,8 @@ export function NoteBay(o: NoteBayProps) {
                   states={docStates}
                   onReady={(a) => {
                     blocksApi.current = a;
+                    if (goTo.current !== undefined) a.goTo(goTo.current);
+                    goTo.current = undefined;
                     if (made.current?.path === note.path) {
                       const { release } = made.current;
                       made.current = null;
@@ -475,13 +524,7 @@ export function NoteBay(o: NoteBayProps) {
                   readOnly={note.sealed || ro}
                   ariaLabel={`${note.title}, the note`}
                   onChange={(text) => typed(note.path, text)}
-                  links={{
-                    targets: () => embedTargets({ wiki: true, target: "", accept: null }),
-                    creatable: embedCreatable,
-                    create: embedCreate,
-                    look: linkLook,
-                    follow: followLink,
-                  }}
+                  links={linked}
                   toc={toc}
                   embeds={{
                     render: (e) => renderEmbed(e, blockRun),
@@ -495,25 +538,34 @@ export function NoteBay(o: NoteBayProps) {
                       return linkPath(dir ? p.slice(dir.length + 1) : p);
                     },
                   }}
-                  cells={{
-                    langs: CELL_LANGS,
-                    names: installed,
-                    convert: mermaidToDrawing,
-                    render: (lang, code) => (
-                      <NoteCell
-                        lang={lang}
-                        code={code}
-                        note={note}
-                        runs={runs}
-                        look={look}
-                        onStop={stopCell}
-                        onRun={blockRun}
-                      />
-                    ),
-                  }}
+                  cells={cellsIn(note, look)}
                 />
               </div>
             </div>
+          )}
+          {inSlides && (
+            <Slides
+              key={note.path}
+              text={session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text)}
+              draw={(markdown, label) => (
+                <BlockEditor
+                  text={markdown}
+                  readOnly
+                  ariaLabel={label}
+                  onChange={() => {}}
+                  palette={paper}
+                  links={linked}
+                  toc={toc}
+                  embeds={{ render: (e) => renderEmbed(e, blockRun) }}
+                  cells={cellsIn(note, { ...look, appTheme: SLIDE_THEME })}
+                />
+              )}
+              onOpen={(at) => {
+                goTo.current = at;
+                setMode("blocks");
+              }}
+              onShown={(n, of) => setOnSlide((was) => (was.n === n && was.of === of ? was : { n, of }))}
+            />
           )}
           {note &&
             mode === "source" &&
@@ -634,7 +686,11 @@ export function NoteBay(o: NoteBayProps) {
             drops={["links"]}
             label="Note controls"
             shortcut={null}
-            peek={{ icon, text: String(note ? words : lines), unit: note ? (words === 1 ? "word" : "words") : "LOC" }}
+            peek={
+              inSlides
+                ? { icon: "a-board", text: String(onSlide.n), unit: `of ${onSlide.of}` }
+                : { icon, text: String(note ? words : lines), unit: note ? (words === 1 ? "word" : "words") : "LOC" }
+            }
           >
             <div className="efoot">
               <Key
@@ -648,56 +704,66 @@ export function NoteBay(o: NoteBayProps) {
                 disabled={!noteHistory.back}
                 onClick={noteHistory.back}
               />
-              <span
-                className="note-info"
-                data-notch-fit
-                title={note ? `Markdown · ${info} · ${counts}` : `${typeLabel} · ${count(lines, "line")} of code`}
-              >
-                <Icon name={icon} label={typeLabel} /> {info}
-                {note && <span className="note-links"> · {counts}</span>}
-              </span>
-              {note && mode === "source" && (
-                <Key
-                  size="sm"
-                  kind="quiet"
-                  onClick={() => setMode("blocks")}
-                  title={`Back to the note (${describe("Ctrl K")} › Back to the note)`}
-                >
-                  Back to the note
-                </Key>
-              )}
+              {inSlides ? (
+                onSlide.of > 0 && (
+                  <span className="slide-count">
+                    {onSlide.n} of {onSlide.of}
+                  </span>
+                )
+              ) : (
+                <>
+                  <span
+                    className="note-info"
+                    data-notch-fit
+                    title={note ? `Markdown · ${info} · ${counts}` : `${typeLabel} · ${count(lines, "line")} of code`}
+                  >
+                    <Icon name={icon} label={typeLabel} /> {info}
+                    {note && <span className="note-links"> · {counts}</span>}
+                  </span>
+                  {note && mode === "source" && (
+                    <Key
+                      size="sm"
+                      kind="quiet"
+                      onClick={() => setMode("blocks")}
+                      title={`Back to the note (${describe("Ctrl K")} › Back to the note)`}
+                    >
+                      Back to the note
+                    </Key>
+                  )}
 
-              {note && (
-                <span className="note-size" role="group" aria-label="Note text size">
-                  <Key
-                    size="sm"
-                    kind="quiet"
-                    onClick={noteSize.smaller}
-                    disabled={noteSize.size === NOTE_SIZES[0]}
-                    title={`Smaller note text (${describe("Ctrl -")})`}
-                    aria-label="Smaller note text"
-                  >
-                    −
-                  </Key>
-                  <button
-                    type="button"
-                    className="note-size-now"
-                    onClick={noteSize.usual}
-                    title={`Note text at its usual size (${describe("Ctrl 0")})`}
-                  >
-                    {Math.round(noteSize.size * 100)} %
-                  </button>
-                  <Key
-                    size="sm"
-                    kind="quiet"
-                    onClick={noteSize.bigger}
-                    disabled={noteSize.size === NOTE_SIZES.at(-1)}
-                    title={`Bigger note text (${describe("Ctrl =")})`}
-                    aria-label="Bigger note text"
-                  >
-                    +
-                  </Key>
-                </span>
+                  {note && (
+                    <span className="note-size" role="group" aria-label="Note text size">
+                      <Key
+                        size="sm"
+                        kind="quiet"
+                        onClick={noteSize.smaller}
+                        disabled={noteSize.size === NOTE_SIZES[0]}
+                        title={`Smaller note text (${describe("Ctrl -")})`}
+                        aria-label="Smaller note text"
+                      >
+                        −
+                      </Key>
+                      <button
+                        type="button"
+                        className="note-size-now"
+                        onClick={noteSize.usual}
+                        title={`Note text at its usual size (${describe("Ctrl 0")})`}
+                      >
+                        {Math.round(noteSize.size * 100)} %
+                      </button>
+                      <Key
+                        size="sm"
+                        kind="quiet"
+                        onClick={noteSize.bigger}
+                        disabled={noteSize.size === NOTE_SIZES.at(-1)}
+                        title={`Bigger note text (${describe("Ctrl =")})`}
+                        aria-label="Bigger note text"
+                      >
+                        +
+                      </Key>
+                    </span>
+                  )}
+                </>
               )}
               <Key
                 size="sm"
