@@ -1136,6 +1136,17 @@
       "fix": "Use another name."
     },
     {
+      "id": "malachite.msg.bad-slide-setting",
+      "level": "error",
+      "from": "server",
+      "title": "{key} can't be set to that",
+      "params": {
+        "key": "the slide setting that was asked for"
+      },
+      "meaning": "A slide setting takes only its own values: a shape of 4:3, 16:10 or 16:9, a background of paper, mint or dark, a footer of one line, and whether slides are numbered.",
+      "fix": "Choose it in Slide settings…."
+    },
+    {
       "id": "malachite.msg.sealed-cards",
       "level": "error",
       "from": "server",

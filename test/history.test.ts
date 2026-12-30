@@ -359,6 +359,8 @@ test("a history made before the settings moved to .paperboat/ takes the new list
     at(".paperboat/serving.pid", "1");
     at(".paperboat/out/x.json", "{}");
     at(".paperboat/views/draft.tmp", "x");
+    at(".paperboat/malachite/slides/n1.tmp", "x");
+    at(".paperboat/malachite/other.toml", "x = 1\n");
     assert.equal(h.save(), null, "none of them is a version");
     assert.deepEqual(tracked(h), [
       ".paperboat/hub.toml",
@@ -372,6 +374,10 @@ test("a history made before the settings moved to .paperboat/ takes the new list
     assert.ok(h.save(), "a view's edit is a version");
     assert.equal(h.versions().length, 3);
     assert.equal(h.last(".paperboat/views/board.toml")?.toString(), 'name = "Board"\nshow = "board"\n');
+    // a note's slides file is kept like the note
+    at(".paperboat/malachite/slides/n1.toml", 'ratio = "4:3"\n');
+    assert.ok(h.save(), "a slides file is a version");
+    assert.equal(h.last(".paperboat/malachite/slides/n1.toml")?.toString(), 'ratio = "4:3"\n');
   }));
 
 test("renames: each old path to where it went last, from the history", () =>

@@ -2,7 +2,7 @@
 // `![[note#Heading]]` that section), `![[run.csv]]` its plot (else its first rows), `![[Rig.mo]]` what it declares
 // with Open in Articula, `![[arm.stl]]` the 3D file to turn. A link to any of them stays a link; these are what an
 // embed adds.
-import { formatBytes, Icon, Key, useThemeVersion } from "@paperboatlab/ui";
+import { formatBytes, Icon, Key } from "@paperboatlab/ui";
 import { FileIcon } from "@paperboatlab/ui/files";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "./api.ts";
@@ -266,27 +266,18 @@ export function CsvEmbed({
     </Frame>
   );
 }
-/** How a plot stands on a slide: with no line round it, and on the slide's paper where that isn't the window's (the
- *  kit's Plot2D takes its inks from the page's theme, so it is told). */
-function useSlidePlot() {
+/** Whether a plot stands on a slide: it has no line round it there, and stands on the slide's paper itself. */
+function useOnSlide() {
   const box = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(false);
-  const [paper, setPaper] = useState<string>();
-  useThemeVersion();
-  useLayoutEffect(() => {
-    if (!box.current) return;
-    const of = (el: Element) => getComputedStyle(el).getPropertyValue("--surface-raised").trim();
-    const here = of(box.current);
-    setSlide(!!box.current.closest(".slide"));
-    setPaper(here === of(document.documentElement) ? undefined : here);
-  });
-  return { box, paper, bare: slide };
+  useLayoutEffect(() => setSlide(!!box.current?.closest(".slide")), []);
+  return { box, bare: slide };
 }
 function Plotted({ text, rows }: { text: string; rows: ReturnType<typeof csvRows> }) {
-  const { box, paper, bare } = useSlidePlot();
+  const { box, bare } = useOnSlide();
   return useMemo(() => plotOf(text), [text]) ? (
     <div className="csvplot" ref={box}>
-      <CsvPlot text={text} wheel="ctrl" paper={paper} bare={bare} />
+      <CsvPlot text={text} wheel="ctrl" bare={bare} />
     </div>
   ) : (
     <div className="csvrows">

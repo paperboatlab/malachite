@@ -6,13 +6,23 @@ import { Icon } from "@paperboatlab/ui";
 import { Board } from "@paperboatlab/ui/board";
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { blockText, parse } from "../shared/noteDocument.ts";
-import { arrange, problemsOf, SLIDE, type SlideBlock, type SlideProblem, slidesOf } from "../shared/slides.ts";
+import {
+  arrange,
+  type Background,
+  problemsOf,
+  SLIDE,
+  SLIDE_WIDTHS,
+  type SlideBlock,
+  type SlideProblem,
+  type SlideSettings,
+  slidesOf,
+} from "../shared/slides.ts";
 import { tooWide } from "./slideCheck.ts";
-import { pxTall, rowsOf, STYLE } from "./slidePage.ts";
+import { pageStyle, pxTall, rowsOf } from "./slidePage.ts";
 import { count } from "./viewFiles.ts";
 
-/** A slide is paper in both themes: its own theme, whatever the window's. */
-export const THEME = "light";
+/** A slide has a theme of its own, its background's, whatever the window's: paper and mint are light ones. */
+export const themeOf = (background: Background) => (background === "dark" ? "dark" : "light");
 /** How large a card's and a cell's own words and keys are drawn, against a note's: smaller only where they don't fit,
  *  and never smaller than in the note. */
 const LARGE = 2;
@@ -22,6 +32,7 @@ type Draw = (markdown: string, label: string) => ReactNode;
 
 export function Slides({
   text,
+  settings,
   draw,
   onOpen,
   onShown,
@@ -31,6 +42,7 @@ export function Slides({
 }: {
   /** The note, as it is now. */
   text: string;
+  settings: SlideSettings;
   /** A block of the note, drawn. */
   draw: Draw;
   /** A double click on the block that is `at` among the note's: its words in the note. */
@@ -72,7 +84,7 @@ export function Slides({
       i = all.findIndex((s) => s.offsetTop + s.offsetHeight > at);
     setMiddle(i < 0 ? Math.max(0, all.length - 1) : i);
   };
-  // the page's size changes (a side panel, the window): another slide may stand in the middle
+  // the page's size changes (a side panel, the window) or the slides' shape: another slide may stand in the middle
   useLayoutEffect(() => {
     const el = page.current;
     if (!el) return;
@@ -80,7 +92,7 @@ export function Slides({
     watch.observe(el);
     look();
     return () => watch.disconnect();
-  }, [of]);
+  }, [of, settings.ratio]);
   useEffect(() => onShown(Math.min(middle, of - 1) + 1, of), [middle, of]);
   useEffect(() => {
     const slide = go && page.current?.querySelector(`.slide[data-slide="${go.slide}"]`);
@@ -108,7 +120,16 @@ export function Slides({
     <section className="slides" aria-label="Slides" tabIndex={0} ref={page} onScroll={look}>
       {slides.map((blocks, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a slide is its place in the note
-        <Slide key={i} n={i + 1} current={i === middle} blocks={blocks} draw={draw} onOpen={onOpen} onShort={short} />
+        <Slide
+          key={i}
+          n={i + 1}
+          current={i === middle}
+          blocks={blocks}
+          settings={settings}
+          draw={draw}
+          onOpen={onOpen}
+          onShort={short}
+        />
       ))}
     </section>
   );
@@ -118,6 +139,7 @@ function Slide({
   n,
   current,
   blocks,
+  settings,
   draw,
   onOpen,
   onShort,
@@ -125,6 +147,7 @@ function Slide({
   n: number;
   current: boolean;
   blocks: Drawn[];
+  settings: SlideSettings;
   draw: Draw;
   onOpen: (at: number) => void;
   /** The places of the blocks of the slide that don't fit. */
@@ -165,8 +188,16 @@ function Slide({
     );
   const short = [...gone, ...cut.map((x) => x.block)].map((b) => b.at).sort((a, b) => a - b);
   useEffect(() => onShort(n, short), [n, String(short)]);
+  const width = SLIDE_WIDTHS[settings.ratio];
+  // none on a slide of headings alone; the margin under the grid is kept free for it with and without
+  const footed = !!(settings.footer || settings.number) && !blocks.every((b) => b.kind === "heading");
+  const { background } = settings;
   return (
-    <div className={`slide theme-${THEME}${current ? " current" : ""}`} data-slide={n} style={STYLE}>
+    <div
+      className={`slide theme-${themeOf(background)}${background === "mint" ? " mint" : ""}${current ? " current" : ""}${footed ? " footed" : ""}`}
+      data-slide={n}
+      style={pageStyle(width)}
+    >
       <Board
         cards={Object.fromEntries(shown.map((x) => [x.id, { resizable: true }]))}
         layout={{
@@ -182,7 +213,7 @@ function Slide({
         tab=""
         onTab={() => {}}
         empty={null}
-        page={{ columns: SLIDE.columns, rows: SLIDE.rows, width: SLIDE.width, height: SLIDE.height }}
+        page={{ columns: SLIDE.columns, rows: SLIDE.rows, width, height: SLIDE.height }}
         face={(p) => {
           const x = shown.find((s) => s.id === p.block)!;
           return (
@@ -193,6 +224,7 @@ function Slide({
               centred={x.place.centred}
               // a card has its place; a cell takes its height, down to the slide's foot at the most
               room={pxTall(x.block.kind === "cell" ? SLIDE.rows - x.place.row : x.place.height)}
+              page={width}
               onHeight={(h) => measured(x.id, h)}
               onOver={(is) => overflows(x.id, is)}
               onOpen={() => onOpen(x.block.at)}
@@ -202,6 +234,14 @@ function Slide({
           );
         }}
       />
+      {footed && (
+        <div className="slide-foot">
+          <p>
+            <span>{settings.footer}</span>
+            {settings.number && <span>{n}</span>}
+          </p>
+        </div>
+      )}
       {(gone.length > 0 || cut.length > 0) && (
         <p className="slide-short" role="status">
           <Icon name="warning" />
@@ -224,6 +264,7 @@ function Block({
   short,
   centred,
   room,
+  page,
   onHeight,
   onOver,
   onOpen,
@@ -237,6 +278,8 @@ function Block({
   centred?: true;
   /** The px of the page it may take. */
   room: number;
+  /** The page's width. */
+  page: number;
   onHeight: (height: number) => void;
   onOver: (over: boolean) => void;
   onOpen: () => void;
@@ -264,8 +307,8 @@ function Block({
     watch.observe(body.current!);
     return () => watch.disconnect();
   }, []);
-  // its room changed (the words above it did): from the large size again
-  useLayoutEffect(() => setZoom(large), [room, large]);
+  // its room changed (the words above it did) or the page's width: from the large size again
+  useLayoutEffect(() => setZoom(large), [room, page, large]);
   useLayoutEffect(() => measure.current(), [room, zoom]);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a double click is a short way to the words; Back is the other
