@@ -1,21 +1,35 @@
 // The note as slides, one below the other: each a page of 12 by 8 on the kit's Board, scaled as a whole, its blocks
-// drawn as the note view draws them (`draw`: the note's own editor, read-only). Where a block stands is shared/slides.ts;
-// how tall it is, this page measures where it stands: its width never depends on a height. A card and a cell are drawn
-// larger than in a note, as large as they fit.
+// drawn as the note view draws them (`draw`: the note's own editor, read-only). Where a block stands is shared/slides.ts
+// until a person drags it or its corner; how tall it is, this page measures where it stands: its width never depends on a
+// height. A card and a cell are drawn larger than in a note, as large as they fit.
 import { Icon } from "@paperboatlab/ui";
-import { Board } from "@paperboatlab/ui/board";
-import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { arrange as boardPlaces, Board, type BoardLayout } from "@paperboatlab/ui/board";
+import {
+  type CSSProperties,
+  type ReactNode,
+  type SyntheticEvent,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { blockText, parse } from "../shared/noteDocument.ts";
 import {
+  type Arranged,
   arrange,
+  arrangedOf,
   type Background,
   headingsOnly,
+  placesOf,
   problemsOf,
   SLIDE,
   SLIDE_WIDTHS,
   type SlideBlock,
+  type SlideFile,
   type SlideProblem,
   type SlideSettings,
+  slideKeys,
   slidesOf,
 } from "../shared/slides.ts";
 import { tooWide } from "./slideCheck.ts";
@@ -27,6 +41,8 @@ export const themeOf = (background: Background) => (background === "dark" ? "dar
 /** How large a card's and a cell's own words and keys are drawn, against a note's: smaller only where they don't fit,
  *  and never smaller than in the note. */
 const LARGE = 2;
+/** What on a slide takes a press for itself, and a double click. */
+const CONTROLS = "button, a, input, select, textarea, summary";
 
 type Drawn = SlideBlock & { text: string };
 export type Draw = (markdown: string, label: string) => ReactNode;
@@ -53,10 +69,11 @@ export function Slides({
   there,
   onChecked,
   go,
+  onArrange,
 }: {
   /** The note, as it is now. */
   text: string;
-  settings: SlideSettings;
+  settings: SlideFile;
   /** A block of the note, drawn. */
   draw: Draw;
   /** A double click on the block that is `at` among the note's: its words in the note. */
@@ -69,8 +86,12 @@ export function Slides({
   onChecked: (problems: SlideProblem[]) => void;
   /** A problem picked from the list: its block in sight and marked for a moment. */
   go: SlideProblem | null;
+  /** Where one slide's blocks stand now, moved or resized by hand; none where they can't be. */
+  onArrange?: (slide: Arranged) => void;
 }) {
   const { doc, slides } = useSlides(text);
+  const keys = useMemo(() => slideKeys(doc), [doc]);
+  const arranged = arrangedOf(keys, settings.arranged ?? []);
   const of = slides?.length ?? 0;
   // the blocks that don't fit, as each slide measures them
   const [shorts, setShorts] = useState<ReadonlyMap<number, number[]>>(new Map());
@@ -136,6 +157,8 @@ export function Slides({
           draw={draw}
           onOpen={onOpen}
           onShort={short}
+          arranged={arranged[i]}
+          onArrange={onArrange && ((places) => onArrange({ ...keys[i], places }))}
         />
       ))}
     </section>
@@ -151,6 +174,8 @@ export function Slide({
   draw,
   onOpen,
   onShort,
+  arranged,
+  onArrange,
 }: {
   n: number;
   current: boolean;
@@ -160,6 +185,10 @@ export function Slide({
   onOpen: (at: number) => void;
   /** The places of the blocks of the slide that don't fit. */
   onShort: (n: number, ats: number[]) => void;
+  /** Where a person put its blocks. */
+  arranged?: Arranged;
+  /** A block was moved or resized: where they all stand now. Absent: they stay. */
+  onArrange?: (places: number[][]) => void;
 }) {
   // a block's id is its words and which of the slide's it is with them: typing elsewhere leaves its editor be
   const ids = useMemo(() => {
@@ -185,8 +214,21 @@ export function Slide({
       else next.delete(id);
       return next;
     });
-  const places = arrange(blocks, (b) => rowsOf(heights.get(ids.get(b)!) ?? 0));
+  const places = placesOf(
+    arrange(blocks, (b) => rowsOf(heights.get(ids.get(b)!) ?? 0)),
+    arranged,
+  );
   const shown = blocks.flatMap((b, i) => (places[i] ? [{ id: ids.get(b)!, block: b, place: places[i] }] : []));
+  const cards = Object.fromEntries(
+    shown.map((x, k) => [x.id, { resizable: true, name: `Block ${k + 1} of slide ${n}` }]),
+  );
+  /** Where each block stands in a layout the Board hands back, `[]` for one it has no place for. */
+  const placesIn = (layout: BoardLayout | undefined) => {
+    const at = new Map(
+      boardPlaces(cards, layout, SLIDE.columns, SLIDE.rows).instruments.map((p) => [p.block, [p.col, p.row, p.w, p.h]]),
+    );
+    return blocks.map((b) => at.get(ids.get(b)!) ?? []);
+  };
   // words are never gone without a sign: a block the slide has no room for, and one it cuts off (a card fits its place)
   const gone = blocks.filter((_, i) => !places[i]),
     cut = shown.filter((x) =>
@@ -207,7 +249,7 @@ export function Slide({
       style={pageStyle(width)}
     >
       <Board
-        cards={Object.fromEntries(shown.map((x) => [x.id, { resizable: true }]))}
+        cards={cards}
         layout={{
           columns: SLIDE.columns,
           instruments: shown.map(({ id, place }) => ({
@@ -216,8 +258,9 @@ export function Slide({
             span: [place.width, place.height],
           })),
         }}
-        onLayout={() => {}}
-        arrange={false}
+        onLayout={(next) => onArrange?.(placesIn(next))}
+        arrange={!!onArrange}
+        bare
         tab=""
         onTab={() => {}}
         empty={null}
@@ -230,8 +273,9 @@ export function Slide({
               at={x.block.at}
               short={cut.includes(x)}
               centred={x.place.centred}
-              // a card has its place; a cell takes its height, down to the slide's foot at the most
-              room={pxTall(x.block.kind === "cell" ? SLIDE.rows - x.place.row : x.place.height)}
+              held={!!onArrange}
+              // a card has its place; a cell takes its height, down to the slide's foot at the most, until it is given one
+              room={pxTall(x.block.kind === "cell" && !arranged ? SLIDE.rows - x.place.row : x.place.height)}
               page={width}
               onHeight={(h) => measured(x.id, h)}
               onOver={(is) => overflows(x.id, is)}
@@ -271,6 +315,7 @@ function Block({
   at,
   short,
   centred,
+  held,
   room,
   page,
   onHeight,
@@ -284,6 +329,8 @@ function Block({
   /** It doesn't fit its place: marked. */
   short: boolean;
   centred?: true;
+  /** It can be arranged: it is dragged from anywhere on it but its keys and links. */
+  held: boolean;
   /** The px of the page it may take. */
   room: number;
   /** The page's width. */
@@ -318,6 +365,12 @@ function Block({
   // its room changed (the words above it did) or the page's width: from the large size again
   useLayoutEffect(() => setZoom(large), [room, page, large]);
   useLayoutEffect(() => measure.current(), [room, zoom]);
+  // the editor, a 3D view and a plot would each take a press for their own, and the block could not be dragged by them
+  const grab = held
+    ? (e: SyntheticEvent) => {
+        if (!(e.target as Element).closest(CONTROLS)) e.stopPropagation();
+      }
+    : undefined;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a double click is a short way to the words; Back is the other
     <div
@@ -325,8 +378,10 @@ function Block({
       // small Board card
       className={`slide-block ${kind}${large > 1 ? " pb-tile" : ""}${centred ? " centred" : ""}${short ? " short" : ""}`}
       data-at={at}
+      onPointerDownCapture={grab}
+      onMouseDownCapture={grab}
       onDoubleClick={(e) => {
-        if (!(e.target as Element).closest("button, a, input, select, textarea, summary")) onOpen();
+        if (!(e.target as Element).closest(CONTROLS)) onOpen();
       }}
     >
       <div ref={body} className="slide-body" style={{ "--zoom": zoom, "--room": `${room}px` } as CSSProperties}>

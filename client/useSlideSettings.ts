@@ -1,15 +1,18 @@
-// A note's slide settings (server/slides.ts): read as the note with slides shows, and again when a slides file changes,
-// whoever changed it. A change shows at once; the footer's words are sent once the typing pauses, and what still waits
-// goes with the note it was typed for.
+// A note's slides file (server/slides.ts), its settings and its arranged slides: read as the note with slides shows,
+// and again when a slides file changes, whoever changed it. A change shows at once; the footer's words are sent once the
+// typing pauses, and what still waits goes with the note it was typed for.
 import { useEffect, useRef, useState } from "react";
-import { SLIDE_SETTINGS, type SlideSettings } from "../shared/slides.ts";
+import { type Arranged, SLIDE_SETTINGS, type SlideFile, type SlideSettings } from "../shared/slides.ts";
 import { api, listen } from "./api.ts";
 
 /** How long the footer waits for the next key. */
 const PAUSE = 400;
 
 export function useSlideSettings(path: string | undefined, fail: (e: Error) => void) {
-  const [known, setKnown] = useState({ path, settings: SLIDE_SETTINGS });
+  const [known, setKnown] = useState<{ path: string | undefined; settings: SlideFile }>({
+    path,
+    settings: SLIDE_SETTINGS,
+  });
   const [changed, setChanged] = useState(0);
   const waiting = useRef<{ path: string; set: Partial<SlideSettings>; late?: number }>(null);
   // what is read while a change is on its way says what was before it: passed over
@@ -25,14 +28,9 @@ export function useSlideSettings(path: string | undefined, fail: (e: Error) => v
       gone = true;
     };
   }, [path, changed]);
-  const send = useRef(() => {});
-  send.current = () => {
-    const next = waiting.current;
-    if (!next) return;
-    waiting.current = null;
-    clearTimeout(next.late);
+  const post = (to: string, body: Parameters<typeof api.setSlides>[1]) => {
     writing.current++;
-    api.setSlides(next.path, next.set).then(
+    api.setSlides(to, body).then(
       () => {
         if (--writing.current === 0) setChanged((n) => n + 1);
       },
@@ -43,19 +41,41 @@ export function useSlideSettings(path: string | undefined, fail: (e: Error) => v
       },
     );
   };
+  const send = useRef(() => {});
+  send.current = () => {
+    const next = waiting.current;
+    if (!next) return;
+    waiting.current = null;
+    clearTimeout(next.late);
+    post(next.path, next.set);
+  };
+  /** What is shown, with `change` made of it. */
+  const show = (to: string, change: (was: SlideFile) => SlideFile) =>
+    setKnown((was) => ({ path: to, settings: change(was.path === to ? was.settings : SLIDE_SETTINGS) }));
   useEffect(() => () => send.current(), [path]);
   /** Changes what `change` names; `typed`: once the typing pauses. */
   const set = (change: Partial<SlideSettings>, typed = false) => {
     if (!path) return;
-    setKnown((was) => ({ path, settings: { ...(was.path === path ? was.settings : SLIDE_SETTINGS), ...change } }));
+    show(path, (was) => ({ ...was, ...change }));
     clearTimeout(waiting.current?.late);
     waiting.current = { path, set: { ...waiting.current?.set, ...change } };
     if (typed) waiting.current.late = window.setTimeout(() => send.current(), PAUSE);
     else send.current();
   };
+  /** Keeps where one slide's blocks stand now. */
+  const arrange = (slide: Arranged) => {
+    if (!path) return;
+    // first, so that it is the one found; the server keeps one a slide
+    show(path, (was) => ({
+      ...was,
+      arranged: [slide, ...(was.arranged ?? []).filter((a) => a.number !== slide.number || a.words !== slide.words)],
+    }));
+    post(path, { arrange: slide });
+  };
   return {
-    settings: known.path === path ? known.settings : SLIDE_SETTINGS,
+    settings: (known.path === path ? known.settings : SLIDE_SETTINGS) as SlideFile,
     set,
+    arrange,
     /** Sends what still waits: the window closes. */
     done: () => send.current(),
   };

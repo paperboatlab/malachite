@@ -3,7 +3,18 @@
 // slides' rules (Slides.tsx measures where they stand).
 import type { Node } from "prosemirror-model";
 import { type RefObject, useEffect, useRef } from "react";
-import { arrange, problemsOf, SLIDE, type SlideBlock, type SlideProblem, slidesOf } from "../shared/slides.ts";
+import {
+  type Arranged,
+  arrange,
+  arrangedOf,
+  placesOf,
+  problemsOf,
+  SLIDE,
+  type SlideBlock,
+  type SlideProblem,
+  slideKeys,
+  slidesOf,
+} from "../shared/slides.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
 import { pageStyle, pxTall, pxWide, rowsOf } from "./slidePage.ts";
 
@@ -65,6 +76,7 @@ function measure(
 /** The places of the blocks that don't fit on their slide, on a page `page` px wide. */
 function shortOf(
   page: number,
+  arranged: readonly Arranged[],
   doc: Node,
   root: HTMLElement,
   drawn: (at: number) => HTMLElement | null,
@@ -79,24 +91,33 @@ function shortOf(
   sheet.setAttribute("aria-hidden", "true");
   for (const [name, value] of Object.entries(pageStyle(page))) sheet.style.setProperty(name, String(value));
   (root.closest(".panel") ?? document.body).append(sheet);
+  const hand = arrangedOf(slideKeys(doc), arranged);
   try {
-    // a block's width comes of the slide's kinds of blocks alone: first the widths, then the heights, then the places
-    const words = slides.flatMap((blocks) => {
+    // a block's width comes of the slide's kinds of blocks alone, or of where a person put it: first the widths, then the
+    // heights, then the places
+    const words = slides.flatMap((blocks, n) => {
       const widths = new Map<SlideBlock, number>();
       arrange(blocks, (block, columns) => (widths.set(block, columns), 1));
+      placesOf(
+        blocks.map(() => null),
+        hand[n],
+      ).forEach((place, i) => place && widths.set(blocks[i], place.width));
       return [...widths].map(([block, columns]) => ({ block, columns, room: 0 }));
     });
     const tall = new Map(
       measure(page, words, root, drawn, sheet, kept).map((m, i) => [words[i].block, rowsOf(m.height)] as const),
     );
     const cards: Asked[] = [];
-    for (const blocks of slides) {
-      const places = arrange(blocks, (b) => tall.get(b)!);
+    for (const [n, blocks] of slides.entries()) {
+      const places = placesOf(
+        arrange(blocks, (b) => tall.get(b)!),
+        hand[n],
+      );
       blocks.forEach((block, i) => {
         const place = places[i];
         if (!place) short.add(block.at);
         else if (block.kind === "card" || block.kind === "cell") {
-          const rows = block.kind === "cell" ? SLIDE.rows - place.row : place.height;
+          const rows = block.kind === "cell" && !hand[n] ? SLIDE.rows - place.row : place.height;
           cards.push({ block, columns: place.width, room: pxTall(rows) });
         } else if (tall.get(block)! > place.height) short.add(block.at);
       });
@@ -122,6 +143,8 @@ export function useNoteCheck(
   report: (problems: SlideProblem[]) => void,
   /** The width of a slide's page: its shape's. */
   page: number,
+  /** The slides a person arranged. */
+  arranged: readonly Arranged[],
 ) {
   // each block as measured, by all it draws: kept while the count starts over, as it does when a file of the hub
   // changes, which every save is
@@ -134,7 +157,7 @@ export function useNoteCheck(
     const count = () => {
       const now = api.current?.drawing();
       if (kept.size > 1000) kept.clear();
-      if (now) report(problemsOf(now.doc, shortOf(page, now.doc, now.root, now.block, kept), there));
+      if (now) report(problemsOf(now.doc, shortOf(page, arranged, now.doc, now.root, now.block, kept), there));
     };
     const soon = () => {
       clearTimeout(wait);
@@ -158,5 +181,5 @@ export function useNoteCheck(
       sized.disconnect();
       document.fonts.removeEventListener("loadingdone", fonts);
     };
-  }, [editor, slides, there, page]);
+  }, [editor, slides, there, page, String(arranged.map((a) => [a.words, a.places]))]);
 }

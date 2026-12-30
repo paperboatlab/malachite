@@ -348,7 +348,15 @@ export function NoteBay(o: NoteBayProps) {
   const slideTheme = themeOf(background);
   const [settingsOpen, setSettingsOpen] = useState(false);
   useEffect(() => setSettingsOpen(false), [current, mode]);
-  useNoteCheck(blocksApi, slides, editorMade, there, report, SLIDE_WIDTHS[ratio]);
+  useNoteCheck(
+    blocksApi,
+    slides,
+    editorMade,
+    there,
+    report,
+    SLIDE_WIDTHS[ratio],
+    slideSettings.settings.arranged ?? [],
+  );
   // the code on a slide in the slide's theme (kept: an editor colours again for a new one)
   const paper = useMemo(
     () => paletteOf(look.settings.theme, slideTheme, look.settings.themes),
@@ -375,6 +383,8 @@ export function NoteBay(o: NoteBayProps) {
   const slideText = !note
     ? ""
     : (session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text));
+  // blocks are moved and resized by hand but in a sealed note and in an example
+  const arrangeable = !note?.sealed && !locked;
   const drawSlide = (markdown: string, label: string) => (
     <BlockEditor
       text={markdown}
@@ -606,6 +616,7 @@ export function NoteBay(o: NoteBayProps) {
               there={there}
               onChecked={report}
               go={found}
+              onArrange={arrangeable ? slideSettings.arrange : undefined}
             />
           )}
           {note &&

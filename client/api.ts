@@ -8,7 +8,7 @@ import type { TemplateShelf } from "./templateWords.ts";
 import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml } from "@paperboatlab/ui/editor";
 import { shownIn } from "./filesShown.ts";
-import type { SlideSettings } from "../shared/slides.ts";
+import type { Arranged, SlideFile, SlideSettings } from "../shared/slides.ts";
 import { withoutBom } from "../shared/text.ts";
 import type { Said } from "../shared/otherWindows.ts";
 import type { HubPlace } from "@paperboatlab/ui/hub";
@@ -343,8 +343,9 @@ export const api = {
   /** A .pst a note embeds: what it holds (server/station.ts) and the hub's flows on it. */
   station: (p: string) => call<Station>("GET", `/api/station?path=${q(p)}`),
   /** What holds for all of a note's slides (server/slides.ts), and a change of it: what stands after it comes back. */
-  slides: (p: string) => call<SlideSettings>("GET", `/api/slides?path=${q(p)}`),
-  setSlides: (p: string, set: Partial<SlideSettings>) => call<SlideSettings>("PUT", `/api/slides?path=${q(p)}`, set),
+  slides: (p: string) => call<SlideFile>("GET", `/api/slides?path=${q(p)}`),
+  setSlides: (p: string, set: Partial<SlideSettings> | { arrange: Arranged }) =>
+    call<SlideFile>("PUT", `/api/slides?path=${q(p)}`, set),
   /** The Views page's files with their text: `.paperboat/views/*.toml` and any still in `views/` (server/hub.ts). */
   views: () => call<{ home: string; files: ViewFile[] }>("GET", "/api/views"),
   /** Writes a view file: the views' own write, the only one that may write in `.paperboat/views/`. */
