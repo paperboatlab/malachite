@@ -21,6 +21,9 @@ export const SLIDE_SETTINGS: SlideSettings = { ratio: "16:9", background: "paper
 /** A block of a slide. `at` is its place among the note's blocks. */
 export type SlideBlock = { kind: "heading" | "text" | "card" | "cell"; node: Node; at: number };
 
+/** Whether a slide is a title, or empty: it has no footer. */
+export const headingsOnly = (blocks: SlideBlock[]) => blocks.every((b) => b.kind === "heading");
+
 /** Where a block stands on a slide, in grid cells. `centred`: a title slide's headings. */
 export type Place = { col: number; row: number; width: number; height: number; centred?: true };
 

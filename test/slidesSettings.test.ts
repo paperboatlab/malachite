@@ -1,5 +1,5 @@
 // Slide settings: what holds for all of a note's slides, kept in the note's slides file (server/slides.ts), and the
-// window of them beside the slides. The window's test needs the built page and a Chrome.
+// window of them over the slides. The window's tests need the built page and a Chrome.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -100,13 +100,20 @@ test("the server keeps a note's slide settings by the note's id, and never write
 const key = (page: Page) => page.locator(".crumb").getByRole("button", { name: /^Slides/ });
 const dock = (page: Page) => page.getByRole("group", { name: "Note controls" });
 const panel = (page: Page) => page.getByRole("dialog", { name: "Slide settings" });
-const slide = (page: Page, n: number) => page.locator(".slide").nth(n);
-const shape = (page: Page) =>
-  slide(page, 1).evaluate((el) => Math.round((el.clientWidth / el.clientHeight) * 100) / 100);
+const slide = (page: Page, n: number) => page.locator(".slides > .slide").nth(n);
+/** The slide the window shows. */
+const sample = (page: Page) => panel(page).locator(".slide-sample > .slide");
+const group = (page: Page, name: string) =>
+  panel(page).getByRole("navigation", { name: "Slide settings groups" }).getByRole("button", { name }).click();
+const footer = (page: Page) => panel(page).getByRole("textbox", { name: "Footer text" });
+const numbered = (page: Page) => panel(page).getByRole("switch", { name: "Slide number" });
+/** A slide's width over its height, as laid out. */
+const ratio = (el: Element) => Math.round((el.clientWidth / el.clientHeight) * 100) / 100;
+const shape = (page: Page) => slide(page, 1).evaluate(ratio);
 /** Waits until the page of slide 2 fills it: it is scaled to its slide, whatever shape that took. */
 const filled = (page: Page) =>
   page.waitForFunction(() => {
-    const slide = document.querySelectorAll(".slide")[1],
+    const slide = document.querySelectorAll(".slides > .slide")[1],
       on = slide.querySelector(".board-page")!.getBoundingClientRect(),
       s = slide.getBoundingClientRect();
     return Math.abs(on.width - s.width) < 1.5 && Math.abs(on.height - s.height) < 1.5;
@@ -129,7 +136,7 @@ async function open(page: Page) {
 const LONG = "The grip holds while the current stays low. ".repeat(17);
 const TALK = `# The talk\n\n---\n\n## Two\n\n${LONG}\n\n---\n\n## Three\n\nlast words\n`;
 
-test("Slide settings changes the slides behind it, and the note's slides stay so", {
+test("Slide settings changes the note's slides, and they stay so", {
   skip,
   timeout: 120_000,
 }, async () => {
@@ -151,9 +158,8 @@ test("Slide settings changes the slides behind it, and the note's slides stay so
     await slide(page, 2).locator(".pm-doc p").waitFor();
     assert.equal(await shape(page), 1.78);
 
-    // the shape: at once on the slides, which are not dimmed, and its count of what doesn't fit follows
+    // the shape: at once on the slides behind the window, and their count of what doesn't fit follows
     await open(page);
-    assert.equal(await page.locator(".scrim").count(), 0);
     await panel(page).getByRole("radio", { name: "4:3" }).click();
     await page.locator(".slide-short").waitFor();
     assert.equal(await shape(page), 1.33);
@@ -174,8 +180,9 @@ test("Slide settings changes the slides behind it, and the note's slides stay so
     assert.equal(await dark(), false);
 
     // the footer and the number: none on a slide of headings alone
-    await panel(page).getByRole("textbox", { name: "Footer" }).fill("Control lab, December 2026");
-    await panel(page).getByRole("checkbox", { name: "Slide number" }).check();
+    await group(page, "Footer");
+    await footer(page).fill("Control lab, December 2026");
+    await numbered(page).click();
     await slide(page, 1).locator(".slide-foot", { hasText: "Control lab, December 2026" }).waitFor();
     assert.deepEqual(await slide(page, 2).locator(".slide-foot span").allInnerTexts(), [
       "Control lab, December 2026",
@@ -230,9 +237,117 @@ test("Slide settings changes the slides behind it, and the note's slides stay so
     await slide(page, 1).waitFor();
     await open(page);
     assert.ok(await panel(page).getByRole("radio", { name: "Dark" }).isDisabled());
-    assert.ok(await panel(page).getByRole("textbox", { name: "Footer" }).isDisabled());
+    await group(page, "Footer");
+    assert.ok(await footer(page).isDisabled());
+    assert.ok(await numbered(page).isDisabled());
     await panel(page).getByText("This note is sealed").waitFor();
     assert.doesNotMatch(fs.readFileSync(path.join(hub, "Fixed.md"), "utf8"), /^id:/m);
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+test("the window shows the slide in the middle, which follows each setting, and closing leaves all as it was", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const tmp = tempDir("malachite-slide-sample-"),
+    hub = path.join(tmp, "hub");
+  makeHub(hub, { id: "h_slidesample", name: "Slide sample" });
+  fs.writeFileSync(
+    path.join(hub, "Talk.md"),
+    "# The talk\n\n---\n\n## Two\n\nbeta line\n\n---\n\n## Three\n\nlast words\n",
+  );
+  fs.writeFileSync(path.join(hub, "Titles.md"), "# One\n\n---\n\n## Two\n");
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`${url}?open=Talk.md`);
+    await page.locator(".note .edit.blocks .pm-doc").waitFor();
+    await key(page).and(page.locator(":enabled")).click();
+    await slide(page, 2).locator(".pm-doc p").waitFor();
+    await openNotch(page);
+    await dock(page).getByText("1 of 3").waitFor();
+
+    // from the keyboard, so that the focus has a place to come back to
+    const opener = dock(page).getByRole("button", { name: "Slide settings…" });
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    await panel(page).waitFor();
+    // the slide in the middle: the title, which shows no footer; a picture of it, which takes no key
+    await sample(page).locator(".pm-doc h1", { hasText: "The talk" }).waitFor();
+    assert.equal(
+      await panel(page)
+        .locator(".slide-sample")
+        .evaluate((el) => (el as HTMLElement).inert),
+      true,
+    );
+    await panel(page).getByRole("radio", { name: "4:3" }).click();
+    await page.waitForFunction(() => {
+      const el = document.querySelector(".slide-sample > .slide")!;
+      return Math.abs(el.clientWidth / el.clientHeight - 4 / 3) < 0.02;
+    });
+    await panel(page).getByRole("radio", { name: "Dark" }).click();
+    await sample(page).and(page.locator(".theme-dark")).waitFor();
+    await panel(page).getByRole("radio", { name: "Mint" }).click();
+    await sample(page).and(page.locator(".mint.theme-light")).waitFor();
+
+    // the footer's group shows the nearest slide that has one, and it stands on it as it is typed
+    await group(page, "Footer");
+    await sample(page).locator(".pm-doc h2", { hasText: "Two" }).waitFor();
+    await footer(page).pressSequentially("Lab talk");
+    await sample(page).locator(".slide-foot", { hasText: "Lab talk" }).waitFor();
+    await numbered(page).click();
+    await sample(page).locator(".slide-foot span", { hasText: "2" }).waitFor();
+
+    // whole in a low window: the slide in its place, no key out of sight
+    const room = await panel(page).evaluate((el) => {
+      const box = (s: string) => el.querySelector(s)!.getBoundingClientRect();
+      const place = box(".slide-sample"),
+        on = box(".slide-sample > .slide"),
+        row = box(".switch"),
+        all = el.getBoundingClientRect();
+      return [
+        on.top >= place.top - 1 && on.bottom <= place.bottom + 1,
+        on.height > 120,
+        row.bottom <= all.bottom,
+        all.bottom <= innerHeight,
+      ];
+    });
+    assert.deepEqual(room, [true, true, true, true]);
+
+    // Esc: the focus and the slide in the middle are where they were
+    await page.keyboard.press("Escape");
+    await panel(page).waitFor({ state: "detached" });
+    assert.equal(await opener.evaluate((el) => el === document.activeElement), true);
+    await dock(page).getByText("1 of 3").waitFor();
+
+    // slides of headings alone have no footer, and the group says so
+    await page
+      .getByRole("treeitem", { name: /^Titles/ })
+      .first()
+      .click();
+    await page.locator(".pm-doc h1", { hasText: "One" }).waitFor();
+    await key(page).click();
+    await slide(page, 1).waitFor();
+    await open(page);
+    await group(page, "Footer");
+    await panel(page).getByText("Slides of headings alone have no footer.").waitFor();
+
+    // narrow: the list first, then the group
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await open(page);
+    const narrow = await panel(page).evaluate((el) => {
+      const nav = el.querySelector(".settings-nav")!.getBoundingClientRect(),
+        place = el.querySelector(".slide-sample")!.getBoundingClientRect(),
+        on = el.querySelector(".slide-sample > .slide")!.getBoundingClientRect();
+      return [nav.bottom <= place.top, on.width > 200 && on.width <= innerWidth, on.height <= place.height + 1];
+    });
+    assert.deepEqual(narrow, [true, true, true]);
     assert.deepEqual(errors, []);
   } finally {
     await close();
@@ -279,14 +394,15 @@ test("a guest sets them for everybody, and hears of a change the host makes", {
     await slide(guest, 1).locator(".pm-doc p").waitFor();
     await open(guest);
     await panel(guest).getByRole("radio", { name: "Dark" }).click();
-    await panel(guest).getByRole("textbox", { name: "Footer" }).fill("From a guest");
+    await group(guest, "Footer");
+    await footer(guest).fill("From a guest");
     await slide(host, 1).and(host.locator(".theme-dark")).waitFor();
     await slide(host, 1).locator(".slide-foot", { hasText: "From a guest" }).waitFor();
 
     await open(host);
     await panel(host).getByRole("radio", { name: "4:3" }).click();
     await guest.waitForFunction(() => {
-      const s = document.querySelectorAll(".slide")[1];
+      const s = document.querySelectorAll(".slides > .slide")[1];
       return Math.abs(s.clientWidth / s.clientHeight - 4 / 3) < 0.02;
     });
     assert.deepEqual(errors, []);

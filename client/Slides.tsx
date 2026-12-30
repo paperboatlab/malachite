@@ -9,6 +9,7 @@ import { blockText, parse } from "../shared/noteDocument.ts";
 import {
   arrange,
   type Background,
+  headingsOnly,
   problemsOf,
   SLIDE,
   SLIDE_WIDTHS,
@@ -28,7 +29,20 @@ export const themeOf = (background: Background) => (background === "dark" ? "dar
 const LARGE = 2;
 
 type Drawn = SlideBlock & { text: string };
-type Draw = (markdown: string, label: string) => ReactNode;
+export type Draw = (markdown: string, label: string) => ReactNode;
+
+/** The note's slides, each block with its words; null without a separator. */
+export function useSlides(text: string) {
+  const doc = useMemo(() => parse(text), [text]);
+  const slides = useMemo(
+    () =>
+      slidesOf(doc)?.map((blocks) =>
+        blocks.map((b): Drawn => ({ ...b, text: blockText(b.node, doc.attrs.eol, doc.attrs.orig) })),
+      ),
+    [doc],
+  );
+  return { doc, slides };
+}
 
 export function Slides({
   text,
@@ -56,14 +70,7 @@ export function Slides({
   /** A problem picked from the list: its block in sight and marked for a moment. */
   go: SlideProblem | null;
 }) {
-  const doc = useMemo(() => parse(text), [text]);
-  const slides = useMemo(
-    () =>
-      slidesOf(doc)?.map((blocks) =>
-        blocks.map((b): Drawn => ({ ...b, text: blockText(b.node, doc.attrs.eol, doc.attrs.orig) })),
-      ),
-    [doc],
-  );
+  const { doc, slides } = useSlides(text);
   const of = slides?.length ?? 0;
   // the blocks that don't fit, as each slide measures them
   const [shorts, setShorts] = useState<ReadonlyMap<number, number[]>>(new Map());
@@ -135,7 +142,8 @@ export function Slides({
   );
 }
 
-function Slide({
+/** One slide of the note: its page, its blocks, its footer and what says that something found no room. */
+export function Slide({
   n,
   current,
   blocks,
@@ -190,7 +198,7 @@ function Slide({
   useEffect(() => onShort(n, short), [n, String(short)]);
   const width = SLIDE_WIDTHS[settings.ratio];
   // none on a slide of headings alone; the margin under the grid is kept free for it with and without
-  const footed = !!(settings.footer || settings.number) && !blocks.every((b) => b.kind === "heading");
+  const footed = !!(settings.footer || settings.number) && !headingsOnly(blocks);
   const { background } = settings;
   return (
     <div

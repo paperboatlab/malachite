@@ -370,6 +370,24 @@ export function NoteBay(o: NoteBayProps) {
       <NoteCell lang={lang} code={code} note={of} runs={runs} look={codeLook} onStop={stopCell} onRun={blockRun} />
     ),
   });
+  // the note as the slides show it, and a block of it as the note view draws it: for the page of slides, and for the
+  // one in Slide settings
+  const slideText = !note
+    ? ""
+    : (session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text));
+  const drawSlide = (markdown: string, label: string) => (
+    <BlockEditor
+      text={markdown}
+      readOnly
+      ariaLabel={label}
+      onChange={() => {}}
+      palette={paper}
+      links={linked}
+      toc={toc}
+      embeds={{ render: (e) => renderEmbed({ ...e, set: undefined, remove: undefined, still: true }, blockRun) }}
+      cells={cellsIn(note!, { ...look, appTheme: slideTheme })}
+    />
+  );
   return (
     <div className="bay">
       <section
@@ -577,23 +595,9 @@ export function NoteBay(o: NoteBayProps) {
           {inSlides && (
             <Slides
               key={note.path}
-              text={session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text)}
+              text={slideText}
               settings={slideSettings.settings}
-              draw={(markdown, label) => (
-                <BlockEditor
-                  text={markdown}
-                  readOnly
-                  ariaLabel={label}
-                  onChange={() => {}}
-                  palette={paper}
-                  links={linked}
-                  toc={toc}
-                  embeds={{
-                    render: (e) => renderEmbed({ ...e, set: undefined, remove: undefined, still: true }, blockRun),
-                  }}
-                  cells={cellsIn(note, { ...look, appTheme: slideTheme })}
-                />
-              )}
+              draw={drawSlide}
               onOpen={(at) => {
                 goTo.current = at;
                 setMode("blocks");
@@ -831,6 +835,9 @@ export function NoteBay(o: NoteBayProps) {
         )}
         {inSlides && settingsOpen && (
           <SlideSettingsWindow
+            text={slideText}
+            at={onSlide.n}
+            draw={drawSlide}
             settings={slideSettings.settings}
             locked={note.sealed ? "This note is sealed: its slides keep these settings." : locked}
             onChange={slideSettings.set}
