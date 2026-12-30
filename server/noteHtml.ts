@@ -1,17 +1,18 @@
 // Export note as HTML (Ctrl K, owner 2026-12-09: a report is a note exported this way): one self-contained page of a
 // note, drawn by the one renderer as Malachite reader draws it. Nothing outside the file: the pictures, video and
 // sound it shows are inside it (data: URLs), its styles and fonts too (the build's dist/note.css, fonts inlined), a
-// cell is its code and its saved output, a flow, a CSV's or a results file's plot or a quick diagram its static SVG. No
-// script, but the build's own that draws a 3D file (`![[arm.stl]]`, client/noteMesh.ts) in a page that has one: the
-// note's own HTML shows as text (ARCHITECTURE.md rule 10), and a link to another of the hub's files is its text only, as
-// nothing else goes with it.
+// cell is its code and its saved output, a flow or a quick diagram its static SVG. No script, but the build's own, in a
+// page that has a use for them: the one that draws a 3D file (`![[arm.stl]]`, client/noteMesh.ts) and the one that
+// makes a CSV's or a results file's plot live (client/notePlot.tsx), each with its data inside the page. The note's own
+// HTML shows as text (ARCHITECTURE.md rule 10), and a link to another of the hub's files is its text only, as nothing
+// else goes with it.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { withHeadingIds } from "../shared/reader/book.ts";
 import type { Hub } from "./hub.ts";
 import type { Index } from "./noteIndex.ts";
-import { hasMesh, readerPage, showableBytes } from "./reader.ts";
+import { hasMesh, readerPage, renderModule, showableBytes } from "./reader.ts";
 import { TYPES } from "./responses.ts";
 import type { Sessions } from "./sessions.ts";
 
@@ -22,6 +23,9 @@ export const INLINE_MAX = 25 << 20;
 
 /** What draws a 3D file and what reads it (scripts/build.ts). */
 export const MESH_JS = ["note-mesh.js", "mesh-worker.js"].map((f) => path.join(path.dirname(NOTE_CSS), f));
+
+/** What makes a plot live (scripts/build.ts). */
+export const PLOT_JS = path.join(path.dirname(NOTE_CSS), "note-plot.js");
 
 /** The scripts of a page with a 3D file: the reader as text, which the other starts. Neither holds a `</script`: esbuild
  *  writes it `<\/script`. */
@@ -36,6 +40,25 @@ function meshScript(files: string[]): string {
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** The end of a page with live plots: each one's data, and the script. Base64 and esbuild's `<\/script` end no script. */
+function plotScript(taken: Map<string, Uint8Array>, script: string): string {
+  if (!taken.size) return "";
+  const data = [...taken].map(
+    ([p, d]) =>
+      `<script type="application/octet-stream" data-plot-data="${esc(p)}">${Buffer.from(d).toString("base64")}</script>\n`,
+  );
+  return `${data.join("")}<script type="module">${script}</script>\n`;
+}
+
+/** The script, or "" with no build: the plots are then the still pictures. */
+function readScript(file: string): string {
+  try {
+    return fs.readFileSync(file, "utf8");
+  } catch {
+    return "";
+  }
+}
 
 /** The note's styles: the build's, with KaTeX's fonts only when the page has math. */
 function styles(html: string, file: string): string {
@@ -54,6 +77,7 @@ export async function noteHtml(
   rel: string,
   css = NOTE_CSS,
   scripts = MESH_JS,
+  plotJs = PLOT_JS,
 ): Promise<{ title: string; html: string }> {
   const inline = new Map<string, string>();
   const src = (p: string) => {
@@ -71,7 +95,14 @@ export async function noteHtml(
     inline.set(p, url);
     return url;
   };
-  const page = await readerPage(o, rel, { src, href: () => undefined, bytes: showableBytes(o.hub) });
+  const script = readScript(plotJs),
+    plots = (await renderModule()).livePlots();
+  const page = await readerPage(o, rel, {
+    src,
+    href: () => undefined,
+    bytes: showableBytes(o.hub),
+    live: script ? plots.live : undefined,
+  });
   const body = withHeadingIds(page.html).html;
   return {
     title: page.title,
@@ -89,7 +120,7 @@ export async function noteHtml(
 <article class="doc reader-doc">
 ${body}
 </article>
-${hasMesh(body) ? meshScript(scripts) : ""}</body>
+${hasMesh(body) ? meshScript(scripts) : ""}${plotScript(plots.taken, script)}</body>
 </html>
 `,
   };

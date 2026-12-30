@@ -1733,7 +1733,7 @@ export const MESSAGES = msg([
     detail: "to {path}: one page, its pictures inside",
     params: { note: "the note", path: "the page saved" },
     meaning:
-      "The note is one HTML file now, with its pictures, plots and styles inside and no script: it opens in any browser, and a mail or a chat takes it as it is.",
+      "The note is one HTML file now, with its pictures, plots and styles inside: it opens in any browser, and a mail or a chat takes it as it is. Nothing the note says as script runs there.",
     fix: "Nothing to do; send or open the file.",
   },
   {

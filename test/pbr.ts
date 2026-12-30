@@ -26,7 +26,8 @@ export const sha256 = (b: string | Uint8Array) => `sha256:${createHash("sha256")
 
 /** A run of 201 steps on two signals, `motor.w` (rad/s) and `ctrl.u` (V), with the views "Speed" and "Command".
  *  `source`: the flow it was made of, with its text; `status`; `edited`: a data edit's mark, as the service leaves one;
- *  `undone`: and the mark that undid it; `signals`: others in their place, all in one view "All"; `steps`: how long. */
+ *  `undone`: and the mark that undid it; `signals`: others in their place, all in one view "All"; `steps`: how long;
+ *  `extras`: with a copy of its source, a parameter, a line of its log and an event. */
 export async function resultsFile(
   o: {
     source?: { path: string; text: string };
@@ -38,6 +39,7 @@ export async function resultsFile(
     signals?: { id: string; name: string; unit: string }[];
     steps?: number;
     title?: string;
+    extras?: boolean;
   } = {},
 ): Promise<Buffer> {
   const signals = o.signals ?? [
@@ -98,6 +100,12 @@ export async function resultsFile(
       },
     },
   });
+  if (o.extras) {
+    if (o.source) await w.source(o.source.path, o.source.text);
+    await w.parameter({ kind: "parameter", name: "gain", value: 4.5, type: "f64" });
+    await w.log({ wall: new Date("2026-12-09T14:42:08Z"), level: "info", source: "rig", text: "a line of the log" });
+    await w.event({ t: 1, kind: "note", name: "step down" });
+  }
   const main = await w.table("main", ["t", ...signals.map((s) => s.id)]);
   for (let k = 0; k <= (o.steps ?? 200); k++)
     await main.row([

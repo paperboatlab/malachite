@@ -249,6 +249,7 @@ button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-
 @media print {
   .csvplot > .rd-wide { display: block; }
   .csvplot > .rd-narrow { display: none; }
+  .plot-why { display: none; } /* why an exported page leaves a plot a picture: nothing to say of one on paper */
 }
 .notebody { margin: 0 8px 8px; padding: 2px 14px; border-left: 2px solid var(--line-strong); max-height: 480px; overflow: auto; }
 .notebody > :first-child { margin-top: 6px; }

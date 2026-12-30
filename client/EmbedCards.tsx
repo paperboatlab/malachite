@@ -4,9 +4,9 @@
 // embed adds.
 import { formatBytes, Icon, Key } from "@paperboatlab/ui";
 import { FileIcon } from "@paperboatlab/ui/files";
-import { Plot2D, type PlotSeries } from "@paperboatlab/ui/plot";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "./api.ts";
+import { CsvPlot, plotOf } from "./CsvPlot.tsx";
 import { meshSlot } from "./meshSlot.ts";
 import { count } from "./viewFiles.ts";
 import { csvRows, headings, modelica, section } from "../shared/reader/content.ts";
@@ -228,38 +228,6 @@ export function NoteEmbed({
   return frame(
     <div className="notebody doc-in" onClick={click} dangerouslySetInnerHTML={{ __html: md(text) }} />,
     note.title,
-  );
-}
-
-/** A CSV's numeric columns against its first, or null when it has none to plot. */
-function plotOf(text: string): { series: PlotSeries[]; xlabel: string } | null {
-  const lines = text.trim().split(/\r?\n/);
-  if (lines.length < 3) return null;
-  const head = lines[0].split(",").map((h) => h.trim());
-  const rows = lines.slice(1).map((l) => l.split(",").map(Number));
-  const x = rows.map((r) => r[0]);
-  if (!x.every(Number.isFinite)) return null;
-  const series: PlotSeries[] = head
-    .slice(1)
-    .map((label, i) => ({ label, x, y: rows.map((r) => r[i + 1]) }))
-    .filter((s) => s.y.every(Number.isFinite));
-  return series.length ? { series, xlabel: head[0] } : null;
-}
-
-/** A CSV's numeric columns against its first: what a run left behind, at a glance. In a note, which scrolls, `wheel` is
- * "ctrl": the plot zooms with Ctrl and the wheel. */
-export function CsvPlot({ text, wheel }: { text: string; wheel?: "ctrl" }) {
-  const plot = useMemo(() => plotOf(text), [text]);
-  if (!plot) return null;
-  return (
-    <div className="fplot">
-      <Plot2D
-        wheel={wheel}
-        series={plot.series}
-        // a column name is plain text: sleep_h is not a subscript (malachite#111)
-        axes={{ interpreter: "none", xlabel: { text: plot.xlabel }, legend: { show: plot.series.length > 1 } }}
-      />
-    </div>
   );
 }
 
