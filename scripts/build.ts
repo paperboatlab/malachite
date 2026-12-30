@@ -172,10 +172,14 @@ const mesh: esbuild.BuildOptions = {
   sourcemap: false,
 };
 // what draws a JulixPlot figure of a note (client/figureScript.tsx): beside the page's script, which loads it for one
-// (client/figureSlot.ts)
+// (client/figureSlot.ts); for a site export too, and once more inside a note exported as one file (client/noteFigure.ts)
 const figure: esbuild.BuildOptions = {
   ...options,
-  entryPoints: { figure: path.join(root, "client/figureScript.tsx") },
+  entryPoints: {
+    figure: path.join(root, "client/figureScript.tsx"),
+    "site/figure": path.join(root, "client/figureScript.tsx"),
+    "note-figure": path.join(root, "client/noteFigure.ts"),
+  },
   sourcemap: false,
   loader: { ".css": "empty", ".woff2": "empty", ".woff": "empty", ".ttf": "empty" },
 };
