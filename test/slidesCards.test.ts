@@ -109,7 +109,10 @@ test("cards and cells on slides are live, stand whole, and change nothing", { sk
     await page.goto(`${url}?open=Talk.md`);
     await page.locator(".note .edit.blocks .pm-doc").waitFor();
     const inTheNote = await read(page, page.locator(".note .edit.blocks .embedcard", { hasText: "swing.csv" }));
-    await page.locator(".crumb").getByRole("button", { name: "Slides", exact: true }).click();
+    await page
+      .locator(".crumb")
+      .getByRole("button", { name: /^Slides/ })
+      .click();
     await page.locator(".slide").nth(7).waitFor();
 
     // a picture: whole with its caption, and no field to write the caption in

@@ -24,7 +24,7 @@ async function windowOn(notes: Record<string, string>, run: (page: Page, hub: st
   }
 }
 
-const key = (page: Page) => page.locator(".crumb").getByRole("button", { name: "Slides", exact: true });
+const key = (page: Page) => page.locator(".crumb").getByRole("button", { name: /^Slides/ });
 const dock = (page: Page) => page.getByRole("group", { name: "Note controls" });
 const peek = (page: Page) => page.locator(".note .notch-peek");
 /** Waits for the notch's resting key to say this. */

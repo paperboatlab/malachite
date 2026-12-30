@@ -31,7 +31,7 @@ async function rig(at = "?open=Talk.md") {
 }
 
 const doc = (page: Page) => page.locator(".note .edit.blocks .pm-doc");
-const key = (page: Page) => page.locator(".crumb").getByRole("button", { name: "Slides", exact: true });
+const key = (page: Page) => page.locator(".crumb").getByRole("button", { name: /^Slides/ });
 const slides = (page: Page) => page.locator(".slides");
 const question = (page: Page) => page.getByRole("dialog", { name: "Talk.md changed on disk" });
 async function typeAt(page: Page, line: string, words: string) {

@@ -282,7 +282,7 @@ test("words typed just before going to the slides reach the note another person 
       file = path.join(t.hub, "a.md");
     await shows(a, "beta line");
     await shows(b, "beta line");
-    const slides = (p: Page) => p.locator(".crumb").getByRole("button", { name: "Slides", exact: true });
+    const slides = (p: Page) => p.locator(".crumb").getByRole("button", { name: /^Slides/ });
     // given: what Ada types is a while on its way, and Ada is at the slides before it has arrived
     ada.slow(1500);
     await line(a, "alpha line");
