@@ -25,6 +25,7 @@ import { api, type HubConf, type Item, type NoteData, type Workspace } from "./a
 import { malachiteCommands, type Mode } from "./commands.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
 import type { FileActions } from "./fileMenu.ts";
+import { paperPdf } from "./notePdf.ts";
 import { guest, guestCommands } from "./guest.ts";
 import { f1Key, HELP, openDocs, toast } from "./help.ts";
 import { screenshotSave } from "./screenshot.ts";
@@ -244,6 +245,31 @@ export function useWindowCommands(o: WindowCommandsOf) {
           }
         } catch (e) {
           fail(e, "Couldn't export the note as HTML");
+        }
+      },
+      // the same page on paper: a Paperboat window's PDF saved where the shell asks, else downloaded; a browser prints
+      notePdf: async () => {
+        if (!current?.toLowerCase().endsWith(".md")) return;
+        try {
+          const note = baseName(current).replace(/\.md$/i, ""),
+            sh = guest ? null : shell(), // a path is the sharing computer's: others download it
+            save: { to?: string } = {};
+          const pdf = await paperPdf(note, async (made) => {
+            await flush.current(); // the note as typed
+            if (made && sh) {
+              const to = await sh.pickSave(`${note}.pdf`, ["pdf"], "Export note as PDF");
+              if (!to) return null;
+              save.to = to;
+            }
+            return (await api.noteHtml(current)).html!;
+          });
+          if (!pdf) return;
+          if (save.to) {
+            const r = await api.notePdf(save.to, pdf);
+            show(toast("malachite.msg.note-pdf-saved", { note: baseName(current), path: r.shown }));
+          } else download(`${note}.pdf`, new Blob([pdf as BlobPart], { type: "application/pdf" }));
+        } catch (e) {
+          fail(e, "Couldn't export the note as PDF");
         }
       },
       newNote: () => newNote(),

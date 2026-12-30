@@ -333,7 +333,7 @@ function Plotted({ text, rows }: { text: string; rows: ReturnType<typeof csvRows
 }
 
 /** mesh.js, beside the page's script. */
-const MESH_JS = new URL("mesh.js", import.meta.url).href;
+export const MESH_JS = new URL("mesh.js", import.meta.url).href;
 
 /** A 3D file (STL, OBJ, PLY, GLB, glTF) to turn, in the numbers of the file; read again when `version` changes. */
 export function Mesh({ path, version, size }: { path: string; version?: number; size?: number }) {

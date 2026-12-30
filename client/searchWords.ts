@@ -200,14 +200,13 @@ export const COMMAND_WORDS: Readonly<Record<string, Words>> = {
     "hide markdown",
   ),
   "reader.export": words("The whole hub as a website.", "website", "publish", "web pages", "html", "download"),
-  "reader.noteHtml": words(
-    "A page that any browser opens.",
-    "web page",
+  "reader.noteHtml": words("A page that any browser opens.", "web page", "publish", "share", "send", "save as html"),
+  "reader.notePdf": words(
+    "The note on pages, to print or to send.",
+    "print",
     "publish",
     "share",
     "send",
-    "save as html",
-    "pdf",
-    "print",
+    "save as pdf",
   ),
 };
