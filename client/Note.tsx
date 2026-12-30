@@ -17,12 +17,13 @@ import {
 } from "@paperboatlab/ui";
 import { Editor, julia, python, type EditorSettings } from "@paperboatlab/ui/editor";
 import { baseName } from "@paperboatlab/ui/workspace";
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "../shared/langs.ts";
-import { cardState, runResults } from "../shared/cells.ts";
+import { cardState, FIGURE, runResults } from "../shared/cells.ts";
 import { localRan } from "../shared/reader/ranTime.ts";
 import type { Cell, NoteData, Output, Props, Run } from "./api.ts";
 import { webCellHash } from "./cellHash.ts";
+import { figureSlot } from "./figureSlot.ts";
 import { cellRestriction, noCells } from "./guest.ts";
 
 const PROPS: Record<string, [IconName, string]> = {
@@ -184,6 +185,20 @@ export function PropsEditor({
   );
 }
 
+/** figure.js, beside the page's script. */
+const FIGURE_JS = new URL("figure.js", import.meta.url).href;
+
+/** A figure's picture, and over it the figure itself, to zoom and turn, once it is on screen (figureSlot.ts). */
+function FigureOut({ figure, label, children }: { figure: string; label: string; children: ReactNode }) {
+  const slot = useRef<HTMLDivElement>(null);
+  useEffect(() => figureSlot(slot.current!, figure, label, FIGURE_JS), [figure, label]);
+  return (
+    <div className="figure-slot" ref={slot}>
+      {children}
+    </div>
+  );
+}
+
 function Out({ o }: { o: Output }) {
   if (o.type === "stream") return <pre className={`stream ${o.name}`}>{o.text}</pre>;
   if (o.type === "error")
@@ -198,22 +213,23 @@ function Out({ o }: { o: Output }) {
     );
   const d = o.data;
   // a picture shows itself; HTML from a runtime is not trusted in the page, its text stands in
-  if (d["image/png"])
-    return (
-      <div className="screen">
-        <img alt={d["text/plain"] ?? "image"} src={`data:image/png;base64,${d["image/png"]}`} />
-      </div>
-    );
-  if (d["image/svg+xml"])
-    return (
-      <div className="screen paper pb-paper-light">
-        <img
-          alt={d["text/plain"] ?? "image"}
-          src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(d["image/svg+xml"])}`}
-        />
-      </div>
-    );
-  return <pre className="val">{d["text/plain"] ?? ""}</pre>;
+  const src = d["image/png"]
+    ? `data:image/png;base64,${d["image/png"]}`
+    : d["image/svg+xml"] && `data:image/svg+xml;charset=utf-8,${encodeURIComponent(d["image/svg+xml"])}`;
+  if (!src) return <pre className="val">{d["text/plain"] ?? ""}</pre>;
+  const label = d["text/plain"] ?? "image",
+    img = <img alt={label} src={src} />;
+  return (
+    <div className={d["image/png"] ? "screen" : "screen paper pb-paper-light"}>
+      {d[FIGURE] ? (
+        <FigureOut figure={d[FIGURE]} label={label}>
+          {img}
+        </FigureOut>
+      ) : (
+        img
+      )}
+    </div>
+  );
 }
 
 export type CodeLook = { settings: EditorSettings; appTheme: "light" | "dark" };

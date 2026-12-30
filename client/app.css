@@ -179,6 +179,13 @@ a.wl.miss:hover, .wl.miss:hover, .pm-doc .miss:hover, .pm-doc .miss a:hover, .pm
 .out .screen { background: var(--surface-screen); border-radius: var(--radius-md); padding: 8px; }
 .out .screen.paper { background: var(--surface-paper); }   /* a runtime's SVG: its own colours, on the figure paper */
 .out .screen img { display: block; max-width: 100%; margin: 0 auto; }
+/* a JulixPlot figure (figureSlot.ts): the figure itself over its picture, which keeps the size; paper has the picture */
+.out .figure-slot { position: relative; width: fit-content; max-width: 100%; margin: 0 auto; }
+.figure-live { display: none; }
+@media screen {
+  .figure-slot.is-live > img { visibility: hidden; }
+  .figure-live { display: flex; position: absolute; inset: 0; }
+}
 .ofoot { padding: 0 12px 8px; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 /* a run card (Note.tsx RunCard): a .jl or .py file the note embeds, run in place */
 .runcard .chd { flex-wrap: wrap; height: auto; min-height: 36px; padding-block: 4px; }
