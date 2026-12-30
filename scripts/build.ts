@@ -171,10 +171,14 @@ const mesh: esbuild.BuildOptions = {
   },
   sourcemap: false,
 };
-// what makes a note's plots live in that file (client/notePlot.ts): its styles are the note's already
+// what makes plots live: in that file (client/notePlot.ts), and in a site export (client/plotScript.tsx, which its reader
+// loads for a page with one); their styles are the page's already
 const plot: esbuild.BuildOptions = {
   ...options,
-  entryPoints: { "note-plot": path.join(root, "client/notePlot.ts") },
+  entryPoints: {
+    "note-plot": path.join(root, "client/notePlot.ts"),
+    "site/plot": path.join(root, "client/plotScript.tsx"),
+  },
   sourcemap: false,
   loader: { ".css": "empty", ".woff2": "empty", ".woff": "empty", ".ttf": "empty" },
 };
