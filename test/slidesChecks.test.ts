@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { makeHub, skip, startApp, tempDir } from "./browser.ts";
+import { END, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
 
 const PART =
   "solid p\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 9 0 0\nvertex 0 9 0\nendloop\nendfacet\nendsolid p\n";
@@ -114,6 +114,63 @@ test("the Slides key counts what is wrong, lists it, goes there, and lets go onc
     assert.deepEqual(await lines(page), [EXPECTED[0], EXPECTED[1], EXPECTED[3]]);
 
     assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+/** How many sheets and blocks the count has put in the page to measure, from now on. */
+const watchMeasuring = (page: Page) =>
+  page.evaluate(() => {
+    const seen = { sheets: 0, blocks: 0 };
+    Object.assign(window, { seen });
+    new MutationObserver((all) => {
+      for (const m of all)
+        for (const n of m.addedNodes as NodeListOf<HTMLElement>) {
+          if (n.classList?.contains("slide-measure")) seen.sheets++;
+          else if ((m.target as HTMLElement).classList?.contains("slide-measure")) seen.blocks++;
+        }
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+const measuringSeen = (page: Page) =>
+  page.evaluate(() => (window as unknown as { seen: { sheets: number; blocks: number } }).seen);
+
+test("the count measures what changed only, and nothing for a note without a separator", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const tmp = tempDir("malachite-slide-count-work-"),
+    hub = path.join(tmp, "hub"),
+    long = Array.from({ length: 40 }, (_, i) => `Point ${i + 1} about the grip.`);
+  makeHub(hub, { id: "h_slidework", name: "Slide work" });
+  const parts = [0, 1, 2, 3].map((i) => long.slice(i * 10, i * 10 + 10).join("\n\n"));
+  fs.writeFileSync(path.join(hub, "Talk.md"), `${parts.join("\n\n---\n\n")}\n`);
+  fs.writeFileSync(path.join(hub, "Plain.md"), `${parts.join("\n\n")}\n`);
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    const type = async (file: string) => {
+      await page.locator(".note .pm-doc").getByText("Point 3 about").click();
+      await page.keyboard.press(END);
+      await page.keyboard.type(" typed");
+      await waitForFile(path.join(hub, file), (s) => s.includes("Point 3 about the grip. typed"));
+      // the save has been read again, and the page has stood still long enough for a count
+      await page.waitForTimeout(1500);
+    };
+    await page.goto(`${url}?open=Plain.md`);
+    await page.locator(".note .pm-doc").getByText("Point 40 about").waitFor();
+    await watchMeasuring(page);
+    await type("Plain.md");
+    assert.deepEqual(await measuringSeen(page), { sheets: 0, blocks: 0 });
+
+    await page.goto(`${url}?open=Talk.md`);
+    await page.locator(".note .pm-doc").getByText("Point 40 about").waitFor();
+    await counted(page, 4);
+    await watchMeasuring(page);
+    await type("Talk.md");
+    const after = await measuringSeen(page);
+    assert.ok(after.sheets > 0, "counted again");
+    assert.ok(after.blocks <= 3, `${after.blocks} blocks measured for one typed in`);
   } finally {
     await close();
   }

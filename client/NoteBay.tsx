@@ -340,7 +340,7 @@ export function NoteBay(o: NoteBayProps) {
   );
   useEffect(() => setProblems([]), [current]);
   useEffect(() => setFound(null), [current, mode]);
-  useNoteCheck(blocksApi, editorMade, there, report);
+  useNoteCheck(blocksApi, slides, editorMade, there, report);
   // the code on a slide in the slide's theme (kept: an editor colours again for a new one)
   const paper = useMemo(
     () => paletteOf(look.settings.theme, SLIDE_THEME, look.settings.themes),

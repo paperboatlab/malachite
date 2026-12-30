@@ -2,7 +2,7 @@
 // block of the note view's own drawing, copied into a slide no one sees, at the width it has there, and measured by the
 // slides' rules (Slides.tsx measures where they stand).
 import type { Node } from "prosemirror-model";
-import { type RefObject, useEffect } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import { arrange, problemsOf, SLIDE, type SlideBlock, type SlideProblem, slidesOf } from "../shared/slides.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
 import { pxTall, pxWide, rowsOf, STYLE } from "./slidePage.ts";
@@ -107,19 +107,25 @@ function shortOf(
   return short;
 }
 
-/** Counts the problems of the note that shows, again once it has stood still after a change. */
+/** Counts the problems of the note that shows, again once it has stood still after a change: never on a key, and only
+ *  what changed is measured. A note without a separator isn't looked at. */
 export function useNoteCheck(
   api: RefObject<BlockApi | null>,
+  /** The note can show as slides. */
+  slides: boolean,
   /** Changes with each editor made: its note is counted then. */
   editor: number,
   there: (target: string, wiki: boolean) => boolean,
   report: (problems: SlideProblem[]) => void,
 ) {
+  // each block as measured, by all it draws: kept while the count starts over, as it does when a file of the hub
+  // changes, which every save is
+  const measured = useRef(new Map<string, Measured>());
   useEffect(() => {
-    const drawn = api.current?.drawing();
+    const drawn = slides && api.current?.drawing();
     if (!drawn) return;
     let wait = 0;
-    const kept = new Map<string, Measured>();
+    const kept = measured.current;
     const count = () => {
       const now = api.current?.drawing();
       if (kept.size > 1000) kept.clear();
@@ -134,11 +140,18 @@ export function useNoteCheck(
       sized = new ResizeObserver(soon);
     changed.observe(drawn.root, { subtree: true, childList: true, characterData: true });
     sized.observe(drawn.root);
+    // words in a font that has just come are another height
+    const fonts = () => {
+      kept.clear();
+      soon();
+    };
+    document.fonts.addEventListener("loadingdone", fonts);
     soon();
     return () => {
       clearTimeout(wait);
       changed.disconnect();
       sized.disconnect();
+      document.fonts.removeEventListener("loadingdone", fonts);
     };
-  }, [editor, there]);
+  }, [editor, slides, there]);
 }
