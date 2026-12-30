@@ -67,6 +67,9 @@ export const OPEN: Record<string, Fields> = {
   "PUT /api/view": { view: ["path"] },
   "POST /api/view/trash": { view: ["path"] },
   "POST /api/view/rename": { view: ["from", "to"] },
+  // a note's slides file, by the note's path
+  "GET /api/slides": { read: ["path"] },
+  "PUT /api/slides": { write: ["path"] },
   // the trash and the versions
   "POST /api/trash": { move: ["path", "prune"] },
   "GET /api/trash": {},
@@ -292,10 +295,11 @@ export const ANSWERS: Routes<HubCtx> = {
   },
 };
 
-/** A server event as another computer hears it, or null: the hub's files, views, log and outputs, a session's state
- *  where cells run; nothing of the computer's (its settings, its packages, its container engine, a hub opening). */
+/** A server event as another computer hears it, or null: the hub's files, views, slides files, log and outputs, a
+ *  session's state where cells run; nothing of the computer's (its settings, its packages, its container engine, a hub
+ *  opening). */
 export function plainMessage(e: Record<string, unknown>, cells: boolean): Record<string, unknown> | null {
-  if (["files", "moved", "views", "cell", "alive", "replaced"].includes(e.type as string)) return e;
+  if (["files", "moved", "views", "slides", "cell", "alive", "replaced"].includes(e.type as string)) return e;
   if (e.type === "log") return { type: "log", event: plainEvent(e.event as Event) };
   if (e.type === "session" && cells) return e;
   return null;

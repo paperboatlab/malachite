@@ -12,6 +12,7 @@ import { hiddenName, starter } from "../shared/starters.ts";
 import { moveCard } from "../shared/frontmatter.ts";
 import { packagesIn, settingText, withoutPackage, withPackage, withSetting } from "./hubToml.ts";
 import { viewsPlace, type ViewsPlace } from "./gitIgnore.ts";
+import { SLIDES_DIR } from "./slides.ts";
 import { held } from "@paperboatlab/collab/hold";
 import { HubUnreadable, hubToml } from "@paperboatlab/ui/app-server";
 import { FolderTrash, TrashError, stampOf, type Stamp } from "@paperboatlab/ui/trash-server";
@@ -432,8 +433,10 @@ export function detach(root: string) {
   const dir = path.join(root, ".paperboat"),
     file = configFile(root);
   if (!fs.existsSync(file)) return;
+  // the views, the folder icons and the notes' slides files (malachite/) are the hub's own
   for (const f of fs.readdirSync(dir))
-    if (!OWN_FILES.includes(f) && f !== "views" && f !== "icons.toml") removeWithin(root, path.join(dir, f)); // the views and the folder icons are the hub's own
+    if (!OWN_FILES.includes(f) && f !== "views" && f !== "icons.toml" && f !== "malachite")
+      removeWithin(root, path.join(dir, f));
   writeWhole(file, fs.readFileSync(file, "utf8").replace(/^id\s*=.*$/m, `id = "${newId("h")}"`), { within: root });
 }
 
@@ -742,44 +745,53 @@ export class Hub {
     this.log("view.renamed", to, { from });
   }
 
-  /** Calls `on` when a view file in `.paperboat/views/` changes, whoever changed it (the tree's watch leaves dot
-   *  folders out). Watches `.paperboat/` for the folder to come, and the folder when it is there. */
+  /** Calls `on` when a view file in `.paperboat/views/` changes, whoever changed it. */
   watchViews(on: () => void): { close: () => void } {
-    const parent = path.join(this.root, ".paperboat"),
-      dir = path.join(this.root, VIEWS);
-    let inner: fs.FSWatcher | undefined,
-      outer: fs.FSWatcher | undefined,
-      closed = false;
-    const attach = () => {
-      if (inner || closed) return;
-      try {
-        inner = fs.watch(dir, (_e, f) => !f || f.toString().endsWith(".tmp") || on());
-        inner.on("error", () => {
-          inner?.close();
-          inner = undefined;
-        });
-      } catch {
-        inner = undefined; // not there yet
+    return this.watchOwn("views", on);
+  }
+
+  /** Calls `on` when a note's slides file changes, whoever changed it (slides.ts). */
+  watchSlides(on: () => void): { close: () => void } {
+    return this.watchOwn(SLIDES_DIR.slice(".paperboat/".length), on);
+  }
+
+  /** Calls `on` when a file of `.paperboat/<rel>/` changes, or a folder on the way to it comes or goes (the tree's watch
+   *  leaves dot folders out): each folder on the way is watched for the next. */
+  private watchOwn(rel: string, on: () => void): { close: () => void } {
+    const parts = [".paperboat", ...rel.split("/")],
+      watching: (fs.FSWatcher | undefined)[] = [];
+    let closed = false;
+    const drop = (from: number) => {
+      for (let i = from; i < parts.length; i++) {
+        watching[i]?.close();
+        watching[i] = undefined;
       }
     };
-    try {
-      outer = fs.watch(parent, (_e, f) => {
-        if (f?.toString() !== "views") return;
-        inner?.close(); // a folder that came, went or came again
-        inner = undefined;
-        attach();
-        on();
-      });
-      outer.on("error", () => outer?.close());
-    } catch {
-      /* no .paperboat/ */
-    }
-    attach();
+    const attach = (i: number) => {
+      if (closed || watching[i]) return;
+      const last = i === parts.length - 1;
+      try {
+        const w = fs.watch(path.join(this.root, ...parts.slice(0, i + 1)), (_e, f) => {
+          if (last) {
+            if (!f || !f.toString().endsWith(".tmp")) on();
+          } else if (f?.toString() === parts[i + 1]) {
+            drop(i + 1); // a folder that came, went or came again
+            attach(i + 1);
+            on();
+          }
+        });
+        w.on("error", () => drop(i));
+        watching[i] = w;
+      } catch {
+        return; // not there yet
+      }
+      if (!last) attach(i + 1);
+    };
+    attach(0);
     return {
       close: () => {
         closed = true;
-        inner?.close();
-        outer?.close();
+        drop(0);
       },
     };
   }
@@ -1313,6 +1325,23 @@ export class Hub {
       if (next === text) return; // a card dropped where it was
       this.put(abs, next);
       this.log("note.property", rel, { key, from: props[key] ?? "", to: split(next).props[key] ?? "" });
+    });
+  }
+
+  /** The `id` of the note at `rel`, the name of what Malachite keeps of it outside its text; a note without one is given
+   *  one. Never into a sealed note, which is left as it is. */
+  noteId(rel: string): string {
+    this.writable(rel);
+    const abs = this.resolve(rel);
+    return held(this.real(abs), () => {
+      const text = this.read(rel),
+        { props } = split(text);
+      if (props.sealed) throw new HubError(say("malachite.msg.note-sealed", { path: rel }), 409);
+      if (props.id) return String(props.id);
+      const id = newId();
+      this.put(abs, patch(text, { ...props, id }));
+      this.log("note.property", rel, { key: "id", from: "", to: id });
+      return id;
     });
   }
 

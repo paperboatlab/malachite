@@ -23,6 +23,7 @@ import { TEXT_MAX, asText } from "../history.ts";
 import { notKept, unkept } from "../kept.ts";
 import { moveIcons, pruneIcons, readIcons, setIcon, withIcons } from "../folderIcons.ts";
 import { under } from "../../shared/paths.ts";
+import { setSlideSettings, slideSettings } from "../slides.ts";
 import type { LinkImpact, LinksRewritten, StaleLinks, VersionDiffResponse } from "../../shared/types.ts";
 import { type HubCtx, type Routes, ANSWERED, Reply } from "./context.ts";
 
@@ -362,6 +363,14 @@ export const fileRoutes: Routes<HubCtx> = {
     hub.renameView(String(body.from), String(body.to), String(body.name ?? ""));
     emit({ type: "views", renamed: { from: String(body.from), to: String(body.to) } });
     return { path: String(body.to) };
+  },
+  // what holds for all of one note's slides (slides.ts), asked and set by the note's path
+  "GET /api/slides": async ({ q, hub }) => slideSettings(hub, q("path")),
+  "PUT /api/slides": async ({ body, q, hub, index }) => {
+    const p = q("path"),
+      settings = setSlideSettings(hub, p, body);
+    index.update(p); // the note may have got its id
+    return settings;
   },
   // a folder's Set icon… or Reset icon (no icon) in Files: its line of .paperboat/icons.toml (paperboat-ui#358)
   "POST /api/icon": async ({ body, hub }) => ({ icons: setIcon(hub, String(body.path), body.icon) }),

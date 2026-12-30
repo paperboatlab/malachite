@@ -5,7 +5,7 @@ import type { Node } from "prosemirror-model";
 import { type RefObject, useEffect, useRef } from "react";
 import { arrange, problemsOf, SLIDE, type SlideBlock, type SlideProblem, slidesOf } from "../shared/slides.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
-import { pxTall, pxWide, rowsOf, STYLE } from "./slidePage.ts";
+import { pageStyle, pxTall, pxWide, rowsOf } from "./slidePage.ts";
 
 /** Whether a line of code in a card or a cell is wider than it has room for. */
 export const tooWide = (el: HTMLElement) =>
@@ -18,8 +18,10 @@ type Asked = { block: SlideBlock; columns: number; room: number };
 /** Its height at the note's own size, and whether a line of its code is too wide. */
 type Measured = { height: number; wide: boolean };
 
-/** Measures blocks as a slide draws them, in one layout: those not in `kept` already, known by all they draw. */
+/** Measures blocks as a slide draws them, in one layout, on a page `page` px wide: those not in `kept` already, known
+ *  by all they draw. */
 function measure(
+  page: number,
   asked: Asked[],
   root: HTMLElement,
   drawn: (at: number) => HTMLElement | null,
@@ -30,25 +32,25 @@ function measure(
     const el = drawn(block.at);
     // a picture still loading is as short as none
     const images = [...(el?.querySelectorAll("img") ?? [])].map((i) => i.naturalHeight).join();
-    return `${block.kind} ${columns} ${room} ${images} ${el?.outerHTML}`;
+    return `${block.kind} ${page} ${columns} ${room} ${images} ${el?.outerHTML}`;
   });
   const fresh = asked.flatMap((a, i) => (kept.has(keys[i]) ? [] : [{ ...a, key: keys[i] }]));
   const bodies = fresh.map(({ block, columns, room }) => {
     const holder = document.createElement("div"),
       body = document.createElement("div"),
       editor = document.createElement("div"),
-      page = root.cloneNode(false) as HTMLElement,
+      words = root.cloneNode(false) as HTMLElement,
       copy = drawn(block.at)?.cloneNode(true) as HTMLElement | undefined;
     // as Slides.tsx names them: what a slide hides or lays over a card takes no room here either
     holder.className = `slide-block ${block.kind}${block.kind === "card" || block.kind === "cell" ? " pb-tile" : ""}`;
-    holder.style.width = `${pxWide(columns)}px`;
+    holder.style.width = `${pxWide(columns, page)}px`;
     body.className = "slide-body";
     body.style.setProperty("--zoom", "1");
     body.style.setProperty("--room", `${room}px`);
     editor.className = "pm-editor";
-    page.contentEditable = "false";
-    if (copy) page.append(copy);
-    editor.append(page);
+    words.contentEditable = "false";
+    if (copy) words.append(copy);
+    editor.append(words);
     body.append(editor);
     holder.append(body);
     for (const named of holder.querySelectorAll("[id]")) named.removeAttribute("id");
@@ -60,8 +62,9 @@ function measure(
   return keys.map((k) => kept.get(k)!);
 }
 
-/** The places of the blocks that don't fit on their slide. */
+/** The places of the blocks that don't fit on their slide, on a page `page` px wide. */
 function shortOf(
+  page: number,
   doc: Node,
   root: HTMLElement,
   drawn: (at: number) => HTMLElement | null,
@@ -74,7 +77,7 @@ function shortOf(
   sheet.className = "slide theme-light slide-measure";
   sheet.inert = true;
   sheet.setAttribute("aria-hidden", "true");
-  for (const [name, value] of Object.entries(STYLE)) sheet.style.setProperty(name, value as string);
+  for (const [name, value] of Object.entries(pageStyle(page))) sheet.style.setProperty(name, String(value));
   (root.closest(".panel") ?? document.body).append(sheet);
   try {
     // a block's width comes of the slide's kinds of blocks alone: first the widths, then the heights, then the places
@@ -84,7 +87,7 @@ function shortOf(
       return [...widths].map(([block, columns]) => ({ block, columns, room: 0 }));
     });
     const tall = new Map(
-      measure(words, root, drawn, sheet, kept).map((m, i) => [words[i].block, rowsOf(m.height)] as const),
+      measure(page, words, root, drawn, sheet, kept).map((m, i) => [words[i].block, rowsOf(m.height)] as const),
     );
     const cards: Asked[] = [];
     for (const blocks of slides) {
@@ -98,7 +101,7 @@ function shortOf(
         } else if (tall.get(block)! > place.height) short.add(block.at);
       });
     }
-    measure(cards, root, drawn, sheet, kept).forEach((m, i) => {
+    measure(page, cards, root, drawn, sheet, kept).forEach((m, i) => {
       if (m.height > cards[i].room + 1 || m.wide) short.add(cards[i].block.at);
     });
   } finally {
@@ -117,6 +120,8 @@ export function useNoteCheck(
   editor: number,
   there: (target: string, wiki: boolean) => boolean,
   report: (problems: SlideProblem[]) => void,
+  /** The width of a slide's page: its shape's. */
+  page: number,
 ) {
   // each block as measured, by all it draws: kept while the count starts over, as it does when a file of the hub
   // changes, which every save is
@@ -129,7 +134,7 @@ export function useNoteCheck(
     const count = () => {
       const now = api.current?.drawing();
       if (kept.size > 1000) kept.clear();
-      if (now) report(problemsOf(now.doc, shortOf(now.doc, now.root, now.block, kept), there));
+      if (now) report(problemsOf(now.doc, shortOf(page, now.doc, now.root, now.block, kept), there));
     };
     const soon = () => {
       clearTimeout(wait);
@@ -153,5 +158,5 @@ export function useNoteCheck(
       sized.disconnect();
       document.fonts.removeEventListener("loadingdone", fonts);
     };
-  }, [editor, slides, there]);
+  }, [editor, slides, there, page]);
 }

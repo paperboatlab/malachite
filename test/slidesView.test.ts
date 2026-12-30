@@ -116,8 +116,13 @@ test("a plot on a slide is drawn on the slide's paper in a dark window", { skip,
     async (page) => {
       await page.emulateMedia({ colorScheme: "dark" });
       await key(page).click();
-      // its paper and inks are the slide's (light), not the window's
-      await page.locator(".slide .pb-plot2d.pb-paper-light .u-over").waitFor();
+      await page.locator(".slide .pb-plot2d .u-over").waitFor();
+      // its paper is the slide's (light), not the window's
+      await page.waitForFunction(() => {
+        const slide = document.querySelector(".slide")!,
+          figure = slide.querySelector(".pb-plot2d")!;
+        return getComputedStyle(figure).backgroundColor === getComputedStyle(slide).backgroundColor;
+      });
     },
   ),
 );

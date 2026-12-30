@@ -60,6 +60,7 @@ export const FILES: ReadonlySet<string> = new Set([
   "POST /api/seal",
   "POST /api/rewrite-links",
   "POST /api/upload",
+  "PUT /api/slides",
   "POST /api/view/trash",
   "POST /api/view/rename",
   "POST /api/trash",

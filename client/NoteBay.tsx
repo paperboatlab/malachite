@@ -41,7 +41,7 @@ import {
 } from "react";
 import { diagramPath, linkPath } from "../shared/diagram.ts";
 import { LANGS } from "../shared/langs.ts";
-import type { SlideProblem } from "../shared/slides.ts";
+import { SLIDE_WIDTHS, type SlideProblem } from "../shared/slides.ts";
 import { isWebAddress } from "../shared/wikilink.ts";
 import { type Cell, type HubConf, type Item, type Links, type NoteData, type Props, type Run } from "./api.ts";
 import type { Mode } from "./commands.ts";
@@ -61,9 +61,11 @@ import { PointerMenu } from "./PointerMenu.tsx";
 import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
 import { useNoteCheck } from "./slideCheck.ts";
-import { Slides, THEME as SLIDE_THEME } from "./Slides.tsx";
+import { Slides, themeOf } from "./Slides.tsx";
+import { SlideSettingsWindow } from "./SlideSettings.tsx";
 import { SlidesKey } from "./SlidesKey.tsx";
 import { usePrinting } from "./usePrinting.ts";
+import { useSlideSettings } from "./useSlideSettings.ts";
 import { count, statuses, valuesIn } from "./viewFiles.ts";
 
 /** The fence languages a cell runs in, as the server reads them (its short names too). */
@@ -340,11 +342,17 @@ export function NoteBay(o: NoteBayProps) {
   );
   useEffect(() => setProblems([]), [current]);
   useEffect(() => setFound(null), [current, mode]);
-  useNoteCheck(blocksApi, slides, editorMade, there, report);
+  // what holds for all of the slides (Slide settings…), and the slides' own theme: their background's
+  const slideSettings = useSlideSettings(slides ? note?.path : undefined, fail);
+  const { background, ratio } = slideSettings.settings;
+  const slideTheme = themeOf(background);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  useEffect(() => setSettingsOpen(false), [current, mode]);
+  useNoteCheck(blocksApi, slides, editorMade, there, report, SLIDE_WIDTHS[ratio]);
   // the code on a slide in the slide's theme (kept: an editor colours again for a new one)
   const paper = useMemo(
-    () => paletteOf(look.settings.theme, SLIDE_THEME, look.settings.themes),
-    [look.settings.theme, look.settings.themes],
+    () => paletteOf(look.settings.theme, slideTheme, look.settings.themes),
+    [look.settings.theme, look.settings.themes, slideTheme],
   );
   const linked = {
     targets: () => embedTargets({ wiki: true, target: "", accept: null }),
@@ -362,6 +370,24 @@ export function NoteBay(o: NoteBayProps) {
       <NoteCell lang={lang} code={code} note={of} runs={runs} look={codeLook} onStop={stopCell} onRun={blockRun} />
     ),
   });
+  // the note as the slides show it, and a block of it as the note view draws it: for the page of slides, and for the
+  // one in Slide settings
+  const slideText = !note
+    ? ""
+    : (session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text));
+  const drawSlide = (markdown: string, label: string) => (
+    <BlockEditor
+      text={markdown}
+      readOnly
+      ariaLabel={label}
+      onChange={() => {}}
+      palette={paper}
+      links={linked}
+      toc={toc}
+      embeds={{ render: (e) => renderEmbed({ ...e, set: undefined, remove: undefined, still: true }, blockRun) }}
+      cells={cellsIn(note!, { ...look, appTheme: slideTheme })}
+    />
+  );
   return (
     <div className="bay">
       <section
@@ -569,22 +595,9 @@ export function NoteBay(o: NoteBayProps) {
           {inSlides && (
             <Slides
               key={note.path}
-              text={session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text)}
-              draw={(markdown, label) => (
-                <BlockEditor
-                  text={markdown}
-                  readOnly
-                  ariaLabel={label}
-                  onChange={() => {}}
-                  palette={paper}
-                  links={linked}
-                  toc={toc}
-                  embeds={{
-                    render: (e) => renderEmbed({ ...e, set: undefined, remove: undefined, still: true }, blockRun),
-                  }}
-                  cells={cellsIn(note, { ...look, appTheme: SLIDE_THEME })}
-                />
-              )}
+              text={slideText}
+              settings={slideSettings.settings}
+              draw={drawSlide}
               onOpen={(at) => {
                 goTo.current = at;
                 setMode("blocks");
@@ -711,7 +724,7 @@ export function NoteBay(o: NoteBayProps) {
         {current && (note?.path === current || (plain !== null && t !== "svg")) && (
           <Notch
             edge="bottom"
-            drops={["links"]}
+            drops={inSlides ? ["words"] : ["links"]}
             label="Note controls"
             shortcut={null}
             peek={
@@ -733,11 +746,25 @@ export function NoteBay(o: NoteBayProps) {
                 onClick={noteHistory.back}
               />
               {inSlides ? (
-                onSlide.of > 0 && (
-                  <span className="slide-count">
-                    {onSlide.n} of {onSlide.of}
-                  </span>
-                )
+                <>
+                  <Key
+                    size="sm"
+                    kind="quiet"
+                    aria-label="Slide settings…"
+                    title="Slide settings…"
+                    onClick={() => setSettingsOpen(true)}
+                  >
+                    <span className="slide-key-icon">
+                      <Icon name="settings-gear" />
+                    </span>
+                    <span className="slide-key-words">Slide settings…</span>
+                  </Key>
+                  {onSlide.of > 0 && (
+                    <span className="slide-count">
+                      {onSlide.n} of {onSlide.of}
+                    </span>
+                  )}
+                </>
               ) : (
                 <>
                   <span
@@ -805,6 +832,18 @@ export function NoteBay(o: NoteBayProps) {
               />
             </div>
           </Notch>
+        )}
+        {inSlides && settingsOpen && (
+          <SlideSettingsWindow
+            text={slideText}
+            at={onSlide.n}
+            draw={drawSlide}
+            settings={slideSettings.settings}
+            locked={note.sealed ? "This note is sealed: its slides keep these settings." : locked}
+            onChange={slideSettings.set}
+            onDone={slideSettings.done}
+            onClose={() => setSettingsOpen(false)}
+          />
         )}
       </section>
     </div>

@@ -115,6 +115,28 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .slide .pm-doc input[type="checkbox"] { width: calc(13px * var(--note-scale)); height: calc(13px * var(--note-scale)); }
 .slide-short { position: absolute; left: 10px; bottom: 6px; display: flex; align-items: center; gap: 6px; margin: 0; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--surface-raised); font: var(--size-meta) var(--font-mono); color: var(--danger-text); }
 .slide-count { padding: 0 4px; white-space: nowrap; }
+/* the Mint background: green, faint, fading to paper; a plot on it has no paper of its own */
+.slide.mint, .slide-swatch.mint { background: linear-gradient(135deg, color-mix(in srgb, var(--green-300) 28%, var(--surface-raised)), color-mix(in srgb, var(--green-300) 4%, var(--surface-raised))); }
+.slide.mint .pb-plot2d { background: transparent !important; }
+/* a slide's footer, in the margin under its grid and as large as the slide is: its own box measures the slide's width */
+.slide-foot { position: absolute; inset: auto 0 0; container-type: inline-size; pointer-events: none; }
+.slide-foot > p { display: flex; justify-content: space-between; align-items: center; gap: 2cqw; height: calc(4800cqw / var(--slide-px)); margin: 0; padding: 0 calc(8000cqw / var(--slide-px)); font: calc(1800cqw / var(--slide-px))/1.4 var(--font-sans); color: var(--text-muted); white-space: nowrap; }
+.slide-foot span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.slide.footed > .slide-short { top: 10px; bottom: auto; }
+/* Slide settings…: in a narrow notch its sign stands for its words */
+.slide-key-icon { display: none; }
+.notch-content[data-drop~="words"] .slide-key-words { display: none; }
+.notch-content[data-drop~="words"] .slide-key-icon { display: inline-flex; }
+/* the window: over the group's settings, the slide in the middle of the page, as large as its place takes it */
+.slide-settings-work { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.slide-sample { flex: 0 1 400px; min-height: 120px; margin: 12px 12px 8px; display: flex; align-items: center; justify-content: center; container-type: size; }
+.slide-sample > .slide { width: min(100cqw, 100cqh * var(--slide-px) / 720); }
+.slide-settings .settings-page { flex: none; }
+.slide-settings fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.slide-settings fieldset:disabled .theme-choices button { cursor: default; opacity: 0.6; }
+.slide-shape { height: 34px; background: var(--surface-sunken); }
+.slide-swatch { width: 54px; height: 34px; background: var(--surface-raised); }
+@media (max-width: 719px) { .slide-sample { flex: none; aspect-ratio: 16 / 9; min-height: 0; } }
 /* a block that doesn't fit, and the one picked from the list on the Slides key */
 .slide-block.short { position: relative; outline: 3px solid var(--danger); outline-offset: -3px; }
 .slide-block.short::after { content: ""; position: absolute; inset: auto 0 0; height: 28px; background: linear-gradient(transparent, color-mix(in srgb, var(--danger) 30%, transparent)); pointer-events: none; }

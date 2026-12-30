@@ -7,11 +7,22 @@ import { split } from "./frontmatter.ts";
 import { cellBlocks, schema } from "./noteDocument.ts";
 import { uncommented } from "./reader/content.ts";
 
-/** The page of a slide: its grid, and its own px (16 by 9). */
-export const SLIDE = { columns: 12, rows: 8, width: 1280, height: 720 } as const;
+/** The page of a slide: its grid, and its height in its own px. Its width is its shape's. */
+export const SLIDE = { columns: 12, rows: 8, height: 720 } as const;
+/** The shapes a slide can have, each with its width in the page's px: the height, the grid and the size of the text are
+ *  the same in all of them. */
+export const SLIDE_WIDTHS = { "4:3": 960, "16:10": 1152, "16:9": 1280 } as const;
+export type Ratio = keyof typeof SLIDE_WIDTHS;
+export type Background = "paper" | "mint" | "dark";
+/** What holds for all of a note's slides; `footer` and `number` stand under the grid. */
+export type SlideSettings = { ratio: Ratio; background: Background; footer: string; number: boolean };
+export const SLIDE_SETTINGS: SlideSettings = { ratio: "16:9", background: "paper", footer: "", number: false };
 
 /** A block of a slide. `at` is its place among the note's blocks. */
 export type SlideBlock = { kind: "heading" | "text" | "card" | "cell"; node: Node; at: number };
+
+/** Whether a slide is a title, or empty: it has no footer. */
+export const headingsOnly = (blocks: SlideBlock[]) => blocks.every((b) => b.kind === "heading");
 
 /** Where a block stands on a slide, in grid cells. `centred`: a title slide's headings. */
 export type Place = { col: number; row: number; width: number; height: number; centred?: true };

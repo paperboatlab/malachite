@@ -288,13 +288,24 @@ export function serve(
         saveSoon();
       }, 120);
     });
+    // the notes' slides files, in .paperboat/malachite/slides/: the pages read the one they show again
+    let slidesTimer: NodeJS.Timeout | undefined;
+    const slidesWatcher = hub.watchSlides(() => {
+      clearTimeout(slidesTimer);
+      slidesTimer = setTimeout(() => {
+        emit({ type: "slides" });
+        saveSoon();
+      }, 120);
+    });
     if (left) saveSoon();
     const end = (stopping: boolean) => {
       closed = true;
       if (live && shared?.root === real(hub.root)) live.close(); // what was typed in the live notes is written
       watcher.close();
       viewsWatcher.close();
+      slidesWatcher.close();
       clearTimeout(viewsTimer);
+      clearTimeout(slidesTimer);
       clearTimeout(timer);
       clearTimeout(saveTimer);
       clearTimeout(again);

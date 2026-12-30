@@ -718,6 +718,11 @@
       "title": "{key} is not a property to set"
     },
     {
+      "id": "malachite.msg.bad-slide-setting",
+      "kind": "message",
+      "title": "{key} can't be set to that"
+    },
+    {
       "id": "malachite.msg.sealed-cards",
       "kind": "message",
       "title": "{path} is sealed: its cards keep their outputs"
