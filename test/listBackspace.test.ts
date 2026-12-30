@@ -3,7 +3,8 @@
 // list, what an item holds, what has no line to join, one undo per press, and what is saved after each. It used to take
 // the number away and give it back with the next press, for ever. And beside a block that holds no formatted text (code,
 // a formula, a rule, a picture, HTML) the block is selected before anything goes, so a line keeps its links, formulas
-// and bold, which it used to lose. Needs the built page and a Chrome, as keys.test.ts.
+// and bold, which it used to lose. A line right under a quote goes to the quote's end, where it used to move in and out
+// of the quote for ever. Needs the built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -326,7 +327,7 @@ const onPage = (page: Page) =>
     const out: string[] = [];
     const walk = (at: Element) => {
       for (const el of at.children) {
-        if (/^(UL|OL|LI)$/.test(el.tagName)) {
+        if (/^(UL|OL|LI|BLOCKQUOTE)$/.test(el.tagName)) {
           out.push(el.tagName);
           walk(el);
           out.push("/");
@@ -340,7 +341,7 @@ const onPage = (page: Page) =>
   });
 const inFile = (text: string) => {
   const out: string[] = [],
-    tags: Record<string, string> = { bullet_list: "UL", ordered_list: "OL", list_item: "LI" };
+    tags: Record<string, string> = { bullet_list: "UL", ordered_list: "OL", list_item: "LI", blockquote: "BLOCKQUOTE" };
   const walk = (at: Node) =>
     at.forEach((n) => {
       if (tags[n.type.name]) {
@@ -366,6 +367,56 @@ const miscounted = (text: string) => {
   });
   return out;
 };
+
+test("Lists: a line right under a quote goes to the quote's end, in one press, and never back and forth", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const n = await note("listquote");
+  const { page } = n;
+  try {
+    for (const [before, words, after] of [
+      ["> quote\n\ntext\n", "text", "> quote|text\n"],
+      ["> one\n>\n> two\n\ntext\n\nlast\n", "text", "> one\n>\n> two|text\n\nlast\n"],
+      ["> [!note]\n> body\n\ntext\n", "text", "> [!note]\n> body|text\n"],
+      ["> - item\n\ntext\n", "text", "> - item|text\n"],
+    ]) {
+      await n.open(before);
+      await n.caret(words);
+      await n.press("Backspace");
+      await n.saved(after.replace("|", ""));
+      await page.keyboard.type("|");
+      await n.saved(after);
+      await n.press("ControlOrMeta+z", 2);
+      await n.saved(before);
+    }
+    // a line of a quote leaves it, then goes back to the end of what is left, one press each
+    await n.open("> one\n>\n> two\n");
+    await n.caret("two");
+    await n.press("Backspace");
+    await n.saved("> one\n\ntwo\n");
+    await n.press(HOME);
+    await n.press("Backspace");
+    await n.saved("> onetwo\n");
+    // an empty line under a quote goes, the caret at the quote's end
+    await n.open("> quote\n\nz\n");
+    await n.caret("z", END);
+    await n.press("Backspace", 2);
+    await page.keyboard.type("|");
+    await n.saved("> quote|\n");
+    // a code block under a quote stays as it is, never a line of it
+    const code = "> quote\n\n```\ncode\n```\n";
+    await n.open(code);
+    await n.doc.locator("code").first().click();
+    await n.press(HOME);
+    await n.press("Backspace", 3);
+    await page.waitForTimeout(700);
+    assert.equal(n.read(), code);
+    assert.deepEqual(n.errors, []);
+  } finally {
+    await n.close();
+  }
+});
 
 test("Lists: beside code, a formula, a rule, a picture or HTML, the block is selected first and the line keeps all", {
   skip,
@@ -466,11 +517,11 @@ test("Lists: Backspace at the start of every line, up to ten times: no state twi
     "- apple\n- banana\n  - cherry\n    - damson\n  - elder\n- fig\n\n1. grape\n2. hazel\n   1. iris\n   2. juniper\n3. kiwi\n\n" +
     "- [ ] lemon\n- [x] mango\n  - [ ] nut\n- [ ] olive\n\npear after the lists\n\n```\ncc\n```\n\n**quince** under code\n\n" +
     "$$\nx\n$$\n\nraisin under a formula\n\n---\n\nsloe under a rule\n\n![[pic.png]]\n\ntomato under a picture\n\n" +
-    "<div>h</div>\n\nugli under html\n\n- vine\n  ```\n  dd\n  ```\n- wax\n";
+    "<div>h</div>\n\nugli under html\n\n- vine\n  ```\n  dd\n  ```\n- wax\n\n> yam in a quote\n>\n> zest too\n\nbean under a quote\n";
   const LINES = [
     ..."apple banana cherry damson elder fig grape hazel iris juniper kiwi lemon mango nut olive vine wax".split(" "),
     ...["pear after the lists", "quince under code", "raisin under a formula", "sloe under a rule"],
-    ...["tomato under a picture", "ugli under html"],
+    ...["tomato under a picture", "ugli under html", "yam in a quote", "zest too", "bean under a quote"],
   ];
   try {
     for (const line of LINES) {

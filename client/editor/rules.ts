@@ -422,21 +422,23 @@ const selectBelow: Command = (state, dispatch) => {
   return true;
 };
 
-/** Backspace at the start of a list item's line, or of a line under a list: back to the line above, in one press. (Out
- *  of its list alone, the next Backspace's join put it straight back in: the two took turns for ever.) The first item
- *  of a list with nothing above it in the list is toText's and dropEmptyItem's. */
+/** Backspace at the start of a list item's line, or of a line under a list or a quote: back to the line above, in one
+ *  press. (Out of its list alone, the next Backspace's join put it straight back in, and a line under a quote was put
+ *  into it for the next Backspace to take out: the two took turns for ever.) The first item of a list with nothing
+ *  above it in the list is toText's and dropEmptyItem's, as is a line in a quote. */
 const backToLine: Command = (state, dispatch) => {
   const { $cursor } = state.selection as { $cursor?: ResolvedPos };
   if (!$cursor || $cursor.parentOffset > 0 || !isLine($cursor.parent)) return false;
   if (itemLine($cursor)) {
     if (!lineInListAbove($cursor)) return false;
   } else {
-    const i = $cursor.index(-1);
-    if (!i || isWords($cursor.node(-1).child(i - 1))) return false; // under a line of words: joinBackward's
-    const up = above(state.doc, $cursor.before());
-    if (!up?.listed && !inItem($cursor)) return false;
-    // a card or a formula under a list stays as it is, never an item of it
-    if (!isWords($cursor.parent) && $cursor.parent.content.size) return !!up?.listed;
+    const i = $cursor.index(-1),
+      over = i ? $cursor.node(-1).child(i - 1) : null;
+    if (!over || isWords(over)) return false; // under a line of words: joinBackward's
+    const held = over.type === s.blockquote || above(state.doc, $cursor.before())!.listed;
+    if (!held && !inItem($cursor)) return false;
+    // a card or a formula under a list or a quote stays as it is, never an item or a line of it
+    if (!isWords($cursor.parent) && $cursor.parent.content.size) return held;
   }
   dispatch?.(joined(state, $cursor.pos).scrollIntoView());
   return true;
