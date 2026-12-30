@@ -57,6 +57,14 @@ test("a note with a separator shows as slides, and the notch changes with them",
     await key(page).click();
     await page.locator(".slide").nth(2).locator(".pm-doc h2", { hasText: "Three" }).waitFor();
     assert.equal(await page.locator(".slide").count(), 3);
+    // each page fills its slide: none of the Views page's board padding round it
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll(".slide")].every((slide) => {
+        const on = slide.querySelector(".board-page")!.getBoundingClientRect(),
+          s = slide.getBoundingClientRect();
+        return Math.abs(on.width - s.width) < 1.5 && Math.abs(on.height - s.height) < 1.5;
+      }),
+    );
     assert.equal(await page.locator(".note .edit.blocks").count(), 0, "the slides stand in the note's place");
     assert.equal(await page.locator(".slide").nth(1).locator(".slide-block").count(), 3);
     // a callout's icon grows with the slide's text: as large beside it as in the note
