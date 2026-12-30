@@ -43,7 +43,7 @@ const beside = (icon: Locator) =>
   });
 
 const TALK =
-  "# The talk\n\n---\n\n## Two\n\nsome words\n\n> [!note] Measured\n> on Tuesday\n\n---\n\n## Three\n\nlast words\n";
+  "# The talk\n\n---\n\n## Two\n\nsome words\n\n> [!note] Measured\n> on Tuesday\n\n---\n\n## Three\n\nlast words\n\n```python\n1 + 1\n```\n";
 
 test("a note with a separator shows as slides, and the notch changes with them", { skip, timeout: 90_000 }, () =>
   windowOn({ "Plain.md": "# Plain\n\nwords\n", "Talk.md": TALK }, async (page, hub) => {
@@ -63,6 +63,12 @@ test("a note with a separator shows as slides, and the notch changes with them",
     const onSlide = await beside(page.locator(".slide .callout-icon"));
     assert.ok(Math.abs(onSlide - inNote) < 0.05, `the icon is ${onSlide} of the text, ${inNote} in the note`);
     assert.equal(await page.locator(".slide-short").count(), 0);
+    // a cell's place on a slide has no frame of its own round the cell's
+    const place = await page.locator(".slide-block.cell").evaluate((el) => {
+      const s = getComputedStyle(el);
+      return [s.borderTopWidth, s.marginTop, s.marginBottom];
+    });
+    assert.deepEqual(place, ["0px", "0px", "0px"]);
     await resting(page, /1\s*of 3/);
 
     // the notch: Back, the number, Forward; no words and no text size
