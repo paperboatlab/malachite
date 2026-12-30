@@ -6,12 +6,15 @@ import { copyText, Dialog, Key, NoConnection, windowControls } from "@paperboatl
 import { HubGone } from "@paperboatlab/ui/hub";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { look, lostSince, onWay, takenOutBy, type Way, wayNow } from "./connection.ts";
-import { guest } from "./guest.ts";
+import { appBase, guest } from "./guest.ts";
 import { HELP } from "./help.ts";
 
 /** A start again takes a moment: a loss is said once it lasts this long, and as Malachite stopped after a minute. */
 const SAY_MS = 700,
   STOPPED_MS = 60_000;
+
+/** The hub's own address, which asks who comes in: above the app's, where Paperboat shares it (`/h/<id>/`). */
+const SIGN_IN = `${appBase}/../`;
 
 type Said = Exclude<Way, "here" | "switched">;
 const TITLE: Record<Said, string> = {
@@ -69,7 +72,7 @@ export function Disconnected({ unsaved, live }: { live?: boolean; unsaved: () =>
       actions={
         out ? undefined : (
           <>
-            {way === "signed-out" && <Key onClick={() => window.open("/", "_blank")}>Sign in, in a new tab</Key>}
+            {way === "signed-out" && <Key onClick={() => window.open(SIGN_IN, "_blank")}>Sign in, in a new tab</Key>}
             {win && !guest && <Key onClick={() => win.close()}>Close window</Key>}
             {way === "other" ? (
               <Key kind="primary" onClick={() => location.reload()}>
