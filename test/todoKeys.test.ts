@@ -132,10 +132,11 @@ test("Backspace after a to-do list, Delete before a box, Tab on a to-do with chi
     kept(press(at(NOTE, "Outro.", "start"), "Backspace", "X")),
     NOTE.replace("- [x] gamma\n\nOutro.", "- [x] gammaXOutro."),
   );
-  // Backspace twice at the start of a top-level to-do: plain text first, then joined to the to-do above (not `- beta`)
-  const once = press(at(NOTE, "beta", "start"), "Backspace");
-  assert.match(kept(once), /^- \[ \] alpha\n\nbeta\n/);
-  assert.match(kept(press(once, "Backspace", "X")), /^- \[ \] alphaXbeta\n- \[ \] nested\n/);
+  // Backspace at the start of a top-level to-do: to the to-do above in one press, what it held under that one
+  assert.equal(
+    kept(press(at(NOTE, "beta", "start"), "Backspace", "X")),
+    NOTE.replace("alpha\n- [ ] beta", "alphaXbeta"),
+  );
   // Delete before a box: the box goes with its space, a plain item (not `- X alpha`)
   assert.equal(kept(press(at(NOTE, "alpha", "start"), "Delete", "X")), NOTE.replace("- [ ] alpha", "- Xalpha"));
   // Tab at the start of a to-do with children: nested, and the list stays tight (no blank line before its children)

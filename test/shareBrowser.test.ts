@@ -19,7 +19,7 @@ import { Control } from "../server/control.ts";
 import type { LiveTimes } from "../server/live.ts";
 import { serve } from "../server/main.ts";
 import { newCode, readCode, spoken } from "../server/shareCode.ts";
-import { CTRL, END, makeHub, skip, startApp, tempDir, TOLD, waitForFile, type Told } from "./browser.ts";
+import { CTRL, END, HOME, makeHub, skip, startApp, tempDir, TOLD, waitForFile, type Told } from "./browser.ts";
 import { carryStreams } from "./stream.ts";
 
 const NOTE = "# Shared\n\nalpha line\n\nmiddle line\n\nbeta line\n\n```julia\n1 + 1\n```\n\n![[fit.jl]]\n";
@@ -1085,6 +1085,53 @@ test("Ctrl Z and Ctrl Shift Z never take another person's words, whatever came i
     await b.locator(".cm-content").getByText("ada = 2").click();
     for (let i = 0; i < 4; i++) await b.keyboard.press(`${MOD}+z`);
     await waitForFile(code, (s) => !s.includes("grace") && s.includes("ada = 2"), 10_000);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("Backspace takes a list item up while another types in that list: their words stay, and undo is one's own", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await httpShare();
+  const list = (items: string) => `# Shared\n\n${items}\n\nbeta line\n`;
+  try {
+    fs.writeFileSync(t.file, list("1. item one\n2. item two\n3. text\n   - child\n4. four"));
+    const a = await t.person("Ada"),
+      b = await t.person("Grace");
+    const saved = (items: string) => waitForFile(t.file, list(items), 10_000);
+    // Grace's words are on their way while Ada takes their line up: they go with it
+    let go = () => {};
+    const held = new Promise<void>((r) => (go = r));
+    await b.route("**/api/live/steps", async (r) => {
+      if (r.request().method() === "POST") await held;
+      await r.continue();
+    });
+    await at(b, "text");
+    await type(b, " by Grace");
+    await at(a, "text");
+    await a.keyboard.press(HOME);
+    await a.keyboard.press("Backspace");
+    await saved("1. item one\n2. item twotext\n   - child\n3. four");
+    go();
+    await saved("1. item one\n2. item twotext by Grace\n   - child\n3. four");
+    await reads(a, "item twotext by Grace");
+    await reads(b, "item twotext by Grace");
+    // Ada's one Ctrl Z takes the line down again, with Grace's words still in it
+    await a.keyboard.press(`${MOD}+z`);
+    await saved("1. item one\n2. item two\n3. text by Grace\n   - child\n4. four");
+    await reads(b, "text by Grace");
+    // Grace takes a line up while Ada types at the end of the list
+    await at(a, "four");
+    await type(a, " by Ada");
+    await at(b, "child");
+    await b.keyboard.press(HOME);
+    await b.keyboard.press("Backspace");
+    await saved("1. item one\n2. item two\n3. text by Gracechild\n4. four by Ada");
+    await reads(a, "text by Gracechild");
+    assert.equal(await a.locator(".pm-doc li").count(), 4);
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();
