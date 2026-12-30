@@ -315,6 +315,8 @@ button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-
 .fileview { flex: 1; min-height: 0; }
 .fplot { height: 300px; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-raised); }
 .fplot > * { height: 100%; }
+/* a row of signal keys over the plot takes its height from the card's, not from the drawing's */
+.fplot:has(.pb-plothead) { flex: none; height: 330px; }
 
 .lgraph { margin: 0 12px 8px; height: 214px; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
 
