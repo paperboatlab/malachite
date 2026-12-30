@@ -2,7 +2,7 @@
 // Dialog lists every installed template by its package, each row its first heading and file, with a look at how the
 // chosen one starts; Next… hands it on, and the name is asked as New note asks it (the kit's AskDialog, in App).
 // Words: templateWords.ts.
-import { ChoiceList, Dialog, DialogList, DialogWork, Icon, Key, Panel } from "@paperboatlab/ui";
+import { ChoiceList, composing, Dialog, DialogList, DialogWork, Icon, Key, Panel } from "@paperboatlab/ui";
 import { useState } from "react";
 import { templateFoot, templateRows, type TemplateRow, type TemplateShelf } from "./templateWords.ts";
 
@@ -51,7 +51,7 @@ export function TemplatePicker({
               placeholder="Find a template"
               aria-label="Find a template"
               onChange={(e) => setFilter(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && next()}
+              onKeyDown={(e) => e.key === "Enter" && !composing(e) && next()}
             />
           </label>
         }
