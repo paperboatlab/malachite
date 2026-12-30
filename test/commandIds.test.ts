@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { fakeDaemon } from "./fakes.ts";
 import { standInCli } from "./standIn.ts";
 import { skip, startApp, tempDir } from "./browser.ts";
 
@@ -17,7 +18,9 @@ test("Ctrl K: Restart the Julia and the Python session once each, and no two row
   fs.mkdirSync(path.join(hub, ".paperboat"), { recursive: true });
   fs.writeFileSync(path.join(hub, ".paperboat", "hub.toml"), 'id = "h_cmdids"\nname = "ids"\nschema = 3\n');
   fs.writeFileSync(path.join(hub, "a.md"), "# A\n");
-  const { browser, url, close } = await startApp(hub, { tmp, bin: standInCli(tmp) });
+  const sock = path.join(tmp, "control.sock"),
+    daemon = fakeDaemon(sock, tmp, { calls: [] }); // the computer's runtimes, Julia and Python
+  const { browser, url, close } = await startApp(hub, { tmp, bin: standInCli(tmp), sock });
   try {
     const page = await (await browser.newContext()).newPage();
     await page.goto(url);
@@ -43,5 +46,6 @@ test("Ctrl K: Restart the Julia and the Python session once each, and no two row
     assert.equal(rows.length, 2, `each Restart once: ${JSON.stringify(rows)}`);
   } finally {
     await close();
+    daemon.close();
   }
 });

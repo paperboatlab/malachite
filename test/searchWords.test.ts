@@ -55,6 +55,7 @@ const commandsOf = (hub: boolean, more = {}): Command[] =>
     undo: { files: false, undo: "Undo", redo: "Redo", canUndo: true, canRedo: false },
     ...{ editor: m.DEFAULT_EDITOR_SETTINGS, source: false, shown: () => true, focus: { on: false, onToggle: none } },
     ...{ files: "important", theme: "system", templates: null, missing: 0, hub, examples: [], inserts: INSERTS },
+    runtimes: ["julia", "python"],
     on: new Proxy({}, { get: () => none }),
     ...more,
   });

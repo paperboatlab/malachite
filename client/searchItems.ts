@@ -13,6 +13,9 @@ export const FIRST = {
   hub: ["file.new", "note.jl", "reader.open", "help.docs"],
   none: ["file.connect", "file.openFolder", "file.open", "help.docs"],
 };
+/** `FIRST.hub` on this computer: with no Julia, its cell is the Python one. */
+export const hubSteps = (rows: readonly SearchItem[]) =>
+  FIRST.hub.map((id) => (id === "note.jl" && !rows.some((r) => r.id === id) ? "note.py" : id));
 
 /** Everything Ctrl K lists: the commands, and of the hub the notes, the files, what its diagrams say and its tags. */
 export function searchItems(o: {

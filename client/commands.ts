@@ -15,6 +15,7 @@ import {
 } from "@paperboatlab/ui";
 import { editorKeyCommands, keepCommand, type EditorSettings } from "@paperboatlab/ui/editor";
 import { fileMenu, hubCommands, type Workspace } from "@paperboatlab/ui/workspace";
+import { type Lang, RUNTIMES } from "../shared/langs.ts";
 import { COMMAND_WORDS } from "./searchWords.ts";
 
 export type Page = "notes" | "views" | "graph" | "log";
@@ -70,6 +71,8 @@ export type CommandsOf = {
   examples: Example[];
   /** The Note menu's inserts (cells, a table, a diagram), as the note's right click has them. */
   inserts: MenuEntry[];
+  /** The runtimes the computer has that run cells: a Restart for each. */
+  runtimes: Lang[];
   on: {
     newNote: () => void;
     /** The Hubs window; undefined where no Launcher can draw it. */
@@ -104,7 +107,7 @@ export type CommandsOf = {
     runAll: () => void;
     seal: () => void;
     graph: () => void;
-    restart: (lang: "julia" | "python") => void;
+    restart: (lang: Lang) => void;
     makePackage: () => void;
     runtimes: () => void;
     showTrash: () => void;
@@ -402,24 +405,17 @@ export function malachiteCommands(c: CommandsOf): Command[] {
         ...needNote(),
         run: c.on.graph,
       },
-      {
-        id: "note.restart.jl",
-        label: "Restart the Julia session",
-        menu: "note",
-        group: "sessions",
-        when: HUB,
-        ...noHub,
-        run: () => c.on.restart("julia"),
-      },
-      {
-        id: "note.restart.py",
-        label: "Restart the Python session",
-        menu: "note",
-        group: "sessions",
-        when: HUB,
-        ...noHub,
-        run: () => c.on.restart("python"),
-      },
+      ...c.runtimes.map(
+        (lang): Command => ({
+          id: `note.restart.${RUNTIMES[lang].short}`,
+          label: `Restart the ${RUNTIMES[lang].name} session`,
+          menu: "note",
+          group: "sessions",
+          when: HUB,
+          ...noHub,
+          run: () => c.on.restart(lang),
+        }),
+      ),
       {
         id: "note.makePackage",
         label: "Make a package…",

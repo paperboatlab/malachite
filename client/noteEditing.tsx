@@ -10,6 +10,7 @@ import { cellAt } from "../shared/cells.ts";
 import { webCellHash } from "./cellHash.ts";
 import { backupPath } from "../shared/diagram.ts";
 import { patch, split } from "../shared/frontmatter.ts";
+import { RUNTIMES } from "../shared/langs.ts";
 import type { MessageId, Values } from "../shared/messages.ts";
 import { isWebAddress, linkAddress } from "../shared/wikilink.ts";
 import { isWebPicture } from "../shared/reader/embeds.ts";
@@ -70,6 +71,8 @@ export type NoteEditingOf = {
   ro: boolean;
   runCell: (c: Cell) => void;
   runs: Record<string, Run>;
+  /** The runtimes the computer has that run cells: an Insert for each. */
+  runtimes: Lang[];
   show: ReturnType<typeof useToasts>["show"];
   stopCell: (c: Cell) => void;
 };
@@ -104,6 +107,7 @@ export function useNoteEditing(o: NoteEditingOf) {
     ro,
     runCell,
     runs,
+    runtimes,
     show,
     stopCell,
   } = o;
@@ -440,22 +444,14 @@ export function useNoteEditing(o: NoteEditingOf) {
     ask("");
   };
   const noteMenu = (at?: number | null): MenuEntry[] => [
-    {
-      id: "jl",
-      label: "Insert Julia cell",
-      icon: "add",
+    ...runtimes.map((lang) => ({
+      id: RUNTIMES[lang].short,
+      label: `Insert ${RUNTIMES[lang].name} cell`,
+      icon: "add" as const,
       disabled: !!note?.sealed || ro,
       why: locked ?? "It is sealed",
-      run: () => insertCell("julia", at),
-    },
-    {
-      id: "py",
-      label: "Insert Python cell",
-      icon: "add",
-      disabled: !!note?.sealed || ro,
-      why: locked ?? "It is sealed",
-      run: () => insertCell("python", at),
-    },
+      run: () => insertCell(lang, at),
+    })),
     {
       id: "table",
       label: "Insert table",

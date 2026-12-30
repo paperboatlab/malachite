@@ -21,6 +21,7 @@ import type { FileHistory } from "@paperboatlab/ui/files";
 import { baseName, hasShell, shell } from "@paperboatlab/ui/workspace";
 import { type Dispatch, type RefObject, type SetStateAction, useEffect } from "react";
 import { pageId } from "../shared/reader/book.ts";
+import type { Lang } from "../shared/langs.ts";
 import { api, type HubConf, type Item, type NoteData, type Workspace } from "./api.ts";
 import { malachiteCommands, type Mode } from "./commands.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
@@ -74,6 +75,7 @@ export type WindowCommandsOf = {
   own: (p?: string | null) => boolean;
   recentItems: MenuEntry[];
   ro: boolean;
+  runtimes: Lang[];
   runAll: () => Promise<void>;
   setEditor: (next: EditorSettings) => void;
   setMode: Dispatch<SetStateAction<Mode>>;
@@ -128,6 +130,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
     own,
     recentItems,
     ro,
+    runtimes,
     runAll,
     setEditor,
     setMode,
@@ -194,6 +197,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
     hub: !!hub,
     examples,
     inserts: noteMenu(),
+    runtimes,
     on: {
       // Malachite reader in its own window (the Launcher makes it a Paperboat window; a browser, a tab), at the note
       // shown, else at the start of the contents
