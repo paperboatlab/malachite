@@ -1,6 +1,7 @@
 // The note as slides, one below the other: each a page of 12 by 8 on the kit's Board, scaled as a whole, its blocks
 // drawn as the note view draws them (`draw`: the note's own editor, read-only). Where a block stands is shared/slides.ts;
-// how tall it is, this page measures where it stands: its width never depends on a height, so it is measured once.
+// how tall it is, this page measures where it stands: its width never depends on a height. A card and a cell are drawn
+// larger than in a note, as large as they fit.
 import { Icon } from "@paperboatlab/ui";
 import { Board } from "@paperboatlab/ui/board";
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -13,6 +14,11 @@ export const THEME = "light";
 /** The margins round a slide's grid and the gap between its cells, in the page's own px. */
 const PAGE = { side: 80, top: 48, gap: 18 };
 const ROW = (SLIDE.height - 2 * PAGE.top - (SLIDE.rows - 1) * PAGE.gap) / SLIDE.rows;
+/** How large a card's and a cell's own words and keys are drawn, against a note's: smaller only where they don't fit,
+ *  and never smaller than in the note. */
+const LARGE = 2;
+/** The px `rows` rows take. */
+const pxOf = (rows: number) => rows * ROW + (rows - 1) * PAGE.gap;
 /** The rows a block `height` px tall takes (a px of rounding is not a row more). */
 const rowsOf = (height: number) => Math.max(1, Math.ceil((height + PAGE.gap - 1) / (ROW + PAGE.gap)));
 const STYLE = {
@@ -112,11 +118,25 @@ function Slide({
   const [heights, setHeights] = useState<ReadonlyMap<string, number>>(new Map());
   const measured = (id: string, height: number) =>
     setHeights((was) => (was.get(id) === height ? was : new Map(was).set(id, height)));
+  // the cards and cells that don't fit even at the note's own size
+  const [over, setOver] = useState<ReadonlySet<string>>(new Set());
+  const overflows = (id: string, is: boolean) =>
+    setOver((was) => {
+      if (was.has(id) === is) return was;
+      const next = new Set(was);
+      if (is) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   const places = arrange(blocks, (b) => rowsOf(heights.get(ids.get(b)!) ?? 0));
   const shown = blocks.flatMap((b, i) => (places[i] ? [{ id: ids.get(b)!, block: b, place: places[i] }] : []));
   // words are never gone without a sign: a block the slide has no room for, and one it cuts off (a card fits its place)
   const gone = blocks.length - shown.length,
-    cut = shown.filter((x) => x.block.kind !== "card" && rowsOf(heights.get(x.id) ?? 0) > x.place.height).length;
+    cut = shown.filter((x) =>
+      x.block.kind === "card" || x.block.kind === "cell"
+        ? over.has(x.id)
+        : rowsOf(heights.get(x.id) ?? 0) > x.place.height,
+    ).length;
   return (
     <div className={`slide theme-${THEME}${current ? " current" : ""}`} data-slide={n} style={STYLE}>
       <Board
@@ -141,7 +161,10 @@ function Slide({
             <Block
               kind={x.block.kind}
               centred={x.place.centred}
+              // a card has its place; a cell takes its height, down to the slide's foot at the most
+              room={pxOf(x.block.kind === "cell" ? SLIDE.rows - x.place.row : x.place.height)}
               onHeight={(h) => measured(x.id, h)}
+              onOver={(is) => overflows(x.id, is)}
               onOpen={() => onOpen(x.block.at)}
             >
               {draw(x.block.text, `Slide ${n}`)}
@@ -165,26 +188,46 @@ function Slide({
 function Block({
   kind,
   centred,
+  room,
   onHeight,
+  onOver,
   onOpen,
   children,
 }: {
   kind: SlideBlock["kind"];
   centred?: true;
+  /** The px of the page it may take. */
+  room: number;
   onHeight: (height: number) => void;
+  onOver: (over: boolean) => void;
   onOpen: () => void;
   children: ReactNode;
 }) {
+  const large = kind === "card" || kind === "cell" ? LARGE : 1;
+  const [zoom, setZoom] = useState(large);
   const body = useRef<HTMLDivElement>(null),
-    say = useRef(onHeight);
-  say.current = onHeight;
-  useLayoutEffect(() => {
+    measure = useRef(() => {});
+  measure.current = () => {
     const el = body.current!;
-    // nothing there yet (its editor comes after it): no height to say
-    const watch = new ResizeObserver(() => el.offsetHeight && say.current(el.offsetHeight));
-    watch.observe(el);
+    // nothing there yet (its editor comes after it): no height to say. offsetHeight is in the block's own px
+    if (!el.offsetHeight) return;
+    const height = el.offsetHeight * zoom;
+    onHeight(height);
+    if (large === 1) return;
+    // too tall, or a line of code too long
+    const lines = [...el.querySelectorAll<HTMLElement>(".cm-scroller")],
+      by = Math.max(height / room, ...lines.map((l) => (l.clientWidth ? l.scrollWidth / l.clientWidth : 0)));
+    if (by > 1.01 && zoom > 1) setZoom(Math.max(1, Math.floor((zoom / by) * 50) / 50));
+    else onOver(by > 1.01);
+  };
+  useLayoutEffect(() => {
+    const watch = new ResizeObserver(() => measure.current());
+    watch.observe(body.current!);
     return () => watch.disconnect();
   }, []);
+  // its room changed (the words above it did): from the large size again
+  useLayoutEffect(() => setZoom(large), [room, large]);
+  useLayoutEffect(() => measure.current(), [room, zoom]);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a double click is a short way to the words; Back is the other
     <div
@@ -193,7 +236,7 @@ function Block({
         if (!(e.target as Element).closest("button, a, input, select, textarea, summary")) onOpen();
       }}
     >
-      <div ref={body} className="slide-body">
+      <div ref={body} className="slide-body" style={{ "--zoom": zoom, "--room": `${room}px` } as CSSProperties}>
         {children}
       </div>
     </div>

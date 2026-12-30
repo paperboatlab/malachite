@@ -146,6 +146,7 @@ export type NoteBayProps = {
       draft?: boolean;
       accept?: string | null;
       inline?: boolean;
+      still?: boolean;
       set?: (a: { draft?: boolean; alt?: string }) => void;
       remove?: () => void;
     },
@@ -556,7 +557,9 @@ export function NoteBay(o: NoteBayProps) {
                   palette={paper}
                   links={linked}
                   toc={toc}
-                  embeds={{ render: (e) => renderEmbed(e, blockRun) }}
+                  embeds={{
+                    render: (e) => renderEmbed({ ...e, set: undefined, remove: undefined, still: true }, blockRun),
+                  }}
                   cells={cellsIn(note, { ...look, appTheme: SLIDE_THEME })}
                 />
               )}

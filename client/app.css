@@ -45,8 +45,15 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .slide-block { flex: 1; min-height: 0; overflow: hidden; }
 /* (`cell` is also the note's card of that name: a slide's place for one is no card) */
 .slide-block.cell { margin: 0; border: 0; border-radius: 0; background: none; }
-.slide-block.card > .slide-body { height: 100%; }
-.slide-block.card img, .slide-block.card video { max-width: 100%; max-height: 100%; object-fit: contain; }
+.slide-block:is(.card, .cell) > .slide-body { zoom: var(--zoom); --note-scale: 1; }
+/* a card stands whole in its place: a picture and a 3D view give up height for their caption and head; a note's section
+   shows without its own scrolling */
+.slide-block.card :is(.pm-embed, .cell, figure) { margin-block: 0; }
+.slide-block.card :is(figure.media.img, .dg-fig) { display: flex; flex-direction: column; max-height: calc(var(--room) / var(--zoom)); }
+.slide-block.card :is(figure.media.img, .dg-fig) img { flex: 0 1 auto; min-height: 0; max-width: 100%; max-height: none; object-fit: contain; }
+.slide-block.card video { max-width: 100%; max-height: calc(var(--room) / var(--zoom) - 80px); }
+.slide-block.card .mesh-view { --mesh-view-height: max(180px, calc(var(--room) / var(--zoom) - 96px)); }
+.slide-block.card .notebody { max-height: none; overflow: visible; }
 .slide-block.centred { text-align: center; }
 .slide-body { display: flow-root; }
 .slide .pm-editor > .pm-doc.doc { min-height: 0; padding-bottom: 0; line-height: 1.4; }
@@ -56,7 +63,7 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .slide .pm-doc h1 { font-size: 56px; line-height: 1.15; }
 .slide .pm-doc h2 { font-size: 40px; }
 /* nothing stands over a slide */
-.slide :is(.pm-lacts, .pm-eacts) { display: none !important; }
+.slide :is(.pm-lacts, .pm-eacts, .mkeys, .dg-ro) { display: none !important; }
 .slide .ProseMirror-selectednode { outline: none; }
 /* what a note draws at a fixed size grows with a slide's text */
 .slide .doc :is(.callout-icon, .callout-fold) { width: calc(16px * var(--note-scale)); height: calc(16px * var(--note-scale)); }
