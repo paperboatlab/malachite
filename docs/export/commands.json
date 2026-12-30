@@ -997,9 +997,22 @@
         "publish",
         "share",
         "send",
-        "save as html",
-        "pdf",
-        "print"
+        "save as html"
+      ]
+    },
+    {
+      "id": "reader.notePdf",
+      "label": "Export note as PDF…",
+      "menu": [],
+      "keys": [],
+      "when": "a note is open",
+      "description": "The note on pages, to print or to send.",
+      "alias": [
+        "print",
+        "publish",
+        "share",
+        "send",
+        "save as pdf"
       ]
     },
     {

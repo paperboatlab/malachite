@@ -117,6 +117,7 @@ export type CommandsOf = {
     reader: () => void;
     exportSite: () => void;
     noteHtml: () => void;
+    notePdf: () => void;
     openExample: (id: string) => void;
     offerExample: (e: Example) => void;
     files: () => void;
@@ -518,6 +519,17 @@ export function malachiteCommands(c: CommandsOf): Command[] {
         when: NOTE,
         ...needNote(),
         run: c.on.noteHtml,
+      },
+      // the same page on paper: in a Paperboat window a PDF, saved as the HTML is; in a browser its print
+      {
+        id: "reader.notePdf",
+        label: "Export note as PDF…",
+        menu: "reader",
+        group: "reader",
+        icon: "desktop-download",
+        when: NOTE,
+        ...needNote(),
+        run: c.on.notePdf,
       },
       ...exampleCommands(c.examples, c.on.openExample, c.on.offerExample), // Ctrl K only: "examples" is no menu of the bar
       ...hubCommands({ onFiles: c.on.files, onSwitch: c.on.switchApp }).map((x) => ({

@@ -1088,6 +1088,11 @@
       "title": "Exported {note} as HTML"
     },
     {
+      "id": "malachite.msg.note-pdf-saved",
+      "kind": "message",
+      "title": "Exported {note} as PDF"
+    },
+    {
       "id": "malachite.msg.hub-name-not-folder",
       "kind": "message",
       "title": "\"{name}\" is a hub's name, not a folder: paperboat hub new <name> --in <folder>"

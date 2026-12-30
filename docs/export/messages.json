@@ -1991,6 +1991,19 @@
       "fix": "Nothing to do; send or open the file."
     },
     {
+      "id": "malachite.msg.note-pdf-saved",
+      "level": "done",
+      "from": "page",
+      "title": "Exported {note} as PDF",
+      "detail": "to {path}",
+      "params": {
+        "note": "the note",
+        "path": "the PDF saved"
+      },
+      "meaning": "The note is a PDF now, on pages of the computer's paper size: light, its pictures and plots in it, a 3D part as a still picture, its web links clickable.",
+      "fix": "Nothing to do; send or print the file."
+    },
+    {
       "id": "malachite.msg.hub-name-not-folder",
       "level": "error",
       "from": "server",
