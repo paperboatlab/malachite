@@ -1233,8 +1233,8 @@ test("a picture edited inside a note stays through another window's rename and t
     const a = await t.open(),
       b = await t.open();
     const figure = a.locator(".pm-doc figure.media"),
-      editor = a.locator(".pb-imgedit"),
-      save = a.locator(".pb-imgedit-foot button", { hasText: /^Save$/ });
+      editor = a.locator(".dialog.workbench"),
+      save = a.locator(".dialog.workbench .dialog-head button", { hasText: /^Save$/ });
     const rotate = async () => {
       await figure.hover();
       await figure.getByRole("button", { name: "Edit (crop, rotate)" }).click();
@@ -1244,7 +1244,7 @@ test("a picture edited inside a note stays through another window's rename and t
     await rotate();
     assert.equal(await move(b, "p.png", "q.png"), 200);
     await waitForFile(t.file, (s) => s.includes("q.png"), 10_000);
-    await a.locator('.pb-imgedit[aria-label="Edit q.png"]').waitFor({ timeout: 10_000 });
+    await a.locator('.dialog.workbench[aria-label="Edit q.png"]').waitFor({ timeout: 10_000 });
     await save.click(); // still to be saved: the turn is kept
     await editor.waitFor({ state: "detached", timeout: 15_000 });
     assert.deepEqual(size(q), [40, 60]);

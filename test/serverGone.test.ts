@@ -211,7 +211,7 @@ test("nothing typed is sent to another hub on its port; its own hub there again,
     const card = page.getByRole("dialog", { name: "Malachite stopped" });
     await card.waitFor({ timeout: 10_000 });
     assert.match(await unsaved(page).inputValue(), /The rack\. Typed/);
-    assert.deepEqual(await card.getByRole("button").allTextContents(), ["Copy", "Reload"]);
+    assert.deepEqual(await card.getByRole("button").allTextContents(), ["Reload", "Copy"]);
     await page.waitForTimeout(1500);
     assert.equal(fs.readFileSync(theirs, "utf8"), NOTE);
     await t.stop(second);

@@ -12,6 +12,9 @@ import {
   useRuntimesPeek,
   type Runtime,
   shortWhen,
+  DialogList,
+  DialogWork,
+  Panel,
 } from "@paperboatlab/ui";
 import { DiffView } from "@paperboatlab/ui/diff";
 import { FileIcon } from "@paperboatlab/ui/files";
@@ -444,19 +447,21 @@ export function RestoreDialog({
           {!fixed && "The current version stays in its versions; you can come back to it."}
         </span>
       }
-      actions={
-        <>
-          <Key shortcut="Esc" onClick={onClose}>
-            Cancel
-          </Key>
-          <Key kind="primary" busy={busy} onClick={restore} disabled={fixed} title={fixed ? "It is sealed" : undefined}>
-            Restore this version
-          </Key>
-        </>
+      mainKey={
+        <Key
+          size="sm"
+          kind="primary"
+          busy={busy}
+          onClick={restore}
+          disabled={fixed}
+          title={fixed ? "It is sealed" : undefined}
+        >
+          Restore this version
+        </Key>
       }
     >
-      <div className="restore-diff-body">
-        {sum && sum.files.length > 1 && (
+      {sum && sum.files.length > 1 && (
+        <DialogList name="Files" count={sum.files.length} width={250}>
           <ul className="restore-diff-files" aria-label="Files this version changes">
             {sum.files.map((f) => (
               <li key={f.path}>
@@ -481,30 +486,36 @@ export function RestoreDialog({
               </li>
             ))}
           </ul>
-        )}
-        <div className="restore-diff-side">
-          {file && <p className="restore-diff-file">{file}</p>}
-          {problem ? (
-            <p className="restore-diff-quiet" role="alert">
-              {problem}
-            </p>
-          ) : loading ? (
-            <p className="restore-diff-quiet">Looking at what changed…</p>
-          ) : text ? (
+        </DialogList>
+      )}
+      <DialogWork>
+        <Panel name={file ?? "Changes"} showName={!!problem || loading || !text} fill>
+          {!problem && !loading && text ? (
             <DiffView
               className="restore-diff"
+              name={file}
               before={shown?.before ?? ""}
               after={shown?.after ?? ""}
               labels={{ before: when, after: "Current" }}
               emptyText="No changes from current copy"
             />
           ) : (
-            <p className="restore-diff-quiet">
-              {sum?.files.length ? "Binary or non-text file — no text diff" : "No changes from current copy"}
-            </p>
+            <div className="restore-diff-side">
+              {problem ? (
+                <p className="restore-diff-quiet" role="alert">
+                  {problem}
+                </p>
+              ) : loading ? (
+                <p className="restore-diff-quiet">Looking at what changed…</p>
+              ) : (
+                <p className="restore-diff-quiet">
+                  {sum?.files.length ? "Binary or non-text file — no text diff" : "No changes from current copy"}
+                </p>
+              )}
+            </div>
           )}
-        </div>
-      </div>
+        </Panel>
+      </DialogWork>
     </Dialog>
   );
 }
