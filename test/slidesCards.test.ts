@@ -152,6 +152,27 @@ test("cards and cells on slides are live, stand whole, and change nothing", { sk
     await opacity(open, "0");
     await open.getByRole("button", { name: "Open the file" }).focus();
     await opacity(open, "1");
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+
+    // it stands on the slide's paper; at rest a curve is named plainly, as a legend does, one switched off not at all,
+    // and under the pointer the name is its key, in the same place
+    assert.equal(await plot.locator(".fplot").evaluate((el) => getComputedStyle(el).borderTopWidth), "0px");
+    const keyOf = (name: string) => plot.locator(".pb-plot-signal", { hasText: name });
+    const looks = () => keyOf("angle").evaluate((el) => getComputedStyle(el).boxShadow);
+    const at = async () => (await keyOf("angle").locator(".pb-plot-signame").boundingBox())!;
+    await page.mouse.move(0, 0);
+    assert.equal(await looks(), "none");
+    const resting = await at();
+    await plot.locator(".u-over").hover();
+    assert.notEqual(await looks(), "none");
+    assert.deepEqual(await at(), resting);
+    await keyOf("arm").click();
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await keyOf("arm").waitFor({ state: "hidden" });
+    assert.ok(await keyOf("angle").isVisible());
+    await plot.locator(".u-over").hover();
+    await keyOf("arm").waitFor();
 
     // a 3D file: drawn, its picture the size of its place
     const part = slide(page, 5).locator(".slide-block.card");

@@ -266,25 +266,27 @@ export function CsvEmbed({
     </Frame>
   );
 }
-/** The paper of the part an element stands in, when that isn't the page's (a slide is paper in a dark window). The
- *  kit's Plot2D takes its inks from the page's theme, so it is told. */
-function useOwnPaper() {
+/** How a plot stands on a slide: with no line round it, and on the slide's paper where that isn't the window's (the
+ *  kit's Plot2D takes its inks from the page's theme, so it is told). */
+function useSlidePlot() {
   const box = useRef<HTMLDivElement>(null);
+  const [slide, setSlide] = useState(false);
   const [paper, setPaper] = useState<string>();
   useThemeVersion();
   useLayoutEffect(() => {
     if (!box.current) return;
     const of = (el: Element) => getComputedStyle(el).getPropertyValue("--surface-raised").trim();
     const here = of(box.current);
+    setSlide(!!box.current.closest(".slide"));
     setPaper(here === of(document.documentElement) ? undefined : here);
   });
-  return [box, paper] as const;
+  return { box, paper, bare: slide };
 }
 function Plotted({ text, rows }: { text: string; rows: ReturnType<typeof csvRows> }) {
-  const [box, paper] = useOwnPaper();
+  const { box, paper, bare } = useSlidePlot();
   return useMemo(() => plotOf(text), [text]) ? (
     <div className="csvplot" ref={box}>
-      <CsvPlot text={text} wheel="ctrl" paper={paper} />
+      <CsvPlot text={text} wheel="ctrl" paper={paper} bare={bare} />
     </div>
   ) : (
     <div className="csvrows">

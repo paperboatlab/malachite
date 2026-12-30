@@ -79,6 +79,18 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .slide .pb-tile .pb-plot-add[aria-expanded="true"] { opacity: 1; }
 /* a plot keeps its names (the kit's tile hides its legend until the pointer comes) */
 .slide .pb-tile .pb-plot2d-main > .pb-plot2d-legend { opacity: 1; }
+/* a plot stands on the slide's paper itself: no line round it, no ground of its own */
+.slide-block.card :is(.fplot, .pb-results) { border: 0; border-radius: 0; background: none; }
+/* at rest a curve is named as the kit's legends name one, by its line and its name, and one switched off isn't named;
+   under the pointer or with the keyboard in the plot the keys are the kit's, in the same places */
+.slide .pb-tile :is(.pb-results, .pb-plot2d):not(:hover, :focus-within) :is(.pb-plot-signal.key, .pb-plot-signal > .key, .pb-plot-rest) { border-color: transparent; background: none; box-shadow: none; color: var(--text); }
+.slide .pb-tile :is(.pb-results, .pb-plot2d):not(:hover, :focus-within) :is(.pb-plot-signal.key[aria-pressed="false"], .pb-plot-signal:has(> .key[aria-pressed="false"])) { visibility: hidden; }
+.slide .pb-tile :is(.pb-results, .pb-plot2d):not(:hover, :focus-within) :is(.pb-plot-signal .split-caret > .pb-icon, .pb-plot-rest .pb-plot-caret) { visibility: hidden; }
+.slide .pb-tile :is(.pb-results, .pb-plot2d):not(:hover, :focus-within) .pb-plot-tick { border: 0; border-radius: 0; background: none; }
+.slide .pb-tile :is(.pb-results, .pb-plot2d):not(:hover, :focus-within) .pb-plot-tick > .pb-icon { display: none; }
+.slide .pb-tile :is(.pb-results, .pb-plot2d):not(:hover, :focus-within) .pb-plot-tick::before { content: ""; width: 100%; border-top: 2px solid var(--pb-sig); }
+.slide .pb-tile :is(.pb-results, .pb-plot2d):not(:hover, :focus-within) .pb-plot-tick[data-line="dash"]::before { border-top-style: dashed; }
+.slide .pb-tile :is(.pb-results, .pb-plot2d):not(:hover, :focus-within) .pb-plot-tick[data-line="dot"]::before { border-top-style: dotted; }
 /* a 3D view narrower than the kit's 480 has its small cube, faint until the pointer comes */
 .slide-block.card .mesh-view { --mesh-view-height: max(180px, calc(var(--room) / var(--zoom) - 2px)); max-width: 479px; margin-inline: auto; }
 .slide-block.cell .pm-code-head { display: none; }
