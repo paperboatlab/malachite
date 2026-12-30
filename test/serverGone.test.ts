@@ -9,7 +9,6 @@ import path from "node:path";
 import os from "node:os";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
-import type { Duplex } from "node:stream";
 import type { Page } from "playwright-core";
 import { network } from "./network.ts";
 import { END, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
@@ -106,29 +105,16 @@ async function rig() {
     file = path.join(hub, "motor.md");
   fs.writeFileSync(file, NOTE);
   const app = await startApp(hub, { tmp });
-  // the event streams' sockets, which closeAllConnections() doesn't reach: a server's process ending takes them too
-  const sockets = new Set<Duplex>();
-  const track = (server: typeof app.server) =>
-    server.on("upgrade", (_, socket: Duplex) => {
-      sockets.add(socket);
-      socket.once("close", () => sockets.delete(socket));
-    });
-  track(app.server);
-  const drop = (s: typeof app.server) => {
-    s.closeAllConnections();
-    for (const socket of sockets) socket.destroy();
-  };
   const port = Number(new URL(app.url).port),
     stop = (s = app.server) => {
       const closed = new Promise((r) => s.close(r));
-      drop(s);
+      s.closeAllConnections();
       return closed;
     };
   const started: (typeof app.server)[] = [];
   const start = async (dir = hub) => {
     const { server } = serve(dir, port, new Control(path.join(tmp, "none.sock"), false));
     started.push(server);
-    track(server);
     await new Promise((r) => server.once("listening", r));
     return server;
   };
@@ -151,7 +137,7 @@ async function rig() {
     for (const s of started) if (s.listening) await stop(s);
     await app.close();
   };
-  const cut = () => drop(app.server);
+  const cut = () => app.server.closeAllConnections();
   return { tmp, hub, file, port, stop, start, cut, open, errors, close };
 }
 const lost = (page: Page) => page.getByRole("dialog", { name: "Malachite isn't answering" });
