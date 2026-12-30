@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 import { standInCli, trustedHubs } from "./standIn.ts";
+import { openStream } from "./stream.ts";
 
 const tmp = (p: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));
 const home = tmp("ws-pb-");
@@ -205,9 +206,9 @@ test("opening a hub says what it does, for the page's Start", async () => {
   const ac = new AbortController(),
     said: string[] = [];
   try {
-    const es = await fetch(`${base}/events`, { signal: ac.signal });
+    const es = await openStream(`${base}/events`, { signal: ac.signal });
     const read = (async () => {
-      for await (const c of es.body!)
+      for await (const c of es.body)
         for (const m of new TextDecoder().decode(c).matchAll(/data: (.*)/g)) {
           const e = JSON.parse(m[1]);
           if (e.type === "opening") said.push(e.detail);

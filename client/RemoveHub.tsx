@@ -21,8 +21,8 @@ export function RemoveHub({
   const flip = (name: string) => setPicked((p) => (p.includes(name) ? p.filter((x) => x !== name) : [...p, name]));
   return (
     <Dialog
+      type="question"
       title={w.title}
-      className="hub-question"
       onClose={onClose}
       actions={
         <>

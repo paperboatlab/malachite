@@ -2,8 +2,9 @@
 // at the share, which runs a server of its own for the others. So this one finds the share (paperboat-collab's share.ts)
 // and leads its own pages there: their live requests and their WebSocket are passed on, and what the share says of the
 // notes comes to them on the event stream they have. Before and after, the pages save their notes in the file as ever.
-import http from "node:http";
+import type http from "node:http";
 import type { Duplex } from "node:stream";
+import { WebSocket } from "ws";
 import { findShare, passOn, passUpgrade, type RunningShare } from "@paperboatlab/collab/share";
 import { runtimeDir } from "./control.ts";
 import { real } from "./shareCode.ts";
@@ -17,7 +18,7 @@ type Page = {
   id: string;
   res: http.ServerResponse;
   /** Its stream at the share, and when that was opened last. */
-  line?: http.ClientRequest;
+  line?: WebSocket;
   since: number;
   /** The share answered that stream. */
   on: boolean;
@@ -58,7 +59,7 @@ export class HostShare {
   private close(id: string) {
     const page = this.pages.get(id);
     this.pages.delete(id);
-    page?.line?.destroy();
+    page?.line?.terminate();
   }
 
   private look(): Promise<void> {
@@ -75,7 +76,7 @@ export class HostShare {
     if (!ending && found?.socket !== this.share?.socket) {
       this.share = found;
       for (const p of this.pages.values()) {
-        p.line?.destroy();
+        p.line?.terminate();
         if (!found && p.told) tell(p, { type: "shared", on: (p.told = false) });
       }
     }
@@ -90,31 +91,24 @@ export class HostShare {
 
   private connect(p: Page, share: RunningShare) {
     p.since = Date.now();
-    const line = http.get({
-      socketPath: share.socket,
-      path: `/malachite/events?window=${encodeURIComponent(p.id)}`,
-      headers: { accept: "text/event-stream" },
-      agent: false,
-    });
+    const line = new WebSocket(`ws+unix:${share.socket}:/malachite/events?window=${encodeURIComponent(p.id)}`);
     p.line = line;
     const opened = new Promise<void>((done) => {
-      line.on("response", (res) => {
-        if (res.statusCode !== 200) return void line.destroy();
+      // the share's first message says that the stream is there; a refusal closes the socket instead
+      line.once("message", () => {
         tell(p, { type: "shared", on: (p.on = p.told = true) });
         done();
-        let rest = "";
-        res.setEncoding("utf8");
-        res.on("data", (some: string) => {
-          const events = (rest + some).split("\n\n");
-          rest = events.pop()!;
-          for (const e of events) {
-            const type = typeOf(e);
-            // a share that ends lets go of every note: they aren't gone, and the page goes on with them alone
-            if (type === "live-gone") void this.runs(share).then((yes) => yes && write(p, e));
-            else if (type === "who" || type.startsWith("live-")) write(p, e);
-          }
-        });
-        res.on("error", () => {});
+      });
+      let rest = "";
+      line.on("message", (some) => {
+        const events = (rest + String(some)).split("\n\n");
+        rest = events.pop()!;
+        for (const e of events) {
+          const type = typeOf(e);
+          // a share that ends lets go of every note: they aren't gone, and the page goes on with them alone
+          if (type === "live-gone") void this.runs(share).then((yes) => yes && write(p, e));
+          else if (type === "who" || type.startsWith("live-")) write(p, e);
+        }
       });
       line.on("error", () => {});
       line.on("close", () => {

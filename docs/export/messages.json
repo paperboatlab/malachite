@@ -2561,7 +2561,7 @@
         "what": "a file or folder, or how many",
         "where": "the folder they are in"
       },
-      "meaning": "You stopped the copy. What had been added before stays; drop the others again to add them.",
+      "meaning": "The copy was stopped, by Stop or by opening another folder or hub. What had been added before stays; drop the others again to add them.",
       "fix": "Undo on the toast or Ctrl Z in Files moves what was added to the trash."
     },
     {
@@ -2573,7 +2573,7 @@
       "params": {
         "what": "a file or folder, or how many"
       },
-      "meaning": "You stopped the copy before the first file was whole. Nothing is left of it.",
+      "meaning": "The copy was stopped, by Stop or by opening another folder or hub, before the first file was whole. Nothing is left of it.",
       "fix": "Drop the files again when you want them."
     },
     {

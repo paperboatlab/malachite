@@ -116,14 +116,11 @@ test("a session whose download failed is one toast, the kit's, in plain words", 
       { type: "session", lang: "julia", state: "failed", error: `pull of julia:1.11 failed: ${why}` },
     ];
     let served = false;
-    await page.route("**/events?*", async (route) => {
+    await page.routeWebSocket(/\/events\?/, async (ws) => {
       if (served) return; // the stream opens again: held, with nothing to say
       served = true;
       await new Promise((r) => setTimeout(r, 2000)); // the window is up
-      await route.fulfill({
-        contentType: "text/event-stream",
-        body: `retry: 60000\n\n${events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("")}`,
-      });
+      ws.send(`retry: 60000\n\n${events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("")}`);
     });
     await page.goto(url);
     const toast = page.locator(".toast", { hasText: "The download server can't be reached" });

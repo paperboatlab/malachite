@@ -11,6 +11,7 @@ import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { launched } from "../server/hub.ts";
 import { makeHub, skip, startApp, tempDir } from "./browser.ts";
+import { carryStreams } from "./stream.ts";
 
 const row = (id: string, more: object = {}) => ({
   id,
@@ -202,7 +203,7 @@ for (const access of ["edit", "look"] as const)
         assert.equal(r.status, 403, at);
       }
       const page = await (await t.browser.newContext()).newPage();
-      await page.addInitScript(() => Object.defineProperty(window, "WebSocket", { value: undefined }));
+      await carryStreams(page, (url) => url.replace("/h/h_shared/malachite/", "/"), asGuest);
       let listed = 0;
       await page.route("**/*", (route) => {
         const request = route.request(),

@@ -48,7 +48,7 @@ test("Vim chosen in Settings: every window has it, i inserts, :w saves, Ctrl Ent
       // a window of its own (no storage shared with the others)
       const page = await (await browser.newContext()).newPage();
       let streams = 0;
-      page.on("request", (q) => {
+      page.on("websocket", (q) => {
         if (new URL(q.url()).pathname === "/events") streams++;
       });
       await page.goto(url);

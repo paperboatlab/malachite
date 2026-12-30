@@ -19,11 +19,23 @@ import type { LiveTimes } from "../server/live.ts";
 import { serve } from "../server/main.ts";
 import { newCode, readCode, spoken } from "../server/shareCode.ts";
 import { CTRL, END, makeHub, skip, startApp, tempDir, TOLD, waitForFile, type Told } from "./browser.ts";
+import { carryStreams } from "./stream.ts";
 
 const NOTE = "# Shared\n\nalpha line\n\nmiddle line\n\nbeta line\n\n```julia\n1 + 1\n```\n\n![[fit.jl]]\n";
 const MOD = CTRL === "⌘" ? "Meta" : "Control";
 const NAME = "hub.test";
 const here = skip || (process.platform !== "linux" && "only Linux has 127.0.0.2 without being asked for it");
+
+/** The page goes on over plain requests, without the live socket: its event streams, which are sockets too, stay. */
+const noLiveSocket = () => {
+  window.WebSocket = class extends WebSocket {
+    constructor(url: string | URL, protocols?: string | string[]) {
+      const at = new URL(url, location.href);
+      if (at.pathname.endsWith("/api/live/socket")) at.pathname += "-none"; // no server has it
+      super(at, protocols);
+    }
+  };
+};
 
 async function setup(cells = false, live: LiveTimes = {}, httpOnly = false) {
   const tmp = tempDir("mlc-shared-");
@@ -46,7 +58,7 @@ async function setup(cells = false, live: LiveTimes = {}, httpOnly = false) {
   const person = async (name: string, at = "?open=a.md", hasTouch = false) => {
     const page = await (await app.browser.newContext({ hasTouch })).newPage();
     // Tests that delay individual fetches or suppress SSE events also exercise the fallback.
-    if (httpOnly) await page.addInitScript(() => Object.defineProperty(window, "WebSocket", { value: undefined }));
+    if (httpOnly) await page.addInitScript(noLiveSocket);
     page.on("pageerror", (e) => errors.push(String(e)));
     page.on("response", (r) => {
       if (r.status() >= 400 && r.status() !== 409) refused.push(`${r.status()} ${new URL(r.url()).pathname}`);
@@ -214,13 +226,17 @@ test("a successful flush clears the hidden draft of a reader after switching not
         }
         return reply;
       };
-      window.EventSource = class extends EventSource {
-        constructor(url: string | URL, options?: EventSourceInit) {
-          super(url, options);
+      window.WebSocket = class extends WebSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          if (!new URL(url, location.href).pathname.endsWith("/events")) return; // the event streams only
           const data = document.documentElement.dataset;
           this.addEventListener("message", (e) => {
-            const notice = JSON.parse(e.data);
-            if (notice.path !== "a.md" || !["live-held", "live-saved"].includes(notice.type) || !e.isTrusted) return;
+            // a message is what the server wrote at once: one event, or several
+            const notice = [...String(e.data).matchAll(/^data: (.*)$/gm)]
+              .map((m) => JSON.parse(m[1]!))
+              .find((said) => said.path === "a.md" && ["live-held", "live-saved"].includes(said.type));
+            if (!notice || !e.isTrusted) return;
             e.stopImmediatePropagation();
             data[notice.type === "live-held" ? "held" : "saved"] = String(notice.sequence);
             window.addEventListener(
@@ -286,16 +302,17 @@ test("socket edits in both directions cannot mask a stalled write notification s
     const a = await t.person("Ada"),
       b = await t.person("Bo");
     await a.addInitScript(() => {
-      window.EventSource = class extends EventSource {
-        constructor(url: string | URL, options?: EventSourceInit) {
-          super(url, options);
+      window.WebSocket = class extends WebSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          if (!new URL(url, location.href).pathname.endsWith("/events")) return; // the event streams only
           const data = document.documentElement.dataset;
           const stream = String(Number(data.streams ?? 0) + 1);
           data.streams = stream;
           this.addEventListener("message", (e) => {
             if (data.stall === stream) {
               e.stopImmediatePropagation();
-              if (JSON.parse(e.data).type === "live-held") data.held = "missed";
+              if (String(e.data).includes('"type":"live-held"')) data.held = "missed";
             }
           });
         }
@@ -313,7 +330,7 @@ test("socket edits in both directions cannot mask a stalled write notification s
       p.on("request", (r) => {
         if (r.url().endsWith("/api/live/steps")) fallback.push(r.url());
       });
-      const connected = p.waitForEvent("websocket");
+      const connected = p.waitForEvent("websocket", (s) => s.url().includes("/api/live/socket"));
       await p.reload();
       await connected;
       await shows(p, "alpha line");
@@ -383,6 +400,7 @@ test("carets and selection clears reach peers while an edit reply is pending", {
       window.WebSocket = class extends WebSocket {
         constructor(url: string | URL, options?: string | string[]) {
           super(url, options);
+          if (!new URL(url, location.href).pathname.endsWith("/socket")) return; // the live socket only
           const data = document.documentElement.dataset;
           this.addEventListener("open", () => {
             data.connected = "yes";
@@ -471,6 +489,7 @@ test("signed-in peers see independent pointers, carets and selections in their o
         window.WebSocket = class extends WebSocket {
           constructor(url: string | URL, protocols?: string | string[]) {
             super(url, protocols);
+            if (!new URL(url, location.href).pathname.endsWith("/socket")) return; // the live socket only
             this.addEventListener("open", () => {
               const data = document.documentElement.dataset;
               data.online = String(Number(data.online ?? 0) + 1);
@@ -725,6 +744,7 @@ test("two socket editors converge on prose, fenced code and an embedded card aft
         window.WebSocket = class extends WebSocket {
           constructor(url: string | URL, protocols?: string | string[]) {
             super(url, protocols);
+            if (!new URL(url, location.href).pathname.endsWith("/socket")) return; // the live socket only
             const data = document.documentElement.dataset;
             this.addEventListener("open", () => {
               data.opens = String(Number(data.opens ?? 0) + 1);
@@ -895,15 +915,16 @@ for (const [name, { from, move, to }] of Object.entries(moves))
         b = await t.person("Bo");
       await a.addInitScript(() => {
         const held: (() => void)[] = [];
-        window.EventSource = class extends EventSource {
-          constructor(url: string | URL, options?: EventSourceInit) {
-            super(url, options);
+        window.WebSocket = class extends WebSocket {
+          constructor(url: string | URL, protocols?: string | string[]) {
+            super(url, protocols);
+            if (!new URL(url, location.href).pathname.endsWith("/events")) return; // the event streams only
             this.addEventListener("message", (e) => {
               const data = document.documentElement.dataset;
               if (!data.hold) return;
               e.stopImmediatePropagation();
               held.push(() => this.dispatchEvent(new MessageEvent("message", { data: e.data })));
-              if (JSON.parse(e.data).type === "live-steps") data.hold = "steps";
+              if (String(e.data).includes('"type":"live-steps"')) data.hold = "steps";
             });
           }
         };
@@ -1103,13 +1124,14 @@ async function holdJoin(page: Page) {
       }
       return reply;
     };
-    window.EventSource = class extends EventSource {
-      constructor(url: string | URL, options?: EventSourceInit) {
-        super(url, options);
+    window.WebSocket = class extends WebSocket {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols);
+        if (!new URL(url, location.href).pathname.endsWith("/events")) return; // the event streams only
         this.addEventListener("message", (e) => {
-          const event = JSON.parse(e.data);
-          if (event.type === "live-saved" && event.path === "a.md")
-            document.documentElement.dataset.savedVersion = String(event.version);
+          for (const event of [...String(e.data).matchAll(/^data: (.*)$/gm)].map((m) => JSON.parse(m[1]!)))
+            if (event.type === "live-saved" && event.path === "a.md")
+              document.documentElement.dataset.savedVersion = String(event.version);
         });
       }
     };
@@ -1378,9 +1400,9 @@ for (const restart of [true, false])
     try {
       const a = await t.browser.newPage();
       a.on("pageerror", (e) => t.errors.push(String(e)));
+      // the reply that is lost is a request's: without the live socket, as in `setup`
+      await a.addInitScript(noLiveSocket);
       await a.addInitScript(() => {
-        // the reply that is lost is a request's: without a socket, as in `setup`
-        Object.defineProperty(window, "WebSocket", { value: undefined });
         // A browser can leave the old stream open briefly after going offline. Start the
         // delayed join on the replacement stream so that it hears the next edit and save.
         let listening!: () => void;
@@ -1402,15 +1424,17 @@ for (const restart of [true, false])
           }
           return reply;
         };
-        window.EventSource = class extends EventSource {
-          constructor(url: string | URL, options?: EventSourceInit) {
-            super(url, options);
+        window.WebSocket = class extends WebSocket {
+          constructor(url: string | URL, protocols?: string | string[]) {
+            super(url, protocols);
+            if (!new URL(url, location.href).pathname.endsWith("/events")) return; // the event streams only
             window.addEventListener("lose", () => this.close(), { once: true });
             this.addEventListener("message", (e) => {
-              const event = JSON.parse(e.data);
-              if (data().accepted && event.type === "joined") listening();
-              if (data().joinedAgain && event.type === "live-saved" && event.path === "a.md")
-                data().savedVersion = String(event.version);
+              for (const event of [...String(e.data).matchAll(/^data: (.*)$/gm)].map((m) => JSON.parse(m[1]!))) {
+                if (data().accepted && event.type === "joined") listening();
+                if (data().joinedAgain && event.type === "live-saved" && event.path === "a.md")
+                  data().savedVersion = String(event.version);
+              }
             });
           }
         };
@@ -1635,9 +1659,9 @@ test("people in the bar and Files, Edit source alone and together, follow to ano
     await b.evaluate(
       () =>
         new Promise<void>((done) => {
-          const stream = new EventSource("/events?window=grace-window-2");
+          const stream = new WebSocket(`${location.origin.replace(/^http/, "ws")}/events?window=grace-window-2`);
           stream.onmessage = (e) => {
-            if (JSON.parse(e.data).type === "joined") {
+            if (String(e.data).includes('"type":"joined"')) {
               stream.close();
               done();
             }
@@ -1730,9 +1754,10 @@ test("desktop and gateway people menus keep same-name identities, multi-window l
       await page.evaluate(
         (id) =>
           new Promise<void>((done) => {
-            const stream = new EventSource("/events?window=grace-window-disconnected-" + id);
+            const at = `${location.origin.replace(/^http/, "ws")}/events?window=grace-window-disconnected-${id}`;
+            const stream = new WebSocket(at);
             stream.onmessage = (event) => {
-              if (JSON.parse(event.data).type === "joined") {
+              if (String(event.data).includes('"type":"joined"')) {
                 stream.close();
                 done();
               }
@@ -1949,17 +1974,19 @@ test("a read-only source window catches up after losing the final steps and save
     const ada = await t.person("Ada"),
       grace = await t.person("Grace");
     await grace.addInitScript(() => {
-      window.EventSource = class extends EventSource {
-        constructor(url: string | URL, options?: EventSourceInit) {
-          super(url, options);
+      window.WebSocket = class extends WebSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          if (!new URL(url, location.href).pathname.endsWith("/events")) return; // the event streams only
           this.addEventListener("message", (e) => {
-            const event = JSON.parse(e.data),
-              data = document.documentElement.dataset;
-            if (event.type === "joined") data.joins = String(Number(data.joins ?? 0) + 1);
-            if (data.drop && event.path === "a.md") {
-              if (event.type === "live-steps") data.missed = "steps";
-              if (event.type === "live-saved" && data.missed) data.missed = "saved";
-              e.stopImmediatePropagation();
+            const data = document.documentElement.dataset;
+            for (const event of [...String(e.data).matchAll(/^data: (.*)$/gm)].map((m) => JSON.parse(m[1]!))) {
+              if (event.type === "joined") data.joins = String(Number(data.joins ?? 0) + 1);
+              if (data.drop && event.path === "a.md") {
+                if (event.type === "live-steps") data.missed = "steps";
+                if (event.type === "live-saved" && data.missed) data.missed = "saved";
+                e.stopImmediatePropagation();
+              }
             }
           });
         }
@@ -2364,6 +2391,8 @@ test("a restore that can't be done says why, and what is typed stays: a full dis
     const restore = async () => {
       await a.locator(".panel .ver").getByRole("button", { name: "Restore" }).first().click();
       await a.getByRole("button", { name: "Restore this version" }).click();
+      // the key is at the window's foot, where a toast comes: one under a resting pointer stays
+      await a.mouse.move(0, 0);
     };
     const left = async (text: string) => {
       await shows(a, text);
@@ -2475,7 +2504,7 @@ test("a new code signs everybody out: what is typed stays, and is saved once sig
     // Without an event stream Grace learns of the sign-out on joining the note.
     // Hold that request until she has typed so the dialog can't interrupt her keystrokes.
     const deaf = await t.person("Grace");
-    await deaf.route("**/events?*", (r) => r.fulfill({ status: 401, json: { error: "sign in first" } }));
+    await deaf.routeWebSocket(/\/events\?/, (ws) => void ws.close({ code: 4401 })); // refused: sign in first
     let allowJoin = () => {};
     const join = new Promise<void>((done) => (allowJoin = done));
     await deaf.route("**/api/live/join", async (r) => {
@@ -2545,8 +2574,17 @@ test("a hub shared by Paperboat: the icon's window has its name and Sign out, th
   try {
     const signOuts: string[] = [];
     const page = await (await t.browser.newContext()).newPage();
-    // a route carries no socket: the page goes on over plain requests
-    await page.addInitScript(() => Object.defineProperty(window, "WebSocket", { value: undefined }));
+    // a route carries no socket: the live text goes on over plain requests, the event stream by a way of the test's own
+    const guest = {
+      "x-paperboat-gateway": key,
+      "x-paperboat-hub-id": "h_shared",
+      "x-paperboat-base": "/h/h_shared/malachite",
+      "x-paperboat-person-id": "ada",
+      "x-paperboat-person-name": "Ada",
+      "x-paperboat-person-color": "1",
+      "x-paperboat-session-id": "guest1",
+    };
+    await carryStreams(page, (url) => url.replace("/h/h_shared/malachite/", "/"), guest);
     await page.route("**/*", (route) => {
       const request = route.request(),
         url = new URL(request.url());
@@ -2555,19 +2593,7 @@ test("a hub shared by Paperboat: the icon's window has its name and Sign out, th
         return route.fulfill({ contentType: "text/html", body: "<!doctype html><p>Signed out</p>" });
       }
       url.pathname = url.pathname.replace(/^\/h\/h_shared\/malachite(?=\/)/, "");
-      return route.continue({
-        url: url.href,
-        headers: {
-          ...request.headers(),
-          "x-paperboat-gateway": key,
-          "x-paperboat-hub-id": "h_shared",
-          "x-paperboat-base": "/h/h_shared/malachite",
-          "x-paperboat-person-id": "ada",
-          "x-paperboat-person-name": "Ada",
-          "x-paperboat-person-color": "1",
-          "x-paperboat-session-id": "guest1",
-        },
-      });
+      return route.continue({ url: url.href, headers: { ...request.headers(), ...guest } });
     });
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
@@ -2660,22 +2686,13 @@ async function paperboat(note = NOTE, name = "127.0.0.1") {
         .writeHead(401, { "content-type": "application/json" })
         .end(JSON.stringify({ gone: { by: guest.takenBy } }));
     const on = forward(req);
-    let held = false;
     open.add(res.socket!);
     on.on("response", (r) => {
       res.writeHead(r.statusCode!, r.headers);
       res.flushHeaders();
       r.pipe(res);
-      if (!req.url!.includes("/events")) return;
-      const hold = () => {
-        held = true;
-        r.unpipe(res);
-        on.destroy();
-      };
-      streams.add(hold);
-      res.once("close", () => streams.delete(hold));
     });
-    on.on("error", () => held || res.destroy());
+    on.on("error", () => res.destroy());
     res.on("close", () => on.destroy());
     req.pipe(on);
   });
@@ -2683,15 +2700,25 @@ async function paperboat(note = NOTE, name = "127.0.0.1") {
     if (guest.takenBy) return void socket.end("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n");
     const on = forward(req);
     open.add(socket);
-    upgraded.add(socket);
     on.on("upgrade", (r, there, first) => {
+      let held = false;
       const lines = Object.entries(r.headers).map(([name, value]) => `${name}: ${value}\r\n`);
       socket.write(`HTTP/1.1 101 Switching Protocols\r\n${lines.join("")}\r\n`);
       socket.write(first);
       there.write(head);
-      there.on("error", () => socket.destroy()).on("close", () => socket.destroy());
+      there.on("error", () => held || socket.destroy()).on("close", () => held || socket.destroy());
       socket.on("error", () => there.destroy()).on("close", () => there.destroy());
       socket.pipe(there).pipe(socket);
+      if (!req.url!.includes("/events")) return void upgraded.add(socket);
+      const hold = () => {
+        held = true;
+        there.unpipe(socket);
+        socket.unpipe(there);
+        socket.resume(); // what the window says goes nowhere
+        there.destroy();
+      };
+      streams.add(hold);
+      socket.once("close", () => streams.delete(hold));
     });
     on.on("error", () => socket.destroy());
     on.end();
@@ -2932,12 +2959,13 @@ test("a key pressed just as a note gets its new name is typed in that note, and 
     const ada = await t.person("Ada");
     // the key comes right after the page heard the name, before anything else runs
     await ada.addInitScript(() => {
-      const Events = window.EventSource;
-      window.EventSource = class extends Events {
-        constructor(url: string | URL) {
-          super(url);
+      const Sockets = window.WebSocket;
+      window.WebSocket = class extends Sockets {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          if (!new URL(url, location.href).pathname.endsWith("/events")) return; // the event streams only
           const key = (e: MessageEvent) =>
-            JSON.parse(e.data).type === "moved" && document.execCommand("insertText", false, "!");
+            String(e.data).includes('"type":"moved"') && document.execCommand("insertText", false, "!");
           setTimeout(() => this.addEventListener("message", key)); // after the page's own listener
         }
       };

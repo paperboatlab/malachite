@@ -204,12 +204,21 @@ test("Close hub pressed before the window's event stream is open closes the hub 
     { open, close } = r;
   try {
     const other = await open();
-    let stream!: Awaited<ReturnType<typeof held>>;
-    const page = await open(async (p) => (stream = await held(p, "/events", "GET")));
+    let go!: () => void;
+    const gate = new Promise<void>((r) => (go = r));
+    const page = await open((p) =>
+      p.routeWebSocket(
+        (url) => url.pathname === "/events",
+        async (ws) => {
+          await gate;
+          ws.connectToServer();
+        },
+      ),
+    );
     const answered = other.waitForResponse((res) => res.url().endsWith("/api/windows/answer"));
     await menu(page, /^Close hub/);
     await answered; // the round is over now, and the page that asked has had no stream to hear it on
-    stream.go();
+    go();
     await start(page).waitFor({ timeout: 8000 });
   } finally {
     await close();
@@ -325,7 +334,9 @@ test("a window with nothing left unsaved, or one that waits for another hub, is 
     // the server is taken to another hub by no window's asking: the first window waits for its own with the note
     // the second window has nothing to keep, so it is loaded again on the other hub (which has an index.md too). What
     // the windows hold is said on the asking one's event stream, so it closes the hub once its new page's is open
-    const streamed = b.waitForResponse((r) => new URL(r.url()).pathname === "/events");
+    const streamed = b
+      .waitForEvent("websocket", (s) => new URL(s.url()).pathname === "/events")
+      .then((s) => s.waitForEvent("framereceived"));
     await enter(other);
     await a.getByRole("dialog", { name: /aren't saved$/ }).waitFor();
     await streamed;
