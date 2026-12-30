@@ -753,6 +753,11 @@
       "title": "{path}: a file name with its type, outside dot folders"
     },
     {
+      "id": "malachite.msg.add-name",
+      "kind": "message",
+      "title": "{path}: a name the hub doesn't take"
+    },
+    {
       "id": "malachite.msg.upload-too-large",
       "kind": "message",
       "title": "too large: 2 GiB at most"

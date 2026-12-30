@@ -528,8 +528,11 @@ export function serve(
         hub.writable();
         // only the file it uploads waits for the live notes: an upload may take minutes
         const done = l?.hold([hub.rel(hub.resolve(q("path")))]);
+        const fresh = url.searchParams.get("new") === "1";
         const put = async () => {
           try {
+            // a file dropped on Files: a new one under this name or none
+            if (fresh) return await hub.addFile(q("path"), req, UPLOAD_MAX).finally(() => req.resume());
             const on = (k: string) => url.searchParams.get(k) === "1";
             return await upload(req, hub, q("path"), on("replace"), on("there"));
           } finally {
@@ -538,7 +541,7 @@ export function serve(
         };
         const p = await (edits ? edits.change("POST /api/upload", undefined, flushHistory, put) : put());
         index.update(p);
-        return send(res, 200, { path: p });
+        return send(res, 200, fresh ? { path: p, expect: hub.stamp(p) } : { path: p });
       }
       if (!sharing && url.pathname.startsWith("/api/live/") && mine(req) && (await hostShare.pass(req, res))) return;
       // a change is sent as JSON (an upload, above, as what its file is)

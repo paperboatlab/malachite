@@ -419,7 +419,9 @@ export const fileRoutes: Routes<HubCtx> = {
     return { ...made, expect: hub.stamp(made.path) };
   },
   "POST /api/folder": async ({ body, hub }) => {
-    hub.mkdir(String(body.path));
+    // `new`: a folder a drop on Files brings, refused where one is
+    if (body.new) hub.addFolder(String(body.path));
+    else hub.mkdir(String(body.path));
     return { path: String(body.path), expect: hub.stamp(String(body.path)) };
   },
   // undo in Files: `expect` the stamp the step left, `undone` an undo or redo (the log says so);
