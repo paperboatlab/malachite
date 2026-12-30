@@ -194,6 +194,8 @@ test("<malachite-reader>: two on a page, chapter, title and icon, the host's sty
   timeout: 90_000,
 }, async () => {
   const page = await opened();
+  const marks: string[] = []; // the addresses a mark's frames are asked from
+  page.on("request", (r) => void (r.url().includes("/reader/marks/") && marks.push(new URL(r.url()).pathname)));
   await page.goto(`${url}two.html`);
   const a = page.locator("#a"),
     b = page.locator("#b");
@@ -209,10 +211,10 @@ test("<malachite-reader>: two on a page, chapter, title and icon, the host's sty
     await a.getByRole("navigation", { name: "Contents" }).innerText(),
     /^Rig guide\s*Getting started\s*1\s*Stations\s*2\s*Other pages\s*Glossary$/i,
   );
-  // its mark loads from beside reader.js, not beside the host page
+  // its mark loads from beside reader.js, not beside the host page (and is then drawn from the kit's copy of it)
   const mark = a.locator(".pb-reader-lockup img.app-mark");
-  assert.match((await mark.getAttribute("src")) ?? "", /\/guide\/reader\/marks\/malachite\//);
   assert.ok(await mark.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0), "the mark loads");
+  assert.ok(marks.length && marks.every((m) => m.startsWith("/guide/reader/marks/malachite/")), String(marks));
 
   // B: its own title and icon (the title attribute kept, not left as the host's tooltip), only the Stations chapter
   assert.equal(await b.locator(".pb-reader-title").innerText(), "Rig docs");
