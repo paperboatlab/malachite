@@ -588,7 +588,7 @@ figure.media.img img { display: block; max-width: 100%; max-height: 70vh; border
 /* a drawing with a viewBox alone has no size for the figure to shrink round, and was drawn at none: its figure takes the
    column. Its img says so (class `unsized`): the renderer writes it for a drawing of the hub, the page finds it for any
    other once the picture is there (webPictures.ts) */
-figure.media.img:has(img.unsized) { width: auto; }
+figure.media.img:has(.unsized) { width: auto; }
 figure.media.img img.unsized { margin-inline: auto; }
 figure.media.img:fullscreen { display: grid; place-items: center; background: var(--surface-screen); max-width: none; margin: 0; }
 figure.media.img:fullscreen img { max-height: 100vh; border-radius: 0; }
@@ -717,9 +717,11 @@ a.web-embed { text-decoration: none; }
 .note .edit.blocks { overflow: auto; display: block; }
 .pm-doc.doc { padding: 0; max-width: none; outline: none; white-space: pre-wrap; word-wrap: break-word; min-height: 40vh; }
 .pm-doc .pm-embed-link { color: var(--text-muted); }
-/* a to-do: its box alone, no bullet, in the editing view and in a page the reader shows, where a click changes nothing */
+/* a to-do: its box alone, no bullet, in the editing view and in a page the reader shows, where a click changes nothing.
+   A loose item's box stands in its first paragraph. A `:has()` here never names a tag (`p`, `img`): the browser then
+   styles the whole window from the start again for every such element added, as by each Enter in a long note */
 .doc .pm-check { margin: 0 6px 0 -20px; vertical-align: -1px; accent-color: var(--accent); }
-.doc li:has(> .pm-check, > p > .pm-check) { list-style: none; }
+.doc li:has(> .pm-check, > :first-child > .pm-check) { list-style: none; }
 .reader-doc .pm-check, .notebody .pm-check { pointer-events: none; }
 .pm-doc .pm-math-block { margin: 12px 0; text-align: center; overflow-x: auto; }
 .pm-doc .pm-raw { position: relative; margin: 0 0 10px; padding: 6px 10px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); color: var(--text-muted); }
