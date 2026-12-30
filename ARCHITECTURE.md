@@ -213,7 +213,7 @@ the same file (`test/roundtrip.test.ts`).
 | `noteDocument.ts` | The note's Markdown as a ProseMirror document and back. Each top-level block keeps the text it was read from, and an untouched block is written as it was; what the schema can't hold is a `raw` block, kept as written |
 | `BlockEditor.tsx` | The editor component: the ProseMirror view, its plugins, paste and drop, and the API `App` uses |
 | `blocks.ts` | The `/` menu's block kinds; each part registers its own |
-| `rules.ts` | Line shortcuts (`# `, `- `, `1. `, `[] `, `> `) and their Backspace |
+| `rules.ts` | Line shortcuts (`# `, `- `, `1. `, `[] `, `> `) and their Backspace; the Backspace and Delete that join a list's lines |
 | `ownUndo.ts` | Undo and redo that take back only what was done in this window, around what came in since |
 | `handles.tsx` | Block handles in the margin: drag, the block menu, selecting and moving blocks |
 | `gap.ts` | The gap cursor between blocks that have no line to click |
