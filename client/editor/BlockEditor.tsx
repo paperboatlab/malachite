@@ -92,7 +92,14 @@ import {
 } from "./embedBlock.ts";
 import { linkMenu } from "../blockLinks.ts";
 import { TocView, isToc, tocKey, tocKeys, tocPlugin, type TocLook } from "./toctreeBlock.ts";
-import { AlgorithmView, algorithmKey, algorithmPlugin, algorithmPress, isAlgorithmBlock } from "./algorithmBlock.ts";
+import {
+  AlgorithmView,
+  algorithmKey,
+  algorithmPlugin,
+  algorithmPress,
+  isAlgorithmBlock,
+  showPart,
+} from "./algorithmBlock.ts";
 
 /** A note, a section of one, or a file the embed picker offers. */
 /** `choose`: a file from elsewhere (From this computer…), its target once it is in the hub, null when none was. */
@@ -702,6 +709,7 @@ function litView(
   node: Node,
   view: EditorView,
   getPos: () => number | undefined,
+  decorations: readonly Decoration[],
   act?: InlineActs,
   embeds?: EmbedSlots,
   acts?: LinkActs,
@@ -767,12 +775,29 @@ function litView(
     // any other web address embedded in a line is a web link there, followed by a click as any
     el.className = m?.[1] && !web ? "pm-embed-link" : "cm-lp-link cm-lp-wiki";
     // what stands between backticks in a link's words is code, as the reader draws it
-    el.replaceChildren(
-      ...codeParts(litWords(src, kind)).map((p, i) =>
-        i % 2 ? Object.assign(document.createElement("code"), { textContent: p }) : p,
-      ),
-    );
-    if (!m || !act) return { dom: el };
+    const drawn = (words: string): globalThis.Node[] =>
+      codeParts(words).map((p, i) =>
+        i % 2 ? Object.assign(document.createElement("code"), { textContent: p }) : document.createTextNode(p),
+      );
+    // `[[#Title]]` of an algorithm of this note reads its number (algorithmBlock.ts says which)
+    const wordsBy = (decos: readonly Decoration[]) => {
+      const number = decos.find((d) => d.spec.algorithm)?.spec.algorithm as number | undefined;
+      return number ? `Algorithm ${number}` : litWords(src, kind);
+    };
+    let says = wordsBy(decorations),
+      shown = drawn(says);
+    el.replaceChildren(...shown);
+    const update = (now: Node, decos: readonly Decoration[]) => {
+      if (!now.sameMarkup(node)) return false;
+      const next = wordsBy(decos);
+      if (next !== says) {
+        says = next;
+        for (const n of shown) el.removeChild(n);
+        el.prepend(...(shown = drawn(next)));
+      }
+      return true;
+    };
+    if (!m || !act) return { dom: el, update };
     const embed = !!m[1],
       target = m[2].trim();
     if (web) el.title = target;
@@ -820,6 +845,7 @@ function litView(
     };
     return {
       dom: el,
+      update,
       // the ⋯ is the app's (its presses and its keys); an embed's link takes the caret as any word does
       stopEvent: (e) => !!(e.target as Element).closest?.(".pm-lacts") || (e.type === "mousedown" && (!embed || web)),
       ignoreMutation: () => true, // the ⋯ is drawn in it by React
@@ -842,8 +868,8 @@ const views = (
   acts?: LinkActs,
   missing: (target: string) => string | undefined = () => undefined,
 ) => ({
-  lit: (node: Node, view: EditorView, getPos: () => number | undefined) =>
-    litView(node, view, getPos, act, embeds, acts),
+  lit: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) =>
+    litView(node, view, getPos, decorations, act, embeds, acts),
   // a Markdown picture mid-sentence (![alt](path)): the file drawn there, from the hub
   image: (node: Node) =>
     inlineMedia(embeds, { wiki: false, target: node.attrs.src as string, alt: (node.attrs.alt as string) ?? "" }),
@@ -983,7 +1009,11 @@ export function BlockEditor({
       if (v && linksRef.current)
         openLink(v, pos, pos + 1, true, (v.state.doc.nodeAt(pos)?.attrs.src as string | undefined)?.startsWith("!"));
     },
-    follow: (t, part, wiki) => linksRef.current?.follow(t, part, wiki),
+    // `[[#Title]]` leads to a part of this note
+    follow: (t, part, wiki) =>
+      !t && wiki !== false && viewRef.current
+        ? showPart(viewRef.current, part)
+        : linksRef.current?.follow(t, part, wiki),
   };
   // the embed picker: under the block, the hub's notes, their sections and files, Create “…” for a name nothing has
   const [pick, setPick] = useState<{ e: EmbedSlot; line: ReturnType<typeof lineAt>; targets: EmbedTarget[] } | null>(
