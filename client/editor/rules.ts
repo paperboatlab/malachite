@@ -36,7 +36,7 @@ import {
   type Transaction,
 } from "prosemirror-state";
 import { findWrapping } from "prosemirror-transform";
-import type { EditorView } from "prosemirror-view";
+import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import { wrapIn } from "prosemirror-commands";
 import { schema } from "../../shared/noteDocument.ts";
 import { blockKinds, registerBlock, type BlockKind } from "./blocks.ts";
@@ -48,8 +48,29 @@ const s = schema.nodes;
 const box = (checked: boolean) => s.lit.create({ src: checked ? "[x]" : "[ ]", kind: "bracket" });
 
 /** A to-do's box: the lit node `[ ]` or `[x]` that opens its line. */
-const isBox = (n: import("prosemirror-model").Node | null | undefined) =>
-  !!n && n.type === s.lit && /^\[[ xX]\]$/.test(n.attrs.src as string);
+const isBox = (n: Node | null | undefined) => !!n && n.type === s.lit && /^\[[ xX]\]$/.test(n.attrs.src as string);
+
+/** An item whose first line has a box is classed `pm-todo`: no bullet (app.css). A class, and no `:has()` asking for
+ *  the box: with one, Chromium styles far more than the item again for each box added. */
+const todoItems = (doc: Node) => {
+  const out: Decoration[] = [];
+  doc.descendants((n, pos) => {
+    if (n.type === s.list_item) {
+      let boxed = false;
+      n.firstChild?.forEach((c) => (boxed ||= isBox(c) && !c.marks.length)); // one in bold is words, as in Reader
+      if (boxed) out.push(Decoration.node(pos, pos + n.nodeSize, { class: "pm-todo" }));
+    }
+    return !n.isTextblock;
+  });
+  return DecorationSet.create(doc, out);
+};
+const todoClass: Plugin<DecorationSet> = new Plugin<DecorationSet>({
+  state: {
+    init: (_, st) => todoItems(st.doc),
+    apply: (tr, set, _, st) => (tr.docChanged ? todoItems(st.doc) : set),
+  },
+  props: { decorations: (st) => todoClass.getState(st) },
+});
 
 /** A to-do where the line is: a bulleted list whose item opens with the box, the caret after it. */
 const todoLine = (state: EditorState, start: number, end: number, checked: boolean) => {
@@ -694,6 +715,7 @@ export function plugins(live = false): Plugin[] {
     lineRules,
     typing,
     separators,
+    todoClass,
     ...(live ? [] : ownHistory(200)), // kept per note across switches
     keymap({
       "Mod-z": undo,

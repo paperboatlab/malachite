@@ -720,10 +720,10 @@ a.web-embed { text-decoration: none; }
 .pm-doc.doc { padding: 0; max-width: none; outline: none; white-space: pre-wrap; word-wrap: break-word; min-height: 40vh; }
 .pm-doc .pm-embed-link { color: var(--text-muted); }
 /* a to-do: its box alone, no bullet, in the editing view and in a page the reader shows, where a click changes nothing.
-   A loose item's box stands in its first paragraph. A `:has()` here never names a tag (`p`, `img`): the browser then
-   styles the whole window from the start again for every such element added, as by each Enter in a long note */
+   Its item is classed for it: a `:has()` asking for the box has far more than the item styled again for each box added.
+   Nor does a `:has()` anywhere name a tag (`p`, `img`): then it is the whole window, as by each Enter in a long note */
 .doc .pm-check { margin: 0 6px 0 -20px; vertical-align: -1px; accent-color: var(--accent); }
-.doc li:has(> .pm-check, > :first-child > .pm-check) { list-style: none; }
+.doc li.pm-todo { list-style: none; }
 .reader-doc .pm-check, .notebody .pm-check { pointer-events: none; }
 .pm-doc .pm-math-block { margin: 12px 0; text-align: center; overflow-x: auto; }
 .pm-doc .pm-raw { position: relative; margin: 0 0 10px; padding: 6px 10px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); color: var(--text-muted); }
