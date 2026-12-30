@@ -2259,7 +2259,7 @@ for (const fault of ["file", "folder", "full disk"]) {
       const dialog = a.getByRole("dialog", { name: /^Restore a.md/ });
       await refused(a, () => dialog.getByRole("button", { name: "Restore this version" }).click());
       await a.locator(".toast.failed", { hasText: "Nothing was restored" }).waitFor();
-      await dialog.getByRole("button", { name: "Cancel" }).click({ timeout: 3000 });
+      await dialog.getByRole("button", { name: "Close", exact: true }).click({ timeout: 3000 });
       await dialog.waitFor({ state: "detached" });
       // Persistence in another window also ends a pending Save changes question, without closing the note.
       await a.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();

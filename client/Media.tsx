@@ -179,7 +179,6 @@ export function usePictureEditor({
             src={open.src}
             type={EDITABLE[extOf(open.path)]!}
             name={baseName(path)}
-            onCancel={() => setOpen(null)}
             onChanged={(changed, save) => setSave(() => (changed ? save : undefined))}
             onSave={(blob) =>
               api.uploadOver(path, blob).then((r) => {

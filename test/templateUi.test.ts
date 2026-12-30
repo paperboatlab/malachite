@@ -87,7 +87,7 @@ else console.log("[]");
     await page.getByRole("dialog", { name: "New note from a template" }).waitFor({ timeout: 5000 });
     await page
       .getByRole("dialog", { name: "New note from a template" })
-      .getByRole("button", { name: /Cancel/ })
+      .getByRole("button", { name: "Close", exact: true })
       .click();
 
     // the command search finds it; the dialog lists them by package
