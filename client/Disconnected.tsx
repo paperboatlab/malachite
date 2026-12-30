@@ -61,13 +61,18 @@ export function Disconnected({ unsaved, live }: { live?: boolean; unsaved: () =>
   const copy = (path: string, text: string) => copyText(text).then((copied) => setCopied(copied ? path : ""));
   return (
     <Dialog
+      // with typed texts to read and copy it is a sheet, else there is only the news and its keys: a question
+      type={texts.length ? "sheet" : "question"}
       help={HELP["server-gone"]}
-      className="disconnected"
       title={stopped ? TITLE.other : TITLE[way]}
       wait={!out}
       onClose={() => ended && setClosed(way)}
       actions={
-        out ? undefined : (
+        out ? (
+          <Key kind="primary" onClick={() => setClosed(way)}>
+            Close
+          </Key>
+        ) : (
           <>
             {way === "signed-out" && <Key onClick={() => window.open("/", "_blank")}>Sign in, in a new tab</Key>}
             {win && !guest && <Key onClick={() => win.close()}>Close window</Key>}
