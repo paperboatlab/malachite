@@ -386,6 +386,33 @@ test("a file somebody else changed is asked about at Done, as a note's: Not now,
   }
 });
 
+test("Keep mine over a drawing: the window that drew it is told", { skip, timeout: 90_000 }, async () => {
+  const t = await rig();
+  const { page } = t;
+  try {
+    const other = await (await t.browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    other.on("pageerror", (e) => t.errors.push(String(e)));
+    await other.goto(`${t.url}?open=a.md`);
+    await other.locator(".pm-doc .dg-fig").waitFor();
+    await edit(page);
+    await rewrite(page, inNote(page), "Pump");
+    await edit(other);
+    await rewrite(other, inNote(other), "Fan");
+    await done(other);
+    await waitForFile(t.d, (s) => s.includes(">Fan<"), 10_000);
+    await done(page);
+    await pick(page, "Keep mine");
+    await waitForFile(t.d, (s) => s.includes(">Pump<"), 10_000);
+    const toast = other.locator(".toast", { hasText: "Your changes to d.diagram.svg were replaced" });
+    await toast.getByRole("button", { name: "Show them" }).click();
+    await other.getByRole("dialog", { name: /^Restore d\.diagram\.svg as it was/ }).waitFor();
+    assert.equal(await page.locator(".toast", { hasText: "were replaced" }).count(), 0);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 test("Load from disk takes their drawing, yours one Undo back; with nothing drawn, Done just takes theirs", {
   skip,
   timeout: 90_000,

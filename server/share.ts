@@ -201,8 +201,9 @@ export class Share {
     // another hub here now: their pages hear nothing more, and say so
     if (!this.here()) return this.leave(on, { type: "hub-closed" });
     const m = plainMessage(e, true);
-    // a move into a hidden folder, or out of one, isn't another computer's to hear of
-    if (!m || (m.type === "moved" && ![m.from, m.to].every((p) => canRead(this.here()!, String(p))))) return;
+    // a move into a hidden folder, or out of one, or a write over one there, isn't another computer's to hear of
+    const about = m?.type === "moved" ? [m.from, m.to] : m?.type === "replaced" ? [m.path] : [];
+    if (!m || !about.every((p) => canRead(this.here()!, String(p)))) return;
     this.tidy();
     // what is news of running code is for who may run it
     const all = !!plainMessage(e, false);

@@ -1243,6 +1243,11 @@
       "title": "Some of your words are not in the note"
     },
     {
+      "id": "malachite.msg.words-replaced",
+      "kind": "message",
+      "title": "Your changes to {name} were replaced"
+    },
+    {
       "id": "malachite.msg.live-too-many",
       "kind": "message",
       "title": "too many changes at once"

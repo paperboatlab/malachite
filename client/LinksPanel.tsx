@@ -1,9 +1,10 @@
 // The notes page's right panel: the open note's links, its versions (Restore) and its place in the graph.
 import { Panel, type usePanelFit } from "@paperboatlab/ui";
-import { useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
 import { api, type Item, type Links, type NoteData, type Version } from "./api.ts";
 import { createPath } from "./create.ts";
+import { extOf } from "./files.tsx";
 import { HubGraph, type Link } from "./Graph.tsx";
 import { HELP } from "./help.ts";
 import { type AskedVersion, LinksCard, RestoreDialog } from "./Side.tsx";
@@ -72,6 +73,18 @@ export function LinksPanel(o: LinksPanelProps) {
   };
   // the version Restore was asked for, and what it would bring back (the note, or "" for the whole hub)
   const [restore, setRestore] = useState<{ v: Version; path: string } | null>(null);
+  // a file that is no note has no Versions list here: asked for one of its versions (Show them, after another's Keep
+  // mine), what that version would bring back opens at once
+  const brought = useRef(new WeakSet<object>());
+  useEffect(() => {
+    const asked = versionsOf;
+    if (!asked?.version || extOf(asked.path) === "md" || brought.current.has(asked)) return;
+    brought.current.add(asked);
+    api.versions(asked.path).then(({ versions }) => {
+      const v = versions.find((x) => x.id === asked.version);
+      if (v) setRestore({ v, path: asked.path });
+    }, fail);
+  }, [versionsOf]);
   /** The restore is done and brought back these files: the note shown is read again when it is one of them, as it
    *  was before; a note that stayed as it is keeps what is typed in it. */
   const restored = (files: string[]) => {
