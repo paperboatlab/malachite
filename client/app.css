@@ -65,15 +65,18 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .slide-block.card .runcard:not(.bad):has(> :is(.csvplot, .pb-results-figure, .mesh-slot, .fp-wrap)) > .chd { right: auto; left: 0; }
 /* (`!important`: the kit's file icon says its display on itself) */
 .slide-block.card .runcard:not(.bad) > .chd > :not(.row-end, .rstate:not(.fresh), .pb-results-state:not(.fresh)) { display: none !important; }
-.slide-block.card .runcard:not(.bad) > .chd > .row-end { margin: 0; padding: 0 2px; border-radius: var(--radius-sm); background: var(--surface-raised); }
+.slide-block.card .runcard:not(.bad) > .chd > .row-end { margin: 0; padding: 0 2px; border-radius: var(--radius-sm); }
 .slide-block.card .fp-tools { position: absolute; right: 4px; bottom: 4px; margin: 0; padding: 0 4px; border-radius: var(--radius-sm); background: var(--surface-raised); }
-.slide-block.card .runcard:not(.bad) > .chd > .row-end,
+.slide-block.card .runcard:not(.bad) > .chd > .row-end .key,
 .slide-block.card .fp-tools,
 .slide .pb-tile .pb-plot-add,
 .slide .pb-tile .pb-plot-compare { opacity: 0; transition: opacity var(--motion); }
-/* (an open menu is out in the page: neither the pointer nor the keys are in the card) */
-.slide-block.card .runcard:is(:hover, :focus-within) > .chd > .row-end,
-.slide-block.card .runcard > .chd > .row-end:has([aria-expanded="true"]),
+/* (an open menu is out in the page: neither the pointer nor the keys are in the card, so its key stays by itself.
+   No `:has()` in a slide's rules: with the kit's own, one that looks down from here has every element added anywhere
+   in the window styled from the start again, some 20 ms on a long note) */
+.slide-block.card .runcard:is(:hover, :focus-within) > .chd > .row-end { background: var(--surface-raised); }
+.slide-block.card .runcard:is(:hover, :focus-within) > .chd > .row-end .key,
+.slide-block.card .runcard > .chd > .row-end .key[aria-expanded="true"],
 .slide-block.card .fp-wrap:is(:hover, :focus-within) > .fp-tools,
 .slide .pb-tile .pb-results:is(:hover, :focus-within) :is(.pb-plot-add, .pb-plot-compare),
 .slide .pb-tile .pb-plot-add[aria-expanded="true"] { opacity: 1; }
@@ -84,7 +87,7 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 /* at rest a curve is named as the kit's legends name one, by its line and its name, and one switched off isn't named;
    under the pointer or with the keyboard in the plot the keys are the kit's, in the same places */
 .slide .pb-tile :is(.pb-results, .pb-plot2d):not(:hover, :focus-within) :is(.pb-plot-signal.key, .pb-plot-signal > .key, .pb-plot-rest) { border-color: transparent; background: none; box-shadow: none; color: var(--text); }
-.slide .pb-tile :is(.pb-results, .pb-plot2d):not(:hover, :focus-within) :is(.pb-plot-signal.key[aria-pressed="false"], .pb-plot-signal:has(> .key[aria-pressed="false"])) { visibility: hidden; }
+.slide .pb-tile :is(.pb-results, .pb-plot2d):not(:hover, :focus-within) :is(.pb-plot-signal.key[aria-pressed="false"], .pb-plot-signal > .key[aria-pressed="false"], .pb-plot-signal > .key[aria-pressed="false"] ~ *) { visibility: hidden; }
 .slide .pb-tile :is(.pb-results, .pb-plot2d):not(:hover, :focus-within) :is(.pb-plot-signal .split-caret > .pb-icon, .pb-plot-rest .pb-plot-caret) { visibility: hidden; }
 .slide .pb-tile :is(.pb-results, .pb-plot2d):not(:hover, :focus-within) .pb-plot-tick { border: 0; border-radius: 0; background: none; }
 .slide .pb-tile :is(.pb-results, .pb-plot2d):not(:hover, :focus-within) .pb-plot-tick > .pb-icon { display: none; }
