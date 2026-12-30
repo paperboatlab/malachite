@@ -231,7 +231,9 @@ function Block({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a double click is a short way to the words; Back is the other
     <div
-      className={`slide-block ${kind}${centred ? " centred" : ""}`}
+      // `pb-tile`: a plot on a card, or in a cell's result, has its bar over the drawing, under the pointer, as on a
+      // small Board card
+      className={`slide-block ${kind}${large > 1 ? " pb-tile" : ""}${centred ? " centred" : ""}`}
       onDoubleClick={(e) => {
         if (!(e.target as Element).closest("button, a, input, select, textarea, summary")) onOpen();
       }}

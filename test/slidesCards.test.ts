@@ -1,5 +1,5 @@
-// Cards and cells on a slide: the note's own, live, drawn as large as they fit, with nothing to change the note or a file
-// with, and what doesn't fit said on its slide. A fake paperboatd and runtime (fakes.ts) run the cell: they print it.
+// Cards and cells on a slide: the note's own, live, their content alone (keys come under the pointer), drawn as large
+// as they fit, with nothing to change the note or a file with, and what doesn't fit or can't be read said on its slide. A fake paperboatd and runtime (fakes.ts) run the cell: they print it.
 // Needs the built page and a Chrome.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -23,7 +23,7 @@ const ARM = `solid arm\n${[
       `facet normal 0 0 0\nouter loop\n${[0, 3, 6].map((i) => `vertex ${v.slice(i, i + 3).join(" ")}\n`).join("")}endloop\nendfacet\n`,
   )
   .join("")}endsolid arm\n`;
-const SWING = `t,angle\n${Array.from({ length: 101 }, (_, i) => `${i / 50},${Math.cos(i / 8).toFixed(4)}`).join("\n")}\n`;
+const SWING = `t,angle,arm\n${Array.from({ length: 101 }, (_, i) => `${i / 50},${Math.cos(i / 8).toFixed(4)},${i / 100}`).join("\n")}\n`;
 const DRAWING = toSvg({
   shapes: [
     { id: "n1", kind: "box", x: 0, y: 0, w: 120, h: 44, text: "Fill" },
@@ -40,6 +40,7 @@ const SLIDES = [
   "## Drawn\n\n![[states.diagram.svg]]",
   "## Gone\n\n![[Missing note]]",
   "## Long\n\n![[long]]",
+  "## Broken\n\n![[broken.psf]]",
 ];
 const talk = (slides: string[]) => `${slides.join("\n\n---\n\n")}\n`;
 const FILES: Record<string, string> = {
@@ -49,6 +50,7 @@ const FILES: Record<string, string> = {
   "swing.csv": SWING,
   "arm.stl": ARM,
   "states.diagram.svg": DRAWING,
+  "broken.psf": "not a flow\n",
 };
 
 const slide = (page: Page, n: number) => page.locator(".slide").nth(n - 1);
@@ -66,6 +68,12 @@ async function read(page: Page, plot: Locator) {
   const box = (await over.boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.7, box.y + box.height / 2);
   return Number(/x=([\d.]+)/.exec(await plot.locator(".pb-plot2d-readout").innerText())![1]);
+}
+/** Waits until something's opacity is this (it comes and goes with the kit's short motion). */
+async function opacity(el: Locator, is: string) {
+  const now = () => el.evaluate((x) => getComputedStyle(x).opacity);
+  for (let i = 0; i < 100 && (await now()) !== is; i++) await el.page().waitForTimeout(50);
+  assert.equal(await now(), is);
 }
 /** Waits until a block stands whole in its place. */
 async function whole(block: Locator) {
@@ -109,6 +117,7 @@ test("cards and cells on slides are live, stand whole, and change nothing", { sk
     const cell = slide(page, 3).locator(".slide-block.cell");
     await show(page, 3);
     await cell.getByRole("button", { name: /^Run/ }).waitFor();
+    assert.equal(await cell.locator(".pm-code-head").isVisible(), false, "no language line above the code");
     assert.equal(await zoomOf(cell), 2);
     await cell.getByRole("button", { name: /^Run/ }).click();
     await cell.locator(".out").getByText("fit_one").waitFor();
@@ -124,11 +133,35 @@ test("cards and cells on slides are live, stand whole, and change nothing", { sk
     const onTheSlide = await read(page, plot);
     assert.ok(Math.abs(onTheSlide - inTheNote) < 0.05, `x=${onTheSlide} on the slide, x=${inTheNote} in the note`);
 
+    // its content alone: no line that names the file; the curves' names stay, the keys come under the pointer or with
+    // the keyboard, over the drawing, and take no room
+    const bar = plot.locator(".pb-plot2d-bar"),
+      open = plot.locator(".chd .row-end");
+    assert.equal(await plot.locator(".chd .rpath").isVisible(), false);
+    assert.deepEqual(await plot.locator(".pb-plot-signame").allInnerTexts(), ["angle", "arm"]);
+    await page.mouse.move(0, 0);
+    await opacity(bar, "0");
+    await opacity(open, "0");
+    const height = async () => (await plot.locator(".embedcard").boundingBox())!.height;
+    const atRest = await height();
+    await plot.locator(".u-over").hover();
+    await opacity(bar, "1");
+    await opacity(open, "1");
+    assert.equal(await height(), atRest, "nothing jumps");
+    await page.mouse.move(0, 0);
+    await opacity(open, "0");
+    await open.getByRole("button", { name: "Open the file" }).focus();
+    await opacity(open, "1");
+
     // a 3D file: drawn, its picture the size of its place
     const part = slide(page, 5).locator(".slide-block.card");
     await show(page, 5);
     await part.locator(".mesh-view canvas").first().waitFor({ timeout: 30_000 });
     await whole(part);
+    assert.equal(await part.locator(".chd .rpath").isVisible(), false);
+    assert.equal(await part.locator("figcaption").isVisible(), false, "no line with its size");
+    // the kit's small view cube, faint until the pointer comes
+    await part.locator(".view-cube-home.compact").waitFor({ state: "attached" });
     const [canvas, frame] = await Promise.all(
       [part.locator(".mesh-view canvas").first(), part.locator(".mesh-view > div")].map((x) => x.boundingBox()),
     );
@@ -139,11 +172,17 @@ test("cards and cells on slides are live, stand whole, and change nothing", { sk
     await slide(page, 6).locator(".dg-fig img").waitFor();
     assert.equal(await slide(page, 6).getByRole("button", { name: "Edit" }).count(), 0);
     assert.equal(await slide(page, 6).locator(".dg-ro").isVisible(), false);
+    assert.equal(await slide(page, 6).getByText("states.diagram.svg").isVisible(), false);
 
     // a file that isn't there is said to be missing, and a click writes none
     await show(page, 7);
     await slide(page, 7).getByText("not in the hub (yet)").click();
     assert.equal(fs.existsSync(path.join(hub, "Missing note.md")), false);
+
+    // a card with a fault says what is wrong, and which file it is
+    await show(page, 9);
+    await slide(page, 9).getByRole("status").filter({ hasText: "Can't draw broken.psf" }).waitFor();
+    assert.ok(await slide(page, 9).locator(".chd .rpath").isVisible());
 
     // what doesn't fit at the note's own size is said on its slide
     await show(page, 8);

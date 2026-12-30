@@ -52,8 +52,36 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .slide-block.card :is(figure.media.img, .dg-fig) { display: flex; flex-direction: column; max-height: calc(var(--room) / var(--zoom)); }
 .slide-block.card :is(figure.media.img, .dg-fig) img { flex: 0 1 auto; min-height: 0; max-width: 100%; max-height: none; object-fit: contain; }
 .slide-block.card video { max-width: 100%; max-height: calc(var(--room) / var(--zoom) - 80px); }
-.slide-block.card .mesh-view { --mesh-view-height: max(180px, calc(var(--room) / var(--zoom) - 96px)); }
 .slide-block.card .notebody { max-height: none; overflow: visible; }
+/* a card on a slide is its content alone: no frame, no line that names the file, no sizes. A card with a fault keeps
+   its own, which says what is wrong */
+.slide-block.card :is(.runcard:not(.bad), .dg-fig) { position: relative; border: 0; background: none; box-shadow: none; }
+.slide-block.card :is(.csvplot, .csvrows, .mesh-slot, .fp-wrap, .pb-results-figure) { margin: 0; border: 0; }
+.slide-block.card :is(.mesh-view figcaption, .dg-fig figcaption > span, :is(.runcard, .mocard) > .ofoot) { display: none; }
+/* its keys come over the drawing under the pointer or with the keyboard, as a small Board card's do: the plot's own
+   are the kit's (`pb-tile`), these are the ones it has no name for */
+.slide-block.card .runcard:not(.bad) > .chd { position: absolute; top: 0; right: 0; z-index: 5; height: auto; min-height: 0; padding: 4px; }
+/* a plot's names, a 3D view's cube and a menu of signals are at the top right, so there the key is at the left */
+.slide-block.card .runcard:not(.bad):has(> :is(.csvplot, .pb-results-figure, .mesh-slot, .fp-wrap)) > .chd { right: auto; left: 0; }
+/* (`!important`: the kit's file icon says its display on itself) */
+.slide-block.card .runcard:not(.bad) > .chd > :not(.row-end, .rstate:not(.fresh), .pb-results-state:not(.fresh)) { display: none !important; }
+.slide-block.card .runcard:not(.bad) > .chd > .row-end { margin: 0; padding: 0 2px; border-radius: var(--radius-sm); background: var(--surface-raised); }
+.slide-block.card .fp-tools { position: absolute; right: 4px; bottom: 4px; margin: 0; padding: 0 4px; border-radius: var(--radius-sm); background: var(--surface-raised); }
+.slide-block.card .runcard:not(.bad) > .chd > .row-end,
+.slide-block.card .fp-tools,
+.slide .pb-tile .pb-plot-add,
+.slide .pb-tile .pb-plot-compare { opacity: 0; transition: opacity var(--motion); }
+/* (an open menu is out in the page: neither the pointer nor the keys are in the card) */
+.slide-block.card .runcard:is(:hover, :focus-within) > .chd > .row-end,
+.slide-block.card .runcard > .chd > .row-end:has([aria-expanded="true"]),
+.slide-block.card .fp-wrap:is(:hover, :focus-within) > .fp-tools,
+.slide .pb-tile .pb-results:is(:hover, :focus-within) :is(.pb-plot-add, .pb-plot-compare),
+.slide .pb-tile .pb-plot-add[aria-expanded="true"] { opacity: 1; }
+/* a plot keeps its names (the kit's tile hides its legend until the pointer comes) */
+.slide .pb-tile .pb-plot2d-main > .pb-plot2d-legend { opacity: 1; }
+/* a 3D view narrower than the kit's 480 has its small cube, faint until the pointer comes */
+.slide-block.card .mesh-view { --mesh-view-height: max(180px, calc(var(--room) / var(--zoom) - 2px)); max-width: 479px; margin-inline: auto; }
+.slide-block.cell .pm-code-head { display: none; }
 .slide-block.centred { text-align: center; }
 .slide-body { display: flow-root; }
 .slide .pm-editor > .pm-doc.doc { min-height: 0; padding-bottom: 0; line-height: 1.4; }
