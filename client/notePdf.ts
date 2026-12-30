@@ -1,6 +1,6 @@
 // Export note as PDF… (Ctrl K): what goes on paper is the page Export note as HTML makes (server/noteHtml.ts), so the
 // two say the same. It stands in the window beside the app, out of sight, with everything in it drawn, and on paper it
-// is all there is (app.css, `.paper`). A Paperboat window makes the PDF of its page; a browser, and a Launcher older
+// is all there is (app.css, `.note-pdf`). A Paperboat window makes the PDF of its page; a browser, and a Launcher older
 // than that, print it, and the person saves it as a PDF there.
 import { loadMath } from "@paperboatlab/ui";
 import { MESH_JS } from "./EmbedCards.tsx";
@@ -27,7 +27,7 @@ async function onPaper(html: string, title: string): Promise<() => void> {
   // read where nothing runs or loads; the page's own note is taken into this one
   const note = new DOMParser().parseFromString(html, "text/html").querySelector("article.reader-doc")!;
   const paper = document.createElement("div");
-  paper.className = "paper"; // not inert, nor hidden from readers: the PDF would have no links and no reading order
+  paper.className = "note-pdf"; // not inert, nor hidden from readers: the PDF would have no links and no reading order
   const sheet = document.createElement("style");
   sheet.textContent = SHEET;
   paper.append(sheet, document.adoptNode(note));
