@@ -35,6 +35,7 @@ import { guideBase, guideLink, guideUrl, isGuideHref, PLATFORM } from "./guides.
 import { createPath, decoded, dirOf, normal } from "./paths.ts";
 import { slug } from "./slug.ts";
 import { toctreeInfo } from "./contents.ts";
+import { algorithmTitle, headings } from "./content.ts";
 import { REFERENCE_KINDS, type ReferenceKind, readReference, referenceHtml, referenceOf } from "./reference.ts";
 
 export { EMBED_MAX, icon, type ReaderHub, type Resolve } from "./embeds.ts";
@@ -120,6 +121,10 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
   // where the text being drawn stands: the algorithms counted so far, and the last heading's level
   let algorithms = 0,
     heading = 1;
+  // `[[#Title]]` reads the number of this text's algorithm of that title, which may come after it: a link to a part of
+  // this page is held until all are counted
+  const numbers = new Map<string, number>(),
+    held: { name: string; said: string; algorithm: (n: number) => string }[] = [];
   /** A wikilink's words as HTML: what stands between backticks is code, as the editing view draws it. */
   const linkWords = (words: string) =>
     codeParts(words)
@@ -211,7 +216,13 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
     return items.length ? `<ul class="toctree">\n${items.join("\n")}\n</ul>\n` : "";
   };
   const wikiHtml = ({ embed: isEmbed, target, part, label, words }: Omit<Wiki, "type" | "raw">): string => {
-    if (!target) return fileLink(hub, here, linkWords(label), "wl", slug(part));
+    if (!target) {
+      const said = fileLink(hub, here, linkWords(label), "wl", slug(part));
+      if (words) return said;
+      const algorithm = (n: number) =>
+        fileLink(hub, here, `Algorithm ${n}`, "wl", slug(part), { words: part, titled: true });
+      return `\u0001${held.push({ name: part.toLowerCase(), said, algorithm }) - 1}\u0001`;
+    }
     if (isWebAddress(target))
       return isEmbed && isWebPicture(target)
         ? webPicture(target, unescaped(label), flat ? "" : "rd-media", !linked)
@@ -346,8 +357,12 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       // the app's keys, commands, settings or messages from its export file (reference.ts), where the hub gives files (not
       // the editor's embedded notes: there it stays code, as in Blocks)
       code(t: Tokens.Code) {
-        if (isAlgorithm(t.lang ?? ""))
-          return algorithmHtml(t.text, { number: ++algorithms, level: Math.min(heading + 1, 6), link: stepLink });
+        if (isAlgorithm(t.lang ?? "")) {
+          const number = ++algorithms,
+            name = algorithmTitle(t.text).toLowerCase();
+          if (name && !numbers.has(name)) numbers.set(name, number);
+          return algorithmHtml(t.text, { number, level: Math.min(heading + 1, 6), link: stepLink });
+        }
         const toc = toctreeInfo(t.lang ?? "");
         if (toc) {
           if (toc.hidden) return ""; // it feeds the contents, and the page lists its notes itself
@@ -454,14 +469,29 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       },
     },
   });
-  const whole = (md: string) => {
+  /** `html`, drawn from `md`, with each held link as it reads: a heading of the name is the link's before an
+   *  algorithm is. */
+  const settled = (html: string, md: string) => {
+    const titles = new Set(held.length ? headings(md).map((h) => h.text.trim().toLowerCase()) : []);
+    return html.replace(/\u0001(\d+)\u0001/g, (all, i: string) => {
+      const link = held[Number(i)];
+      if (!link) return all; // decoded from a link's %01: none of ours
+      const n = titles.has(link.name) ? undefined : numbers.get(link.name);
+      return n === undefined ? link.said : link.algorithm(n);
+    });
+  };
+  const draw = (text: string, parse: (md: string) => string) => {
     algorithms = 0;
     heading = 1;
-    return m.parse(md, { async: false }) as string;
+    numbers.clear();
+    held.length = 0;
+    const md = text.replaceAll("\u0001", ""); // a note's own would read as a held link
+    return settled(parse(md), md);
   };
+  const whole = (md: string) => draw(md, (t) => m.parse(t, { async: false }) as string);
   return Object.assign(whole, {
     /** A line's Markdown (a table's cell, say). */
-    inline: (md: string) => m.parseInline(md, { async: false }) as string,
+    inline: (md: string) => draw(md, (t) => m.parseInline(t, { async: false }) as string),
   });
 }
 

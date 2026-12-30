@@ -1,7 +1,9 @@
-// What an embed of another kind of file shows, pure: a note's section by its heading, a CSV's first
-// rows, and what a Modelica file declares (Articula draws its diagram; Malachite says what it is).
+// What an embed of another kind of file shows, pure: a note's section by its heading or by an algorithm's title, a
+// CSV's first rows, and what a Modelica file declares (Articula draws its diagram; Malachite says what it is).
 
+import { isAlgorithm, parse } from "../algorithm.ts";
 import { fenceAt } from "../cells.ts";
+import { wikiLink, wikiWords } from "../wikilink.ts";
 
 const HEADING = /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/;
 
@@ -29,13 +31,66 @@ export function headings(body: string): { level: number; text: string; line: num
   return out;
 }
 
-/** The part of `body` under the heading `name` (any case), down to the next heading as high or higher; null when
- *  the note has no such heading. */
+/** An algorithm block's title as words ("" when it has none): the name `[[note#…]]` finds it by. */
+export const algorithmTitle = (src: string) =>
+  (parse(src).head.find((h) => h.part === "title")?.fields[0] ?? "")
+    .replace(wikiLink("g", { empty: true }), wikiWords)
+    .trim();
+
+/** A note's algorithm blocks that have a title, in order (none inside other code or a comment), each as it is written,
+ *  without the `>` of a callout and the indent of a list item. */
+export function algorithms(body: string): { title: string; block: string }[] {
+  if (!/algorithm/i.test(body)) return []; // asked of every note of a hub
+  const out: { title: string; block: string }[] = [],
+    lines = uncommented(body).split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const quotes = /^(?:[ \t]*>)*/.exec(lines[i])![0].split(">").length - 1;
+    /** A line inside as many quotes as the block's first, or null where the quote ends. */
+    const inside = (line: string) => {
+      for (let k = 0; k < quotes; k++) {
+        const mark = /^[ \t]*>[ ]?/.exec(line);
+        if (!mark) return null;
+        line = line.slice(mark[0].length);
+      }
+      return line;
+    };
+    const open = /^([ \t]*)(`{3,}(?!.*`)|~{3,})(.*)$/.exec(inside(lines[i])!);
+    if (!open) continue;
+    const [, indent, fence, info] = open,
+      end = new RegExp(`^[ \\t]*${fence[0]}{${fence.length},}\\s*$`),
+      written: string[] = [];
+    for (i++; i < lines.length; i++) {
+      const line = inside(lines[i]);
+      if (line === null) i--; // the quote ends, and the block with it
+      if (line === null || end.test(line)) break;
+      written.push(line.slice(Math.min(indent.length, /^ */.exec(line)![0].length)));
+    }
+    if (!isAlgorithm(info)) continue;
+    const title = algorithmTitle(written.join("\n"));
+    if (title) out.push({ title, block: [`${fence}algorithm`, ...written, fence].join("\n") });
+  }
+  return out;
+}
+
+/** What `[[note#…]]` can name in a note: its headings, and the titles of its algorithms that no heading has. */
+export function sectionNames(body: string): string[] {
+  const names = headings(body).map((h) => h.text),
+    taken = new Set(names.map((n) => n.trim().toLowerCase()));
+  for (const { title } of algorithms(body))
+    if (!taken.has(title.toLowerCase())) {
+      taken.add(title.toLowerCase());
+      names.push(title);
+    }
+  return names;
+}
+
+/** The part of `body` under the heading `name` (any case), down to the next heading as high or higher, or, where no
+ *  heading has that name, the algorithm of that title; null when the note has neither. */
 export function section(body: string, name: string): string | null {
   const hs = headings(body),
     want = name.trim().toLowerCase(),
     i = hs.findIndex((h) => h.text.trim().toLowerCase() === want);
-  if (i < 0) return null;
+  if (i < 0) return algorithms(body).find((a) => a.title.toLowerCase() === want)?.block ?? null;
   const end = hs.slice(i + 1).find((h) => h.level <= hs[i].level);
   return body.split("\n").slice(hs[i].line, end?.line).join("\n").trim();
 }

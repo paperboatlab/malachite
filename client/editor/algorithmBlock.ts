@@ -1,8 +1,9 @@
 // An algorithm block in place (malachite#718), with three faces. Drawn as on paper (shared/reader/algorithm.ts) while the
 // caret is elsewhere. A click on it, or Edit, opens its card (algorithmCard.tsx), at the line clicked; Done, Esc or a
 // click elsewhere closes it. With the caret moved into it by the arrows, the code block it is, its language and its
-// lines. A link in a step follows. The number is the block's place among the note's algorithms. Which face one sees is
-// one's own, and is not in the note. On disk: the fence and its lines, as written.
+// lines. A link in a step follows. The number is the block's place among the note's algorithms, and a `[[#Title]]` in
+// the note reads it. Which face one sees is one's own, and is not in the note. On disk: the fence and its lines, as
+// written.
 import { isHistoryTransaction } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
 import { type EditorState, Plugin, PluginKey, TextSelection, type Transaction } from "prosemirror-state";
@@ -10,8 +11,9 @@ import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import { gathered, isAlgorithm, UNWRITTEN } from "../../shared/algorithm.ts";
 import { schema } from "../../shared/noteDocument.ts";
 import { type AlgorithmLink, algorithmHtml } from "../../shared/reader/algorithm.ts";
+import { algorithmTitle } from "../../shared/reader/content.ts";
 import { esc } from "../../shared/reader/embeds.ts";
-import { isWebAddress, wikiParts } from "../../shared/wikilink.ts";
+import { isWebAddress, wikiLink, wikiParts } from "../../shared/wikilink.ts";
 import { AlgorithmCard } from "./algorithmCard.tsx";
 import { registerBlock } from "./blocks.ts";
 import { GapCursor, gapValid, leaveBlock } from "./gap.ts";
@@ -31,8 +33,26 @@ export type AlgorithmLinks = {
 };
 
 /** How a block is shown: `card`, or `editing` (as written) with the caret in it; its number and its heading's level by
- *  what stands above it; `seen` the redraw's count. */
-type Drawn = { editing: boolean; card: boolean; number: number; level: number; seen: number };
+ *  what stands above it; `seen` the redraw's count; `named`: the note's algorithms' numbers by title. */
+type Drawn = { editing: boolean; card: boolean; number: number; level: number; seen: number; named: string };
+
+/** The name in a link to a part of this note with no words of its own (`[[#Title]]`), in lower case. */
+function ownPart(src: string): string | undefined {
+  const m = wikiLink("", { bang: "", empty: true, start: true, end: true }).exec(src);
+  return m && !m[2].trim() && m[4] === undefined ? m[3]?.slice(1).trim().toLowerCase() : undefined;
+}
+/** A heading or an algorithm of the note, by name (a heading first), brought into sight: where `[[#…]]` leads. */
+export function showPart(view: EditorView, name: string) {
+  const want = name.trim().toLowerCase();
+  let heading: number | undefined, algorithm: number | undefined;
+  view.state.doc.descendants((n, pos) => {
+    if (n.type === schema.nodes.heading && n.textContent.trim().toLowerCase() === want) heading ??= pos;
+    else if (isAlgorithmBlock(n) && algorithmTitle(n.textContent).toLowerCase() === want) algorithm ??= pos;
+    return !n.isTextblock;
+  });
+  const at = heading ?? algorithm;
+  if (at !== undefined) (view.nodeDOM(at) as HTMLElement | null)?.scrollIntoView({ block: "start" });
+}
 
 /** A press outside a card that has ended and is still to be settled, by its editor. */
 const ended = new WeakMap<EditorView, () => void>();
@@ -65,6 +85,8 @@ export class AlgorithmView extends SnippetView {
   links: AlgorithmLinks;
   /** What the drawing is of: nothing is drawn again while it stays the same. */
   of = "";
+  /** The numbers a `[[#Title]]` in a step reads. */
+  named = new Map<string, number>();
   constructor(
     node: Node,
     view: EditorView,
@@ -111,9 +133,10 @@ export class AlgorithmView extends SnippetView {
     if (spec && card) this.drawCard(spec.number);
     else this.closeCard();
     if (!spec) return; // drawn also while the lines show: paper has the drawing alone
-    const of = `${spec.number} ${spec.level} ${spec.seen} ${this.node.textContent}`;
+    const of = `${spec.number} ${spec.level} ${spec.seen} ${spec.named} ${this.node.textContent}`;
     if (of === this.of) return;
     this.of = of;
+    this.named = new Map(JSON.parse(spec.named) as [string, number][]);
     this.paper.innerHTML = algorithmHtml(this.node.textContent, {
       number: spec.number,
       level: spec.level,
@@ -123,8 +146,9 @@ export class AlgorithmView extends SnippetView {
   link: AlgorithmLink = (x) => {
     const w = wikiParts(x);
     if (!w) return null;
-    const why = w.target && !isWebAddress(w.target) ? this.links.missing(w.target) : undefined;
-    return `<a class="wl${why ? " miss" : ""}" data-target="${esc(w.target)}" data-part="${esc(w.part)}"${why ? ` title="${esc(why)}"` : ""}>${esc(w.label)}</a>`;
+    const why = w.target && !isWebAddress(w.target) ? this.links.missing(w.target) : undefined,
+      number = w.target || x[4] !== undefined ? undefined : this.named.get(w.part.toLowerCase());
+    return `<a class="wl${why ? " miss" : ""}" data-target="${esc(w.target)}" data-part="${esc(w.part)}"${why ? ` title="${esc(why)}"` : ""}>${number ? `Algorithm ${number}` : esc(w.label)}</a>`;
   };
   press(e: MouseEvent) {
     if (e.button !== 0) return;
@@ -327,21 +351,35 @@ export const algorithmPlugin = new Plugin<AlgorithmState>({
         out: Decoration[] = [];
       let number = 0,
         heading = 1;
+      const numbers = new Map<string, number>(),
+        headings: string[] = [],
+        blocks: [number, Node, Omit<Drawn, "named">][] = [];
       state.doc.descendants((n, pos) => {
-        if (n.type === schema.nodes.heading) heading = n.attrs.level as number;
-        else if (isAlgorithmBlock(n)) {
+        if (n.type === schema.nodes.heading) {
+          heading = n.attrs.level as number;
+          headings.push(n.textContent.trim().toLowerCase());
+        } else if (isAlgorithmBlock(n)) {
           const card = open === pos,
-            spec: Drawn = {
-              editing: inside === pos && !card,
-              card,
-              number: ++number,
-              level: Math.min(heading + 1, 6),
-              seen,
-            };
-          out.push(Decoration.node(pos, pos + n.nodeSize, {}, spec));
+            name = algorithmTitle(n.textContent).toLowerCase();
+          blocks.push([
+            pos,
+            n,
+            { editing: inside === pos && !card, card, number: ++number, level: Math.min(heading + 1, 6), seen },
+          ]);
+          if (name && !numbers.has(name)) numbers.set(name, number);
         }
         return !n.isTextblock;
       });
+      for (const h of headings) numbers.delete(h); // the heading is what the link names
+      const named = JSON.stringify([...numbers]);
+      for (const [pos, n, spec] of blocks) out.push(Decoration.node(pos, pos + n.nodeSize, {}, { ...spec, named }));
+      if (numbers.size)
+        state.doc.descendants((n, pos) => {
+          if (n.type !== schema.nodes.lit || n.attrs.kind !== "wiki") return;
+          const name = ownPart(n.attrs.src as string),
+            algorithm = name === undefined ? undefined : numbers.get(name);
+          if (algorithm) out.push(Decoration.node(pos, pos + n.nodeSize, {}, { algorithm }));
+        });
       return out.length ? DecorationSet.create(state.doc, out) : DecorationSet.empty;
     },
   },

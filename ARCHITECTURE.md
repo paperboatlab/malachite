@@ -124,7 +124,7 @@ in Node and in the page (`test/reader.test.ts`).
 | `contents.ts` | The hub's contents from its `toctree` blocks: the lines, the walk from `start` (chapters, sections, numbers), previous and next, Other pages, and the checks the editor, the reader and the export show |
 | `reference.ts` | The `reference` block: its info string (a kind, a file from the hub's root), the app's `docs/export/` file read as its kind, and drawn as Sphinx's `pb-reference` drew it (tables; a section per message, its help id the heading's id; the shared entries one line to the platform's guide) |
 | `book.ts` | The hub as the reader reads it, kit-free so the server imports it as source: a page's id (its path without `.md`), the contents in the kit's shape (`contents.json`), headings' ids for On this page, a page's words for search (`search.json`, which a site merges across guides), the site's list of guides and versions (`SiteVersions`) |
-| `content.ts`, `flow.ts`, `callouts.ts`, `paths.ts` | A note's section and headings, a CSV's rows, a Modelica file's classes; a flow's parts; the callout kinds; a link's path |
+| `content.ts`, `flow.ts`, `callouts.ts`, `paths.ts` | A note's section (a heading, or an algorithm's title) and headings, a CSV's rows, a Modelica file's classes; a flow's parts; the callout kinds; a link's path |
 ## Page modules
 
 | Module | Owns |
