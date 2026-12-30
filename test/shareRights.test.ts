@@ -19,6 +19,7 @@ import { parse, schema } from "../shared/noteDocument.ts";
 import { makeHub, tempDir } from "./browser.ts";
 import { fakeDaemon, fakeRuntime } from "./fakes.ts";
 import { standInCli } from "./standIn.ts";
+import { openStream } from "./stream.ts";
 
 const THERE = "127.0.0.2";
 const skip = process.platform !== "linux" && "only Linux has 127.0.0.2 without being asked for it";
@@ -110,13 +111,13 @@ async function rig({ flag = false } = {}) {
       /** A window's event stream: what it has heard. */
       async stream(window: string) {
         const ctl = new AbortController(),
-          r = await fetch(`${url}/events?window=${window}`, { headers: headers(), signal: ctl.signal }),
+          r = await openStream(`${url}/events?window=${window}`, { headers: headers(), signal: ctl.signal }),
           heard: Record<string, any>[] = [];
         assert.equal(r.status, 200);
         open.push(() => ctl.abort());
         void (async () => {
           let text = "";
-          for await (const part of r.body!.pipeThrough(new TextDecoderStream())) {
+          for await (const part of r.body.pipeThrough(new TextDecoderStream())) {
             const lines = (text + part).split("\n");
             text = lines.pop()!;
             for (const line of lines) if (line.startsWith("data: ")) heard.push(JSON.parse(line.slice(6)));
@@ -398,14 +399,7 @@ test("the header counts from the share's own connection only, never from a brows
         { host: THERE, port, path: url, method: body === undefined ? "GET" : "POST", headers, agent: false },
         (res) => {
           let text = "";
-          res.setEncoding("utf8").on("data", (d) => {
-            text += d;
-            // an event stream doesn't end: what it says first is enough
-            if (url.startsWith("/events") && text.includes('"cells"')) {
-              ok({ status: res.statusCode!, text, headers: res.headers });
-              req.destroy();
-            }
-          });
+          res.setEncoding("utf8").on("data", (d) => (text += d));
           res.on("end", () => ok({ status: res.statusCode!, text, headers: res.headers }));
         },
       );
@@ -429,7 +423,15 @@ test("the header counts from the share's own connection only, never from a brows
     const note = await ask("/api/note?path=a.md", headers);
     const hash = (JSON.parse(note.text) as { cells: { hash: string }[] }).cells[0].hash;
     assert.equal((await ask("/api/run", headers, JSON.stringify({ path: "a.md", hash }))).status, 403);
-    assert.match((await ask("/events?window=mallory-window", headers)).text, /"cells":"no-cells"/);
+    const stop = new AbortController();
+    const news = await openStream(`${origin}/events?window=mallory-window`, { headers, signal: stop.signal });
+    let heard = "";
+    for await (const part of news.body.pipeThrough(new TextDecoderStream())) {
+      heard += part;
+      if (heard.includes('"cells"')) break; // an event stream doesn't end: what it says first is enough
+    }
+    stop.abort();
+    assert.match(heard, /"cells":"no-cells"/);
   } finally {
     app.server.closeAllConnections();
     await new Promise((r) => app.server.close(r));

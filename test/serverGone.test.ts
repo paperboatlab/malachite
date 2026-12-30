@@ -12,13 +12,14 @@ import { serve } from "../server/main.ts";
 import type { Page } from "playwright-core";
 import { network } from "./network.ts";
 import { END, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
+import { openStream } from "./stream.ts";
 
 async function hello(base: string): Promise<unknown> {
   const stop = new AbortController(),
     late = setTimeout(() => stop.abort(), 5000); // a server that says nothing
   try {
-    const r = await fetch(`${base}/events`, { signal: stop.signal });
-    const reader = r.body!.getReader(),
+    const r = await openStream(`${base}/events`, { signal: stop.signal });
+    const reader = r.body.getReader(),
       dec = new TextDecoder();
     let text = "";
     for (;;) {

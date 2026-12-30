@@ -25,11 +25,12 @@ async function holding(browser: Browser, first: string) {
       await new Promise<void>((done) => window.addEventListener("release", () => done(), { once: true }));
       return reply;
     };
-    window.EventSource = class extends EventSource {
-      constructor(at: string | URL, options?: EventSourceInit) {
-        super(at, options);
+    window.WebSocket = class extends WebSocket {
+      constructor(at: string | URL, protocols?: string | string[]) {
+        super(at, protocols);
+        if (!new URL(at, location.href).pathname.endsWith("/events")) return; // the event streams only
         this.addEventListener("message", (e) => {
-          if (JSON.parse(e.data).type === "files") document.documentElement.dataset.files = "yes";
+          if (String(e.data).includes('"type":"files"')) document.documentElement.dataset.files = "yes";
         });
       }
     };

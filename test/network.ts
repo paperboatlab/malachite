@@ -16,7 +16,15 @@ export async function network(port: number, host = "127.0.0.1") {
     ]) {
       all.add(from);
       if (state === "held") from.pause();
-      from.on("data", (d) => void (state === "lost" || to.write(d)));
+      let first = from === near;
+      from.on("data", (d) => {
+        const tunnel = first && d.toString("latin1", 0, 8) === "CONNECT ";
+        first = false;
+        if (state === "lost") return;
+        // before a socket the browser asks its proxy for a tunnel, which the proxy answers itself
+        if (tunnel) near.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+        else to.write(d);
+      });
       from.on("close", () => {
         all.delete(from);
         to.destroy();

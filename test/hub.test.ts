@@ -13,6 +13,7 @@ import { Hub, HubError, ignoreTest, machine, Moved, MovedOn } from "../server/hu
 import { Control } from "../server/control.ts";
 import { serve } from "../server/main.ts";
 import { twoCases } from "./browser.ts";
+import { openStream } from "./stream.ts";
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "malachite-"));
 // a Paperboat home of their own: serving a hub records it in hubs.toml and keeps its history there
@@ -642,10 +643,10 @@ test("the watcher tells the page what changed, with its items, and never what it
   const base = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
   const events: any[] = [],
     ac = new AbortController();
-  const es = await fetch(`${base}/events`, { signal: ac.signal });
+  const es = await openStream(`${base}/events`, { signal: ac.signal });
   (async () => {
     let buf = "";
-    for await (const c of es.body!) {
+    for await (const c of es.body) {
       buf += new TextDecoder().decode(c);
       let i: number;
       while ((i = buf.indexOf("\n\n")) >= 0) {
@@ -725,13 +726,13 @@ test("the other pages hear of what one page made, moved or trashed, though the s
   await new Promise((r) => server.once("listening", r));
   const base = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
   const ac = new AbortController();
-  const es = await fetch(`${base}/events`, { signal: ac.signal });
+  const es = await openStream(`${base}/events`, { signal: ac.signal });
   // what another page holds, patched by the events as the page does it
   const has = new Set(["a.md"]);
   let trees = 0;
   (async () => {
     let buf = "";
-    for await (const c of es.body!) {
+    for await (const c of es.body) {
       buf += new TextDecoder().decode(c);
       let i: number;
       while ((i = buf.indexOf("\n\n")) >= 0) {

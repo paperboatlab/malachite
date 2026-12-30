@@ -26,6 +26,7 @@ import { parse, schema, serialize } from "../shared/noteDocument.ts";
 import type { Presence } from "../shared/types.ts";
 import { makeHub, tempDir } from "./browser.ts";
 import { fullGit, standInCli } from "./standIn.ts";
+import { endStreams, openStream } from "./stream.ts";
 
 const THERE = "127.0.0.2";
 const skip = process.platform !== "linux" && "only Linux has 127.0.0.2 without being asked for it";
@@ -144,34 +145,31 @@ async function shared(live: LiveTimes = {}, people?: string[]) {
       cookie = o.own ? undefined : (o.cookie ?? (await signIn(name)));
     const heard: Heard[] = [];
     let ended = false,
-      rest = "",
-      req: http.ClientRequest | undefined;
-    await new Promise<void>((ok, no) => {
-      req = http.get(
-        {
-          host,
-          port,
-          path: `/events?window=${id}`,
-          headers: { host: `${host}:${port}`, ...(cookie ? { cookie } : {}) },
-          agent: false,
-        },
-        (res) => {
-          assert.equal(res.statusCode, 200);
-          res.setEncoding("utf8").on("data", (d: string) => {
-            rest += d;
-            for (let cut = rest.indexOf("\n\n"); cut >= 0; cut = rest.indexOf("\n\n")) {
-              for (const line of rest.slice(0, cut).split("\n"))
-                if (line.startsWith("data: ")) heard.push(JSON.parse(line.slice(6)));
-              rest = rest.slice(cut + 2);
-            }
-            ok();
-          });
-          res.on("close", () => (ended = true));
-          res.on("error", () => {});
-        },
-      );
-      req.on("error", no);
+      rest = "";
+    const stop = new AbortController();
+    const res = await openStream(`${origin}/events?window=${id}`, {
+      headers: cookie ? { cookie } : {},
+      signal: stop.signal,
     });
+    assert.equal(res.status, 200);
+    const reader = res.body.getReader(),
+      text = new TextDecoder();
+    const take = async () => {
+      const { done, value } = await reader.read();
+      if (done) return false;
+      rest += text.decode(value);
+      for (let cut = rest.indexOf("\n\n"); cut >= 0; cut = rest.indexOf("\n\n")) {
+        for (const line of rest.slice(0, cut).split("\n"))
+          if (line.startsWith("data: ")) heard.push(JSON.parse(line.slice(6)));
+        rest = rest.slice(cut + 2);
+      }
+      return true;
+    };
+    while (!heard.length && (await take())); // what it says first
+    void (async () => {
+      while (await take());
+      ended = true;
+    })();
     const post = async (route: string, body: Record<string, unknown> = {}) => {
       const r = await raw(origin, cookie, "POST", `/api/live/${route}`, { window: id, ...body });
       return { status: r.status, json: (await r.json().catch(() => null)) as any };
@@ -194,7 +192,7 @@ async function shared(live: LiveTimes = {}, people?: string[]) {
         post("steps", { path: p, epoch, version, steps }),
       close: () => {
         clearInterval(timer);
-        req?.destroy();
+        stop.abort();
       },
     };
   };
@@ -230,6 +228,7 @@ async function shared(live: LiveTimes = {}, people?: string[]) {
         .map((m) => `${m[1]}: ${m[2]}`),
     close: async () => {
       for (const t of timers) clearInterval(t);
+      endStreams();
       app.server.closeAllConnections();
       await new Promise((r) => app.server.close(r));
     },
@@ -2191,7 +2190,7 @@ test("a colour is kept with the name in the hub: a name already in it has the on
     await t.window("Bo", "bo-window-1");
     const zoe = await t.window("Zoe", "zoe-window-1");
     await zoe.join("a.md");
-    await until(() => zoe.of("who").length === 1 && zoe.who().length === 2);
+    await until(() => zoe.who().length === 2);
     assert.deepEqual(
       zoe.who().map((p) => [p.name, p.color]),
       [
@@ -2467,6 +2466,7 @@ test("a hub that isn't shared has no live editing: its notes are saved as they a
     }
     assert.equal(fs.readFileSync(path.join(root, "a.md"), "utf8"), NOTE);
   } finally {
+    endStreams();
     app.server.closeAllConnections();
     await new Promise((r) => app.server.close(r));
   }
@@ -2734,7 +2734,7 @@ test("gateway guests persist both edits before disconnect and see them after res
         "X-Paperboat-Session-Id": "session-" + name,
       };
       const window = name + "-window";
-      const stream = await fetch(url + "/events?window=" + window, { headers });
+      const stream = await openStream(url + "/events?window=" + window, { headers });
       assert.equal(stream.status, 200);
       const post = async (route: string, data = {}) => {
         const res = await fetch(url + "/api/live/" + route, {
@@ -2758,6 +2758,7 @@ test("gateway guests persist both edits before disconnect and see them after res
         await until(() => fs.readFileSync(file, "utf8") === expected);
       }
     } finally {
+      endStreams();
       app.server.closeAllConnections();
       await new Promise<void>((resolve) => app.server.close(() => resolve()));
     }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # usage: scripts/pack.sh <out dir> : packs the built app (npm run build first) as <out dir>/malachite-<version>.tar.gz,
 # the asset `paperboat app install malachite` unpacks (one top folder: bin/, server/, dist/, ...), and prints its path.
-# The server imports node: builtins and the kit's node-only trash-server (FolderTrash), app-server (serverHello, reveal) and write-server: the tarball
+# The server imports node: builtins and the kit's node-only trash-server (FolderTrash), app-server (serverHello, reveal) with its events-server, and write-server: the tarball
 # ships those kit modules, and a server import of a package it lacks fails here (0.2.0's server didn't start).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,7 +15,7 @@ cp node_modules/@paperboatlab/ui/src/marks/malachite/icon.png "$top/icon.png"  #
 kit=$top/node_modules/@paperboatlab/ui
 mkdir -p "$kit/src"
 cp node_modules/@paperboatlab/ui/{package.json,LICENSE} "$kit/"
-cp node_modules/@paperboatlab/ui/src/{trash-server,app-server,messages-server,sign-in-server,write-server}.{js,d.ts} "$kit/src/"
+cp node_modules/@paperboatlab/ui/src/{trash-server,app-server,events-server,messages-server,sign-in-server,write-server}.{js,d.ts} "$kit/src/"
 cp node_modules/@paperboatlab/ui/src/page-look.js "$kit/src/"  # what the sign-in page is drawn with
 mkdir -p "$kit/src/marks/paperboat" "$kit/src/fonts"
 cp node_modules/@paperboatlab/ui/src/marks/paperboat/horizontal.svg "$kit/src/marks/paperboat/"

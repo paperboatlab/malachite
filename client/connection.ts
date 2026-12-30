@@ -144,7 +144,7 @@ function renewStream() {
   if (id !== undefined) heardServer(stream(), id);
   openStream();
 }
-/** Server-Sent Events: files, cells, runtimes, the log; one stream for the page, whichever connection it is. */
+/** The server's events (files, cells, runtimes, the log), over a WebSocket; one stream for the page, whichever connection it is. */
 export const listen: Listen = (f) => {
   hearing.add(f);
   if (hearing.size === 1) openStream();
