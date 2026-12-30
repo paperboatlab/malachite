@@ -1,7 +1,7 @@
 // A lock between processes, for work that must not run twice at once on one folder or file (two servers opening one
-// hub: Git's `init` and its index.lock, the line added to a .gitignore). `mkdir` is atomic everywhere; the folder holds
-// the owner's pid, so a lock left by a process that died is taken over, and never one whose owner still runs, however
-// long it works (`paperboat hub` takes the same folders by the same rule: its DirLock).
+// hub: Git's `init` and its index.lock, the line added to a .gitignore). It is a folder holding the owner's pid, so a
+// lock left by a process that died is taken over, and never one whose owner still runs, however long it works
+// (`paperboat hub` takes the same ones by the same rule: its DirLock). `make` says how it is made.
 //
 // A hub's history can be in use for minutes, and a server that waited for it answered nobody (malachite#661). So it waits
 // with `whenFree`, and goes on meanwhile. `hold` and `withLock` stop the process: for a lock held for a few ms, and for
@@ -71,7 +71,7 @@ function thereAt(pid: number, made: number): boolean {
   return there;
 }
 
-/** The pid in the lock, 0 when it says none: its owner is between mkdir and writing it (a few ms), or had no room. */
+/** The pid in the lock, 0 when it says none: left so by an older version, or on a disk that takes no links. */
 function owner(dir: string): number {
   try {
     return Number.parseInt(fs.readFileSync(path.join(dir, "pid"), "utf8"), 10) || 0;
@@ -88,7 +88,67 @@ function stale(dir: string, pid: number): boolean {
     const made = fs.statSync(dir).mtimeMs;
     return Date.now() - made > NOBODYS_MS && !(pid && thereAt(pid, made));
   } catch {
-    return false; // gone meanwhile
+    return leadsNowhere(dir); // else gone meanwhile
+  }
+}
+
+/** A link that leads nowhere: what it led to is gone, and it still stands. Read twice, as whoever lets a lock go removes
+ *  the link before the folder. */
+function leadsNowhere(dir: string): boolean {
+  try {
+    const to = fs.readlinkSync(dir);
+    return !fs.existsSync(path.resolve(path.dirname(dir), to)) && fs.readlinkSync(dir) === to;
+  } catch {
+    return false;
+  }
+}
+
+/** Makes the lock `dir` with its owner in it from the first moment, so that a process killed on the way leaves none that
+ *  says no owner (malachite#901): the folder is made beside it and linked into place, which no two can do, and an older
+ *  version finds there the folder it knows. False: somebody has it. */
+function make(dir: string): boolean {
+  if (fs.lstatSync(dir, { throwIfNoEntry: false })) return false;
+  const beside = `${dir}.${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+  try {
+    fs.mkdirSync(beside);
+    fs.writeFileSync(path.join(beside, "pid"), String(process.pid));
+    fs.symlinkSync(path.basename(beside), dir, "junction");
+    return true;
+  } catch (e) {
+    fs.rmSync(beside, { recursive: true, force: true });
+    if ((e as NodeJS.ErrnoException).code === "EEXIST") return false;
+    if (diskFull(e)) throw e;
+  }
+  // a disk that takes no links (FAT): the folder is made in place, its owner written after
+  try {
+    fs.mkdirSync(dir);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "EEXIST") return false;
+    throw e;
+  }
+  try {
+    fs.writeFileSync(path.join(dir, "pid"), String(process.pid));
+  } catch {
+    /* a lock without its pid is still a lock: it ages out */
+  }
+  return true;
+}
+
+/** Removes the lock `dir`: a link and the folder it leads to, or an older version's folder. The link goes first, so that
+ *  no lock is left that says no owner. */
+function remove(dir: string): void {
+  let beside = "";
+  try {
+    beside = path.basename(fs.readlinkSync(dir));
+  } catch {
+    /* an older version's: the folder itself */
+  }
+  fs.rmSync(dir, { recursive: true, force: true }); // of a link, the link alone
+  if (!beside.startsWith(`${path.basename(dir)}.`)) return;
+  try {
+    fs.rmSync(path.join(path.dirname(dir), beside), { recursive: true, force: true });
+  } catch {
+    /* what nothing leads to is nobody's lock */
   }
 }
 
@@ -99,7 +159,7 @@ function clear(dir: string): boolean {
   const free = take(`${dir}.free`);
   if (isBusy(free)) return false;
   try {
-    if (stale(dir, owner(dir))) fs.rmSync(dir, { recursive: true, force: true });
+    if (stale(dir, owner(dir))) remove(dir);
   } finally {
     free();
   }
@@ -111,7 +171,6 @@ function clear(dir: string): boolean {
  *  lock the work goes on without it: a note is saved though the settings disk is full (malachite#535). */
 function take(dir: string): (() => void) | Busy {
   if (!held.has(dir)) {
-    // before the loop: where the parent's path is a file this throws EEXIST too, which below means a held lock
     try {
       fs.mkdirSync(path.dirname(dir), { recursive: true });
     } catch (e) {
@@ -120,20 +179,14 @@ function take(dir: string): (() => void) | Busy {
     }
     for (;;) {
       try {
-        fs.mkdirSync(dir);
-        break;
+        if (make(dir)) break;
       } catch (e) {
         if (diskFull(e)) return () => {};
-        if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-        const pid = owner(dir);
-        if (!stale(dir, pid)) return busy(dir, pid);
-        if (!clear(dir)) return busy(dir, 0);
+        throw e;
       }
-    }
-    try {
-      fs.writeFileSync(path.join(dir, "pid"), String(process.pid));
-    } catch {
-      /* a lock without its pid is still a lock: it ages out */
+      const pid = owner(dir);
+      if (!stale(dir, pid)) return busy(dir, pid);
+      if (!clear(dir)) return busy(dir, 0);
     }
   }
   held.set(dir, (held.get(dir) ?? 0) + 1);
@@ -142,7 +195,7 @@ function take(dir: string): (() => void) | Busy {
     if (others) held.set(dir, others);
     else {
       held.delete(dir);
-      fs.rmSync(dir, { recursive: true, force: true });
+      remove(dir);
     }
   };
 }
