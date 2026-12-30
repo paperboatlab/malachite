@@ -2,9 +2,9 @@
 // `![[note#Heading]]` that section), `![[run.csv]]` its plot (else its first rows), `![[Rig.mo]]` what it declares
 // with Open in Articula, `![[arm.stl]]` the 3D file to turn. A link to any of them stays a link; these are what an
 // embed adds.
-import { formatBytes, Icon, Key } from "@paperboatlab/ui";
+import { formatBytes, Icon, Key, useThemeVersion } from "@paperboatlab/ui";
 import { FileIcon } from "@paperboatlab/ui/files";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "./api.ts";
 import { CsvPlot, plotOf } from "./CsvPlot.tsx";
 import { meshSlot } from "./meshSlot.ts";
@@ -266,10 +266,25 @@ export function CsvEmbed({
     </Frame>
   );
 }
+/** The paper of the part an element stands in, when that isn't the page's (a slide is paper in a dark window). The
+ *  kit's Plot2D takes its inks from the page's theme, so it is told. */
+function useOwnPaper() {
+  const box = useRef<HTMLDivElement>(null);
+  const [paper, setPaper] = useState<string>();
+  useThemeVersion();
+  useLayoutEffect(() => {
+    if (!box.current) return;
+    const of = (el: Element) => getComputedStyle(el).getPropertyValue("--surface-raised").trim();
+    const here = of(box.current);
+    setPaper(here === of(document.documentElement) ? undefined : here);
+  });
+  return [box, paper] as const;
+}
 function Plotted({ text, rows }: { text: string; rows: ReturnType<typeof csvRows> }) {
+  const [box, paper] = useOwnPaper();
   return useMemo(() => plotOf(text), [text]) ? (
-    <div className="csvplot">
-      <CsvPlot text={text} wheel="ctrl" />
+    <div className="csvplot" ref={box}>
+      <CsvPlot text={text} wheel="ctrl" paper={paper} />
     </div>
   ) : (
     <div className="csvrows">

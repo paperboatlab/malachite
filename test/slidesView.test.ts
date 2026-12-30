@@ -102,6 +102,18 @@ test("a note with a separator shows as slides, and the notch changes with them",
   }),
 );
 
+test("a plot on a slide is drawn on the slide's paper in a dark window", { skip, timeout: 90_000 }, () =>
+  windowOn(
+    { "Run.md": "# Run\n\n![[run.csv]]\n\n---\n\n## Next\n", "run.csv": "t,angle\n0,1\n1,2\n2,1\n" },
+    async (page) => {
+      await page.emulateMedia({ colorScheme: "dark" });
+      await key(page).click();
+      // its paper and inks are the slide's (light), not the window's
+      await page.locator(".slide .pb-plot2d.pb-paper-light .u-over").waitFor();
+    },
+  ),
+);
+
 test("typing a separator makes a note slides, which View and Ctrl K show", { skip, timeout: 90_000 }, () =>
   windowOn({ "Plain.md": "# Plain\n\nwords\n" }, async (page) => {
     await page.locator(".pm-doc p", { hasText: "words" }).click();
