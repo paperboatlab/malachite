@@ -6,7 +6,7 @@
 // made a web link by guides.ts) (ARCHITECTURE.md rule 10).
 import { INLINE_MATH, loadMath, mathHtml } from "@paperboatlab/ui";
 import { mediaOf } from "@paperboatlab/ui/files";
-import { Marked, type Tokens } from "marked";
+import { Marked, Renderer, type Tokens } from "marked";
 import { isAlgorithm } from "../algorithm.ts";
 import { LANGS } from "../langs.ts";
 import { highlight, highlightLang } from "./highlight.ts";
@@ -322,6 +322,11 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
       // a to-do's box, as the editing view draws it (BlockEditor.tsx); not `disabled`, which would grey it
       checkbox: (t: Tokens.Checkbox) =>
         `<input type="checkbox" class="pm-check"${t.checked ? " checked" : ""} tabindex="-1" aria-disabled="true" aria-label="Done"> `,
+      // and its item classed for it, to have no bullet (app.css says why a class)
+      listitem(t: Tokens.ListItem) {
+        if (!t.task) return false;
+        return Renderer.prototype.listitem.call(this, t).replace("<li>", '<li class="pm-todo">');
+      },
       // the heading above an algorithm says its title's level; an embedded note's heading is marked: it is no part of
       // this page's On this page (book.ts, SiteReader.tsx)
       heading(t: Tokens.Heading) {
