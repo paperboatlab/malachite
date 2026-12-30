@@ -72,7 +72,7 @@ const exportPdf = async (page: Page) => {
 async function onPaper(page: Page) {
   await page.emulateMedia({ media: "print" });
   const seen = await page.evaluate(() => {
-    const paper = document.querySelector(".paper")!,
+    const paper = document.querySelector(".note-pdf")!,
       shown = (e: Element) => e.checkVisibility() && e.getClientRects().length > 0,
       beside = [...document.body.children].filter((e) => e !== paper && shown(e)).map((e) => e.id || e.tagName);
     const picture = (s: string) => {
@@ -135,7 +135,7 @@ test("in a Paperboat window: a PDF of the note, saved where Save asks", { skip, 
       "Export note as PDF",
     ]);
     assert.equal(sheets.length, 0);
-    assert.equal(await page.locator(".paper").count(), 0);
+    assert.equal(await page.locator(".note-pdf").count(), 0);
 
     await page.evaluate((to) => Object.assign(window, { to }), to);
     await exportPdf(page);
@@ -156,7 +156,7 @@ test("in a Paperboat window: a PDF of the note, saved where Save asks", { skip, 
     assert.ok(pdf.includes("https://paperboatlab.org"), "the web link is in the PDF");
     assert.deepEqual(fs.readFileSync(to), pdf);
     // and the window is as it was
-    assert.equal(await page.locator(".paper").count(), 0);
+    assert.equal(await page.locator(".note-pdf").count(), 0);
     assert.equal(await page.title(), title);
 
     // no shell (a remote hub's window): the PDF is downloaded
@@ -185,8 +185,8 @@ test("in a browser, and in an older Launcher: the same page, printed", { skip, t
       await page.locator(".pm-doc", { hasText: "Rig report" }).waitFor();
       const title = await page.title();
       await exportPdf(page);
-      await page.locator(".paper").waitFor({ state: "attached" });
-      await page.locator(".paper").waitFor({ state: "detached", timeout: 60_000 });
+      await page.locator(".note-pdf").waitFor({ state: "attached" });
+      await page.locator(".note-pdf").waitFor({ state: "detached", timeout: 60_000 });
       assert.deepEqual(seen!.beside, []);
       assert.equal(seen!.title, "report"); // the name the print dialog offers
       assert.ok(seen!.picture && seen!.plot && seen!.part && seen!.text.includes("def energy(w):"));
@@ -218,8 +218,8 @@ test("a window that draws no 3D is not waited for: the part is printed with its 
     await page.locator(".pm-doc", { hasText: "Rig report" }).waitFor();
     const from = Date.now();
     await exportPdf(page);
-    await page.locator(".paper").waitFor({ state: "attached" });
-    await page.locator(".paper").waitFor({ state: "detached", timeout: 60_000 });
+    await page.locator(".note-pdf").waitFor({ state: "attached" });
+    await page.locator(".note-pdf").waitFor({ state: "detached", timeout: 60_000 });
     assert.ok(Date.now() - from < 20_000, `printed after ${Date.now() - from} ms`);
     assert.equal(seen!.part, false);
     assert.match(seen!.text, /arm\.stl[\s\S]*4 triangles/);

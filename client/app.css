@@ -468,18 +468,18 @@ button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-
 /* Export note as PDF… (notePdf.ts): the note's page as exported, out of sight beside the app; on paper it is all there is,
    in the note's own text size. Nothing can be pressed there, so what exported.css says of that holds here too, and a
    card, a figure and a piece of code are not cut across two sheets */
-.paper { --note-scale: 1; }
-@media screen { .paper { position: fixed; left: -200vw; top: 0; width: 688px; } }
+.note-pdf { --note-scale: 1; }
+@media screen { .note-pdf { position: fixed; left: -200vw; top: 0; width: 688px; } }
 @media print {
   /* white sheets: with no colour of their own, a window's ground shows through them (the Launcher paints its windows'),
      and the rule above for the open note says none */
-  html:has(> body > .paper), html:has(> body > .paper) body { display: block; height: auto; margin: 0; overflow: visible; background: #fff !important; }
-  body:has(> .paper) > :not(.paper) { display: none !important; }
-  body > .paper { display: block !important; }
-  .paper > .doc.reader-doc { max-width: none; margin: 0; padding: 0; }
-  .paper .doc a.wl:not([href]) { color: inherit; font-weight: inherit; text-decoration: none; }
-  .paper .doc .rpath:not([href]) { text-decoration: none; }
-  .paper .doc :is(.embedcard, .cell, .callout, .code, pre, .math-block, img, .fp-static, .csvplot) { break-inside: avoid; }
+  html:has(> body > .note-pdf), html:has(> body > .note-pdf) body { display: block; height: auto; margin: 0; overflow: visible; background: #fff !important; }
+  body:has(> .note-pdf) > :not(.note-pdf) { display: none !important; }
+  body > .note-pdf { display: block !important; }
+  .note-pdf > .doc.reader-doc { max-width: none; margin: 0; padding: 0; }
+  .note-pdf .doc a.wl:not([href]) { color: inherit; font-weight: inherit; text-decoration: none; }
+  .note-pdf .doc .rpath:not([href]) { text-decoration: none; }
+  .note-pdf .doc :is(.embedcard, .cell, .callout, .code, pre, .math-block, img, .fp-static, .csvplot) { break-inside: avoid; }
 }
 
 /* media (Media.tsx): a picture with its keys on hover, a video or a sound in the kit's player */
