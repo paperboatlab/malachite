@@ -15,13 +15,14 @@ import { fakeDaemon, fakeRuntime } from "./fakes.ts";
 const KEY = "k".repeat(48);
 const HUB = "h_rights";
 const BASE = `/h/${HUB}/malachite`;
-const NOTE = "# Pump\n\nalpha line\n\nbeta line\n\n```julia\nflow = 1\n```\n\n![[fit.jl]]\n";
+const NOTE = "# Pump\n\nalpha line\n\nbeta line\n\n```julia\nflow = 1\n```\n\n![[fit.jl]]\n\n---\n\ngamma line\n";
 
 type May = "run" | "edit";
 /** One person's way to the Malachite on `port`, as Paperboat's gateway is to them. */
 async function gate(port: number, name: string, color: number, first: May) {
   let may = first,
-    held = false;
+    held = false,
+    late = 0;
   const open = new Set<() => void>();
   const headers = (req: http.IncomingMessage) => ({
     ...req.headers,
@@ -87,7 +88,11 @@ async function gate(port: number, name: string, color: number, first: May) {
       up.on("error", stop).on("close", stop);
       up.pipe(socket);
       up.write(head);
-      socket.on("data", (d) => void (held || up.write(d)));
+      socket.on("data", (d) => {
+        if (held) return;
+        if (late) setTimeout(() => up.writable && up.write(d), late);
+        else up.write(d);
+      });
       open.add(() => up.destroy());
     });
     there.end();
@@ -97,6 +102,8 @@ async function gate(port: number, name: string, color: number, first: May) {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}${BASE}/`,
     /** Nothing that this person types gets through from now on, as on a slow network. */
     hold: () => void (held = true),
+    /** What this person types takes `ms` to get there from now on. */
+    slow: (ms: number) => void (late = ms),
     /** The host changes their right: what they have open ends at once, in every window. */
     change(now: May) {
       may = now;
@@ -256,6 +263,44 @@ test("in a shared hub the page follows what a person may, as the host changes it
     bo.change("edit");
     await waitForFile(path.join(t.hub, "notes.txt"), "first and second\n", 30_000);
     await stayed(a, b, b2);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("words typed just before going to the slides reach the note another person is typing in", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const ada = await t.person("Ada", 1, "run"),
+      bo = await t.person("Bo", 2, "edit"),
+      a = await t.window(ada),
+      b = await t.window(bo),
+      file = path.join(t.hub, "a.md");
+    await shows(a, "beta line");
+    await shows(b, "beta line");
+    const slides = (p: Page) => p.locator(".crumb").getByRole("button", { name: "Slides", exact: true });
+    // given: what Ada types is a while on its way, and Ada is at the slides before it has arrived
+    ada.slow(1500);
+    await line(a, "alpha line");
+    await a.keyboard.type(" ada");
+    await slides(a).click();
+    // in that moment Bo types in another line, and another program writes a third
+    await line(b, "beta line");
+    await b.keyboard.type(" bo");
+    fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace("gamma line", "gamma line, pulled"));
+    const all = ["alpha line ada", "beta line bo", "gamma line, pulled"];
+    await waitForFile(file, (s) => all.every((w) => s.includes(w)), 20_000);
+    for (const w of all) await a.locator(".slides").getByText(w).waitFor({ timeout: 15_000 });
+    // back in the note, and on in it
+    await slides(a).click();
+    for (const w of all) await shows(a, w);
+    await line(a, "gamma line, pulled");
+    await a.keyboard.type(" on");
+    await waitForFile(file, (s) => [...all, "pulled on"].every((w) => s.includes(w)), 20_000);
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();
