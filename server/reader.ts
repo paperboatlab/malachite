@@ -163,7 +163,7 @@ const resultsFiles = (hub: Hub): ResultsFiles => ({
 export async function readerPage(
   o: { hub: Hub; index: Pick<Index, "resolve">; sessions: Pick<Sessions, "cells" | "outputs"> },
   rel: string,
-  links: Pick<ReaderHub, "href" | "src" | "miss" | "help" | "guides" | "hidden" | "bytes" | "title"> = {},
+  links: Pick<ReaderHub, "href" | "src" | "miss" | "help" | "guides" | "hidden" | "bytes" | "title" | "live"> = {},
 ): Promise<{ title: string; html: string }> {
   const r = await renderModule(),
     { hub, title, body } = readerHub(o, rel);

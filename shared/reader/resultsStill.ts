@@ -3,7 +3,7 @@
 // what stands beside its name (embeds.ts). Reading a file takes time, and a note is drawn in one go: `renderResults`
 // draws the note once to learn which files it shows, reads them, then draws it with them. Bundled for the server alone
 // (render.server.ts).
-import { figureSvg, PbrError, type PbrBytes, readResults, resultsFigure } from "@paperboatlab/ui/pbr/node";
+import { figureSvg, PbrError, type PbrBytes, readResults, resultsFigure, rewritePbr } from "@paperboatlab/ui/pbr/node";
 import { resultsFacts, type ResultsFacts, viewNamed } from "@paperboatlab/ui/results";
 import { esc, type StillResults } from "./embeds.ts";
 import { idOf, INKS, marked, namesHtml, NARROW, narrowSize, twice, WIDE } from "./plotNarrow.ts";
@@ -107,6 +107,32 @@ async function draw(at: PbrBytes, path: string, part: string, most: number): Pro
   }
 }
 
+/** What a live plot of a results file is drawn from: the file again with its tables and events alone, so no log,
+ *  source or parameters go out with the page. Its size instead when the tables are more than a still picture is drawn
+ *  from: nothing of them is read then. */
+async function liveData(files: ResultsFiles, path: string): Promise<Uint8Array | number | undefined> {
+  const at = files.open(path);
+  if (!at) return undefined;
+  try {
+    const r = await readResults(at);
+    const events = r.pbr.parts.find((p) => p.role === "events") ?? r.pbr.part("events.csv");
+    const kept = new Set([...r.tables.map((t) => t.part), events?.path]);
+    const size = r.pbr.parts.reduce((n, p) => (kept.has(p.path) ? n + p.size : n), 0);
+    if (size > STILL_MAX) return size;
+    const cut = await rewritePbr(r.pbr, {
+      // no copy of a source goes along, so none is named
+      manifest: (m) =>
+        void (Array.isArray(m.source) && m.source.forEach((s) => delete (s as { copied?: string }).copied)),
+      parts: Object.fromEntries(r.pbr.parts.filter((p) => !kept.has(p.path)).map((p) => [p.path, null])),
+    });
+    return new Uint8Array(await new Response(cut.zip()).arrayBuffer());
+  } catch {
+    return undefined; // the still picture stands, as drawn
+  } finally {
+    at.close();
+  }
+}
+
 /** A note's body as HTML (`renderNote`), its results files drawn, each from `most` bytes of text at most. */
 export async function renderResults(
   hub: ReaderHub,
@@ -120,6 +146,7 @@ export async function renderResults(
   const html = renderNote(
     {
       ...hub,
+      live: undefined, // the page that is kept takes the data, so each plot is counted in its own place
       results: (path, part) => {
         asked.set(key(path, part), [path, part]);
         return undefined;
@@ -128,10 +155,13 @@ export async function renderResults(
     here,
     body,
   );
-  if (!asked.size) return html;
+  if (!asked.size && !hub.live) return html;
   const drawn = new Map<string, StillResults>();
   // one after the other: a page of many large files holds one at a time
-  for (const [k, [path, part]] of asked) drawn.set(k, await still(files, path, part, most));
+  for (const [k, [path, part]] of asked) {
+    const one = await still(files, path, part, most);
+    drawn.set(k, hub.live && one.svg ? { ...one, data: await liveData(files, path) } : one);
+  }
   // told already of the links to nothing and of the help ids; that a file has no view of a name is known only now
   const { miss, help: _help, ...rest } = hub;
   return renderNote(

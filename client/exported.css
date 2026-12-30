@@ -4,3 +4,12 @@
 .doc a.wl:not([href]) { color: inherit; font-weight: inherit; text-decoration: none; cursor: text; }
 .doc .rpath:not([href]) { cursor: text; text-decoration: none; }
 .doc .embed-card { cursor: auto; }
+
+/* A live plot (plotScript.tsx) stands in the still picture's place on screen; paper keeps the picture. */
+.csvplot > .plot-live { display: none; }
+@media screen {
+  .csvplot.is-live > :not(.plot-live, .rd-plot-title) { display: none; }
+  .csvplot > .plot-live { display: block; }
+  .plot-live > .pb-results-figure { margin: 0; }
+  .csvplot.is-live > .rd-plot-title { padding-left: 4px; }
+}

@@ -40,6 +40,9 @@ export type StillResults = {
   svg?: string;
   why?: string;
   views?: string[];
+  /** For a page whose plots are live (`ReaderHub.live`): the drawn file cut down to what a plot reads, or, when that is
+   *  too much to read, its size in bytes. */
+  data?: Uint8Array | number;
 };
 
 /** What a page knows of the hub beside the note it draws. Only `resolve` is needed: an embed whose file it can't
@@ -71,6 +74,9 @@ export type ReaderHub = {
   /** A results file (.pbr) as its still form shows it, at the view `part` names (resultsStill.ts); none given, it is
    *  named. */
   results?: (path: string, part: string) => StillResults | undefined;
+  /** A page whose plots are live (a note exported as HTML): takes along `data`, what the plot of `path` is drawn from
+   *  (its size in bytes when too much to read), or says why the plot stays a still picture. */
+  live?: (path: string, data: Uint8Array | number) => string | undefined;
   /** Whether the reader leaves this hub path out (reader.toml's `hidden`): no link to it, no line of a toctree list. */
   hidden?: (path: string) => boolean;
   /** The app that opens a file of another kind (`Simplicial`), installed or not. */
@@ -385,6 +391,17 @@ function flowHtml(hub: ReaderHub, p: string, part: string, lacks: Lacks): string
   );
 }
 
+/** A drawn plot in the page. Where plots are live, its data goes along and the script draws the plot in its place
+ *  (client/notePlot.tsx), or a line says why it stays a picture; `view`: the one a results file's link names. */
+function plotHtml(hub: ReaderHub, p: string, still: string, data: Uint8Array | number | undefined, view = ""): string {
+  const why = data === undefined ? undefined : hub.live?.(p, data);
+  const live = hub.live && data !== undefined && why === undefined;
+  return (
+    `<div class="csvplot"${live ? ` data-plot="${esc(p)}"${view ? ` data-view="${esc(view)}"` : ""}` : ""}>${still}</div>` +
+    (why === undefined ? "" : `<div class="ofoot plot-why">${esc(why)}</div>`)
+  );
+}
+
 /** A CSV: its plot when its columns are numbers, else its first rows. */
 function csvHtml(hub: ReaderHub, p: string): string {
   const r = textOf(hub, p);
@@ -395,7 +412,7 @@ function csvHtml(hub: ReaderHub, p: string): string {
     return frame(
       hub,
       { path: p, kind: "csvcard", tag },
-      `<div class="csvplot">${csvPlotHtml(r.text, { label: p })}</div>`,
+      plotHtml(hub, p, csvPlotHtml(r.text, { label: p }), hub.live && new TextEncoder().encode(r.text)),
     );
   return frame(
     hub,
@@ -444,7 +461,7 @@ function resultsHtml(hub: ReaderHub, p: string, part: string, lacks?: Lacks): st
     );
   }
   if (!r.svg) return frame(hub, { ...card, bad: true }, nudge(`Can't draw <b>${esc(p)}</b>: ${esc(r.why ?? "")}.`));
-  return frame(hub, card, `<div class="csvplot">${r.svg}</div>`);
+  return frame(hub, card, plotHtml(hub, p, r.svg, r.data, part));
 }
 
 /** A Modelica file: the class it declares, its description, the classes inside. */

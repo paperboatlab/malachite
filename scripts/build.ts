@@ -171,6 +171,13 @@ const mesh: esbuild.BuildOptions = {
   },
   sourcemap: false,
 };
+// what makes a note's plots live in that file (client/notePlot.ts): its styles are the note's already
+const plot: esbuild.BuildOptions = {
+  ...options,
+  entryPoints: { "note-plot": path.join(root, "client/notePlot.ts") },
+  sourcemap: false,
+  loader: { ".css": "empty", ".woff2": "empty", ".woff": "empty", ".ttf": "empty" },
+};
 for (const at of ["", "site"]) await meshWorker({ esbuild, outfile: path.join(dist, at, "mesh-worker.js") });
 if (process.argv.includes("--watch")) {
   await (await esbuild.context(options)).watch();
@@ -178,6 +185,7 @@ if (process.argv.includes("--watch")) {
   await (await esbuild.context(note)).watch();
   await (await esbuild.context(site)).watch();
   await (await esbuild.context(mesh)).watch();
+  await (await esbuild.context(plot)).watch();
   console.log("watching client/ and shared/ → dist/");
 } else {
   await esbuild.build(options);
@@ -185,6 +193,7 @@ if (process.argv.includes("--watch")) {
   await esbuild.build(note);
   await esbuild.build(site);
   await esbuild.build(mesh);
+  await esbuild.build(plot);
   // the docs F1 opens with no connection: docs/ as a site, by the build just made. Its check stops the build and names
   // what is wrong; its warnings (a pb: link into a guide this export has no address for) are said only then
   const hubSite = ["hub", "site", path.join(root, "docs"), path.join(dist, "docs"), "--check", "--version", docs];
