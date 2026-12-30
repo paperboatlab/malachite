@@ -687,6 +687,10 @@ function math(el: HTMLElement, tex: string, display: boolean) {
       () => {},
     ); // drawn again, from the cache
 }
+/** Reads the page before a change that isn't a key or a click is made: the browser moves the caret at once (End, an
+ *  arrow) and tells the view in a later task, and drawing in between would put the old caret back. */
+const look = (view: EditorView) =>
+  (view as EditorView & { domObserver: { forceFlush(always: boolean): void } }).domObserver.forceFlush(true);
 /** What a click on inline math or a link does: the formula's popover, the link's picker (to edit it), follow it. */
 type InlineActs = {
   math: (pos: number) => void;
@@ -1044,7 +1048,9 @@ export function BlockEditor({
     if (!files.length || !up || readOnly) return false;
     void up(files).then(
       (got) => {
-        if (got.length && !v.isDestroyed) dropIn(v, got, at);
+        if (!got.length || v.isDestroyed) return;
+        look(v);
+        dropIn(v, got, at);
       },
       () => {},
     );
@@ -1368,8 +1374,9 @@ export function BlockEditor({
         if (!view.isDestroyed && view.editable) oneStep(view, (v) => insertWebLink(v, address, embed));
       },
       refresh: () => {
-        if (!view.isDestroyed)
-          view.dispatch(view.state.tr.setMeta(missingKey, true).setMeta(tocKey, true).setMeta(algorithmKey, true));
+        if (view.isDestroyed) return;
+        look(view);
+        view.dispatch(view.state.tr.setMeta(missingKey, true).setMeta(tocKey, true).setMeta(algorithmKey, true));
       },
       // Edit › Undo and Redo: the note's own history (what Ctrl Z and Ctrl Shift Z take back), greyed when it is empty
       undo: () => {
@@ -1405,12 +1412,14 @@ export function BlockEditor({
       },
       reload: (t) => {
         if (view.isDestroyed) return false;
+        look(view);
         const tr = mergeStep(view.state, serialize(view.state.doc), t, true);
         if (tr) view.dispatch(tr);
         return !!tr;
       },
       merge: (mine, merged, step) => {
         if (view.isDestroyed) return;
+        look(view);
         const tr = mergeStep(view.state, mine, merged, step);
         if (!tr) return;
         view.dispatch(tr);
@@ -1438,7 +1447,7 @@ export function BlockEditor({
     goesOn.current = (next) => {
       if (next === live) return;
       // a letter that is on the page and that the browser hasn't told of yet would go with the old state
-      (view as EditorView & { domObserver: { forceFlush(always: boolean): void } }).domObserver.forceFlush(true);
+      look(view);
       if (live) leave();
       if (!next) {
         view.updateState(view.state.reconfigure({ plugins: [...own, ...plugins()] }));

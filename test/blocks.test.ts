@@ -546,6 +546,44 @@ test("Blocks: a code block, an equation and a Contents card emptied stay: what i
   });
 });
 
+test("Blocks: a redraw right after End leaves the caret at the end: the next key is taken there", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  await gapHub("endkey", async ({ page, open, saved, dir }) => {
+    const doc = page.locator(".pm-doc"),
+      f = "end.md",
+      note = (start: string, code: string, card: string) => `# T\n\n${start}\n\n\`\`\`toml\n${code}\n\`\`\`\n${card}`,
+      card = "\n```toctree\n[[Pump notes]]\n```\n";
+    // the browser moves the caret at once and tells the page of it in a later task, held here until the redraw is in
+    await page.addInitScript(() => {
+      addEventListener(
+        "selectionchange",
+        (e) => (window as { held?: true }).held && e.stopImmediatePropagation(),
+        true,
+      );
+    });
+    const held = (on: boolean) => page.evaluate((v) => Object.assign(window, { held: v }), on);
+    for (const [under, change, drawn] of [
+      // the Contents card drawn again: a note it lists has a new title
+      [card, () => fs.writeFileSync(path.join(dir, "Pump notes.md"), "# Pumps\n"), doc.getByText("Pumps")],
+      // the open note drawn again: another program wrote it
+      ["", () => fs.writeFileSync(path.join(dir, f), note("Begin.", "two", "")), doc.getByText("Begin.")],
+    ] as const) {
+      fs.writeFileSync(path.join(dir, f), note("Start.", "two", under));
+      await open(f);
+      await doc.locator(".pm-code-src code").click();
+      await held(true);
+      await page.keyboard.press(END);
+      change();
+      await drawn.waitFor();
+      await held(false);
+      await page.keyboard.press("Backspace");
+      await saved(f, note(under ? "Start." : "Begin.", "tw", under));
+    }
+  });
+});
+
 test("Blocks: a table is a grid in place: cells, Tab, Enter adds a row, the toolbar's column, alignment and delete; '/' Table", {
   skip,
   timeout: 120_000,
