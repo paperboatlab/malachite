@@ -178,11 +178,11 @@ test("Restore shows what a version would bring back (Unified, Split), the hub's 
     );
     // the first file with text is shown; another one is looked at; a picture has no text diff
     await hubDlg.locator(".restore-diff .pb-diff-row.del .pb-diff-text").waitFor({ timeout: 10_000 });
-    assert.equal(await hubDlg.locator(".restore-diff-file").innerText(), "a.md");
+    assert.equal(await hubDlg.locator(".restore-diff .pb-diff-name").innerText(), "a.md");
     assert.equal(await hubDlg.locator(".restore-diff .pb-diff-row.del .pb-diff-text").textContent(), "three");
     await files.nth(1).locator("button").click();
     await hubDlg.locator(".restore-diff .pb-diff-row.add .pb-diff-text").waitFor({ timeout: 10_000 });
-    assert.equal(await hubDlg.locator(".restore-diff-file").innerText(), "b.md");
+    assert.equal(await hubDlg.locator(".restore-diff .pb-diff-name").innerText(), "b.md");
     assert.equal(await hubDlg.locator(".restore-diff .pb-diff-row.del .pb-diff-text").textContent(), "bee");
     assert.equal(await hubDlg.locator(".restore-diff .pb-diff-row.add .pb-diff-text").textContent(), "bee two");
     await files.nth(2).locator("button").click();

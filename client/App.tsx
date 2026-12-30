@@ -101,6 +101,7 @@ import { PageProvider, useDialogs, useLayout, useTabs } from "./state/context.ts
 import { useNoteHistory } from "./noteHistory.ts";
 import { useTabActions } from "./tabActions.ts";
 import { useAsked, useKeptDrawings } from "./keptDrawings.ts";
+import { OwnLines } from "./ownLines.ts";
 import type { TemplateShelf } from "./templateWords.ts";
 import { TopBar } from "./TopBar.tsx";
 import { useSharedHub, HubPeople } from "@paperboatlab/ui/workspace";
@@ -292,6 +293,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   // the open files that are in the trash or deleted (useGone.ts): their text stays, and nothing is written to them
   const gone = useGone();
   const goneRef = useRef<ReturnType<typeof goneNotes>>(null!); // made below, with all that it takes
+  // the lines this window saved, for another's Keep mine that takes one of them (ownLines.ts)
+  const [ownLines] = useState(() => new OwnLines());
+  const replacedRef = useRef<(path: string, version: string) => void>(() => {});
   // what is typed and not yet saved (useDraft.ts): saved 700 ms after the last key, on Ctrl S, and before what needs it
   const {
     liveText,
@@ -330,6 +334,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     onGone: (p, had) => goneRef.current.went(p, had),
     session: (p) => sessions.get(p),
     locked: () => lockedRef.current,
+    wrote: (p, was, now) => ownLines.wrote(p, was, now),
     onSaved: (p, text) => {
       if (extOf(p) !== "md") return;
       // The saved words are the note's from now, not from when it has been read again: an editor made in between (back
@@ -370,10 +375,13 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     asking: !!unsaved,
   });
   // the drawings not yet saved, and with them all that is asked about before it would go
-  const drawings = useKeptDrawings((p, svg) => {
-    reload();
-    if (currentRef.current === p) setPlain({ path: p, text: svg });
-  });
+  const drawings = useKeptDrawings(
+    (p, svg) => {
+      reload();
+      if (currentRef.current === p) setPlain({ path: p, text: svg });
+    },
+    (p, was, now) => ownLines.wrote(p, was, now),
+  );
   const changed = drawings.question();
   const [picture, setPicture] = useState<ChangedPicture>(); // changed in its editor, not saved
   const allUnsaved = useAsked({
@@ -498,6 +506,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     gone.moved(from, to); // first: nothing is written to a gone note under its new name either
     drawings.moved(from, to);
     draftMoved(from, to);
+    ownLines.moved(from, to);
     liveMoved(from, to);
     steady.moved(from, to);
     setNote((n) => (extOf(at(n?.path ?? "")) === "md" ? named(n) : null)); // no note under its new name: read as a file
@@ -636,6 +645,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     dropAll: () => {
       dropAll();
       drawings.clear();
+      ownLines.clear();
     },
     dropDraft,
     fail,
@@ -690,6 +700,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       for (const p of gone.paths())
         if (items.some((i) => i.path === p || i.path === gone.of(p)?.from)) void goneRef.current.back(p);
     },
+    replaced: (p, version) => replacedRef.current(p, version),
     reload,
     saved,
     sessionNote,
@@ -774,6 +785,37 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     });
     keptToasts.current.set(path, id);
   }
+  // another window's Keep mine took a line written here: one toast a file, with the way to the version that has it
+  const replacedToasts = useRef(new Map<string, number>());
+  // the versions already looked at: the host's window of a shared hub hears of one from both of its servers
+  const lookedAt = useRef(new Set<string>());
+  replacedRef.current = (path, version) => {
+    const seen = `${version}\n${path}`;
+    if (!ownLines.has(path) || lookedAt.current.has(seen)) return;
+    lookedAt.current.add(seen);
+    api.versionDiff(version, path).then(
+      ({ before, after }) => {
+        if (before === null || after === null || !ownLines.taken(path, before, after)) return;
+        const id = show({
+          ...toast("malachite.msg.words-replaced", { name: baseName(path) }),
+          id: replacedToasts.current.get(path),
+          actions: [
+            { label: "Dismiss", run() {} },
+            {
+              label: "Show them",
+              primary: true,
+              run: () => {
+                open(path);
+                showVersions(path, version);
+              },
+            },
+          ],
+        });
+        replacedToasts.current.set(path, id);
+      },
+      () => {},
+    );
+  };
   useEffect(() => {
     const pg = new URLSearchParams(location.search).get("page");
     if (pg === "graph" || pg === "views" || pg === "log") setPage(pg);

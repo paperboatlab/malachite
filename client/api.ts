@@ -351,22 +351,28 @@ export const api = {
   renameView: (from: string, to: string, name: string) =>
     call<{ path: string }>("POST", "/api/view/rename", { from, to, name }),
   /** Writes the file; `mtime` is the one it has now (its watcher event says the same). `base`: the text the new one
-   *  was made on; refused (409, `movedOn` reads the text there now) when the file holds another by now. */
-  save: (p: string, text: string, base?: string) =>
+   *  was made on; refused (409, `movedOn` reads the text there now) when the file holds another by now. `over`: it
+   *  writes over another's lines, as Keep mine was answered, and the other windows are told. */
+  save: (p: string, text: string, base?: string, over?: boolean) =>
     asked(
       p,
       call<{ mtime?: number }>("PUT", `/api/note?path=${q(p)}`, {
         text,
         ...(base !== undefined ? { base: textHash(base) } : {}),
+        ...(over && { over: windowId }),
       }),
     ),
   /** A drawing's file, under the name it has by now. `base`: the text it was drawn on, so a file changed meanwhile is
    *  refused (409, `movedOn`; `at` on the error is the name asked); none: a new drawing, written where there is none. */
-  saveDrawing: (p: string, text: string, base?: string) =>
+  saveDrawing: (p: string, text: string, base?: string, over?: boolean) =>
     following(p, (at) =>
       asked(
         at,
-        call("PUT", `/api/note?path=${q(at)}`, { text, ...(base !== undefined && { base: textHash(base) }) }),
+        call("PUT", `/api/note?path=${q(at)}`, {
+          text,
+          ...(base !== undefined && { base: textHash(base) }),
+          ...(over && { over: windowId }),
+        }),
       ).then(
         () => at,
         (e) => {

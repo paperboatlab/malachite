@@ -2019,6 +2019,17 @@ export const MESSAGES = msg([
     fix: "Press Show them: Versions opens at the copy. Restore on it shows the copy beside the note. Copy the words you are missing.",
   },
   {
+    id: "malachite.msg.words-replaced",
+    level: "warning",
+    from: "page",
+    title: "Your changes to {name} were replaced",
+    detail: "Keep mine was pressed in another window. Yours are in Versions.",
+    params: { name: "the file" },
+    meaning:
+      "You and another window, yours or in a shared hub somebody else's, changed the same lines of a file, and Keep mine was pressed there: the file has that window's lines now. The file as it was with yours is a version of it.",
+    fix: "Press Show them: Versions opens at that version, and a file that is no note shows what it would bring back. Copy the lines you want, or restore the version.",
+  },
+  {
     id: "malachite.msg.live-too-many",
     level: "error",
     from: "server",

@@ -62,32 +62,49 @@ export function Disconnected({ unsaved, live }: { live?: boolean; unsaved: () =>
     texts = unsaved(),
     win = windowControls();
   const copy = (path: string, text: string) => copyText(text).then((copied) => setCopied(copied ? path : ""));
+  // with typed texts to read and copy it is a sheet, whose keys stand in its title bar and whose × closes it. Else
+  // there is only the news and its keys: a question
+  const sheet = texts.length > 0;
+  const again =
+    way === "other" ? (
+      <Key kind="primary" onClick={() => location.reload()}>
+        Reload
+      </Key>
+    ) : (
+      <Key kind="primary" onClick={() => void look().then(() => setTried(true))}>
+        Try now
+      </Key>
+    );
+  const others = [
+    way === "signed-out" && (
+      <Key key="sign-in" kind={sheet ? "quiet" : undefined} onClick={() => window.open(SIGN_IN, "_blank")}>
+        Sign in, in a new tab
+      </Key>
+    ),
+    win && !guest && (
+      <Key key="close" kind={sheet ? "quiet" : undefined} onClick={() => win.close()}>
+        Close window
+      </Key>
+    ),
+  ];
   return (
     <Dialog
-      // with typed texts to read and copy it is a sheet, else there is only the news and its keys: a question
-      type={texts.length ? "sheet" : "question"}
+      type={sheet ? "sheet" : "question"}
       help={HELP["server-gone"]}
       title={stopped ? TITLE.other : TITLE[way]}
       wait={!out}
       onClose={() => ended && setClosed(way)}
+      mainKey={sheet && !out ? again : undefined}
+      quietKey={sheet && !out ? others : undefined}
       actions={
-        out ? (
+        sheet ? undefined : out ? (
           <Key kind="primary" onClick={() => setClosed(way)}>
             Close
           </Key>
         ) : (
           <>
-            {way === "signed-out" && <Key onClick={() => window.open(SIGN_IN, "_blank")}>Sign in, in a new tab</Key>}
-            {win && !guest && <Key onClick={() => win.close()}>Close window</Key>}
-            {way === "other" ? (
-              <Key kind="primary" onClick={() => location.reload()}>
-                Reload
-              </Key>
-            ) : (
-              <Key kind="primary" onClick={() => void look().then(() => setTried(true))}>
-                Try now
-              </Key>
-            )}
+            {others}
+            {again}
           </>
         )
       }

@@ -36,7 +36,7 @@ import { CLOSED_CHANGES, finishPacks, History, historyLock, plainGit } from "./h
 import { savePdf } from "./exportFile.ts";
 import { exampleAt, Hub, HubError, isViewPath, launched, Moved, NoStream, peek } from "./hub.ts";
 import { addRecent, hubAbove, remember, settings, watchSettings } from "./knownHubs.ts";
-import { asksVersions, mayAsk, sharer, sharerVersions, shares, sharesNot } from "./sharing.ts";
+import { REPLACED, asksVersions, mayAsk, sharer, sharerVersions, shares, sharesNot } from "./sharing.ts";
 import { say } from "../shared/messages.ts";
 import { HUB_HEADER, hubTag } from "../shared/hubTag.ts";
 import { diskFull } from "./disk.ts";
@@ -375,6 +375,12 @@ export function serve(
   const versionsFirst = async (req: http.IncomingMessage, res: http.ServerResponse) => {
     const open = cur;
     if (!mayAsk(req) || !open?.edits) return send(res, 403, { made: false });
+    // or another window's Keep mine, saved by that program: the windows here are told (sharing.ts)
+    if (req.url === REPLACED) {
+      const e = await json(req, 4096);
+      if (e?.type === "replaced") emit(e);
+      return send(res, 200, {});
+    }
     const done = open.live?.hold(); // what is typed in the live notes is written, and is in their versions too
     try {
       await whenFree([open.history.lock], () => open.keepNow(), soonMs);

@@ -1,6 +1,6 @@
 // A word being written with an input method (Japanese, Chinese, Korean): the Enter and Escape that take it or give it
-// up do nothing else in Find and in a drawing's text, and do what they say once it is written. A real composition in
-// Chromium. Needs the built page and a Chrome, as keys.test.ts.
+// up do nothing else in Find, in a drawing's text and in Find a template, and do what they say once it is written. A
+// real composition in Chromium. Needs the built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -69,6 +69,38 @@ test("the keys of a word being written are the input method's: Find, and a drawi
     await written("水");
     await page.keyboard.press("Escape");
     await text.waitFor({ state: "detached" });
+  } finally {
+    await close();
+  }
+});
+
+test("Find a template: the Enter that takes a word stays in the field", { skip, timeout: 60_000 }, async () => {
+  const tmp = tempDir("malachite-composing-"),
+    home = path.join(tmp, "home");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_composing", name: "Furuta Lab" });
+  fs.mkdirSync(path.join(home, "templates", "labnotes"), { recursive: true });
+  fs.writeFileSync(path.join(home, "templates", "labnotes", "run.md"), "# すいいの記録\n");
+  const { browser, url, close } = await startApp(hub, { tmp, home });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    await page.goto(url);
+    await page.getByRole("button", { name: "New note: more" }).click();
+    await page
+      .getByRole("menu", { name: "New note" })
+      .getByRole("menuitem", { name: /From a template…/ })
+      .click();
+    const picker = page.getByRole("dialog", { name: "New note from a template" }),
+      find = picker.getByRole("textbox", { name: "Find a template" });
+    await find.waitFor();
+    const { write, written, its } = await inputMethod(page);
+
+    await write("すいい"); // the list already has its template
+    await picker.getByText("すいいの記録").first().waitFor();
+    await its("Enter");
+    assert.equal(await picker.count(), 1, "the picker stays: the word is being written");
+    await written("すいい");
+    await page.keyboard.press("Enter");
+    await picker.waitFor({ state: "detached" });
   } finally {
     await close();
   }

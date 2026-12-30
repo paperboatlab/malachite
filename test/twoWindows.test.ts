@@ -180,6 +180,115 @@ for (const pick of ["Keep mine", "Load from disk"] as const) {
   });
 }
 
+const told = (page: Page, name: string) => page.locator(".toast", { hasText: `Your changes to ${name} were replaced` });
+
+test("Keep mine: the window whose line it replaced is told, and Show them opens Versions at it", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const a = await t.open(),
+      b = await t.open();
+    await at(a, "middle line");
+    await at(b, "middle line");
+    await Promise.all([type(a, " from A"), type(b, " from B")]);
+    const asked = await Promise.any(
+      [a, b].map((p) =>
+        question(p)
+          .waitFor({ timeout: 10_000 })
+          .then(() => p),
+      ),
+    );
+    const [other, mine, theirs] = asked === a ? [b, "from A", "from B"] : [a, "from B", "from A"];
+    await waitForFile(t.file, (s) => s.includes(`middle line ${theirs}`), 10_000);
+    assert.equal(await told(other, "a.md").count(), 0, "nothing is replaced yet");
+    await question(asked).getByRole("button", { name: "Keep mine" }).click();
+    await waitForFile(t.file, NOTE.replace("middle line", `middle line ${mine}`), 10_000);
+    const toast = told(other, "a.md");
+    await toast.getByText("Keep mine was pressed in another window. Yours are in Versions.").waitFor();
+    assert.equal(await toast.count(), 1);
+    assert.equal(await told(asked, "a.md").count(), 0, "not the window that pressed it");
+    await toast.getByRole("button", { name: "Show them" }).click();
+    const version = other.locator('.panel[aria-label="Links"] .ver[aria-current]');
+    await version.getByRole("button", { name: "Restore" }).click();
+    const restore = other.getByRole("dialog", { name: /^Restore a\.md as it was/ });
+    await restore.getByText(`middle line ${theirs}`).waitFor();
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("Keep mine in a file that is no note: the other window sees what its version would bring back", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const code = path.join(t.hub, "m.py"),
+      CODE = "a = 1\nb = 2\n";
+    fs.writeFileSync(code, CODE);
+    const open = async () => {
+      const page = await (await t.browser.newContext()).newPage();
+      page.on("pageerror", (e) => t.errors.push(String(e)));
+      await page.goto(`${t.url}?open=m.py`);
+      await page.locator(".cm-content").getByText("b = 2").waitFor();
+      await page.locator(".cm-content").getByText("b = 2").click();
+      await page.keyboard.press(END);
+      return page;
+    };
+    const a = await open(),
+      b = await open();
+    await Promise.all([type(a, " # A"), type(b, " # B")]);
+    const ask = (p: Page) => p.getByRole("dialog", { name: "m.py changed on disk" });
+    const asked = await Promise.any(
+      [a, b].map((p) =>
+        ask(p)
+          .waitFor({ timeout: 10_000 })
+          .then(() => p),
+      ),
+    );
+    const [other, mine, theirs] = asked === a ? [b, "# A", "# B"] : [a, "# B", "# A"];
+    await waitForFile(code, (s) => s.includes(`b = 2 ${theirs}`), 10_000);
+    await ask(asked).getByRole("button", { name: "Keep mine" }).click();
+    await waitForFile(code, CODE.replace("b = 2", `b = 2 ${mine}`), 10_000);
+    await told(other, "m.py").getByRole("button", { name: "Show them" }).click();
+    const restore = other.getByRole("dialog", { name: /^Restore m\.py as it was/ });
+    await restore.getByText(`b = 2 ${theirs}`).waitFor();
+    assert.equal(await told(asked, "m.py").count(), 0);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("Load from disk replaces nobody's line: nobody is told", { skip, timeout: 90_000 }, async () => {
+  const t = await setup();
+  try {
+    const a = await t.open(),
+      b = await t.open();
+    await at(a, "middle line");
+    await at(b, "middle line");
+    await Promise.all([type(a, " from A"), type(b, " from B")]);
+    const asked = await Promise.any(
+      [a, b].map((p) =>
+        question(p)
+          .waitFor({ timeout: 10_000 })
+          .then(() => p),
+      ),
+    );
+    const theirs = asked === a ? "from B" : "from A";
+    await question(asked).getByRole("button", { name: "Load from disk" }).click();
+    await waitForFile(t.file, NOTE.replace("middle line", `middle line ${theirs}`), 10_000);
+    await a.waitForTimeout(1500);
+    for (const page of [a, b]) assert.equal(await told(page, "a.md").count(), 0);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 test("Keep mine while no version can be made writes nothing and says why; with room again it works", {
   skip: skip || (process.platform === "win32" && "a shell script stands in for Git"),
   timeout: 90_000,
@@ -1233,8 +1342,8 @@ test("a picture edited inside a note stays through another window's rename and t
     const a = await t.open(),
       b = await t.open();
     const figure = a.locator(".pm-doc figure.media"),
-      editor = a.locator(".pb-imgedit"),
-      save = a.locator(".pb-imgedit-foot button", { hasText: /^Save$/ });
+      editor = a.locator(".dialog.workbench"),
+      save = a.locator(".dialog.workbench .dialog-head button", { hasText: /^Save$/ });
     const rotate = async () => {
       await figure.hover();
       await figure.getByRole("button", { name: "Edit (crop, rotate)" }).click();
@@ -1244,7 +1353,7 @@ test("a picture edited inside a note stays through another window's rename and t
     await rotate();
     assert.equal(await move(b, "p.png", "q.png"), 200);
     await waitForFile(t.file, (s) => s.includes("q.png"), 10_000);
-    await a.locator('.pb-imgedit[aria-label="Edit q.png"]').waitFor({ timeout: 10_000 });
+    await a.locator('.dialog.workbench[aria-label="Edit q.png"]').waitFor({ timeout: 10_000 });
     await save.click(); // still to be saved: the turn is kept
     await editor.waitFor({ state: "detached", timeout: 15_000 });
     assert.deepEqual(size(q), [40, 60]);

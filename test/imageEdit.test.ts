@@ -65,7 +65,7 @@ test("Edit opens the picture editor; the pen and the crop are saved to the file;
     await waitForFile(note, typed);
     await figure.hover();
     await figure.getByRole("button", { name: "Edit (crop, rotate)" }).click();
-    const editor = page.locator(".pb-imgedit");
+    const editor = page.locator(".dialog.workbench");
     await editor.waitFor({ timeout: 15_000 });
     await page.locator(".shot-image svg image").first().waitFor({ state: "attached" });
     assert.equal(await editor.getAttribute("aria-label"), "Edit rig.png");
@@ -126,7 +126,7 @@ test("Edit opens the picture editor; the pen and the crop are saved to the file;
       [0.1, 0.1],
       [0.6, 0.6],
     ]);
-    await page.locator(".pb-imgedit-foot button", { hasText: /^Save$/ }).click();
+    await page.locator(".dialog.workbench .dialog-head button", { hasText: /^Save$/ }).click();
     await editor.waitFor({ state: "detached", timeout: 15_000 });
     const cropped = await look(page, "pics/rig.png", 5, 5);
     assert.ok(cropped.w < 600 && cropped.h < 400, `the file is cropped: ${cropped.w} × ${cropped.h}`);
@@ -152,7 +152,7 @@ test("the window's close asks only while something in the picture editor is chan
     await page.addInitScript(TOLD);
     await page.goto(`${app.url}?open=pictures.md&mode=blocks`);
     const figure = page.locator(".pm-doc figure.media").first(),
-      editor = page.locator(".pb-imgedit");
+      editor = page.locator(".dialog.workbench");
     const edit = async () => {
       await figure.hover();
       await figure.getByRole("button", { name: "Edit (crop, rotate)" }).click();
@@ -174,17 +174,17 @@ test("the window's close asks only while something in the picture editor is chan
     await turn();
     await page.waitForFunction(() => (window as unknown as Told).named?.length === 1);
     assert.deepEqual([await asks(), await named()], [true, ["rig.png"]]);
-    await page.locator(".pb-imgedit-foot button", { hasText: /^Reset$/ }).click();
+    await page.locator(".dialog.workbench .dialog-head button", { hasText: /^Reset$/ }).click();
     await page.waitForFunction(() => (window as unknown as Told).named?.length === 0);
     assert.equal(await asks(), false, "back as it was");
     await turn();
-    await page.locator(".pb-imgedit-foot button", { hasText: /^Cancel$/ }).click();
+    await editor.getByRole("button", { name: "Close", exact: true }).click();
     await page.getByRole("button", { name: "Discard" }).click();
     await editor.waitFor({ state: "detached" });
     assert.deepEqual([await asks(), await named()], [false, []], "given up");
     await edit();
     await turn();
-    await page.locator(".pb-imgedit-foot button", { hasText: /^Save$/ }).click();
+    await page.locator(".dialog.workbench .dialog-head button", { hasText: /^Save$/ }).click();
     await editor.waitFor({ state: "detached", timeout: 15_000 });
     assert.ok(!fs.readFileSync(file).equals(bytes), "written");
     assert.deepEqual([await asks(), await named()], [false, []], "saved");
@@ -200,7 +200,7 @@ test("the window's close asks only while something in the picture editor is chan
     await page.waitForFunction(() => (window as unknown as Told).named?.length === 0);
     assert.equal(await asks(), false);
 
-    // one that can't be written: the editor says why above its keys, the question says the same, and no toast
+    // one that can't be written: the editor says why under the picture, the question says the same, and no toast
     const kept = fs.readFileSync(file);
     await edit();
     await turn();
@@ -217,7 +217,7 @@ test("the window's close asks only while something in the picture editor is chan
     // the editor's own Save says it in the same place
     await turn();
     await said.waitFor({ state: "detached" });
-    await page.locator(".pb-imgedit-foot button", { hasText: /^Save$/ }).click();
+    await page.locator(".dialog.workbench .dialog-head button", { hasText: /^Save$/ }).click();
     await said.waitFor();
     assert.equal(await said.textContent(), why);
     assert.equal(await toasts.count(), 0, "said once");

@@ -122,7 +122,7 @@ test("the picture editor, saving on a full disk: it stays open with the edit, an
     const figure = page.locator(".pm-doc figure.media").first();
     await figure.hover();
     await figure.getByRole("button", { name: "Edit (crop, rotate)" }).click();
-    const editor = page.locator(".pb-imgedit");
+    const editor = page.locator(".dialog.workbench");
     await editor.waitFor({ timeout: 15_000 });
     await page.locator(".shot-image svg image").first().waitFor({ state: "attached" });
     await page
