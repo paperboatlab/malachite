@@ -41,6 +41,7 @@ const SLIDES = [
   "## Gone\n\n![[Missing note]]",
   "## Long\n\n![[long]]",
   "## Broken\n\n![[broken.psf]]",
+  "## Flow\n\n![[loop.psf]]",
 ];
 const talk = (slides: string[]) => `${slides.join("\n\n---\n\n")}\n`;
 const FILES: Record<string, string> = {
@@ -51,6 +52,11 @@ const FILES: Record<string, string> = {
   "arm.stl": ARM,
   "states.diagram.svg": DRAWING,
   "broken.psf": "not a flow\n",
+  "loop.psf": JSON.stringify({
+    paperboat: 1,
+    station: { name: "loop", version: "0.1.0" },
+    flow: { nodes: [{ id: "k", type: "gain", pos: [0, 0] }], edges: [] },
+  }),
 };
 
 const slide = (page: Page, n: number) => page.locator(".slide").nth(n - 1);
@@ -136,7 +142,7 @@ test("cards and cells on slides are live, stand whole, and change nothing", { sk
     // its content alone: no line that names the file; the curves' names stay, the keys come under the pointer or with
     // the keyboard, over the drawing, and take no room
     const bar = plot.locator(".pb-plot2d-bar"),
-      open = plot.locator(".chd .row-end");
+      open = plot.locator(".chd .row-end .key");
     assert.equal(await plot.locator(".chd .rpath").isVisible(), false);
     assert.deepEqual(await plot.locator(".pb-plot-signame").allInnerTexts(), ["angle", "arm"]);
     await page.mouse.move(0, 0);
@@ -150,7 +156,7 @@ test("cards and cells on slides are live, stand whole, and change nothing", { sk
     assert.equal(await height(), atRest, "nothing jumps");
     await page.mouse.move(0, 0);
     await opacity(open, "0");
-    await open.getByRole("button", { name: "Open the file" }).focus();
+    await open.focus();
     await opacity(open, "1");
     await page.evaluate(() => (document.activeElement as HTMLElement).blur());
 
@@ -199,6 +205,25 @@ test("cards and cells on slides are live, stand whole, and change nothing", { sk
     await show(page, 7);
     await slide(page, 7).getByText("not in the hub (yet)").click();
     assert.equal(fs.existsSync(path.join(hub, "Missing note.md")), false);
+
+    // a card's menu: its key comes under the pointer, and stays while the menu is open and the pointer out in it
+    await show(page, 10);
+    const flow = slide(page, 10).locator(".slide-block.card"),
+      menu = flow.getByRole("button", { name: "loop.psf actions" });
+    await flow.locator(".fp-wrap").waitFor();
+    await page.mouse.move(0, 0);
+    await opacity(menu, "0");
+    await flow.locator(".fp-wrap").hover();
+    await opacity(menu, "1");
+    await menu.click();
+    await page.getByRole("menu").waitFor();
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(400);
+    await opacity(menu, "1");
+    await page.keyboard.press("Escape");
+    await page.getByRole("menu").waitFor({ state: "detached" });
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await opacity(menu, "0");
 
     // a card with a fault says what is wrong, and which file it is
     await show(page, 9);
