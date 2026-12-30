@@ -110,6 +110,16 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .slide .pm-doc input[type="checkbox"] { width: calc(13px * var(--note-scale)); height: calc(13px * var(--note-scale)); }
 .slide-short { position: absolute; left: 10px; bottom: 6px; display: flex; align-items: center; gap: 6px; margin: 0; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--surface-raised); font: var(--size-meta) var(--font-mono); color: var(--danger-text); }
 .slide-count { padding: 0 4px; white-space: nowrap; }
+/* a block that doesn't fit, and the one picked from the list on the Slides key */
+.slide-block.short { position: relative; outline: 3px solid var(--danger); outline-offset: -3px; }
+.slide-block.short::after { content: ""; position: absolute; inset: auto 0 0; height: 28px; background: linear-gradient(transparent, color-mix(in srgb, var(--danger) 30%, transparent)); pointer-events: none; }
+.slide [data-found] { outline: 4px solid var(--accent); outline-offset: -4px; }
+/* where the note's blocks are measured while the slides don't show (slideCheck.ts) */
+.slide-measure { position: absolute; left: -20000px; top: 0; visibility: hidden; pointer-events: none; }
+.slides-key { display: inline-flex; }
+.slides-problems { display: flex; flex-direction: column; gap: 2px; min-width: 220px; max-width: 320px; }
+.slides-problems button { all: unset; cursor: pointer; padding: 4px 6px; border-radius: var(--radius-sm); }
+.slides-problems button:is(:hover, :focus-visible) { background: var(--surface-sunken); }
 @container (max-width: 650px) {
   .efoot { gap: 4px; }
 }

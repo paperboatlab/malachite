@@ -6,28 +6,16 @@ import { Icon } from "@paperboatlab/ui";
 import { Board } from "@paperboatlab/ui/board";
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { blockText, parse } from "../shared/noteDocument.ts";
-import { arrange, SLIDE, type SlideBlock, slidesOf } from "../shared/slides.ts";
+import { arrange, problemsOf, SLIDE, type SlideBlock, type SlideProblem, slidesOf } from "../shared/slides.ts";
+import { tooWide } from "./slideCheck.ts";
+import { pxTall, rowsOf, STYLE } from "./slidePage.ts";
 import { count } from "./viewFiles.ts";
 
 /** A slide is paper in both themes: its own theme, whatever the window's. */
 export const THEME = "light";
-/** The margins round a slide's grid and the gap between its cells, in the page's own px. */
-const PAGE = { side: 80, top: 48, gap: 18 };
-const ROW = (SLIDE.height - 2 * PAGE.top - (SLIDE.rows - 1) * PAGE.gap) / SLIDE.rows;
 /** How large a card's and a cell's own words and keys are drawn, against a note's: smaller only where they don't fit,
  *  and never smaller than in the note. */
 const LARGE = 2;
-/** The px `rows` rows take. */
-const pxOf = (rows: number) => rows * ROW + (rows - 1) * PAGE.gap;
-/** The rows a block `height` px tall takes (a px of rounding is not a row more). */
-const rowsOf = (height: number) => Math.max(1, Math.ceil((height + PAGE.gap - 1) / (ROW + PAGE.gap)));
-const STYLE = {
-  "--slide-width": `${SLIDE.width}px`,
-  "--slide-ratio": `${SLIDE.width} / ${SLIDE.height}`,
-  "--slide-side": `${PAGE.side}px`,
-  "--slide-top": `${PAGE.top}px`,
-  "--slide-gap": `${PAGE.gap}px`,
-} as CSSProperties;
 
 type Drawn = SlideBlock & { text: string };
 type Draw = (markdown: string, label: string) => ReactNode;
@@ -37,6 +25,9 @@ export function Slides({
   draw,
   onOpen,
   onShown,
+  there,
+  onChecked,
+  go,
 }: {
   /** The note, as it is now. */
   text: string;
@@ -46,14 +37,31 @@ export function Slides({
   onOpen: (at: number) => void;
   /** The slide in the middle of the page, from 1, and how many there are. */
   onShown: (n: number, of: number) => void;
+  /** Whether an embed's target is there. */
+  there: (target: string, wiki: boolean) => boolean;
+  /** What is wrong with the slides, as measured. */
+  onChecked: (problems: SlideProblem[]) => void;
+  /** A problem picked from the list: its block in sight and marked for a moment. */
+  go: SlideProblem | null;
 }) {
-  const slides = useMemo(() => {
-    const doc = parse(text);
-    return slidesOf(doc)?.map((blocks) =>
-      blocks.map((b): Drawn => ({ ...b, text: blockText(b.node, doc.attrs.eol, doc.attrs.orig) })),
-    );
-  }, [text]);
+  const doc = useMemo(() => parse(text), [text]);
+  const slides = useMemo(
+    () =>
+      slidesOf(doc)?.map((blocks) =>
+        blocks.map((b): Drawn => ({ ...b, text: blockText(b.node, doc.attrs.eol, doc.attrs.orig) })),
+      ),
+    [doc],
+  );
   const of = slides?.length ?? 0;
+  // the blocks that don't fit, as each slide measures them
+  const [shorts, setShorts] = useState<ReadonlyMap<number, number[]>>(new Map());
+  const short = (n: number, ats: number[]) =>
+    setShorts((was) => (String(was.get(n) ?? []) === String(ats) ? was : new Map(was).set(n, ats)));
+  const problems = useMemo(
+    () => problemsOf(doc, new Set([...shorts].flatMap(([n, ats]) => (n <= of ? ats : []))), there),
+    [doc, shorts, of, there],
+  );
+  useEffect(() => onChecked(problems), [problems]);
   const page = useRef<HTMLDivElement>(null);
   const [middle, setMiddle] = useState(0);
   const look = () => {
@@ -74,6 +82,21 @@ export function Slides({
     return () => watch.disconnect();
   }, [of]);
   useEffect(() => onShown(Math.min(middle, of - 1) + 1, of), [middle, of]);
+  useEffect(() => {
+    const slide = go && page.current?.querySelector(`.slide[data-slide="${go.slide}"]`);
+    if (!slide) return;
+    slide.scrollIntoView({ block: "nearest" });
+    // a block that was left out has no place to mark: the slide's line that says so
+    const block = slide.querySelector<HTMLElement>(`[data-at="${go.at}"]`) ?? slide.querySelector(".slide-short");
+    if (!(block instanceof HTMLElement)) return;
+    block.dataset.found = "";
+    const done = () => delete block.dataset.found;
+    const late = window.setTimeout(done, 1500);
+    return () => {
+      clearTimeout(late);
+      done();
+    };
+  }, [go]);
   if (!slides)
     return (
       <div className="slides empty">
@@ -85,7 +108,7 @@ export function Slides({
     <section className="slides" aria-label="Slides" tabIndex={0} ref={page} onScroll={look}>
       {slides.map((blocks, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a slide is its place in the note
-        <Slide key={i} n={i + 1} current={i === middle} blocks={blocks} draw={draw} onOpen={onOpen} />
+        <Slide key={i} n={i + 1} current={i === middle} blocks={blocks} draw={draw} onOpen={onOpen} onShort={short} />
       ))}
     </section>
   );
@@ -97,12 +120,15 @@ function Slide({
   blocks,
   draw,
   onOpen,
+  onShort,
 }: {
   n: number;
   current: boolean;
   blocks: Drawn[];
   draw: Draw;
   onOpen: (at: number) => void;
+  /** The places of the blocks of the slide that don't fit. */
+  onShort: (n: number, ats: number[]) => void;
 }) {
   // a block's id is its words and which of the slide's it is with them: typing elsewhere leaves its editor be
   const ids = useMemo(() => {
@@ -131,12 +157,14 @@ function Slide({
   const places = arrange(blocks, (b) => rowsOf(heights.get(ids.get(b)!) ?? 0));
   const shown = blocks.flatMap((b, i) => (places[i] ? [{ id: ids.get(b)!, block: b, place: places[i] }] : []));
   // words are never gone without a sign: a block the slide has no room for, and one it cuts off (a card fits its place)
-  const gone = blocks.length - shown.length,
+  const gone = blocks.filter((_, i) => !places[i]),
     cut = shown.filter((x) =>
       x.block.kind === "card" || x.block.kind === "cell"
         ? over.has(x.id)
         : rowsOf(heights.get(x.id) ?? 0) > x.place.height,
-    ).length;
+    );
+  const short = [...gone, ...cut.map((x) => x.block)].map((b) => b.at).sort((a, b) => a - b);
+  useEffect(() => onShort(n, short), [n, String(short)]);
   return (
     <div className={`slide theme-${THEME}${current ? " current" : ""}`} data-slide={n} style={STYLE}>
       <Board
@@ -160,9 +188,11 @@ function Slide({
           return (
             <Block
               kind={x.block.kind}
+              at={x.block.at}
+              short={cut.includes(x)}
               centred={x.place.centred}
               // a card has its place; a cell takes its height, down to the slide's foot at the most
-              room={pxOf(x.block.kind === "cell" ? SLIDE.rows - x.place.row : x.place.height)}
+              room={pxTall(x.block.kind === "cell" ? SLIDE.rows - x.place.row : x.place.height)}
               onHeight={(h) => measured(x.id, h)}
               onOver={(is) => overflows(x.id, is)}
               onOpen={() => onOpen(x.block.at)}
@@ -172,11 +202,14 @@ function Slide({
           );
         }}
       />
-      {(gone > 0 || cut > 0) && (
+      {(gone.length > 0 || cut.length > 0) && (
         <p className="slide-short" role="status">
           <Icon name="warning" />
           No room:{" "}
-          {[gone && `${count(gone, "block")} not shown`, cut && `${count(cut, "block")} cut off`]
+          {[
+            gone.length && `${count(gone.length, "block")} not shown`,
+            cut.length && `${count(cut.length, "block")} cut off`,
+          ]
             .filter(Boolean)
             .join(", ")}
         </p>
@@ -187,6 +220,8 @@ function Slide({
 
 function Block({
   kind,
+  at,
+  short,
   centred,
   room,
   onHeight,
@@ -195,6 +230,10 @@ function Block({
   children,
 }: {
   kind: SlideBlock["kind"];
+  /** Its place among the note's blocks. */
+  at: number;
+  /** It doesn't fit its place: marked. */
+  short: boolean;
   centred?: true;
   /** The px of the page it may take. */
   room: number;
@@ -218,7 +257,7 @@ function Block({
     const lines = [...el.querySelectorAll<HTMLElement>(".cm-scroller")],
       by = Math.max(height / room, ...lines.map((l) => (l.clientWidth ? l.scrollWidth / l.clientWidth : 0)));
     if (by > 1.01 && zoom > 1) setZoom(Math.max(1, Math.floor((zoom / by) * 50) / 50));
-    else onOver(by > 1.01);
+    else onOver(height > room + 1 || tooWide(el));
   };
   useLayoutEffect(() => {
     const watch = new ResizeObserver(() => measure.current());
@@ -233,7 +272,8 @@ function Block({
     <div
       // `pb-tile`: a plot on a card, or in a cell's result, has its bar over the drawing, under the pointer, as on a
       // small Board card
-      className={`slide-block ${kind}${large > 1 ? " pb-tile" : ""}${centred ? " centred" : ""}`}
+      className={`slide-block ${kind}${large > 1 ? " pb-tile" : ""}${centred ? " centred" : ""}${short ? " short" : ""}`}
+      data-at={at}
       onDoubleClick={(e) => {
         if (!(e.target as Element).closest("button, a, input, select, textarea, summary")) onOpen();
       }}

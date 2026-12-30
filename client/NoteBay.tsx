@@ -28,6 +28,7 @@ import { fileIconFor } from "@paperboatlab/ui/files";
 import { folderOf } from "@paperboatlab/ui/hub";
 import { baseName } from "@paperboatlab/ui/workspace";
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -40,6 +41,8 @@ import {
 } from "react";
 import { diagramPath, linkPath } from "../shared/diagram.ts";
 import { LANGS } from "../shared/langs.ts";
+import type { SlideProblem } from "../shared/slides.ts";
+import { isWebAddress } from "../shared/wikilink.ts";
 import { type Cell, type HubConf, type Item, type Links, type NoteData, type Props, type Run } from "./api.ts";
 import type { Mode } from "./commands.ts";
 import { DiagramFile } from "./Diagram.tsx";
@@ -57,7 +60,9 @@ import { NOTE_SIZES } from "./noteSize.ts";
 import { PointerMenu } from "./PointerMenu.tsx";
 import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
+import { useNoteCheck } from "./slideCheck.ts";
 import { Slides, THEME as SLIDE_THEME } from "./Slides.tsx";
+import { SlidesKey } from "./SlidesKey.tsx";
 import { usePrinting } from "./usePrinting.ts";
 import { count, statuses, valuesIn } from "./viewFiles.ts";
 
@@ -152,6 +157,8 @@ export type NoteBayProps = {
     },
     run: (c: Cell) => void,
   ) => ReactNode;
+  /** The hub's file an embed's target is; null: none. */
+  embedPath: (target: string, wiki: boolean) => string | null;
   restored: number;
   ro: boolean;
   runs: Record<string, Run>;
@@ -226,6 +233,7 @@ export function NoteBay(o: NoteBayProps) {
     plainView,
     prose,
     renderEmbed,
+    embedPath,
     restored,
     ro,
     showVersions,
@@ -316,6 +324,23 @@ export function NoteBay(o: NoteBayProps) {
   const inSlides = mode === "slides" && !!note;
   const [onSlide, setOnSlide] = useState({ n: 0, of: 0 }); // the slide in the middle of the page, and how many
   const goTo = useRef<number | undefined>(undefined); // the block a double click on a slide asked for
+  // what is wrong with the slides, counted by the view that shows (in Edit source: as last counted); the one picked
+  const [problems, setProblems] = useState<SlideProblem[]>([]);
+  const [found, setFound] = useState<SlideProblem | null>(null);
+  const [editorMade, setEditorMade] = useState(0);
+  const report = useCallback(
+    (next: SlideProblem[]) => setProblems((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next)),
+    [],
+  );
+  const pathOf = useRef(embedPath);
+  pathOf.current = embedPath;
+  const there = useCallback(
+    (target: string, wiki: boolean) => isWebAddress(target) || !!pathOf.current(target, wiki),
+    [items, current],
+  );
+  useEffect(() => setProblems([]), [current]);
+  useEffect(() => setFound(null), [current, mode]);
+  useNoteCheck(blocksApi, editorMade, there, report);
   // the code on a slide in the slide's theme (kept: an editor colours again for a new one)
   const paper = useMemo(
     () => paletteOf(look.settings.theme, SLIDE_THEME, look.settings.themes),
@@ -399,22 +424,18 @@ export function NoteBay(o: NoteBayProps) {
                 </span>
               )}
               {note && !gone && (
-                <Key
-                  size="sm"
-                  icon="a-board"
-                  aria-pressed={mode === "slides"}
-                  disabled={!slides && mode !== "slides"}
-                  onClick={() => setMode(mode === "slides" ? "blocks" : "slides")}
-                  title={
-                    mode === "slides"
-                      ? "Back to the note"
-                      : slides
-                        ? "Show the note as slides"
-                        : "No separator yet: type --- on an empty line where the next slide begins"
-                  }
-                >
-                  Slides
-                </Key>
+                <SlidesKey
+                  shown={mode === "slides"}
+                  there={slides}
+                  problems={slides ? problems : []}
+                  onToggle={() => setMode(mode === "slides" ? "blocks" : "slides")}
+                  onGo={(p) => {
+                    if (mode === "slides") return setFound({ ...p });
+                    if (mode === "blocks") return blocksApi.current?.goTo(p.at);
+                    goTo.current = p.at;
+                    setMode("blocks");
+                  }}
+                />
               )}
               {note && !note.sealed && !ro && !gone && (
                 <Key
@@ -510,6 +531,7 @@ export function NoteBay(o: NoteBayProps) {
                   states={docStates}
                   onReady={(a) => {
                     blocksApi.current = a;
+                    setEditorMade((n) => n + 1);
                     if (goTo.current !== undefined) a.goTo(goTo.current);
                     goTo.current = undefined;
                     if (made.current?.path === note.path) {
@@ -568,6 +590,9 @@ export function NoteBay(o: NoteBayProps) {
                 setMode("blocks");
               }}
               onShown={(n, of) => setOnSlide((was) => (was.n === n && was.of === of ? was : { n, of }))}
+              there={there}
+              onChecked={report}
+              go={found}
             />
           )}
           {note &&

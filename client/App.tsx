@@ -1037,6 +1037,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     noteMenu,
     pictureDialog,
     renderEmbed,
+    embedPath,
     setProps,
     toc,
   } = useNoteEditing({
@@ -1388,6 +1389,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     plainView,
                     prose,
                     renderEmbed,
+                    embedPath,
                     restored,
                     ro,
                     showVersions,

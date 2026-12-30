@@ -32,13 +32,13 @@ function draws(node: Node) {
   return node.type !== schema.nodes.paragraph || node.content.size > 0;
 }
 
-/** The note's slides, cut where the note draws a separator (`---`); null when it has none. Nothing before the first
- *  one, or after the last, is no slide; nothing between two is an empty one. */
-export function slidesOf(doc: Node): SlideBlock[][] | null {
+/** The note's slides, each with the separator it starts at (its place among the note's blocks); null without one.
+ *  Nothing before the first separator, or after the last, is no slide; nothing between two is an empty one. */
+function cut(doc: Node): { at: number; blocks: SlideBlock[] }[] | null {
   const cells = new Set(cellBlocks(doc));
-  const slides: SlideBlock[][] = [[]];
+  const slides: { at: number; blocks: SlideBlock[] }[] = [{ at: 0, blocks: [] }];
   doc.forEach((node, pos, at) => {
-    if (node.type === schema.nodes.horizontal_rule) slides.push([]);
+    if (node.type === schema.nodes.horizontal_rule) slides.push({ at, blocks: [] });
     else if (draws(node)) {
       const kind = cells.has(pos)
         ? "cell"
@@ -47,13 +47,71 @@ export function slidesOf(doc: Node): SlideBlock[][] | null {
           : node.type === schema.nodes.embed
             ? "card"
             : "text";
-      slides[slides.length - 1].push({ kind, node, at });
+      slides[slides.length - 1].blocks.push({ kind, node, at });
     }
   });
   if (slides.length === 1) return null;
-  if (!slides[slides.length - 1].length) slides.pop();
-  if (slides.length > 1 && !slides[0].length) slides.shift();
+  if (!slides[slides.length - 1].blocks.length) slides.pop();
+  if (slides.length > 1 && !slides[0].blocks.length) slides.shift();
   return slides;
+}
+
+/** The note's slides, cut where the note draws a separator (`---`); null when it has none. */
+export function slidesOf(doc: Node): SlideBlock[][] | null {
+  return cut(doc)?.map((s) => s.blocks) ?? null;
+}
+
+/** What is wrong with a slide: `text`, `cell` and `card` don't fit, `missing` names a file the hub hasn't, `empty` has
+ *  nothing on it. `slide` is from 1, `at` the block's place among the note's (an empty slide's: its separator). */
+export type SlideProblem = { slide: number; at: number } & (
+  | { what: "text" | "cell" | "empty" }
+  | { what: "card" | "missing"; name: string }
+);
+
+/** The files a block embeds: a card, a picture in a line, `![[…]]` inside a sentence. */
+function embeds(node: Node): { target: string; wiki: boolean }[] {
+  const found: { target: string; wiki: boolean }[] = [];
+  const look = (n: Node) => {
+    if (n.type === schema.nodes.embed && !n.attrs.draft)
+      found.push({ target: n.attrs.target as string, wiki: n.attrs.wiki as boolean });
+    else if (n.type === schema.nodes.image) found.push({ target: n.attrs.src as string, wiki: false });
+    else if (n.type === schema.nodes.lit && (n.attrs.src as string).startsWith("![["))
+      found.push({ target: (n.attrs.src as string).slice(3, -2).split(/[#|]/)[0].trim(), wiki: true });
+  };
+  look(node);
+  node.descendants(look);
+  return found;
+}
+const named = (target: string) => target.slice(target.lastIndexOf("/") + 1);
+
+/** The list on the Slides button, in the slides' order, each line of it once a slide. `short` holds the places of the blocks that don't fit (the page
+ *  measures them); `there` says whether an embed's target is there. */
+export function problemsOf(
+  doc: Node,
+  short: ReadonlySet<number>,
+  there: (target: string, wiki: boolean) => boolean,
+): SlideProblem[] {
+  const found = (cut(doc) ?? []).flatMap(({ at, blocks }, i): SlideProblem[] => {
+    const slide = i + 1;
+    if (!blocks.length) return [{ slide, at, what: "empty" }];
+    return blocks.flatMap((b): SlideProblem[] => {
+      const files = embeds(b.node),
+        gone = files.filter((f) => !there(f.target, f.wiki));
+      const out: SlideProblem[] = gone.map((f) => ({ slide, at: b.at, what: "missing", name: named(f.target) }));
+      if (short.has(b.at))
+        out.push(
+          b.kind === "card"
+            ? { slide, at: b.at, what: "card", name: named(files[0].target) }
+            : { slide, at: b.at, what: b.kind === "cell" ? "cell" : "text" },
+        );
+      return out;
+    });
+  });
+  const seen = new Set<string>();
+  return found.filter((p) => {
+    const line = `${p.slide} ${p.what} ${"name" in p ? p.name : ""}`;
+    return !seen.has(line) && !!seen.add(line);
+  });
 }
 
 /** A slide that arranges itself: a place for each of its blocks, null for one it has no room left for. `rows` says how
