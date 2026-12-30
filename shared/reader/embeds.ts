@@ -14,7 +14,7 @@ import { flowPreviewSvg } from "@paperboatlab/ui/flowpreview";
 import { graphProblem, parseFlow, parsePss, type FlowFile, type FlowFileGraph } from "@paperboatlab/ui/flowfile";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { endState, madeBy, type ResultsFacts, type ResultsState, sourceState } from "@paperboatlab/ui/results";
-import { cardState, runResults } from "../cells.ts";
+import { cardState, FIGURE, runResults } from "../cells.ts";
 import { split } from "../frontmatter.ts";
 import type { Cell, Output, Run, StationInfo } from "../types.ts";
 import { csvRows, headings, modelica, section } from "./content.ts";
@@ -77,6 +77,8 @@ export type ReaderHub = {
   /** A page whose plots are live (a note exported as HTML): takes along `data`, what the plot of `path` is drawn from
    *  (its size in bytes when too much to read), or says why the plot stays a still picture. */
   live?: (path: string, data: Uint8Array | number) => string | undefined;
+  /** As `live`, for a JulixPlot figure a cell drew: what the page calls its file, or why it stays a picture. */
+  figure?: (file: string) => { name?: string; why?: string };
   /** Whether the reader leaves this hub path out (reader.toml's `hidden`): no link to it, no line of a toctree list. */
   hidden?: (path: string) => boolean;
   /** The app that opens a file of another kind (`Simplicial`), installed or not. */
@@ -194,20 +196,31 @@ function textOf(hub: ReaderHub, p: string): { text: string } | { why: string } {
 
 /** One piece of a cell's output, as the page's Out: a picture shows itself; HTML from a runtime is not trusted, its
  *  text stands in. */
-export function outputHtml(o: Output): string {
+export function outputHtml(o: Output, hub?: Pick<ReaderHub, "figure">): string {
   if (o.type === "stream") return `<pre class="stream ${esc(o.name)}">${esc(o.text)}</pre>`;
   if (o.type === "error")
     return `<pre class="err"><b>${esc(o.error.type ? `${o.error.type}: ` : "")}${esc(o.error.message)}</b>${o.error.traceback ? esc(`\n${o.error.traceback}`) : ""}</pre>`;
   const d = o.data,
     alt = esc(d["text/plain"] ?? "image");
+  // a figure's picture holds the place the figure is drawn over (client/figureSlot.ts)
+  const screen = (cls: string, src: string) => {
+    const img = `<img alt="${alt}" src="${src}">`,
+      file = d[FIGURE] ? hub?.figure?.(d[FIGURE]) : undefined;
+    if (file?.name !== undefined)
+      return `<div class="${cls}"><div class="figure-slot" data-figure="${esc(file.name)}">${img}</div></div>`;
+    return `<div class="${cls}">${img}</div>${file?.why ? `<div class="ofoot plot-why">${esc(file.why)}</div>` : ""}`;
+  };
   if (d["image/png"] && /^[A-Za-z0-9+/=\s]+$/.test(d["image/png"]))
-    return `<div class="screen"><img alt="${alt}" src="data:image/png;base64,${d["image/png"].replace(/\s/g, "")}"></div>`;
+    return screen("screen", `data:image/png;base64,${d["image/png"].replace(/\s/g, "")}`);
   if (d["image/svg+xml"])
-    return `<div class="screen paper pb-paper-light"><img alt="${alt}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(d["image/svg+xml"])}"></div>`;
+    return screen(
+      "screen paper pb-paper-light",
+      `data:image/svg+xml;charset=utf-8,${encodeURIComponent(d["image/svg+xml"])}`,
+    );
   return `<pre class="val">${esc(d["text/plain"] ?? "")}</pre>`;
 }
-const outputs = (r: Run | undefined, cls = "out") =>
-  r?.outputs.length ? `<div class="${cls}">${r.outputs.map(outputHtml).join("")}</div>` : "";
+const outputs = (hub: ReaderHub, r: Run | undefined, cls = "out") =>
+  r?.outputs.length ? `<div class="${cls}">${r.outputs.map((o) => outputHtml(o, hub)).join("")}</div>` : "";
 const foot = (r: Run | undefined) =>
   r?.runtime
     ? `<div class="ofoot">${esc(`${r.runtime.name} ${r.runtime.version} · ${r.runtime.backend}`)}${r.ran ? ` · ran ${ranTime(r.ran, false, esc(r.ran.slice(0, 16).replace("T", " ")))}` : ""}${r.state === "failed" ? " · failed" : ""}</div>`
@@ -227,7 +240,7 @@ export function cellHtml(hub: ReaderHub, lang: string, text: string): string {
   return (
     `<div class="cell static" role="group" aria-label="Cell ${i >= 0 ? i + 1 : ""}, ${esc(lang)}">` +
     `<div class="chd"><span class="tag">${esc(lang)}</span><span>[${i >= 0 ? i + 1 : "·"}]</span>${done?.ms !== undefined ? `<span>· ${done.ms < 1000 ? `${done.ms} ms` : `${(done.ms / 1000).toFixed(1)} s`}</span>` : ""}</div>` +
-    `${code(lang, text)}${outputs(done)}${foot(done)}</div>`
+    `${code(lang, text)}${outputs(hub, done)}${foot(done)}</div>`
   );
 }
 
@@ -260,10 +273,10 @@ function runCardHtml(hub: ReaderHub, p: string): string {
       : "") +
     (state === "never" || (state === "busy" && !good) ? `<div class="rnever"><b>Not run yet</b></div>` : "") +
     (state !== "never"
-      ? outputs(shown, state === "stale" ? "out prev" : "out") + runResultsHtml(hub, shown, state === "stale")
+      ? outputs(hub, shown, state === "stale" ? "out prev" : "out") + runResultsHtml(hub, shown, state === "stale")
       : "") +
     (state === "error" && good
-      ? `<div class="olabel">the last good result is kept</div>${outputs(good, "out prev")}`
+      ? `<div class="olabel">the last good result is kept</div>${outputs(hub, good, "out prev")}`
       : "") +
     foot(shown) +
     `</div>`

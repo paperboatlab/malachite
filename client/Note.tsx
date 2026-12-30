@@ -23,7 +23,7 @@ import { cardState, FIGURE, runResults } from "../shared/cells.ts";
 import { localRan } from "../shared/reader/ranTime.ts";
 import type { Cell, NoteData, Output, Props, Run } from "./api.ts";
 import { webCellHash } from "./cellHash.ts";
-import { figureSlot } from "./figureSlot.ts";
+import { figureOf, figureSlot } from "./figureSlot.ts";
 import { cellRestriction, noCells } from "./guest.ts";
 
 const PROPS: Record<string, [IconName, string]> = {
@@ -191,7 +191,13 @@ const FIGURE_JS = new URL("figure.js", import.meta.url).href;
 /** A figure's picture, and over it the figure itself, to zoom and turn, once it is on screen (figureSlot.ts). */
 function FigureOut({ figure, label, children }: { figure: string; label: string; children: ReactNode }) {
   const slot = useRef<HTMLDivElement>(null);
-  useEffect(() => figureSlot(slot.current!, figure, label, FIGURE_JS), [figure, label]);
+  useEffect(
+    () =>
+      figureSlot(slot.current!, async () =>
+        figureOf((await import(FIGURE_JS)) as typeof import("./figureScript.tsx"), figure, label),
+      ),
+    [figure, label],
+  );
   return (
     <div className="figure-slot" ref={slot}>
       {children}
