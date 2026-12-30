@@ -28,8 +28,8 @@ export function useDraft(o: {
   session?: (path: string) => LiveSession | undefined;
   /** Why nothing here may be saved (an example), read as a save starts. */
   locked: () => string | undefined;
-  /** A file saved by this page. */
-  onSaved: (path: string) => void;
+  /** A file saved by this page; `text`: what it holds now, when this page sent it. */
+  onSaved: (path: string, text?: string) => void;
   /** A save of this page's made a file's text `now`, typed on `was`. */
   wrote: (path: string, was: string, now: string) => void;
   /** A save said its file is called `to` now: the whole window follows (and calls `moved` here). */
@@ -275,7 +275,7 @@ export function useDraft(o: {
           mark();
         }
         if (draft.current?.path === p && draft.current.text === text) dropDraft(); // typed on while it saved: that stays to save next
-        on.current.onSaved(p);
+        on.current.onSaved(p, text);
         savedAgain(p);
       } catch (e) {
         markUnsent(p, textOf(p) !== undefined); // not: dropped while it was on its way

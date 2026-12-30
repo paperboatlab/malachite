@@ -178,6 +178,10 @@ export type BlockApi = {
   canRedo: () => boolean;
   /** The caret where the screen point is (a right click's Note menu inserts there). */
   caretAt: (x: number, y: number) => void;
+  /** The caret in the block that is `at` among the note's, and that block in sight. */
+  goTo: (at: number) => void;
+  /** The note as it is drawn: its doc, the element it is drawn in, and that of the block that is `at` among it. */
+  drawing: () => { doc: Node; root: HTMLElement; block: (at: number) => HTMLElement | null } | null;
   /** Ctrl F's bar (Edit › Find and replace, the window's: a read-only note takes no keys of its own). */
   find: () => void;
   /** A note just made (New note, From a template): the focus in it, the caret at the end of its title (its first
@@ -1355,6 +1359,12 @@ export function BlockEditor({
     let hidePeers = showPeers(session);
     viewRef.current = view;
     setView(view);
+    /** Where the block that is `at` among the note's begins. */
+    const posOf = (at: number) => {
+      let pos = 0;
+      for (let i = 0; i < at; i++) pos += view.state.doc.child(i).nodeSize;
+      return pos;
+    };
     onReady?.({
       // (each a no-op once the note is closed: the app may still hold this api a moment)
       setFront: (front) => {
@@ -1398,6 +1408,27 @@ export function BlockEditor({
         if (p) view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(p.pos))));
         view.focus();
       },
+      goTo: (at) => {
+        if (view.isDestroyed || at >= view.state.doc.childCount) return;
+        const pos = posOf(at);
+        const node = view.state.doc.child(at);
+        view.dispatch(
+          view.state.tr
+            .setSelection(
+              node.isAtom ? NodeSelection.create(view.state.doc, pos) : Selection.near(view.state.doc.resolve(pos)),
+            )
+            .scrollIntoView(),
+        );
+        view.focus();
+      },
+      drawing: () =>
+        view.isDestroyed
+          ? null
+          : {
+              doc: view.state.doc,
+              root: view.dom,
+              block: (at) => (at < view.state.doc.childCount ? (view.nodeDOM(posOf(at)) as HTMLElement | null) : null),
+            },
       find: () => setFinding(true),
       start: () => {
         if (view.isDestroyed) return;

@@ -19,8 +19,19 @@ export function plotOf(text: string): { series: PlotSeries[]; xlabel: string } |
 }
 
 /** A CSV's numeric columns against its first: what a run left behind, at a glance. In a note, which scrolls, `wheel` is
- * "ctrl": the plot zooms with Ctrl and the wheel. */
-export function CsvPlot({ text, wheel }: { text: string; wheel?: "ctrl" }) {
+ * "ctrl": the plot zooms with Ctrl and the wheel. `paper`: a background the plot is drawn for, else the page's.
+ * `bare`: no line round it. */
+export function CsvPlot({
+  text,
+  wheel,
+  paper,
+  bare,
+}: {
+  text: string;
+  wheel?: "ctrl";
+  paper?: string;
+  bare?: boolean;
+}) {
   const plot = useMemo(() => plotOf(text), [text]);
   if (!plot) return null;
   return (
@@ -29,7 +40,13 @@ export function CsvPlot({ text, wheel }: { text: string; wheel?: "ctrl" }) {
         wheel={wheel}
         series={plot.series}
         // a column name is plain text: sleep_h is not a subscript (malachite#111)
-        axes={{ interpreter: "none", xlabel: { text: plot.xlabel }, legend: { show: plot.series.length > 1 } }}
+        axes={{
+          interpreter: "none",
+          xlabel: { text: plot.xlabel },
+          legend: { show: plot.series.length > 1 },
+          background: paper,
+          box: !bare,
+        }}
       />
     </div>
   );

@@ -315,7 +315,7 @@ export function useNoteEditing(o: NoteEditingOf) {
     unsaved: o.onPicture,
   });
   // how an embed is drawn (embedViews.tsx): media, another kind of file, a run card, a diagram, a draft
-  const { mediaFor, renderEmbed } = embedViews({
+  const { mediaFor, renderEmbed, embedPath } = embedViews({
     note,
     current,
     items,
@@ -513,6 +513,7 @@ export function useNoteEditing(o: NoteEditingOf) {
     noteKeys,
     noteMenu,
     renderEmbed,
+    embedPath,
     setProps,
     toc,
   };

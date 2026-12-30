@@ -165,6 +165,8 @@ export function embedViews(env: EmbedEnv) {
       draft?: boolean;
       accept?: string | null;
       inline?: boolean;
+      /** Only shown (a slide): nothing here changes the note or a file of the hub. */
+      still?: boolean;
       set?: (a: { draft?: boolean; alt?: string }) => void;
       remove?: () => void;
     },
@@ -254,7 +256,7 @@ export function embedViews(env: EmbedEnv) {
       c = p ? note.cells.find((x) => x.file === p) : undefined,
       to = p ? "" : createPath(e.target, e.wiki, note.path);
     const create =
-      to && startable(to) && !ro ? (
+      to && startable(to) && !ro && !e.still ? (
         <button type="button" className="embed-card miss" title={`Create ${to}`} onClick={() => onLink(to, true, true)}>
           <b>{e.target}</b>
           <small>not written yet · click to create {to}</small>
@@ -273,7 +275,7 @@ export function embedViews(env: EmbedEnv) {
           states={states}
           alt={e.alt}
           src={p ? api.raw(p, items.find((i) => i.path === p)?.mtime) : ""}
-          readOnly={fixed}
+          readOnly={fixed || !!e.still}
           why={locked}
           load={(at) => api.text(at)}
           backup={(at, text) => keepBackup(at)(text)}
