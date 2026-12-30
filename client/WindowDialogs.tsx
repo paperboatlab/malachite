@@ -16,7 +16,7 @@ import type { Mode } from "./commands.ts";
 import type { RegistryApp } from "./files.tsx";
 import { GUIDE_ITEMS, HELP } from "./help.ts";
 import { usePaperboatRows } from "./paperboatRows.ts";
-import { FIRST } from "./searchItems.ts";
+import { FIRST, hubSteps } from "./searchItems.ts";
 import { type HubPageActs, SettingsDialog, settingRows } from "./SettingsDialog.tsx";
 import { useDialogs } from "./state/context.tsx";
 
@@ -99,7 +99,7 @@ export function WindowDialogs(o: WindowDialogsProps) {
             items={found}
             app="malachite"
             footer={(sel) => exampleFooter(examples, sel)}
-            start={firstSteps(ws ? FIRST.hub : FIRST.none, found)}
+            start={firstSteps(ws ? hubSteps(found) : FIRST.none, found)}
             onClose={() => setSearch(false)}
           />
         </HelpScope>

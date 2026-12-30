@@ -37,8 +37,8 @@ import {
 } from "@paperboatlab/ui/workspace";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { split } from "../shared/frontmatter.ts";
+import { cellRuntimes } from "../shared/langs.ts";
 import { separated } from "../shared/slides.ts";
-import { LANGS } from "../shared/langs.ts";
 import { linkResolver, walkOrder } from "../shared/reader/paths.ts";
 import {
   api,
@@ -231,17 +231,20 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const [mode, setMode] = useState<Mode>("blocks");
   // whether the note shown has a separator, so it can show as slides: asked of every text it has
   const [hasSeparator, setHasSeparator] = useState(false);
-  // the runtimes the manifest has a session for (runtimes.list): '/' offers a snippet in each, no other
-  const [installed, setInstalled] = useState<string[]>([]);
+  // the runtimes the manifest has a session for (runtimes.list) that run cells: '/', the Note menu and Ctrl K insert a
+  // cell and restart a session in each, no other
+  const [installed, setInstalled] = useState<Lang[]>([]);
+  const readRuntimes = useCallback(() => {
+    api.runtimes().then(
+      (p) => {
+        const now = cellRuntimes(p.runtimes.map((r) => r.name));
+        setInstalled((was) => (was.join() === now.join() ? was : now));
+      },
+      () => setInstalled([]),
+    );
+  }, []);
   // a shared hub's page only: whether cells run from here, which may change while it is open (guest.ts)
   const cells = useSyncExternalStore(onCells, cellsSaid);
-  useEffect(() => {
-    if (mode !== "source")
-      api.runtimes().then(
-        (p) => setInstalled(p.runtimes.map((r) => r.name).filter((n) => n in LANGS)),
-        () => setInstalled([]),
-      );
-  }, [mode, cells]);
   const [ctx, setCtx] = useState<{ x: number; y: number; at: number | null } | null>(null);
   const [front, setFrontState] = useState<{ path: string; text: string } | null>(null); // the front matter as typed: the properties table's
   const frontRef = useRef(front);
@@ -428,6 +431,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const wsId = ws?.hub ?? null;
   const wsRef = useRef(wsId);
   wsRef.current = wsId;
+  // asked again in another hub, and where what a guest may run changes
+  useEffect(() => readRuntimes(), [readRuntimes, mode, wsId, cells]);
   // an example opened where it is: the server says so, with its name, however the window was opened (with or
   // without ?example=, paperboat tells it), as does this window's URL for the hub it first opened.
   // Read-only: nothing on the page changes it (the server refuses anyway); its banner copies it
@@ -624,7 +629,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   useEffect(() => {
     readApps(false);
     const back = () => {
-      if (document.visibilityState !== "hidden") readApps(true);
+      if (document.visibilityState === "hidden") return;
+      readApps(true);
+      readRuntimes(); // a runtime too may have come or gone meanwhile
     };
     window.addEventListener("focus", back);
     document.addEventListener("visibilitychange", back);
@@ -632,7 +639,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       window.removeEventListener("focus", back);
       document.removeEventListener("visibilitychange", back);
     };
-  }, [readApps]);
+  }, [readApps, readRuntimes]);
   useEffect(() => {
     if (current && ownerOf(current)) readApps(false); // the server keeps what it read for 10 s
   }, [current, readApps]);
@@ -1119,6 +1126,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     ro,
     runCell,
     runs,
+    runtimes: installed,
     show,
     stopCell,
   });
@@ -1229,6 +1237,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     recentItems,
     ro,
     runAll,
+    runtimes: installed,
     setEditor,
     setMode,
     separated: hasSeparator,

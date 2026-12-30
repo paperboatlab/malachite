@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { chromium } from "playwright-core";
 import { fromSvg, toSvg } from "../shared/diagram.ts";
 import { chrome, END, HOME, makeHub, openNotch, tempDir, skip, startApp, waitForFile } from "./browser.ts";
+import { fakeDaemon } from "./fakes.ts";
 
 const NOTE =
   "---\ntags: [tank]\n---\n# Tank fill\n\nThe level follows $\\dot h = q/A$, see [[Pump notes]].\n\n| a | b |\n| - | - |\n| 1 | 2 |\n";
@@ -2288,7 +2289,10 @@ test("Blocks: a right click in the note opens the Note menu there; its Insert ma
   fs.writeFileSync(file, NOTE_X);
   const SEALED_X = "---\nid: n_sx\nsealed: 2026-11-29T10:00:00Z\n---\n# Sealed\n\nKept as it is.\n";
   fs.writeFileSync(path.join(hub, "notes", "s.md"), SEALED_X);
-  const { browser, url, close } = await startApp(hub, { tmp });
+  // the computer's runtimes, Julia and Python: the menu inserts a cell in each
+  const sock = path.join(tmp, "control.sock"),
+    daemon = fakeDaemon(sock, tmp, { calls: [] });
+  const { browser, url, close } = await startApp(hub, { tmp, sock });
   const saved = (want: string) => waitForFile(file, want);
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
@@ -2335,6 +2339,7 @@ test("Blocks: a right click in the note opens the Note menu there; its Insert ma
     assert.deepEqual(errors, []);
   } finally {
     await close();
+    daemon.close();
   }
 });
 

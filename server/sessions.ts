@@ -18,6 +18,7 @@ import { Runtime, RuntimeError, type ErrorInfo } from "./runtime.ts";
 import { HubError, type Hub } from "./hub.ts";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
 import { FIGURE } from "../shared/cells.ts";
+import { RUNTIMES } from "../shared/langs.ts";
 import { newsNote, packageNews, usedKinds } from "./changes.ts";
 import { juliaPermit, type Permit } from "./who.ts";
 import type { Output, Run } from "../shared/types.ts";
@@ -56,7 +57,6 @@ export const sessionAccess = (hub: Pick<Hub, "example">) =>
 /** What a cell whose write the read-only hub refused says, once a session, when the hub could have been writable. */
 const READ_ONLY_FS = /read-only file system/i;
 
-const NAME: Record<Lang, string> = { julia: "Julia", python: "Python" };
 /** A figure the app draws itself (paperboat/docs/runtime.md "Figures": JulixPlot's) comes with no picture.
  *  Malachite draws pictures only, so it asks the session for the figure's SVG, which the runtime keeps as `ans`. */
 const FIGURE_SVG =
@@ -145,8 +145,8 @@ export class Sessions {
           state: "starting",
           detail:
             e.event === "runtime.pulling"
-              ? `Downloading the ${NAME[lang]} runtime: the first start takes a few minutes`
-              : `Starting ${NAME[lang]}`,
+              ? `Downloading the ${RUNTIMES[lang].name} runtime: the first start takes a few minutes`
+              : `Starting ${RUNTIMES[lang].name}`,
         });
       }
       // a Mac's engine machine starting is the start's step too: the toast says so under the session's title (the kit's
@@ -162,7 +162,7 @@ export class Sessions {
               detail:
                 e.event === "engine.starting"
                   ? `Starting ${engineName(e.engine)}'s virtual machine`
-                  : `Starting ${NAME[l]}`,
+                  : `Starting ${RUNTIMES[l].name}`,
             });
       }
       if (e.event === "runtime.exited" || e.event === "runtime.failed") {
@@ -587,7 +587,7 @@ export class Sessions {
         )
       : "";
     return {
-      message: `The ${NAME[lang]} session ended while the cell ran: its variables are gone, and the next cell starts a new one.`,
+      message: `The ${RUNTIMES[lang].name} session ended while the cell ran: its variables are gone, and the next cell starts a new one.`,
       ...(log && { traceback: log }),
     };
   }
@@ -607,7 +607,7 @@ export class Sessions {
       if (this.running.get(lang) === run && this.sessions.get(lang) === x)
         this.drop(
           lang,
-          `The cell didn't stop within ${INTERRUPT_GRACE_MS / 1000} s, so the ${NAME[lang]} session restarted: its variables are gone.`,
+          `The cell didn't stop within ${INTERRUPT_GRACE_MS / 1000} s, so the ${RUNTIMES[lang].name} session restarted: its variables are gone.`,
         );
     }, INTERRUPT_GRACE_MS);
     this.control.call("interrupt", { lease: s.lease.id }).catch(() => s.rt.request("interrupt").catch(() => {}));
@@ -666,7 +666,7 @@ export class Sessions {
 
   /** A fresh session: the namespace is lost; the next cell starts a new one. */
   restart(lang: Lang) {
-    this.drop(lang, `The ${NAME[lang]} session restarted while the cell ran.`);
+    this.drop(lang, `The ${RUNTIMES[lang].name} session restarted while the cell ran.`);
     return {};
   }
 

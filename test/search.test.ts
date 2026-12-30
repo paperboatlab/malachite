@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { fakeDaemon } from "./fakes.ts";
 import { standInCli } from "./standIn.ts";
 import { makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
 
@@ -18,7 +19,9 @@ test("Ctrl K finds a command by another word and says why one can't run; / finds
   const hub = makeHub(path.join(tmp, "hub"), { id: "h_search", name: "Furuta Lab" });
   fs.writeFileSync(path.join(hub, "Tank fill.md"), NOTE);
   fs.writeFileSync(path.join(hub, "Lab log.md"), "# Lab log\n\nNothing yet.\n");
-  const { browser, url, close } = await startApp(hub, { tmp, bin: standInCli(tmp) });
+  const sock = path.join(tmp, "control.sock"),
+    daemon = fakeDaemon(sock, tmp, { calls: [] }); // the computer's runtimes, for the cell it inserts
+  const { browser, url, close } = await startApp(hub, { tmp, bin: standInCli(tmp), sock });
   const shots = process.env.PB_SHOTS;
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 800 } })).newPage();
@@ -109,5 +112,6 @@ test("Ctrl K finds a command by another word and says why one can't run; / finds
     assert.deepEqual(errors, []);
   } finally {
     await close();
+    daemon.close();
   }
 });

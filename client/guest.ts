@@ -3,6 +3,7 @@
 // window `guest` is null.
 import type { Command } from "@paperboatlab/ui";
 import { browserSettingsIO, sharedHubPage } from "@paperboatlab/ui/workspace";
+import { RUNTIMES } from "../shared/langs.ts";
 
 export const appBase = typeof document === "undefined" ? "" : (document.documentElement.dataset.base ?? "");
 const said = typeof document === "undefined" ? undefined : document.documentElement.dataset.guest;
@@ -79,7 +80,7 @@ export const unasked = (method: string, url: string): unknown => {
   const request = `${method} ${url.split("?")[0]}`;
   // a cell can still be written
   if (request === "GET /api/runtimes" && !guest.cells)
-    return { sessions: [], runtimes: ["julia", "python"].map((name) => ({ name, version: "" })) };
+    return { sessions: [], runtimes: Object.keys(RUNTIMES).map((name) => ({ name, version: "" })) };
   return structuredClone(NONE[request]);
 };
 
