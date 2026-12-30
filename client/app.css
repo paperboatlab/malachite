@@ -816,7 +816,6 @@ a.web-embed { text-decoration: none; }
 .pm-doc .pm-inline-embed figure.media { margin: 0; }
 
 /* A hub's packages, the question as it opens (HubQuestion.tsx) */
-.hub-question { max-width: 520px; }
 .hub-question-text { margin: 0 0 10px; line-height: 1.45; }
 /* its rows are the kit's ChoiceList; the foot is the Dialog's */
 .hub-question-list.choice-list { margin: 0 0 10px; }
@@ -846,35 +845,42 @@ a.web-embed { text-decoration: none; }
 .hub-packages .hp-off { width: 1%; text-align: right; }
 .hub-packages-note { color: var(--text-muted); font-size: var(--size-xs); margin: -4px 0 10px; }
 .hub-remove-stays { margin: 4px 0 0; color: var(--text-muted); }
-/* New note from a template…: the rows by package, the chosen one's look */
-.template-picker { width: min(560px, calc(100vw - 32px)); }
+/* New note from a template… (a Finder): the rows by package, and the chosen one's look beside them */
+.template-columns { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: minmax(0, 1fr); gap: 12px; padding: 14px 16px; }
+.template-pick { min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 /* the rows are the kit's ChoiceList (pick); here only its room */
-.template-list.choice-list { margin: 10px 0; max-height: 46vh; overflow: auto; }
-.template-look { margin: 0; padding: 8px 12px; background: var(--surface-sunken); border-radius: var(--radius-md); font: var(--size-3xs)/1.5 var(--font-mono); color: var(--text-muted); white-space: pre; overflow: auto; max-height: 9.5em; }
+.template-list.choice-list { flex: 1; min-height: 0; overflow: auto; }
+.template-look { margin: 0; padding: 8px 12px; background: var(--surface-sunken); border-radius: var(--radius-md); font: var(--size-3xs)/1.5 var(--font-mono); color: var(--text-muted); white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; }
+@media (max-width: 720px) { .template-columns { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); } }
 .template-picker .dialog-foot { font-size: var(--size-xs); }
 
 
-/* Restore's diff (Side.tsx, RestoreDialog): the dialog, the files a folder or hub version changes, the kit's DiffView under them */
-.restore-diff-dialog { width: min(860px, 92vw); }
+/* Restore's diff (Side.tsx, RestoreDialog), a Finder: the files a folder or hub version changes, and the picked one's
+   change in the kit's DiffView beside them */
 .restore-diff-dialog .dialog-head h2 { overflow-wrap: anywhere; }
-.restore-diff-files { list-style: none; margin: 0; padding: 0; max-height: 26vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-ground); }
+.restore-diff-body { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 14px 16px; }
+.restore-diff-side { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.restore-diff-files { flex: none; align-self: flex-start; width: 300px; max-height: 100%; box-sizing: border-box; list-style: none; margin: 0; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-ground); }
 .restore-diff-files li + li { border-top: 1px solid var(--line); }
-.restore-diff-files button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: baseline; width: 100%; padding: 5px 10px; font: var(--size-2xs) var(--font-mono); cursor: pointer; }
+.restore-diff-files button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; align-items: baseline; width: 100%; padding: 5px 10px; font: var(--size-2xs) var(--font-mono); cursor: pointer; }
 .restore-diff-files button:hover { background: var(--surface-sunken); }
 .restore-diff-files button.on { background: var(--surface-raised); box-shadow: inset 2px 0 0 var(--accent); }
 .restore-diff-files button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.restore-diff-files .rd-path { overflow-wrap: anywhere; }
+.restore-diff-files .rd-path { grid-column: 1 / -1; overflow-wrap: anywhere; }  /* the change under it */
 .restore-diff-files .rd-status { color: var(--text-muted); }
-.restore-diff-files .rd-status:last-child { grid-column: 2 / -1; }   /* sealed: nothing of it changes */
+.restore-diff-files .rd-status:last-child { grid-column: 1 / -1; }   /* sealed: nothing of it changes */
 .restore-diff-files .rd-count .add { color: var(--diff-add-ink); }
 .restore-diff-files .rd-count .del { color: var(--diff-del-ink); }
 .restore-diff-file { margin: 0; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); overflow-wrap: anywhere; }
-.restore-diff { flex: none; max-height: 50vh; overflow: auto; }
+.restore-diff { flex: 1; min-height: 0; overflow: auto; }
 .restore-diff-quiet { margin: 0; padding: var(--space-4); text-align: center; font-size: var(--size-2xs); color: var(--text-muted); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-ground); }
-.restore-diff-note { margin: 0; font-size: var(--size-xs); color: var(--text-muted); }
+.restore-diff-note { font-size: var(--size-xs); }
+@media (max-width: 720px) {
+  .restore-diff-body { flex-direction: column; }
+  .restore-diff-files { align-self: stretch; width: auto; max-height: 30%; }
+}
 
 /* what isn't saved while Malachite doesn't answer (client/Disconnected.tsx), to read and to copy */
-.dialog.disconnected { width: min(560px, 92vw); max-height: calc(88vh / var(--page-zoom, 1)); overflow: auto; }
 .unsaved-text { margin-top: 10px; }
 .unsaved-text > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; font: var(--size-2xs) var(--font-mono); overflow-wrap: anywhere; }
 .unsaved-text textarea { box-sizing: border-box; width: 100%; height: 22vh; resize: vertical; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-ground); color: var(--text); font: var(--size-xs)/1.5 var(--font-mono); }

@@ -34,8 +34,8 @@ export function AddToHub({
   const offered = have ? addChoices(have, inHub, "", null).length : 0;
   return (
     <Dialog
+      type="form"
       title={w.title}
-      className="hub-question"
       onClose={onClose}
       actions={
         <>

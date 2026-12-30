@@ -428,76 +428,83 @@ export function RestoreDialog({
     back = sum?.files.length === 1 && sum.files[0].sealed === "back";
   return (
     <Dialog
+      type="finder"
       help={HELP["restore-version"]}
       className="restore-diff-dialog"
       title={`Restore ${path ? baseName(path) : "the whole hub"} as it was ${when}?`}
       tags={[version.what, version.outside ? OUTSIDE : version.author]}
       onClose={onClose}
+      foot={
+        <span className="restore-diff-note">
+          {back && "This is the text that was sealed. "}
+          {fixed && sealed === 1
+            ? "This note is sealed. It stays as it is."
+            : sealed > 0 &&
+              `${sealed === 1 ? "1 sealed note stays as it is." : `${sealed} sealed notes stay as they are.`} `}
+          {!fixed && "The current version stays in its versions; you can come back to it."}
+        </span>
+      }
       actions={
         <>
-          <Key kind="primary" busy={busy} onClick={restore} disabled={fixed} title={fixed ? "It is sealed" : undefined}>
-            Restore this version
-          </Key>
           <Key shortcut="Esc" onClick={onClose}>
             Cancel
+          </Key>
+          <Key kind="primary" busy={busy} onClick={restore} disabled={fixed} title={fixed ? "It is sealed" : undefined}>
+            Restore this version
           </Key>
         </>
       }
     >
-      {sum && sum.files.length > 1 && (
-        <ul className="restore-diff-files" aria-label="Files this version changes">
-          {sum.files.map((f) => (
-            <li key={f.path}>
-              <button
-                type="button"
-                className={f.path === file ? "on" : undefined}
-                aria-current={f.path === file ? "true" : undefined}
-                onClick={() => pick(f)}
-              >
-                <span className="rd-path">{f.path}</span>
-                {f.sealed === "stays" ? (
-                  <span className="rd-status">sealed</span>
-                ) : (
-                  <>
-                    <span className="rd-status">{f.status}</span>
-                    <span className="rd-count">
-                      <span className="add">+{f.added}</span> <span className="del">-{f.removed}</span>
-                    </span>
-                  </>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {file && <p className="restore-diff-file">{file}</p>}
-      {problem ? (
-        <p className="restore-diff-quiet" role="alert">
-          {problem}
-        </p>
-      ) : loading ? (
-        <p className="restore-diff-quiet">Looking at what changed…</p>
-      ) : text ? (
-        <DiffView
-          className="restore-diff"
-          before={shown?.before ?? ""}
-          after={shown?.after ?? ""}
-          labels={{ before: when, after: "Current" }}
-          emptyText="No changes from current copy"
-        />
-      ) : (
-        <p className="restore-diff-quiet">
-          {sum?.files.length ? "Binary or non-text file — no text diff" : "No changes from current copy"}
-        </p>
-      )}
-      <p className="restore-diff-note">
-        {back && "This is the text that was sealed. "}
-        {fixed && sealed === 1
-          ? "This note is sealed. It stays as it is."
-          : sealed > 0 &&
-            `${sealed === 1 ? "1 sealed note stays as it is." : `${sealed} sealed notes stay as they are.`} `}
-        {!fixed && "The current version stays in its versions; you can come back to it."}
-      </p>
+      <div className="restore-diff-body">
+        {sum && sum.files.length > 1 && (
+          <ul className="restore-diff-files" aria-label="Files this version changes">
+            {sum.files.map((f) => (
+              <li key={f.path}>
+                <button
+                  type="button"
+                  className={f.path === file ? "on" : undefined}
+                  aria-current={f.path === file ? "true" : undefined}
+                  onClick={() => pick(f)}
+                >
+                  <span className="rd-path">{f.path}</span>
+                  {f.sealed === "stays" ? (
+                    <span className="rd-status">sealed</span>
+                  ) : (
+                    <>
+                      <span className="rd-status">{f.status}</span>
+                      <span className="rd-count">
+                        <span className="add">+{f.added}</span> <span className="del">-{f.removed}</span>
+                      </span>
+                    </>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="restore-diff-side">
+          {file && <p className="restore-diff-file">{file}</p>}
+          {problem ? (
+            <p className="restore-diff-quiet" role="alert">
+              {problem}
+            </p>
+          ) : loading ? (
+            <p className="restore-diff-quiet">Looking at what changed…</p>
+          ) : text ? (
+            <DiffView
+              className="restore-diff"
+              before={shown?.before ?? ""}
+              after={shown?.after ?? ""}
+              labels={{ before: when, after: "Current" }}
+              emptyText="No changes from current copy"
+            />
+          ) : (
+            <p className="restore-diff-quiet">
+              {sum?.files.length ? "Binary or non-text file — no text diff" : "No changes from current copy"}
+            </p>
+          )}
+        </div>
+      </div>
     </Dialog>
   );
 }

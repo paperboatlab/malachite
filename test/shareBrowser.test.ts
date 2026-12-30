@@ -2391,6 +2391,8 @@ test("a restore that can't be done says why, and what is typed stays: a full dis
     const restore = async () => {
       await a.locator(".panel .ver").getByRole("button", { name: "Restore" }).first().click();
       await a.getByRole("button", { name: "Restore this version" }).click();
+      // the key is at the window's foot, where a toast comes: one under a resting pointer stays
+      await a.mouse.move(0, 0);
     };
     const left = async (text: string) => {
       await shows(a, text);
