@@ -25,6 +25,7 @@ import { atHeading } from "./atHeading.ts";
 import { linkTips } from "./linkTips.ts";
 import { useLocalTimes } from "./localTime.ts";
 import { useMeshes } from "./meshes.ts";
+import { usePlots } from "./plots.ts";
 import { OUTLINE_STORE } from "./outline.ts";
 import { inTextItems, searchItems } from "./search.ts";
 import {
@@ -47,8 +48,9 @@ export const READER_PAGE = "malachite-reader:page";
  *  a page of an exported site has no use for (scripts/docs-offline.ts). */
 const READER: (typeof INTERFACE)[number]["id"] = "malachite.page.reader";
 
-/** mesh.js, in the export beside reader.js when a page shows a 3D file. */
+/** mesh.js and plot.js, in the export beside reader.js when a page shows a 3D file, or a plot. */
 const MESH_JS = new URL("mesh.js", import.meta.url).href;
+const PLOT_JS = new URL("plot.js", import.meta.url).href;
 
 export type SitePage = {
   id: string;
@@ -165,6 +167,9 @@ export function SiteReader({
   const html = page && !failed ? page.html : ""; // the page's, while it stands in the window
   useLocalTimes(docBox, html); // a cell's ran time in the reader's zone
   useMeshes(docBox, html, MESH_JS);
+  // inside <malachite-reader> a plot stays its picture: the kit's menus open in the page's body, where the element's
+  // styles don't reach
+  usePlots(docBox, html, PLOT_JS, mode === "page" ? root : undefined);
   useEffect(() => (docBox.current ? linkTips(docBox.current) : undefined), [html]);
   const [searching, setSearching] = useState(false);
   const [words, setWords] = useState<SearchPage[] | null>(null);
