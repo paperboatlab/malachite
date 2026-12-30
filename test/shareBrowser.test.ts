@@ -4,6 +4,7 @@
 // or says why. Needs the built page (npm run build) and a Chrome.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -2655,8 +2656,8 @@ async function paperboat(note = NOTE, name = "127.0.0.1") {
   process.env.PAPERBOAT_GATEWAY_TOKEN = key;
   const args = [`--host-resolver-rules=MAP ${name} 127.0.0.1`];
   const t = await startApp(hub, { tmp, sock, args }).finally(() => delete process.env.PAPERBOAT_GATEWAY_TOKEN);
-  /** `takenBy`: who took the guest out. */
-  const guest = { may: "edit" as "edit" | "run", takenBy: "" };
+  /** `takenBy`: who took the guest out; `ended`: their sign-in is over. */
+  const guest = { may: "edit" as "edit" | "run", takenBy: "", ended: false };
   const open = new Set<Duplex>(),
     upgraded = new Set<Duplex>(),
     streams = new Set<() => void>(); // each ends the server's side of an event stream, and leaves the window's open
@@ -2681,6 +2682,10 @@ async function paperboat(note = NOTE, name = "127.0.0.1") {
       },
     });
   const gateway = http.createServer((req, res) => {
+    // the hub's own address, which asks who comes in
+    if (req.url === "/h/h_shared/")
+      return void res.writeHead(200, { "content-type": "text/html" }).end("<title>Who comes in</title>");
+    if (guest.ended) return void res.writeHead(401, { "content-type": "application/json" }).end("{}");
     if (guest.takenBy)
       return void res
         .writeHead(401, { "content-type": "application/json" })
@@ -2698,6 +2703,18 @@ async function paperboat(note = NOTE, name = "127.0.0.1") {
   });
   gateway.on("upgrade", (req, socket, head) => {
     if (guest.takenBy) return void socket.end("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n");
+    // the share answers the handshake of a page that isn't signed in, and closes the socket with 4401 and `{}`
+    if (guest.ended) {
+      const accept = createHash("sha1")
+        .update(req.headers["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")
+        .digest("base64");
+      socket.on("error", () => socket.destroy()).resume();
+      socket.write(
+        "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n" +
+          `Sec-WebSocket-Accept: ${accept}\r\n\r\n`,
+      );
+      return void socket.end(Buffer.from([0x88, 4, 0x11, 0x31, 0x7b, 0x7d]));
+    }
     const on = forward(req);
     open.add(socket);
     on.on("upgrade", (r, there, first) => {
@@ -2769,6 +2786,38 @@ async function paperboat(note = NOTE, name = "127.0.0.1") {
     },
   };
 }
+
+test("a guest of a hub Paperboat shares whose sign-in ended reads Sign in again, and goes on once signed in", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await paperboat();
+  try {
+    const page = await t.window();
+    await at(page, "alpha line");
+    // the share goes and is back, and the sign-in ended meanwhile
+    t.guest.ended = true;
+    t.cut();
+    await page.keyboard.insertText(" and this"); // at once: the dialog takes the next key
+    const dialog = page.getByRole("dialog", { name: "Sign in again" });
+    await dialog.waitFor({ timeout: 15_000 });
+    assert.match(await dialog.getByRole("textbox").inputValue(), /alpha line and this/);
+    const [tab] = await Promise.all([
+      page.context().waitForEvent("page"),
+      dialog.getByRole("button", { name: /new tab/ }).click(),
+    ]);
+    await tab.waitForLoadState();
+    assert.equal(new URL(tab.url()).pathname, "/h/h_shared/");
+    assert.ok(!fs.readFileSync(t.file, "utf8").includes("and this"));
+    t.guest.ended = false; // signed in there
+    await dialog.waitFor({ state: "detached", timeout: 15_000 });
+    await waitForFile(t.file, (s) => s.includes("alpha line and this"), 10_000);
+    await tab.close();
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
 
 test("a guest taken out of a hub Paperboat shares reads who did it, and keeps what wasn't saved", {
   skip: here,
