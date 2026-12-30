@@ -1,7 +1,10 @@
 // End to end in a browser: Backspace at the start of a list item goes back to the line before, in one press, and Delete
 // at the end of the line before is the same join. Lists of numbers, bullets and to-dos, nested ones, the line under a
 // list, what an item holds, what has no line to join, one undo per press, and what is saved after each. It used to take
-// the number away and give it back with the next press, for ever. Needs the built page and a Chrome, as keys.test.ts.
+// the number away and give it back with the next press, for ever. And beside a block that holds no formatted text (code,
+// a formula, a rule, a picture, HTML) the block is selected before anything goes, so a line keeps its links, formulas
+// and bold, which it used to lose. A line right under a quote goes to the quote's end, where it used to move in and out
+// of the quote for ever. Needs the built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -41,7 +44,7 @@ async function note(name: string) {
       await page.goto("about:blank");
       fs.writeFileSync(file, text);
       await page.goto(`${url}?open=notes/t.md&mode=blocks`);
-      await doc.locator("p").first().waitFor();
+      await doc.locator("p, h2").first().waitFor(); // (a note of a heading and code has no line)
     },
     /** The caret at the start (or the end) of the line that says `words`. */
     async caret(words: string, where = HOME) {
@@ -220,7 +223,7 @@ test("Lists: an empty item goes, a first item becomes a line, and a line under a
   }
 });
 
-test("Lists: under a rule, a table, a code block or a formula nothing is deleted without a selection", {
+test("Lists: under a rule, a table or a code block nothing is deleted without a selection", {
   skip,
   timeout: 180_000,
 }, async () => {
@@ -238,6 +241,7 @@ test("Lists: under a rule, a table, a code block or a formula nothing is deleted
       ["- a\n\n  ---\n- text\n", "text"],
       ["- | a |\n  | - |\n  | 1 |\n- text\n", "text"],
       ["- a\n\n  ---\n\ntext\n", "text"],
+      ["- a\n  ```\n  code\n  ```\n- text\n", "text"],
     ]) {
       await n.open(text);
       await n.caret(words);
@@ -245,24 +249,13 @@ test("Lists: under a rule, a table, a code block or a formula nothing is deleted
       await quiet(text);
       assert.equal(await selected(), text.includes("|") ? 2 : 1, text);
     }
-    // a code block or a formula takes plain words, as it does from a paragraph; words with marks would lose them
-    await n.open("- a\n  ```\n  code\n  ```\n- text\n");
-    await n.caret("text");
-    await n.press("Backspace");
-    await n.saved("- a\n  ```\n  codetext\n  ```\n");
-    const marked = "- a\n  ```\n  code\n  ```\n- **text** [[x]]\n";
-    await n.open(marked);
-    await n.caret("text .*");
-    await n.press("Backspace");
-    await quiet(marked);
-    assert.equal(await selected(), 1);
-    // an empty item under one goes, the caret at its end
+    // the same under a code block in an item, plain words or not; an empty item goes first
     await n.open("- a\n  ```\n  code\n  ```\n- z\n");
     await n.caret("z", END);
     await n.press("Backspace"); // the z
     await n.press("Backspace"); // its empty item
-    await page.keyboard.type("|");
-    await n.saved("- a\n  ```\n  code|\n  ```\n");
+    await n.saved("- a\n  ```\n  code\n  ```\n");
+    assert.equal(await selected(), 1);
     // a code block in an item's own line leaves the item, staying a code block; one under a list stays as it is
     await n.open("1. a\n2. ```\n   c\n   ```\n3. d\n");
     await n.doc.locator(".pm-doc code, code").first().click();
@@ -334,13 +327,13 @@ const onPage = (page: Page) =>
     const out: string[] = [];
     const walk = (at: Element) => {
       for (const el of at.children) {
-        if (/^(UL|OL|LI)$/.test(el.tagName)) {
+        if (/^(UL|OL|LI|BLOCKQUOTE)$/.test(el.tagName)) {
           out.push(el.tagName);
           walk(el);
           out.push("/");
         } else if (el.tagName === "P") {
           if (el.textContent) out.push(el.textContent);
-        } else walk(el);
+        } else if (!/pm-(code|math|raw|embed)/.test(el.className)) walk(el);
       }
     };
     walk(doc);
@@ -348,7 +341,7 @@ const onPage = (page: Page) =>
   });
 const inFile = (text: string) => {
   const out: string[] = [],
-    tags: Record<string, string> = { bullet_list: "UL", ordered_list: "OL", list_item: "LI" };
+    tags: Record<string, string> = { bullet_list: "UL", ordered_list: "OL", list_item: "LI", blockquote: "BLOCKQUOTE" };
   const walk = (at: Node) =>
     at.forEach((n) => {
       if (tags[n.type.name]) {
@@ -375,35 +368,180 @@ const miscounted = (text: string) => {
   return out;
 };
 
+test("Lists: a line right under a quote goes to the quote's end, in one press, and never back and forth", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const n = await note("listquote");
+  const { page } = n;
+  try {
+    for (const [before, words, after] of [
+      ["> quote\n\ntext\n", "text", "> quote|text\n"],
+      ["> one\n>\n> two\n\ntext\n\nlast\n", "text", "> one\n>\n> two|text\n\nlast\n"],
+      ["> [!note]\n> body\n\ntext\n", "text", "> [!note]\n> body|text\n"],
+      ["> - item\n\ntext\n", "text", "> - item|text\n"],
+    ]) {
+      await n.open(before);
+      await n.caret(words);
+      await n.press("Backspace");
+      await n.saved(after.replace("|", ""));
+      await page.keyboard.type("|");
+      await n.saved(after);
+      await n.press("ControlOrMeta+z", 2);
+      await n.saved(before);
+    }
+    // a line of a quote leaves it, then goes back to the end of what is left, one press each
+    await n.open("> one\n>\n> two\n");
+    await n.caret("two");
+    await n.press("Backspace");
+    await n.saved("> one\n\ntwo\n");
+    await n.press(HOME);
+    await n.press("Backspace");
+    await n.saved("> onetwo\n");
+    // an empty line under a quote goes, the caret at the quote's end
+    await n.open("> quote\n\nz\n");
+    await n.caret("z", END);
+    await n.press("Backspace", 2);
+    await page.keyboard.type("|");
+    await n.saved("> quote|\n");
+    // a code block under a quote stays as it is, never a line of it
+    const code = "> quote\n\n```\ncode\n```\n";
+    await n.open(code);
+    await n.doc.locator("code").first().click();
+    await n.press(HOME);
+    await n.press("Backspace", 3);
+    await page.waitForTimeout(700);
+    assert.equal(n.read(), code);
+    assert.deepEqual(n.errors, []);
+  } finally {
+    await n.close();
+  }
+});
+
+test("Lists: beside code, a formula, a rule, a picture or HTML, the block is selected first and the line keeps all", {
+  skip,
+  timeout: 240_000,
+}, async () => {
+  const n = await note("listblock");
+  const { page } = n;
+  const selected = () => n.doc.locator(".ProseMirror-selectednode").count();
+  /** One `key`: the block is selected and the note is as before. */
+  const selects = async (key: string, text: string) => {
+    await n.press(key);
+    await page.waitForTimeout(700); // long enough for a change to be saved
+    assert.equal(n.read(), text);
+    assert.equal(await selected(), 1, text);
+  };
+  const LINE = "[[l]] **bold** $y$ and a long tail of plain words to click on";
+  try {
+    for (const block of ["```\ncode\n```", "$$\nx\n$$", "---", "![[pic.png]]", "<div>x</div>"]) {
+      for (const [key, text, where] of [
+        ["Backspace", `${block}\n\n${LINE}\n`, HOME],
+        ["Delete", `${LINE}\n\n${block}\n`, END],
+      ]) {
+        await n.open(text);
+        await n.caret(".*click on", where);
+        await selects(key, text);
+        await n.press(key); // the selected block, as after a click
+        await n.saved(`${LINE}\n`);
+        await n.press("ControlOrMeta+z");
+        await n.saved(text);
+        assert.deepEqual(n.errors, [], text);
+      }
+    }
+    // with Shift or Ctrl (⌘) held it is the same: nothing is lost
+    for (const key of ["Shift+Backspace", "ControlOrMeta+Backspace"]) {
+      const text = `\`\`\`\ncode\n\`\`\`\n\n${LINE}\n`;
+      await n.open(text);
+      await n.caret(".*click on");
+      await selects(key, text);
+    }
+    // an empty line beside one just goes, and the block is selected
+    const under = "```\ncode\n```\n\nz\n";
+    await n.open(under);
+    await n.caret("z");
+    await n.press("Enter");
+    await n.press("ArrowUp");
+    await selects("Backspace", under);
+    assert.equal(await n.doc.locator(":scope > p").count(), 1);
+    await n.press("Backspace");
+    await n.saved("z\n");
+    const over = "a\n\n```\ncode\n```\n";
+    await n.open(over);
+    await n.caret("a", END);
+    await n.press("Enter");
+    await selects("Delete", over);
+    assert.equal(await n.doc.locator(":scope > p").count(), 1);
+    await n.press("Delete");
+    await n.saved("a\n");
+    // Delete at the end of the code itself takes no line into it
+    const after = "```\ncode\n```\n\n**b** and a tail\n";
+    await n.open(after);
+    await n.doc.locator("code").first().click();
+    await n.press(END);
+    await n.press("Delete", 2);
+    await page.waitForTimeout(700);
+    assert.equal(n.read(), after);
+    // beside a list: an item under a code block in the item before, and Delete before code under the list
+    await n.open("- a\n  ```\n  code\n  ```\n- **text** [[x]]\n");
+    await n.caret("text .*");
+    await selects("Backspace", "- a\n  ```\n  code\n  ```\n- **text** [[x]]\n");
+    await n.press("Backspace");
+    await n.saved("- a\n- **text** [[x]]\n");
+    await n.open("- a\n- b\n\n```\ncode\n```\n");
+    await n.caret("b", END);
+    await selects("Delete", "- a\n- b\n\n```\ncode\n```\n");
+    await n.press("Delete");
+    await n.saved("- a\n- b\n");
+    // a heading is made text first, then as any line
+    await n.open("```\ncode\n```\n\n## head\n");
+    await n.doc.locator("h2").click();
+    await page.waitForTimeout(250); // as caret() does
+    await n.press(HOME);
+    await n.press("Backspace");
+    await n.saved("```\ncode\n```\n\nhead\n");
+    await selects("Backspace", "```\ncode\n```\n\nhead\n");
+    assert.deepEqual(n.errors, []);
+  } finally {
+    await n.close();
+  }
+});
+
 test("Lists: Backspace at the start of every line, up to ten times: no state twice, no letter lost", {
   skip,
-  timeout: 300_000,
+  timeout: 420_000,
 }, async () => {
   const n = await note("listsweep");
   const { page } = n;
   const NOTE =
     "- apple\n- banana\n  - cherry\n    - damson\n  - elder\n- fig\n\n1. grape\n2. hazel\n   1. iris\n   2. juniper\n3. kiwi\n\n" +
-    "- [ ] lemon\n- [x] mango\n  - [ ] nut\n- [ ] olive\n\npear after the lists\n";
+    "- [ ] lemon\n- [x] mango\n  - [ ] nut\n- [ ] olive\n\npear after the lists\n\n```\ncc\n```\n\n**quince** under code\n\n" +
+    "$$\nx\n$$\n\nraisin under a formula\n\n---\n\nsloe under a rule\n\n![[pic.png]]\n\ntomato under a picture\n\n" +
+    "<div>h</div>\n\nugli under html\n\n- vine\n  ```\n  dd\n  ```\n- wax\n\n> yam in a quote\n>\n> zest too\n\nbean under a quote\n";
+  const LINES = [
+    ..."apple banana cherry damson elder fig grape hazel iris juniper kiwi lemon mango nut olive vine wax".split(" "),
+    ...["pear after the lists", "quince under code", "raisin under a formula", "sloe under a rule"],
+    ...["tomato under a picture", "ugli under html", "yam in a quote", "zest too", "bean under a quote"],
+  ];
   try {
-    for (let at = 0; at < 16; at++) {
+    for (const line of LINES) {
       await n.open(NOTE);
-      assert.equal(await n.doc.locator("p").count(), 16);
-      await n.doc.locator("p").nth(at).click();
-      await page.waitForTimeout(250); // as caret() does
+      await n.caret(line);
       const seen = [await onPage(page)];
       for (let press = 1; press <= 10; press++) {
         await n.press(HOME);
         await n.press("Backspace");
         const now = await onPage(page);
         if (now === seen.at(-1)) break; // it has stopped
-        assert.ok(!seen.includes(now), `line ${at}, press ${press}: a state seen before: ${now}`);
+        assert.ok(!seen.includes(now), `${line}, press ${press}: a state seen before: ${now}`);
         seen.push(now);
         await waitForFile(n.file, (text) => inFile(text) === now); // the file says what the page does
         const text = n.read();
-        assert.equal(letters(text), letters(NOTE), `line ${at}, press ${press}: ${text}`);
-        assert.deepEqual(miscounted(text), [], `line ${at}, press ${press}: ${text}`);
+        assert.equal(letters(text), letters(NOTE), `${line}, press ${press}: ${text}`);
+        assert.deepEqual(miscounted(text), [], `${line}, press ${press}: ${text}`);
       }
-      assert.ok(seen.length > 1, `line ${at} moved`);
+      // it moved, or the block beside it is selected
+      assert.ok(seen.length > 1 || (await n.doc.locator(".ProseMirror-selectednode").count()) === 1, line);
       // one Ctrl Z for each press gives the note back
       await n.press("ControlOrMeta+z", seen.length - 1);
       await n.saved(NOTE);

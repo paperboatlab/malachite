@@ -36,7 +36,7 @@ import {
   type Transaction,
 } from "prosemirror-state";
 import { findWrapping } from "prosemirror-transform";
-import type { EditorView } from "prosemirror-view";
+import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import { wrapIn } from "prosemirror-commands";
 import { schema } from "../../shared/noteDocument.ts";
 import { blockKinds, registerBlock, type BlockKind } from "./blocks.ts";
@@ -48,8 +48,29 @@ const s = schema.nodes;
 const box = (checked: boolean) => s.lit.create({ src: checked ? "[x]" : "[ ]", kind: "bracket" });
 
 /** A to-do's box: the lit node `[ ]` or `[x]` that opens its line. */
-const isBox = (n: import("prosemirror-model").Node | null | undefined) =>
-  !!n && n.type === s.lit && /^\[[ xX]\]$/.test(n.attrs.src as string);
+const isBox = (n: Node | null | undefined) => !!n && n.type === s.lit && /^\[[ xX]\]$/.test(n.attrs.src as string);
+
+/** An item whose first line has a box is classed `pm-todo`: no bullet (app.css). A class, and no `:has()` asking for
+ *  the box: with one, Chromium styles far more than the item again for each box added. */
+const todoItems = (doc: Node) => {
+  const out: Decoration[] = [];
+  doc.descendants((n, pos) => {
+    if (n.type === s.list_item) {
+      let boxed = false;
+      n.firstChild?.forEach((c) => (boxed ||= isBox(c) && !c.marks.length)); // one in bold is words, as in Reader
+      if (boxed) out.push(Decoration.node(pos, pos + n.nodeSize, { class: "pm-todo" }));
+    }
+    return !n.isTextblock;
+  });
+  return DecorationSet.create(doc, out);
+};
+const todoClass: Plugin<DecorationSet> = new Plugin<DecorationSet>({
+  state: {
+    init: (_, st) => todoItems(st.doc),
+    apply: (tr, set, _, st) => (tr.docChanged ? todoItems(st.doc) : set),
+  },
+  props: { decorations: (st) => todoClass.getState(st) },
+});
 
 /** A to-do where the line is: a bulleted list whose item opens with the box, the caret after it. */
 const todoLine = (state: EditorState, start: number, end: number, checked: boolean) => {
@@ -232,6 +253,9 @@ const leaving =
 
 const isList = (n: Node) => n.type === s.bullet_list || n.type === s.ordered_list;
 const isWords = (n: Node) => n.type === s.paragraph || n.type === s.heading;
+/** A block that holds no formatted text: code, a formula, a rule, a picture or another embed, HTML kept as written. No
+ *  line joins it, and Backspace or Delete beside one selects it before anything goes. */
+export const unformatted = (n: Node) => n.isAtom || n.type.spec.marks === "";
 /** A block that is a line of its own for Backspace at its start (a heading is made text first: toText). */
 const isLine = (n: Node) => n.type === s.paragraph || n.type === s.code_block || n.type === s.math_block;
 
@@ -326,18 +350,15 @@ const loosen = (tr: Transaction, start: number) => {
 };
 
 /** The change that takes the line whose text starts at `start` up to the line above it: its words join that line's end
- *  (its box goes with its marker), what its item held stays under that line, and the numbers after count on. A line
- *  above that can't take the words (a rule or a table; a card's or a formula's text, which would drop their marks) is
- *  selected instead, and a card or a formula of its own only leaves its item: nothing is deleted. */
+ *  (its box goes with its marker), what its item held stays under that line, and the numbers after count on. What is
+ *  above that takes no words (code, a formula, a rule, a table) is selected instead, and a card or a formula of its own
+ *  only leaves its item: nothing is deleted. */
 const joined = (state: EditorState, start: number): Transaction => {
   const $line = state.doc.resolve(start),
     line = $line.parent,
     up = above(state.doc, $line.before())!,
     box = itemLine($line) && isBox(line.firstChild) ? wordsAt(line) : 0,
-    // words go into a paragraph or a heading; plain text into code or a formula too, as from a paragraph
-    takes =
-      up.node.isTextblock &&
-      (isWords(up.node) || line.content.cut(box).content.every((n) => n.isText && !n.marks.length)),
+    takes = isWords(up.node),
     joins = isWords(line) || !line.content.size;
   if (joins && line.content.size > box && !takes) return state.tr.setSelection(NodeSelection.create(state.doc, up.at));
   const tr = state.tr;
@@ -354,7 +375,7 @@ const joined = (state: EditorState, start: number): Transaction => {
   const $from = tr.doc.resolve(from),
     around = $from.start(-1); // the block the line is in: the lists the move leaves side by side are there
   if (!joins) tr.setSelection(TextSelection.create(tr.doc, from));
-  else if (up.node.isTextblock) {
+  else if (takes) {
     let end = up.at + 1 + up.node.content.size;
     tr.delete(end, from + box);
     // words into a to-do that was only its box go after a space, as the file writes them
@@ -366,28 +387,65 @@ const joined = (state: EditorState, start: number): Transaction => {
   return tr;
 };
 
-/** Backspace at the start of a list item's line, or of a line under a list: back to the line above, in one press. (Out
- *  of its list alone, the next Backspace's join put it straight back in: the two took turns for ever.) The first item
- *  of a list with nothing above it in the list is toText's and dropEmptyItem's. */
+/** Backspace at the start of a line under a block that holds no formatted text: that block is selected and nothing
+ *  changes, so a second Backspace deletes it, as after a click; an empty line goes first. It used to put the words into
+ *  the block, dropping their links, formulas and bold, or to delete a rule or a picture unselected. */
+const selectAbove: Command = (state, dispatch) => {
+  const { $cursor } = state.selection as { $cursor?: ResolvedPos };
+  // a list item's line is backToLine's, and the first line of a quote is its quote's
+  if (!$cursor || $cursor.parentOffset > 0 || !isLine($cursor.parent) || !$cursor.index(-1)) return false;
+  const up = above(state.doc, $cursor.before())!;
+  if (!unformatted(up.node)) return false;
+  const tr = $cursor.parent.content.size ? state.tr : state.tr.delete($cursor.before(), $cursor.after());
+  dispatch?.(tr.setSelection(NodeSelection.create(tr.doc, up.at)).scrollIntoView());
+  return true;
+};
+
+/** Delete at the end of a line above such a block, the same from the other side: the block is selected, an empty line
+ *  going first. From code or a formula, the words under it never join it: only an empty line there goes. */
+const selectBelow: Command = (state, dispatch) => {
+  const { $cursor } = state.selection as { $cursor?: ResolvedPos };
+  if (!$cursor || $cursor.parentOffset < $cursor.parent.content.size) return false;
+  const line = $cursor.parent;
+  if (!isLine(line) && line.type !== s.heading) return false;
+  const next = below(state.doc, $cursor.after());
+  if (!next) return false;
+  const tr = state.tr;
+  if (unformatted(next.node)) {
+    // (an empty item goes with its line, when it held no more)
+    if (line.type === s.paragraph && !line.content.size) tr.deleteRange($cursor.before(), $cursor.after());
+    tr.setSelection(NodeSelection.create(tr.doc, tr.mapping.map(next.at)));
+  } else if (unformatted(line) && line.content.size && isWords(next.node)) {
+    if (!next.node.content.size) tr.deleteRange(next.at, next.at + next.node.nodeSize);
+  } else return false;
+  if (tr.docChanged || tr.selectionSet) dispatch?.(tr.scrollIntoView());
+  return true;
+};
+
+/** Backspace at the start of a list item's line, or of a line under a list or a quote: back to the line above, in one
+ *  press. (Out of its list alone, the next Backspace's join put it straight back in, and a line under a quote was put
+ *  into it for the next Backspace to take out: the two took turns for ever.) The first item of a list with nothing
+ *  above it in the list is toText's and dropEmptyItem's, as is a line in a quote. */
 const backToLine: Command = (state, dispatch) => {
   const { $cursor } = state.selection as { $cursor?: ResolvedPos };
   if (!$cursor || $cursor.parentOffset > 0 || !isLine($cursor.parent)) return false;
   if (itemLine($cursor)) {
     if (!lineInListAbove($cursor)) return false;
   } else {
-    const i = $cursor.index(-1);
-    if (!i || isWords($cursor.node(-1).child(i - 1))) return false; // under a line of words: joinBackward's
-    const up = above(state.doc, $cursor.before());
-    if (!up?.listed && !inItem($cursor)) return false;
-    // a card or a formula under a list stays as it is, never an item of it
-    if (!isWords($cursor.parent) && $cursor.parent.content.size) return !!up?.listed;
+    const i = $cursor.index(-1),
+      over = i ? $cursor.node(-1).child(i - 1) : null;
+    if (!over || isWords(over)) return false; // under a line of words: joinBackward's
+    const held = over.type === s.blockquote || above(state.doc, $cursor.before())!.listed;
+    if (!held && !inItem($cursor)) return false;
+    // a card or a formula under a list or a quote stays as it is, never an item or a line of it
+    if (!isWords($cursor.parent) && $cursor.parent.content.size) return held;
   }
   dispatch?.(joined(state, $cursor.pos).scrollIntoView());
   return true;
 };
 
 /** Delete at the end of a line in a list: the next line joins it, as Backspace at that line's start takes it up, the
- *  caret staying. A rule or a table under the list is selected, never made an item of it. */
+ *  caret staying. A table under the list is selected, never made an item of it. */
 const nextLineUp: Command = (state, dispatch) => {
   const { $cursor } = state.selection as { $cursor?: ResolvedPos };
   if (!$cursor || $cursor.parentOffset < $cursor.parent.content.size || !inItem($cursor)) return false;
@@ -419,7 +477,6 @@ const nextLineUp: Command = (state, dispatch) => {
   if (!itemLine($next)) {
     const i = $next.index(-1);
     if (!i || isWords($next.node(-1).child(i - 1))) return false; // a line under a line: joinForward's
-    if (!isWords(next.node) && next.node.content.size) return true; // a card or a formula under the list stays
   }
   const tr = joined(state, $next.pos);
   if (tr.docChanged) dispatch?.(tr.setSelection(TextSelection.create(tr.doc, $cursor.pos)).scrollIntoView());
@@ -462,9 +519,13 @@ const dropEmptyItem: Command = (state, dispatch) => {
   recount(tr, listStart, 1);
   if (list.childCount === 1) tr.delete(listStart, $cursor.after(d - 2));
   else tr.delete($cursor.before(d - 1), $cursor.after(d - 1));
-  const before = listIndex > 0 ? parent.child(listIndex - 1) : null;
-  const at = before && !before.isAtom ? textEnd(listStart - before.nodeSize, before) : listStart; // after a leaf block (hr, diagram, embed) the caret goes beside it, not inside it
-  tr.setSelection(Selection.near(tr.doc.resolve(at), listIndex > 0 ? -1 : 1));
+  const up = listIndex > 0 ? above(tr.doc, listStart)! : null;
+  if (up && unformatted(up.node)) tr.setSelection(NodeSelection.create(tr.doc, up.at));
+  else {
+    const before = up && parent.child(listIndex - 1);
+    const at = before ? textEnd(listStart - before.nodeSize, before) : listStart;
+    tr.setSelection(Selection.near(tr.doc.resolve(at), before ? -1 : 1));
+  }
   dispatch(tr);
   return true;
 };
@@ -684,16 +745,23 @@ export function plugins(live = false): Plugin[] {
       undoSeparator,
       undoInputRule,
       deleteSelection,
-      ownStep(chainCommands(backToLine, dropEmptyItem, todoBack, toText)),
+      ownStep(chainCommands(selectAbove, backToLine, dropEmptyItem, todoBack, toText)),
       leaving(joinBackward),
       selectNodeBackward,
     ),
     // a to-do pulled out of its list by Delete at the end of the line before it keeps no box (QA M6)
-    forward = chainCommands(deleteSelection, boxForward, ownStep(nextLineUp), leaving(joinForward), selectNodeForward);
+    forward = chainCommands(
+      deleteSelection,
+      boxForward,
+      ownStep(chainCommands(selectBelow, nextLineUp)),
+      leaving(joinForward),
+      selectNodeForward,
+    );
   return [
     lineRules,
     typing,
     separators,
+    todoClass,
     ...(live ? [] : ownHistory(200)), // kept per note across switches
     keymap({
       "Mod-z": undo,
