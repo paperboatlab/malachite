@@ -19,6 +19,7 @@ import {
 import type { Node, ResolvedPos } from "prosemirror-model";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import { schema } from "../../shared/noteDocument.ts";
+import { unformatted } from "./rules.ts";
 
 export { GapCursor };
 /** Whether the gap cursor can be at `$pos` (the package's own test; marked internal in its types). */
@@ -154,7 +155,8 @@ const fromGap =
     dispatch?.(state.tr.setSelection(next).scrollIntoView());
     return true;
   };
-/** Backspace on an empty line where a gap cursor could be (one the gap cursor made): the line goes, the gap cursor back. */
+/** Backspace on an empty line where a gap cursor could be (one the gap cursor made): the line goes, the gap cursor
+ *  back. Under a block that holds no formatted text, that block is selected instead (rules.ts). */
 const backToGap: Command = (state, dispatch) => {
   const { $from, empty } = state.selection;
   if (
@@ -165,6 +167,8 @@ const backToGap: Command = (state, dispatch) => {
     state.doc.childCount < 2
   )
     return false;
+  const above = state.doc.resolve($from.before()).nodeBefore;
+  if (above && unformatted(above)) return false;
   const at = $from.before(),
     tr = state.tr.delete(at, $from.after()),
     $at = tr.doc.resolve(at);
