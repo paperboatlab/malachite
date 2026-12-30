@@ -98,12 +98,16 @@ test("an exported site: the links land on the algorithm, the embed shows it, [[#
   skip,
 }, async () => {
   const tmp = tempDir("malachite-algorithmlinks-"),
-    out = path.join(tmp, "site");
-  const { problems } = await siteOf(furuta(tmp), out, "/no-dist");
+    out = path.join(tmp, "site"),
+    hub = furuta(tmp);
+  // a note's own U+0001, typed or decoded from a link, is how a held link stands while its page is drawn
+  fs.writeFileSync(path.join(hub, "Odd.md"), "# Odd\n\nPasted \u00019\u0001 and [linked](%019%01.md).\n");
+  const { problems } = await siteOf(hub, out, "/no-dist");
   assert.deepEqual(
-    problems.filter((p) => p.level === "error"),
+    problems.filter((p) => p.level === "error" && p.note !== "Odd.md"),
     [],
   );
+  assert.match(fs.readFileSync(path.join(out, "Odd.html"), "utf8"), /Pasted 9 and /);
   const page = fs.readFileSync(path.join(out, "Swing-up.html"), "utf8"),
     other = fs.readFileSync(path.join(out, "Algorithms.html"), "utf8");
   // of the same note: the number counted on the page, the words kept where the link has its own

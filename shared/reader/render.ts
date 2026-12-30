@@ -473,23 +473,25 @@ export function renderer(hubOrResolve: ReaderHub | Resolve, here: string, o: Ren
    *  algorithm is. */
   const settled = (html: string, md: string) => {
     const titles = new Set(held.length ? headings(md).map((h) => h.text.trim().toLowerCase()) : []);
-    return html.replace(/\u0001(\d+)\u0001/g, (_, i: string) => {
-      const { name, said, algorithm } = held[Number(i)],
-        n = titles.has(name) ? undefined : numbers.get(name);
-      return n === undefined ? said : algorithm(n);
+    return html.replace(/\u0001(\d+)\u0001/g, (all, i: string) => {
+      const link = held[Number(i)];
+      if (!link) return all; // decoded from a link's %01: none of ours
+      const n = titles.has(link.name) ? undefined : numbers.get(link.name);
+      return n === undefined ? link.said : link.algorithm(n);
     });
   };
-  const draw = (md: string, parse: () => string) => {
+  const draw = (text: string, parse: (md: string) => string) => {
     algorithms = 0;
     heading = 1;
     numbers.clear();
     held.length = 0;
-    return settled(parse(), md);
+    const md = text.replaceAll("\u0001", ""); // a note's own would read as a held link
+    return settled(parse(md), md);
   };
-  const whole = (md: string) => draw(md, () => m.parse(md, { async: false }) as string);
+  const whole = (md: string) => draw(md, (t) => m.parse(t, { async: false }) as string);
   return Object.assign(whole, {
     /** A line's Markdown (a table's cell, say). */
-    inline: (md: string) => draw(md, () => m.parseInline(md, { async: false }) as string),
+    inline: (md: string) => draw(md, (t) => m.parseInline(t, { async: false }) as string),
   });
 }
 
