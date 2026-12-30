@@ -23,9 +23,10 @@ import {
   deleteSelection,
   setBlockType,
 } from "prosemirror-commands";
-import { NodeRange } from "prosemirror-model";
+import { NodeRange, type Node, type ResolvedPos } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
 import {
+  NodeSelection,
   Plugin,
   PluginKey,
   Selection,
@@ -39,7 +40,7 @@ import type { EditorView } from "prosemirror-view";
 import { wrapIn } from "prosemirror-commands";
 import { schema } from "../../shared/noteDocument.ts";
 import { blockKinds, registerBlock, type BlockKind } from "./blocks.ts";
-import { MARKER } from "./calloutBlock.ts";
+import { calloutOf, MARKER } from "./calloutBlock.ts";
 import { ownHistory, undo, redo } from "./ownUndo.ts";
 
 const s = schema.nodes;
@@ -101,18 +102,34 @@ const blockFirst: Command = (state, dispatch) => {
   return true;
 };
 
-/** Backspace at the start of a heading, a list item or a quote: its kind goes, its words stay (Notion's). A nested to-do
- *  lifted into the list around it is still an item, so it keeps its box, and the caret goes after the box: what is typed
+/** Backspace at the start of a heading or a quote's line, and of the first item of a list with nothing above it in the
+ *  list: its kind goes, its words stay (Notion's). Any other item goes back to the line above (backToLine). A to-do
+ *  taken into a list around it is still an item, so it keeps its box, and the caret goes after the box: what is typed
  *  next goes before the words, never before the box (QA M5). */
 const toText: Command = (state, dispatch) => {
-  const { $cursor } = state.selection as { $cursor?: import("prosemirror-model").ResolvedPos };
+  const { $cursor } = state.selection as { $cursor?: ResolvedPos };
   if (!$cursor || $cursor.parentOffset > 0) return false;
   if ($cursor.parent.type === s.heading) return setBlockType(s.paragraph)(state, dispatch);
   for (let d = $cursor.depth - 1; d > 0; d--) {
     const t = $cursor.node(d).type;
-    if (t === s.list_item)
-      return leaving(liftListItem(s.list_item))(state, dispatch && ((tr) => dispatch(afterBox(tr))));
     if (t === s.blockquote) return lift(state, dispatch);
+    if (t !== s.list_item) continue;
+    if ($cursor.index(d) > 0) return false; // a line under the item's own: not the item's start
+    const tr = state.tr;
+    recount(tr, $cursor.before(d - 1), 1); // the items left count on from where the list started
+    const out = leaving(liftListItem(s.list_item));
+    if (!dispatch) return out(state);
+    const tidy: Command = (lifted, done) =>
+      out(
+        lifted,
+        done &&
+          ((after) => {
+            afterBox(after);
+            joinLists(after, after.selection.$from.start(-1)); // what it held and the items left may be one list now
+            done(after);
+          }),
+      );
+    return thenDo(state, tr, tidy, dispatch);
   }
   return false;
 };
@@ -130,66 +147,19 @@ const wordsAt = (line: import("prosemirror-model").Node) => {
   return 1 + (next?.isText && next.text!.startsWith(" ") ? 1 : 0);
 };
 
-/** Backspace with the caret just after a to-do's box (or its space): an empty to-do goes, as any empty item does (one
- *  Backspace, as from 0.5.1; QA M7), and one with words is taken out as from the start of its line. Deleting the space
- *  alone would write `- [ ]x`, which no other reader takes for a to-do. */
+/** Backspace with the caret just after a to-do's box (or its space): as Backspace at the start of its line, an empty
+ *  to-do's box going first (one Backspace, as from 0.5.1; QA M7). Deleting the space alone would write `- [ ]x`,
+ *  which no other reader takes for a to-do. */
 const todoBack: Command = (state, dispatch) => {
-  const { $cursor } = state.selection as { $cursor?: import("prosemirror-model").ResolvedPos };
+  const { $cursor } = state.selection as { $cursor?: ResolvedPos };
   if (!$cursor || !inTodo($cursor) || $cursor.parentOffset === 0) return false;
   const line = $cursor.parent;
   if ($cursor.parentOffset > wordsAt(line)) return false;
   const bare = line.childCount === 1 || (line.childCount === 2 && line.child(1).isText && !line.child(1).text!.trim());
-  if (bare && $cursor.node(-1).childCount > 1) {
-    // an empty to-do that holds a list (Enter at the end of a to-do with children): its line goes, the caret to the end
-    // of the line before, and what it held goes back under that line (QA R3)
-    const prev = lineBefore(state, $cursor.before());
-    if (prev === null || state.doc.resolve(prev).node(-1).type !== s.list_item) return false;
-    if (dispatch) {
-      const tr = state.tr.delete(prev, $cursor.end());
-      dispatch(tr.setSelection(TextSelection.create(tr.doc, prev)).scrollIntoView());
-    }
-    return true;
-  }
-  if (bare && $cursor.node(-1).childCount === 1) {
-    // its box and space go, then the empty item, with the caret to the line before it
-    if (!dispatch) return true;
-    const tr = state.tr.delete($cursor.start(), $cursor.end());
-    tr.setSelection(TextSelection.create(tr.doc, $cursor.start()));
-    return thenDo(state, tr, dropEmptyItem, dispatch);
-  }
-  // words after the box: as Backspace at the line's start (the box goes with the list, or stays in the list around it)
-  const tr = state.tr.setSelection(TextSelection.create(state.doc, $cursor.start()));
-  if (!dispatch) return toText(state.apply(tr));
-  return thenDo(state, tr, toText, dispatch);
-};
-
-/** The end of the line just before `pos` (a block's start), or null when something that is not a line (a rule, a
- *  diagram) or nothing is there. */
-const lineBefore = (state: EditorState, pos: number): number | null => {
-  const $pos = state.doc.resolve(pos);
-  const text = Selection.findFrom($pos, -1, true),
-    any = Selection.findFrom($pos, -1);
-  return text instanceof TextSelection && any instanceof TextSelection && text.from === any.from ? text.from : null;
-};
-
-/** Delete at the end of a list item's line when the next line is a to-do's: that line's words join this one, its box
- *  goes (never `[ ] beta` written as text under this line), and the items under it stay, now under this line. As
- *  Backspace takes a to-do's box with it, so does Delete (QA R1). */
-const todoForward: Command = (state, dispatch) => {
-  const { $cursor } = state.selection as { $cursor?: import("prosemirror-model").ResolvedPos };
-  if (!$cursor || $cursor.parentOffset < $cursor.parent.content.size) return false;
-  if ($cursor.depth < 2 || $cursor.node(-1).type !== s.list_item) return false; // a line above a list: unbox (QA M6)
-  const after = state.doc.resolve($cursor.after());
-  const text = Selection.findFrom(after, 1, true),
-    any = Selection.findFrom(after, 1);
-  if (!(text instanceof TextSelection) || !(any instanceof TextSelection) || text.from !== any.from) return false;
-  const $next = text.$from;
-  if ($next.parentOffset > 0 || !inTodo($next)) return false;
-  if (dispatch) {
-    const tr = state.tr.delete($cursor.pos, $next.pos + wordsAt($next.parent));
-    dispatch(tr.setSelection(TextSelection.create(tr.doc, $cursor.pos)).scrollIntoView());
-  }
-  return true;
+  const tr = bare ? state.tr.delete($cursor.start(), $cursor.end()) : state.tr;
+  tr.setSelection(TextSelection.create(tr.doc, $cursor.start()));
+  const atStart = chainCommands(backToLine, dropEmptyItem, toText);
+  return dispatch ? thenDo(state, tr, atStart, dispatch) : atStart(state.apply(tr));
 };
 
 /** Delete with the caret before a to-do's box: the box goes with its space (a plain item), never leaving ` words`. */
@@ -197,25 +167,6 @@ const boxForward: Command = (state, dispatch) => {
   const { $cursor } = state.selection as { $cursor?: import("prosemirror-model").ResolvedPos };
   if (!$cursor || $cursor.parentOffset > 0 || !inTodo($cursor)) return false;
   if (dispatch) dispatch(state.tr.delete($cursor.pos, $cursor.pos + wordsAt($cursor.parent)).scrollIntoView());
-  return true;
-};
-
-/** Backspace at the start of a paragraph outside any list, right after a to-do's line: its words join that line, as
- *  they would join a paragraph's (it used to join the list as a plain bullet, `- Outro.`). */
-const joinToTodo: Command = (state, dispatch) => {
-  const { $cursor } = state.selection as { $cursor?: import("prosemirror-model").ResolvedPos };
-  if (!$cursor || $cursor.parentOffset > 0 || $cursor.parent.type !== s.paragraph) return false;
-  for (let d = $cursor.depth - 1; d > 0; d--) if ($cursor.node(d).type === s.list_item) return false;
-  const prev = lineBefore(state, $cursor.before());
-  if (prev === null || !inTodo(state.doc.resolve(prev))) return false;
-  if (dispatch) {
-    const tr = state.tr.delete(prev, $cursor.pos);
-    // the paragraph's words are on the to-do's line now: lists it stood between are one list again
-    const $gap = tr.doc.resolve(tr.mapping.map($cursor.after(), -1)),
-      [x, y] = [$gap.nodeBefore, $gap.nodeAfter];
-    if (x && y && x.type === y.type && (x.type === s.bullet_list || x.type === s.ordered_list)) tr.join($gap.pos);
-    dispatch(tr.setSelection(TextSelection.create(tr.doc, prev)).scrollIntoView());
-  }
   return true;
 };
 
@@ -277,11 +228,222 @@ const leaving =
   (state, dispatch) =>
     command(state, dispatch && ((tr) => dispatch(unbox(tr))));
 
-/** Backspace at the start of an empty list item: the item goes, the caret to the end of the line before it, so a
- *  second Backspace edits that line instead of the empty item coming back (it used to be lifted out of the list,
- *  and the next Backspace pulled it straight back in). */
+// ── A line taken up to the line above it: Backspace at its start, Delete at the end of the one above ──
+
+const isList = (n: Node) => n.type === s.bullet_list || n.type === s.ordered_list;
+const isWords = (n: Node) => n.type === s.paragraph || n.type === s.heading;
+/** A block that is a line of its own for Backspace at its start (a heading is made text first: toText). */
+const isLine = (n: Node) => n.type === s.paragraph || n.type === s.code_block || n.type === s.math_block;
+
+/** Whether `$pos` is in a list item's own line (its first block). */
+const itemLine = ($pos: ResolvedPos) => $pos.depth > 1 && $pos.node(-1).type === s.list_item && $pos.index(-1) === 0;
+const inItem = ($pos: ResolvedPos) => {
+  for (let d = $pos.depth - 1; d > 0; d--) if ($pos.node(d).type === s.list_item) return true;
+  return false;
+};
+/** Whether a line of the same list is above the item's line at `$pos`: an item before, or a line it is nested under. */
+const lineInListAbove = ($pos: ResolvedPos) => {
+  for (let d = $pos.depth - 2; d > 0 && (isList($pos.node(d)) || $pos.node(d).type === s.list_item); d--)
+    if ($pos.index(d) > 0) return true;
+  return false;
+};
+
+/** What stands just above the block at `pos`: the last line of what is before it, or a block with no line (a rule, a
+ *  table); `listed`: it is a list item's. */
+const above = (doc: Node, pos: number) => {
+  let $pos = doc.resolve(pos);
+  while (!$pos.nodeBefore && $pos.depth) $pos = doc.resolve($pos.before());
+  let node = $pos.nodeBefore;
+  if (!node) return null;
+  let at = $pos.pos - node.nodeSize,
+    listed = false;
+  while (!node.isTextblock && !node.isAtom && node.type !== s.table) {
+    listed ||= node.type === s.list_item;
+    const last: Node = node.lastChild!;
+    at += node.nodeSize - 1 - last.nodeSize;
+    node = last;
+  }
+  return { node, at, listed };
+};
+/** What stands just below `pos`: the next line, or a block with no line. */
+const below = (doc: Node, pos: number) => {
+  let $pos = doc.resolve(pos);
+  while (!$pos.nodeAfter && $pos.depth) $pos = doc.resolve($pos.after());
+  let node = $pos.nodeAfter;
+  if (!node) return null;
+  let at = $pos.pos;
+  for (; !node.isTextblock && !node.isAtom && node.type !== s.table; at++) node = node.firstChild!;
+  return { node, at };
+};
+
+/** The items of the ordered list at `pos`, from the `from`th on, count on from those before them: the numbers they were
+ *  written with go, and the list starts where it did. One that repeats its number (1. 1. 1.) stays so. */
+const recount = (tr: Transaction, pos: number, from: number) => {
+  const list = tr.doc.nodeAt(pos)!;
+  if (list.type !== s.ordered_list) return;
+  const written = list.content.content.map((i) => i.attrs.number as string | null).filter((n) => n !== null);
+  if (written.length > 1 && written.every((n) => n === written[0])) return;
+  tr.setNodeAttribute(pos, "order", Number(list.firstChild!.attrs.number ?? list.attrs.order));
+  list.forEach((_item, at, i) => {
+    if (i >= from) tr.setNodeAttribute(pos + 1 + at, "number", null);
+  });
+};
+
+/** Lists of one marker left side by side in the block whose content starts at `start` are one list, as the file reads
+ *  them: the second's items count on in the first. */
+const joinLists = (tr: Transaction, start: number) => {
+  const parent = tr.doc.resolve(start).parent,
+    seams: number[] = [];
+  parent.forEach((b, at, i) => {
+    const a = i ? parent.child(i - 1) : null;
+    if (a && isList(a) && a.type === b.type && a.attrs.bullet === b.attrs.bullet && a.attrs.delim === b.attrs.delim)
+      seams.push(start + at);
+  });
+  for (const seam of seams.reverse()) {
+    const $seam = tr.doc.resolve(seam),
+      a = $seam.nodeBefore!,
+      b = $seam.nodeAfter!;
+    if (b.type === s.ordered_list) b.forEach((_item, at) => tr.setNodeAttribute(seam + 1 + at, "number", null));
+    const attrs = { ...a.attrs, tight: a.attrs.tight && b.attrs.tight, gap: b.attrs.gap };
+    tr.join(seam).setNodeMarkup(seam - a.nodeSize, null, attrs);
+  }
+};
+
+/** A block of a list item that would be read as part of the one above it, written with no blank line under it (a
+ *  paragraph moved into a tight list; an empty item's marker, or a list that starts past 1, under a line): the list
+ *  that holds one is loose. */
+const loosen = (tr: Transaction, start: number) => {
+  const $start = tr.doc.resolve(start),
+    item = $start.parent;
+  if (item.type !== s.list_item) return;
+  const late = (n: Node) => n.type === s.ordered_list && Number(n.firstChild!.attrs.number ?? n.attrs.order) !== 1;
+  const runsOn = (n: Node, over: Node) =>
+    n.type === s.paragraph
+      ? over.type === s.paragraph || over.type === s.blockquote || over.type === s.table || isList(over)
+      : over.type === s.paragraph && isList(n) && (late(n) || !n.firstChild!.firstChild!.content.size);
+  if (item.content.content.some((n, i) => i > 0 && runsOn(n, item.child(i - 1))))
+    tr.setNodeAttribute($start.before($start.depth - 1), "tight", false);
+};
+
+/** The change that takes the line whose text starts at `start` up to the line above it: its words join that line's end
+ *  (its box goes with its marker), what its item held stays under that line, and the numbers after count on. A line
+ *  above that can't take the words (a rule or a table; a card's or a formula's text, which would drop their marks) is
+ *  selected instead, and a card or a formula of its own only leaves its item: nothing is deleted. */
+const joined = (state: EditorState, start: number): Transaction => {
+  const $line = state.doc.resolve(start),
+    line = $line.parent,
+    up = above(state.doc, $line.before())!,
+    box = itemLine($line) && isBox(line.firstChild) ? wordsAt(line) : 0,
+    // words go into a paragraph or a heading; plain text into code or a formula too, as from a paragraph
+    takes =
+      up.node.isTextblock &&
+      (isWords(up.node) || line.content.cut(box).content.every((n) => n.isText && !n.marks.length)),
+    joins = isWords(line) || !line.content.size;
+  if (joins && line.content.size > box && !takes) return state.tr.setSelection(NodeSelection.create(state.doc, up.at));
+  const tr = state.tr;
+  let from = start;
+  // out of its item: joined to the item before it, or, the first one, its blocks put where its list stood
+  for (let $from = $line; itemLine($from); $from = tr.doc.resolve(from)) {
+    const d = $from.depth,
+      index = $from.index(d - 2);
+    recount(tr, $from.before(d - 2), index + 1);
+    if (index) tr.join($from.before(d - 1));
+    else tr.lift(new NodeRange($from, tr.doc.resolve($from.end(d - 1)), d - 1), d - 3);
+    from -= 2; // the two tags before the line that went
+  }
+  const $from = tr.doc.resolve(from),
+    around = $from.start(-1); // the block the line is in: the lists the move leaves side by side are there
+  if (!joins) tr.setSelection(TextSelection.create(tr.doc, from));
+  else if (up.node.isTextblock) {
+    let end = up.at + 1 + up.node.content.size;
+    tr.delete(end, from + box);
+    // words into a to-do that was only its box go after a space, as the file writes them
+    if (line.content.size > box && up.node.childCount === 1 && isBox(up.node.firstChild)) tr.insertText(" ", end++);
+    tr.setSelection(TextSelection.create(tr.doc, end));
+  } else tr.delete($from.before(), $from.after()).setSelection(NodeSelection.create(tr.doc, up.at)); // an empty line
+  joinLists(tr, around);
+  loosen(tr, around);
+  return tr;
+};
+
+/** Backspace at the start of a list item's line, or of a line under a list: back to the line above, in one press. (Out
+ *  of its list alone, the next Backspace's join put it straight back in: the two took turns for ever.) The first item
+ *  of a list with nothing above it in the list is toText's and dropEmptyItem's. */
+const backToLine: Command = (state, dispatch) => {
+  const { $cursor } = state.selection as { $cursor?: ResolvedPos };
+  if (!$cursor || $cursor.parentOffset > 0 || !isLine($cursor.parent)) return false;
+  if (itemLine($cursor)) {
+    if (!lineInListAbove($cursor)) return false;
+  } else {
+    const i = $cursor.index(-1);
+    if (!i || isWords($cursor.node(-1).child(i - 1))) return false; // under a line of words: joinBackward's
+    const up = above(state.doc, $cursor.before());
+    if (!up?.listed && !inItem($cursor)) return false;
+    // a card or a formula under a list stays as it is, never an item of it
+    if (!isWords($cursor.parent) && $cursor.parent.content.size) return !!up?.listed;
+  }
+  dispatch?.(joined(state, $cursor.pos).scrollIntoView());
+  return true;
+};
+
+/** Delete at the end of a line in a list: the next line joins it, as Backspace at that line's start takes it up, the
+ *  caret staying. A rule or a table under the list is selected, never made an item of it. */
+const nextLineUp: Command = (state, dispatch) => {
+  const { $cursor } = state.selection as { $cursor?: ResolvedPos };
+  if (!$cursor || $cursor.parentOffset < $cursor.parent.content.size || !inItem($cursor)) return false;
+  if (!isLine($cursor.parent) && $cursor.parent.type !== s.heading) return false; // a table's cell
+  const next = below(state.doc, $cursor.after());
+  if (!next) return false;
+  const shared = $cursor.sharedDepth(next.at),
+    beside = shared === $cursor.depth - 1; // the next block is this line's neighbour, in the same item
+  if (!next.node.isTextblock) {
+    if (beside) return false; // as after any line
+    dispatch?.(state.tr.setSelection(NodeSelection.create(state.doc, next.at)).scrollIntoView());
+    return true;
+  }
+  const $next = state.doc.resolve(next.at + 1);
+  // a quote under the list: its first line leaves it, as Backspace there takes it out, never made an item with it
+  if (!beside && $next.depth === shared + 2 && $next.node(-1).type === s.blockquote) {
+    if (calloutOf($next.node(-1))) {
+      // a callout is a card: selected, as a table is
+      dispatch?.(state.tr.setSelection(NodeSelection.create(state.doc, $next.before(-1))).scrollIntoView());
+      return true;
+    }
+    return lift(
+      state.apply(state.tr.setSelection(TextSelection.create(state.doc, $next.pos))),
+      dispatch && ((tr) => dispatch(tr.setSelection(TextSelection.create(tr.doc, $cursor.pos)).scrollIntoView())),
+    );
+  }
+  for (let d = shared + 1; d < $next.depth; d++)
+    if (!isList($next.node(d)) && $next.node(d).type !== s.list_item) return false; // into a quote or a table
+  if (!itemLine($next)) {
+    const i = $next.index(-1);
+    if (!i || isWords($next.node(-1).child(i - 1))) return false; // a line under a line: joinForward's
+    if (!isWords(next.node) && next.node.content.size) return true; // a card or a formula under the list stays
+  }
+  const tr = joined(state, $next.pos);
+  if (tr.docChanged) dispatch?.(tr.setSelection(TextSelection.create(tr.doc, $cursor.pos)).scrollIntoView());
+  return true;
+};
+
+/** `command`'s change as an undo step of its own: one Ctrl Z takes one press back, not the typing around it too. */
+const ownStep =
+  (command: Command): Command =>
+  (state, dispatch, view) =>
+    command(
+      state,
+      dispatch &&
+        ((tr) => {
+          dispatch(closeHistory(tr));
+          view?.dispatch(closeHistory(view.state.tr));
+        }),
+      view,
+    );
+
+/** Backspace at the start of the empty first item of a list with nothing above it in the list: the item goes, the caret
+ *  to the end of the line before the list (a note that would be left with nothing keeps a plain line). */
 const dropEmptyItem: Command = (state, dispatch) => {
-  const { $cursor } = state.selection as { $cursor?: import("prosemirror-model").ResolvedPos };
+  const { $cursor } = state.selection as { $cursor?: ResolvedPos };
   if (!$cursor || $cursor.parentOffset > 0) return false;
   const d = $cursor.depth;
   if (d < 2 || $cursor.node(d - 1).type !== s.list_item) return false;
@@ -289,29 +451,20 @@ const dropEmptyItem: Command = (state, dispatch) => {
   // only an item whose line is empty (one with a list in it is left to the other commands)
   if (item.childCount !== 1 || item.firstChild!.type !== s.paragraph || item.firstChild!.content.size > 0) return false;
   const list = $cursor.node(d - 2);
-  const index = $cursor.index(d - 2); // the item's place in the list
   const parent = $cursor.node(d - 3);
   if (!dispatch) return true;
-  const tr = state.tr;
-  if (index > 0) {
-    // a line before it in the same list: the item goes, the caret to the end of that line
-    const before = $cursor.before(d - 1),
-      prev = list.child(index - 1);
-    tr.delete(before, $cursor.after(d - 1));
-    tr.setSelection(Selection.near(tr.doc.resolve(textEnd(before - prev.nodeSize, prev)), -1));
-  } else if (list.childCount === 1 && parent.childCount === 1) {
-    // the note would be left with nothing: the item is lifted out of the list instead (a plain line)
-    return liftListItem(s.list_item)(state, dispatch);
-  } else {
-    // the first item of the list: it goes (the list with it, if it was the only item), the caret to the line before
-    const listStart = $cursor.before(d - 2),
-      listIndex = $cursor.index(d - 3); // the list's place in its parent
-    if (list.childCount === 1) tr.delete(listStart, $cursor.after(d - 2));
-    else tr.delete($cursor.before(d - 1), $cursor.after(d - 1));
-    const before = listIndex > 0 ? parent.child(listIndex - 1) : null;
-    const at = before && !before.isAtom ? textEnd(listStart - before.nodeSize, before) : listStart; // after a leaf block (hr, diagram, embed) the caret goes beside it, not inside it
-    tr.setSelection(Selection.near(tr.doc.resolve(at), listIndex > 0 ? -1 : 1));
-  }
+  // the note would be left with nothing: the item is lifted out of the list instead (a plain line)
+  if (list.childCount === 1 && parent.childCount === 1) return liftListItem(s.list_item)(state, dispatch);
+  // the item goes (the list with it, if it was the only item), the caret to the line before
+  const tr = state.tr,
+    listStart = $cursor.before(d - 2),
+    listIndex = $cursor.index(d - 3); // the list's place in its parent
+  recount(tr, listStart, 1);
+  if (list.childCount === 1) tr.delete(listStart, $cursor.after(d - 2));
+  else tr.delete($cursor.before(d - 1), $cursor.after(d - 1));
+  const before = listIndex > 0 ? parent.child(listIndex - 1) : null;
+  const at = before && !before.isAtom ? textEnd(listStart - before.nodeSize, before) : listStart; // after a leaf block (hr, diagram, embed) the caret goes beside it, not inside it
+  tr.setSelection(Selection.near(tr.doc.resolve(at), listIndex > 0 ? -1 : 1));
   dispatch(tr);
   return true;
 };
@@ -332,7 +485,7 @@ const thenDo = (state: EditorState, first: Transaction, next: Command, dispatch:
   next(state.apply(first), (after) => {
     done = true;
     for (const step of after.steps) first.step(step);
-    first.setSelection(TextSelection.create(first.doc, after.selection.from, after.selection.to));
+    first.setSelection(Selection.fromJSON(first.doc, after.selection.toJSON()));
     dispatch(first.scrollIntoView());
   });
   return done;
@@ -520,7 +673,23 @@ export const lineRules = inputRules({
 });
 
 /** The editor's plugins: the shortcuts, history, and the keys (Enter continues a list, Tab nests an item). */
+/** `run` under every key that does Backspace's or Delete's work in baseKeymap: with Shift, Ctrl or ⌘ held (and a
+ *  Mac's ⌥ Backspace, Ctrl H, Ctrl D) a line's end is the same place, and baseKeymap's own command knows none of these
+ *  rules. In a line's middle they all pass, and the browser deletes its word. */
+const everyKey = (as: Command, run: Command) =>
+  Object.fromEntries(Object.entries(baseKeymap).flatMap(([key, does]) => (does === as ? [[key, run]] : [])));
+
 export function plugins(live = false): Plugin[] {
+  const back = chainCommands(
+      undoSeparator,
+      undoInputRule,
+      deleteSelection,
+      ownStep(chainCommands(backToLine, dropEmptyItem, todoBack, toText)),
+      leaving(joinBackward),
+      selectNodeBackward,
+    ),
+    // a to-do pulled out of its list by Delete at the end of the line before it keeps no box (QA M6)
+    forward = chainCommands(deleteSelection, boxForward, ownStep(nextLineUp), leaving(joinForward), selectNodeForward);
   return [
     lineRules,
     typing,
@@ -532,19 +701,8 @@ export function plugins(live = false): Plugin[] {
       "Mod-Shift-z": chainCommands(redo, stay),
       "Mod-y": redo,
       "Mod-a": blockFirst,
-      Backspace: chainCommands(
-        undoSeparator,
-        undoInputRule,
-        deleteSelection,
-        dropEmptyItem,
-        todoBack,
-        toText,
-        joinToTodo,
-        leaving(joinBackward),
-        selectNodeBackward,
-      ),
-      // a to-do pulled out of its list by Delete at the end of the line before it keeps no box (QA M6)
-      Delete: chainCommands(deleteSelection, boxForward, todoForward, leaving(joinForward), selectNodeForward),
+      ...everyKey(baseKeymap.Backspace, back),
+      ...everyKey(baseKeymap.Delete, forward),
       Enter: enter,
       "Shift-Enter": lineBreak,
       Tab: chainCommands(sinkTight, stay),
@@ -670,8 +828,7 @@ registerBlock(
 
 // ── Turn into ──
 
-type Block = { node: import("prosemirror-model").Node; pos: number };
-const isList = (n: Block["node"]) => n.type === s.bullet_list || n.type === s.ordered_list;
+type Block = { node: Node; pos: number };
 
 /** The list at `pos` made a list of the kind `id`, whole: its items get a box or lose it, what they hold stays. */
 function relist(view: EditorView, { node, pos }: Block, id: string) {
