@@ -450,11 +450,16 @@ button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-
   .note .edit:has(> .on-paper) > :not(.on-paper) { display: none; }   /* the Markdown source (usePrinting.ts) */
   .note .edit > .on-paper { margin: 0; font: var(--size-xs)/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
   .doc .notebody { max-height: none; }
-  .note .edit :is(.key, .prm, .padd, .remove, .tg.add, .st.pick .pb-icon, .tbar, .pm-convert, .pm-find, .pm-handle, .peer-layer, .ProseMirror-gapcursor, .pm-gap-hover),
+  .note .edit :is(.key:not(.pb-plot-signals .key), .prm, .padd, .remove, .tg.add, .st.pick .pb-icon, .tbar, .pm-convert, .pm-find, .pm-handle, .peer-layer, .ProseMirror-gapcursor, .pm-gap-hover),
   .note .edit .props:not(:has(dt)) { display: none; }
   .doc .ProseMirror-selectednode, .doc .pm-match-on { outline: 0; }
   .doc :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
   .doc :is(tr, figure, .callout-title, .katex-display) { break-inside: avoid; }
+  /* a plot is its drawing and its lines' names, all of them: the names lose their look of a key, the bar under goes */
+  .doc :is(.pb-plotbar, .pb-plot2d-bar, .pb-plot-add, .pb-plot-compare, .pb-plot-rest, .split-caret .pb-icon) { display: none; }
+  .doc .pb-plot-signals { flex-wrap: wrap; overflow: visible; }
+  .doc .pb-plot-signals > .pb-plot-away { position: static; visibility: visible; }
+  .doc .pb-plot-signals .key.key { border: 0; background: none; box-shadow: none; }
 }
 
 /* media (Media.tsx): a picture with its keys on hover, a video or a sound in the kit's player */

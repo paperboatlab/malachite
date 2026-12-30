@@ -19,7 +19,7 @@ wait = { help = "malachite.page.notes" }
 sleep = 4
 
 [[step]]
-eval = "[...document.querySelectorAll('button')].find(b => (b.title || '').startsWith('Dual measurement')).click()"
+eval = "document.querySelector('.embedcard button[data-tip^=\"Measure\"]').click()"
 
 [[step]]
 sleep = 2
@@ -76,13 +76,13 @@ eval = "const o = document.querySelector('.embedcard .u-over'); const q = o.getB
 sleep = 1
 
 [[step]]
-eval = "[...document.querySelectorAll('.embedcard .pb-plot2d-btn')].find(b => b.textContent === 'grid').click()"
+eval = "document.querySelector('.embedcard .u-over').dispatchEvent(new KeyboardEvent('keydown', {key: 'g', bubbles: true}))"
 
 [[step]]
 sleep = 1
 
 [[step]]
-eval = "[...document.querySelectorAll('.embedcard .pb-plot2d-btn')].find(b => b.textContent === 'grid').click()"
+eval = "document.querySelector('.embedcard .u-over').dispatchEvent(new KeyboardEvent('keydown', {key: 'g', bubbles: true}))"
 
 [[step]]
 sleep = 1
@@ -102,12 +102,14 @@ place = "top"
 [[mark]]
 kind = "number"
 n = 3
-on = { css = ".embedcard .cursors > span:nth-child(4)" }
+on = { css = ".embedcard .cursors .chip" }
 place = "right"
+dx = 14
 
 [[mark]]
 kind = "number"
 n = 4
-on = { css = ".embedcard .pb-plot2d-tools" }
+on = { css = ".embedcard .pb-plotbar .seg" }
 place = "left"
+dx = -14
 
