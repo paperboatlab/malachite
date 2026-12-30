@@ -117,7 +117,7 @@ export type ShareOf = {
   /** Whether a path is a file of the app's page (dist/). */
   isPage: (pathname: string) => boolean;
   answer: (req: http.IncomingMessage, res: http.ServerResponse, guest: Guest) => Promise<unknown>;
-  /** A person's right became less: what they asked for and hasn't begun is over. */
+  /** Somebody may run no more: what waits for them is over, and what runs for them stops. */
   narrowed?: () => void;
   /** The live notes of the hub (live.ts): each window's stream is its own. */
   live?: Live;
@@ -438,6 +438,7 @@ export class Share {
             this.people.gateway.delete(sessionId);
             for (const stream of p.streams) stream.end();
             this.leave([p], { type: "signed-out" });
+            this.o.narrowed?.();
           }
         }
         res.writeHead(204).end();
@@ -534,7 +535,7 @@ export class Share {
     const julia = !!base && cells;
     const said = julia ? "julia" : cells ? "cells" : "no-cells";
     const session = req.headers["x-paperboat-session-id"];
-    // what hasn't begun to run needs the right still
+    // a cell of theirs waits, and runs, only while this holds
     const permit = julia
       ? () =>
           typeof session === "string" &&
