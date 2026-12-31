@@ -166,6 +166,8 @@ When another program has changed a [[guides/organise/seal-a-note#what-a-seal-doe
 
 A file that isn't a note shows as what it is: a picture, a video, a sound, a 3D model, a table with its plot, a [[guides/see-results/show-a-results-file|results file]], or text. If it belongs to another Paperboat app, **Open in** and the name of the app stand above it.
 
+When another window, another person or a program takes the open note away, its text stays, with a line above it. *Moved to the trash* has **Restore**, **Save as…** and **Download copy**. *This file is no longer there*, for a note that was deleted outside Malachite, has the last two. See [[guides/organise/manage-files#get-back-a-deleted-file|Get back a deleted file]].
+
 ### Pasting
 
 Markdown becomes blocks, also when you copy it from a chat, a terminal or a code editor. A piece of a web page keeps its headings, lists, tables and links; a link to an unsafe address keeps only its words. Code that you copy from VS Code comes as text. In a code block, everything is pasted as it is, and {kbd}`Ctrl Shift V` does that anywhere.
@@ -359,6 +361,9 @@ A browser may not show the system's dialogs to Malachite. So **Open folder…** 
 ### Save changes?
 
 You are closing a file, or leaving the hub, while some of the text isn't saved yet. **Save** writes it and goes on, **Don't save** gives up what you typed since the last save, and **Cancel** stays where you are.
+For a note that is in the trash or deleted, **Save** asks for a name to save it under.
+
+{menu}`File > Close hub`, **Open recent**, **Open folder…** and **New hub…** close the hub in every window of it, so the dialog asks about what your other windows haven't saved too. When one of them doesn't answer, the dialog says so. With no file to name, it is called *Leave the hub?*, with **Leave** and **Cancel**.
 
 Closing Malachite's window asks a question with the same three buttons, which names the file in its title: see [[guides/write/edit-a-note#save-and-undo|Save and undo]].
 
