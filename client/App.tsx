@@ -1542,6 +1542,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             hub,
             hubPageActs,
             offer,
+            needsOffer: needs.offer,
             fromPaperboat: { openOther, openExample, offerExample, installed: setExamples, show, fail },
             locked,
             open,

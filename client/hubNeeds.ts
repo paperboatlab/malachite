@@ -37,15 +37,21 @@ export function useHubNeeds(o: HubNeedsOf) {
   // its NeedsNotice: the hub's needs, each with its install; hidden until it opens again.
   // The kit's useNeeds holds them: one key, the open hub; each install's work on its row (installing,
   // done, refused in the kit's words, Details the whole), then the hub checked again
+  // what an install is asked with: the version offered, and the hub's own folder where it is the hub's
+  const asked = (r: HubNeedRow) => ({
+    package: r.install!.package,
+    version: r.install!.version,
+    ...((r.path ?? r.install!.path) ? { path: r.install!.path ?? r.path } : {}),
+  });
   const needs = useNeeds<HubNeedRow, string>({
     check: () => api.hubPackagesCheck().then((c) => c.notice),
+    // one that wants a newer Malachite, or Paperboat first, is asked about before it, and the key goes to the Launcher
+    plan: (r) => api.hubPackagesPlan(asked(r)),
+    app: { id: "malachite", label: "Malachite", open: () => void api.showApps().catch(fail) },
+    paperboat: { key: "Update Paperboat", run: () => void api.showUpdate().catch(fail) },
     install: async (r, work) => {
       work.line("checking it fits…");
-      const done = await api.hubPackagesInstall({
-        package: r.install!.package,
-        version: r.install!.version,
-        ...((r.path ?? r.install!.path) ? { path: r.install!.path ?? r.path } : {}),
-      });
+      const done = await api.hubPackagesInstall(asked(r));
       if (done?.ask) {
         // the hub's own in a hub you don't trust: its question again
         if (done.ask.ask.length) setHubAsk(done.ask);

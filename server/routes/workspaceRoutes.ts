@@ -227,9 +227,10 @@ export const workspaceRoutes: Routes<Ctx> = {
   // About: the hub format and Paperboat's version (null: not installed); never starts paperboatd
   "GET /api/about": async () => ({ format: SCHEMA, paperboat: await paperboatVersion() }),
   "POST /api/launcher": async ({ body }) => {
-    // Manage runtimes…; Show in Packages (a package made); an app that isn't installed
+    // Manage runtimes…; Show in Packages (a package made); an app that isn't installed or is too old; Paperboat's
+    // own update, where that comes first
     const page = ["packages", "apps"].includes(body.page) ? body.page : "runtimes";
-    await paperboat(["launcher", "--page", page]);
+    await paperboat(["launcher", ...(body.page === "update" ? ["--update"] : ["--page", page])]);
     return {};
   },
   // everything the manifests offer, installed or not, for Ctrl K, and from here on when it changes; null: a Paperboat

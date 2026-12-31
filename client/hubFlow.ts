@@ -329,6 +329,8 @@ export function useHubFlow(o: HubFlowOf) {
         failed("malachite.msg.example-not-installed", e instanceof Error ? e.message : e, { package: o.pkg }),
     },
     failed: fail,
+    // one that needs a newer Malachite, or Paperboat first: the kit's dialog, whose key goes to the Launcher
+    app: { open: (needs) => void (needs.paperboat ? api.showUpdate() : api.showApps()).catch(fail) },
   });
   const copyTo = () => copyExampleTo({ from: opened?.to, copy: copyExample, ask: () => setDlg("copy"), failed: fail });
   const openFolder = () => {

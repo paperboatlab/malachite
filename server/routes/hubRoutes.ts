@@ -110,14 +110,16 @@ export const hubRoutes: Routes<HubCtx> = {
     // the row's path as the CLI says it (absolute), or one relative to the hub: inside the hub with links followed
     const folder = from ? ownFolder(hub.root, from) : null;
     if (from && !folder) throw new HubError(say("malachite.msg.package-not-in-folder", { path: from }), 400);
+    const args = folder
+      ? ["package", "install", "--from", folder, "--hub", hub.root]
+      : ["package", "install", `${name}@${version}`];
+    // what it would update first, for the page to ask about: a dry run changes nothing
+    if (body.dry) return await paperboat([...args, "--dry-run"], undefined, 120_000);
     // the hub's own in a hub you don't trust: the question again (a toolkit unticked), never a straight install
     if (folder) {
       const again = await askAgain(hub.root, (a) => paperboat(a, undefined, 60_000), [name]);
       if (!again.trusted) return { ask: again };
     }
-    const args = folder
-      ? ["package", "install", "--from", folder, "--hub", hub.root]
-      : ["package", "install", `${name}@${version}`];
     return await paperboat(args, undefined, 30 * 60_000);
   },
   // Settings › Hub › Packages, Add to this hub… and ×: the packages you have; one added goes in

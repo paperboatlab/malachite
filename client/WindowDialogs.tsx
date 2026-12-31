@@ -31,6 +31,8 @@ export type WindowDialogsProps = {
   hubPageActs: HubPageActs;
   /** The offer to install an example's package (the kit's useExampleOffer). */
   offer: ReactNode;
+  /** The dialog about what installing a hub's need would update (useHubNeeds). */
+  needsOffer: ReactNode;
   locked: string | undefined;
   /** What Ctrl K's rows from Paperboat's list do here (paperboatRows.ts). */
   fromPaperboat: Omit<Parameters<typeof usePaperboatRows>[0], "searching" | "sharedView">;
@@ -56,6 +58,7 @@ export function WindowDialogs(o: WindowDialogsProps) {
     hub,
     hubPageActs,
     offer,
+    needsOffer,
     locked,
     open,
     openApp,
@@ -106,6 +109,7 @@ export function WindowDialogs(o: WindowDialogsProps) {
       )}
       {fromPaperboat.offer && <HelpScope id={HELP["example-offer"]}>{fromPaperboat.offer}</HelpScope>}
       {offer && <HelpScope id={HELP["example-offer"]}>{offer}</HelpScope>}
+      {needsOffer}
       {settings && (
         <HelpScope id={HELP.settings}>
           <SettingsDialog

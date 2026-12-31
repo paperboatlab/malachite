@@ -20,7 +20,8 @@ export const exampleRoutes: Routes<Ctx> = {
   // user keeps hubs (into the hub itself would nest one hub in another)
   // The examples of packages you don't have come too (--index; a paperboat without it: the rest).
   // Opening one answers 409 with the install the CLI says; /plan says what that install would add (its dry run)
-  // and /install installs it for you (as the Launcher would), then lists the examples again.
+  // and /install installs it for you (as the Launcher would), then lists the examples again. One that needs a newer
+  // Malachite, or Paperboat first, answers 409 with the CLI's `needs_app`.
   "GET /api/examples": async () => await examples(),
   "POST /api/examples/open": async ({ body, current }) => {
     const cur = current();
@@ -28,12 +29,13 @@ export const exampleRoutes: Routes<Ctx> = {
     try {
       return await paperboat(["example", "open", exampleId(body.id), ...(to == null ? [] : ["--to", folderArg(to)])]);
     } catch (e) {
-      const install = (e as { extra?: { install?: unknown } }).extra?.install;
+      const { install, needs_app } = (e as { extra?: { install?: unknown; needs_app?: unknown } }).extra ?? {};
       if (install && typeof install === "object")
         return new Reply(409, {
           ...refusal(say("malachite.msg.example-needs-package", { error: (e as Error).message })),
           install,
         });
+      if (needs_app && typeof needs_app === "object") return new Reply(409, { error: (e as Error).message, needs_app });
       throw e;
     }
   },
