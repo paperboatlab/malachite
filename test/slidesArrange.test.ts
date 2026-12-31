@@ -408,8 +408,6 @@ test("Arrange by itself: a right click lays the slide out again, and one Ctrl Z 
     await stands(words(), "7 / span 6", "2 / span 1");
     await waitFor(() => (fs.existsSync(file()) ? true : undefined));
     await kept(1);
-    // a drag is no step: Ctrl Z leaves it alone
-    await page.keyboard.press("Control+z");
 
     // the slide's own arrangement goes; the other slide's stays
     await slide(page, 2).evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -435,12 +433,9 @@ test("Arrange by itself: a right click lays the slide out again, and one Ctrl Z 
     await page.getByRole("menuitem", { name: /^Undo Arrange by itself/ }).click();
     await stands(words(), "7 / span 6", "2 / span 1");
     await kept(2);
+    // the step before it is the drag on the other slide
     await menu();
-    assert.equal(
-      await page.getByRole("menuitem", { name: /^Undo/ }).getAttribute("aria-disabled"),
-      "true",
-      "nothing older is taken back with it",
-    );
+    await page.getByRole("menuitem", { name: /^Undo move of a block/ }).waitFor();
     await page.keyboard.press("Escape");
 
     // words chosen to copy keep the browser's own menu
@@ -449,6 +444,97 @@ test("Arrange by itself: a right click lays the slide out again, and one Ctrl Z 
       .evaluate((el) => getSelection()!.selectAllChildren(el));
     await words().locator("p").click({ button: "right" });
     assert.equal(await page.getByRole("menu").count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+test("Ctrl Z on a slide takes back each move and resize, a row of arrow-key presses as one", {
+  skip,
+  timeout: 150_000,
+}, async () => {
+  const tmp = tempDir("malachite-slide-undo-"),
+    hub = path.join(tmp, "hub");
+  makeHub(hub, { id: "h_slideundo", name: "Undo" });
+  fs.writeFileSync(path.join(hub, "pic.svg"), PICTURE);
+  fs.writeFileSync(path.join(hub, "part.stl"), STL);
+  fs.writeFileSync(path.join(hub, "other.txt"), "kept\n");
+  fs.writeFileSync(path.join(hub, "Talk.md"), TALK);
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`${url}?open=Talk.md`);
+    await page.locator(".note .edit.blocks .pm-doc").waitFor();
+    // a step of the Files tree, older than any of the slides'
+    await page.getByRole("treeitem", { name: /^other\.txt/ }).focus();
+    await page.keyboard.press("F2");
+    await page.keyboard.type("renamed");
+    await page.keyboard.press("Enter");
+    await waitFor(() => (fs.existsSync(path.join(hub, "renamed.txt")) ? true : undefined));
+    await key(page).and(page.locator(":enabled")).click();
+    const words = () => block(page, 1, "alpha words"),
+      AUTO = ["1 / span 6", "2 / span 1"] as const,
+      MOVED = ["7 / span 6", "2 / span 1"] as const,
+      SIZED = ["7 / span 4", "2 / span 3"] as const,
+      KEYED = ["8 / span 4", "4 / span 3"] as const;
+    const undo = () => page.keyboard.press("Control+z"),
+      redo = () => page.keyboard.press("Control+Shift+z");
+    await stands(words(), ...AUTO);
+
+    await move(page, 1, "alpha words", 6, 1);
+    await stands(words(), ...MOVED);
+    await size(page, 1, "alpha words", 9, 3);
+    await stands(words(), ...SIZED);
+    await words().focus();
+    for (const pressed of ["ArrowDown", "ArrowDown", "ArrowRight"]) await page.keyboard.press(pressed);
+    await stands(words(), ...KEYED);
+
+    await undo();
+    await stands(words(), ...SIZED);
+    await undo();
+    await stands(words(), ...MOVED);
+    await undo();
+    await stands(words(), ...AUTO);
+    await waitForFile(
+      path.join(hub, SLIDES, `${/^id: (\S+)$/m.exec(fs.readFileSync(path.join(hub, "Talk.md"), "utf8"))?.[1]}.toml`),
+      (t) => !t.includes("[[slide]]"),
+    ).catch(() => {}); // no settings left either: the file is gone
+    // the tree's rename is not the slide's to take back
+    await undo();
+    await page.waitForTimeout(500);
+    assert.ok(fs.existsSync(path.join(hub, "renamed.txt")), "the older step stays");
+
+    await redo();
+    await stands(words(), ...MOVED);
+    await redo();
+    await stands(words(), ...SIZED);
+    await redo();
+    await stands(words(), ...KEYED);
+
+    // the focus gone and back: another row, another step
+    await words().focus();
+    await page.keyboard.press("ArrowRight");
+    await stands(words(), "9 / span 4", "4 / span 3");
+    await page.locator("section.slides").focus();
+    await words().focus();
+    await page.keyboard.press("ArrowUp");
+    await stands(words(), "9 / span 4", "3 / span 3");
+    await undo();
+    await stands(words(), "9 / span 4", "4 / span 3");
+
+    // Edit says which
+    const edit = () => page.getByRole("menubar").getByRole("menuitem", { name: "Edit", exact: true }).click();
+    await edit();
+    await page.getByRole("menuitem", { name: /^Undo move of a block/ }).click();
+    await stands(words(), ...KEYED);
+    await undo();
+    await stands(words(), ...SIZED);
+    await edit();
+    await page.getByRole("menuitem", { name: /^Undo resize of a block/ }).waitFor();
+    await page.keyboard.press("Escape");
     assert.deepEqual(errors, []);
   } finally {
     await close();

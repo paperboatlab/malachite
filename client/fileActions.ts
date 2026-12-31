@@ -34,7 +34,7 @@ import { backlinksOf, type Link } from "./graphLinks.ts";
 import { HELP, toast } from "./help.ts";
 import { useDialogs, useGraph, useLayout, useTabs } from "./state/context.tsx";
 import { templateAskNote, type TemplateRow } from "./templateWords.ts";
-import { ARRANGE_STEP } from "./useSlideSettings.ts";
+import { isSlideStep } from "./useSlideSettings.ts";
 
 /** The window's file actions, for the ⋯ on a link or an embed in a note (malachite#327). The editor's menus are
  *  drawn by BlockEditor, which isn't given the page's props; one window works in one hub, so the actions drawn last
@@ -221,9 +221,10 @@ export function useFileActions(o: FileActionsOf) {
       done: reload,
     },
   });
-  const step = (s: FileStep) => {
+  /** `quiet`: with no toast (a block moved on a slide is seen where it went). */
+  const step = (s: FileStep, quiet?: boolean) => {
     fileSteps.record(s);
-    show(fileSteps.toast(s));
+    if (!quiet) show(fileSteps.toast(s));
   };
   useEffect(() => {
     fileSteps.clear();
@@ -232,9 +233,9 @@ export function useFileActions(o: FileActionsOf) {
     prune.current.clear();
   }, [wsId]); // another hub: its own steps
   // the Views page has no editor, so Edit › Undo and Ctrl Z there are the window's steps: a view's rename or delete too.
-  // Slides have none either: there they take back "Arrange by itself" while it is the window's last step (a block moved
-  // by hand is no step, so an older one is left alone). The key is heard on the page (the file tree has its own); a text
-  // field keeps it for its own text, and behind a dialog it does nothing
+  // Slides have none either: there they take back the slides' own steps (a block moved or resized, "Arrange by itself")
+  // while one is the window's last, and leave an older step of another kind alone. The key is heard on the page (the
+  // file tree has its own); a text field keeps it for its own text, and behind a dialog it does nothing
   const onSlides = slides && page === "notes";
   useEffect(() => {
     if (page !== "views" && !onSlides) return;
@@ -247,7 +248,7 @@ export function useFileActions(o: FileActionsOf) {
       const fields = onSlides ? "[contenteditable='true']" : "[contenteditable], .cm-editor";
       if ((e.target as Element | null)?.closest?.(`input, textarea, select, ${fields}`)) return;
       const last = fileSteps.label();
-      if (onSlides && (redo ? last.redo !== `Redo ${ARRANGE_STEP}` : last.undo !== `Undo ${ARRANGE_STEP}`)) return;
+      if (onSlides && !isSlideStep(redo ? last.redo : last.undo)) return;
       e.preventDefault();
       void (redo ? fileSteps.redo() : fileSteps.undo());
     };
@@ -255,19 +256,19 @@ export function useFileActions(o: FileActionsOf) {
     return () => window.removeEventListener("keydown", on);
   }, [page, onSlides, fileSteps]);
   // Edit › Undo follows the focus: the file tree's steps while it had it last, else the editor's (useFileHistory draws
-  // this again as the focus moves). On slides, "Arrange by itself" is the window's while it's the last step
+  // this again as the focus moves). On slides, their own step is the window's while it's the last
   const inTree = undoFocus() === "files" || page === "views",
     last = fileSteps.label(),
-    undoes = !inTree && onSlides && last.undo === `Undo ${ARRANGE_STEP}`,
-    redoes = !inTree && onSlides && last.redo === `Redo ${ARRANGE_STEP}`,
+    undoes = !inTree && onSlides && isSlideStep(last.undo),
+    redoes = !inTree && onSlides && isSlideStep(last.redo),
     inFiles = inTree || undoes || redoes,
     // "Undo move of fit.jl", "Undo typing"; `can`: the one way the step goes, so no older step is taken with it
     undoWords: ReturnType<typeof editUndoLabels> & { can?: { undo: boolean; redo: boolean } } =
       undoes || redoes
         ? {
             files: true,
-            undo: undoes ? `Undo ${ARRANGE_STEP}` : "Undo",
-            redo: redoes ? `Redo ${ARRANGE_STEP}` : "Redo",
+            undo: (undoes && last.undo) || "Undo",
+            redo: (redoes && last.redo) || "Redo",
             can: { undo: undoes, redo: redoes },
           }
         : inTree

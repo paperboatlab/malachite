@@ -172,7 +172,7 @@ export type NoteBayProps = {
   slides: boolean;
   showVersions: (path: string) => void;
   /** A step of the window's undo, with its toast. */
-  step: (s: FileStep) => void;
+  step: (s: FileStep, quiet?: boolean) => void;
   stopCell: (c: Cell) => void;
   strip: string[];
   t: string;
