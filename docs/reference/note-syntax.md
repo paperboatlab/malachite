@@ -156,7 +156,11 @@ A `-` after the bracket folds the callout until somebody clicks its title. A `+`
 | `danger` | `error` | red |
 | `bug` | | red |
 
-Any other word gives a `note`. To write a callout in a note, type `> [!tip]` on an empty line and then its title. {kbd}`Enter` goes on to the text below the title.
+Any other word gives a `note`.
+
+To write a callout in a note, type `[!` at the start of a line. A list of the kinds opens at the cursor: type part of a kind's name, or of another name for it, and press {kbd}`Enter`. `[!tip]` typed to its end makes that callout at once. Type the title next; {kbd}`Enter` goes on to the text below it. {kbd}`Backspace` right after the callout appears gives back what you typed.
+
+**Insert callout**, in the **Note** menu and {kbd}`Ctrl K`, puts a `note` callout at the cursor and opens the same list, where {kbd}`Esc` keeps the `note`. With lines selected, they become the text of the callout. To change the kind of a callout that is already there, [[guides/write/edit-a-note#edit-the-markdown-itself|edit the source]].
 
 ## Tables
 

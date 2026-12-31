@@ -34,6 +34,8 @@ You can send the file by mail or put it in a chat. What the note holds as script
 
 A plot in the file is the same plot as in the note, also when the file is opened without a connection. For that, its data goes along: the whole CSV file, or every signal and event of the results file, so whoever gets the note can read them. A plot of many columns or signals can so hand on more than it shows.
 
+On a phone, a finger that goes up or down scrolls past a plot and leaves it as it is, a finger that goes sideways moves it in time, and two fingers zoom and move the plot alone.
+
 A plot is live with up to 8 MB of data, and the plots and figures of one note with up to 25 MB. Past that it is a still picture, with a line below it that says so.
 
 ## Make a PDF
