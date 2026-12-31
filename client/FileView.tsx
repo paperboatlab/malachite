@@ -12,6 +12,7 @@ import { CsvPlot } from "./CsvPlot.tsx";
 import { Mesh } from "./EmbedCards.tsx";
 import { extOf, isMesh, mediaOf, ownerOf, type RegistryApp } from "./files.tsx";
 import { guest } from "./guest.ts";
+import { MediaEmbed } from "./Media.tsx";
 import type { CodeLook } from "./Note.tsx";
 import { ResultsFile } from "./ResultsEmbed.tsx";
 
@@ -31,6 +32,7 @@ export function FileView({
   keys,
   onChange,
   media,
+  kept,
   apps,
   onApp,
   example = false,
@@ -57,6 +59,8 @@ export function FileView({
   keys: readonly KeyBinding[];
   onChange: (t: string) => void;
   media: (p: string, alt: string) => ReactNode;
+  /** The bytes of a file that is gone: its picture, video or sound is drawn from them. */
+  kept?: Blob;
   apps: readonly RegistryApp[];
   onApp: (app: string, copy: boolean) => void;
   /** An example: its app's Copy to as well, as an embed's card has (a hub's file only opens there: opening never
@@ -134,7 +138,7 @@ export function FileView({
           )}
         </div>
       )}
-      {mediaOf(path) && media(path, "")}
+      {mediaOf(path) && (kept ? <MediaEmbed path={path} alt="" from={kept} /> : media(path, ""))}
       {isMesh(path) && <Mesh path={path} version={version} />}
       {isPbr(path) && <ResultsFile path={path} version={version} changed={changed} apps={apps} onApp={onApp} />}
       {t === "csv" && text !== null && <CsvPlot text={text} />}

@@ -37,6 +37,8 @@ export const TEXT = new Set([
   "html", // a web page: its source, with the offer of the browser above it (the kit's WebPageBar)
   "htm",
 ]);
+/** Whether the window reads `p` as text; any other file it only shows. */
+export const readAsText = (p: string) => extOf(p) === "md" || extOf(p) === "svg" || TEXT.has(extOf(p));
 /** A path's type and whether it is media: the kit's, from the same lists as its icons. */
 export { extOf, mediaOf } from "@paperboatlab/ui/files";
 /** Whether a path is a 3D file (STL, OBJ, PLY, GLB, glTF). */
