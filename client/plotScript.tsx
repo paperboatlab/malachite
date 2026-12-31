@@ -8,8 +8,9 @@ import { createRoot } from "react-dom/client";
 import { RESULTS_BOX } from "../shared/plotBox.ts";
 import { CsvPlot } from "./CsvPlot.tsx";
 
-async function plot(path: string, data: Uint8Array, view?: string) {
-  if (!/\.pbr$/i.test(path)) return <CsvPlot text={new TextDecoder().decode(data)} wheel="ctrl" />;
+/** `bare`: on a slide, where a plot has no line round it (EmbedCards.tsx). */
+async function plot(path: string, data: Uint8Array, view: string | undefined, bare: boolean) {
+  if (!/\.pbr$/i.test(path)) return <CsvPlot text={new TextDecoder().decode(data)} wheel="ctrl" bare={bare} />;
   const file = await readResults(memoryBytes(data));
   return (
     <div className={RESULTS_BOX}>
@@ -20,7 +21,7 @@ async function plot(path: string, data: Uint8Array, view?: string) {
 
 /** Draws the plot of `path`, from its `data`, in `slot`; gives back what takes it out again. */
 export async function drawPlot(slot: HTMLElement, path: string, data: Uint8Array) {
-  const drawn = await plot(path, data, slot.dataset.view);
+  const drawn = await plot(path, data, slot.dataset.view, !!slot.closest(".slide"));
   const box = document.createElement("div");
   box.className = "plot-live";
   slot.querySelector(".plot-place")!.append(box);

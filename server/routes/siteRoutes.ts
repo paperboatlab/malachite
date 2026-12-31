@@ -8,6 +8,7 @@ import { saveAt } from "../exportFile.ts";
 import { HubError } from "../hub.ts";
 import { tilde } from "../knownHubs.ts";
 import { noteHtml } from "../noteHtml.ts";
+import { slidesHtml } from "../slidesExport.ts";
 import { exportSite, rememberSite, siteFolder } from "../site.ts";
 import { say } from "../../shared/messages.ts";
 import type { HubCtx, Routes } from "./context.ts";
@@ -46,5 +47,13 @@ export const siteRoutes: Routes<HubCtx> = {
       );
     saveAt(ctx.hub.root, to, page.html);
     return { name, to, shown: tilde(to) };
+  },
+  // the note's slides as one page, sent back: the window saves it, and prints it for a PDF
+  "POST /api/slides/export": async ({ body, ...ctx }) => {
+    const rel = String(body.path ?? "");
+    if (!rel.toLowerCase().endsWith(".md"))
+      throw new HubError(say("malachite.msg.bad-request", { why: "a note to export, by its path" }));
+    const page = await slidesHtml(ctx, rel, body.laid);
+    return { name: `${path.basename(rel, path.extname(rel))}.html`, html: page.html };
   },
 };

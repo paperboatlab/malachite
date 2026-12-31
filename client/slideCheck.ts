@@ -17,7 +17,7 @@ import {
   type TextSize,
 } from "../shared/slides.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
-import { pageStyle, pxTall, pxWide, rowsOf } from "./slidePage.ts";
+import { pageStyle, pxTall, pxWide, rowsOf } from "../shared/slidePage.ts";
 
 /** Whether a line of code in a card or a cell is wider than it has room for. */
 export const tooWide = (el: HTMLElement) =>

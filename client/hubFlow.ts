@@ -16,7 +16,7 @@ import { type Found, holdsBack, type Left, type Said } from "../shared/otherWind
 import { api, type Entered, type KnownHub, type NoteData, type Workspace } from "./api.ts";
 import { look, showsHub } from "./connection.ts";
 import type { Mode } from "./commands.ts";
-import { asCopy, extOf } from "./files.tsx";
+import { asCopy, copyOf, extOf } from "./files.tsx";
 import { failed, HELP, toast } from "./help.ts";
 import { roundOf } from "./otherWindows.ts";
 import { useDialogs } from "./state/context.tsx";
@@ -372,13 +372,15 @@ export function useHubFlow(o: HubFlowOf) {
       flush.current();
       return;
     }
-    // the file that is named, and no other. A note goes as its text, without the old one's id and seal; any other file as
-    // its bytes are, unless something typed or drawn in it here isn't saved yet
+    // the file that is named, and no other. A note goes as its text, without the old one's id and seal; any other file,
+    // and a note that isn't UTF-8 (its text has � in it), as its bytes are, unless something typed or drawn in it here
+    // isn't saved yet
     const typed = () => drawn(current) ?? (draft.current?.path === current ? draft.current.text : undefined);
     const take = async (): Promise<string | Blob> => {
       const now = typed();
       if (now !== undefined) return now;
-      const read = extOf(current) === "md" ? (note?.text ?? (await api.note(current)).text) : await api.bytes(current);
+      const n = extOf(current) === "md" ? (note ?? (await api.note(current))) : undefined;
+      const read = n && n.utf8 !== false ? n.text : await copyOf(current, await api.bytes(current));
       return typed() ?? read; // typed while it was on its way: that goes with it
     };
     setDlg("");

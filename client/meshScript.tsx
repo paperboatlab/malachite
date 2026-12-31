@@ -30,7 +30,8 @@ export function drawMesh(slot: HTMLElement, name: string, url: MeshUrl, worker =
   const root = createRoot(slot);
   const show = (at: MeshUrl) => {
     const meshes = meshFiles({ bring: (n) => bytes(n, at(n)), worker });
-    root.render(<MeshView src={name} up={upOf(name)} meshes={meshes} />);
+    // on a slide the place keeps its size on paper, so the picture there takes its shape
+    root.render(<MeshView src={name} up={upOf(name)} meshes={meshes} ownShape={!!slot.closest(".slide")} />);
   };
   show(url);
   return {

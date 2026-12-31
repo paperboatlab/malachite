@@ -165,12 +165,14 @@ export async function readerPage(
   rel: string,
   links: Pick<
     ReaderHub,
-    "href" | "src" | "miss" | "help" | "guides" | "hidden" | "bytes" | "title" | "live" | "figure"
+    "href" | "src" | "miss" | "help" | "guides" | "hidden" | "bytes" | "title" | "live" | "figure" | "card"
   > = {},
+  /** This of the note's Markdown in the place of its whole body (a slide's block). */
+  markdown?: string,
 ): Promise<{ title: string; html: string }> {
   const r = await renderModule(),
     { hub, title, body } = readerHub(o, rel);
-  return { title, html: await r.renderResults({ ...hub, ...links }, rel, body, resultsFiles(o.hub)) };
+  return { title, html: await r.renderResults({ ...hub, ...links }, rel, markdown ?? body, resultsFiles(o.hub)) };
 }
 
 /** What the contents' walk reads of a note, kept with the index's entry of it (a changed note gets a new one): every

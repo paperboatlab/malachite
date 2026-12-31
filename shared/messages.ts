@@ -1737,6 +1737,28 @@ export const MESSAGES = msg([
     fix: "Nothing to do; send or open the file.",
   },
   {
+    id: "malachite.msg.slides-html-saved",
+    level: "done",
+    from: "page",
+    title: "Exported the slides of {note} as HTML",
+    detail: "to {path}: one file",
+    params: { note: "the note", path: "the file, from the hub's top" },
+    meaning:
+      "The slides are one HTML file in the hub now, with all they show inside: it opens in any browser without a connection, plots zoom and 3D parts turn, and no code runs there.",
+    fix: "Nothing to do; send or open the file.",
+  },
+  {
+    id: "malachite.msg.slides-pdf-saved",
+    level: "done",
+    from: "page",
+    title: "Exported the slides of {note} as PDF",
+    detail: "to {path}: one page a slide",
+    params: { note: "the note", path: "the file, from the hub's top" },
+    meaning:
+      "The slides are a PDF in the hub now, a page each in the slides' own shape, with plots, 3D parts and what cells put out as pictures.",
+    fix: "Nothing to do; send or print the file.",
+  },
+  {
     id: "malachite.msg.note-pdf-saved",
     level: "done",
     from: "page",
@@ -2007,6 +2029,17 @@ export const MESSAGES = msg([
     meaning:
       "In a shared hub, a note of more than 8 MB isn't edited together: nobody sees the others' words as they type them, nor their carets. A change in this window made the note larger than that.",
     fix: "Nothing to do; what you typed is saved. To edit it together again, make it smaller or split it, and open it again.",
+  },
+  {
+    id: "malachite.msg.note-not-utf8",
+    level: "warning",
+    from: "page",
+    title: "{name} is not UTF-8 text",
+    detail: "If you change it, it is saved as it shows, and the letters behind each � are lost.",
+    params: { name: "the note" },
+    meaning:
+      "Malachite reads a note as UTF-8. This one has letters written another way, and each shows as �. Opening it changes nothing in the file. A change saves the text as it shows. Save as, before any change, copies the file as it is.",
+    fix: "To keep its letters, save it as UTF-8 in the program that wrote it, then open it again.",
   },
   {
     id: "malachite.msg.words-kept",

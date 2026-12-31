@@ -1093,6 +1093,16 @@
       "title": "Exported {note} as HTML"
     },
     {
+      "id": "malachite.msg.slides-html-saved",
+      "kind": "message",
+      "title": "Exported the slides of {note} as HTML"
+    },
+    {
+      "id": "malachite.msg.slides-pdf-saved",
+      "kind": "message",
+      "title": "Exported the slides of {note} as PDF"
+    },
+    {
       "id": "malachite.msg.note-pdf-saved",
       "kind": "message",
       "title": "Exported {note} as PDF"
@@ -1236,6 +1246,11 @@
       "id": "malachite.msg.live-too-large",
       "kind": "message",
       "title": "{name} is too large to be edited together"
+    },
+    {
+      "id": "malachite.msg.note-not-utf8",
+      "kind": "message",
+      "title": "{name} is not UTF-8 text"
     },
     {
       "id": "malachite.msg.words-kept",

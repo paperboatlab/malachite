@@ -63,6 +63,8 @@ export type NoteData = {
   cells: Cell[];
   sealed: boolean;
   intact?: boolean;
+  /** false: the file isn't UTF-8, and `text` has � where it isn't. */
+  utf8?: false;
   /** The hub keeps versions. */
   versions: boolean;
   outputs: Record<string, Run>;
@@ -466,6 +468,9 @@ export const api = {
     call<{ folder: string; shown: string; pages: number; files: number }>("POST", "/api/reader/export", { folder }),
   /** Shows the last export's folder in the system's file manager. */
   revealSite: () => call("POST", "/api/reader/export/reveal", {}),
+  /** The note's slides as one page. `laid`: for each slide, where each block stands, by its place in the note. */
+  slidesExport: (p: string, laid: Record<string, number[]>[]) =>
+    call<{ name: string; html: string }>("POST", "/api/slides/export", { path: p, laid }),
   /** The note as one self-contained page: written to `to` (a full path), else sent back to download. */
   noteHtml: (p: string, to?: string) =>
     call<{ name: string; html?: string; to?: string; shown?: string }>("POST", "/api/reader/note-html", {

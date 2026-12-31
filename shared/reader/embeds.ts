@@ -76,6 +76,9 @@ export type ReaderHub = {
   /** A note's title (its front matter title, else its first heading): the words of a `toctree` block's list; none given
    *  (the editor's embedded notes), the block stays the code it is in Markdown. */
   title?: (path: string) => string | undefined;
+  /** A block on a slide: how wide its card is there, in its own px. A still plot and a flow are then drawn that wide,
+   *  as the window draws them on a slide. */
+  card?: number;
   /** A results file (.pbr) as its still form shows it, at the view `part` names (resultsStill.ts); none given, it is
    *  named. */
   results?: (path: string, part: string) => StillResults | undefined;
@@ -388,7 +391,9 @@ function flowHtml(hub: ReaderHub, p: string, part: string, lacks: Lacks): string
     );
   }
   const scope = found && !Array.isArray(found) ? found : undefined;
-  const svg = graph ? flowPreviewSvg(graph, { scope, label: part ? `${p}#${part}` : p }) : "";
+  // on a slide: what FlowPreview's box holds there, inside its line
+  const width = hub.card && hub.card - 2;
+  const svg = graph ? flowPreviewSvg(graph, { scope, label: part ? `${p}#${part}` : p, width }) : "";
   return frame(
     hub,
     {
@@ -450,7 +455,7 @@ function csvHtml(hub: ReaderHub, p: string): string {
     return frame(
       hub,
       { path: p, kind: "csvcard", tag },
-      plotHtml(hub, p, { svg: csvPlotHtml(r.text, { label: p }) }, data, csvBox(plot.series.length)),
+      plotHtml(hub, p, { svg: csvPlotHtml(r.text, { label: p, card: hub.card }) }, data, csvBox(plot.series.length)),
     );
   }
   return frame(

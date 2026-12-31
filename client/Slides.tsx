@@ -21,8 +21,8 @@ import {
   type Arranged,
   arrange,
   arrangedOf,
-  type Background,
   headingsOnly,
+  type Place,
   placesOf,
   problemsOf,
   SLIDE,
@@ -39,12 +39,10 @@ import { isWebAddress } from "../shared/wikilink.ts";
 import { mediaOf } from "./files.tsx";
 import { PointerMenu } from "./PointerMenu.tsx";
 import { tooWide } from "./slideCheck.ts";
-import { pageStyle, pxTall, rowsOf } from "./slidePage.ts";
+import { pageStyle, pxTall, rowsOf, themeOf } from "../shared/slidePage.ts";
 import { ARRANGE_STEP, type Move } from "./useSlideSettings.ts";
 import { count } from "./viewFiles.ts";
 
-/** A slide has a theme of its own, its background's, whatever the window's: paper and mint are light ones. */
-export const themeOf = (background: Background) => (background === "dark" ? "dark" : "light");
 /** How large a card's and a cell's own words and keys are drawn, against a note's: smaller only where they don't fit,
  *  and never smaller than in the note. */
 const LARGE = 2;
@@ -371,7 +369,7 @@ export function Slide({
               kind={x.block.kind}
               at={x.block.at}
               short={cut.includes(x)}
-              centred={x.place.centred}
+              place={x.place}
               live={liveBlock(x.block)}
               held={!!onArrange}
               // a card has its place; a cell takes its height, down to the slide's foot at the most, until it is given one
@@ -414,7 +412,7 @@ function Block({
   kind,
   at,
   short,
-  centred,
+  place,
   live,
   held,
   room,
@@ -429,7 +427,8 @@ function Block({
   at: number;
   /** It doesn't fit its place: marked. */
   short: boolean;
-  centred?: true;
+  /** Where it stands on the slide's grid. */
+  place: Place;
   /** Its inside answers the pointer (liveBlock). */
   live: boolean;
   /** It can be arranged: one that isn't live is dragged from anywhere on it but its keys and links. */
@@ -480,8 +479,10 @@ function Block({
     <div
       // `pb-tile`: a plot on a card, or in a cell's result, has its bar over the drawing, under the pointer, as on a
       // small Board card
-      className={`slide-block ${kind}${live ? " live" : ""}${large > 1 ? " pb-tile" : ""}${centred ? " centred" : ""}${short ? " short" : ""}`}
+      className={`slide-block ${kind}${live ? " live" : ""}${large > 1 ? " pb-tile" : ""}${place.centred ? " centred" : ""}${short ? " short" : ""}`}
       data-at={at}
+      // where it stands and how large it is drawn: what an export is laid out by (SlidesExport.tsx)
+      data-laid={`${place.col} ${place.row} ${place.width} ${place.height} ${zoom}`}
       onPointerDownCapture={grab}
       onMouseDownCapture={grab}
       // a double click in a live block is its own: a word of code, a plot's whole range
