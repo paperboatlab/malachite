@@ -3,6 +3,7 @@ import type { useToasts } from "@paperboatlab/ui";
 import { useNeeds } from "@paperboatlab/ui/packages";
 import { useRef, useState } from "react";
 import { api, type HubPackages } from "./api.ts";
+import { guest } from "./guest.ts";
 import { failed, news, toast } from "./help.ts";
 import { installedToast } from "./hubAsk.ts";
 import type { HubNeedRow } from "./hubNotice.ts";
@@ -29,10 +30,12 @@ export const unreadToast = (hub: string, e: unknown) => {
 export type HubNeedsOf = {
   fail: (e: unknown, title?: string) => number;
   show: ReturnType<typeof useToasts>["show"];
+  /** Something is still running here (said before closing to update). */
+  working?: () => boolean;
 };
 
 export function useHubNeeds(o: HubNeedsOf) {
-  const { fail, show } = o;
+  const { fail, show, working } = o;
   const { setHubAsk } = useDialogs();
   // its NeedsNotice: the hub's needs, each with its install; hidden until it opens again.
   // The kit's useNeeds holds them: one key, the open hub; each install's work on its row (installing,
@@ -45,12 +48,26 @@ export function useHubNeeds(o: HubNeedsOf) {
   });
   const needs = useNeeds<HubNeedRow, string>({
     check: () => api.hubPackagesCheck().then((c) => c.notice),
-    // one that wants a newer Malachite, or Paperboat first, is asked about before it, and the key goes to the Launcher
-    plan: (r) => api.hubPackagesPlan(asked(r)),
-    app: { id: "malachite", label: "Malachite", open: () => void api.showApps().catch(fail) },
-    paperboat: { key: "Update Paperboat", run: () => void api.showUpdate().catch(fail) },
+    // one that wants a newer Malachite, or Paperboat first, is asked about before it; with --reopen, one key updates and reopens
+    ...(guest
+      ? {}
+      : {
+          plan: (r: HubNeedRow) => api.hubPackagesPlan(asked(r), { reopen: true }),
+          app: {
+            id: "malachite",
+            label: "Malachite",
+            open: () => void api.showApps().catch(fail),
+            ...(working && { working }),
+          },
+          paperboat: { key: "Update Paperboat", run: () => void api.showUpdate().catch(fail) },
+        }),
     install: async (r, work) => {
       work.line("checking it fits…");
+      if (!guest && work.apps.includes("malachite")) {
+        const done = await api.hubPackagesInstall(asked(r), { reopen: true });
+        if (done?.ask?.ask.length) setHubAsk(done.ask);
+        return false;
+      }
       const done = await api.hubPackagesInstall(asked(r));
       if (done?.ask) {
         // the hub's own in a hub you don't trust: its question again

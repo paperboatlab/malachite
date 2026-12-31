@@ -4,7 +4,7 @@ import { type Hub, HubError, type HubKey } from "../hub.ts";
 import { answer, askAgain, needsOf, openHub, ownFolder } from "../hubPackages.ts";
 import { conflictsIn, placeOf, tilde } from "../knownHubs.ts";
 import { setTrusted } from "../trust.ts";
-import { paperboat } from "../paperboatCli.ts";
+import { paperboat, unknownReopenFlag } from "../paperboatCli.ts";
 import { readerConf, setReader } from "../readerConf.ts";
 import { say } from "../../shared/messages.ts";
 import { type HubCtx, list, type Routes, routesFor } from "./context.ts";
@@ -113,14 +113,25 @@ export const hubRoutes: Routes<HubCtx> = {
     const args = folder
       ? ["package", "install", "--from", folder, "--hub", hub.root]
       : ["package", "install", `${name}@${version}`];
-    // what it would update first, for the page to ask about: a dry run changes nothing
-    if (body.dry) return await paperboat([...args, "--dry-run"], undefined, 120_000);
+    const reopen = body.reopen === true;
+    // what it would update first, for the page to ask about: a dry run changes nothing. With `reopen`, an older
+    // Paperboat that doesn't know `--reopen` is asked again without it (so the answer has no `ends`, and the page
+    // opens the Launcher instead).
+    if (body.dry) {
+      if (!reopen) return await paperboat([...args, "--dry-run"], undefined, 120_000);
+      try {
+        return await paperboat([...args, "--reopen", "--dry-run"], undefined, 120_000);
+      } catch (e) {
+        if (!unknownReopenFlag(e)) throw e;
+        return await paperboat([...args, "--dry-run"], undefined, 120_000);
+      }
+    }
     // the hub's own in a hub you don't trust: the question again (a toolkit unticked), never a straight install
     if (folder) {
       const again = await askAgain(hub.root, (a) => paperboat(a, undefined, 60_000), [name]);
       if (!again.trusted) return { ask: again };
     }
-    return await paperboat(args, undefined, 30 * 60_000);
+    return await paperboat(reopen ? [...args, "--reopen"] : args, undefined, 30 * 60_000);
   },
   // Settings › Hub › Packages, Add to this hub… and ×: the packages you have; one added goes in
   // hub.toml [packages] at ^ the version you have; × takes an entry off, never uninstalling (the Launcher's Packages page)

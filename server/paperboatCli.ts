@@ -96,6 +96,30 @@ export function paperboat(args: string[], input?: string, timeout = 120_000): Pr
   });
 }
 
+/** Whether a CLI failure means this Paperboat is too old to know `--reopen`. */
+export function unknownReopenFlag(e: unknown): boolean {
+  const x = e as { message?: unknown; extra?: { msg?: unknown; error?: unknown } };
+  if (x?.extra?.msg === "paperboat.msg.unknown-flag") return true;
+  for (const s of [x?.extra?.error, x?.message]) {
+    if (typeof s === "string" && s.includes("--reopen") && s.includes("unknown")) return true;
+  }
+  return false;
+}
+
+/** Dry run or run of updating or installing an app while it is open (`paperboat app update|install <app> --reopen`). */
+export function appReopen(
+  action: "update" | "install",
+  app: string,
+  opts: { dry?: boolean; example?: string } = {},
+): Promise<any> {
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(app))
+    throw new HubError(say("malachite.msg.bad-request", { why: "action (update or install) and app" }), 400);
+  const args = ["app", action, app, "--reopen"];
+  if (opts.dry) args.push("--dry-run");
+  else if (opts.example) args.push("--example", exampleId(opts.example));
+  return paperboat(args, undefined, opts.dry ? 60_000 : 120_000);
+}
+
 /** The registry's apps (paperboat app list): the types each opens (apps.toml `opens`, who opens a file) and whether it
  *  is installed beside Malachite; asked at most every 10 s of the same paperboat and home (another, a test's
  *  stand-in, is asked afresh), and again whenever `fresh`. */
