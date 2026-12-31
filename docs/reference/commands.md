@@ -68,6 +68,7 @@ Some commands are in no menu. Press {kbd}`Ctrl K` and type a word of their name:
 | **Export hub as a site…** | Writes the hub as a [[guides/share/export-a-site\|website]] |
 | **Export note as HTML…** | Writes the note as [[guides/share/export-a-note\|one page]] that any browser opens |
 | **Export note as PDF…** | Makes [[guides/share/export-a-note#make-a-pdf\|pages to print or send]] of the note |
+| **Export slides as PDF…** | Writes the [[guides/share/show-slides#export-the-slides\|slides]] of the note, a page each |
 | **Open example:** and its name | Opens an [[guides/organise/open-an-example\|example]] of your packages |
 
 [[guides/see-results/search-a-hub|Search a hub]] shows what else the field finds.

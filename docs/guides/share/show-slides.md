@@ -128,6 +128,19 @@ With the slides showing, point at the foot and press **Slide settings…**. What
 
 The settings and what you arranged aren't words of the note. Malachite keeps them in the hub, in `.paperboat/malachite/slides/`, in a file named after the note's `id`, so they stay when you rename or move the note, and whoever has the hub has them. A note without an `id` gets one with your first change.
 
+## Export the slides
+
+Hand the slides out, or send them to somebody who has no Malachite. Point at the foot and press **Export…**, or press {kbd}`Ctrl K` and choose **Export slides as PDF…**. The window **Export the slides** has **PDF** and **HTML** at the left, and the **Name** and the **Folder** at the right. The file gets the name of the note and goes beside it, unless you type something else. Press **Export**.
+
+| Kind | What you get |
+| --- | --- |
+| **PDF** | One page for each slide, in the slide's shape. Plots, 3D models and the output of cells are pictures in it |
+| **HTML** | One file that opens in any browser without a connection. Plots zoom and 3D models turn in it, and no code runs |
+
+In both, a slide looks as it does in the window, with its blocks where you put them. When the folder has a file of this name, the key says **Replace**, and the old file goes to the trash. In a browser tab, a PDF comes from the browser's print window: choose to save it as a PDF there. A guest of a shared hub downloads the file.
+
+**Export…** is grey while something on the slides doesn't fit or is missing. Point at it for the list, the same as on **Slides**.
+
 ## See also
 
 - **Topics:** [[guides/write/edit-a-note|Edit a note]], [[guides/see-results/show-a-results-file|Show a results file]], [[guides/share/export-a-note|Export a note]]

@@ -157,6 +157,7 @@ The open note, as you read it and edit it.
 | *saved* (3) | *saving…* while Malachite writes, and why if it can't. *sealed* on a sealed note, *read-only* in an example |
 | **Slides** | Shows the note [[guides/share/show-slides\|as slides]]. It is grey until the note has a `---` line. |
 | **Present** in the foot | While the note shows as slides, [[guides/share/show-slides#present-the-slides\|shows them one at a time]] on the whole screen |
+| **Export…** in the foot | While the note shows as slides, [[guides/share/show-slides#export-the-slides\|writes them as PDF or HTML]]. It is grey while something doesn't fit. |
 | **Seal…** (4) | [[guides/organise/seal-a-note\|Seals the note]] |
 | The properties (5) | [[guides/write/add-properties\|Facts about the note]], with **Add property** (6) |
 | The foot (7) | The number of words, cells, backlinks and links. Point at it for its buttons. |
