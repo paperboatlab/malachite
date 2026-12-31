@@ -353,6 +353,27 @@ test("a guest arranges a slide for everybody", { skip, timeout: 120_000 }, async
     await stands(block(host, 1, "beta line"), "1 / span 6", "2 / span 1");
     await guest.keyboard.press("Control+z");
     await stands(block(host, 1, "beta line"), "7 / span 6", "2 / span 1");
+
+    // the host's undo doesn't write over what the guest arranged since
+    await move(host, 1, "beta line", 0, 3);
+    await stands(block(guest, 1, "beta line"), "1 / span 6", "4 / span 1");
+    await move(guest, 1, "beta line", 6, 4);
+    await stands(block(host, 1, "beta line"), "7 / span 6", "5 / span 1");
+    await host.keyboard.press("Control+z");
+    await host.getByText("the slide was arranged again since").first().waitFor();
+    await stands(block(host, 1, "beta line"), "7 / span 6", "5 / span 1");
+
+    // a move's step goes with its note when the guest renames it
+    await move(host, 1, "beta line", 0, 3);
+    await stands(block(guest, 1, "beta line"), "1 / span 6", "4 / span 1");
+    await guest.getByRole("treeitem", { name: /^Talk\.md/ }).focus();
+    await guest.keyboard.press("F2");
+    await guest.keyboard.type("Deck");
+    await guest.keyboard.press("Enter");
+    await host.locator(".crumb", { hasText: "Deck.md" }).waitFor();
+    await stands(block(host, 1, "beta line"), "1 / span 6", "4 / span 1");
+    await host.keyboard.press("Control+z");
+    await stands(block(host, 1, "beta line"), "7 / span 6", "5 / span 1");
   } finally {
     await app.close();
   }
@@ -408,23 +429,40 @@ test("Arrange by itself: a right click lays the slide out again, and one Ctrl Z 
     await stands(words(), "7 / span 6", "2 / span 1");
     await waitFor(() => (fs.existsSync(file()) ? true : undefined));
     await kept(1);
-    // a drag is no step: Ctrl Z leaves it alone
-    await page.keyboard.press("Control+z");
 
     // the slide's own arrangement goes; the other slide's stays
     await slide(page, 2).evaluate((el) => el.scrollIntoView({ block: "center" }));
     await move(page, 2, "beside the part", 0, 4);
     await kept(2);
     await slide(page, 1).evaluate((el) => el.scrollIntoView({ block: "center" }));
+
+    // every write from here reaches the server late, and its answer later still: the step is there all the same
+    const late = () => new Promise((r) => setTimeout(r, 500));
+    await page.route(/\/api\/slides\?/, async (route) => {
+      if (route.request().method() !== "PUT") return route.continue();
+      await late();
+      const response = await route.fetch();
+      await late();
+      await route.fulfill({ response });
+    });
+    await arrangeItself(page, 1);
+    await page.keyboard.press("Control+z"); // before the server has it: the undo waits
+    await page.getByText("Put slide 2's arrangement back").first().waitFor();
+    await stands(words(), "7 / span 6", "2 / span 1");
+    await kept(2);
     await arrangeItself(page, 1);
     await stands(words(), "1 / span 6", "2 / span 1");
     await kept(1);
     await waitForFile(file(), (t) => t.includes("number = 3") && !t.includes("number = 2"));
 
-    // one Ctrl Z, and Ctrl Shift Z
+    // one Ctrl Z, pressed as soon as the file says so, and Ctrl Shift Z
+    // the undo's write, not the one still on its way, which says "unarrange"
+    const answered = page.waitForResponse((r) => !!r.request().postData()?.startsWith('{"arrange"'));
     await page.keyboard.press("Control+z");
     await stands(words(), "7 / span 6", "2 / span 1");
     await kept(2);
+    await (await answered).finished();
+    await page.waitForTimeout(200); // Redo is there once the undo is through
     await page.keyboard.press("Control+Shift+z");
     await stands(words(), "1 / span 6", "2 / span 1");
     await kept(1);
@@ -435,13 +473,31 @@ test("Arrange by itself: a right click lays the slide out again, and one Ctrl Z 
     await page.getByRole("menuitem", { name: /^Undo Arrange by itself/ }).click();
     await stands(words(), "7 / span 6", "2 / span 1");
     await kept(2);
+    // the step before it is the drag on the other slide
     await menu();
-    assert.equal(
-      await page.getByRole("menuitem", { name: /^Undo/ }).getAttribute("aria-disabled"),
-      "true",
-      "nothing older is taken back with it",
-    );
+    await page.getByRole("menuitem", { name: /^Undo move of a block/ }).waitFor();
     await page.keyboard.press("Escape");
+
+    // a write the server refuses takes its step away again, "Arrange by itself" and a move by hand alike
+    await page.unroute(/\/api\/slides\?/);
+    let refusals = 0;
+    await page.route(/\/api\/slides\?/, async (route) => {
+      if (route.request().method() !== "PUT") return route.continue();
+      await late();
+      await route.fulfill({ status: 403, json: { error: `not written here (${++refusals})` } });
+    });
+    for (const [n, refused] of [() => arrangeItself(page, 1), () => move(page, 1, "alpha words", 0, 4)].entries()) {
+      await refused();
+      await page
+        .getByText(`not written here (${n + 1})`)
+        .first()
+        .waitFor();
+      await stands(words(), "7 / span 6", "2 / span 1");
+      await menu();
+      await page.getByRole("menuitem", { name: /^Undo move of a block/ }).waitFor();
+      await page.keyboard.press("Escape");
+    }
+    await page.unroute(/\/api\/slides\?/);
 
     // words chosen to copy keep the browser's own menu
     await words()
@@ -449,6 +505,157 @@ test("Arrange by itself: a right click lays the slide out again, and one Ctrl Z 
       .evaluate((el) => getSelection()!.selectAllChildren(el));
     await words().locator("p").click({ button: "right" });
     assert.equal(await page.getByRole("menu").count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+test("Ctrl Z on a slide takes back each move and resize, a row of arrow-key presses as one", {
+  skip,
+  timeout: 150_000,
+}, async () => {
+  const tmp = tempDir("malachite-slide-undo-"),
+    hub = path.join(tmp, "hub");
+  makeHub(hub, { id: "h_slideundo", name: "Undo" });
+  fs.writeFileSync(path.join(hub, "pic.svg"), PICTURE);
+  fs.writeFileSync(path.join(hub, "part.stl"), STL);
+  fs.writeFileSync(path.join(hub, "other.txt"), "kept\n");
+  fs.writeFileSync(path.join(hub, "Talk.md"), TALK);
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`${url}?open=Talk.md`);
+    await page.locator(".note .edit.blocks .pm-doc").waitFor();
+    // a step of the Files tree, older than any of the slides'
+    await page.getByRole("treeitem", { name: /^other\.txt/ }).focus();
+    await page.keyboard.press("F2");
+    await page.keyboard.type("renamed");
+    await page.keyboard.press("Enter");
+    await waitFor(() => (fs.existsSync(path.join(hub, "renamed.txt")) ? true : undefined));
+    await key(page).and(page.locator(":enabled")).click();
+    const words = () => block(page, 1, "alpha words"),
+      AUTO = ["1 / span 6", "2 / span 1"] as const,
+      MOVED = ["7 / span 6", "2 / span 1"] as const,
+      SIZED = ["7 / span 4", "2 / span 3"] as const,
+      KEYED = ["8 / span 4", "4 / span 3"] as const;
+    const undo = () => page.keyboard.press("Control+z"),
+      redo = () => page.keyboard.press("Control+Shift+z");
+    await stands(words(), ...AUTO);
+
+    await move(page, 1, "alpha words", 6, 1);
+    await stands(words(), ...MOVED);
+    await size(page, 1, "alpha words", 9, 3);
+    await stands(words(), ...SIZED);
+    await words().focus();
+    for (const pressed of ["ArrowDown", "ArrowDown", "ArrowRight"]) await page.keyboard.press(pressed);
+    await stands(words(), ...KEYED);
+
+    await undo();
+    await stands(words(), ...SIZED);
+    await undo();
+    await stands(words(), ...MOVED);
+    await undo();
+    await stands(words(), ...AUTO);
+    await waitForFile(
+      path.join(hub, SLIDES, `${/^id: (\S+)$/m.exec(fs.readFileSync(path.join(hub, "Talk.md"), "utf8"))?.[1]}.toml`),
+      (t) => !t.includes("[[slide]]"),
+    ).catch(() => {}); // no settings left either: the file is gone
+    // the tree's rename is not the slide's to take back
+    await undo();
+    await page.waitForTimeout(500);
+    assert.ok(fs.existsSync(path.join(hub, "renamed.txt")), "the older step stays");
+
+    await redo();
+    await stands(words(), ...MOVED);
+    await redo();
+    await stands(words(), ...SIZED);
+    await redo();
+    await stands(words(), ...KEYED);
+
+    // the focus gone and back: another row, another step
+    await words().focus();
+    await page.keyboard.press("ArrowRight");
+    await stands(words(), "9 / span 4", "4 / span 3");
+    await page.locator("section.slides").focus();
+    await words().focus();
+    await page.keyboard.press("ArrowUp");
+    await stands(words(), "9 / span 4", "3 / span 3");
+    await undo();
+    await stands(words(), "9 / span 4", "4 / span 3");
+
+    // Edit says which
+    const edit = () => page.getByRole("menubar").getByRole("menuitem", { name: "Edit", exact: true }).click();
+    await edit();
+    await page.getByRole("menuitem", { name: /^Undo move of a block/ }).click();
+    await stands(words(), ...KEYED);
+    await undo();
+    await stands(words(), ...SIZED);
+    await edit();
+    await page.getByRole("menuitem", { name: /^Undo resize of a block/ }).waitFor();
+    await page.keyboard.press("Escape");
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+test("Ctrl Z leaves a move on the slides of a note that isn't shown", { skip, timeout: 150_000 }, async () => {
+  const tmp = tempDir("malachite-slide-unseen-"),
+    hub = path.join(tmp, "hub");
+  makeHub(hub, { id: "h_slideunseen", name: "Unseen" });
+  fs.writeFileSync(path.join(hub, "pic.svg"), PICTURE);
+  fs.writeFileSync(path.join(hub, "part.stl"), STL);
+  fs.writeFileSync(path.join(hub, "Talk.md"), TALK);
+  fs.writeFileSync(path.join(hub, "Other.md"), "# Other\n\n---\n\n## Its own\n\nwords of the other\n");
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`${url}?open=Talk.md`);
+    await page.locator(".note .edit.blocks .pm-doc").waitFor();
+    await key(page).and(page.locator(":enabled")).click();
+    const words = () => block(page, 1, "alpha words"),
+      row = (name: string) => page.getByRole("treeitem", { name: new RegExp(`^${name}\\.md`) }),
+      /** The note's slides, by its row in Files: the window and its steps stay. */
+      slidesOf = async (name: string, text: string) => {
+        await row(name).click();
+        await page.locator(".crumb", { hasText: `${name}.md` }).waitFor();
+        if (!(await page.locator(".slides > .slide").count())) await key(page).and(page.locator(":enabled")).click();
+        await page.locator(".slides > .slide", { hasText: text }).waitFor();
+        await page.locator("section.slides").focus();
+      };
+    await move(page, 1, "alpha words", 6, 1);
+    await stands(words(), "7 / span 6", "2 / span 1");
+    const id = () => /^id: (\S+)$/m.exec(fs.readFileSync(path.join(hub, "Talk.md"), "utf8"))?.[1],
+      kept = () => fs.readFileSync(path.join(hub, SLIDES, `${id()}.toml`), "utf8");
+    await waitFor(() => (id() && fs.existsSync(path.join(hub, SLIDES, `${id()}.toml`)) ? true : undefined));
+    const then = kept();
+
+    await slidesOf("Other", "words of the other");
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(700);
+    assert.equal(kept(), then);
+    assert.equal(await page.getByText("Couldn't undo").count(), 0, "left alone, with no word about it");
+    await page.getByRole("menubar").getByRole("menuitem", { name: "Edit", exact: true }).click();
+    const undo = page.getByRole("menuitem", { name: /^Undo/ });
+    assert.match(await undo.innerText(), /^Undo move of a block in Talk\.md/);
+    assert.equal(await undo.getAttribute("aria-disabled"), "true");
+    await page.keyboard.press("Escape");
+
+    // from Files the step is the window's last: it says why it isn't taken, and stays
+    await row("Other").focus();
+    await page.keyboard.press("Control+z");
+    await page.getByText("its slides aren't shown").first().waitFor();
+    assert.equal(kept(), then);
+
+    await slidesOf("Talk", "alpha words");
+    await stands(words(), "7 / span 6", "2 / span 1");
+    await page.keyboard.press("Control+z");
+    await stands(words(), "1 / span 6", "2 / span 1");
     assert.deepEqual(errors, []);
   } finally {
     await close();

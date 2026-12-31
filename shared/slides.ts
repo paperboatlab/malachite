@@ -14,9 +14,27 @@ export const SLIDE = { columns: 12, rows: 8, height: 720 } as const;
 export const SLIDE_WIDTHS = { "4:3": 960, "16:10": 1152, "16:9": 1280 } as const;
 export type Ratio = keyof typeof SLIDE_WIDTHS;
 export type Background = "paper" | "mint" | "dark";
-/** What holds for all of a note's slides; `footer` and `number` stand under the grid. */
-export type SlideSettings = { ratio: Ratio; background: Background; footer: string; number: boolean };
-export const SLIDE_SETTINGS: SlideSettings = { ratio: "16:9", background: "paper", footer: "", number: false };
+/** The sizes the body text of a slide can be picked at, in the page's px; large is twice and a half a note's. */
+export const TEXT_SIZES = { small: 24, medium: 28, large: 32.5 } as const;
+/** A size of one's own is a whole number of the page's px between these. */
+export const TEXT_OWN = { min: 14, max: 64 } as const;
+/** The size of the body text: one of TEXT_SIZES, or a number of one's own. */
+export type TextSize = keyof typeof TEXT_SIZES | number;
+export const textPx = (text: TextSize) => (typeof text === "number" ? text : TEXT_SIZES[text]);
+export const takesText = (v: unknown): v is TextSize =>
+  typeof v === "string"
+    ? Object.hasOwn(TEXT_SIZES, v)
+    : Number.isInteger(v) && (v as number) >= TEXT_OWN.min && (v as number) <= TEXT_OWN.max;
+/** What holds for all of a note's slides; `footer` and `number` stand under the grid, `text` is the size of every word
+ *  that is no heading and no code. */
+export type SlideSettings = { ratio: Ratio; background: Background; footer: string; number: boolean; text: TextSize };
+export const SLIDE_SETTINGS: SlideSettings = {
+  ratio: "16:9",
+  background: "paper",
+  footer: "",
+  number: false,
+  text: "medium",
+};
 /** A slide a person arranged, as the note's slides file keeps it: what it is found by (its number, its kinds of blocks,
  *  its words in short) and where each block stands, `[column, row, width, height]`, `[]` for one with no place. */
 export type Arranged = { number: number; kinds: string; words: string; places: number[][] };

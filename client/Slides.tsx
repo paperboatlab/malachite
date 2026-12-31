@@ -1,6 +1,6 @@
 // The note as slides, one below the other: each a page of 12 by 8 on the kit's Board, scaled as a whole, its blocks
 // drawn as the note view draws them (`draw`: the note's own editor, read-only). Where a block stands is shared/slides.ts
-// until a person drags it or its corner, and again after "Arrange by itself" (a right click); how tall it is, this page
+// until a person drags it or its corner, and again after "Arrange by itself" (a right click) or an undo; how tall it is, this page
 // measures where it stands: its width never depends on a height. A card and a cell are drawn larger than in a note, as
 // large as they fit. A block whose inside answers the pointer (a plot, a 3D part, a cell) is dragged by its edge.
 import { Icon } from "@paperboatlab/ui";
@@ -40,7 +40,7 @@ import { mediaOf } from "./files.tsx";
 import { PointerMenu } from "./PointerMenu.tsx";
 import { tooWide } from "./slideCheck.ts";
 import { pageStyle, pxTall, rowsOf } from "./slidePage.ts";
-import { ARRANGE_STEP } from "./useSlideSettings.ts";
+import { ARRANGE_STEP, type Move } from "./useSlideSettings.ts";
 import { count } from "./viewFiles.ts";
 
 /** A slide has a theme of its own, its background's, whatever the window's: paper and mint are light ones. */
@@ -114,8 +114,8 @@ export function Slides({
   onChecked: (problems: SlideProblem[]) => void;
   /** A problem picked from the list: its block in sight and marked for a moment. */
   go: SlideProblem | null;
-  /** Where one slide's blocks stand now, moved or resized by hand; none where they can't be. */
-  onArrange?: (slide: Arranged) => void;
+  /** Where one slide's blocks stand now, moved or resized by hand, and what was kept of it; none where they can't be. */
+  onArrange?: (slide: Arranged, was: Arranged | undefined, how: Move) => void;
   /** Slide `n` is to lay itself out again: `kept` is what a person arranged of it. */
   onArrangeByItself: (n: number, slide: SlideKey, kept: Arranged) => void;
   /** Why nothing here can be arranged: a sealed note, an example. */
@@ -195,7 +195,7 @@ export function Slides({
             onOpen={onOpen}
             onShort={short}
             arranged={arranged[i]}
-            onArrange={onArrange && ((places) => onArrange({ ...keys[i], places }))}
+            onArrange={onArrange && ((places, how) => onArrange({ ...keys[i], places }, arranged[i], how))}
             onMenu={(x, y) => setMenu({ i, x, y })}
           />
         ))}
@@ -244,7 +244,7 @@ export function Slide({
   /** Where a person put its blocks. */
   arranged?: Arranged;
   /** A block was moved or resized: where they all stand now. Absent: they stay. */
-  onArrange?: (places: number[][]) => void;
+  onArrange?: (places: number[][], how: Move) => void;
   /** A right click on the slide, at this point. Absent: the browser's own. */
   onMenu?: (x: number, y: number) => void;
 }) {
@@ -295,6 +295,11 @@ export function Slide({
         : rowsOf(heights.get(x.id) ?? 0) > x.place.height,
     );
   const short = [...gone, ...cut.map((x) => x.block)].map((b) => b.at).sort((a, b) => a - b);
+  // whether the pointer went down on a corner, and the arrow keys' row on the block that has the focus: one object from
+  // its first press until it loses the focus
+  const sizing = useRef(false),
+    rows = useRef(new WeakMap<EventTarget, object>()),
+    keyRow = useRef<object>(undefined);
   useEffect(() => onShort(n, short), [n, String(short)]);
   const width = SLIDE_WIDTHS[settings.ratio];
   // none on a slide of headings alone; the margin under the grid is kept free for it with and without
@@ -305,7 +310,7 @@ export function Slide({
     <div
       className={`slide theme-${themeOf(background)}${background === "mint" ? " mint" : ""}${current ? " current" : ""}${footed ? " footed" : ""}`}
       data-slide={n}
-      style={pageStyle(width)}
+      style={pageStyle(width, settings.text)}
       onContextMenu={
         onMenu &&
         ((e) => {
@@ -314,6 +319,18 @@ export function Slide({
           onMenu(e.clientX, e.clientY);
         })
       }
+      onPointerDownCapture={(e) => {
+        keyRow.current = undefined;
+        sizing.current = !!(e.target as Element).closest(".board-cell-grip");
+      }}
+      onKeyDownCapture={(e) => {
+        const card = e.target as Element;
+        if (!e.key.startsWith("Arrow") || !card.matches(".board-cell")) return;
+        if (!rows.current.has(card)) rows.current.set(card, {});
+        keyRow.current = rows.current.get(card);
+        sizing.current = false;
+      }}
+      onBlurCapture={(e) => rows.current.delete(e.target)}
       // a live block's inside is its own: a double click on its edge goes to its words
       onDoubleClick={(e) => {
         const t = e.target as Element;
@@ -333,7 +350,14 @@ export function Slide({
             span: [place.width, place.height],
           })),
         }}
-        onLayout={(next) => onArrange?.(placesIn(next))}
+        onLayout={(next) => {
+          const to = placesIn(next),
+            from = places.map((p) => (p ? [p.col, p.row, p.width, p.height] : []));
+          // a block let go where it was is nothing done
+          if (JSON.stringify(to) !== JSON.stringify(from))
+            onArrange?.(to, { what: sizing.current ? "resize" : "move", run: keyRow.current });
+          keyRow.current = undefined;
+        }}
         arrange={!!onArrange}
         bare
         tab=""
@@ -352,7 +376,7 @@ export function Slide({
               held={!!onArrange}
               // a card has its place; a cell takes its height, down to the slide's foot at the most, until it is given one
               room={pxTall(x.block.kind === "cell" && !arranged ? SLIDE.rows - x.place.row : x.place.height)}
-              page={width}
+              page={`${width} ${settings.text}`}
               onHeight={(h) => measured(x.id, h)}
               onOver={(is) => overflows(x.id, is)}
               onOpen={() => onOpen(x.block.at)}
@@ -412,8 +436,8 @@ function Block({
   held: boolean;
   /** The px of the page it may take. */
   room: number;
-  /** The page's width. */
-  page: number;
+  /** The page's width and the size of its text: a change of either, and what a card holds is fitted anew. */
+  page: string;
   onHeight: (height: number) => void;
   onOver: (over: boolean) => void;
   onOpen: () => void;
@@ -441,7 +465,7 @@ function Block({
     watch.observe(body.current!);
     return () => watch.disconnect();
   }, []);
-  // its room changed (the words above it did) or the page's width: from the large size again
+  // its room changed (the words above it did) or the page or its text: from the large size again
   useLayoutEffect(() => setZoom(large), [room, page, large]);
   useLayoutEffect(() => measure.current(), [room, zoom]);
   // the editor would take a press on its words for its own, and the block could not be dragged by them

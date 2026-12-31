@@ -17,7 +17,7 @@ A name in italics or in braces stands for what the message fills in. These are t
 
 | About | Messages |
 | --- | --- |
-| Your text | [Couldn't save](messages.md#malachite.msg.save-failed), [changed on disk](messages.md#malachite.msg.changed-on-disk), [the disk is full](messages.md#malachite.msg.disk-full), [some of your words are not in the note](messages.md#malachite.msg.words-kept) |
+| Your text | [Couldn't save](messages.md#malachite.msg.save-failed), [changed on disk](messages.md#malachite.msg.changed-on-disk), [the disk is full](messages.md#malachite.msg.disk-full), [some of your words are not in the note](messages.md#malachite.msg.words-kept), [isn't saved in another window](messages.md#malachite.msg.window-unsaved) |
 | Cells | [the session didn't start](messages.md#malachite.msg.session-not-started), [the cell changed or is gone](messages.md#malachite.msg.cell-gone), [this output isn't saved](messages.md#malachite.msg.output-not-kept) |
 | Files | [a conflict copy](messages.md#malachite.msg.conflict-copy), [the note is sealed](messages.md#malachite.msg.note-sealed), [links left as they were](messages.md#malachite.msg.links-sealed) |
 | Hubs | [Couldn't open the hub](messages.md#malachite.msg.hub-not-opened), [can't find its folder](messages.md#malachite.msg.hub-folder-missing), [is an example](messages.md#malachite.msg.example-read-only) |
