@@ -182,6 +182,7 @@ test("a file that is no text, gone while it shows, gets the line, with a copy of
   fs.writeFileSync(at("blob.bin"), noise);
   fs.writeFileSync(at("big.bin"), Buffer.alloc((25 << 20) + 1));
   fs.writeFileSync(at("LICENSE"), FILES.LICENSE);
+  fs.writeFileSync(at("run.pbr"), noise);
   fs.writeFileSync(at("a.md"), "# A\n");
   const { browser, url, close } = await startApp(hub, { tmp: dir });
   try {
@@ -251,6 +252,20 @@ test("a file that is no text, gone while it shows, gets the line, with a copy of
     await key("Restore").click();
     await line.waitFor({ state: "detached" });
     assert.deepEqual(fs.readFileSync(at("blob.bin")), noise, "Restore");
+
+    // a results file is read by the server's service, never by the page: the line, with nothing to save
+    const reads: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().endsWith("/api/raw?path=run.pbr")) reads.push(r.url());
+    });
+    await page.locator('.file-row[data-path="run.pbr"]').click();
+    await note.locator(".crumb b", { hasText: "run.pbr" }).waitFor();
+    await page.waitForTimeout(1000);
+    assert.deepEqual(reads, [], "a results file as it shows");
+    fs.rmSync(at("run.pbr"));
+    await line.waitFor();
+    assert.equal(await key("Download copy").count(), 0);
+    assert.equal(await key("Save as\u2026").count(), 0);
 
     // too big to have been kept: said all the same, with nothing to save
     await show("big.bin");

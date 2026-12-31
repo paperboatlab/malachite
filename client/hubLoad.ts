@@ -1,4 +1,5 @@
 // A hub as it opens (its tabs, files and settings; none: the Start page), and the shown file's note or text read from the server.
+import { isPbr } from "@paperboatlab/ui/workspace";
 import type { EditorView } from "@codemirror/view";
 import { readStored, type useToasts } from "@paperboatlab/ui";
 import { type DocStates, reloadText } from "@paperboatlab/ui/editor";
@@ -279,12 +280,18 @@ export function useHubLoad(o: HubLoadOf) {
           }, failed);
         else {
           setPlain(null);
-          // its bytes are read beside what shows it: what a copy takes, should it go (useGone.ts)
-          api.hold(p).then(() => {
+          const there = () => {
             if (currentRef.current !== p) return;
             if (gone.has(p)) return onBack(p);
             fileShown.current = p;
-          }, failed);
+          };
+          // its bytes are read beside what shows it: what a copy takes, should it go (useGone.ts). The page reads no
+          // results file, which the server's service does: of one, only a change on disk asks whether it is there
+          if (!isPbr(p)) api.hold(p).then(there, failed);
+          else {
+            fileShown.current = p;
+            if (disk) api.there(p).then(there, failed);
+          }
         }
       }
     },
