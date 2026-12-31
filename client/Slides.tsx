@@ -21,6 +21,7 @@ import {
   type Arranged,
   arrange,
   arrangedOf,
+  freeSpot,
   headingsOnly,
   type Place,
   placesOf,
@@ -218,6 +219,29 @@ export function Slides({
   );
 }
 
+/** A short label for an unplaced block's chip at the slide foot. */
+function goneLabel(b: Drawn): string {
+  if (b.kind === "card") {
+    const target = (b.node.attrs.target as string) ?? "";
+    return target.slice(target.lastIndexOf("/") + 1) || "Card";
+  }
+  const line = b.text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .find(Boolean)
+    ?.replace(/^#{1,6}\s+/, "");
+  if (!line) return b.kind === "cell" ? "Code cell" : "Block";
+  return line.length > 22 ? `${line.slice(0, 21)}…` : line;
+}
+
+/** The desired grid size when placing an unplaced block back onto the slide. */
+function wantSize(b: Drawn): [number, number] {
+  if (b.kind === "card" || b.kind === "cell") return [6, 3];
+  if (b.kind === "heading") return [SLIDE.columns, 1];
+  const lines = b.text.split(/\r?\n/).filter((l) => l.trim()).length;
+  return [SLIDE.columns, Math.min(4, Math.max(1, lines))];
+}
+
 /** One slide of the note: its page, its blocks, its footer and what says that something found no room. */
 export function Slide({
   n,
@@ -285,14 +309,25 @@ export function Slide({
     );
     return blocks.map((b) => at.get(ids.get(b)!) ?? []);
   };
+  const slideEl = useRef<HTMLDivElement>(null);
   // words are never gone without a sign: a block the slide has no room for, and one it cuts off (a card fits its place)
-  const gone = blocks.filter((_, i) => !places[i]),
+  const gone = blocks.flatMap((b, i) => (places[i] ? [] : [{ block: b, index: i }])),
     cut = shown.filter((x) =>
       x.block.kind === "card" || x.block.kind === "cell"
         ? over.has(x.id)
         : rowsOf(heights.get(x.id) ?? 0) > x.place.height,
     );
-  const short = [...gone, ...cut.map((x) => x.block)].map((b) => b.at).sort((a, b) => a - b);
+  const short = [...gone.map((g) => g.block), ...cut.map((x) => x.block)].map((b) => b.at).sort((a, b) => a - b);
+  const placeBack = (index: number, spot: Place) => {
+    const id = ids.get(blocks[index])!;
+    const next = places.map((p, i) =>
+      i === index ? [spot.col, spot.row, spot.width, spot.height] : p ? [p.col, p.row, p.width, p.height] : [],
+    );
+    onArrange?.(next, { what: "move" });
+    requestAnimationFrame(() =>
+      slideEl.current?.querySelector<HTMLElement>(`.board-cell[data-card="${CSS.escape(id)}"]`)?.focus(),
+    );
+  };
   // whether the pointer went down on a corner, and the arrow keys' row on the block that has the focus: one object from
   // its first press until it loses the focus
   const sizing = useRef(false),
@@ -306,6 +341,7 @@ export function Slide({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a right click's menu (the keyboard's menu key too), and a double click
     <div
+      ref={slideEl}
       className={`slide theme-${themeOf(background)}${background === "mint" ? " mint" : ""}${current ? " current" : ""}${footed ? " footed" : ""}`}
       data-slide={n}
       style={pageStyle(width, settings.text)}
@@ -368,6 +404,7 @@ export function Slide({
             <Block
               kind={x.block.kind}
               at={x.block.at}
+              blockKey={x.block.key}
               short={cut.includes(x)}
               place={x.place}
               live={liveBlock(x.block)}
@@ -393,16 +430,37 @@ export function Slide({
         </div>
       )}
       {(gone.length > 0 || cut.length > 0) && (
-        <p className="slide-short" role="status">
+        <div className="slide-short" role="status">
           <Icon name="warning" />
-          No room:{" "}
-          {[
-            gone.length && `${count(gone.length, "block")} not shown`,
-            cut.length && `${count(cut.length, "block")} cut off`,
-          ]
-            .filter(Boolean)
-            .join(", ")}
-        </p>
+          <span className="slide-short-text">
+            No room:{" "}
+            {[
+              gone.length && `${count(gone.length, "block")} not shown`,
+              cut.length && `${count(cut.length, "block")} cut off`,
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </span>
+          {onArrange &&
+            gone.slice(0, 3).map(({ block, index }) => {
+              const [wantW, wantH] = wantSize(block),
+                spot = freeSpot(places, wantW, wantH),
+                label = goneLabel(block);
+              return (
+                <button
+                  key={ids.get(block)}
+                  type="button"
+                  className="slide-place"
+                  disabled={!spot}
+                  title={spot ? `Place "${label}" on the slide` : "No free space on the slide"}
+                  onClick={() => spot && placeBack(index, spot)}
+                >
+                  <Icon name="add" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+        </div>
       )}
     </div>
   );
@@ -411,6 +469,7 @@ export function Slide({
 function Block({
   kind,
   at,
+  blockKey,
   short,
   place,
   live,
@@ -425,6 +484,8 @@ function Block({
   kind: SlideBlock["kind"];
   /** Its place among the note's blocks. */
   at: number;
+  /** Distinct key when one note block splits into multiple slide blocks. */
+  blockKey?: string;
   /** It doesn't fit its place: marked. */
   short: boolean;
   /** Where it stands on the slide's grid. */
@@ -481,6 +542,7 @@ function Block({
       // small Board card
       className={`slide-block ${kind}${live ? " live" : ""}${large > 1 ? " pb-tile" : ""}${place.centred ? " centred" : ""}${short ? " short" : ""}`}
       data-at={at}
+      data-key={blockKey}
       // where it stands and how large it is drawn: what an export is laid out by (SlidesExport.tsx)
       data-laid={`${place.col} ${place.row} ${place.width} ${place.height} ${zoom}`}
       onPointerDownCapture={grab}

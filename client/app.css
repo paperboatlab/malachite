@@ -119,7 +119,7 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .slide .pm-doc :is(ul, ol) { padding-left: 1.5em; }
 .slide .pm-doc > :first-child { margin-top: 0; }
 .slide .pm-doc > :last-child { margin-bottom: 0; }
-.slide .pm-doc h1 { font-size: 56px; line-height: 1.15; }
+.slide .pm-doc h1 { font-size: 48px; line-height: 1.25; }
 .slide .pm-doc h2 { font-size: 40px; }
 /* nothing stands over a slide */
 .slide :is(.pm-lacts, .pm-eacts, .mkeys, .dg-ro) { display: none !important; }
@@ -127,7 +127,14 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 /* what a note draws at a fixed size grows with a slide's text */
 .slide .doc :is(.callout-icon, .callout-fold) { width: calc(16px * var(--note-scale)); height: calc(16px * var(--note-scale)); }
 .slide .pm-doc input[type="checkbox"] { width: calc(13px * var(--note-scale)); height: calc(13px * var(--note-scale)); }
-.slide-short { position: absolute; left: 10px; bottom: 6px; display: flex; align-items: center; gap: 6px; margin: 0; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--surface-raised); font: var(--size-meta) var(--font-mono); color: var(--danger-text); }
+.slide-short { position: absolute; left: 10px; bottom: 6px; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 20px); overflow: hidden; margin: 0; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--surface-raised); font: var(--size-meta) var(--font-mono); color: var(--danger-text); }
+.slide-short-text { flex: none; white-space: nowrap; }
+.slide-place { display: inline-flex; align-items: center; gap: 3px; min-width: 0; max-width: 18ch; padding: 1px 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-panel); color: var(--text); font: var(--size-meta)/1.3 var(--font-sans); cursor: pointer; white-space: nowrap; }
+.slide-place > span { overflow: hidden; text-overflow: ellipsis; }
+.slide-place > .pb-icon { flex: none; width: 12px; height: 12px; }
+.slide-place:hover:not(:disabled) { border-color: var(--accent); background: var(--surface-sunken); color: var(--accent-text); }
+.slide-place:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.slide-place:disabled { opacity: 0.5; cursor: default; }
 .slide-count { padding: 0 4px; white-space: nowrap; }
 /* the Mint background: green, faint, fading to paper; a plot on it has no paper of its own */
 .slide.mint, .slide-swatch.mint { background: linear-gradient(135deg, color-mix(in srgb, var(--green-300) 28%, var(--surface-raised)), color-mix(in srgb, var(--green-300) 4%, var(--surface-raised))); }

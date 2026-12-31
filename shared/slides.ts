@@ -42,8 +42,19 @@ export type SlideKey = Omit<Arranged, "places">;
 /** A note's slides file: the settings, and the slides arranged by hand. */
 export type SlideFile = SlideSettings & { arranged?: Arranged[] };
 
-/** A block of a slide. `at` is its place among the note's blocks. */
-export type SlideBlock = { kind: "heading" | "text" | "card" | "cell"; node: Node; at: number };
+/** A block of a slide. `at` is its place among the note's blocks. When one bullet list splits into separate bullet and
+ *  checklist blocks on a slide, `key` distinguishes each part (defaults to `String(at)`) and `items` gives its slice
+ *  `[from, to)` of the list's items. */
+export type SlideBlock = {
+  kind: "heading" | "text" | "card" | "cell";
+  node: Node;
+  at: number;
+  key?: string;
+  items?: [number, number];
+};
+
+/** The block's unique key on its slide (for layout export). */
+export const blockKey = (b: SlideBlock) => b.key ?? String(b.at);
 
 /** Whether a slide is a title, or empty: it has no footer. */
 export const headingsOnly = (blocks: SlideBlock[]) => blocks.every((b) => b.kind === "heading");
@@ -67,6 +78,40 @@ function draws(node: Node) {
   return node.type !== schema.nodes.paragraph || node.content.size > 0;
 }
 
+/** Whether a bullet list item starts with an unmarked task box (`[ ]` or `[x]`). Same rule as the editor's `todoItems`. */
+function isTaskItem(item: Node): boolean {
+  const first = item.firstChild?.firstChild;
+  return (
+    !!first &&
+    first.type === schema.nodes.lit &&
+    first.attrs.kind === "bracket" &&
+    !first.marks.length &&
+    /^\[[ xX]\]$/.test(first.attrs.src as string)
+  );
+}
+
+/** Splits a bullet list where items switch between regular bullets and task checkboxes, so CommonMark's merging of
+ *  consecutive `- ` lists separated by a blank line does not fuse them into one slide block. */
+function splitBulletList(node: Node): { node: Node; items?: [number, number] }[] {
+  if (node.type !== schema.nodes.bullet_list || node.childCount < 2) return [{ node }];
+  const runs: { task: boolean; from: number; items: Node[] }[] = [];
+  for (let i = 0; i < node.childCount; i++) {
+    const item = node.child(i),
+      task = isTaskItem(item),
+      last = runs[runs.length - 1];
+    if (last && last.task === task) last.items.push(item);
+    else runs.push({ task, from: i, items: [item] });
+  }
+  if (runs.length === 1) return [{ node }];
+  return runs.map((run) => {
+    const tight = node.attrs.tight !== false || run.items.every((it) => it.childCount <= 1);
+    return {
+      node: schema.nodes.bullet_list.create({ ...node.attrs, tight }, run.items),
+      items: [run.from, run.from + run.items.length],
+    };
+  });
+}
+
 /** The note's slides, each with the separator it starts at (its place among the note's blocks); null without one.
  *  Nothing before the first separator, or after the last, is no slide; nothing between two is an empty one. */
 function cut(doc: Node): { at: number; blocks: SlideBlock[] }[] | null {
@@ -82,7 +127,18 @@ function cut(doc: Node): { at: number; blocks: SlideBlock[] }[] | null {
           : node.type === schema.nodes.embed
             ? "card"
             : "text";
-      slides[slides.length - 1].blocks.push({ kind, node, at });
+      if (kind === "text") {
+        const parts = splitBulletList(node);
+        parts.forEach((part, k) =>
+          slides[slides.length - 1].blocks.push({
+            kind,
+            node: part.node,
+            at,
+            ...(k > 0 ? { key: `${at}.${k}` } : {}),
+            ...(part.items ? { items: part.items } : {}),
+          }),
+        );
+      } else slides[slides.length - 1].blocks.push({ kind, node, at });
     }
   });
   if (slides.length === 1) return null;
@@ -236,4 +292,44 @@ export function placesOf(own: (Place | null)[], arranged: Arranged | undefined):
     const [col, row, width, height] = arranged.places[i] ?? [];
     return height ? { col, row, width, height, ...(place?.centred && { centred: true as const }) } : null;
   });
+}
+
+/** An open rectangle on the slide's 12×8 grid for placing an unplaced block: prefers `wantH` rows at the widest fit
+ *  down to `min(wantW, 4)`, then shorter rows at that readable width, and finally any free rectangle down to 1×1. */
+export function freeSpot(places: readonly (Place | null)[], wantW: number, wantH: number): Place | null {
+  const { columns: C, rows: R } = SLIDE;
+  const taken = new Set<string>();
+  for (const p of places) {
+    if (!p) continue;
+    for (let x = p.col; x < p.col + p.width; x++) for (let y = p.row; y < p.row + p.height; y++) taken.add(`${x},${y}`);
+  }
+  const free = (col: number, row: number, w: number, h: number) => {
+    for (let x = col; x < col + w; x++) for (let y = row; y < row + h; y++) if (taken.has(`${x},${y}`)) return false;
+    return true;
+  };
+  const find = (w: number, h: number): Place | null => {
+    for (let row = 0; row + h <= R; row++)
+      for (let col = 0; col + w <= C; col++) if (free(col, row, w, h)) return { col, row, width: w, height: h };
+    return null;
+  };
+  const targetW = Math.min(C, Math.max(1, wantW)),
+    targetH = Math.min(R, Math.max(1, wantH)),
+    minW = Math.min(targetW, 4);
+  for (let w = targetW; w >= minW; w--) {
+    const p = find(w, targetH);
+    if (p) return p;
+  }
+  for (let h = targetH - 1; h >= 1; h--) {
+    for (let w = targetW; w >= minW; w--) {
+      const p = find(w, h);
+      if (p) return p;
+    }
+  }
+  for (let h = targetH; h >= 1; h--) {
+    for (let w = minW - 1; w >= 1; w--) {
+      const p = find(w, h);
+      if (p) return p;
+    }
+  }
+  return null;
 }

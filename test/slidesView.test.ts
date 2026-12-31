@@ -182,3 +182,64 @@ test("twenty slides show", { skip, timeout: 90_000 }, (t) => {
     assert.equal(await page.locator(".slide .pm-doc").count(), 40);
   });
 });
+
+test(
+  "single-line H1 fits in one row across aspect ratios and themes, and bullet + checklist stay separate blocks",
+  {
+    skip,
+    timeout: 90_000,
+  },
+  () =>
+    windowOn(
+      {
+        "Lists.md":
+          "# Heading with g and y\n\n- bullet\n- points\n\n- [ ] check\n- [ ] list\n\n1. one\n2. two\n\n---\n\n## End\n",
+      },
+      async (page) => {
+        await key(page).click();
+        await page.locator(".slide").first().locator("h1").waitFor();
+        await page.evaluate(() => document.fonts.ready);
+
+        for (const ratio of ["16:9", "4:3", "16:10"] as const) {
+          for (const background of ["paper", "mint", "dark"] as const) {
+            await page.evaluate(
+              async (body) => {
+                const r = await fetch("/api/slides?path=Lists.md", {
+                  method: "PUT",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify(body),
+                });
+                if (!r.ok) throw new Error(await r.text());
+              },
+              { ratio, background },
+            );
+            await page.waitForTimeout(150);
+            const check = await page
+              .locator(".slide")
+              .first()
+              .evaluate((s) => {
+                const cell = s.querySelector<HTMLElement>(".board-cell")!;
+                const block = cell.querySelector<HTMLElement>(".slide-block.heading")!;
+                const h1 = block.querySelector<HTMLElement>("h1")!;
+                return {
+                  gridRow: cell.style.gridRow,
+                  short: block.classList.contains("short"),
+                  h1Height: h1.offsetHeight,
+                  blockHeight: block.clientHeight,
+                  blocks: s.querySelectorAll(".slide-block").length,
+                  lists: [...s.querySelectorAll(".slide-block.text")].map((b) => b.textContent?.trim()),
+                };
+              });
+            assert.equal(check.gridRow, "1 / span 1", `${ratio} ${background}: H1 should fit in 1 row`);
+            assert.equal(check.short, false, `${ratio} ${background}: H1 should not overflow`);
+            assert.ok(
+              check.h1Height <= check.blockHeight + 1,
+              `${ratio} ${background}: H1 height ${check.h1Height} > block height ${check.blockHeight}`,
+            );
+            assert.equal(check.blocks, 4, `${ratio} ${background}: H1 + bullet + checklist + numbered = 4 blocks`);
+            assert.equal(check.lists.length, 3);
+          }
+        }
+      },
+    ),
+);

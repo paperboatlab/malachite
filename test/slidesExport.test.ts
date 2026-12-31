@@ -31,7 +31,7 @@ endsolid t
 /** A cell that ran: its output is saved beside the note, under the note's id. */
 const RAN = "step = 2";
 const TALK = `---\nid: n_talk\n---\n${[
-  "# The talk",
+  "# The talk with g and y",
   "## Rig\n\nA motor and an arm, see [the lab][l].\n\n![the rig](rig.svg)",
   "## Logged\n\n![[swing.csv]]",
   `## Part\n\n![[arm.stl]]\n\n\`\`\`julia\nK = [10, 1] # ${"one long line ".repeat(8)}\n\`\`\`\n\n\`\`\`julia\n${RAN}\n\`\`\`\n\n[l]: https://paperboatlab.org`,
@@ -177,6 +177,13 @@ test("Export… puts the slides into the hub as one page, and as a PDF of a shee
     await sections.nth(3).waitFor();
     assert.equal(await sections.count(), 4);
     near(on, await stand(out, ".slides-out > .slide"));
+    // the single-line H1 stays in 1 row in exported HTML too (centred at row 4 on a title slide)
+    const h1 = sections.first().locator(".slide-block.heading");
+    assert.equal(await h1.evaluate((el) => el.style.gridArea), "4 / 1 / span 1 / span 12");
+    assert.ok(
+      await h1.evaluate((el) => el.querySelector("h1")!.offsetHeight <= el.clientHeight + 1),
+      "H1 fits inside 1 row in HTML export",
+    );
     // a slide of headings alone has no foot; the others say the footer and their number
     assert.deepEqual(
       await sections.evaluateAll((s) =>
@@ -422,6 +429,41 @@ test("an example takes no file: Save asks where its export goes, and a browser d
     ]);
     assert.equal(download.suggestedFilename(), "Talk.html");
     assert.deepEqual(fs.readdirSync(hub).sort(), files, "nothing is written into the example");
+  } finally {
+    await close();
+  }
+});
+
+test("split bullet and checklist blocks export cleanly as distinct blocks in HTML", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const tmp = tempDir("malachite-slide-export-split-"),
+    hub = path.join(tmp, "hub");
+  const MIXED =
+    "---\nid: n_mixed\n---\n# Title\n\n- bullet\n- points\n\n- [ ] check\n- [ ] list\n\n1. enumerated\n2. list\n\n---\n\n## End\n";
+  hubIn(hub, MIXED);
+  const { browser, url, close } = await startApp(hub, { tmp, args: GL });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    await slides(page, url, 2);
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(300);
+    const on = await stand(page, ".slides > .slide");
+    assert.equal(on[0].length, 4, "H1 + bullet + checklist + enumerated");
+
+    await ask(page, "HTML");
+    await window_(page).getByRole("button", { name: "Export", exact: true }).click();
+    await page.getByText(/Exported the slides of .* as HTML/).waitFor({ timeout: 60_000 });
+    const out = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    await out.goto(pathToFileURL(path.join(hub, "Talk.html")).href);
+    await out.locator(".slides-out > .slide").nth(1).waitFor();
+    near(on, await stand(out, ".slides-out > .slide"));
+    const first = out.locator(".slides-out > .slide").first();
+    assert.equal(await first.locator(".slide-block").count(), 4);
+    assert.equal(await first.locator(".slide-block.text").count(), 3);
+    assert.equal(await first.locator('input[type="checkbox"]').count(), 2);
+    await out.close();
   } finally {
     await close();
   }

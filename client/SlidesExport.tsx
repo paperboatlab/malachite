@@ -24,12 +24,12 @@ const KINDS: { id: SlidesKind; label: string; icon: IconName }[] = [
   { id: "html", label: "HTML", icon: "file-code" },
 ];
 
-/** Where each block of each slide stands on the page, by its place in the note: what an export is laid out by. */
+/** Where each block of each slide stands on the page, by its slide block key: what an export is laid out by. */
 export const laidSlides = () =>
   [...document.querySelectorAll(".slides > .slide")].map((s) =>
     Object.fromEntries(
       [...s.querySelectorAll<HTMLElement>("[data-laid]")].map((b) => [
-        b.dataset.at!,
+        b.dataset.key ?? b.dataset.at!,
         b.dataset.laid!.split(" ").map(Number),
       ]),
     ),
