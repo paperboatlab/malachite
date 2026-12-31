@@ -74,6 +74,7 @@ its rounded corners clear.
 | `malachite-show-results-in-a-note-card` | `card/tank-study` | guides/see-results/show-results-in-a-note.md |
 | `malachite-show-results-in-a-note-plot` | `plot/tank-study` | guides/see-results/show-results-in-a-note.md |
 | `malachite-sync-with-a-cloud-folder-conflict` | `dropbox/Dropbox` | guides/share/sync-with-a-cloud-folder.md |
+| `malachite-show-slides-export` | `slides/tank-lab` | guides/share/show-slides.md |
 | `malachite-take-a-screenshot-editor` | `tank/tank-lab` | guides/share/take-a-screenshot.md |
 | `malachite-use-views-board` | `tank/tank-lab` | guides/see-results/use-views.md |
 | `malachite-use-views-timeline` | `tank/tank-lab` | guides/see-results/use-views.md |

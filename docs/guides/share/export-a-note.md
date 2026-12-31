@@ -52,6 +52,7 @@ In a browser tab you can also print the open note itself, with {kbd}`Ctrl P`. On
 ## Tips
 
 - An export is a copy of the note as it is now. Export it again after a change.
+- A note that is cut into slides can also [[guides/share/show-slides#export-the-slides|go out as slides]].
 - To send several notes that belong together, [[guides/share/export-a-site|export the hub as a website]].
 
 ## Troubleshooting

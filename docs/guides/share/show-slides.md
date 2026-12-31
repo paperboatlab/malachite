@@ -1,6 +1,6 @@
 # Show a note as slides
 
-Look at a note one slide after the other, with its pictures and plots, or present it on the whole screen, for a meeting at the bench or a talk about a result. You write no second file: a line of three dashes says where the next slide begins.
+Look at a note one slide after the other, with its pictures and plots, present it on the whole screen or export it, for a meeting at the bench or a talk about a result. You write no second file: a line of three dashes says where the next slide begins.
 
 ## Cut the note into slides
 
@@ -35,7 +35,7 @@ Press **Slides** beside **Seal…**, above the note. The button is grey as long 
 
 ![Three slides one below the other, the middle one with a list at the left and a photo of a tank at the right.](../../shots/malachite-show-slides-view-light.webp)
 
-*Each part between two lines of dashes is a slide. The foot has **Present** and **Slide settings…**.*
+*Each part between two lines of dashes is a slide. The foot has **Present**, **Export…** and **Slide settings…**.*
 
 You can't type on a slide. Double-click a block to go to its words in the note, or press **Slides** again to see the whole note. While the slides show, **Edit source**, **Find** and the text size of the note are off.
 
@@ -115,6 +115,21 @@ With the slides showing, point at the foot and press **Slide settings…**. What
 **Body size** is the size of every word that is no heading and no code: paragraphs, lists, tables, equations, callouts, algorithms and the line under a picture. A slide of headings alone has no footer. In a sealed note and in an example you can look at the settings but not change them.
 
 The settings and what you arranged aren't words of the note. Malachite keeps them in the hub, in `.paperboat/malachite/slides/`, in a file named after the note's `id`, so they stay when you rename or move the note, and whoever has the hub has them. A note without an `id` gets one with your first change.
+
+## Export the slides
+
+Hand the slides out, or send them to somebody who has no Malachite. Point at the foot and press **Export…**, or press {kbd}`Ctrl K` and choose **Export slides as PDF…**. The window **Export the slides** has **PDF** and **HTML** at the left, and the **Name** and the **Folder** at the right. The file gets the name of the note and goes into the note's folder, unless you type something else. An empty **Folder** is the top of the hub. Press **Export**.
+
+| Kind | What you get |
+| --- | --- |
+| **PDF** | One page for each slide, in the slide's shape. Plots, 3D models and the output of cells are pictures in it, and a video is an empty box |
+| **HTML** | One file that opens in any browser without a connection, with the slides one below the other. Plots zoom and 3D models turn in it, and no code runs |
+
+In both, a slide looks as it does in the window: its blocks where you put them, its background, footer and number, and its code in the colours of your editor. A cell is its code and the output of its last run, so [[guides/run/run-cells|run it]] first. The HTML file takes along the pictures, the 3D models and the data of the plots, up to the [[guides/share/export-a-note#what-is-in-the-file|limits of an exported note]], so whoever gets it can read that data.
+
+When the folder has a file of this name, the button says **Replace**, and the old file goes to the trash. In a browser tab, a PDF comes from the browser's print window, so Malachite asks for no name or folder: choose to save it as a PDF there. A guest of a shared hub gives no folder and gets the file as a download.
+
+**Export…** is grey while something on the slides doesn't fit or is missing. Point at it for the list *Before it can be exported*, and click a line to go there. [Check that everything fits](#check-that-everything-fits) says what to do.
 
 ## See also
 
