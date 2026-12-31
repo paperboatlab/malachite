@@ -103,6 +103,11 @@
       "title": "Malachite stopped"
     },
     {
+      "id": "malachite.dialog.access-ended",
+      "kind": "dialog",
+      "title": "Access ended"
+    },
+    {
       "id": "malachite.dialog.typed-path",
       "kind": "dialog",
       "title": "Type a path"

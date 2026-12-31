@@ -1,3 +1,7 @@
+---
+help: ["malachite.dialog.access-ended#troubleshooting"]
+---
+
 # Work in a shared hub
 
 Write in the same notes as other people, at the same time. A shared hub is a hub on somebody's computer that you open in your browser, or your own hub that others have joined. The words of everybody appear while they are typed, so a test can be planned by one person and written down by another in one note.

@@ -2518,6 +2518,10 @@ test("Malachite started again on the computer that shares the hub: sign in again
     await next.share!.listen(port);
     const gone = a.getByRole("dialog", { name: "Access ended" });
     await gone.waitFor({ timeout: 10_000 });
+    // F1 on it opens the page on a shared hub's access, not the one on Malachite stopped
+    assert.equal(await gone.getAttribute("data-help"), "malachite.dialog.access-ended");
+    const help = JSON.parse(fs.readFileSync(new URL("../dist/docs/reader/help.json", import.meta.url), "utf8")).help;
+    assert.equal(help["malachite.dialog.access-ended"], "guides/share/work-in-a-shared-hub#troubleshooting");
     assert.match(await gone.getByRole("textbox").inputValue(), /alpha line typed late/);
     const [tab] = await Promise.all([
       a.context().waitForEvent("page"),
