@@ -97,8 +97,8 @@ jobs:
     needs: tarball
     if: github.event_name != 'pull_request'
     permissions: { contents: read }
-    uses: paperboatlab/paperboat/.github/workflows/journeys.yml@704334e84b95f37fe335f20a3a2a2eaea2510c2f
-    with: { app: malachite, artifacts: release, ref: 704334e84b95f37fe335f20a3a2a2eaea2510c2f }  # the same pin: the specs that go with the workflow
+    uses: paperboatlab/paperboat/.github/workflows/journeys.yml@ab56b250c794c0a2e2af273eeeee74b76b9960e0
+    with: { app: malachite, artifacts: release, ref: ab56b250c794c0a2e2af273eeeee74b76b9960e0 }  # the same pin: the specs that go with the workflow
 
   publish:
     needs: journeys
