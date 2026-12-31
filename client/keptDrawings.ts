@@ -218,6 +218,8 @@ export function useAsked(o: {
   /** A drawing written because this asked for it. */
   saved: (path: string) => void;
   fail: (error: unknown) => void;
+  /** Whether a cell or calculation is running (closing the last window stops it). */
+  running?: boolean;
 }): Texts {
   const on = useRef(o);
   on.current = o;
@@ -267,14 +269,18 @@ export function useAsked(o: {
       on.current.drawings.question()?.path === p ? clashTitle(p) : (whys.current.get(p) ?? on.current.texts.whyNot(p)),
     [],
   );
-  // Closing or leaving the page asks while something isn't saved; a Paperboat window names the files and offers to save
-  // them.
-  useUnsavedFiles([...unsavedFiles(), ...(o.picture ? [o.picture.path] : [])].map(baseName), async () => {
-    await saveAll(unsavedFiles());
-    await on.current.picture?.save();
-    const why = unsavedFiles().map(whyNot).find(Boolean);
-    if (why) throw new Error(why);
-  });
+  // Closing or leaving the page asks while something isn't saved, or while closing the last window stops what is
+  // running; a Paperboat window names the files, offers to save them, and says if closing also stops running work.
+  useUnsavedFiles(
+    [...unsavedFiles(), ...(o.picture ? [o.picture.path] : [])].map(baseName),
+    async () => {
+      await saveAll(unsavedFiles());
+      await on.current.picture?.save();
+      const why = unsavedFiles().map(whyNot).find(Boolean);
+      if (why) throw new Error(why);
+    },
+    o.running,
+  );
   // another window that closes or switches the hub hears of the same files
   useOtherWindows({ unsavedFiles, textOf, saveAll, dropDraft, whyNot });
   return { unsavedFiles, textOf, saveAll, dropDraft, whyNot };
