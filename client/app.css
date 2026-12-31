@@ -286,8 +286,10 @@ a.wl.miss:hover, .wl.miss:hover, .pm-doc .miss:hover, .pm-doc .miss a:hover, .pm
    isn't drawn there; the embed's menu is still at a right-click. Asked by the key's class: a `:has()` asking for an
    attribute restyles the whole window at every change */
 .pm-doc .pm-embed:has(.chd .menu-key) > .pm-eacts { display: none; }
-/* any other card's header leaves the ⋯ its corner, where it would cover the end of the last key (Open in Julix) */
-.pm-doc .pm-embed:has(> .pm-eacts):not(:has(.chd .menu-key)) .chd { padding-right: 36px; }
+/* any other card's header leaves the ⋯ its corner, where it would cover the end of the last key (Open in Julix, or the
+   Done of a drawing edited in its card) */
+.pm-doc .pm-embed:has(> .pm-eacts):not(:has(.chd .menu-key)) .chd,
+.pm-doc .pm-embed:has(> .pm-eacts > .menu-key) .dg-head { padding-right: 36px; }
 .embed-card { display: flex; flex-direction: column; gap: 2px; margin: 10px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-raised); cursor: pointer; }
 .embed-card b { font: 500 var(--size-xs) var(--font-mono); } .embed-card small { color: var(--text-muted); font-size: var(--size-2xs); }
 .props { font-size: var(--size-sm); display: grid; grid-template-columns: 128px 1fr; gap: 2px 12px; padding: 4px 0 12px; margin: 0 0 16px; border-bottom: 1px solid var(--line); }
