@@ -654,6 +654,24 @@
       ]
     },
     {
+      "id": "note.callout",
+      "label": "Insert callout",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a note is open",
+      "description": "A box with an icon and a title at the caret.",
+      "alias": [
+        "add callout",
+        "tip, success, example",
+        "warning, failure, bug",
+        "danger, question, quote",
+        "note, info, todo",
+        "abstract"
+      ]
+    },
+    {
       "id": "note.algorithm",
       "label": "Insert algorithm",
       "menu": [

@@ -28,5 +28,7 @@ const BY = new Map<string, Kind>(
 
 /** The kind a callout's type names (any case); a note for one it doesn't know. */
 export const calloutKind = (type: string): Kind => BY.get(type.toLowerCase()) ?? BY.get("note")!;
-/** Every kind with its aliases, for the docs and the tests. */
+/** A type as a person reads it: a callout with no title of its own shows it, and the list of kinds. */
+export const kindName = (type: string) => type[0].toUpperCase() + type.slice(1);
+/** Every kind with its aliases, for the list of kinds, the docs and the tests. */
 export const CALLOUT_KINDS = KINDS.map(([kind, icon, role, aliases]) => ({ kind, icon, role, aliases }));

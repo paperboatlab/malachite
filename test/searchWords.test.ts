@@ -44,7 +44,7 @@ const m = await import(pathToFileURL(out).href);
 
 const none = () => {};
 const INSERTS = ["jl:Julia cell", "py:Python cell", "table:table", "algorithm:algorithm", "diagram:diagram"]
-  .concat("weblink:web link…", "webembed:web embed…")
+  .concat("callout:callout", "weblink:web link…", "webembed:web embed…")
   .map((x) => ({ id: x.split(":")[0], label: `Insert ${x.split(":")[1]}`, run: none }));
 /** The window's commands: with a hub and a note with cells open, or with nothing. */
 const commandsOf = (hub: boolean, more = {}): Command[] =>
@@ -70,6 +70,7 @@ const TYPED: [want: string, ...typed: string[]][] = [
   ["Insert Julia cell", "julia cell", "code block", "insert julia", "add code", "julia code", "julia"],
   ["Insert Python cell", "python cell", "insert python", "code snippet", "python block", "python", "pyton"],
   ["Insert table", "insert table", "table", "add grid", "rows columns", "grid", "spreadsheet"],
+  ["Insert callout", "callout", "add callout", "tip", "warning", "success", "example", "danger", "abstract"],
   ["Insert algorithm", "algorithm", "pseudocode", "insert steps", "numbered steps", "while loop", "procedure"],
   ["Insert diagram", "diagram", "flowchart", "mermaid", "draw arrows", "draw", "arrows", "boxes arrows"],
   ["Run all cells", "run all", "evaluate notebook", "execute all cells", "calculate everything", "compute all"],
