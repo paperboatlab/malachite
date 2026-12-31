@@ -210,10 +210,10 @@ the same file (`test/roundtrip.test.ts`).
 
 | Module | Owns |
 | --- | --- |
-| `noteDocument.ts` | The note's Markdown as a ProseMirror document and back. Each top-level block keeps the text it was read from, and an untouched block is written as it was; what the schema can't hold is a `raw` block, kept as written |
+| `noteDocument.ts` | The note's Markdown as a ProseMirror document and back. Each top-level block keeps the text it was read from, and an untouched block is written as it was; what the schema can't hold is a `raw` block, kept as written, as is a link's definition inside a quote or a list item. Blocks that would be read as one without an empty line are written apart |
 | `BlockEditor.tsx` | The editor component: the ProseMirror view, its plugins, paste and drop, and the API `App` uses |
 | `blocks.ts` | The `/` menu's block kinds; each part registers its own |
-| `rules.ts` | Line shortcuts (`# `, `- `, `1. `, `[] `, `> `) and their Backspace; the Backspace and Delete that join a list's lines |
+| `rules.ts` | Line shortcuts (`# `, `- `, `1. `, `[] `, `> `) and their Backspace; the Backspace and Delete that join a list's lines; a heading and a table's cell kept to one line |
 | `ownUndo.ts` | Undo and redo that take back only what was done in this window, around what came in since |
 | `handles.tsx` | Block handles in the margin: drag, the block menu, selecting and moving blocks |
 | `gap.ts` | The gap cursor between blocks that have no line to click |

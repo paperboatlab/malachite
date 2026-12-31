@@ -34,6 +34,7 @@ import { backlinksOf, type Link } from "./graphLinks.ts";
 import { HELP, toast } from "./help.ts";
 import { useDialogs, useGraph, useLayout, useTabs } from "./state/context.tsx";
 import { templateAskNote, type TemplateRow } from "./templateWords.ts";
+import { isSlideStep, isUnseenStep, ofItsNote, type StepNote } from "./useSlideSettings.ts";
 
 /** The window's file actions, for the ⋯ on a link or an embed in a note (malachite#327). The editor's menus are
  *  drawn by BlockEditor, which isn't given the page's props; one window works in one hub, so the actions drawn last
@@ -91,6 +92,8 @@ export type FileActionsOf = {
   /** Show the Files panel through the panel fit: a folded one (a narrow window) opens too. */
   showFiles: () => void;
   setTrashVersion: Dispatch<SetStateAction<number>>;
+  /** The note shows as slides. */
+  slides: boolean;
   show: ReturnType<typeof useToasts>["show"];
   /** Takes a toast off the screen (it stays in the bell). */
   dismiss: ReturnType<typeof useToasts>["dismiss"];
@@ -159,6 +162,7 @@ export function useFileActions(o: FileActionsOf) {
     treeView,
     ws,
     wsId,
+    slides,
   } = o;
   const { setTabs, current, setCurrent, preview, pinned, setPinned } = useTabs();
   const { page, setPage, setHideR } = useLayout();
@@ -168,10 +172,17 @@ export function useFileActions(o: FileActionsOf) {
   // undo in Files: a rename or move, Move to trash and a new file, note or folder are steps of the
   // window's; Ctrl Z in the tree, the toast's key and Edit › Undo (while Files has the focus) take them back
   const moveIn = (x: string, from: string, to: string) => (under(x, from) ? to + x.slice(from.length) : x);
-  /** What follows a move: tabs, pinned tabs, the shown file, the kept editor states and the root of the Graph's tree. */
+  /** The notes of the slides' steps (ofItsNote), and the one that shows as slides, if one does. */
+  const stepNotes = useRef(new Set<StepNote>());
+  const onSlides = slides && page === "notes";
+  const shownSlides = useRef<string | null>(null);
+  shownSlides.current = onSlides ? current : null;
+  /** What follows a move: tabs, pinned tabs, the shown file, the kept editor states, the root of the Graph's tree and
+   *  the slides' steps. */
   const movedTo = (from: string, to: string) =>
     // drawn at once: a key pressed before the page has the new name would be typing in the old file, and make it again
     flushSync(() => {
+      for (const of of stepNotes.current) of.note = moveIn(of.note, from, to);
       follow(from, to);
       treeView.current?.moved(from, to);
       docStates.rename(from, to);
@@ -221,34 +232,69 @@ export function useFileActions(o: FileActionsOf) {
     fileSteps.record(s);
     show(fileSteps.toast(s));
   };
+  /** A step of one note's slides: no toast until it is asked for (a block moved by hand is seen where it went). */
+  const slideStep = (s: FileStep, of: StepNote) => {
+    stepNotes.current.add(of);
+    const recorded = fileSteps.record(ofItsNote(s, of, () => shownSlides.current));
+    return { say: () => void show(fileSteps.toast(recorded)), drop: () => fileSteps.drop(recorded) };
+  };
   useEffect(() => {
     fileSteps.clear();
     sealedShown.current.clear();
     wasOpen.current.clear();
     prune.current.clear();
+    stepNotes.current.clear();
   }, [wsId]); // another hub: its own steps
   // the Views page has no editor, so Edit › Undo and Ctrl Z there are the window's steps: a view's rename or delete too.
-  // The key is heard on the page (the file tree has its own); a text field keeps it for its own text, and behind a
-  // dialog it does nothing
+  // Slides have none either: there they take back the shown note's own slide steps (a block moved or resized, "Arrange
+  // by itself") while one is the window's last, and leave an older step, or another note's, alone. The key is heard on
+  // the page (the file tree has its own); a text field keeps it for its own text, and behind a dialog it does nothing
   useEffect(() => {
-    if (page !== "views") return;
+    if (page !== "views" && !onSlides) return;
     const on = (e: KeyboardEvent) => {
       if (e.repeat || e.altKey || !commandKey(e) || e.defaultPrevented || dialogOpen()) return;
       const k = e.key.toLowerCase();
       if (k !== "z" && !(k === "y" && !e.shiftKey)) return;
-      if ((e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable], .cm-editor")) return;
+      const redo = k === "y" || e.shiftKey;
+      // a slide's words and code are only read: just a field keeps the key there
+      const fields = onSlides ? "[contenteditable='true']" : "[contenteditable], .cm-editor";
+      if ((e.target as Element | null)?.closest?.(`input, textarea, select, ${fields}`)) return;
+      const last = fileSteps.label(),
+        words = redo ? last.redo : last.undo;
+      if (isUnseenStep(words) || (onSlides && !isSlideStep(words))) return;
       e.preventDefault();
-      void (k === "y" || e.shiftKey ? fileSteps.redo() : fileSteps.undo());
+      void (redo ? fileSteps.redo() : fileSteps.undo());
     };
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
-  }, [page, fileSteps]);
+  }, [page, onSlides, fileSteps]);
   // Edit › Undo follows the focus: the file tree's steps while it had it last, else the editor's (useFileHistory draws
-  // this again as the focus moves)
-  const inFiles = undoFocus() === "files" || page === "views",
-    undoWords = inFiles
-      ? { files: true, undo: fileSteps.label().undo ?? "Undo", redo: fileSteps.label().redo ?? "Redo" }
-      : editUndoLabels(fileSteps); // "Undo move of fit.jl", "Undo typing"
+  // this again as the focus moves). On slides, their own step is the window's while it's the last
+  const inTree = undoFocus() === "files" || page === "views",
+    last = fileSteps.label(),
+    undoes = !inTree && onSlides && isSlideStep(last.undo),
+    redoes = !inTree && onSlides && isSlideStep(last.redo),
+    inFiles = inTree || undoes || redoes,
+    // "Undo move of fit.jl", "Undo typing"; `can`: the one way the step goes, so no older step is taken with it
+    undoWords: ReturnType<typeof editUndoLabels> & { can?: { undo: boolean; redo: boolean } } =
+      undoes || redoes
+        ? {
+            files: true,
+            undo: (undoes && last.undo) || "Undo",
+            redo: (redoes && last.redo) || "Redo",
+            can: { undo: undoes, redo: redoes },
+          }
+        : inTree
+          ? {
+              files: true,
+              undo: last.undo ?? "Undo",
+              redo: last.redo ?? "Redo",
+              can: {
+                undo: !!last.undo && !isUnseenStep(last.undo),
+                redo: !!last.redo && !isUnseenStep(last.redo),
+              },
+            }
+          : editUndoLabels(fileSteps);
 
   // New file: a note (its title, id and author), or a file of Malachite's or an installed app's types, started as
   // its kind starts (shared/starters.ts); never a Simplicial flow or station (newFileTypes)
@@ -570,6 +616,7 @@ export function useFileActions(o: FileActionsOf) {
     own,
     prune,
     refuse,
+    slideStep,
     step,
     tabItems,
     undoWords,

@@ -4,7 +4,7 @@
 import MarkdownIt from "markdown-it";
 import type { Node } from "prosemirror-model";
 import { split } from "./frontmatter.ts";
-import { cellBlocks, schema } from "./noteDocument.ts";
+import { blockText, cellBlocks, schema } from "./noteDocument.ts";
 import { uncommented } from "./reader/content.ts";
 
 /** The page of a slide: its grid, and its height in its own px. Its width is its shape's. */
@@ -14,9 +14,33 @@ export const SLIDE = { columns: 12, rows: 8, height: 720 } as const;
 export const SLIDE_WIDTHS = { "4:3": 960, "16:10": 1152, "16:9": 1280 } as const;
 export type Ratio = keyof typeof SLIDE_WIDTHS;
 export type Background = "paper" | "mint" | "dark";
-/** What holds for all of a note's slides; `footer` and `number` stand under the grid. */
-export type SlideSettings = { ratio: Ratio; background: Background; footer: string; number: boolean };
-export const SLIDE_SETTINGS: SlideSettings = { ratio: "16:9", background: "paper", footer: "", number: false };
+/** The sizes the body text of a slide can be picked at, in the page's px; large is twice and a half a note's. */
+export const TEXT_SIZES = { small: 24, medium: 28, large: 32.5 } as const;
+/** A size of one's own is a whole number of the page's px between these. */
+export const TEXT_OWN = { min: 14, max: 64 } as const;
+/** The size of the body text: one of TEXT_SIZES, or a number of one's own. */
+export type TextSize = keyof typeof TEXT_SIZES | number;
+export const textPx = (text: TextSize) => (typeof text === "number" ? text : TEXT_SIZES[text]);
+export const takesText = (v: unknown): v is TextSize =>
+  typeof v === "string"
+    ? Object.hasOwn(TEXT_SIZES, v)
+    : Number.isInteger(v) && (v as number) >= TEXT_OWN.min && (v as number) <= TEXT_OWN.max;
+/** What holds for all of a note's slides; `footer` and `number` stand under the grid, `text` is the size of every word
+ *  that is no heading and no code. */
+export type SlideSettings = { ratio: Ratio; background: Background; footer: string; number: boolean; text: TextSize };
+export const SLIDE_SETTINGS: SlideSettings = {
+  ratio: "16:9",
+  background: "paper",
+  footer: "",
+  number: false,
+  text: "medium",
+};
+/** A slide a person arranged, as the note's slides file keeps it: what it is found by (its number, its kinds of blocks,
+ *  its words in short) and where each block stands, `[column, row, width, height]`, `[]` for one with no place. */
+export type Arranged = { number: number; kinds: string; words: string; places: number[][] };
+export type SlideKey = Omit<Arranged, "places">;
+/** A note's slides file: the settings, and the slides arranged by hand. */
+export type SlideFile = SlideSettings & { arranged?: Arranged[] };
 
 /** A block of a slide. `at` is its place among the note's blocks. */
 export type SlideBlock = { kind: "heading" | "text" | "card" | "cell"; node: Node; at: number };
@@ -168,4 +192,48 @@ export function arrange(
     });
   } else stack(text, C, top, R);
   return blocks.map((b) => places.get(b) ?? null);
+}
+
+/** A few characters that are the same for the same words (FNV-1a). */
+function inShort(text: string) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+/** What each slide of the note is found by. */
+export function slideKeys(doc: Node): SlideKey[] {
+  return (slidesOf(doc) ?? []).map((blocks, i) => ({
+    number: i + 1,
+    kinds: blocks.map((b) => b.kind).join(" "),
+    words: inShort(blocks.map((b) => blockText(b.node, doc.attrs.eol, doc.attrs.orig)).join("\n\n")),
+  }));
+}
+
+/** What was arranged of each slide. A slide is found by its words, wherever it stands now; else by its number, if its
+ *  blocks are of the same kinds in the same order still (a corrected word). */
+export function arrangedOf(slides: readonly SlideKey[], kept: readonly Arranged[]): (Arranged | undefined)[] {
+  const left = new Set(kept),
+    found: (Arranged | undefined)[] = slides.map(() => undefined);
+  for (const same of [
+    (a: Arranged, s: SlideKey) => a.words === s.words && a.number === s.number,
+    (a: Arranged, s: SlideKey) => a.words === s.words,
+    (a: Arranged, s: SlideKey) => a.number === s.number,
+  ])
+    slides.forEach((s, i) => {
+      const a = !found[i] && [...left].find((a) => a.kinds === s.kinds && same(a, s));
+      if (!a) return;
+      found[i] = a;
+      left.delete(a);
+    });
+  return found;
+}
+
+/** Where a slide's blocks stand: as a person arranged it, else as it arranges itself (`own`). */
+export function placesOf(own: (Place | null)[], arranged: Arranged | undefined): (Place | null)[] {
+  if (!arranged) return own;
+  return own.map((place, i) => {
+    const [col, row, width, height] = arranged.places[i] ?? [];
+    return height ? { col, row, width, height, ...(place?.centred && { centred: true as const }) } : null;
+  });
 }

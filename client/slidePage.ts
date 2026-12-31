@@ -1,7 +1,7 @@
 // The page a slide is laid out on (SLIDE, in shared/slides.ts): the margins round the grid, the gap between its cells,
 // and what a number of its columns and rows come to. Its width is its shape's (SLIDE_WIDTHS).
 import type { CSSProperties } from "react";
-import { SLIDE } from "../shared/slides.ts";
+import { SLIDE, TEXT_SIZES, type TextSize, textPx } from "../shared/slides.ts";
 
 /** The margins round the grid and the gap between its cells. */
 const PAGE = { side: 80, top: 48, gap: 18 };
@@ -14,9 +14,11 @@ export const pxWide = (columns: number, width: number) => {
 export const pxTall = (rows: number) => rows * ROW + (rows - 1) * PAGE.gap;
 /** The rows a block `height` px tall takes (a px of rounding is not a row more). */
 export const rowsOf = (height: number) => Math.max(1, Math.ceil((height + PAGE.gap - 1) / (ROW + PAGE.gap)));
-/** What the styles of a page `width` px wide are told (app.css). */
-export const pageStyle = (width: number) =>
+/** What the styles of a page `width` px wide with body text of this size are told (app.css). */
+export const pageStyle = (width: number, text: TextSize) =>
   ({
+    // the body text against the large size, which is a note's twice and a half
+    "--slide-text": textPx(text) / TEXT_SIZES.large,
     "--slide-width": `${width}px`,
     "--slide-px": width,
     "--slide-ratio": `${width} / ${SLIDE.height}`,

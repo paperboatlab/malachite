@@ -510,6 +510,23 @@
       ]
     },
     {
+      "id": "view.present",
+      "label": "Present",
+      "menu": [
+        "View"
+      ],
+      "keys": [],
+      "when": "a note is open",
+      "description": "The slides one at a time, on the whole screen.",
+      "alias": [
+        "presentation",
+        "talk",
+        "full screen",
+        "slideshow",
+        "beamer"
+      ]
+    },
+    {
       "id": "view.source",
       "label": "Edit source",
       "menu": [
@@ -651,6 +668,24 @@
         "spreadsheet",
         "matrix",
         "excel"
+      ]
+    },
+    {
+      "id": "note.callout",
+      "label": "Insert callout",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a note is open",
+      "description": "A box with an icon and a title at the caret.",
+      "alias": [
+        "add callout",
+        "tip, success, example",
+        "warning, failure, bug",
+        "danger, question, quote",
+        "note, info, todo",
+        "abstract"
       ]
     },
     {

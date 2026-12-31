@@ -79,6 +79,8 @@ export type WindowCommandsOf = {
   runAll: () => Promise<void>;
   setEditor: (next: EditorSettings) => void;
   setMode: Dispatch<SetStateAction<Mode>>;
+  /** The slides, one at a time on the whole screen (Present.tsx). */
+  setPresenting: (on: boolean) => void;
   /** The note shown has a separator, so it can show as slides. */
   separated: boolean;
   setShownFiles: (v: "important" | "all") => void;
@@ -88,7 +90,7 @@ export type WindowCommandsOf = {
   showFiles: () => void;
   shownItems: Item[];
   theme: Theme;
-  undoWords: { files: boolean; undo: string; redo: string };
+  undoWords: { files: boolean; undo: string; redo: string; can?: { undo: boolean; redo: boolean } };
   ws: Workspace | null | undefined;
 };
 
@@ -136,6 +138,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
     runAll,
     setEditor,
     setMode,
+    setPresenting,
     separated,
     setShownFiles,
     setTrashVersion,
@@ -177,8 +180,8 @@ export function useWindowCommands(o: WindowCommandsOf) {
           files: true,
           undo: undoWords.undo,
           redo: undoWords.redo,
-          canUndo: fileSteps.canUndo,
-          canRedo: fileSteps.canRedo,
+          canUndo: undoWords.can?.undo ?? fileSteps.canUndo,
+          canRedo: undoWords.can?.redo ?? fileSteps.canRedo,
         }
       : {
           files: false,
@@ -331,6 +334,10 @@ export function useWindowCommands(o: WindowCommandsOf) {
       setFiles: setShownFiles,
       source: () => setMode((m) => (m === "source" ? "blocks" : "source")),
       slides: () => setMode((m) => (m === "slides" ? "blocks" : "slides")),
+      present: () => {
+        setMode("slides");
+        setPresenting(true);
+      },
       bigger: noteSize.bigger,
       smaller: noteSize.smaller,
       usual: noteSize.usual,

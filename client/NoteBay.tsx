@@ -62,14 +62,17 @@ import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
 import { useNoteCheck } from "./slideCheck.ts";
 import { Slides, themeOf } from "./Slides.tsx";
+import { Present } from "./Present.tsx";
 import { SlideSettingsWindow } from "./SlideSettings.tsx";
 import { SlidesKey } from "./SlidesKey.tsx";
 import { usePrinting } from "./usePrinting.ts";
-import { useSlideSettings } from "./useSlideSettings.ts";
+import { type SlideStep, useSlideSettings } from "./useSlideSettings.ts";
 import { count, statuses, valuesIn } from "./viewFiles.ts";
 
 /** The fence languages a cell runs in, as the server reads them (its short names too). */
 const CELL_LANGS = Object.keys(LANGS);
+/** No slide stands on the page: none shows as slides. */
+const NO_SLIDE = { n: 0, of: 0 };
 
 export type NoteBayProps = {
   actions: FileActions;
@@ -166,11 +169,16 @@ export type NoteBayProps = {
   runs: Record<string, Run>;
   setCtx: Dispatch<SetStateAction<{ x: number; y: number; at: number | null } | null>>;
   setMode: Dispatch<SetStateAction<Mode>>;
+  /** The slides show one at a time, on the whole screen. */
+  presenting: boolean;
+  setPresenting: (on: boolean) => void;
   setProps: (next: Props) => void;
   show: ReturnType<typeof useToasts>["show"];
   /** The note shown has a separator, so it can show as slides. */
   slides: boolean;
   showVersions: (path: string) => void;
+  /** Records a step of the shown note's slides. */
+  slideStep: SlideStep;
   stopCell: (c: Cell) => void;
   strip: string[];
   t: string;
@@ -242,9 +250,12 @@ export function NoteBay(o: NoteBayProps) {
     runs,
     setCtx,
     setMode,
+    presenting,
+    setPresenting,
     setProps,
     show,
     slides,
+    slideStep,
     stopCell,
     strip,
     t,
@@ -324,7 +335,7 @@ export function NoteBay(o: NoteBayProps) {
   const { unsaved, setAsk } = useDialogs();
   const printing = usePrinting();
   const inSlides = mode === "slides" && !!note;
-  const [onSlide, setOnSlide] = useState({ n: 0, of: 0 }); // the slide in the middle of the page, and how many
+  const [onSlide, setOnSlide] = useState(NO_SLIDE); // the slide in the middle of the page, and how many
   const goTo = useRef<number | undefined>(undefined); // the block a double click on a slide asked for
   // what is wrong with the slides, counted by the view that shows (in Edit source: as last counted); the one picked
   const [problems, setProblems] = useState<SlideProblem[]>([]);
@@ -343,12 +354,29 @@ export function NoteBay(o: NoteBayProps) {
   useEffect(() => setProblems([]), [current]);
   useEffect(() => setFound(null), [current, mode]);
   // what holds for all of the slides (Slide settings…), and the slides' own theme: their background's
-  const slideSettings = useSlideSettings(slides ? note?.path : undefined, fail);
+  const slideSettings = useSlideSettings(slides ? note?.path : undefined, fail, slideStep);
   const { background, ratio } = slideSettings.settings;
   const slideTheme = themeOf(background);
   const [settingsOpen, setSettingsOpen] = useState(false);
   useEffect(() => setSettingsOpen(false), [current, mode]);
-  useNoteCheck(blocksApi, slides, editorMade, there, report, SLIDE_WIDTHS[ratio]);
+  // Present ends with the note it shows and with the slides
+  useEffect(() => setPresenting(false), [current]);
+  useEffect(() => {
+    if (mode === "slides") return;
+    setPresenting(false);
+    // the next Present from the note starts at the first slide, not at one that was last seen
+    setOnSlide(NO_SLIDE);
+  }, [mode]);
+  useNoteCheck(
+    blocksApi,
+    slides,
+    editorMade,
+    there,
+    report,
+    SLIDE_WIDTHS[ratio],
+    slideSettings.settings.arranged ?? [],
+    slideSettings.settings.text,
+  );
   // the code on a slide in the slide's theme (kept: an editor colours again for a new one)
   const paper = useMemo(
     () => paletteOf(look.settings.theme, slideTheme, look.settings.themes),
@@ -375,6 +403,8 @@ export function NoteBay(o: NoteBayProps) {
   const slideText = !note
     ? ""
     : (session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text));
+  // blocks are moved and resized by hand but in a sealed note and in an example
+  const stays = note?.sealed ? "This note is sealed: its slides stay as they are." : locked;
   const drawSlide = (markdown: string, label: string) => (
     <BlockEditor
       text={markdown}
@@ -606,6 +636,9 @@ export function NoteBay(o: NoteBayProps) {
               there={there}
               onChecked={report}
               go={found}
+              onArrange={stays ? undefined : slideSettings.arrange}
+              onArrangeByItself={slideSettings.byItself}
+              fixed={stays}
             />
           )}
           {note &&
@@ -747,6 +780,9 @@ export function NoteBay(o: NoteBayProps) {
               />
               {inSlides ? (
                 <>
+                  <Key size="sm" kind="quiet" disabled={!onSlide.of} onClick={() => setPresenting(true)}>
+                    Present
+                  </Key>
                   <Key
                     size="sm"
                     kind="quiet"
@@ -832,6 +868,19 @@ export function NoteBay(o: NoteBayProps) {
               />
             </div>
           </Notch>
+        )}
+        {inSlides && presenting && (
+          <Present
+            text={slideText}
+            settings={slideSettings.settings}
+            draw={drawSlide}
+            from={onSlide.n}
+            onClose={(n) => {
+              setPresenting(false);
+              // the slides stand where the talk ended
+              document.querySelector(`.slides > .slide[data-slide="${n}"]`)?.scrollIntoView({ block: "nearest" });
+            }}
+          />
         )}
         {inSlides && settingsOpen && (
           <SlideSettingsWindow

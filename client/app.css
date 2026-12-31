@@ -45,6 +45,8 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .slide > .board { display: flex; align-items: stretch; gap: 0; padding: 0; overflow: hidden; }
 .slide .board-page > .board-grid { padding: var(--slide-top) var(--slide-side); gap: var(--slide-gap); }
 .slide-block { flex: 1; min-height: 0; overflow: hidden; }
+/* a block that can be arranged and isn't live is dragged from anywhere on it: its words aren't selected there */
+.slide .arranging .slide-block:not(.live), .slide .arranging .slide-block:not(.live) .pm-doc { user-select: none; }
 /* (`cell` is also the note's card of that name: a slide's place for one is no card) */
 .slide-block.cell { margin: 0; border: 0; border-radius: 0; background: none; }
 .slide-block:is(.card, .cell) > .slide-body { zoom: var(--zoom); --note-scale: 1; }
@@ -65,6 +67,9 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .slide-block.card .runcard:not(.bad) > .chd { position: absolute; top: 0; right: 0; z-index: 5; height: auto; min-height: 0; padding: 4px; }
 /* a plot's names, a 3D view's cube and a menu of signals are at the top right, so there the key is at the left */
 .slide-block.card .runcard:not(.bad):has(> :is(.csvplot, .pb-results-figure, .mesh-slot, .fp-wrap)) > .chd { right: auto; left: 0; }
+/* several curves' keys are a line over their plot, from side to side when there are many: the key stands under that line,
+   over the drawing (malachite#923) */
+.slide-block.card .runcard.curvekeys > .chd { top: 28px; }
 /* (`!important`: the kit's file icon says its display on itself) */
 .slide-block.card .runcard:not(.bad) > .chd > :not(.row-end, .rstate:not(.fresh), .pb-results-state:not(.fresh)) { display: none !important; }
 .slide-block.card .runcard:not(.bad) > .chd > .row-end { margin: 0; padding: 0 2px; border-radius: var(--radius-sm); }
@@ -99,6 +104,14 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 /* a 3D view narrower than the kit's 480 has its small cube, faint until the pointer comes */
 .slide-block.card .mesh-view { --mesh-view-height: max(180px, calc(var(--room) / var(--zoom) - 2px)); max-width: 479px; margin-inline: auto; }
 .slide-block.cell .pm-code-head { display: none; }
+/* the body text takes the slides' size (--slide-text: 1 is the large one, twice and a half a note's); headings and code
+   keep theirs, and the sizes a note fixes in px (a caption, an algorithm's numbers, a contents list) follow */
+.slide-block.text { --note-scale: calc(2.5 * var(--slide-text, 1)); }
+.slide-block.text .pm-doc :is(h1, h2, h3, h4, h5, h6, .pm-code:not(.pm-algo)) { --note-scale: 2.5; }
+.slide-block :is(figure.media.img figcaption, .dg-fig figcaption.written) { font-size: calc(var(--size-2xs) * var(--slide-text, 1)); }
+.slide-block.text .algo-n { font-size: calc(var(--size-3xs) * var(--slide-text, 1)); }
+.slide-block.text .algo-remark { font-size: calc(var(--size-meta) * var(--slide-text, 1)); }
+.slide-block.text .pm-toc-card { font-size: calc(var(--size-xs) * var(--slide-text, 1)); }
 .slide-block.centred { text-align: center; }
 .slide-body { display: flow-root; }
 .slide .pm-editor > .pm-doc.doc { min-height: 0; padding-bottom: 0; line-height: 1.4; }
@@ -136,7 +149,30 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .slide-settings fieldset:disabled .theme-choices button { cursor: default; opacity: 0.6; }
 .slide-shape { height: 34px; background: var(--surface-sunken); }
 .slide-swatch { width: 54px; height: 34px; background: var(--surface-raised); }
+.slide-sizes { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); }
+/* a size too large for its card is cut at the card's edge; the chosen card's words are bold, its "Aa" stays as the slide's */
+.slide-aa { display: flex !important; align-items: center; justify-content: center; width: 54px; height: 40px; overflow: hidden; background: var(--surface-raised); color: var(--text); line-height: 1; font-family: var(--font-sans); font-weight: 400; }
+.slide-px { width: 84px; }
 @media (max-width: 719px) { .slide-sample { flex: none; aspect-ratio: 16 / 9; min-height: 0; } }
+/* Present: one slide, as large as the screen takes it, on black: the kit's window that fills the app's, without its
+   head and frame */
+.dialog-scrim.workbench:has(> .present) { padding: 0; background: #000; }
+.dialog.workbench.present { border: 0; border-radius: 0; background: #000; box-shadow: none; }
+.dialog.present > .dialog-head { display: none; }
+.present-stage { position: relative; display: grid; place-items: center; outline: none; container-type: size; }
+.present-stage > .slide { width: min(100cqw, 100cqh * var(--slide-px) / 720); border-radius: 0; box-shadow: none; }
+.present-keys { position: absolute; bottom: var(--space-3); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: var(--space-2); padding: 4px 8px; border-radius: var(--radius-md); background: var(--surface-raised); box-shadow: var(--shadow-2); }
+.present-count { font-size: var(--size-sm); color: var(--text-muted); white-space: nowrap; }
+/* while presenting nothing on a slide speaks to its author: no mark of what found no room, of a file or a note that
+   isn't there, or of a card that wants running */
+.present .slide-short, .present .slide-block :is(.embed-card.miss, .embed-card.web-failed, .dg-empty, .rstate:not(.busy), .pb-results-state, :is(.cell, .runcard, .mocard) > .ofoot) { display: none !important; }
+.present .slide-block.short { outline: 0; }
+.present .slide-block.short::after { content: none; }
+.present .slide-block :is(.miss, .miss a, a:has(.miss)) { color: inherit; text-decoration: none; }
+/* resting: the pointer and the bar are gone until the pointer moves */
+.present-keys { transition: opacity var(--motion); }
+.present-stage.resting, .present-stage.resting * { cursor: none !important; }
+.present-stage.resting > .present-keys { opacity: 0; pointer-events: none; }
 /* a block that doesn't fit, and the one picked from the list on the Slides key */
 .slide-block.short { position: relative; outline: 3px solid var(--danger); outline-offset: -3px; }
 .slide-block.short::after { content: ""; position: absolute; inset: auto 0 0; height: 28px; background: linear-gradient(transparent, color-mix(in srgb, var(--danger) 30%, transparent)); pointer-events: none; }

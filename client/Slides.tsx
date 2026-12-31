@@ -1,25 +1,46 @@
 // The note as slides, one below the other: each a page of 12 by 8 on the kit's Board, scaled as a whole, its blocks
-// drawn as the note view draws them (`draw`: the note's own editor, read-only). Where a block stands is shared/slides.ts;
-// how tall it is, this page measures where it stands: its width never depends on a height. A card and a cell are drawn
-// larger than in a note, as large as they fit.
+// drawn as the note view draws them (`draw`: the note's own editor, read-only). Where a block stands is shared/slides.ts
+// until a person drags it or its corner, and again after "Arrange by itself" (a right click) or an undo; how tall it is, this page
+// measures where it stands: its width never depends on a height. A card and a cell are drawn larger than in a note, as
+// large as they fit. A block whose inside answers the pointer (a plot, a 3D part, a cell) is dragged by its edge.
 import { Icon } from "@paperboatlab/ui";
-import { Board } from "@paperboatlab/ui/board";
-import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { arrange as boardPlaces, Board, type BoardLayout } from "@paperboatlab/ui/board";
+import {
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+  type SyntheticEvent,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { blockText, parse } from "../shared/noteDocument.ts";
 import {
+  type Arranged,
   arrange,
+  arrangedOf,
   type Background,
   headingsOnly,
+  placesOf,
   problemsOf,
   SLIDE,
   SLIDE_WIDTHS,
   type SlideBlock,
+  type SlideFile,
+  type SlideKey,
   type SlideProblem,
   type SlideSettings,
+  slideKeys,
   slidesOf,
 } from "../shared/slides.ts";
+import { isWebAddress } from "../shared/wikilink.ts";
+import { mediaOf } from "./files.tsx";
+import { PointerMenu } from "./PointerMenu.tsx";
 import { tooWide } from "./slideCheck.ts";
 import { pageStyle, pxTall, rowsOf } from "./slidePage.ts";
+import { ARRANGE_STEP, type Move } from "./useSlideSettings.ts";
 import { count } from "./viewFiles.ts";
 
 /** A slide has a theme of its own, its background's, whatever the window's: paper and mint are light ones. */
@@ -27,6 +48,27 @@ export const themeOf = (background: Background) => (background === "dark" ? "dar
 /** How large a card's and a cell's own words and keys are drawn, against a note's: smaller only where they don't fit,
  *  and never smaller than in the note. */
 const LARGE = 2;
+/** What on a slide takes a press for itself, and a double click. */
+const CONTROLS = "button, a, input, select, textarea, summary";
+
+/** Whether a block's inside answers the pointer, as in the note: a cell, and a card but a picture or a link. */
+function liveBlock({ kind, node }: SlideBlock) {
+  if (kind !== "card") return kind === "cell";
+  const target = node.attrs.target as string;
+  return !(isWebAddress(target) || mediaOf(target) === "image");
+}
+
+/** What keeps a right click for itself: a link, a field and words selected to copy; and a finger held on a live block
+ *  drags it. */
+function keepsRightClick(e: MouseEvent) {
+  const t = e.target as Element,
+    chosen = getSelection();
+  return (
+    !!t.closest("a, input, textarea, select") ||
+    (!!chosen && !chosen.isCollapsed && e.currentTarget.contains(chosen.anchorNode)) ||
+    ((e.nativeEvent as PointerEvent).pointerType === "touch" && !!t.closest(".board-cell.live"))
+  );
+}
 
 type Drawn = SlideBlock & { text: string };
 export type Draw = (markdown: string, label: string) => ReactNode;
@@ -53,10 +95,13 @@ export function Slides({
   there,
   onChecked,
   go,
+  onArrange,
+  onArrangeByItself,
+  fixed,
 }: {
   /** The note, as it is now. */
   text: string;
-  settings: SlideSettings;
+  settings: SlideFile;
   /** A block of the note, drawn. */
   draw: Draw;
   /** A double click on the block that is `at` among the note's: its words in the note. */
@@ -69,9 +114,21 @@ export function Slides({
   onChecked: (problems: SlideProblem[]) => void;
   /** A problem picked from the list: its block in sight and marked for a moment. */
   go: SlideProblem | null;
+  /** Where one slide's blocks stand now, moved or resized by hand, and what was kept of it; none where they can't be. */
+  onArrange?: (slide: Arranged, was: Arranged | undefined, how: Move) => void;
+  /** Slide `n` is to lay itself out again: `kept` is what a person arranged of it. */
+  onArrangeByItself: (n: number, slide: SlideKey, kept: Arranged) => void;
+  /** Why nothing here can be arranged: a sealed note, an example. */
+  fixed: string | undefined;
 }) {
   const { doc, slides } = useSlides(text);
+  const keys = useMemo(() => slideKeys(doc), [doc]);
+  const arranged = arrangedOf(keys, settings.arranged ?? []);
   const of = slides?.length ?? 0;
+  // the right click's menu, on the slide `i`
+  const [menu, setMenu] = useState<{ i: number; x: number; y: number } | null>(null);
+  const kept = menu ? arranged[menu.i] : undefined,
+    why = fixed ?? (kept ? undefined : "this slide lays itself out");
   // the blocks that don't fit, as each slide measures them
   const [shorts, setShorts] = useState<ReadonlyMap<number, number[]>>(new Map());
   const short = (n: number, ats: number[]) =>
@@ -123,22 +180,43 @@ export function Slides({
       </div>
     );
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the focus, so that keys scroll it
-    <section className="slides" aria-label="Slides" tabIndex={0} ref={page} onScroll={look}>
-      {slides.map((blocks, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: a slide is its place in the note
-        <Slide
-          key={i}
-          n={i + 1}
-          current={i === middle}
-          blocks={blocks}
-          settings={settings}
-          draw={draw}
-          onOpen={onOpen}
-          onShort={short}
+    <>
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the focus, so that keys scroll it */}
+      <section className="slides" aria-label="Slides" tabIndex={0} ref={page} onScroll={look}>
+        {slides.map((blocks, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a slide is its place in the note
+          <Slide
+            key={i}
+            n={i + 1}
+            current={i === middle}
+            blocks={blocks}
+            settings={settings}
+            draw={draw}
+            onOpen={onOpen}
+            onShort={short}
+            arranged={arranged[i]}
+            onArrange={onArrange && ((places, how) => onArrange({ ...keys[i], places }, arranged[i], how))}
+            onMenu={(x, y) => setMenu({ i, x, y })}
+          />
+        ))}
+      </section>
+      {menu && (
+        <PointerMenu
+          at={menu}
+          label="Slide"
+          entries={[
+            {
+              id: "slide.arrange-itself",
+              label: ARRANGE_STEP,
+              disabled: !!why,
+              why,
+              run: () => onArrangeByItself(menu.i + 1, keys[menu.i], kept!),
+            },
+          ]}
+          onClose={() => setMenu(null)}
         />
-      ))}
-    </section>
+      )}
+    </>
   );
 }
 
@@ -151,6 +229,9 @@ export function Slide({
   draw,
   onOpen,
   onShort,
+  arranged,
+  onArrange,
+  onMenu,
 }: {
   n: number;
   current: boolean;
@@ -160,6 +241,12 @@ export function Slide({
   onOpen: (at: number) => void;
   /** The places of the blocks of the slide that don't fit. */
   onShort: (n: number, ats: number[]) => void;
+  /** Where a person put its blocks. */
+  arranged?: Arranged;
+  /** A block was moved or resized: where they all stand now. Absent: they stay. */
+  onArrange?: (places: number[][], how: Move) => void;
+  /** A right click on the slide, at this point. Absent: the browser's own. */
+  onMenu?: (x: number, y: number) => void;
 }) {
   // a block's id is its words and which of the slide's it is with them: typing elsewhere leaves its editor be
   const ids = useMemo(() => {
@@ -185,8 +272,21 @@ export function Slide({
       else next.delete(id);
       return next;
     });
-  const places = arrange(blocks, (b) => rowsOf(heights.get(ids.get(b)!) ?? 0));
+  const places = placesOf(
+    arrange(blocks, (b) => rowsOf(heights.get(ids.get(b)!) ?? 0)),
+    arranged,
+  );
   const shown = blocks.flatMap((b, i) => (places[i] ? [{ id: ids.get(b)!, block: b, place: places[i] }] : []));
+  const cards = Object.fromEntries(
+    shown.map((x, k) => [x.id, { resizable: true, live: liveBlock(x.block), name: `Block ${k + 1} of slide ${n}` }]),
+  );
+  /** Where each block stands in a layout the Board hands back, `[]` for one it has no place for. */
+  const placesIn = (layout: BoardLayout | undefined) => {
+    const at = new Map(
+      boardPlaces(cards, layout, SLIDE.columns, SLIDE.rows).instruments.map((p) => [p.block, [p.col, p.row, p.w, p.h]]),
+    );
+    return blocks.map((b) => at.get(ids.get(b)!) ?? []);
+  };
   // words are never gone without a sign: a block the slide has no room for, and one it cuts off (a card fits its place)
   const gone = blocks.filter((_, i) => !places[i]),
     cut = shown.filter((x) =>
@@ -195,19 +295,53 @@ export function Slide({
         : rowsOf(heights.get(x.id) ?? 0) > x.place.height,
     );
   const short = [...gone, ...cut.map((x) => x.block)].map((b) => b.at).sort((a, b) => a - b);
+  // whether the pointer went down on a corner, and the arrow keys' row on the block that has the focus: one object from
+  // its first press until it loses the focus
+  const sizing = useRef(false),
+    rows = useRef(new WeakMap<EventTarget, object>()),
+    keyRow = useRef<object>(undefined);
   useEffect(() => onShort(n, short), [n, String(short)]);
   const width = SLIDE_WIDTHS[settings.ratio];
   // none on a slide of headings alone; the margin under the grid is kept free for it with and without
   const footed = !!(settings.footer || settings.number) && !headingsOnly(blocks);
   const { background } = settings;
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a right click's menu (the keyboard's menu key too), and a double click
     <div
       className={`slide theme-${themeOf(background)}${background === "mint" ? " mint" : ""}${current ? " current" : ""}${footed ? " footed" : ""}`}
       data-slide={n}
-      style={pageStyle(width)}
+      style={pageStyle(width, settings.text)}
+      onContextMenu={
+        onMenu &&
+        ((e) => {
+          if (keepsRightClick(e)) return;
+          e.preventDefault();
+          onMenu(e.clientX, e.clientY);
+        })
+      }
+      onPointerDownCapture={(e) => {
+        keyRow.current = undefined;
+        sizing.current = !!(e.target as Element).closest(".board-cell-grip");
+      }}
+      onKeyDownCapture={(e) => {
+        const card = e.target as Element;
+        if (!e.key.startsWith("Arrow") || !card.matches(".board-cell")) return;
+        if (!rows.current.has(card)) rows.current.set(card, {});
+        keyRow.current = rows.current.get(card);
+        sizing.current = false;
+      }}
+      onBlurCapture={(e) => rows.current.delete(e.target)}
+      // a live block's inside is its own: a double click on its edge goes to its words
+      onDoubleClick={(e) => {
+        const t = e.target as Element;
+        if (!t.classList.contains("board-cell-band")) return;
+        const id = t.closest<HTMLElement>("[data-card]")?.dataset.card,
+          x = shown.find((s) => s.id === id);
+        if (x) onOpen(x.block.at);
+      }}
     >
       <Board
-        cards={Object.fromEntries(shown.map((x) => [x.id, { resizable: true }]))}
+        cards={cards}
         layout={{
           columns: SLIDE.columns,
           instruments: shown.map(({ id, place }) => ({
@@ -216,8 +350,16 @@ export function Slide({
             span: [place.width, place.height],
           })),
         }}
-        onLayout={() => {}}
-        arrange={false}
+        onLayout={(next) => {
+          const to = placesIn(next),
+            from = places.map((p) => (p ? [p.col, p.row, p.width, p.height] : []));
+          // a block let go where it was is nothing done
+          if (JSON.stringify(to) !== JSON.stringify(from))
+            onArrange?.(to, { what: sizing.current ? "resize" : "move", run: keyRow.current });
+          keyRow.current = undefined;
+        }}
+        arrange={!!onArrange}
+        bare
         tab=""
         onTab={() => {}}
         empty={null}
@@ -230,9 +372,11 @@ export function Slide({
               at={x.block.at}
               short={cut.includes(x)}
               centred={x.place.centred}
-              // a card has its place; a cell takes its height, down to the slide's foot at the most
-              room={pxTall(x.block.kind === "cell" ? SLIDE.rows - x.place.row : x.place.height)}
-              page={width}
+              live={liveBlock(x.block)}
+              held={!!onArrange}
+              // a card has its place; a cell takes its height, down to the slide's foot at the most, until it is given one
+              room={pxTall(x.block.kind === "cell" && !arranged ? SLIDE.rows - x.place.row : x.place.height)}
+              page={`${width} ${settings.text}`}
               onHeight={(h) => measured(x.id, h)}
               onOver={(is) => overflows(x.id, is)}
               onOpen={() => onOpen(x.block.at)}
@@ -271,6 +415,8 @@ function Block({
   at,
   short,
   centred,
+  live,
+  held,
   room,
   page,
   onHeight,
@@ -284,10 +430,14 @@ function Block({
   /** It doesn't fit its place: marked. */
   short: boolean;
   centred?: true;
+  /** Its inside answers the pointer (liveBlock). */
+  live: boolean;
+  /** It can be arranged: one that isn't live is dragged from anywhere on it but its keys and links. */
+  held: boolean;
   /** The px of the page it may take. */
   room: number;
-  /** The page's width. */
-  page: number;
+  /** The page's width and the size of its text: a change of either, and what a card holds is fitted anew. */
+  page: string;
   onHeight: (height: number) => void;
   onOver: (over: boolean) => void;
   onOpen: () => void;
@@ -315,19 +465,33 @@ function Block({
     watch.observe(body.current!);
     return () => watch.disconnect();
   }, []);
-  // its room changed (the words above it did) or the page's width: from the large size again
+  // its room changed (the words above it did) or the page or its text: from the large size again
   useLayoutEffect(() => setZoom(large), [room, page, large]);
   useLayoutEffect(() => measure.current(), [room, zoom]);
+  // the editor would take a press on its words for its own, and the block could not be dragged by them
+  const grab =
+    held && !live
+      ? (e: SyntheticEvent) => {
+          if (!(e.target as Element).closest(CONTROLS)) e.stopPropagation();
+        }
+      : undefined;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a double click is a short way to the words; Back is the other
     <div
       // `pb-tile`: a plot on a card, or in a cell's result, has its bar over the drawing, under the pointer, as on a
       // small Board card
-      className={`slide-block ${kind}${large > 1 ? " pb-tile" : ""}${centred ? " centred" : ""}${short ? " short" : ""}`}
+      className={`slide-block ${kind}${live ? " live" : ""}${large > 1 ? " pb-tile" : ""}${centred ? " centred" : ""}${short ? " short" : ""}`}
       data-at={at}
-      onDoubleClick={(e) => {
-        if (!(e.target as Element).closest("button, a, input, select, textarea, summary")) onOpen();
-      }}
+      onPointerDownCapture={grab}
+      onMouseDownCapture={grab}
+      // a double click in a live block is its own: a word of code, a plot's whole range
+      onDoubleClick={
+        live
+          ? undefined
+          : (e) => {
+              if (!(e.target as Element).closest(CONTROLS)) onOpen();
+            }
+      }
     >
       <div ref={body} className="slide-body" style={{ "--zoom": zoom, "--room": `${room}px` } as CSSProperties}>
         {children}
