@@ -307,7 +307,7 @@ This window shows when Malachite, the program behind the page, doesn't answer. F
 | --- | --- |
 | *Malachite isn't answering* | It restarts, or the computer was asleep. Wait, or press **Try now**. |
 | *Malachite stopped* | It ended, or another program answers at its address. Start Malachite again, and **Reload** if the window offers it. |
-| *Sign in again*, *The hub is closed* | You are in somebody's shared hub: your sign-in ended, or they closed the hub |
+| *Access ended*, *The hub is closed* | You are in somebody's shared hub: your sign-in ended (**Sign in, in a new tab**), or they closed the hub |
 | *Taken out of this hub* | The host removed you from a shared hub, and the window says who |
 
 Below the text stands what you typed and Malachite couldn't save, each file with a **Copy** button. It is saved as soon as Malachite answers again.
