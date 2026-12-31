@@ -36,6 +36,7 @@ export const INTERFACE = [
   { id: "malachite.dialog.new-hub", kind: "dialog", title: "New hub" },
   { id: "malachite.dialog.not-a-hub", kind: "dialog", title: "Not a hub" },
   { id: "malachite.dialog.server-gone", kind: "dialog", title: "Malachite stopped" },
+  { id: "malachite.dialog.access-ended", kind: "dialog", title: "Access ended" },
   { id: "malachite.dialog.typed-path", kind: "dialog", title: "Type a path" },
   { id: "malachite.dialog.open-from-hub", kind: "dialog", title: "Open from the hub" },
   { id: "malachite.dialog.save-to-hub", kind: "dialog", title: "Save as, in the hub" },

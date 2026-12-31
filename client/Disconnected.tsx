@@ -74,7 +74,7 @@ export function Disconnected({ unsaved, live }: { live?: boolean; unsaved: () =>
   );
   if (way === "signed-out" || way === "taken-out")
     return (
-      <AccessEnded by={out ? takenOutBy() : undefined} help={HELP["server-gone"]} onClose={() => setClosed(way)}>
+      <AccessEnded by={out ? takenOutBy() : undefined} help={HELP["access-ended"]} onClose={() => setClosed(way)}>
         {list}
       </AccessEnded>
     );
