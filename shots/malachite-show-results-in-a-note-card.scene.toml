@@ -110,6 +110,5 @@ dx = 14
 kind = "number"
 n = 4
 on = { css = ".embedcard .pb-plotbar .seg" }
-place = "left"
-dx = -14
+place = "bottom"
 

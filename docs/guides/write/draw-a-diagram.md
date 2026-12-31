@@ -46,6 +46,20 @@ Double-click the drawing in the note, or point at it and press **Edit**. **Cance
 
 To give the drawing a caption, write it in italics on the next line of the note, as you do [[guides/write/add-pictures-and-files#give-a-picture-a-caption|for a picture]].
 
+## Save a drawing
+
+**Done** writes the drawing, or **Save** where you opened its file by itself. Malachite never writes it by itself. Until you press one of them you can look at other files: the drawing waits, and its tab is marked. When you close the tab, the hub or the window, Malachite asks *Save changes to drain-test-1.diagram.svg?*.
+
+The file may change under your hands, in another window or in a [[guides/share/work-in-a-shared-hub|shared hub]]:
+
+| While you draw, somebody | What happens |
+| --- | --- |
+| Renames the file | The drawing stays open, and **Done** writes it under the new name |
+| Moves it to the trash | The drawing stays open. **Done** says that the file isn't found, and writes nothing. [[guides/organise/manage-files#get-back-a-deleted-file\|Restore it]] and press **Done** again, or choose {menu}`File > Save as…` |
+| Changes it and saves | **Done** asks which of the two stays |
+
+That question is *drain-test-1.diagram.svg changed on disk*. **Load from disk** takes their drawing. **Keep mine** saves yours over it, and theirs stays in the versions of the file. **Not now** saves neither, and Malachite asks again when you save. When you haven't drawn anything, their drawing shows without a question.
+
 ## Turn a Mermaid chart into a drawing
 
 A `mermaid` code block shows its source. If it holds a flow chart, press **Convert to a drawing** on it: Malachite draws the same boxes and arrows, and you go on by hand.

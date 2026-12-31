@@ -23,7 +23,8 @@ const skip = built ? false : "no dist/ (npm run build)";
 
 const FILES: Record<string, string | Buffer> = {
   "index.md": "# Rig guide\n\nRead this first.\n\n```toctree\n[[runs]]\n[[words]]\n```\n",
-  "runs.md": "# Runs\n\n![[data/motor.pbr]]\n\n![[data/run.csv]]\n",
+  // enough after the plots that the page can scroll from either of them
+  "runs.md": `# Runs\n\n![[data/motor.pbr]]\n\n![[data/run.csv]]\n\n${"Words after the plots.\n\n".repeat(30)}`,
   "words.md": "# Words\n\nNo plot here.\n",
   "data/motor.pbr": await resultsFile({ extras: true }),
   "data/run.csv": "t,theta,omega\n0,0,1\n0.1,0.5,0.8\n0.2,0.8,0.5\n0.3,1,0.1\n",
@@ -115,7 +116,7 @@ test("on the export's own page the plots are live, also after moving between pag
   const live = page.locator(".mr-root .plot-live");
   await live.nth(1).locator("canvas").first().waitFor();
   assert.equal(await live.count(), 2);
-  assert.equal(await page.locator(".csvplot > .rd-wide > svg").first().isVisible(), false);
+  assert.equal(await page.locator(".csvplot .rd-wide > svg").first().isVisible(), false);
   await live.first().getByRole("button", { name: "Motor speed", exact: true }).waitFor();
   await live.first().getByRole("button", { name: "Measure" }).click();
   assert.ok(loaded.includes("/guide/reader/plots/data/motor.pbr"));
@@ -126,6 +127,70 @@ test("on the export's own page the plots are live, also after moving between pag
   await live.nth(1).locator("canvas").first().waitFor();
   assert.deepEqual(wrong, []);
   await page.close();
+});
+
+test("a finger up from a plot scrolls the page and leaves the plot; across and two fingers move the plot alone", {
+  skip: skip || (!chrome && "no Chrome (set CHROME)"),
+  timeout: 90_000,
+}, async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await page.goto(`${at}guide/runs.html`);
+  const live = page.locator(".mr-root .plot-live");
+  await live.nth(1).locator("canvas").first().waitFor();
+  /** A finger or two, each from a place to another, in small steps. */
+  const touch = async (...ways: [x: number, y: number, dx: number, dy: number][]) => {
+    const points = (k: number) => ways.map(([x, y, dx, dy], id) => ({ x: x + dx * k, y: y + dy * k, id }));
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: points(0) });
+    for (let i = 1; i <= 30; i++) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: points(i / 30) });
+      await page.waitForTimeout(16);
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(500);
+  };
+  const scrolled = () => page.locator(".pb-reader-body").evaluate((b) => b.scrollTop);
+  for (const plot of [live.first(), live.nth(1)]) {
+    const area = plot.locator(".u-over").first();
+    /** The plot's middle, brought to the middle of the page first. */
+    const middle = async () => {
+      await area.evaluate((e) => e.scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(200);
+      const r = (await area.boundingBox())!;
+      return [r.x + r.width / 2, r.y + r.height / 2] as const;
+    };
+    const drawn = () =>
+      plot
+        .locator("canvas")
+        .first()
+        .evaluate((c) => (c as HTMLCanvasElement).toDataURL());
+    await middle();
+    const before = await drawn();
+    for (let swipe = 1; swipe <= 3; swipe++) {
+      const [x, y] = await middle(),
+        from = await scrolled();
+      await touch([x, y, 0, -120]);
+      assert.ok((await scrolled()) > from + 40, `the page scrolled, swipe ${swipe}`);
+    }
+    await middle();
+    assert.equal(await drawn(), before, "the axes' ranges as before three swipes up");
+
+    let [x, y] = await middle();
+    let held = await scrolled();
+    await touch([x, y, 80, 10]);
+    assert.equal(await scrolled(), held, "a finger across doesn't scroll");
+    const across = await drawn();
+    assert.notEqual(across, before, "and moves the plot");
+
+    [x, y] = await middle();
+    held = await scrolled();
+    await touch([x - 25, y, -50, 0], [x + 25, y, 50, 0]);
+    assert.equal(await scrolled(), held, "two fingers don't scroll");
+    assert.equal(await page.evaluate(() => visualViewport!.scale), 1, "nor zoom the page");
+    assert.notEqual(await drawn(), across, "they zoom the plot");
+  }
+  await context.close();
 });
 
 test("inside <malachite-reader> on another page a plot stays its still picture", {

@@ -92,6 +92,24 @@ A name that stands in a formula is in italics in the sentences as well, like *x*
 
 A link works here as in any text: `[[pump-check]]` in a step leads to that note.
 
+## Link to an algorithm
+
+An algorithm with a title can be linked to and shown in a note, as a heading can. Write the title after `#`:
+
+```markdown
+[[#Find the valve opening]]
+[[bisection#Find the valve opening]]
+![[bisection#Find the valve opening]]
+```
+
+| You write | The note shows |
+| --- | --- |
+| `[[#Find the valve opening]]`, in the note of the algorithm | *Algorithm 1*, its number. It stays right when you add an algorithm above it |
+| `[[bisection#Find the valve opening]]`, in another note | A link that reads *bisection › Find the valve opening* |
+| `![[bisection#Find the valve opening]]` | The algorithm itself. It counts from 1 there, whatever its number is in *bisection* |
+
+Type `[[bisection#`, and the list offers the titles of its algorithms with its headings. A heading with the same words comes before an algorithm. An algorithm without a title has no name to point to.
+
 ## Write with others
 
 In a [[guides/share/work-in-a-shared-hub|shared hub]], several people can write in one algorithm at the same time, even in one field. Everybody sees the others' cursors, and nothing that anybody types is lost. When Mei moves a step while Tomas types in it, the words go along with the step. {kbd}`Ctrl Z` takes back only what you did yourself.

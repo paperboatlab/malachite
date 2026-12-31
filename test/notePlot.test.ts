@@ -144,7 +144,7 @@ test("in a browser the plots are the app's own, from the file alone", {
     const live = page.locator(".plot-live");
     await live.nth(2).locator("canvas").first().waitFor();
     assert.equal(await live.count(), 3);
-    const still = page.locator(".csvplot > .rd-wide > svg").first();
+    const still = page.locator(".csvplot .rd-wide > svg").first();
     assert.equal(await still.isVisible(), false);
     // the view a link names is the one shown; another signal of the run is added from the file's own data
     const named = page.locator('[data-view="Command"] .plot-live');
@@ -163,6 +163,28 @@ test("in a browser the plots are the app's own, from the file alone", {
       .first()
       .click({ position: { x: 300, y: 100 } });
     await named.getByText("Δt").waitFor();
+    // the CSV's plot is framed on all four sides, as its still picture is
+    const edges = await live.nth(2).evaluate((e) => {
+      const canvas = e.querySelector("canvas")!,
+        at = canvas.getBoundingClientRect(),
+        over = e.querySelector(".u-over")!.getBoundingClientRect(),
+        k = canvas.width / at.width;
+      const x = (part: number) => (over.left - at.left + part * over.width) * k,
+        y = (part: number) => (over.top - at.top + part * over.height) * k;
+      /** The strongest pixel of the three across an edge, at a point of it. */
+      const ink = (px: number, py: number, dx: number, dy: number) =>
+        [-1, 0, 1]
+          .map((i) => [...canvas.getContext("2d")!.getImageData(px + i * dx, py + i * dy, 1, 1).data])
+          .sort((a, b) => b[3] - a[3] || a[0] - b[0])[0]
+          .join();
+      return {
+        top: ink(x(0.37), y(0), 0, 1),
+        right: ink(x(1) - 1, y(0.37), 1, 0),
+        bottom: ink(x(0.37), y(1) - 1, 0, 1),
+        left: ink(x(0), y(0.37), 1, 0),
+      };
+    });
+    assert.deepEqual(edges, { top: edges.top, right: edges.top, bottom: edges.top, left: edges.top });
     // paper gets the still picture
     await page.emulateMedia({ media: "print" });
     assert.equal(await still.isVisible(), true);

@@ -292,6 +292,15 @@ export class Live {
     this.leaveAll(w, true);
     this.tellWho();
   }
+  /** Who was `was` is `now` from here on (share.ts): their windows, and what is typed in them, stay theirs. */
+  renamed(was: string, now: Who) {
+    for (const w of this.windows.values())
+      if (w.who?.guest === was) {
+        this.peers.clear(w.id);
+        w.who = now;
+      }
+    this.tellWho();
+  }
   /** `who` is signed out, or the hub closed for them: their windows are gone. */
   drop(who: Who) {
     for (const w of [...this.windows.values()])
