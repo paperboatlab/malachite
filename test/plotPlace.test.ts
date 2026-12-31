@@ -214,3 +214,21 @@ test("with no script and on paper a plot's place is its still picture's alone", 
     await page.close();
   }
 });
+
+// a tapped point has a line of its own under a narrow plot: the drawing gives it the room, not the page
+test("what a live plot adds to itself moves no text", { skip, timeout: 60_000 }, async () => {
+  for (const address of [site, single]) {
+    const page = await browser.newPage({ viewport: PHONE });
+    await page.goto(address);
+    if (address === site) await page.locator(".pb-reader-body .doc").waitFor();
+    await walk(page, true);
+    const was = await places(page);
+    const two = page.locator(".csvplot[data-plot]").nth(1);
+    await two.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await two.locator(".u-over").click();
+    await two.locator(".pb-plot2d-readout.pinned").waitFor();
+    await page.waitForTimeout(300);
+    assert.deepEqual(await places(page), was, "a pinned point: nothing moved");
+    await page.close();
+  }
+});

@@ -7,12 +7,14 @@
 
 /* A live plot (plotScript.tsx) stands in the still picture's place on screen; paper keeps the picture. Where plots come
    to life (`.plots-live`, set by the script that draws them) the place is as tall as the live plot from the start:
-   `.plot-size` is the live plot's own box (shared/plotBox.ts), empty and hidden, and the picture and then the plot lie
-   over it, so nothing moves. With no script, and on paper, the place is the picture's alone. */
+   `.plot-size` is the live plot's own box (shared/plotBox.ts), empty and hidden, with the picture over it. The plot
+   then lies over both and takes no room of its own, so nothing moves, also when it adds a line to itself (a pinned
+   point). With no script, and on paper, the place is the picture's alone. */
 .csvplot .plot-live { display: none; }
 @media screen {
-  .plots-live .plot-place { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .plots-live .plot-place { display: grid; grid-template-columns: minmax(0, 1fr); position: relative; }
   .plots-live .plot-place > * { grid-area: 1 / 1; }
+  .plots-live .plot-place > .plot-live { position: absolute; inset: 0; }
   .plots-live .plot-size { display: block; visibility: hidden; margin: 0; }
   .plots-live .csvplot:has(.plot-place) > .rd-plot-title { padding-left: 4px; }
   .csvplot.is-live .plot-still { visibility: hidden; }
