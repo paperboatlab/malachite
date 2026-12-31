@@ -4,18 +4,21 @@
 
 import { csvFileRows, PbrError, readDouble } from "@paperboatlab/ui/pbr";
 
-/** A CSV's header and first rows, and how many rows it has. A quote out of place is a `PbrError` that names its line. */
+/** A CSV's header and first rows, and how many rows it has. A row shorter than the header has empty cells at its end.
+ * A quote out of place is a `PbrError` that names its line. */
 export function csvRows(text: string, max = 8): { head: string[]; rows: string[][]; count: number } {
   const all = Array.from(csvFileRows(text), (r) => r.cells);
-  return { head: all[0] ?? [], rows: all.slice(1, max + 1), count: Math.max(0, all.length - 1) };
+  const head = all[0] ?? [];
+  const rows = all.slice(1, max + 1).map((r) => (r.length < head.length ? head.map((_, i) => r[i] ?? "") : r));
+  return { head, rows, count: Math.max(0, all.length - 1) };
 }
 
 /** A column as numbers, a cell with no value NaN; null when a cell holds anything but a number. */
 function numbers(rows: readonly string[][], column: number): number[] | null {
   const out: number[] = [];
   for (const row of rows) {
-    const cell = row[column];
-    const value = cell === "" ? Number.NaN : readDouble(cell ?? "");
+    const cell = row[column] ?? "";
+    const value = cell === "" ? Number.NaN : readDouble(cell);
     if (value === undefined) return null;
     out.push(value);
   }

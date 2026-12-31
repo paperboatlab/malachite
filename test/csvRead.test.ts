@@ -103,6 +103,18 @@ test("a cell with no value is no point, not zero; a column of words is no line; 
   assert.doesNotMatch(html, /NaN|Infinity/);
 });
 
+test("a row shorter than the heading has empty cells at its end, in the plot and in the table", () => {
+  const text = "t,a,b\n0,1,2\n1,3\n2\n3,4,5\n";
+  assert.deepEqual(plotOf(text)!.series, [
+    { label: "a", y: [1, 3, Number.NaN, 4] },
+    { label: "b", y: [2, Number.NaN, Number.NaN, 5] },
+  ]);
+  assert.deepEqual(csvRows(text).rows.slice(1, 3), [
+    ["1", "3", ""],
+    ["2", "", ""],
+  ]);
+});
+
 test("a quote out of place: no plot, and the card of an exported page says which line", () => {
   const text = 't,size\n0,6"\n1,8"\n';
   assert.equal(plotOf(text), null);
