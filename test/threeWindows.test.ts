@@ -637,6 +637,12 @@ async function round(t: TestContext, seed: number) {
         say(what);
         busy = true;
       }
+      // Nor do steps asked for by socket show in any of that. A reply the network took is given up after 10 s, and the
+      // window joins the note again: until then it reads the note as it was.
+      for (const request of pendingWebSockets.values()) {
+        say(`${request.by}: waiting for steps over the socket`);
+        busy = true;
+      }
       quiet = busy ? 0 : quiet + 1;
       await sleep(600);
     }
