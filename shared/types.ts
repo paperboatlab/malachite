@@ -185,3 +185,7 @@ export type VersionDiffResponse = {
 /** A view file (the Views page's, `.paperboat/views/<name>.toml`, or `views/<name>.toml` where one is still): its
  *  hub-relative path, when it changed and its text. */
 export type ViewFile = { path: string; mtime: number; text: string };
+
+/** The largest file a drop brings: a video from a lab camera, not a disk image (the page refuses one over it before it
+ *  sends any of it, the server while it writes it). */
+export const UPLOAD_MAX = 2 ** 31;
