@@ -135,3 +135,11 @@ test("an exported page names a quoted heading as written, over its plot and in i
     /<th>name<\/th><th>R\[1,1\]<\/th>/,
   );
 });
+
+test("an exported page holds a live plot's box by the lines the reader finds: one column with a comma is one line", () => {
+  const hub: ReaderHub = { ...hubOf({ "run.csv": 't,"R[1,1]"\n0,1\n1,0\n2,-1\n' }), live: () => undefined };
+  assert.match(
+    embedHtml(hub, "run.csv", "", "", (md) => md),
+    /class="plot-size fplot" hidden/,
+  );
+});
