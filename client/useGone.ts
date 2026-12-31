@@ -213,7 +213,7 @@ export function goneNotes(o: {
         value: p,
         ok: "Save",
         run: (to) =>
-          void api.upload(to, new Blob([asCopy(p, onScreen(p))])).then(({ path }) => {
+          void api.upload(to, api.asFile(p, asCopy(p, onScreen(p)))).then(({ path }) => {
             o.dropDraft(p);
             gone.back(p);
             if (then) return then();

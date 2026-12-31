@@ -1,10 +1,11 @@
 // A card's ⋯, shown at its corner while the pointer is on it, leaves the keys of the card's header clear: Open in Julix
-// stays whole. A stand-in CLI that has Julix, and a results file Julix made (test/pbr.ts). Needs the built page and a
-// Chrome, as keys.test.ts.
+// stays whole, and Done of a drawing edited in its card. For the first, a stand-in CLI that has Julix, and a results file
+// Julix made (test/pbr.ts). Needs the built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { toSvg } from "../shared/diagram.ts";
 import { skip, startApp, tempDir } from "./browser.ts";
 import { pbrService, resultsFile } from "./pbr.ts";
 
@@ -46,5 +47,39 @@ test("a card's ⋯ covers no part of Open in Julix", { skip, timeout: 90_000 }, 
   } finally {
     await close();
     await service.close();
+  }
+});
+
+test("a card's ⋯ covers no part of Done in the diagram editor", { skip, timeout: 90_000 }, async () => {
+  const tmp = tempDir("mlc-cardmenu-");
+  const hub = path.join(tmp, "hub");
+  fs.mkdirSync(path.join(hub, ".paperboat"), { recursive: true });
+  fs.writeFileSync(path.join(hub, ".paperboat", "hub.toml"), 'id = "h_carddone"\nname = "carddone"\nschema = 3\n');
+  const box = { id: "a", kind: "box" as const, x: 0, y: 0, w: 120, h: 44, text: "Plan" };
+  fs.writeFileSync(path.join(hub, "loop.diagram.svg"), toSvg({ shapes: [box], arrows: [] }));
+  fs.writeFileSync(path.join(hub, "tank.md"), "# Tank\n\n![[loop.diagram.svg]]\n\nEnd.\n");
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    await page.goto(`${url}?open=tank.md`);
+    await page.getByRole("button", { name: "Edit" }).and(page.locator(".dg-fig button")).click();
+    const surf = page.locator(".pm-embed .dg-surf");
+    const done = surf.getByRole("button", { name: "Done" });
+    await done.waitFor();
+    await surf.hover();
+    const menu = page.locator(".pm-doc .pm-embed .pm-eacts button");
+    await menu.waitFor();
+    const a = (await done.boundingBox())!,
+      b = (await menu.boundingBox())!;
+    if (process.env.PB_SHOTS)
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.waitForTimeout(500);
+        await surf.hover();
+        await surf.screenshot({ path: path.join(process.env.PB_SHOTS, `done-${scheme}.png`) });
+      }
+    assert.ok(a.x + a.width <= b.x || b.y + b.height <= a.y, `${JSON.stringify(a)} under ${JSON.stringify(b)}`);
+  } finally {
+    await close();
   }
 });

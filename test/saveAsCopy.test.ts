@@ -1,6 +1,7 @@
 // Save as makes the file that shows, byte for byte: a picture and any other file that is no text came out empty, and
 // a text lost its byte-order mark and whatever in it wasn't UTF-8. A note goes as its text (without the old one's id and
-// seal). Needs the built page and a Chrome, as keys.test.ts.
+// seal). A text whose file has gone is taken away the same way, by Download copy and by the line's Save as. Needs the
+// built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -61,6 +62,38 @@ test("Save as writes the file that shows, byte for byte, over another one too", 
     await saveAs("pic.png", "old.png", "Replace");
     assert.deepEqual(fs.readFileSync(path.join(hub, "old.png")), FILES["pic.png"]);
     assert.ok(!fs.existsSync(path.join(hub, "old (2).png")), "replaced, not beside it");
+  } finally {
+    await close();
+  }
+});
+
+test("a text whose file has gone is downloaded and saved byte for byte", { skip, timeout: 120_000 }, async () => {
+  const dir = tempDir("mlc-gonecopy-"),
+    hub = path.join(dir, "hub"),
+    file = path.join(hub, "data.csv");
+  fs.mkdirSync(path.join(hub, ".paperboat"), { recursive: true });
+  fs.writeFileSync(path.join(hub, ".paperboat/hub.toml"), 'id = "h_gone"\nname = "gone"\nschema = 3\n');
+  const bytes = FILES["data.csv"];
+  fs.writeFileSync(file, bytes);
+  const { browser, url, close } = await startApp(hub, { tmp: dir });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    await page.goto(`${url}?open=data.csv`);
+    const note = page.getByRole("region", { name: "Note", exact: true });
+    await note.getByText("a,b").first().waitFor();
+    fs.rmSync(file);
+    const line = page.locator(".note .file-strip");
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      line.getByRole("button", { name: "Download copy" }).click(),
+    ]);
+    assert.deepEqual(fs.readFileSync((await download.path())!), bytes, "Download copy");
+    await line.getByRole("button", { name: "Save as…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Save as" });
+    await dialog.getByRole("textbox").fill("kept.csv");
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await note.locator(".crumb b", { hasText: "kept.csv" }).waitFor();
+    assert.deepEqual(fs.readFileSync(path.join(hub, "kept.csv")), bytes, "Save as");
   } finally {
     await close();
   }

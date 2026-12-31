@@ -259,7 +259,7 @@ async function round(t: TestContext, seed: number) {
       say(`${w.name} is asked: ${pick}`);
       const key = w.page.getByRole("dialog").getByRole("button", { name: new RegExp(`^${pick}`) });
       await key.click({ timeout: 2000 }).catch(() => say(`${w.name}: the question went`));
-    } else if (asked === "Sign in again") {
+    } else if (asked === "Access ended") {
       const tab = await w.page.context().newPage();
       await tab
         .goto(shared, { timeout: 4000 })
