@@ -238,7 +238,7 @@ export function useHubLoad(o: HubLoadOf) {
           // saved while it was on its way: what was read may be from before
           if (disk && onDisk(p) !== was) return load(p, true);
           const same = noteRef.current?.path === p;
-          // still on screen from before a file that never came, and written by another since: a change on disk too
+          // on screen already (its file renamed, say) and written by another since: a change on disk too
           const behind = same && draft.current?.path !== p && onDisk(p) === was && n.text !== was;
           if ((disk || behind) && same && !live.current(p)) {
             if (modeRef.current === "source") {
@@ -281,8 +281,9 @@ export function useHubLoad(o: HubLoadOf) {
   );
   useEffect(() => {
     setRuns({});
-    // only the shown file's text is held: one still there when the file asked for after it never came would show as it
-    // was on coming back, and the next edit save it over what another program wrote meanwhile
+    // only the shown file's note or text is held: one still there when the file asked for after it never came would show
+    // as it was on coming back, and the next edit save it over what another program wrote meanwhile
+    setNote((n) => (n?.path === current ? n : null));
     setPlain((f) => (f?.path === current ? f : null));
     load(current);
   }, [current, load]);
