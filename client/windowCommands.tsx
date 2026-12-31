@@ -284,10 +284,11 @@ export function useWindowCommands(o: WindowCommandsOf) {
             return (await api.noteHtml(current)).html!;
           });
           if (!pdf) return;
+          const file = new Blob([pdf as BlobPart], { type: "application/pdf" });
           if (save.to) {
-            const r = await api.notePdf(save.to, pdf);
+            const r = await api.exportFile(save.to, file);
             show(toast("malachite.msg.note-pdf-saved", { note: baseName(current), path: r.shown }));
-          } else download(`${note}.pdf`, new Blob([pdf as BlobPart], { type: "application/pdf" }));
+          } else download(`${note}.pdf`, file);
         } catch (e) {
           fail(e, "Couldn't export the note as PDF");
         }

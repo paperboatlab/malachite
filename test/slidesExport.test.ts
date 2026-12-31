@@ -1,12 +1,13 @@
 // Export… on a note's slides (server/slidesExport.ts, client/SlidesExport.tsx): one HTML page or one PDF, each slide at
 // its shape's size with its blocks where the window laid them. It is greyed while something doesn't fit; a guest
-// downloads what is made. Needs the built page and a Chrome.
+// downloads what is made, and an example takes no file. Needs the built page and a Chrome.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import type { Page } from "playwright-core";
+import { launched } from "../server/hub.ts";
 import { cellHash } from "../server/note.ts";
 import { readCode, spoken } from "../server/shareCode.ts";
 import { makeHub, openNotch, PAPERBOAT_WINDOW, skip, startApp, tempDir } from "./browser.ts";
@@ -355,5 +356,73 @@ test("a guest's export comes to their computer", { skip, timeout: 120_000 }, asy
     assert.ok(!fs.existsSync(path.join(hub, "Talk.html")), "nothing is written into the hub");
   } finally {
     await app.close();
+  }
+});
+
+test("an example takes no file: Save asks where its export goes, and a browser downloads it", {
+  skip,
+  timeout: 180_000,
+}, async () => {
+  const tmp = tempDir("malachite-slide-export-example-"),
+    hub = path.join(tmp, "hub");
+  hubIn(hub);
+  launched(hub, { PAPERBOAT_EXAMPLE: "malachite/talk" }); // as `paperboat example open` starts the server
+  const files = fs.readdirSync(hub).sort();
+  const { browser, url, close } = await startApp(hub, { tmp, args: GL });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    await page.exposeFunction("printSheet", async () =>
+      (await page.pdf({ preferCSSPageSize: true, printBackground: true })).toString("base64"),
+    );
+    await page.addInitScript(`${PAPERBOAT_WINDOW}
+      window.paperboatWindow.printPdf = async (ready) => {
+        if ((await ready()) === false) return null;
+        return Uint8Array.from(atob(await window.printSheet()), (c) => c.charCodeAt(0));
+      };
+      window.paperboatShell = { pickSave: async (...said) => ((window.said = said), window.to), reveal() {} };`);
+    await slides(page, url, 4);
+    const said = () => page.evaluate(() => (window as unknown as { said?: unknown }).said);
+    const press = async (kind: "PDF" | "HTML", to: string | null) => {
+      await page.evaluate((to) => Object.assign(window, { to, said: undefined }), to);
+      await ask(page, kind);
+      assert.equal(await window_(page).getByRole("textbox", { name: "Folder" }).count(), 0);
+      await window_(page).getByRole("button", { name: "Export", exact: true }).click();
+      await page.waitForFunction(() => (window as unknown as { said?: unknown }).said);
+    };
+    for (const kind of ["HTML", "PDF"] as const) {
+      const ending = kind.toLowerCase(),
+        to = path.join(tmp, `talk.${ending}`);
+      // Save given up: nothing is written
+      await press(kind, null);
+      assert.deepEqual(await said(), [`Talk.${ending}`, [ending], `Export slides as ${kind}`]);
+      await page.locator(".note-pdf").waitFor({ state: "detached" });
+      assert.ok(!fs.existsSync(to));
+      // saved where it says, and the toast says where
+      await press(kind, to);
+      await page
+        .getByText(new RegExp(`Exported the slides of .* as ${kind}`))
+        .first()
+        .waitFor({ timeout: 60_000 });
+      const made = fs.readFileSync(to, "latin1");
+      if (kind === "HTML") assert.match(made, /<main class="slides-out">/);
+      else assert.equal(made.match(/\/Type\s*\/Page(?![s\w])/g)?.length, 4, "a sheet each");
+    }
+
+    // a browser tab has no Save to ask: it downloads, as a guest does
+    const tab = await (
+      await browser.newContext({ viewport: { width: 1280, height: 860 }, acceptDownloads: true })
+    ).newPage();
+    await slides(tab, url, 4);
+    await ask(tab, "HTML");
+    assert.equal(await window_(tab).getByRole("textbox", { name: "Folder" }).count(), 0);
+    await window_(tab).getByText("It is downloaded to this computer.").waitFor();
+    const [download] = await Promise.all([
+      tab.waitForEvent("download"),
+      window_(tab).getByRole("button", { name: "Export", exact: true }).click(),
+    ]);
+    assert.equal(download.suggestedFilename(), "Talk.html");
+    assert.deepEqual(fs.readdirSync(hub).sort(), files, "nothing is written into the example");
+  } finally {
+    await close();
   }
 });

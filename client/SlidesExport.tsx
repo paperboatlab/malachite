@@ -1,5 +1,6 @@
-// Export… on a note's slides: PDF or HTML at the left, name and folder at the right. The file goes into the hub; a
-// guest downloads it, and a window that can't make a PDF itself prints, so neither is asked for a folder.
+// Export… on a note's slides: PDF or HTML at the left, name and folder at the right. The file goes into the hub. No
+// folder is asked where it can't: a guest and an example, which is only read, download it, an example in a Paperboat
+// window saves it where Save asks, and a window that can't make a PDF itself prints.
 import {
   Dialog,
   DialogList,
@@ -40,6 +41,7 @@ export function SlidesExport({
   folder: of,
   slides,
   downloads,
+  saves,
   prints,
   taken,
   problems,
@@ -54,8 +56,10 @@ export function SlidesExport({
   folder: string;
   /** How many slides. */
   slides: number;
-  /** A guest: what is made comes to their computer. */
+  /** A guest, or an example in a browser: what is made comes to their computer. */
   downloads: boolean;
+  /** An example in a Paperboat window: Save asks where it goes. */
+  saves: boolean;
   /** This window can't make a PDF: its print window does. */
   prints: boolean;
   /** Whether the hub has a file at this path: saving there replaces it. */
@@ -70,7 +74,7 @@ export function SlidesExport({
   const [name, setName] = useState(note);
   const [folder, setFolder] = useState(of);
   const print = kind === "pdf" && prints,
-    here = !downloads && !print;
+    here = !downloads && !saves && !print;
   const stem = name.trim().replace(new RegExp(`\\.${kind}$`, "i"), ""),
     file = `${stem}.${kind}`,
     at = folder.trim().replace(/^\/+|\/+$/g, ""),

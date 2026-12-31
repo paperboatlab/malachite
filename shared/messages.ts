@@ -1742,9 +1742,9 @@ export const MESSAGES = msg([
     from: "page",
     title: "Exported the slides of {note} as HTML",
     detail: "to {path}: one file",
-    params: { note: "the note", path: "the file, from the hub's top" },
+    params: { note: "the note", path: "the file saved" },
     meaning:
-      "The slides are one HTML file in the hub now, with all they show inside: it opens in any browser without a connection, plots zoom and 3D parts turn, and no code runs there.",
+      "The slides are one HTML file now, with all they show inside: it opens in any browser without a connection, plots zoom and 3D parts turn, and no code runs there.",
     fix: "Nothing to do; send or open the file.",
   },
   {
@@ -1753,9 +1753,9 @@ export const MESSAGES = msg([
     from: "page",
     title: "Exported the slides of {note} as PDF",
     detail: "to {path}: one page a slide",
-    params: { note: "the note", path: "the file, from the hub's top" },
+    params: { note: "the note", path: "the file saved" },
     meaning:
-      "The slides are a PDF in the hub now, a page each in the slides' own shape, with plots, 3D parts and what cells put out as pictures.",
+      "The slides are a PDF now, a page each in the slides' own shape, with plots, 3D parts and what cells put out as pictures.",
     fix: "Nothing to do; send or print the file.",
   },
   {

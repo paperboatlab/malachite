@@ -27,7 +27,7 @@ import {
 } from "@paperboatlab/ui/editor";
 import { fileIconFor } from "@paperboatlab/ui/files";
 import { folderOf } from "@paperboatlab/ui/hub";
-import { baseName } from "@paperboatlab/ui/workspace";
+import { baseName, shell } from "@paperboatlab/ui/workspace";
 import {
   useCallback,
   useEffect,
@@ -932,7 +932,8 @@ export function NoteBay(o: NoteBayProps) {
             note={baseName(note.path).replace(/\.md$/i, "")}
             folder={folderOf(note.path)}
             slides={onSlide.of}
-            downloads={!!guest}
+            downloads={!!guest || (!!locked && !shell())}
+            saves={!guest && !!locked && !!shell()}
             prints={!makesPdf()}
             taken={hubHas}
             problems={problems}
@@ -945,6 +946,7 @@ export function NoteBay(o: NoteBayProps) {
                 kind,
                 name,
                 path,
+                sh: !guest && locked ? shell() : undefined,
                 replace: !!path && hubHas(path),
                 flush: () => flush.current(),
                 palette: paper,
