@@ -152,7 +152,7 @@ The report is finished, so say it: open the menu of **status** above the title a
 1. Press {kbd}`Ctrl K`, type `export` and choose **Export note as HTML…**.
 2. Choose where to save the file. In a browser tab, the browser downloads it.
 
-`drain-test.html` holds the text, the plots, the formula, the code and its results. It opens in any browser, without Malachite and without a connection. If somebody asks how you got the 6.0 mm, the answer is in the report.
+`drain-test.html` holds the text, the plots, the formula, the code and its results. It opens in any browser, without Malachite and without a connection, and its plots can be zoomed and measured there. For a report on paper, choose [[guides/share/export-a-note#make-a-pdf|Export note as PDF…]] instead. If somebody asks how you got the 6.0 mm, the answer is in the report.
 
 > [!example]- The whole note
 > Malachite puts a few lines with the date and the author above this text.

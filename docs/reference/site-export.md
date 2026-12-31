@@ -82,15 +82,19 @@ Five more are for [a website with several guides](#several-guides-on-one-website
 | `media/rig.webp`, … | The pictures, videos, sounds, diagrams and 3D models that the pages show |
 | `reader.js`, `reader.css`, `reader/` | The contents, the search and the look |
 | `mesh.js`, `mesh-worker.js` | What draws the [[guides/write/show-a-3d-model\|3D models]], when a page shows one |
+| `plot.js`, `reader/plots/` | What draws the live plots, and their data, when a page shows one |
+| `figure.js`, `reader/figures/` | The same for the figures of cells |
 | `help/` | Pages for [help ids](#help-ids), when notes have them |
 | `README.txt` | How to show the folder |
 | `.malachite-site` | The list of what the export wrote |
 
-Every page is whole without a script: it has the text, the contents as a list, and links to the previous and the next page. The script adds the search, the folding of the contents and the layout for narrow screens. It also draws the 3D models; without it, a link to the file stands in their place.
+Every page is whole without a script: it has the text, each plot and figure as a still picture, the contents as a list, and links to the previous and the next page. The scripts add the search, the folding of the contents and the layout for narrow screens, and they make the plots and figures live. They also draw the 3D models; without them, a link to the file stands in their place.
 
 The address of the folder opens `index.html`, the page of the note `index.md`. When the hub has another [[reference/reader-settings#start|start page]], the address leads on to that one, and `index.html` stays the page of `index.md`.
 
-Only what the pages show goes out. Of a CSV file or a results file that is the plot, and the file itself stays in the hub. A link to any other file leads nowhere, and nothing from `.paperboat` is copied.
+Only what the pages show goes out. For a live plot, the data goes along in `reader/plots/`: the whole CSV file, or the signals and events of a results file, without its log, its copies of scripts and its parameters. A link to any other file leads nowhere, and nothing from `.paperboat` is copied.
+
+A page takes up to 8 MB of data for one live plot or figure, and 25 MB for all of them. Past that, a plot stays a still picture, and a line below it says so.
 
 The next export replaces the files on its list. What you put beside them stays, such as the file `CNAME` that some hosts ask for.
 
@@ -142,7 +146,7 @@ Two lines show an exported book inside a page of another website:
 | `title`, `icon` | A title and an icon in place of those of the hub |
 | `version`, `unreleased`, `site`, `search` | What the options of these names say, for this page |
 
-The element is 640 pixels high unless its style says otherwise. It is light or dark as the computer is, and its look and that of the page around it don't mix. {kbd}`Ctrl K` and {kbd}`Ctrl B` work in it after a click. A page can hold two of them.
+In the element, plots and figures are still pictures. The element is 640 pixels high unless its style says otherwise. It is light or dark as the computer is, and its look and that of the page around it don't mix. {kbd}`Ctrl K` and {kbd}`Ctrl B` work in it after a click. A page can hold two of them.
 
 The same words work behind the address of a page, for a frame: `rig/index.html?embed&chapter=rig`. With `?embed&bare` only the page itself shows, without contents and bar. A framed page also tells the page around it where the reader is:
 

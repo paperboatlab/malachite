@@ -8,6 +8,8 @@ A cell is a block of Julia or Python code in a note. You run it, and what it pri
 2. Write the code in the block.
 3. Press {kbd}`Ctrl Enter`, or press **Run** on the cell.
 
+`/`, the **Note** menu and {kbd}`Ctrl K` offer a cell for the languages that your computer can run, and for no other. On a computer with Julia and no Python, there is no `/python`.
+
 A block is a cell when its three backticks start the line. A block in a list, in a quote or indented is code to read: it has no **Run**, and {kbd}`Ctrl Enter` takes the cursor out of it.
 
 This cell reads the level of a draining tank from `drain.csv`, a file beside the note:
@@ -116,7 +118,7 @@ A cell can write anywhere in the hub except in `.paperboat/`, where Malachite ke
 | A variable has an old value | A cell you changed hasn't run again. Restart the session and run the whole note. |
 | **Run** is grey | The note is [[guides/organise/seal-a-note\|sealed]]. Its output stays as it is. |
 | *Temporary failure in name resolution* | The code asks for something from the internet, and cells have no network. Download the file yourself and put it in the hub. |
-| No cell runs at all | Paperboat finds no Podman, no Docker, and no Julia or Python of your own. Its [requirements](pb:paperboat/reference/requirements) say what to install. |
+| No cell runs, or `/python` or `/julia` finds nothing | Paperboat finds no way to run the language: no Podman, no Docker, and no Julia or Python of your own. Its [requirements](pb:paperboat/reference/requirements) say what to install. |
 
 ## See also
 

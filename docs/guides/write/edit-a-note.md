@@ -20,7 +20,7 @@ Type `/` on an empty line, or after a space, to see everything a note can hold. 
 
 | Group | What it has |
 | --- | --- |
-| Math & code | Code block, algorithm, equation, Julia snippet, Python snippet |
+| Math & code | Code block, algorithm, equation, and a Julia and a Python snippet for the [[guides/run/run-cells\|languages your computer can run]] |
 | Basic | Text, headings 1 to 3, lists, to-do, quote |
 | Insert | Separator, table, a note or file, image, video, audio, diagram |
 | Inline | Bold, italic, strikethrough, code, a formula, a link or an embed in the line |
@@ -58,6 +58,8 @@ While several blocks are selected, a drag moves all of them, and the menu works 
 
 {kbd}`Ctrl A` selects the text of one block. Press it again for the whole note.
 
+{kbd}`Backspace` at the start of a line under a code block, a formula, a separator or a picture selects that block and changes nothing. A second press deletes it. At the start of the line under a quote, it takes the words to the end of the quote.
+
 ## Paste
 
 Markdown that you paste becomes blocks, whether it comes from a web page, a chat or a code editor. {kbd}`Ctrl Shift V` pastes it as plain text, with its marks. What you copy from a note arrives in other programs as Markdown.
@@ -76,7 +78,7 @@ The source can use the keys of Vim or Helix: choose them in {menu}`Edit`, or in 
 
 A note saves itself about a second after you stop typing, and {kbd}`Ctrl S` saves at once. The head of the note says *saving…* and *saved*.
 
-If you close Malachite's window before some of your text is saved, it asks *Save changes to drain-test.md?*, with **Save**, **Don't save** and **Cancel**. For more than one file the title gives their number, and their names stand below it. When a file can't be written, the window stays open and the question says why. When Malachite runs in a tab of a browser, the browser shows a warning of its own, which names no file.
+If you close Malachite's window before some of your text is saved, it asks *Save changes to drain-test.md?*, with **Cancel**, **Don't save** and **Save**. It asks the same about a [[guides/write/draw-a-diagram#save-a-drawing|drawing]] or a [[guides/write/add-pictures-and-files#edit-a-picture|picture]] that you changed and haven't saved. For more than one file the title gives their number, and their names stand below it. When a file can't be written, the window stays open and the question says why. When Malachite runs in a tab of a browser, the browser shows a warning of its own, which names no file.
 
 When somebody puts the note in the trash from another window while you have it open, nothing more is written to it. The text stays on your screen under *Moved to the trash*, with **Restore**: see [[guides/organise/manage-files#get-back-a-deleted-file|Get back a deleted file]]. If some of it isn't saved, closing its tab asks *Save changes to drain-test.md?*, and **Save** asks for a name to save it under.
 
@@ -91,6 +93,8 @@ Another program may write the same file while you have it open: an editor, a scr
 | **Load from disk** | The other program's lines win. Your changes in other lines stay. |
 | **Keep mine** | Your lines win. The file as it was stays in its versions. |
 | **Not now** | Nothing is written. Malachite asks again when you type on or save. |
+
+When the other writer is a second window of Malachite, yours or in a [[guides/share/work-in-a-shared-hub|shared hub]], and **Keep mine** is pressed there, your window says *Your changes to drain-test.md were replaced*. **Show them** opens the version that has your lines, so you can copy them or restore it.
 
 ## Troubleshooting
 

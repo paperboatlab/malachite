@@ -4,7 +4,7 @@ Bring a photo, a video, a recording or a data file into a note. Malachite copies
 
 ## Add a file from your computer
 
-Drag the file from its folder onto the note and drop it between two lines. A screenshot or a picture you copied can be pasted with {kbd}`Ctrl V`.
+Drag the file from its folder onto the note and drop it between two lines. A screenshot or a picture you copied can be pasted with {kbd}`Ctrl V`. To bring in files without putting them in a note, [[guides/organise/manage-files#add-files-from-your-computer|drag them onto a folder in **Files**]].
 
 You can also type `/image`, `/video` or `/audio` on an empty line, press {kbd}`Enter` and choose **From this computer…**.
 
@@ -59,7 +59,9 @@ Point at the picture and press **Edit (crop, rotate)**. In the editor you can cr
 
 *Mark up or crop a picture without leaving the note.*
 
-**Save** writes over the picture. The one from before goes to the trash, where you can get it back.
+**Save** writes over the picture. The one from before goes to the trash, where you can get it back. **×** closes the editor, and asks first when you changed something. So does closing Malachite's window, where **Save** writes the picture.
+
+When somebody renames the file while you edit, in another window or in a shared hub, **Save** writes it under the new name. When they move it to the trash, **Save** says that it isn't found: restore it and save again. When the picture can't be written, such as a read-only file, the editor says why and keeps your work.
 
 **Full screen**, beside **Edit (crop, rotate)**, shows the picture as large as the screen.
 

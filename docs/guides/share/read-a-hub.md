@@ -10,9 +10,9 @@ Read the notes of a hub in order, page after page, as you would read a manual. M
 
 Press {kbd}`Ctrl K`, type `reader` and choose **Open in reader**. The reader opens on the note that you had open.
 
-Click a page in the contents to go there, or press **Next** at the foot of a page to read on. The foot of the window counts the pages: *page 4 of 6*. A link to another note goes to its page, and the browser's **Back** returns. A link to a website opens in a new tab, and so does one to a picture or a PDF. A file that the browser can't show is saved under its own name.
+Click a page in the contents to go there, or press **Next** at the foot of a page to read on. The foot of the window counts the pages: *page 4 of 6*. A link to another note goes to its page, and the browser's **Back** returns. A link to a website opens in a new tab, and so does one to a picture or a PDF. A file that the browser can't show is saved under its own name. A web page or a drawing of the hub opens for reading only: no script in it runs, and it sends no form and downloads nothing.
 
-The reader only reads. You can't edit a note there or run a cell, and a cell shows its code with the output of its last run. When you change a note in Malachite, the reader follows as soon as the note is saved, so the two windows go well side by side.
+The reader only reads. You can't edit a note there or run a cell, and a cell shows its code with the output of its last run. Plots and figures are still pictures, also where the [[guides/share/export-a-site|exported website]] has live ones. When you change a note in Malachite, the reader follows as soon as the note is saved, so the two windows go well side by side.
 
 ## Find a page
 
