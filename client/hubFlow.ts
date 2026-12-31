@@ -16,7 +16,7 @@ import { type Found, holdsBack, type Left, type Said } from "../shared/otherWind
 import { api, type Entered, type KnownHub, type NoteData, type Workspace } from "./api.ts";
 import { look, showsHub } from "./connection.ts";
 import type { Mode } from "./commands.ts";
-import { asCopy, extOf, TEXT } from "./files.tsx";
+import { asCopy, extOf } from "./files.tsx";
 import { failed, HELP, toast } from "./help.ts";
 import { roundOf } from "./otherWindows.ts";
 import { useDialogs } from "./state/context.tsx";
@@ -60,7 +60,6 @@ export type HubFlowOf = {
   open: (p: string, side?: boolean, view?: Mode, glance?: boolean) => void;
   opener: ReturnType<typeof useOpening>;
   pending: RefObject<{ path: string; mode: Mode } | null>;
-  plain: string | null;
   recent: RecentEntry[];
   reload: () => void;
   setExamples: Dispatch<SetStateAction<Example[]>>;
@@ -98,7 +97,6 @@ export function useHubFlow(o: HubFlowOf) {
     open,
     opener,
     pending,
-    plain,
     recent,
     reload,
     setExamples,
@@ -363,17 +361,18 @@ export function useHubFlow(o: HubFlowOf) {
       flush.current();
       return;
     }
-    // the text of the file that is named, and of no other: one still on its way is read
-    const typed = () => drawn(current) ?? (draft.current?.path === current ? draft.current.text : undefined),
-      held = typed() ?? note?.text ?? plain,
-      t = extOf(current);
-    const read = () => {
-      if (t === "md") return api.note(current).then((n) => n.text);
-      return TEXT.has(t) || t === "svg" ? api.text(current) : Promise.resolve("");
+    // the file that is named, and no other. A note goes as its text, without the old one's id and seal; any other file as
+    // its bytes are, unless something typed or drawn in it here isn't saved yet
+    const typed = () => drawn(current) ?? (draft.current?.path === current ? draft.current.text : undefined);
+    const take = async (): Promise<string | Blob> => {
+      const now = typed();
+      if (now !== undefined) return now;
+      const read = extOf(current) === "md" ? (note?.text ?? (await api.note(current)).text) : await api.bytes(current);
+      return typed() ?? read; // typed while it was on its way: that goes with it
     };
     setDlg("");
-    (held !== null ? Promise.resolve(held) : read().then((text) => typed() ?? text))
-      .then((text) => api.save(to, asCopy(current, text)))
+    take()
+      .then<unknown>((x) => (typeof x === "string" ? api.save(to, asCopy(current, x)) : api.upload(to, x, true)))
       .then(() => {
         dropDraft(current); // saved as another file: a question about this one's text goes with it
         reload();

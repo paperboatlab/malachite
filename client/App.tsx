@@ -1182,7 +1182,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     open,
     opener,
     pending,
-    plain,
     recent,
     reload,
     setExamples,

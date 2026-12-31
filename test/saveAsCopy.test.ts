@@ -1,0 +1,67 @@
+// Save as makes the file that shows, byte for byte: a picture and any other file that is no text came out empty, and
+// a text lost its byte-order mark and whatever in it wasn't UTF-8. A note goes as its text (without the old one's id and
+// seal). Needs the built page and a Chrome, as keys.test.ts.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { skip, startApp, tempDir } from "./browser.ts";
+
+const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
+/** No text: every byte there is, a NUL and no line's end among them. */
+const noise = Buffer.from(Array.from({ length: 700 }, (_, i) => (i * 73 + 11) % 256));
+const FILES: Record<string, Buffer> = {
+  "pic.png": Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64",
+  ),
+  "clip.mp4": noise,
+  "paper.pdf": noise,
+  "part.stl": noise,
+  "run.pbr": noise,
+  "blob.bin": noise,
+  "plant.psf": Buffer.from("psf\r\n"),
+  // a byte-order mark, and an é as Windows-1252 writes it
+  "data.csv": Buffer.concat([BOM, Buffer.from("a,b\r\n1,caf"), Buffer.from([0xe9, 13, 10])]),
+  "words.txt": Buffer.from("one\r\ntwo"),
+  "drawn.svg": Buffer.concat([BOM, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>\r\n')]),
+};
+
+test("Save as writes the file that shows, byte for byte, over another one too", {
+  skip,
+  timeout: 180_000,
+}, async () => {
+  const dir = tempDir("mlc-copy-"),
+    hub = path.join(dir, "hub");
+  fs.mkdirSync(path.join(hub, ".paperboat"), { recursive: true });
+  fs.writeFileSync(path.join(hub, ".paperboat/hub.toml"), 'id = "h_copy"\nname = "copy"\nschema = 3\n');
+  for (const [f, bytes] of Object.entries(FILES)) fs.writeFileSync(path.join(hub, f), bytes);
+  fs.writeFileSync(path.join(hub, "old.png"), "what was there");
+  const { browser, url, close } = await startApp(hub, { tmp: dir });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    await page.goto(url);
+    const note = page.getByRole("region", { name: "Note", exact: true });
+    /** Shows `file` and saves it as `to`, by the dialog's Save or Replace. */
+    const saveAs = async (file: string, to: string, key: "Save" | "Replace" = "Save") => {
+      await page.locator(`.file-row[data-path="${file}"]`).click();
+      await note.locator(".crumb b", { hasText: file }).waitFor();
+      await page.keyboard.press("ControlOrMeta+Shift+S");
+      const dialog = page.getByRole("dialog", { name: "Save the file as" });
+      await dialog.getByRole("textbox", { name: "File name" }).fill(to);
+      await dialog.getByRole("button", { name: key, exact: true }).click();
+      await note.locator(".crumb b", { hasText: to }).waitFor();
+    };
+    for (const [file, bytes] of Object.entries(FILES)) {
+      const to = `copy-of-${file}`;
+      await saveAs(file, to);
+      assert.deepEqual(fs.readFileSync(path.join(hub, to)), bytes, file);
+      assert.deepEqual(fs.readFileSync(path.join(hub, file)), bytes, `${file} itself`);
+    }
+    await saveAs("pic.png", "old.png", "Replace");
+    assert.deepEqual(fs.readFileSync(path.join(hub, "old.png")), FILES["pic.png"]);
+    assert.ok(!fs.existsSync(path.join(hub, "old (2).png")), "replaced, not beside it");
+  } finally {
+    await close();
+  }
+});
