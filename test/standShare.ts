@@ -101,8 +101,11 @@ door.open({
     if (req.url !== "/auth/workspace") return forward(req, res, route(req.url!), host);
     let body = "";
     for await (const some of req) body += some;
-    console.log(JSON.stringify({ place: Object.fromEntries(new URLSearchParams(body)) } satisfies Place));
-    res.writeHead(200, { "content-type": "application/json" }).end("{}");
+    const place = Object.fromEntries(new URLSearchParams(body));
+    console.log(JSON.stringify({ place } satisfies Place));
+    // `paperboat share` takes a window's name in this form only
+    const status = /^[a-f0-9-]{36}$/.test(place.window ?? "") ? 200 : 400;
+    res.writeHead(status, { "content-type": "application/json" }).end("{}");
   },
   upgrade: (req, socket, head) => forwardSocket(req, socket, head, route(req.url!), host),
 });
