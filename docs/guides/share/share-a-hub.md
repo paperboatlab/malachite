@@ -14,7 +14,7 @@ With the first two, they sign in with a code, and the hub stays on your computer
 
 With `--run-code`, everybody who signs in may run any code on your computer. With links, you say for each person **Edit** or **Edit and run code**: see [Invite people and say what they may do](pb:paperboat/guides/hubs/invite). The command asks who may reach such a hub: people you invite from anywhere, people in your Tailscale network, or people on this network only, which needs no account and isn't encrypted.
 
-The address that Paperboat shares opens [the hub's page](pb:paperboat/guides/hubs/join#the-hubs-page), with a card for each app. **Open** on the card of Malachite opens the notes.
+The address that Paperboat shares opens [the hub's page](pb:paperboat/guides/hubs/join), with a card for each app. **Open** on the card of Malachite opens the notes.
 
 > [!warning] Only on a network you trust
 > The connection of `malachite --share` is plain `http`. The code and the notes travel unencrypted, and somebody who listens on the network can read them. Use a private network such as Tailscale, and never open the port to the internet.
