@@ -305,12 +305,33 @@ export function useFileActions(o: FileActionsOf) {
   const made = useRef<{ path: string; release: (replay?: boolean) => void } | null>(null);
   /** The keys typed after Enter are held until the new note is ready (or the creation fails), however long that takes
    *  (malachite#272: the kit's default let go after 3 s, and what was typed went nowhere); the limit is only for a hold
-   *  that nothing ends (a minute and a half: the note never came). */
-  const holdTyping = () => holdKeys({ ms: HOLD_MS });
-  const madeNote = (release: (replay?: boolean) => void, text: boolean) => (r: { path: string; expect?: unknown }) => {
+   *  that nothing ends (a minute and a half: the note never came). A dialog that takes the focus meanwhile ends it too
+   *  (malachite#958: New file asked for again got nothing typed, and its Create stayed off): what is typed from then on
+   *  is the dialog's, and the file on its way takes no focus when it comes. */
+  const holdTyping = () => {
+    const held = holdKeys({ ms: HOLD_MS });
+    const hold = {
+      left: false,
+      release(replay?: boolean) {
+        window.removeEventListener("focusin", leave, true);
+        held(replay);
+      },
+    };
+    const leave = (e: FocusEvent) => {
+      if (!(e.target as Element).closest?.("[role=dialog]")) return;
+      hold.left = true;
+      if (made.current?.release === hold.release) made.current = null;
+      hold.release(false);
+    };
+    window.addEventListener("focusin", leave, true);
+    return hold;
+  };
+  type Hold = ReturnType<typeof holdTyping>;
+  const madeNote = (hold: Hold, text: boolean) => (r: { path: string; expect?: unknown }) => {
+    const { release } = hold;
     reload();
     made.current?.release(false);
-    if (text) {
+    if (text && !hold.left) {
       const mine = { path: r.path, release };
       made.current = mine;
       setTimeout(() => {
@@ -329,8 +350,8 @@ export function useFileActions(o: FileActionsOf) {
       made.current = null;
     }
   }, [current]);
-  const notMade = (release: (replay?: boolean) => void) => (e: unknown) => {
-    release(false);
+  const notMade = (hold: Hold) => (e: unknown) => {
+    hold.release(false);
     fail(e);
   };
   const newNote = useCallback(
@@ -342,14 +363,14 @@ export function useFileActions(o: FileActionsOf) {
         ok: "Create",
         choices: { label: "Type", options: newFileTypes(apps), value: type },
         run: (name, chosen = ".md") => {
-          const release = holdTyping();
+          const hold = holdTyping();
           const ext = newFileType(name, chosen, apps);
           // a note's name is its title: a typed `.md` is no part of it
           return (
             ext === ".md"
               ? api.create(dir, name.trim().replace(/\.md$/i, ""))
               : api.createFile(newFilePath(dir, name, ext))
-          ).then(madeNote(release, ext !== ".diagram.svg"), notMade(release));
+          ).then(madeNote(hold, ext !== ".diagram.svg"), notMade(hold));
         },
       }),
     [current, open, reload, fail, apps, fileSteps],
@@ -379,10 +400,8 @@ export function useFileActions(o: FileActionsOf) {
       label: "Name",
       ok: "Make the note",
       run: (name) => {
-        const release = holdTyping();
-        return api
-          .createFrom(dir, name, { name: t.name, file: t.file })
-          .then(madeNote(release, true), notMade(release));
+        const hold = holdTyping();
+        return api.createFrom(dir, name, { name: t.name, file: t.file }).then(madeNote(hold, true), notMade(hold));
       },
     });
   };
