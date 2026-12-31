@@ -12,6 +12,7 @@ import { parseArranged, parseSettings } from "../server/slides.ts";
 import { parse } from "../shared/noteDocument.ts";
 import { type Arranged, arrangedOf, placesOf, slideKeys } from "../shared/slides.ts";
 import { makeHub, openNotch, skip, startApp, tempDir, waitForFile } from "./browser.ts";
+import { fakeDaemon, fakeRuntime } from "./fakes.ts";
 
 const SLIDES = ".paperboat/malachite/slides";
 const keysOf = (text: string) => slideKeys(parse(text));
@@ -180,6 +181,11 @@ async function drag(page: Page, n: number, from: { x: number; y: number }, col: 
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 6 });
   await page.mouse.up();
 }
+/** A live block taken by its edge, the middle of its left side, and let go in the cell (col, row). */
+async function edge(page: Page, n: number, cell: Locator, col: number, row: number) {
+  const box = (await cell.boundingBox())!;
+  await drag(page, n, { x: box.x + 1, y: box.y + box.height / 2 }, col, row);
+}
 /** A block taken by its top left, so that it lands with that corner in the cell. */
 async function move(page: Page, n: number, text: string, col: number, row: number) {
   const box = (await block(page, n, text).boundingBox())!;
@@ -253,15 +259,14 @@ test("a block is dragged and resized on the slide, and stays so", { skip, timeou
     await stands(words(), "7 / span 4", "3 / span 3");
     assert.equal(await at(picture()), then);
 
-    // a part turns in Present; here a drag moves it
+    // a part turns under the pointer here too (the test below), and is dragged by its edge
     await slide(page, 2).evaluate((el) => el.scrollIntoView({ block: "center" }));
     const part = () =>
       slide(page, 2)
         .locator(".board-cell")
         .filter({ has: page.locator(".mesh-view, .mesh-slot") });
     await part().locator("canvas").first().waitFor();
-    const middle = (await part().locator("canvas").first().boundingBox())!;
-    await drag(page, 2, { x: middle.x + middle.width / 2, y: middle.y + middle.height / 2 }, 1, 4);
+    await edge(page, 2, part(), 1, 4);
     await page.waitForFunction(
       (el) => !(el as HTMLElement).style.gridColumn.startsWith("7 "),
       await part().elementHandle(),
@@ -303,7 +308,10 @@ test("a block is dragged and resized on the slide, and stays so", { skip, timeou
     await key(page).click();
     await slide(page, 1).locator(".board-cell").waitFor();
     assert.equal(await page.locator(".board-grid.arranging, .board-cell-grip").count(), 0);
-    assert.equal(await slide(page, 1).locator(".board-cell[draggable=true]").count(), 0);
+    assert.equal(await slide(page, 1).locator(".board-cell[draggable=true], .board-cell-band").count(), 0);
+    const itself = await rightClick(page, 1);
+    assert.equal(await itself.getAttribute("aria-disabled"), "true");
+    assert.equal(await itself.getAttribute("title"), "This note is sealed: its slides stay as they are.");
     assert.deepEqual(errors, []);
   } finally {
     await close();
@@ -341,8 +349,309 @@ test("a guest arranges a slide for everybody", { skip, timeout: 120_000 }, async
     await stands(block(guest, 1, "beta line"), "1 / span 6", "2 / span 1");
     await move(guest, 1, "beta line", 6, 1);
     await stands(block(host, 1, "beta line"), "7 / span 6", "2 / span 1");
+    await arrangeItself(guest, 1);
+    await stands(block(host, 1, "beta line"), "1 / span 6", "2 / span 1");
+    await guest.keyboard.press("Control+z");
+    await stands(block(host, 1, "beta line"), "7 / span 6", "2 / span 1");
   } finally {
     await app.close();
+  }
+});
+
+/** A right click in the margin of slide `n`: the menu's one line. */
+async function rightClick(page: Page, n: number) {
+  await slide(page, n).click({ button: "right", position: { x: 8, y: 8 } });
+  const line = page.getByRole("menuitem", { name: "Arrange by itself" });
+  await line.waitFor();
+  return line;
+}
+async function arrangeItself(page: Page, n: number) {
+  await (await rightClick(page, n)).click();
+  await page.getByRole("menu").waitFor({ state: "detached" });
+}
+
+test("Arrange by itself: a right click lays the slide out again, and one Ctrl Z brings it back", {
+  skip,
+  timeout: 150_000,
+}, async () => {
+  const tmp = tempDir("malachite-slide-itself-"),
+    hub = path.join(tmp, "hub");
+  makeHub(hub, { id: "h_slideitself", name: "Itself" });
+  fs.writeFileSync(path.join(hub, "pic.svg"), PICTURE);
+  fs.writeFileSync(path.join(hub, "part.stl"), STL);
+  fs.writeFileSync(path.join(hub, "Talk.md"), TALK);
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`${url}?open=Talk.md`);
+    await page.locator(".note .edit.blocks .pm-doc").waitFor();
+    await key(page).and(page.locator(":enabled")).click();
+    const words = () => block(page, 1, "alpha words");
+    await stands(words(), "1 / span 6", "2 / span 1");
+    const file = () => {
+      const id = /^id: (\S+)$/m.exec(fs.readFileSync(path.join(hub, "Talk.md"), "utf8"))?.[1];
+      return path.join(hub, SLIDES, `${id}.toml`);
+    };
+    const kept = (n: number) => waitForFile(file(), (t) => t.split("[[slide]]").length - 1 === n);
+
+    // grey where the slide has nothing of its own
+    let line = await rightClick(page, 1);
+    assert.equal(await line.getAttribute("aria-disabled"), "true");
+    assert.equal(await line.getAttribute("title"), "this slide lays itself out");
+    assert.equal(await page.getByRole("menu").getByRole("menuitem").count(), 1);
+    await page.keyboard.press("Escape");
+    await page.getByRole("menu").waitFor({ state: "detached" });
+
+    await move(page, 1, "alpha words", 6, 1);
+    await stands(words(), "7 / span 6", "2 / span 1");
+    await waitFor(() => (fs.existsSync(file()) ? true : undefined));
+    await kept(1);
+    // a drag is no step: Ctrl Z leaves it alone
+    await page.keyboard.press("Control+z");
+
+    // the slide's own arrangement goes; the other slide's stays
+    await slide(page, 2).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await move(page, 2, "beside the part", 0, 4);
+    await kept(2);
+    await slide(page, 1).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await arrangeItself(page, 1);
+    await stands(words(), "1 / span 6", "2 / span 1");
+    await kept(1);
+    await waitForFile(file(), (t) => t.includes("number = 3") && !t.includes("number = 2"));
+
+    // one Ctrl Z, and Ctrl Shift Z
+    await page.keyboard.press("Control+z");
+    await stands(words(), "7 / span 6", "2 / span 1");
+    await kept(2);
+    await page.keyboard.press("Control+Shift+z");
+    await stands(words(), "1 / span 6", "2 / span 1");
+    await kept(1);
+
+    // Edit has it too
+    const menu = () => page.getByRole("menubar").getByRole("menuitem", { name: "Edit", exact: true }).click();
+    await menu();
+    await page.getByRole("menuitem", { name: /^Undo Arrange by itself/ }).click();
+    await stands(words(), "7 / span 6", "2 / span 1");
+    await kept(2);
+    await menu();
+    assert.equal(
+      await page.getByRole("menuitem", { name: /^Undo/ }).getAttribute("aria-disabled"),
+      "true",
+      "nothing older is taken back with it",
+    );
+    await page.keyboard.press("Escape");
+
+    // words chosen to copy keep the browser's own menu
+    await words()
+      .locator("p")
+      .evaluate((el) => getSelection()!.selectAllChildren(el));
+    await words().locator("p").click({ button: "right" });
+    assert.equal(await page.getByRole("menu").count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
+const SWING = `t,angle\n${Array.from({ length: 101 }, (_, i) => `${i / 50},${Math.cos(i / 8).toFixed(4)}`).join("\n")}\n`;
+const FLOW = JSON.stringify({
+  paperboat: 1,
+  station: { name: "loop", version: "0.1.0" },
+  flow: { nodes: [{ id: "k", type: "gain", pos: [0, 0] }], edges: [] },
+});
+/** A slide for each kind of block that answers the pointer, each beside some words. */
+const LIVE = `${[
+  "# Talk",
+  "## Part\n\nwords beside the part\n\n![[part.stl]]",
+  "## Plot\n\nwords beside the plot\n\n![[swing.csv]]",
+  "## Cell\n\nwords beside the cell\n\n```python\nfit_one\n```",
+  "## Flow\n\nwords beside the flow\n\n![[loop.psf]]",
+].join("\n\n---\n\n")}\n`;
+
+/** A drag of the pointer from one point of a box to another, both as shares of it. */
+async function across(page: Page, el: Locator, from: [number, number], to: [number, number]) {
+  const b = (await el.boundingBox())!;
+  await page.mouse.move(b.x + b.width * from[0], b.y + b.height * from[1]);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width * to[0], b.y + b.height * to[1], { steps: 8 });
+  assert.equal(await page.locator(".board-slot").count(), 0, "a drag inside doesn't drag the block");
+  await page.mouse.up();
+}
+/** The time a plot's readout names with the pointer at 0.7 of its width. */
+async function read(page: Page, plot: Locator) {
+  const b = (await plot.locator(".u-over").boundingBox())!;
+  await page.mouse.move(b.x + b.width * 0.7, b.y + b.height / 2);
+  return Number(/x=([\d.]+)/.exec(await plot.locator(".pb-plot2d-readout").innerText())![1]);
+}
+/** What is under a point of the screen: the band, the corner, or the block's inside. */
+const under = (page: Page, x: number, y: number) =>
+  page.evaluate(
+    ([x, y]) => {
+      const el = document.elementFromPoint(x, y);
+      return el?.matches(".board-cell-band")
+        ? "band"
+        : el?.closest(".board-cell-grip")
+          ? "corner"
+          : el?.closest(".board-cell-inside")
+            ? "inside"
+            : "beside";
+    },
+    [x, y],
+  );
+
+test("a live block is used inside as in the note, and dragged by its edge", { skip, timeout: 240_000 }, async () => {
+  const tmp = tempDir("malachite-slide-live-"),
+    hub = path.join(tmp, "hub"),
+    ipc = path.join(tmp, "ipc"),
+    evals: string[] = [];
+  makeHub(hub, { id: "h_slidelive", name: "Live" });
+  fs.writeFileSync(path.join(hub, "part.stl"), STL);
+  fs.writeFileSync(path.join(hub, "swing.csv"), SWING);
+  fs.writeFileSync(path.join(hub, "loop.psf"), FLOW);
+  fs.writeFileSync(path.join(hub, "Talk.md"), LIVE);
+  fs.mkdirSync(ipc);
+  const runtime = fakeRuntime(path.join(ipc, "runtime.sock"), evals),
+    daemon = fakeDaemon(path.join(tmp, "control.sock"), ipc, { calls: [] });
+  const { browser, url, close } = await startApp(hub, {
+    tmp,
+    sock: path.join(tmp, "control.sock"),
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1500, height: 960 } });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`${url}?open=Talk.md`);
+    await page.locator(".note .edit.blocks .pm-doc").waitFor();
+    await key(page).and(page.locator(":enabled")).click();
+    const live = (n: number) => slide(page, n).locator(".board-cell.live");
+    const show = async (n: number) => {
+      await slide(page, n).evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await live(n).waitFor();
+    };
+
+    /** What each kind of block is used for, inside it. */
+    const use: [string, (cell: Locator) => Promise<void>][] = [
+      [
+        "a 3D part turns",
+        async (cell) => {
+          const canvas = cell.locator("canvas").first();
+          await canvas.waitFor({ timeout: 30_000 });
+          await page.waitForTimeout(300);
+          const before = await canvas.screenshot();
+          await across(page, canvas, [0.4, 0.5], [0.7, 0.65]);
+          await page.waitForTimeout(300);
+          assert.ok(!before.equals(await canvas.screenshot()), "it turned");
+        },
+      ],
+      [
+        "a plot zooms",
+        async (cell) => {
+          await cell.locator(".u-over").waitFor();
+          const before = await read(page, cell);
+          await across(page, cell.locator(".u-over"), [0.1, 0.5], [0.4, 0.5]);
+          assert.notEqual(await read(page, cell), before);
+          // back to the whole range for the next size
+          await cell.locator(".u-over").dblclick();
+        },
+      ],
+      [
+        "code is selected, and Run runs it",
+        async (cell) => {
+          // a click past the words first: a drag that starts in words still chosen would drag those
+          const b = (await cell.locator(".pm-code-src code").boundingBox())!;
+          await page.mouse.click(b.x + b.width - 1, b.y + b.height / 2);
+          await across(page, cell.locator(".pm-code-src code"), [0.02, 0.5], [0.9, 0.5]);
+          assert.match(await page.evaluate(() => String(getSelection())), /fit/);
+          const ran = evals.length;
+          await cell.getByRole("button", { name: /^Run/ }).click();
+          await cell.locator(".out").getByText("fit_one").waitFor();
+          await waitFor(() => (evals.length > ran ? true : undefined));
+        },
+      ],
+      [
+        "a flow is looked round in",
+        async (cell) => {
+          await cell.locator(".slide-body > *").first().waitFor();
+          await across(page, cell.locator(".board-cell-inside"), [0.5, 0.6], [0.7, 0.8]);
+        },
+      ],
+    ];
+
+    const widths: number[] = [];
+    for (const [round, size] of [
+      { width: 1500, height: 960 },
+      { width: 900, height: 900 },
+    ].entries()) {
+      await page.setViewportSize(size);
+      await page.waitForTimeout(400);
+      widths.push((await slide(page, 1).boundingBox())!.width);
+      for (const [i, [what, used]] of use.entries()) {
+        const n = i + 1;
+        await show(n);
+        const stood = await at(live(n));
+        await used(live(n));
+        // where it starts: a cell is taller once it has said something
+        const starts = (where: string) => where.replace(/ \/ span \d+/g, "");
+        assert.equal(starts(await at(live(n))), starts(stood), `${what}: the block stays where it was`);
+
+        // the band: some 10 px on the screen, however small the slide is
+        await show(n);
+        const box = (await live(n).boundingBox())!,
+          y = box.y + box.height / 2;
+        assert.equal(await under(page, box.x - 3, y), "band", `${what}: outside its edge`);
+        assert.equal(await under(page, box.x + 4, y), "band", `${what}: inside its edge`);
+        assert.notEqual(await under(page, box.x + 12, y), "band", `${what}: further in`);
+        assert.equal(
+          await live(n)
+            .locator(".board-cell-band")
+            .evaluate((el) => getComputedStyle(el).cursor),
+          "move",
+        );
+        await live(n).hover();
+        const grip = (await live(n).locator(".board-cell-grip").boundingBox())!;
+        assert.equal(await under(page, grip.x + grip.width / 2, grip.y + grip.height / 2), "corner");
+
+        await edge(page, n, live(n), round ? 6 : 0, round ? 1 : 3);
+        await page.waitForFunction(
+          ([el, was]) => `${(el as HTMLElement).style.gridColumn} | ${(el as HTMLElement).style.gridRow}` !== was,
+          [await live(n).elementHandle(), stood] as const,
+        );
+      }
+    }
+    assert.ok(widths[1] < widths[0] * 0.8, `two sizes of the slide: ${widths.join(", ")}`);
+
+    // a right click inside one is the slide's too: one menu, with its one line
+    for (let n = 1; n <= use.length; n++) {
+      await show(n);
+      await page.evaluate(() => getSelection()?.removeAllRanges());
+      await live(n).locator(".board-cell-inside").click({ button: "right" });
+      await page.getByRole("menuitem", { name: "Arrange by itself" }).waitFor();
+      assert.equal(await page.getByRole("menu").count(), 1);
+      await page.keyboard.press("Escape");
+      await page.getByRole("menu").waitFor({ state: "detached" });
+    }
+
+    // the block that has the focus moves with the arrow keys
+    await show(1);
+    const stood = await at(live(1));
+    await live(1).focus();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowLeft");
+    assert.notEqual(await at(live(1)), stood);
+
+    // a double click on its edge goes to its words
+    await show(2);
+    const box = (await live(2).boundingBox())!;
+    await page.mouse.dblclick(box.x + 1, box.y + box.height / 2);
+    await page.locator(".note .edit.blocks .pm-doc").waitFor();
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+    daemon.close();
+    runtime.close();
   }
 });
 

@@ -45,8 +45,8 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .slide > .board { display: flex; align-items: stretch; gap: 0; padding: 0; overflow: hidden; }
 .slide .board-page > .board-grid { padding: var(--slide-top) var(--slide-side); gap: var(--slide-gap); }
 .slide-block { flex: 1; min-height: 0; overflow: hidden; }
-/* a block that can be arranged is dragged from anywhere on it: its words aren't selected there */
-.slide .arranging .slide-block, .slide .arranging .slide-block .pm-doc { user-select: none; }
+/* a block that can be arranged and isn't live is dragged from anywhere on it: its words aren't selected there */
+.slide .arranging .slide-block:not(.live), .slide .arranging .slide-block:not(.live) .pm-doc { user-select: none; }
 /* (`cell` is also the note's card of that name: a slide's place for one is no card) */
 .slide-block.cell { margin: 0; border: 0; border-radius: 0; background: none; }
 .slide-block:is(.card, .cell) > .slide-body { zoom: var(--zoom); --note-scale: 1; }

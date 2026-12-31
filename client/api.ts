@@ -344,7 +344,7 @@ export const api = {
   station: (p: string) => call<Station>("GET", `/api/station?path=${q(p)}`),
   /** What holds for all of a note's slides (server/slides.ts), and a change of it: what stands after it comes back. */
   slides: (p: string) => call<SlideFile>("GET", `/api/slides?path=${q(p)}`),
-  setSlides: (p: string, set: Partial<SlideSettings> | { arrange: Arranged }) =>
+  setSlides: (p: string, set: Partial<SlideSettings> | { arrange: Arranged } | { unarrange: number }) =>
     call<SlideFile>("PUT", `/api/slides?path=${q(p)}`, set),
   /** The Views page's files with their text: `.paperboat/views/*.toml` and any still in `views/` (server/hub.ts). */
   views: () => call<{ home: string; files: ViewFile[] }>("GET", "/api/views"),

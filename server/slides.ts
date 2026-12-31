@@ -144,8 +144,17 @@ function withSlide(note: string, kept: Arranged[], slide: Arranged) {
   return [...still, slide].sort((a, b) => a.number - b.number);
 }
 
-/** Sets what `body` names among the settings of the note at `rel`, or where one slide's blocks stand (`arrange`), and
- *  gives back the file's whole. Not in a sealed note. A note without an `id` is given one. */
+/** The arranged slides of a note without what its slide `n` is found by: it arranges itself again. */
+function without(note: string, kept: Arranged[], n: number) {
+  const keys = slideKeys(parse(note));
+  let left = kept;
+  for (let a = arrangedOf(keys, left)[n - 1]; a; a = arrangedOf(keys, left)[n - 1]) left = left.filter((k) => k !== a);
+  return left;
+}
+
+/** Sets what `body` names among the settings of the note at `rel`, where one slide's blocks stand (`arrange`), or that
+ *  slide `unarrange` (its number) stands as it arranges itself, and gives back the file's whole. Not in a sealed note. A
+ *  note without an `id` is given one. */
 export function setSlideSettings(hub: Hub, rel: string, body: Record<string, unknown>): SlideFile {
   const asked: Record<string, unknown> = {};
   for (const key of KEYS) {
@@ -153,13 +162,19 @@ export function setSlideSettings(hub: Hub, rel: string, body: Record<string, unk
     if (!TAKES[key](body[key])) throw new HubError(say("malachite.msg.bad-slide-setting", { key }), 400);
     asked[key] = body[key];
   }
-  const { arrange } = body;
+  const { arrange, unarrange } = body;
   if ("arrange" in body && !isArranged(arrange))
     throw new HubError(say("malachite.msg.bad-slide-setting", { key: "arrange" }), 400);
+  if ("unarrange" in body && !(Number.isInteger(unarrange) && (unarrange as number) > 0))
+    throw new HubError(say("malachite.msg.bad-slide-setting", { key: "unarrange" }), 400);
   const file = fileOf(hub.root, hub.noteId(rel));
   const was = read(hub.root, file);
   const settings = { ...was.settings, ...asked } as SlideSettings;
-  const arranged = isArranged(arrange) ? withSlide(hub.read(rel), was.arranged, arrange) : was.arranged;
+  const arranged = isArranged(arrange)
+    ? withSlide(hub.read(rel), was.arranged, arrange)
+    : unarrange
+      ? without(hub.read(rel), was.arranged, unarrange as number)
+      : was.arranged;
   const text = written(settings, arranged);
   if (text) {
     if (fs.existsSync(file)) checkWritable(file);

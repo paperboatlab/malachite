@@ -1,11 +1,13 @@
 // The note as slides, one below the other: each a page of 12 by 8 on the kit's Board, scaled as a whole, its blocks
 // drawn as the note view draws them (`draw`: the note's own editor, read-only). Where a block stands is shared/slides.ts
-// until a person drags it or its corner; how tall it is, this page measures where it stands: its width never depends on a
-// height. A card and a cell are drawn larger than in a note, as large as they fit.
+// until a person drags it or its corner, and again after "Arrange by itself" (a right click); how tall it is, this page
+// measures where it stands: its width never depends on a height. A card and a cell are drawn larger than in a note, as
+// large as they fit. A block whose inside answers the pointer (a plot, a 3D part, a cell) is dragged by its edge.
 import { Icon } from "@paperboatlab/ui";
 import { arrange as boardPlaces, Board, type BoardLayout } from "@paperboatlab/ui/board";
 import {
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
   type SyntheticEvent,
   useEffect,
@@ -27,13 +29,18 @@ import {
   SLIDE_WIDTHS,
   type SlideBlock,
   type SlideFile,
+  type SlideKey,
   type SlideProblem,
   type SlideSettings,
   slideKeys,
   slidesOf,
 } from "../shared/slides.ts";
+import { isWebAddress } from "../shared/wikilink.ts";
+import { mediaOf } from "./files.tsx";
+import { PointerMenu } from "./PointerMenu.tsx";
 import { tooWide } from "./slideCheck.ts";
 import { pageStyle, pxTall, rowsOf } from "./slidePage.ts";
+import { ARRANGE_STEP } from "./useSlideSettings.ts";
 import { count } from "./viewFiles.ts";
 
 /** A slide has a theme of its own, its background's, whatever the window's: paper and mint are light ones. */
@@ -43,6 +50,25 @@ export const themeOf = (background: Background) => (background === "dark" ? "dar
 const LARGE = 2;
 /** What on a slide takes a press for itself, and a double click. */
 const CONTROLS = "button, a, input, select, textarea, summary";
+
+/** Whether a block's inside answers the pointer, as in the note: a cell, and a card but a picture or a link. */
+function liveBlock({ kind, node }: SlideBlock) {
+  if (kind !== "card") return kind === "cell";
+  const target = node.attrs.target as string;
+  return !(isWebAddress(target) || mediaOf(target) === "image");
+}
+
+/** What keeps a right click for itself: a link, a field and words selected to copy; and a finger held on a live block
+ *  drags it. */
+function keepsRightClick(e: MouseEvent) {
+  const t = e.target as Element,
+    chosen = getSelection();
+  return (
+    !!t.closest("a, input, textarea, select") ||
+    (!!chosen && !chosen.isCollapsed && e.currentTarget.contains(chosen.anchorNode)) ||
+    ((e.nativeEvent as PointerEvent).pointerType === "touch" && !!t.closest(".board-cell.live"))
+  );
+}
 
 type Drawn = SlideBlock & { text: string };
 export type Draw = (markdown: string, label: string) => ReactNode;
@@ -70,6 +96,8 @@ export function Slides({
   onChecked,
   go,
   onArrange,
+  onArrangeByItself,
+  fixed,
 }: {
   /** The note, as it is now. */
   text: string;
@@ -88,11 +116,19 @@ export function Slides({
   go: SlideProblem | null;
   /** Where one slide's blocks stand now, moved or resized by hand; none where they can't be. */
   onArrange?: (slide: Arranged) => void;
+  /** Slide `n` is to lay itself out again: `kept` is what a person arranged of it. */
+  onArrangeByItself: (n: number, slide: SlideKey, kept: Arranged) => void;
+  /** Why nothing here can be arranged: a sealed note, an example. */
+  fixed: string | undefined;
 }) {
   const { doc, slides } = useSlides(text);
   const keys = useMemo(() => slideKeys(doc), [doc]);
   const arranged = arrangedOf(keys, settings.arranged ?? []);
   const of = slides?.length ?? 0;
+  // the right click's menu, on the slide `i`
+  const [menu, setMenu] = useState<{ i: number; x: number; y: number } | null>(null);
+  const kept = menu ? arranged[menu.i] : undefined,
+    why = fixed ?? (kept ? undefined : "this slide lays itself out");
   // the blocks that don't fit, as each slide measures them
   const [shorts, setShorts] = useState<ReadonlyMap<number, number[]>>(new Map());
   const short = (n: number, ats: number[]) =>
@@ -144,24 +180,43 @@ export function Slides({
       </div>
     );
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the focus, so that keys scroll it
-    <section className="slides" aria-label="Slides" tabIndex={0} ref={page} onScroll={look}>
-      {slides.map((blocks, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: a slide is its place in the note
-        <Slide
-          key={i}
-          n={i + 1}
-          current={i === middle}
-          blocks={blocks}
-          settings={settings}
-          draw={draw}
-          onOpen={onOpen}
-          onShort={short}
-          arranged={arranged[i]}
-          onArrange={onArrange && ((places) => onArrange({ ...keys[i], places }))}
+    <>
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the focus, so that keys scroll it */}
+      <section className="slides" aria-label="Slides" tabIndex={0} ref={page} onScroll={look}>
+        {slides.map((blocks, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a slide is its place in the note
+          <Slide
+            key={i}
+            n={i + 1}
+            current={i === middle}
+            blocks={blocks}
+            settings={settings}
+            draw={draw}
+            onOpen={onOpen}
+            onShort={short}
+            arranged={arranged[i]}
+            onArrange={onArrange && ((places) => onArrange({ ...keys[i], places }))}
+            onMenu={(x, y) => setMenu({ i, x, y })}
+          />
+        ))}
+      </section>
+      {menu && (
+        <PointerMenu
+          at={menu}
+          label="Slide"
+          entries={[
+            {
+              id: "slide.arrange-itself",
+              label: ARRANGE_STEP,
+              disabled: !!why,
+              why,
+              run: () => onArrangeByItself(menu.i + 1, keys[menu.i], kept!),
+            },
+          ]}
+          onClose={() => setMenu(null)}
         />
-      ))}
-    </section>
+      )}
+    </>
   );
 }
 
@@ -176,6 +231,7 @@ export function Slide({
   onShort,
   arranged,
   onArrange,
+  onMenu,
 }: {
   n: number;
   current: boolean;
@@ -189,6 +245,8 @@ export function Slide({
   arranged?: Arranged;
   /** A block was moved or resized: where they all stand now. Absent: they stay. */
   onArrange?: (places: number[][]) => void;
+  /** A right click on the slide, at this point. Absent: the browser's own. */
+  onMenu?: (x: number, y: number) => void;
 }) {
   // a block's id is its words and which of the slide's it is with them: typing elsewhere leaves its editor be
   const ids = useMemo(() => {
@@ -220,7 +278,7 @@ export function Slide({
   );
   const shown = blocks.flatMap((b, i) => (places[i] ? [{ id: ids.get(b)!, block: b, place: places[i] }] : []));
   const cards = Object.fromEntries(
-    shown.map((x, k) => [x.id, { resizable: true, name: `Block ${k + 1} of slide ${n}` }]),
+    shown.map((x, k) => [x.id, { resizable: true, live: liveBlock(x.block), name: `Block ${k + 1} of slide ${n}` }]),
   );
   /** Where each block stands in a layout the Board hands back, `[]` for one it has no place for. */
   const placesIn = (layout: BoardLayout | undefined) => {
@@ -243,10 +301,27 @@ export function Slide({
   const footed = !!(settings.footer || settings.number) && !headingsOnly(blocks);
   const { background } = settings;
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a right click's menu (the keyboard's menu key too), and a double click
     <div
       className={`slide theme-${themeOf(background)}${background === "mint" ? " mint" : ""}${current ? " current" : ""}${footed ? " footed" : ""}`}
       data-slide={n}
       style={pageStyle(width)}
+      onContextMenu={
+        onMenu &&
+        ((e) => {
+          if (keepsRightClick(e)) return;
+          e.preventDefault();
+          onMenu(e.clientX, e.clientY);
+        })
+      }
+      // a live block's inside is its own: a double click on its edge goes to its words
+      onDoubleClick={(e) => {
+        const t = e.target as Element;
+        if (!t.classList.contains("board-cell-band")) return;
+        const id = t.closest<HTMLElement>("[data-card]")?.dataset.card,
+          x = shown.find((s) => s.id === id);
+        if (x) onOpen(x.block.at);
+      }}
     >
       <Board
         cards={cards}
@@ -273,6 +348,7 @@ export function Slide({
               at={x.block.at}
               short={cut.includes(x)}
               centred={x.place.centred}
+              live={liveBlock(x.block)}
               held={!!onArrange}
               // a card has its place; a cell takes its height, down to the slide's foot at the most, until it is given one
               room={pxTall(x.block.kind === "cell" && !arranged ? SLIDE.rows - x.place.row : x.place.height)}
@@ -315,6 +391,7 @@ function Block({
   at,
   short,
   centred,
+  live,
   held,
   room,
   page,
@@ -329,7 +406,9 @@ function Block({
   /** It doesn't fit its place: marked. */
   short: boolean;
   centred?: true;
-  /** It can be arranged: it is dragged from anywhere on it but its keys and links. */
+  /** Its inside answers the pointer (liveBlock). */
+  live: boolean;
+  /** It can be arranged: one that isn't live is dragged from anywhere on it but its keys and links. */
   held: boolean;
   /** The px of the page it may take. */
   room: number;
@@ -365,24 +444,30 @@ function Block({
   // its room changed (the words above it did) or the page's width: from the large size again
   useLayoutEffect(() => setZoom(large), [room, page, large]);
   useLayoutEffect(() => measure.current(), [room, zoom]);
-  // the editor, a 3D view and a plot would each take a press for their own, and the block could not be dragged by them
-  const grab = held
-    ? (e: SyntheticEvent) => {
-        if (!(e.target as Element).closest(CONTROLS)) e.stopPropagation();
-      }
-    : undefined;
+  // the editor would take a press on its words for its own, and the block could not be dragged by them
+  const grab =
+    held && !live
+      ? (e: SyntheticEvent) => {
+          if (!(e.target as Element).closest(CONTROLS)) e.stopPropagation();
+        }
+      : undefined;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a double click is a short way to the words; Back is the other
     <div
       // `pb-tile`: a plot on a card, or in a cell's result, has its bar over the drawing, under the pointer, as on a
       // small Board card
-      className={`slide-block ${kind}${large > 1 ? " pb-tile" : ""}${centred ? " centred" : ""}${short ? " short" : ""}`}
+      className={`slide-block ${kind}${live ? " live" : ""}${large > 1 ? " pb-tile" : ""}${centred ? " centred" : ""}${short ? " short" : ""}`}
       data-at={at}
       onPointerDownCapture={grab}
       onMouseDownCapture={grab}
-      onDoubleClick={(e) => {
-        if (!(e.target as Element).closest(CONTROLS)) onOpen();
-      }}
+      // a double click in a live block is its own: a word of code, a plot's whole range
+      onDoubleClick={
+        live
+          ? undefined
+          : (e) => {
+              if (!(e.target as Element).closest(CONTROLS)) onOpen();
+            }
+      }
     >
       <div ref={body} className="slide-body" style={{ "--zoom": zoom, "--room": `${room}px` } as CSSProperties}>
         {children}

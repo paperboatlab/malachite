@@ -24,7 +24,7 @@ import {
   type ThemeSpec,
   useCursorMode,
 } from "@paperboatlab/ui/editor";
-import { fileIconFor } from "@paperboatlab/ui/files";
+import { type FileStep, fileIconFor } from "@paperboatlab/ui/files";
 import { folderOf } from "@paperboatlab/ui/hub";
 import { baseName } from "@paperboatlab/ui/workspace";
 import {
@@ -171,6 +171,8 @@ export type NoteBayProps = {
   /** The note shown has a separator, so it can show as slides. */
   slides: boolean;
   showVersions: (path: string) => void;
+  /** A step of the window's undo, with its toast. */
+  step: (s: FileStep) => void;
   stopCell: (c: Cell) => void;
   strip: string[];
   t: string;
@@ -245,6 +247,7 @@ export function NoteBay(o: NoteBayProps) {
     setProps,
     show,
     slides,
+    step,
     stopCell,
     strip,
     t,
@@ -343,7 +346,7 @@ export function NoteBay(o: NoteBayProps) {
   useEffect(() => setProblems([]), [current]);
   useEffect(() => setFound(null), [current, mode]);
   // what holds for all of the slides (Slide settings…), and the slides' own theme: their background's
-  const slideSettings = useSlideSettings(slides ? note?.path : undefined, fail);
+  const slideSettings = useSlideSettings(slides ? note?.path : undefined, fail, step);
   const { background, ratio } = slideSettings.settings;
   const slideTheme = themeOf(background);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -384,7 +387,7 @@ export function NoteBay(o: NoteBayProps) {
     ? ""
     : (session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text));
   // blocks are moved and resized by hand but in a sealed note and in an example
-  const arrangeable = !note?.sealed && !locked;
+  const stays = note?.sealed ? "This note is sealed: its slides stay as they are." : locked;
   const drawSlide = (markdown: string, label: string) => (
     <BlockEditor
       text={markdown}
@@ -616,7 +619,9 @@ export function NoteBay(o: NoteBayProps) {
               there={there}
               onChecked={report}
               go={found}
-              onArrange={arrangeable ? slideSettings.arrange : undefined}
+              onArrange={stays ? undefined : slideSettings.arrange}
+              onArrangeByItself={slideSettings.byItself}
+              fixed={stays}
             />
           )}
           {note &&

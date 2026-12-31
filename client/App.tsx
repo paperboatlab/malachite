@@ -950,6 +950,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     others,
     saveAll,
     unsavedFiles,
+    slides: mode === "slides",
   });
   movedToRef.current = movedTo;
   goneRef.current = goneNotes({
@@ -1456,6 +1457,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     show,
                     slides: hasSeparator,
                     stopCell,
+                    step,
                     strip,
                     t,
                     tabItems,
