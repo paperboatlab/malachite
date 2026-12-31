@@ -1,5 +1,6 @@
 // The open hub's files: the tree and index, notes, new files and folders, moves, the trash, versions, links,
 // a file's bytes, a station's contents, and opening a file in another app.
+import { isUtf8 } from "node:buffer";
 import fs from "node:fs";
 import path from "node:path";
 import * as templates from "../templates.ts";
@@ -378,7 +379,8 @@ export const fileRoutes: Routes<HubCtx> = {
   "GET /api/note": async ({ q, hub, history, sessions, saveSoon }) => {
     const p = q("path");
     followed(hub, p);
-    const text = hub.read(p),
+    const bytes = hub.bytes(p),
+      text = bytes.toString("utf8"),
       n = parse(text, path.basename(p, ".md")),
       whole = intact(n);
     // another program changed a sealed note: its page sends the reader to Versions, so the change is a version now,
@@ -396,6 +398,8 @@ export const fileRoutes: Routes<HubCtx> = {
       intact: whole,
       versions: history.ok,
       outputs: sessions.outputs(id),
+      // the file's bytes aren't UTF-8: `text` has � where they aren't, and a save would write that
+      ...(isUtf8(bytes) ? null : { utf8: false }),
     };
   },
   // `base`: the hash of the text the page's was made on; a file that moved on is a 409 with the text it holds now.

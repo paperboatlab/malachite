@@ -443,6 +443,17 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const firstHub = useRef<string | null | undefined>(undefined);
   if (firstHub.current === undefined && ws !== undefined) firstHub.current = wsId;
   const example = ws?.example ?? (opened && ws && ws.hub === firstHub.current ? { id: opened.id } : undefined);
+  // a note that isn't UTF-8 has � for some of its letters, and a change saves those: said as it first shows. Its bytes
+  // are read too, for a copy of it should the file go (useGone.ts)
+  const saidNotUtf8 = useRef(new Set<string>());
+  useEffect(() => {
+    if (!current || note?.path !== current || note.utf8 !== false) return;
+    api.text(current).catch(() => {}); // gone already: what was read before stays
+    const key = `${wsId}/${current}`;
+    if (saidNotUtf8.current.has(key)) return;
+    saidNotUtf8.current.add(key);
+    show(toast("malachite.msg.note-not-utf8", { name: baseName(current) }));
+  }, [current, note, wsId, show]);
   const exampleName = example && (opened?.id === example.id ? opened.name : (example.name ?? ws?.name ?? "It"));
   const locked = example ? `${exampleName} is an example: copy it to change it` : undefined;
   const ro = !!locked;
