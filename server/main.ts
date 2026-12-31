@@ -8,9 +8,9 @@ import http from "node:http";
 import { randomBytes } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
-import type { Duplex } from "node:stream";
 import { fileURLToPath } from "node:url";
 import {
+  closeUpgraded,
   eventUpgrade,
   isTrustedHub,
   ownUserOnly,
@@ -552,7 +552,7 @@ export function serve(
             // a file dropped on Files: a new one under this name or none
             if (fresh) return await hub.addFile(q("path"), req, UPLOAD_MAX).finally(() => req.resume());
             const on = (k: string) => url.searchParams.get(k) === "1";
-            return await upload(req, hub, q("path"), on("replace"), on("there"));
+            return await upload(req, hub, q("path"), on("replace"), on("there"), on("copy"));
           } finally {
             done?.();
           }
@@ -666,17 +666,7 @@ export function serve(
   };
   const server = http.createServer(handle);
   ownUserOnly(server, "Malachite");
-  // an upgraded socket is none of the connections closeAllConnections() closes, yet close() waits for it
-  const upgraded = new Set<Duplex>();
-  server.on("upgrade", (_, socket: Duplex) => {
-    upgraded.add(socket);
-    socket.once("close", () => upgraded.delete(socket));
-  });
-  const closeAll = server.closeAllConnections.bind(server);
-  server.closeAllConnections = () => {
-    closeAll();
-    for (const socket of upgraded) socket.destroy();
-  };
+  closeUpgraded(server); // close() waits for the event sockets too
   // the open hub's results files, to read: nothing of the page's or of others' writes one here
   const pbr = pbrRelay(server, {
     folder: () => cur?.hub.root,
@@ -812,10 +802,12 @@ async function upload(
   rel: string,
   replace: boolean,
   there: boolean,
+  copy: boolean,
 ): Promise<string> {
   let to = rel;
-  // a file brought in has its type. A copy (`replace`: Save as) has the name typed, which may have no ending: LICENSE
-  if ((!path.extname(to) && !replace) || /(^|\/)\./.test(to))
+  // a file brought in has its type. A copy (Save as: `replace`, or `copy` where it takes no file's place) has the name
+  // typed, which may have no ending: LICENSE
+  if ((!path.extname(to) && !replace && !copy) || /(^|\/)\./.test(to))
     throw new HubError(say("malachite.msg.upload-name", { path: rel }));
   // such a name may be a folder's, and a folder is no file to replace: it would go to the trash, all that is in it
   if (replace && fs.statSync(hub.resolve(to), { throwIfNoEntry: false })?.isDirectory()) {

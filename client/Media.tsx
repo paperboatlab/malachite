@@ -67,15 +67,25 @@ export function MediaEmbed({
   twin,
   onEdit,
   inline,
+  from,
 }: {
   path: string | null;
   alt: string;
   version?: number;
+  /** The bytes of a file that is gone, to draw it from: the hub has none to give. */
+  from?: Blob;
   twin?: { path: string; version?: number };
   onEdit?: (path: string, src: string) => void;
   inline?: boolean;
 }) {
   const fig = useRef<HTMLElement>(null);
+  const [kept, setKept] = useState<string>();
+  useEffect(() => {
+    if (!from) return;
+    const url = URL.createObjectURL(from);
+    setKept(url);
+    return () => URL.revokeObjectURL(url);
+  }, [from]);
   if (!path)
     return (
       <span className="embed-card miss">
@@ -83,8 +93,9 @@ export function MediaEmbed({
         <small>not in the hub (yet)</small>
       </span>
     );
+  const src = from ? kept : api.raw(path, version);
+  if (!src) return null; // the address of those bytes isn't made yet
   const kind = mediaOf(path),
-    src = api.raw(path, version),
     name = baseName(path);
   const other = twin && { path: twin.path, src: api.raw(twin.path, twin.version) };
   const pair =

@@ -130,6 +130,8 @@ export type NoteBayProps = {
   notSaved: boolean;
   /** The line over a file that is in the trash or deleted (the kit's GoneBanner). */
   gone: ReactNode;
+  /** The bytes such a file had, one that is no text. */
+  kept?: Blob;
   /** The note column's width (Settings › Malachite › Margin, client/App.tsx): 580px, 760px or 100%. */
   noteDocMax: string;
   noteHistory: { back: (() => void) | undefined; forward: (() => void) | undefined };
@@ -248,6 +250,7 @@ export function NoteBay(o: NoteBayProps) {
     noteMenu,
     notSaved,
     gone,
+    kept,
     noteDocMax,
     noteHistory,
     noteSize,
@@ -772,6 +775,7 @@ export function NoteBay(o: NoteBayProps) {
               keys={fileKeys}
               onChange={(text) => typed(current, text)}
               media={mediaFor}
+              kept={kept}
               apps={apps}
               onApp={(app, copy) => openApp(app, current, copy)}
               example={ro}
