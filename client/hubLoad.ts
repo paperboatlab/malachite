@@ -194,7 +194,8 @@ export function useHubLoad(o: HubLoadOf) {
     reload();
   }, [wsId]);
 
-  const textShown = useRef<string | null>(null); // the text file whose editor is on screen
+  // the file on screen that is no note: a text, in its editor, or one that is only shown
+  const fileShown = useRef<string | null>(null);
   /** The file's note or text, read again; `disk`: it changed on disk while it shows, so the editor takes the new text
    *  in place, as one step Ctrl Z takes back (its key doesn't change, so it wouldn't be drawn again); in a hub others
    *  are on, as no step of this window's. */
@@ -219,14 +220,14 @@ export function useHubLoad(o: HubLoadOf) {
           if (to !== undefined) return gone.has(p) ? onBack(p, to) : onMoved(p, to);
           // trashed or deleted while it shows, or since it did: its text stays on screen; words held for it count too
           const shown =
-            noteRef.current?.path === p || textShown.current === p || draft.current?.path === p || gone.has(p);
+            noteRef.current?.path === p || fileShown.current === p || draft.current?.path === p || gone.has(p);
           if (shown && (e as { id?: string }).id === "malachite.msg.file-not-found") return onGone(p, had);
           // the file shown before is not left on screen under this one's name
           setNote((n) => (n?.path === p ? n : null));
           setPlain((f) => (f?.path === p ? f : null));
           fail(e);
         };
-      if (textShown.current !== p) textShown.current = null;
+      if (fileShown.current !== p) fileShown.current = null;
       if (gone.has(p)) onGone(p, had); // what it showed, at once; it is asked for all the same: it may be back
       if (t === "md") {
         api.note(p).then((n) => {
@@ -270,11 +271,19 @@ export function useHubLoad(o: HubLoadOf) {
               takeText(plainView.current, s);
               dropDraft(p); // the editor heard the new text as typing
             }
-            if (disk || textShown.current !== p) fromDisk(p, s);
-            textShown.current = p;
+            if (disk || fileShown.current !== p) fromDisk(p, s);
+            fileShown.current = p;
             setPlain({ path: p, text: s });
           }, failed);
-        else setPlain(null);
+        else {
+          setPlain(null);
+          // its bytes are read beside what shows it: what a copy takes, should it go (useGone.ts)
+          api.hold(p).then(() => {
+            if (currentRef.current !== p) return;
+            if (gone.has(p)) return onBack(p);
+            fileShown.current = p;
+          }, failed);
+        }
       }
     },
     [fail],

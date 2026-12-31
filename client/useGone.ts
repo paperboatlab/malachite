@@ -7,7 +7,7 @@ import { useReducer, useState } from "react";
 import { split } from "../shared/frontmatter.ts";
 import { under } from "../shared/paths.ts";
 import { api, askedAt, type NoteData, type Trashed } from "./api.ts";
-import { copyOf, extOf } from "./files.tsx";
+import { copyOf, extOf, readAsText } from "./files.tsx";
 import { HELP } from "./help.ts";
 import type { PlainText } from "./hubLoad.ts";
 import type { Had } from "./liveSession.ts";
@@ -19,6 +19,8 @@ export type Gone = {
   text: string;
   /** The note as it showed: its title and cells. */
   note?: NoteData;
+  /** A file that is no text, as it was read; none: it was too big to keep. */
+  bytes?: Blob;
   /** The trash entry that took it; none: deleted, or the trash hasn't answered. */
   trash?: Trashed;
   /** It is said: at once of one in the trash, else after a moment, in which a program that writes it anew has. */
@@ -111,12 +113,14 @@ export function goneNotes(o: {
   const { gone } = o;
   /** What shows of `p`, with all that was typed in it. */
   const textOf = (p: string) => o.textOf(p) ?? gone.of(p)?.text ?? o.onDisk(p) ?? "";
-  /** What Save as and Download write: a drawing as it is on screen. */
-  const onScreen = (p: string) => o.drawn(p) ?? textOf(p);
+  /** Whether there is something of `p` to save as or download. */
+  const copies = (p: string) => readAsText(p) || !!gone.of(p)?.bytes;
+  /** What Save as and Download write: a text as it is on screen, a drawing too; another file's bytes. */
+  const file = (p: string) => (readAsText(p) ? api.asFile(p, o.drawn(p) ?? textOf(p)) : gone.of(p)!.bytes!);
   /** What `p` showed, on screen when it is the shown file: never another's editor under its name. */
   function show(p: string) {
     const was = gone.of(p);
-    if (!was || o.current() !== p) return;
+    if (!was || o.current() !== p || !readAsText(p)) return;
     const text = textOf(p);
     if (extOf(p) !== "md") return o.setPlain({ path: p, text });
     const none = { title: baseName(p), cells: [], sealed: false, versions: false, outputs: {} };
@@ -133,6 +137,8 @@ export function goneNotes(o: {
       const to = await restoredTo(trash);
       if (to !== undefined) return to + was.from.slice(trash.path.length);
     }
+    // one that is no text isn't read: of one that went to the trash, what has its name now is another file
+    if (!readAsText(p)) return api.there(p).then(() => (trash ? undefined : p));
     const note = extOf(p) === "md" ? await api.note(p) : undefined,
       text = note ? note.text : await api.text(p),
       id = note && split(was.text).props.id;
@@ -165,14 +171,16 @@ export function goneNotes(o: {
   }
   return {
     back,
-    textOf: onScreen,
+    copies,
+    file,
     /** `p` was found gone, or is shown again: what showed of it stays, with the text this window had last. */
     went(p: string, had?: Had) {
       if (had) o.liveLeft(p, had.text, had.file, had.sent, o.current() === p);
       const was = gone.of(p),
         shown = o.note();
       const text = o.textOf(p) ?? had?.text ?? was?.text ?? o.onDisk(p) ?? "";
-      gone.put(p, { text, note: shown?.path === p ? shown : was?.note });
+      // the bytes as they were when it was first found gone: another file of its name may be read meanwhile
+      gone.put(p, { text, note: shown?.path === p ? shown : was?.note, bytes: was ? was.bytes : api.held(p) });
       show(p);
       if (!was) void say(p);
     },
@@ -192,7 +200,12 @@ export function goneNotes(o: {
      *  the words held for the old one are settled. */
     async pick(p: string, open: () => void) {
       await back(p);
-      const taken = gone.has(p) && (await api.text(p).catch(() => undefined)) !== undefined;
+      const taken =
+        gone.has(p) &&
+        (await api.there(p).then(
+          () => true,
+          () => false,
+        ));
       if (!taken) return open();
       const another = () => {
         o.dropDraft(p);
@@ -213,8 +226,8 @@ export function goneNotes(o: {
         value: p,
         ok: "Save",
         run: (to) =>
-          void copyOf(p, api.asFile(p, onScreen(p)))
-            .then((file) => api.upload(to, file))
+          void copyOf(p, file(p))
+            .then((copy) => api.upload(to, copy))
             .then(({ path }) => {
               o.dropDraft(p);
               gone.back(p);

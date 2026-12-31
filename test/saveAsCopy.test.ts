@@ -1,7 +1,8 @@
 // Save as makes the file that shows, byte for byte: a picture and any other file that is no text came out empty, and
 // a text lost its byte-order mark and whatever in it wasn't UTF-8. A note goes as its text (without the old one's id and
 // seal), one that isn't UTF-8 as its bytes, which is said as it opens. A text whose file has gone is taken away the same
-// way, by Download copy and by the line's Save as. Needs the built page and a Chrome, as keys.test.ts.
+// way, by Download copy and by the line's Save as, and so is one that is no text. Needs the built page and a Chrome, as
+// keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -161,6 +162,89 @@ test("a note that isn't UTF-8 is said once, left as it is, and copied byte for b
     await gone.getByRole("button", { name: "Save", exact: true }).click();
     await note.locator(".crumb b", { hasText: "kept.md" }).waitFor();
     assert.deepEqual(fs.readFileSync(path.join(hub, "kept.md")), copy, "Save as of the gone note");
+  } finally {
+    await close();
+  }
+});
+
+test("a file that is no text, gone while it shows, gets the line, with a copy of the bytes it had", {
+  skip,
+  timeout: 180_000,
+}, async () => {
+  const dir = tempDir("mlc-gonebin-"),
+    hub = path.join(dir, "hub");
+  fs.mkdirSync(path.join(hub, ".paperboat"), { recursive: true });
+  fs.writeFileSync(path.join(hub, ".paperboat/hub.toml"), 'id = "h_bin"\nname = "bin"\nschema = 3\n');
+  const at = (f: string) => path.join(hub, f);
+  fs.writeFileSync(at("pic.png"), FILES["pic.png"]);
+  fs.writeFileSync(at("blob.bin"), noise);
+  fs.writeFileSync(at("big.bin"), Buffer.alloc((25 << 20) + 1));
+  fs.writeFileSync(at("a.md"), "# A\n");
+  const { browser, url, close } = await startApp(hub, { tmp: dir });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    await page.goto(`${url}?open=a.md`);
+    const note = page.getByRole("region", { name: "Note", exact: true }),
+      line = page.locator(".note .file-strip"),
+      key = (name: string) => line.getByRole("button", { name, exact: true });
+    /** Shows `f`, and waits for its bytes where they are read. */
+    const show = async (f: string) => {
+      const asked = page
+        .waitForResponse((r) => r.url().endsWith(`/api/raw?path=${f}`), { timeout: 5000 })
+        .catch(() => null); // none: the line is what is missed below
+      await page.locator(`.file-row[data-path="${f}"]`).click();
+      await note.locator(".crumb b", { hasText: f }).waitFor();
+      const read = await asked;
+      if (f !== "big.bin") await read?.finished();
+      await page.waitForTimeout(300);
+    };
+    const downloaded = async () => {
+      const [d] = await Promise.all([page.waitForEvent("download"), key("Download copy").click()]);
+      return fs.readFileSync((await d.path())!);
+    };
+
+    // deleted by another program
+    await show("pic.png");
+    fs.rmSync(at("pic.png"));
+    await line.waitFor();
+    assert.equal(await key("Restore").count(), 0);
+    // the picture stays, drawn from those bytes
+    await page.waitForFunction(() => {
+      const img = document.querySelector<HTMLImageElement>(".fileview .media img");
+      return !!img?.src.startsWith("blob:") && img.naturalWidth > 0;
+    });
+    assert.deepEqual(await downloaded(), FILES["pic.png"], "Download copy");
+    await key("Save as\u2026").click();
+    const dialog = page.getByRole("dialog", { name: "Save as" });
+    await dialog.getByRole("textbox").fill("kept.png");
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await note.locator(".crumb b", { hasText: "kept.png" }).waitFor();
+    assert.deepEqual(fs.readFileSync(at("kept.png")), FILES["pic.png"], "Save as");
+    await line.waitFor({ state: "detached" });
+
+    // trashed, and another file then has its name: the line stays, and the copy is of what showed
+    await show("blob.bin");
+    const trashed = await page.evaluate(async () => {
+      const headers = { "content-type": "application/json" };
+      return (await fetch("/api/trash", { method: "POST", headers, body: '{"path":"blob.bin"}' })).status;
+    });
+    assert.equal(trashed, 200);
+    await key("Restore").waitFor();
+    fs.writeFileSync(at("blob.bin"), "another");
+    await page.locator('.file-row[data-path="blob.bin"]').waitFor();
+    await page.waitForTimeout(2500);
+    assert.deepEqual(await downloaded(), noise, "not the other file's");
+    fs.rmSync(at("blob.bin"));
+    await key("Restore").click();
+    await line.waitFor({ state: "detached" });
+    assert.deepEqual(fs.readFileSync(at("blob.bin")), noise, "Restore");
+
+    // too big to have been kept: said all the same, with nothing to save
+    await show("big.bin");
+    fs.rmSync(at("big.bin"));
+    await line.waitFor();
+    assert.equal(await key("Download copy").count(), 0);
+    assert.equal(await key("Save as\u2026").count(), 0);
   } finally {
     await close();
   }

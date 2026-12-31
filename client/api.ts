@@ -236,6 +236,10 @@ function onlyName(e: unknown): never {
 
 /** What each file read as text was last read from: a text whose file has gone is copied from these bytes. */
 const readFrom = new Map<string, { text: string; bytes: Blob }>();
+/** The file that is no text, as it was last read while it showed: what a copy of it takes, should it go. */
+let held: { path: string; bytes?: Blob } | undefined;
+/** A bigger one isn't kept: a film plays as it comes, and isn't fetched whole beside that. */
+const HELD_MAX = 25 << 20;
 
 export const api = {
   addFile: (p: string, send: Parameters<typeof addFile>[1]) => addFile(p, send).catch(onlyName),
@@ -357,6 +361,18 @@ export const api = {
     }),
   /** A file's bytes, as a copy of it takes them. */
   bytes: (p: string) => raw(p).then((r) => r.blob()),
+  /** Refused when no file is at `p`; nothing of it is read. */
+  there: (p: string) => raw(p).then((r) => void r.body?.cancel()),
+  /** Reads `p`, a file that is no text, as it shows; refused when it isn't there. */
+  hold: (p: string) =>
+    raw(p).then(async (r) => {
+      if (Number(r.headers.get("content-length")) > HELD_MAX) {
+        held = { path: p };
+        void r.body?.cancel();
+      } else held = { path: p, bytes: await r.blob() };
+    }),
+  /** What `hold` kept of `p`. */
+  held: (p: string) => (held?.path === p ? held.bytes : undefined),
   /** `text` as a file of `p`'s: the very bytes it was read from, while it is still what was read. */
   asFile: (p: string, text: string) => {
     const had = readFrom.get(p);
