@@ -48,7 +48,7 @@ import { attachRichTextPresence } from "@paperboatlab/collab/rich-text/presence"
 import { notePresence } from "./peers.ts";
 import { roles } from "./roles.ts";
 import type { DocStates, EditorPalette } from "@paperboatlab/ui/editor";
-import { calloutKind } from "../../shared/reader/callouts.ts";
+import { calloutKind, kindName } from "../../shared/reader/callouts.ts";
 import { isWebPicture } from "../../shared/reader/embeds.ts";
 import { codeParts, isWebAddress, wikiLink } from "../../shared/wikilink.ts";
 import { icon } from "../../shared/reader/render.ts";
@@ -65,7 +65,8 @@ import {
   sliceText,
   textSlice,
 } from "../../shared/noteDocument.ts";
-import { plugins, turnBlocks } from "./rules.ts";
+import { insertCallout, kindsKey, needsGap, opensKinds, plugins, turnBlocks } from "./rules.ts";
+import { CalloutList } from "./calloutList.tsx";
 import { GapCursor, gapKeys, gapPlugins, PLACE } from "./gap.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 import { GridView, gridKeys, gridPaste, gridPlugins, setGridSay } from "./tableBlock.tsx";
@@ -176,6 +177,8 @@ function missingLinks(look: (target: string, wiki: boolean) => string | undefine
 export type BlockApi = {
   setFront: (front: string) => void;
   insert: (kind: string) => void;
+  /** Insert callout: one where the caret is (the chosen lines into it), and the list of its kinds. */
+  callout: () => void;
   /** A web link to `address` where the caret is, or its embed, what is selected its words. */
   web: (address: string, embed: boolean) => void;
   refresh: () => void;
@@ -633,6 +636,7 @@ function oneStep(view: EditorView, fn: (v: EditorView) => void) {
   fn(stand);
   view.dispatch(closeHistory(tr).scrollIntoView()); // its own undo step, apart from the typing before it
   view.focus();
+  return tr;
 }
 
 /** `[[address]]` (or `![[address]]`) where the caret is, what is selected its words. Where no link can stand (a code
@@ -747,7 +751,7 @@ function litView(
     el.innerHTML =
       icon(k.icon, "callout-icon") +
       icon("chevron-right", "callout-fold") +
-      `<span class="pm-callout-kind">${esc(k.kind[0].toUpperCase() + k.kind.slice(1))}</span>`;
+      `<span class="pm-callout-kind">${esc(kindName(k.kind))}</span>`;
     el.onmousedown = (e) => {
       const now = at(),
         $n = now !== undefined ? view.state.doc.resolve(now) : null; // where it is now
@@ -1075,6 +1079,8 @@ export function BlockEditor({
   // the '/' menu: typed at a line's start or after a space, it opens on the line; a pick removes the '/' and makes the
   // block; Esc keeps the '/' as typed
   const [slash, setSlash] = useState<{ at: number; line: ReturnType<typeof lineAt> } | null>(null);
+  // the list of callout kinds, at the caret: what it stands for is the editor's (kindsKey)
+  const [kindList, setKindList] = useState<Rect | null>(null);
   const dismissFormatBarRef = useRef<() => boolean>(() => false);
   const syncCursorUiRef = useRef<(v: EditorView) => void>(() => {});
   const drop = (v: EditorView, files: File[], at: number | null) => {
@@ -1266,6 +1272,17 @@ export function BlockEditor({
             return true;
           }
         }
+        // '[!' at a line's start: the list of callout kinds, its field taking what is typed next
+        if (text === "!" && from === to && opensKinds(v.state, from)) {
+          v.dispatch(
+            v.state.tr
+              .insertText(text, from)
+              .setMeta(kindsKey, { typed: from - 1 })
+              .scrollIntoView(),
+          );
+          atOnce(() => setKindList(caretAt(v, from - 1)));
+          return true;
+        }
         if (!"/$[`".includes(text)) return false;
         const $from = v.state.doc.resolve(from),
           before = $from.parent.textBetween(0, $from.parentOffset, undefined, "\ufffc");
@@ -1311,6 +1328,7 @@ export function BlockEditor({
         // '$' (not escaped, not a second one): the formula's popover, the '$' not typed
         if (text === "$") {
           if (/[\\$]$/.test(before)) return false;
+          if (needsGap(v.state, from, text)) v.dispatch(v.state.tr.insertText(" ", from++)); // a callout's title
           atOnce(() => setMathPop({ pos: from, has: false, tex: "", at: caretAt(v, from), typed: true }));
           return true;
         }
@@ -1409,6 +1427,17 @@ export function BlockEditor({
           kindsRef.current.find((x) => x.id === id) ??
           (id.startsWith("snippet-") ? { insert: (v: EditorView) => insertSnippet(v, id.slice(8)) } : null);
         if (k && !view.isDestroyed && view.editable) oneStep(view, k.insert);
+      },
+      callout: () => {
+        if (view.isDestroyed || !view.editable) return;
+        const chosen = selectedBlocks(view.state);
+        let made: number[] = [];
+        const by = oneStep(view, (v) => {
+          made = insertCallout(v, chosen);
+        });
+        view.dispatch(view.state.tr.setMeta(kindsKey, { made, by }));
+        // after what asked for it (Ctrl K's search, a menu) has closed and given the focus back
+        atOnce(() => view.isDestroyed || setKindList(caretAt(view, made[0] + 1)));
       },
       web: (address, embed) => {
         if (!view.isDestroyed && view.editable) oneStep(view, (v) => insertWebLink(v, address, embed));
@@ -1719,7 +1748,7 @@ export function BlockEditor({
     window.addEventListener("input", typed);
     return () => window.removeEventListener("input", typed);
   }, [linkPop]);
-  const popoverOpen = Boolean(slash || linkPop || pick || mathPop || ctx || finding);
+  const popoverOpen = Boolean(slash || kindList || linkPop || pick || mathPop || ctx || finding);
   return (
     <>
       {finding && view && (
@@ -1978,6 +2007,7 @@ export function BlockEditor({
           }}
         />
       )}
+      {kindList && view && <CalloutList view={view} line={kindList} onClose={() => setKindList(null)} />}
       {slash && (
         <Search
           items={items}

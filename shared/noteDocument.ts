@@ -700,7 +700,8 @@ function escLine(str: string, blockStart: boolean) {
     /^[-+*](?=[ \t]|$)/.test(str) ||
     /^(=+|-+)[ \t]*$/.test(str) ||
     /^([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(str) ||
-    (blockStart && /^\[[^\]]+\]:/.test(str))
+    (blockStart && /^\[[^\]]+\]:/.test(str)) ||
+    (blockStart && /^\[![\w-]+\](?![([])/.test(str)) // a callout's mark typed and given back: its letters, no callout
   )
     return "\\" + str;
   const ol = /^(\d{1,9})([.)])(?=[ \t]|$)/.exec(str);

@@ -126,6 +126,16 @@ export const COMMAND_WORDS: Readonly<Record<string, Words>> = {
     "jupyter",
   ),
   "note.table": words("Rows and columns at the caret.", "grid", "spreadsheet", "matrix", "excel"),
+  // "add callout" and every kind's name (the search reads eight other words of 24 letters: the kinds share theirs)
+  "note.callout": words(
+    "A box with an icon and a title at the caret.",
+    "add callout",
+    "tip, success, example",
+    "warning, failure, bug",
+    "danger, question, quote",
+    "note, info, todo",
+    "abstract",
+  ),
   "note.algorithm": words(
     "Numbered steps, loops and choices at the caret, as in a paper.",
     "pseudocode",
