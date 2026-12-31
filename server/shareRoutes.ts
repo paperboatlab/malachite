@@ -8,7 +8,7 @@ import path from "node:path";
 import { say } from "../shared/messages.ts";
 import { under } from "../shared/paths.ts";
 import { type Event, type Hub, HubError, configFile, isViewPath, OWN_FILES } from "./hub.ts";
-import { guestNotice, needsOf } from "./hubPackages.ts";
+import { guestNeeds } from "./hubPackages.ts";
 import { conflictsIn } from "./knownHubs.ts";
 import { paperboat } from "./paperboatCli.ts";
 import { fileRoutes } from "./routes/fileRoutes.ts";
@@ -288,7 +288,7 @@ export const ANSWERS: Routes<HubCtx> = {
   "GET /api/log": async ({ url, hub }) => hub.events(Number(url.searchParams.get("limit") ?? 200)).map(plainEvent),
   // the hub's needs as others are told of them: they can't install, and nothing here says where anything is
   "POST /api/hub/packages/check": async ({ hub }) => ({
-    notice: hub.example ? [] : guestNotice(await needsOf(hub.root, (a) => paperboat(a, undefined, 60_000))),
+    notice: hub.example ? [] : await guestNeeds(hub.root, (a) => paperboat(a, undefined, 60_000)),
     trusted: false,
   }),
   "GET /api/links": async (c) => {

@@ -414,3 +414,70 @@ test("someone on another computer is told what the hub needs and this computer h
     await t.close();
   }
 });
+
+/** A `paperboat` for one test: `script` (node) is what it does, `starts` how often it was run. */
+async function withCli(name: string, script: string, run: (starts: () => number) => Promise<void>) {
+  const cli = path.join(tmp, name),
+    said = `${cli}.starts`,
+    before = process.env.PAPERBOAT_BIN;
+  fs.writeFileSync(
+    cli,
+    `#!/usr/bin/env node\nrequire("node:fs").appendFileSync(${JSON.stringify(said)}, "x");\n${script}`,
+    {
+      mode: 0o755,
+    },
+  );
+  process.env.PAPERBOAT_BIN = cli;
+  try {
+    await run(() => (fs.existsSync(said) ? fs.readFileSync(said, "utf8").length : 0));
+  } finally {
+    process.env.PAPERBOAT_BIN = before;
+  }
+}
+
+test("a check that fails tells someone on another computer nothing of what the command said", { skip }, async () => {
+  const t = await shared({ "a.md": "# A\n" });
+  try {
+    const place = path.join(tmp, "their-folder");
+    await withCli(
+      "paperboat-fails",
+      `console.error(${JSON.stringify(`can't read ${place}`)});\nprocess.exit(1);\n`,
+      async (starts) => {
+        const answer = await t.eve("POST", "/api/hub/packages/check");
+        assert.deepEqual(answer, [200, { notice: [], trusted: false }]);
+        assert.equal(starts(), 1);
+      },
+    );
+  } finally {
+    await t.close();
+  }
+});
+
+test("asks from another computer while a check runs wait for its answer: one start of the command", {
+  skip,
+}, async () => {
+  const t = await shared({ "a.md": "# A\n" });
+  try {
+    const release = path.join(tmp, "release"),
+      rows = [{ kind: "package", name: "tools", range: "^1", state: "missing", have: null, from: null, install: null }];
+    // it answers once the test lets it
+    const script = `const fs = require("node:fs");
+const wait = () => fs.existsSync(${JSON.stringify(release)}) ? console.log(${JSON.stringify(JSON.stringify(rows))}) : setTimeout(wait, 50);
+wait();
+`;
+    await withCli("paperboat-slow", script, async (starts) => {
+      const asks = [1, 2, 3].map(() => t.eve("POST", "/api/hub/packages/check"));
+      await new Promise((r) => setTimeout(r, 1000));
+      assert.equal(starts(), 1);
+      fs.writeFileSync(release, "");
+      for (const [status, answer] of await Promise.all(asks))
+        assert.deepEqual([status, answer.notice.map((r: { name: string }) => r.name)], [200, ["tools"]]);
+      assert.equal(starts(), 1);
+      // once it has answered, the next ask checks again
+      await t.eve("POST", "/api/hub/packages/check");
+      assert.equal(starts(), 2);
+    });
+  } finally {
+    await t.close();
+  }
+});
