@@ -13,6 +13,7 @@ import {
   mathLoaded,
   pageZoom,
   useDismiss,
+  composing,
   type CursorRect,
   type FormatBarEntry,
   type MenuEntry,
@@ -47,7 +48,7 @@ import { attachRichTextPresence } from "@paperboatlab/collab/rich-text/presence"
 import { notePresence } from "./peers.ts";
 import { roles } from "./roles.ts";
 import type { DocStates, EditorPalette } from "@paperboatlab/ui/editor";
-import { calloutKind } from "../../shared/reader/callouts.ts";
+import { calloutKind, kindName } from "../../shared/reader/callouts.ts";
 import { isWebPicture } from "../../shared/reader/embeds.ts";
 import { codeParts, isWebAddress, wikiLink } from "../../shared/wikilink.ts";
 import { icon } from "../../shared/reader/render.ts";
@@ -64,7 +65,8 @@ import {
   sliceText,
   textSlice,
 } from "../../shared/noteDocument.ts";
-import { plugins, turnBlocks } from "./rules.ts";
+import { insertCallout, kindsKey, needsGap, opensKinds, plugins, turnBlocks } from "./rules.ts";
+import { CalloutList } from "./calloutList.tsx";
 import { GapCursor, gapKeys, gapPlugins, PLACE } from "./gap.ts";
 import { EquationView, equationKeys, equationPlugin } from "./equation.ts";
 import { GridView, gridKeys, gridPaste, gridPlugins, setGridSay } from "./tableBlock.tsx";
@@ -91,7 +93,14 @@ import {
 } from "./embedBlock.ts";
 import { linkMenu } from "../blockLinks.ts";
 import { TocView, isToc, tocKey, tocKeys, tocPlugin, type TocLook } from "./toctreeBlock.ts";
-import { AlgorithmView, algorithmKey, algorithmPlugin, algorithmPress, isAlgorithmBlock } from "./algorithmBlock.ts";
+import {
+  AlgorithmView,
+  algorithmKey,
+  algorithmPlugin,
+  algorithmPress,
+  isAlgorithmBlock,
+  showPart,
+} from "./algorithmBlock.ts";
 
 /** A note, a section of one, or a file the embed picker offers. */
 /** `choose`: a file from elsewhere (From this computer…), its target once it is in the hub, null when none was. */
@@ -168,6 +177,8 @@ function missingLinks(look: (target: string, wiki: boolean) => string | undefine
 export type BlockApi = {
   setFront: (front: string) => void;
   insert: (kind: string) => void;
+  /** Insert callout: one where the caret is (the chosen lines into it), and the list of its kinds. */
+  callout: () => void;
   /** A web link to `address` where the caret is, or its embed, what is selected its words. */
   web: (address: string, embed: boolean) => void;
   refresh: () => void;
@@ -177,6 +188,10 @@ export type BlockApi = {
   canRedo: () => boolean;
   /** The caret where the screen point is (a right click's Note menu inserts there). */
   caretAt: (x: number, y: number) => void;
+  /** The caret in the block that is `at` among the note's, and that block in sight. */
+  goTo: (at: number) => void;
+  /** The note as it is drawn: its doc, the element it is drawn in, and that of the block that is `at` among it. */
+  drawing: () => { doc: Node; root: HTMLElement; block: (at: number) => HTMLElement | null } | null;
   /** Ctrl F's bar (Edit › Find and replace, the window's: a read-only note takes no keys of its own). */
   find: () => void;
   /** A note just made (New note, From a template): the focus in it, the caret at the end of its title (its first
@@ -566,7 +581,7 @@ function MathPop({
         spellCheck={false}
         onChange={(e) => onTex(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter") {
+          if (e.key === "Enter" && !composing(e)) {
             e.preventDefault();
             onClose("done");
           }
@@ -621,6 +636,7 @@ function oneStep(view: EditorView, fn: (v: EditorView) => void) {
   fn(stand);
   view.dispatch(closeHistory(tr).scrollIntoView()); // its own undo step, apart from the typing before it
   view.focus();
+  return tr;
 }
 
 /** `[[address]]` (or `![[address]]`) where the caret is, what is selected its words. Where no link can stand (a code
@@ -686,6 +702,10 @@ function math(el: HTMLElement, tex: string, display: boolean) {
       () => {},
     ); // drawn again, from the cache
 }
+/** Reads the page before a change that isn't a key or a click is made: the browser moves the caret at once (End, an
+ *  arrow) and tells the view in a later task, and drawing in between would put the old caret back. */
+const look = (view: EditorView) =>
+  (view as EditorView & { domObserver: { forceFlush(always: boolean): void } }).domObserver.forceFlush(true);
 /** What a click on inline math or a link does: the formula's popover, the link's picker (to edit it), follow it. */
 type InlineActs = {
   math: (pos: number) => void;
@@ -697,6 +717,7 @@ function litView(
   node: Node,
   view: EditorView,
   getPos: () => number | undefined,
+  decorations: readonly Decoration[],
   act?: InlineActs,
   embeds?: EmbedSlots,
   acts?: LinkActs,
@@ -730,7 +751,7 @@ function litView(
     el.innerHTML =
       icon(k.icon, "callout-icon") +
       icon("chevron-right", "callout-fold") +
-      `<span class="pm-callout-kind">${esc(k.kind[0].toUpperCase() + k.kind.slice(1))}</span>`;
+      `<span class="pm-callout-kind">${esc(kindName(k.kind))}</span>`;
     el.onmousedown = (e) => {
       const now = at(),
         $n = now !== undefined ? view.state.doc.resolve(now) : null; // where it is now
@@ -762,12 +783,29 @@ function litView(
     // any other web address embedded in a line is a web link there, followed by a click as any
     el.className = m?.[1] && !web ? "pm-embed-link" : "cm-lp-link cm-lp-wiki";
     // what stands between backticks in a link's words is code, as the reader draws it
-    el.replaceChildren(
-      ...codeParts(litWords(src, kind)).map((p, i) =>
-        i % 2 ? Object.assign(document.createElement("code"), { textContent: p }) : p,
-      ),
-    );
-    if (!m || !act) return { dom: el };
+    const drawn = (words: string): globalThis.Node[] =>
+      codeParts(words).map((p, i) =>
+        i % 2 ? Object.assign(document.createElement("code"), { textContent: p }) : document.createTextNode(p),
+      );
+    // `[[#Title]]` of an algorithm of this note reads its number (algorithmBlock.ts says which)
+    const wordsBy = (decos: readonly Decoration[]) => {
+      const number = decos.find((d) => d.spec.algorithm)?.spec.algorithm as number | undefined;
+      return number ? `Algorithm ${number}` : litWords(src, kind);
+    };
+    let says = wordsBy(decorations),
+      shown = drawn(says);
+    el.replaceChildren(...shown);
+    const update = (now: Node, decos: readonly Decoration[]) => {
+      if (!now.sameMarkup(node)) return false;
+      const next = wordsBy(decos);
+      if (next !== says) {
+        says = next;
+        for (const n of shown) el.removeChild(n);
+        el.prepend(...(shown = drawn(next)));
+      }
+      return true;
+    };
+    if (!m || !act) return { dom: el, update };
     const embed = !!m[1],
       target = m[2].trim();
     if (web) el.title = target;
@@ -815,6 +853,7 @@ function litView(
     };
     return {
       dom: el,
+      update,
       // the ⋯ is the app's (its presses and its keys); an embed's link takes the caret as any word does
       stopEvent: (e) => !!(e.target as Element).closest?.(".pm-lacts") || (e.type === "mousedown" && (!embed || web)),
       ignoreMutation: () => true, // the ⋯ is drawn in it by React
@@ -837,8 +876,8 @@ const views = (
   acts?: LinkActs,
   missing: (target: string) => string | undefined = () => undefined,
 ) => ({
-  lit: (node: Node, view: EditorView, getPos: () => number | undefined) =>
-    litView(node, view, getPos, act, embeds, acts),
+  lit: (node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]) =>
+    litView(node, view, getPos, decorations, act, embeds, acts),
   // a Markdown picture mid-sentence (![alt](path)): the file drawn there, from the hub
   image: (node: Node) =>
     inlineMedia(embeds, { wiki: false, target: node.attrs.src as string, alt: (node.attrs.alt as string) ?? "" }),
@@ -978,7 +1017,11 @@ export function BlockEditor({
       if (v && linksRef.current)
         openLink(v, pos, pos + 1, true, (v.state.doc.nodeAt(pos)?.attrs.src as string | undefined)?.startsWith("!"));
     },
-    follow: (t, part, wiki) => linksRef.current?.follow(t, part, wiki),
+    // `[[#Title]]` leads to a part of this note
+    follow: (t, part, wiki) =>
+      !t && wiki !== false && viewRef.current
+        ? showPart(viewRef.current, part)
+        : linksRef.current?.follow(t, part, wiki),
   };
   // the embed picker: under the block, the hub's notes, their sections and files, Create “…” for a name nothing has
   const [pick, setPick] = useState<{ e: EmbedSlot; line: ReturnType<typeof lineAt>; targets: EmbedTarget[] } | null>(
@@ -1005,7 +1048,7 @@ export function BlockEditor({
   const fence = useRef(false); // the caret is still behind the three that made one: a language's name may follow
   const drawing = useRef(false); // a new diagram asked for here: the keyboard goes to its drawing once that is there
   const choosing = useRef(false); // a Create on its way: the picker has closed, the block waits for the file
-  const [embedSlots, setEmbedSlots] = useState<{ el: HTMLElement; e: EmbedSlot }[]>([]);
+  const [embedSlots, setEmbedSlots] = useState<{ id: number; el: HTMLElement; e: EmbedSlot }[]>([]);
   // the new diagram stands above the line the caret was put on; its keys draw, they aren't the note's text
   useEffect(() => {
     const v = viewRef.current;
@@ -1036,6 +1079,8 @@ export function BlockEditor({
   // the '/' menu: typed at a line's start or after a space, it opens on the line; a pick removes the '/' and makes the
   // block; Esc keeps the '/' as typed
   const [slash, setSlash] = useState<{ at: number; line: ReturnType<typeof lineAt> } | null>(null);
+  // the list of callout kinds, at the caret: what it stands for is the editor's (kindsKey)
+  const [kindList, setKindList] = useState<Rect | null>(null);
   const dismissFormatBarRef = useRef<() => boolean>(() => false);
   const syncCursorUiRef = useRef<(v: EditorView) => void>(() => {});
   const drop = (v: EditorView, files: File[], at: number | null) => {
@@ -1043,7 +1088,9 @@ export function BlockEditor({
     if (!files.length || !up || readOnly) return false;
     void up(files).then(
       (got) => {
-        if (got.length && !v.isDestroyed) dropIn(v, got, at);
+        if (!got.length || v.isDestroyed) return;
+        look(v);
+        dropIn(v, got, at);
       },
       () => {},
     );
@@ -1128,7 +1175,8 @@ export function BlockEditor({
     const mounted = [...own, ...plugins(!!session)];
     // the history kept for this note: this mount's plugins over the kept state (prosemirror-history's field carries
     // over by its key); a note changed on disk meanwhile comes in as one more step
-    let linkId = 0;
+    let linkId = 0,
+      embedId = 0;
     const acts: LinkActs = {
       mount: (el, get, title, embed) =>
         setLinkSlots((l) => [...l.filter((x) => x.el !== el), { id: linkId++, el, get, title, embed }]),
@@ -1155,7 +1203,13 @@ export function BlockEditor({
           unmount: (el) => setSlots((l) => l.filter((x) => x.el !== el)),
         },
         embeds && {
-          mount: (el, e) => setEmbedSlots((l) => [...l.filter((x) => x.el !== el), { el, e }]),
+          // one id for as long as its element is there: what is drawn in it (an editor open) stays as its embed changes
+          mount: (el, e) =>
+            setEmbedSlots((l) =>
+              l.some((x) => x.el === el)
+                ? l.map((x) => (x.el === el ? { ...x, e } : x))
+                : [...l, { id: embedId++, el, e }],
+            ),
           unmount: (el) => setEmbedSlots((l) => l.filter((x) => x.el !== el)),
           pick: (el, e) => {
             const r = el.getBoundingClientRect(),
@@ -1218,6 +1272,17 @@ export function BlockEditor({
             return true;
           }
         }
+        // '[!' at a line's start: the list of callout kinds, its field taking what is typed next
+        if (text === "!" && from === to && opensKinds(v.state, from)) {
+          v.dispatch(
+            v.state.tr
+              .insertText(text, from)
+              .setMeta(kindsKey, { typed: from - 1 })
+              .scrollIntoView(),
+          );
+          atOnce(() => setKindList(caretAt(v, from - 1)));
+          return true;
+        }
         if (!"/$[`".includes(text)) return false;
         const $from = v.state.doc.resolve(from),
           before = $from.parent.textBetween(0, $from.parentOffset, undefined, "\ufffc");
@@ -1263,6 +1328,7 @@ export function BlockEditor({
         // '$' (not escaped, not a second one): the formula's popover, the '$' not typed
         if (text === "$") {
           if (/[\\$]$/.test(before)) return false;
+          if (needsGap(v.state, from, text)) v.dispatch(v.state.tr.insertText(" ", from++)); // a callout's title
           atOnce(() => setMathPop({ pos: from, has: false, tex: "", at: caretAt(v, from), typed: true }));
           return true;
         }
@@ -1341,6 +1407,12 @@ export function BlockEditor({
     let hidePeers = showPeers(session);
     viewRef.current = view;
     setView(view);
+    /** Where the block that is `at` among the note's begins. */
+    const posOf = (at: number) => {
+      let pos = 0;
+      for (let i = 0; i < at; i++) pos += view.state.doc.child(i).nodeSize;
+      return pos;
+    };
     onReady?.({
       // (each a no-op once the note is closed: the app may still hold this api a moment)
       setFront: (front) => {
@@ -1356,12 +1428,24 @@ export function BlockEditor({
           (id.startsWith("snippet-") ? { insert: (v: EditorView) => insertSnippet(v, id.slice(8)) } : null);
         if (k && !view.isDestroyed && view.editable) oneStep(view, k.insert);
       },
+      callout: () => {
+        if (view.isDestroyed || !view.editable) return;
+        const chosen = selectedBlocks(view.state);
+        let made: number[] = [];
+        const by = oneStep(view, (v) => {
+          made = insertCallout(v, chosen);
+        });
+        view.dispatch(view.state.tr.setMeta(kindsKey, { made, by }));
+        // after what asked for it (Ctrl K's search, a menu) has closed and given the focus back
+        atOnce(() => view.isDestroyed || setKindList(caretAt(view, made[0] + 1)));
+      },
       web: (address, embed) => {
         if (!view.isDestroyed && view.editable) oneStep(view, (v) => insertWebLink(v, address, embed));
       },
       refresh: () => {
-        if (!view.isDestroyed)
-          view.dispatch(view.state.tr.setMeta(missingKey, true).setMeta(tocKey, true).setMeta(algorithmKey, true));
+        if (view.isDestroyed) return;
+        look(view);
+        view.dispatch(view.state.tr.setMeta(missingKey, true).setMeta(tocKey, true).setMeta(algorithmKey, true));
       },
       // Edit › Undo and Redo: the note's own history (what Ctrl Z and Ctrl Shift Z take back), greyed when it is empty
       undo: () => {
@@ -1383,6 +1467,27 @@ export function BlockEditor({
         if (p) view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(p.pos))));
         view.focus();
       },
+      goTo: (at) => {
+        if (view.isDestroyed || at >= view.state.doc.childCount) return;
+        const pos = posOf(at);
+        const node = view.state.doc.child(at);
+        view.dispatch(
+          view.state.tr
+            .setSelection(
+              node.isAtom ? NodeSelection.create(view.state.doc, pos) : Selection.near(view.state.doc.resolve(pos)),
+            )
+            .scrollIntoView(),
+        );
+        view.focus();
+      },
+      drawing: () =>
+        view.isDestroyed
+          ? null
+          : {
+              doc: view.state.doc,
+              root: view.dom,
+              block: (at) => (at < view.state.doc.childCount ? (view.nodeDOM(posOf(at)) as HTMLElement | null) : null),
+            },
       find: () => setFinding(true),
       start: () => {
         if (view.isDestroyed) return;
@@ -1397,12 +1502,14 @@ export function BlockEditor({
       },
       reload: (t) => {
         if (view.isDestroyed) return false;
+        look(view);
         const tr = mergeStep(view.state, serialize(view.state.doc), t, true);
         if (tr) view.dispatch(tr);
         return !!tr;
       },
       merge: (mine, merged, step) => {
         if (view.isDestroyed) return;
+        look(view);
         const tr = mergeStep(view.state, mine, merged, step);
         if (!tr) return;
         view.dispatch(tr);
@@ -1430,7 +1537,7 @@ export function BlockEditor({
     goesOn.current = (next) => {
       if (next === live) return;
       // a letter that is on the page and that the browser hasn't told of yet would go with the old state
-      (view as EditorView & { domObserver: { forceFlush(always: boolean): void } }).domObserver.forceFlush(true);
+      look(view);
       if (live) leave();
       if (!next) {
         view.updateState(view.state.reconfigure({ plugins: [...own, ...plugins()] }));
@@ -1641,7 +1748,7 @@ export function BlockEditor({
     window.addEventListener("input", typed);
     return () => window.removeEventListener("input", typed);
   }, [linkPop]);
-  const popoverOpen = Boolean(slash || linkPop || pick || mathPop || ctx || finding);
+  const popoverOpen = Boolean(slash || kindList || linkPop || pick || mathPop || ctx || finding);
   return (
     <>
       {finding && view && (
@@ -1707,7 +1814,7 @@ export function BlockEditor({
           aria-label={ctx.embed ? "Embed actions" : "Link actions"}
         />
       )}
-      {embedSlots.map((s, i) => embeds && createPortal(embeds.render(s.e), s.el, `embed-${i}`))}
+      {embedSlots.map((s) => embeds && createPortal(embeds.render(s.e), s.el, `embed-${s.id}`))}
       {pick && (
         <Search
           line={pick.line}
@@ -1900,6 +2007,7 @@ export function BlockEditor({
           }}
         />
       )}
+      {kindList && view && <CalloutList view={view} line={kindList} onClose={() => setKindList(null)} />}
       {slash && (
         <Search
           items={items}

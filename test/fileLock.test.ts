@@ -1,7 +1,7 @@
 // The lock between processes (server/fileLock.ts): taken over when its owner is gone, never from one that still works,
 // however old the lock is. `paperboat hub` has the same rule for the same folders.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
@@ -31,6 +31,70 @@ test("a lock is taken over when its owner is gone, or its pid is another process
     );
     assert.equal(fs.existsSync(dir), false);
   }
+});
+
+test("a process killed at any point of taking the lock leaves none, or one that names it and is free at once", {
+  timeout: 60_000,
+}, () => {
+  const lock = JSON.stringify(path.join(import.meta.dirname, "../server/fileLock.ts"));
+  for (let after = 1, inside = false; !inside; after++) {
+    const dir = path.join(tempDir("mlc-lock-"), "git.lock");
+    // killed after its `after`th change to the disk, or else once it has the lock
+    const child = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `import fs from "node:fs";
+        import { withLock } from ${lock};
+        const die = () => process.kill(process.pid, "SIGKILL");
+        let left = ${after};
+        for (const name of ["mkdirSync", "writeFileSync", "symlinkSync"]) {
+          const real = fs[name];
+          fs[name] = (...of) => { const got = real(...of); if (--left === 0) die(); return got; };
+        }
+        withLock(${JSON.stringify(dir)}, () => { fs.writeSync(1, "in"); die(); });`,
+      ],
+      { encoding: "utf8" },
+    );
+    assert.equal(child.signal, "SIGKILL", child.stderr);
+    inside = child.stdout === "in";
+    if (fs.lstatSync(dir, { throwIfNoEntry: false }))
+      assert.equal(fs.readFileSync(path.join(dir, "pid"), "utf8"), String(child.pid), `killed after ${after}`);
+    assert.equal(
+      withLock(dir, () => "free", 0),
+      "free",
+    );
+    // and of the one that held it nothing is left
+    if (inside) assert.deepEqual(fs.readdirSync(path.dirname(dir)), []);
+  }
+});
+
+test("an older version finds the folder it knows: mkdir is refused, and the owner is in it", () => {
+  const dir = path.join(tempDir("mlc-lock-"), "git.lock");
+  withLock(dir, () => {
+    assert.throws(() => fs.mkdirSync(dir), { code: "EEXIST" });
+    assert.ok(fs.statSync(dir).isDirectory());
+    assert.equal(fs.readFileSync(path.join(dir, "pid"), "utf8"), String(process.pid));
+  });
+  assert.deepEqual(fs.readdirSync(path.dirname(dir)), []);
+});
+
+test("a lock whose folder is gone is nobody's, and a disk that takes no links has its lock made in place", (t) => {
+  const dir = path.join(tempDir("mlc-lock-"), "git.lock");
+  fs.symlinkSync("git.lock.1-gone", dir, "junction");
+  assert.equal(
+    withLock(dir, () => "done", 0),
+    "done",
+  );
+  t.mock.method(fs, "symlinkSync", () => {
+    throw Object.assign(new Error("no links here"), { code: "EPERM" });
+  });
+  withLock(dir, () => {
+    assert.ok(fs.lstatSync(dir).isDirectory());
+    assert.equal(fs.readFileSync(path.join(dir, "pid"), "utf8"), String(process.pid));
+  });
+  assert.deepEqual(fs.readdirSync(path.dirname(dir)), []);
 });
 
 test("two programs that find a dead program's lock at one moment go in one after the other", {

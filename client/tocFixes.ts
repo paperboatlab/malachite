@@ -5,6 +5,8 @@
 // Undo, which puts the text back while nobody changed it since.
 import type { Ask, MenuEntry, useToasts } from "@paperboatlab/ui";
 import type { FileEntry } from "@paperboatlab/ui/files";
+import { folderOf } from "@paperboatlab/ui/hub";
+import { baseName } from "@paperboatlab/ui/workspace";
 import type { RefObject } from "react";
 import type { Contents } from "../shared/reader/contents.ts";
 import { api } from "./api.ts";
@@ -23,9 +25,6 @@ import {
 } from "./tocEdits.ts";
 import type { Ghost } from "./treeOrder.ts";
 import type { Draft } from "./useDraft.ts";
-
-const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
-const baseOf = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 
 /** A ghost's new target, when the hub knows what the line meant: the renamed note's, or the folder's index note. */
 export function fixedTarget(g: Ghost, resolve: (l: string, from: string) => string | null): string | null {
@@ -55,14 +54,14 @@ export type TocFixesOf = {
 
 export function tocFixes(o: TocFixesOf) {
   const { contents, resolve, titles, draft, flush, show, fail, reload, createFiles, open, setAsk, move, locked } = o;
-  const titleOf = (p: string) => titles.get(p) || baseOf(p).replace(/\.md$/i, "");
+  const titleOf = (p: string) => titles.get(p) || baseName(p).replace(/\.md$/i, "");
   /** How a line of `note` names a note just moved from `from` to `to` (the hub's names don't know it yet): its file
    *  name unless another note has it. */
   const movedTarget = (from: string, to: string, note: string) =>
     targetFor(to, note, (l) => {
       const r = resolve(l, note);
       return r === null || r === from
-        ? baseOf(to).replace(/\.md$/i, "").toLowerCase() === l.toLowerCase()
+        ? baseName(to).replace(/\.md$/i, "").toLowerCase() === l.toLowerCase()
           ? to
           : r
         : r;
@@ -121,27 +120,27 @@ export function tocFixes(o: TocFixesOf) {
   /** Create here: the note a line names, where the line finds it (beside the index note). */
   const create = (note: string, target: string) => {
     const t = target.replace(/\\/g, "/").replace(/\.md$/i, "");
-    const dir = dirOf(note);
+    const dir = folderOf(note);
     void createFiles([`${dir ? `${dir}/` : ""}${t}.md`], true);
   };
   /** The notes in no toctree, those of `dir` first: what Pick the note offers. */
   const free = (dir: string) =>
     [...(contents?.other ?? [])].sort(
-      (a, b) => Number(dirOf(b.path) === dir) - Number(dirOf(a.path) === dir) || a.path.localeCompare(b.path),
+      (a, b) => Number(folderOf(b.path) === dir) - Number(folderOf(a.path) === dir) || a.path.localeCompare(b.path),
     );
 
   /** A ghost row's menu: what is wrong, then its fixes (greyed, with why, in a hub that can't change). */
   const ghostMenu = (g: Ghost): MenuEntry[] => {
     const ro = locked ? { disabled: true, why: locked } : {};
     const to = fixedTarget(g, resolve),
-      dir = dirOf(g.note);
+      dir = folderOf(g.note);
     const items: MenuEntry[] = [
       {
         note:
           g.kind === "names-a-folder"
             ? `${line(g.target)} in ${g.note} names a folder, not a note.`
             : g.renamed
-              ? `${line(g.target)} in ${g.note} names no note: ${baseOf(g.target)}.md was renamed to ${baseOf(g.renamed)}.`
+              ? `${line(g.target)} in ${g.note} names no note: ${baseName(g.target)}.md was renamed to ${baseName(g.renamed)}.`
               : `${line(g.target)} in ${g.note} names no note.`,
       },
     ];
@@ -155,7 +154,7 @@ export function tocFixes(o: TocFixesOf) {
     if (g.kind === "no-such-note" && !g.renamed)
       items.push({
         id: "create",
-        label: `Create ${baseOf(g.target).replace(/\.md$/i, "")}.md here`,
+        label: `Create ${baseName(g.target).replace(/\.md$/i, "")}.md here`,
         run: () => create(g.note, g.target),
         ...ro,
       });
@@ -225,14 +224,14 @@ export function tocFixes(o: TocFixesOf) {
           return n ? placeOf(n) : null;
         })();
     if (!target) return;
-    const folder = ghost ? dirOf(ghost.note) : dirOf(row.path);
+    const folder = ghost ? folderOf(ghost.note) : folderOf(row.path);
     let path = source.kind === "file" ? source.path : noteOf(source);
     if (!path || !/\.md$/i.test(path)) return;
     // its own line, found before anything moves (the contents know it by its path now)
     const from = await placeOf(path);
     const was = path;
     // from another folder: the file (or folder) moves into the row's first, its line naming it where it is then
-    if (dirOf(source.path) !== folder) {
+    if (folderOf(source.path) !== folder) {
       const to = `${folder ? `${folder}/` : ""}${source.name}`;
       if (!(await move(source.path, to))) return;
       path = to + path.slice(source.path.length);
@@ -275,7 +274,7 @@ export function tocFixes(o: TocFixesOf) {
     if (!note) return;
     const was = await placeIn(note, to);
     if (!was) return;
-    const dir = dirOf(to);
+    const dir = folderOf(to);
     const index = contents.order.find((p) => p.toLowerCase() === `${dir ? `${dir}/` : ""}index.md`) ?? null;
     // nothing to follow: the line names the note where it is now
     if (!index || index === note || index === to) return;
@@ -314,7 +313,7 @@ export function tocFixes(o: TocFixesOf) {
   const lineRenamed = (note: string, was: string, target: string) => {
     if (locked) return;
     const t = target.replace(/\\/g, "/").replace(/\.md$/i, "");
-    const to = t.includes("/") ? `${t}.md` : `${dirOf(was) ? `${dirOf(was)}/` : ""}${t}.md`;
+    const to = t.includes("/") ? `${t}.md` : `${folderOf(was) ? `${folderOf(was)}/` : ""}${t}.md`;
     if (to === was || !t) return;
     setAsk({
       help: HELP["rename-from-toc"],

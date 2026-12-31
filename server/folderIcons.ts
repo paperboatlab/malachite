@@ -5,7 +5,7 @@
 // Restore bring the icon back. Plain text, so it is versioned and syncs with the hub (history.ts keeps it).
 import fs from "node:fs";
 import path from "node:path";
-import { checkWritable, removeWithin, WriteError, writeWhole } from "@paperboatlab/ui/write-server";
+import { checkWritable, readWithin, removeWithin, WriteError, writeWhole } from "@paperboatlab/ui/write-server";
 import { type Hub, HubError } from "./hub.ts";
 import { say } from "../shared/messages.ts";
 import type { Entry } from "../shared/types.ts";
@@ -50,10 +50,20 @@ export const iconsText = (icons: Record<string, string>) =>
       .map((k) => `${JSON.stringify(k)} = ${JSON.stringify(icons[k])}`),
   ].join("\n")}\n`;
 
-/** The hub's icons; none when it has no file (or it can't be read). */
+/** The hub's icons; none when it has no file. Read as they are written, inside the hub: a link to somewhere else is
+ *  refused. */
+function checkedIcons(root: string): Record<string, string> {
+  try {
+    return parseIcons(readWithin(root, iconsFile(root)).toString("utf8"));
+  } catch (e) {
+    if (e instanceof WriteError && e.status === 404) return {};
+    throw e;
+  }
+}
+/** The same for what only shows or follows them: none from a file that can't be read. */
 export function readIcons(root: string): Record<string, string> {
   try {
-    return parseIcons(fs.readFileSync(iconsFile(root), "utf8"));
+    return checkedIcons(root);
   } catch {
     return {};
   }
@@ -87,7 +97,7 @@ export function setIcon(hub: Hub, folder: string, icon: unknown): Record<string,
     rel = hub.rel(abs);
   if (!rel || !fs.statSync(abs, { throwIfNoEntry: false })?.isDirectory())
     throw new HubError(say("malachite.msg.file-gone", { error: `${folder} isn't a folder of the hub` }), 404);
-  const icons = readIcons(hub.root),
+  const icons = checkedIcons(hub.root),
     was = icons[rel];
   if (isEmoji(icon)) icons[rel] = icon;
   else delete icons[rel];

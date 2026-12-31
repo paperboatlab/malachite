@@ -80,6 +80,14 @@ export const COMMAND_WORDS: Readonly<Record<string, Words>> = {
     "build files",
   ),
   "view.source": words("The note as plain Markdown.", "markdown", "raw text", "source code", "plain text"),
+  "view.slides": words(
+    "The note as slides, one for each part between --- lines.",
+    "board view",
+    "presentation",
+    "deck",
+    "beamer",
+    "powerpoint",
+  ),
   "view.bigger": words(
     "One step larger, in every note.",
     "font size",
@@ -118,6 +126,16 @@ export const COMMAND_WORDS: Readonly<Record<string, Words>> = {
     "jupyter",
   ),
   "note.table": words("Rows and columns at the caret.", "grid", "spreadsheet", "matrix", "excel"),
+  // "add callout" and every kind's name (the search reads eight other words of 24 letters: the kinds share theirs)
+  "note.callout": words(
+    "A box with an icon and a title at the caret.",
+    "add callout",
+    "tip, success, example",
+    "warning, failure, bug",
+    "danger, question, quote",
+    "note, info, todo",
+    "abstract",
+  ),
   "note.algorithm": words(
     "Numbered steps, loops and choices at the caret, as in a paper.",
     "pseudocode",
@@ -200,14 +218,13 @@ export const COMMAND_WORDS: Readonly<Record<string, Words>> = {
     "hide markdown",
   ),
   "reader.export": words("The whole hub as a website.", "website", "publish", "web pages", "html", "download"),
-  "reader.noteHtml": words(
-    "A page that any browser opens.",
-    "web page",
+  "reader.noteHtml": words("A page that any browser opens.", "web page", "publish", "share", "send", "save as html"),
+  "reader.notePdf": words(
+    "The note on pages, to print or to send.",
+    "print",
     "publish",
     "share",
     "send",
-    "save as html",
-    "pdf",
-    "print",
+    "save as pdf",
   ),
 };

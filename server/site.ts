@@ -2,14 +2,18 @@
 // `paperboat hub site`). One page per note the reader shows, at its hub path with `.md` made `.html`, whole HTML that
 // reads without script (the contents as a list, previous and next as links); the files the pages show, at their hub
 // paths; the reader's script and styles (dist/site/, the build's: reader.js, reader.css, reader/fonts/), which add
-// search, folding, the narrow fit and moving between pages without a reload; reader/contents.json, reader/search.json
-// and reader/help.json; help/<id>.html for each help id, a page that goes on to the page and heading that documents it
+// search, folding, the narrow fit and moving between pages without a reload; for a page that plots a CSV or a results
+// file, plot.js, which the reader loads to make the plot live, and each plot's data in reader/plots/ (a results file cut
+// down to its tables and events); for a page with a cell's JulixPlot figure, figure.js, which draws it, and each
+// figure's file in reader/figures/; reader/contents.json, reader/search.json and reader/help.json; help/<id>.html for
+// each help id, a page that goes on to the page and heading that documents it
 // (the address released apps open for F1 and Learn more); reader/icon.<type>, the hub's icon. Links are relative, so
 // any path serves it. Nothing else of the hub goes out: no `.paperboat/`, no note the reader doesn't show, no file no
 // page shows. `.malachite-site` says the folder is an export and lists what it wrote, so the next export may replace
 // it; a folder in the hub, or one holding files no export made, is refused. A docs build says what it is (`BookBuild`:
 // `--version`, `--unreleased`, `--site`, `--search`) in contents.json, and a next build's pages show the Unreleased
 // banner without script too.
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type http from "node:http";
@@ -25,7 +29,7 @@ import { referenceHtml, titleParts } from "../shared/reader/reference.ts";
 import { Control } from "./control.ts";
 import { Hub, HubError, paperboatHome } from "./hub.ts";
 import { Index } from "./noteIndex.ts";
-import { hasMesh, readerContents, readerPage, readerSearch, showableBytes } from "./reader.ts";
+import { hasMesh, readerContents, readerPage, readerSearch, renderModule, showableBytes } from "./reader.ts";
 import { iconSvg } from "./icons.ts";
 import { READER_MARGINS, readerConf } from "./readerConf.ts";
 import { Sessions } from "./sessions.ts";
@@ -331,7 +335,12 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
     written.add(rel);
   };
   const shown = new Set<string>(); // the hub files the pages show
-  let meshes = false; // whether a page shows a 3D file
+  let meshes = false, // whether a page shows a 3D file
+    plotted = false, // whether a page has a live plot
+    figured = false; // whether a page has a figure
+  const plotting = fs.existsSync(path.join(dist, "plot.js")),
+    drawing = fs.existsSync(path.join(dist, "figure.js")),
+    renderer = await renderModule();
   const sections: Section[] = []; // the help ids of reference blocks' message sections
   const misses: Miss[] = [],
     headings = new Map<string, Set<string>>();
@@ -351,7 +360,11 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
   const first = c.opens ?? pages[0]; // the page the folder's address shows
   for (const rel of pages) {
     const out = htmlOf(rel);
+    // the limits are a page's; a figure's file is named by what it holds, so that pages can't give two one name
+    const plots = renderer.livePlots((file) => createHash("sha256").update(file).digest("hex").slice(0, 20));
     const page = await readerPage(o, rel, {
+      live: plotting ? plots.live : undefined,
+      figure: drawing ? plots.figure : undefined,
       // a page, or a page's heading (`page.md#heading`: the check looks for it)
       href: (p) => {
         const [file, heading] = splitHeading(p);
@@ -379,6 +392,15 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
     const body = withHeadingIds(page.html);
     if (page.html.includes('<div class="pb-reference pb-reference-messages">')) messages ??= pageId(rel);
     meshes ||= hasMesh(page.html);
+    // each live plot's data beside the pages, once for all that show the file (client/reader/plots.ts)
+    for (const [p, data] of plots.taken) {
+      plotted = true;
+      if (!written.has(`reader/plots/${p}`)) write(`reader/plots/${p}`, Buffer.from(data), true);
+    }
+    for (const [file, name] of plots.figures) {
+      figured = true;
+      if (!written.has(`reader/figures/${name}.json`)) write(`reader/figures/${name}.json`, file, true);
+    }
     headings.set(rel, new Set([...body.anchors.map((h) => h.id), ...body.aliases]));
     for (const h of body.anchors) headingText.set(`${pageId(rel)}#${h.id}`, h.text);
     const { prev, next } = neighbours(c, rel),
@@ -461,6 +483,8 @@ export async function exportSite(o: Source, folder: string, dist = SITE_DIST, so
       const abs = path.join(dist, f),
         rel = f.split(path.sep).join("/");
       if (!meshes && /^mesh(-worker)?\.js$/.test(rel)) continue; // what draws a 3D file, larger than all the rest
+      if (!plotted && rel === "plot.js") continue; // and what makes plots live, the same
+      if (!figured && rel === "figure.js") continue; // and what draws a figure
       if (fs.statSync(abs).isFile() && !rel.endsWith(".map")) write(rel, fs.readFileSync(abs), true);
     }
   write("README.txt", README, true);

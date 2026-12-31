@@ -1,6 +1,7 @@
 // The open files that aren't there any more: somebody put one in the trash, or it was deleted. Its text stays in the
-// window, with what can be done about it (GoneBanner.tsx), and nothing is written to it until it is back.
+// window, with what can be done about it (the kit's GoneBanner), and nothing is written to it until it is back.
 import type { Ask } from "@paperboatlab/ui";
+import { goneTitle, tookFile } from "@paperboatlab/ui/files";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { useReducer, useState } from "react";
 import { split } from "../shared/frontmatter.ts";
@@ -35,7 +36,7 @@ export function useGone() {
       has: (p: string) => all.has(p),
       paths: () => [...all.keys()],
       /** What is said of it. */
-      words: (p: string) => (all.get(p)?.trash ? "Moved to the trash" : "This file is no longer there"),
+      words: (p: string) => goneTitle(!!all.get(p)?.trash),
       put(p: string, what: Partial<Gone>) {
         all.set(p, { text: "", from: p, ...all.get(p), ...what });
         redraw();
@@ -65,10 +66,10 @@ export function useGone() {
   return store;
 }
 
-/** The trash entry that took `p`: one made since this window had it (at `since`), not an older one of its name. */
+/** The trash entry that took `p`, which this window had at `since`. */
 const taking = (p: string, since: number) =>
   api.trashed().then(
-    (list) => list.find((t) => under(p, t.path) && t.age <= Date.now() - since),
+    (list) => tookFile(list, p, since),
     () => undefined,
   );
 
@@ -89,6 +90,8 @@ export function goneNotes(o: {
   setNote: (note: NoteData) => void;
   setPlain: (plain: PlainText) => void;
   textOf: (path: string) => string | undefined;
+  /** The drawing open as `path`, as its surface holds it, saved or not. */
+  drawn: (path: string) => string | undefined;
   onDisk: (path: string) => string | undefined;
   liveLeft: (path: string, text: string, file: string, sent: string[], shown: boolean) => void;
   saveAll: (paths: string[]) => Promise<unknown>;
@@ -108,6 +111,8 @@ export function goneNotes(o: {
   const { gone } = o;
   /** What shows of `p`, with all that was typed in it. */
   const textOf = (p: string) => o.textOf(p) ?? gone.of(p)?.text ?? o.onDisk(p) ?? "";
+  /** What Save as and Download write: a drawing as it is on screen. */
+  const onScreen = (p: string) => o.drawn(p) ?? textOf(p);
   /** What `p` showed, on screen when it is the shown file: never another's editor under its name. */
   function show(p: string) {
     const was = gone.of(p);
@@ -160,7 +165,7 @@ export function goneNotes(o: {
   }
   return {
     back,
-    textOf,
+    textOf: onScreen,
     /** `p` was found gone, or is shown again: what showed of it stays, with the text this window had last. */
     went(p: string, had?: Had) {
       if (had) o.liveLeft(p, had.text, had.file, had.sent, o.current() === p);
@@ -195,7 +200,7 @@ export function goneNotes(o: {
         o.forget(p);
         open();
       };
-      if (o.textOf(p) === undefined) another();
+      if (o.textOf(p) === undefined && o.drawn(p) === undefined) another();
       else o.ask(p, another);
     },
     /** The words of `p` into another file (a name that is taken gets a free one beside it), which then shows; `then`
@@ -208,7 +213,7 @@ export function goneNotes(o: {
         value: p,
         ok: "Save",
         run: (to) =>
-          void api.upload(to, new Blob([asCopy(p, textOf(p))])).then(({ path }) => {
+          void api.upload(to, new Blob([asCopy(p, onScreen(p))])).then(({ path }) => {
             o.dropDraft(p);
             gone.back(p);
             if (then) return then();

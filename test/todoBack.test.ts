@@ -1,7 +1,7 @@
 // End to end in a browser: Backspace, Delete and typing at a to-do's box (QA on 0.6.2: M5, M6, M7, L1). One Backspace
-// on the empty to-do Enter just made takes it away (as from 0.5.1), never leaving `- [ ]` to type `- [ ]x` into; a
-// nested to-do lifted into the list around it keeps its box with the caret after it; Delete at the end of the line above
-// a to-do list leaves no box in a paragraph; Enter on an empty nested to-do lifts it as a to-do; and what is typed before
+// on the empty to-do Enter just made takes it away (as from 0.5.1), never leaving `- [ ]` to type `- [ ]x` into; at a
+// nested to-do's start it goes to the line above, leaving no box behind; Delete at the end of the line above a to-do
+// list leaves no box in a paragraph; Enter on an empty nested to-do lifts it as a to-do; and what is typed before
 // a box goes after it. Needs the built page and a Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps screenshots.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -57,14 +57,16 @@ test("Blocks: Backspace, Delete and typing at a to-do's box never leave a ghost 
     assert.ok(!fs.readFileSync(file, "utf8").includes("[ ]x"));
     await shoot(page, "todo-backspace-empty");
 
-    // M5: Backspace before a nested to-do's box: lifted into the list around it, still a to-do, the caret after the box
+    // M5: Backspace before a nested to-do's box: its words go to the line above, the caret between the two, and no
+    // box is left behind
     await line("nested").click();
     await page.keyboard.press(HOME);
     await page.keyboard.press("Backspace");
-    await saved(NOTE.replace("  - [ ] nested", "- [ ] nested"));
+    await saved(NOTE.replace("beta\n  - [ ] nested", "betanested"));
     await page.keyboard.type("X");
-    await saved(NOTE.replace("  - [ ] nested", "- [ ] Xnested"));
+    await saved(NOTE.replace("beta\n  - [ ] nested", "betaXnested"));
     assert.equal(await ghosts(), 0);
+    assert.equal(await boxes(), 3);
     await shoot(page, "todo-backspace-nested");
     await page.keyboard.press("ControlOrMeta+z");
     await page.keyboard.press("ControlOrMeta+z");

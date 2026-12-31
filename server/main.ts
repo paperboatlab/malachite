@@ -1,14 +1,17 @@
 // The Malachite app server: `malachite [<hub>] [--port N]`. Serves the page (dist/), a JSON API over the
 // hub it works in (switched at runtime: open, new, close; none is the Start page), the shared store
-// (`recent.json`, `settings.json`), and Server-Sent Events for what changes (files, cells, runtimes). It listens on 127.0.0.1 only
+// (`recent.json`, `settings.json`), and the events of what changes (files, cells, runtimes), over a WebSocket. It listens on 127.0.0.1 only
 // and answers only the programs of the user it runs as, and of these only requests addressed to it (Host) from its own
 // page (Origin), so a web page elsewhere can't drive it.
 import fs from "node:fs";
 import http from "node:http";
+import { randomBytes } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
+import type { Duplex } from "node:stream";
 import { fileURLToPath } from "node:url";
 import {
+  eventUpgrade,
   isTrustedHub,
   ownUserOnly,
   PAGE_ROUTE,
@@ -16,6 +19,7 @@ import {
   pbrRelay,
   serverHello,
   servePage,
+  socketOnly,
 } from "@paperboatlab/ui/app-server";
 import { checkWritable, removeWithin, WriteError, writeWhole } from "@paperboatlab/ui/write-server";
 import { SITE_ROUTE, serveSite } from "./site.ts";
@@ -29,9 +33,10 @@ import { Live, type LiveTimes } from "./live.ts";
 import { kept, notKept as notWritten } from "./kept.ts";
 import { hold, isBusy, LONG_MS, whenFree, withLock } from "./fileLock.ts";
 import { CLOSED_CHANGES, finishPacks, History, historyLock, plainGit } from "./history.ts";
-import { exampleAt, Hub, HubError, isViewPath, launched, Moved, peek } from "./hub.ts";
+import { savePdf } from "./exportFile.ts";
+import { exampleAt, Hub, HubError, isViewPath, launched, Moved, NoStream, peek } from "./hub.ts";
 import { addRecent, hubAbove, remember, settings, watchSettings } from "./knownHubs.ts";
-import { asksVersions, mayAsk, sharer, sharerVersions, shares, sharesNot } from "./sharing.ts";
+import { REPLACED, asksVersions, mayAsk, sharer, sharerVersions, shares, sharesNot } from "./sharing.ts";
 import { say } from "../shared/messages.ts";
 import { HUB_HEADER, hubTag } from "../shared/hubTag.ts";
 import { diskFull } from "./disk.ts";
@@ -49,6 +54,7 @@ import { siteRoutes } from "./routes/siteRoutes.ts";
 import type { Who } from "./who.ts";
 import {
   type Guest,
+  isEventStream,
   Share,
   sharedJulia,
   SHARE_HELP,
@@ -282,13 +288,24 @@ export function serve(
         saveSoon();
       }, 120);
     });
+    // the notes' slides files, in .paperboat/malachite/slides/: the pages read the one they show again
+    let slidesTimer: NodeJS.Timeout | undefined;
+    const slidesWatcher = hub.watchSlides(() => {
+      clearTimeout(slidesTimer);
+      slidesTimer = setTimeout(() => {
+        emit({ type: "slides" });
+        saveSoon();
+      }, 120);
+    });
     if (left) saveSoon();
     const end = (stopping: boolean) => {
       closed = true;
       if (live && shared?.root === real(hub.root)) live.close(); // what was typed in the live notes is written
       watcher.close();
       viewsWatcher.close();
+      slidesWatcher.close();
       clearTimeout(viewsTimer);
+      clearTimeout(slidesTimer);
       clearTimeout(timer);
       clearTimeout(saveTimer);
       clearTimeout(again);
@@ -369,6 +386,12 @@ export function serve(
   const versionsFirst = async (req: http.IncomingMessage, res: http.ServerResponse) => {
     const open = cur;
     if (!mayAsk(req) || !open?.edits) return send(res, 403, { made: false });
+    // or another window's Keep mine, saved by that program: the windows here are told (sharing.ts)
+    if (req.url === REPLACED) {
+      const e = await json(req, 4096);
+      if (e?.type === "replaced") emit(e);
+      return send(res, 200, {});
+    }
     const done = open.live?.hold(); // what is typed in the live notes is written, and is in their versions too
     try {
       await whenFree([open.history.lock], () => open.keepNow(), soonMs);
@@ -479,6 +502,8 @@ export function serve(
           guest,
           shared: !!share || (distPath(url.pathname).endsWith("index.html") && (await hostShare.shared())),
         });
+      // an event stream holds none of the browser's connections to this address: it is read over a socket only
+      if (url.pathname === "/events" && socketOnly(res)) return;
       if (url.pathname === "/events" && guest) return guest.listen();
       if (url.pathname === "/events") {
         res.writeHead(200, {
@@ -521,18 +546,31 @@ export function serve(
         hub.writable();
         // only the file it uploads waits for the live notes: an upload may take minutes
         const done = l?.hold([hub.rel(hub.resolve(q("path")))]);
+        const fresh = url.searchParams.get("new") === "1";
         const put = async () => {
           try {
-            return await upload(req, hub, q("path"), url.searchParams.get("replace") === "1");
+            // a file dropped on Files: a new one under this name or none
+            if (fresh) return await hub.addFile(q("path"), req, UPLOAD_MAX).finally(() => req.resume());
+            const on = (k: string) => url.searchParams.get(k) === "1";
+            return await upload(req, hub, q("path"), on("replace"), on("there"));
           } finally {
             done?.();
           }
         };
         const p = await (edits ? edits.change("POST /api/upload", undefined, flushHistory, put) : put());
         index.update(p);
-        return send(res, 200, { path: p });
+        return send(res, 200, fresh ? { path: p, expect: hub.stamp(p) } : { path: p });
+      }
+      // a note's PDF, written where Save asked: bytes too
+      if (req.method === "POST" && url.pathname === "/api/reader/note-pdf") {
+        guest?.check(url, {});
+        return send(res, 200, await savePdf(req, mine(req).hub.root, q("to")));
       }
       if (!sharing && url.pathname.startsWith("/api/live/") && mine(req) && (await hostShare.pass(req, res))) return;
+      // a change is sent as JSON (an upload, above, as what its file is)
+      const sent = req.headers["content-type"]?.split(";")[0].trim().toLowerCase();
+      if (req.method !== "GET" && req.method !== "HEAD" && sent !== "application/json")
+        throw new HubError(say("malachite.msg.bad-request", { why: "not sent as application/json" }), 415);
       const body =
         req.method === "GET" ? {} : await json(req, url.pathname.startsWith("/api/live/") ? LIVE_MAX : undefined);
       guest?.check(url, body);
@@ -599,7 +637,8 @@ export function serve(
           console.error(`malachite: share: ${e.message}`);
           return no(500, untold());
         }
-        return no(e.status, { error: e.message, id: e.id, ...(e instanceof Moved && { moved: e.to }) });
+        const more = e instanceof Moved ? { moved: e.to } : e instanceof NoStream && { noStream: true };
+        return no(e.status, { error: e.message, id: e.id, ...more });
       }
       if (e instanceof ControlError) return no(503, { error: e.message, id: e.id });
       if (e instanceof NoSession) return no(409, { error: e.message, id: e.id });
@@ -620,12 +659,24 @@ export function serve(
       return no(500, refusal(say("malachite.msg.server-failed", { error: String((e as Error).message ?? e) })));
     }
   };
-  const server = http.createServer((req, res) => {
+  const handle = (req: http.IncomingMessage, res: http.ServerResponse) => {
     if (asksVersions(req)) void versionsFirst(req, res);
     else if (gateway) void shared!.gateway(req, res, gateway);
     else void answer(req, res);
-  });
+  };
+  const server = http.createServer(handle);
   ownUserOnly(server, "Malachite");
+  // an upgraded socket is none of the connections closeAllConnections() closes, yet close() waits for it
+  const upgraded = new Set<Duplex>();
+  server.on("upgrade", (_, socket: Duplex) => {
+    upgraded.add(socket);
+    socket.once("close", () => upgraded.delete(socket));
+  });
+  const closeAll = server.closeAllConnections.bind(server);
+  server.closeAllConnections = () => {
+    closeAll();
+    for (const socket of upgraded) socket.destroy();
+  };
   // the open hub's results files, to read: nothing of the page's or of others' writes one here
   const pbr = pbrRelay(server, {
     folder: () => cur?.hub.root,
@@ -654,11 +705,17 @@ export function serve(
       hub: () => cur?.hub,
       isPage: (p) => !!distFile(p),
       answer,
+      narrowed: () => cur?.sessions.withdraw(),
       live,
     });
-    if (gateway) shared.attachGateway(server, gateway);
-    else shared.attachOwn(server, ownPage, clients);
-  } else server.on("upgrade", (req, s, head) => (ownPage(req) ? hostShare.upgrade(req, s, head) : s.destroy()));
+    if (gateway) shared.attachGateway(server, handle, gateway);
+    else shared.attachOwn(server, handle, ownPage, clients);
+  } else
+    server.on("upgrade", (req, s, head) => {
+      if (!ownPage(req)) return s.destroy();
+      if (isEventStream(req)) return eventUpgrade(req, s, head, handle);
+      hostShare.upgrade(req, s, head);
+    });
 
   server.once("listening", () => {
     listens = (server.address() as AddressInfo).port;
@@ -747,10 +804,22 @@ function respond(res: http.ServerResponse, out: unknown) {
 
 /** A file written from the request's bytes: to a temporary name, then renamed, so a cut-off upload leaves
  *  nothing half-written. `replace` sends what was there to the trash (it can come back) once the new file is whole; otherwise
- *  a taken name becomes "<name> (2)". Returns the path written. */
-async function upload(req: http.IncomingMessage, hub: Hub, rel: string, replace: boolean): Promise<string> {
+ *  a taken name becomes "<name> (2)". `there`: an edit of the file at `rel` (a picture's), so one renamed, moved or gone
+ *  since isn't made again. Returns the path written. */
+async function upload(
+  req: http.IncomingMessage,
+  hub: Hub,
+  rel: string,
+  replace: boolean,
+  there: boolean,
+): Promise<string> {
   let to = rel;
   if (!path.extname(to) || /(^|\/)\./.test(to)) throw new HubError(say("malachite.msg.upload-name", { path: rel }));
+  if (there && !fs.existsSync(hub.resolve(to))) {
+    req.resume(); // read and let go, so the refusal reaches the page
+    const now = hub.movedTo(to);
+    throw now ? new Moved(to, now) : new HubError(say("malachite.msg.file-not-found", { path: rel }), 404);
+  }
   fs.mkdirSync(path.dirname(hub.resolve(to)), { recursive: true });
   let claimed = false;
   const replacing = replace && fs.existsSync(hub.resolve(to));
@@ -770,7 +839,8 @@ async function upload(req: http.IncomingMessage, hub: Hub, rel: string, replace:
     }
   }
   const abs = hub.resolve(to),
-    tmp = `${abs}.${process.pid}.upload.tmp`;
+    // a name nobody knows beforehand, and a file made anew (`wx`): the bytes go into no file but the upload's own
+    tmp = `${abs}.${randomBytes(6).toString("hex")}.upload.tmp`;
   // The bytes come as a stream (up to 2 GiB), which the kit's writeWhole doesn't take: written beside the file here, by
   // its rules. A read-only picture is refused before a byte of the new one is kept, and one replaced keeps its mode
   let mode: number | undefined;
@@ -783,7 +853,16 @@ async function upload(req: http.IncomingMessage, hub: Hub, rel: string, replace:
   try {
     await new Promise<void>((resolve, reject) => {
       let n = 0;
-      const out = fs.createWriteStream(tmp);
+      const out = fs.createWriteStream(tmp, { flags: "wx" });
+      // the replaced file's mode is set on the open file
+      if (mode !== undefined)
+        out.once("open", (fd) => {
+          try {
+            fs.fchmodSync(fd, mode);
+          } catch (e) {
+            out.destroy(e as Error);
+          }
+        });
       req.on("data", (d: Buffer) => {
         n += d.length;
         if (n > UPLOAD_MAX) {
@@ -801,7 +880,6 @@ async function upload(req: http.IncomingMessage, hub: Hub, rel: string, replace:
       out.on("finish", () => resolve());
       req.pipe(out);
     });
-    if (mode !== undefined) fs.chmodSync(tmp, mode);
     // the old one goes to the trash only once the new one is whole, and comes back if that can't take its place
     const old = replacing ? hub.trash(to) : null;
     try {

@@ -194,6 +194,8 @@ test("<malachite-reader>: two on a page, chapter, title and icon, the host's sty
   timeout: 90_000,
 }, async () => {
   const page = await opened();
+  const marks: string[] = []; // the addresses a mark's frames are asked from
+  page.on("request", (r) => void (r.url().includes("/reader/marks/") && marks.push(new URL(r.url()).pathname)));
   await page.goto(`${url}two.html`);
   const a = page.locator("#a"),
     b = page.locator("#b");
@@ -209,10 +211,10 @@ test("<malachite-reader>: two on a page, chapter, title and icon, the host's sty
     await a.getByRole("navigation", { name: "Contents" }).innerText(),
     /^Rig guide\s*Getting started\s*1\s*Stations\s*2\s*Other pages\s*Glossary$/i,
   );
-  // its mark loads from beside reader.js, not beside the host page
+  // its mark loads from beside reader.js, not beside the host page (and is then drawn from the kit's copy of it)
   const mark = a.locator(".pb-reader-lockup img.app-mark");
-  assert.match((await mark.getAttribute("src")) ?? "", /\/guide\/reader\/marks\/malachite\//);
   assert.ok(await mark.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0), "the mark loads");
+  assert.ok(marks.length && marks.every((m) => m.startsWith("/guide/reader/marks/malachite/")), String(marks));
 
   // B: its own title and icon (the title attribute kept, not left as the host's tooltip), only the Stations chapter
   assert.equal(await b.locator(".pb-reader-title").innerText(), "Rig docs");
@@ -464,12 +466,16 @@ test("an exported page at a phone's width: the first parts of its path go, and t
   await shoot(page, "reader-path-390");
   // wide: the whole path again, without loading the page again
   await page.setViewportSize({ width: 1400, height: 900 });
-  await page.waitForFunction(() => !document.querySelector<HTMLElement>(".pb-reader-trail")?.dataset.cut);
-  assert.deepEqual(await read(), {
-    shown: "Getting started with the Furuta rig / The rotary rig / Balancing at the top",
-    before: "none",
-    over: false,
-  });
+  const whole = "Getting started with the Furuta rig / The rotary rig / Balancing at the top";
+  // the first frame this wide fits the path again: the whole path, and still so once nothing moves (not `!dataset.cut`:
+  // the mark's value is "", so that holds with the mark there too)
+  await page.waitForFunction(
+    (path) => document.querySelector<HTMLElement>(".pb-reader-trail")?.innerText === path,
+    whole,
+  );
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === "running"));
+  assert.deepEqual(await read(), { shown: whole, before: "none", over: false });
   assert.deepEqual(failures(page), []);
 });
 
@@ -786,6 +792,8 @@ test("a kit message's page: the bar says it is in Messages; in an export with no
     assert.equal(await bar.locator(".pb-reader-trail").innerText(), `Rig guide / Messages / ${title}`);
     await page.locator(".reader-doc").getByRole("heading", { name: title }).waitFor();
     assert.equal(await page.locator(".pb-msg-params").count(), 0, "the title has said it all");
+    // it is no page of the row: the guide's two, at the place of Messages (the panel has no foot)
+    if (!embed) await page.locator(".pb-reader-foot").getByText("page 2 of 2").waitFor();
   }
   await bar.getByRole("button", { name: "Messages" }).click();
   await page.locator(".reader-doc").getByRole("heading", { name: "Messages", level: 1 }).waitFor();
@@ -846,7 +854,7 @@ test("a drawing with a viewBox and no size of its own, alone on its page: as wid
   const web = hubOf("drawnweb", "h_sitedrawnweb", { "index.md": `# Rig\n\n![](${url}web.svg)\n` });
   await exportSite(web, path.join(dir, "drawnweb-export"), fileURLToPath(SITE));
   await page.goto(`${url}drawnweb-export/index.html`);
-  await page.locator(".reader-doc img[data-unsized]").waitFor({ timeout: 15_000 });
+  await page.locator(".reader-doc img.unsized").waitFor({ timeout: 15_000 });
   assert.deepEqual(await drawn(page), [column]);
   assert.deepEqual(failures(page), []);
 });

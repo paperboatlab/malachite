@@ -2,7 +2,7 @@
 // station package (what it holds, its starter flow), `![[x.pss]]` a subsystem or story file as its block with its
 // parameters (its mask), Expand to see inside; `#name` one group, subsystem or story of any. Opened fitted
 // to the card; zoom and drag to look closer. Nothing runs or changes here: Open in Simplicial does that.
-import { formatBytes, Icon, Key, MenuKey } from "@paperboatlab/ui";
+import { copyText, formatBytes, Icon, Key, MenuKey } from "@paperboatlab/ui";
 import { FlowPreview, GROUP_KIND as KIND, SubsystemPlate } from "@paperboatlab/ui/canvas";
 import {
   graphProblem,
@@ -129,7 +129,7 @@ export function FlowCard({
             label: "Copy link",
             icon: "copy",
             run: () => {
-              navigator.clipboard?.writeText(`![[${name}]]`).catch(() => {});
+              void copyText(`![[${name}]]`);
             },
           },
         ]}

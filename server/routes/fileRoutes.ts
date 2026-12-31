@@ -17,10 +17,13 @@ import { say } from "../../shared/messages.ts";
 import { tilde } from "../knownHubs.ts";
 import { mayWrite } from "../who.ts";
 import { nameColors } from "../sharePeople.ts";
+import { type Replaced, tellSharer } from "../sharing.ts";
+import { WINDOW_ID } from "../live.ts";
 import { TEXT_MAX, asText } from "../history.ts";
 import { notKept, unkept } from "../kept.ts";
 import { moveIcons, pruneIcons, readIcons, setIcon, withIcons } from "../folderIcons.ts";
 import { under } from "../../shared/paths.ts";
+import { setSlideSettings, slideSettings } from "../slides.ts";
 import type { LinkImpact, LinksRewritten, StaleLinks, VersionDiffResponse } from "../../shared/types.ts";
 import { type HubCtx, type Routes, ANSWERED, Reply } from "./context.ts";
 
@@ -361,6 +364,14 @@ export const fileRoutes: Routes<HubCtx> = {
     emit({ type: "views", renamed: { from: String(body.from), to: String(body.to) } });
     return { path: String(body.to) };
   },
+  // what holds for all of one note's slides (slides.ts), asked and set by the note's path
+  "GET /api/slides": async ({ q, hub }) => slideSettings(hub, q("path")),
+  "PUT /api/slides": async ({ body, q, hub, index }) => {
+    const p = q("path"),
+      settings = setSlideSettings(hub, p, body);
+    index.update(p); // the note may have got its id
+    return settings;
+  },
   // a folder's Set icon… or Reset icon (no icon) in Files: its line of .paperboat/icons.toml (paperboat-ui#358)
   "POST /api/icon": async ({ body, hub }) => ({ icons: setIcon(hub, String(body.path), body.icon) }),
   "GET /api/index": async ({ index }) => index.list(),
@@ -387,13 +398,27 @@ export const fileRoutes: Routes<HubCtx> = {
       outputs: sessions.outputs(id),
     };
   },
-  // `base`: the hash of the text the page's was made on; a file that moved on is a 409 with the text it holds now
-  "PUT /api/note": async ({ body, q, hub, index }) => {
+  // `base`: the hash of the text the page's was made on; a file that moved on is a 409 with the text it holds now.
+  // `there`: a save of a file that was there, with no such text (a drawing's)
+  "PUT /api/note": async ({ body, q, hub, index, history, edits, emit }) => {
+    const base = typeof body.base === "string" ? body.base : undefined;
+    // Keep mine: the window `over` writes over another's lines. The others are told, with the version that has the
+    // file as it is now (the page had one made: /api/versions/keep)
+    const over = typeof body.over === "string" && WINDOW_ID.test(body.over) ? body.over : undefined;
+    const real = over ? hub.rel(hub.real(hub.resolve(q("path")))) : "";
+    const was = over && fs.existsSync(hub.resolve(real)) ? hub.bytes(real).toString("utf8") : undefined;
     try {
-      hub.write(q("path"), String(body.text ?? ""), typeof body.base === "string" ? body.base : undefined);
+      hub.write(q("path"), String(body.text ?? ""), base, base !== undefined || body.there === true);
     } catch (e) {
       if (e instanceof MovedOn) return new Reply(409, { error: e.message, id: e.id, text: e.text });
       throw e;
+    }
+    const version = over && was !== undefined ? history.versionOf(real, was) : undefined;
+    if (over && version) {
+      const told: Replaced = { type: "replaced", path: hub.rel(hub.resolve(q("path"))), version, window: over };
+      emit(told);
+      // the hub's own window, while another server shares it: the windows there are told by that one (sharing.ts)
+      if (!edits) void tellSharer(hub, told);
     }
     return { mtime: index.update(q("path"))?.mtime };
   },
@@ -416,15 +441,10 @@ export const fileRoutes: Routes<HubCtx> = {
     index.update(made.path);
     return { ...made, expect: hub.stamp(made.path) };
   },
-  "POST /api/create/undo": async ({ body, hub, index }) => {
-    const paths = (body.paths ?? []).map(String),
-      dirs = (body.dirs ?? []).map(String);
-    hub.uncreate(paths, dirs);
-    index.apply([...paths, ...dirs]);
-    return {};
-  },
   "POST /api/folder": async ({ body, hub }) => {
-    hub.mkdir(String(body.path));
+    // `new`: a folder a drop on Files brings, refused where one is
+    if (body.new) hub.addFolder(String(body.path));
+    else hub.mkdir(String(body.path));
     return { path: String(body.path), expect: hub.stamp(String(body.path)) };
   },
   // undo in Files: `expect` the stamp the step left, `undone` an undo or redo (the log says so);
@@ -610,13 +630,24 @@ export const fileRoutes: Routes<HubCtx> = {
   "GET /api/raw": async ({ q, req, res, hub }) => {
     const rel = q("path");
     followed(hub, rel);
+    const known = TYPES[path.extname(rel).toLowerCase()] ?? "application/octet-stream";
+    // a script is handed out as the text it is
+    const type = known.startsWith("text/javascript") ? "text/plain; charset=utf-8" : known;
+    // HTML, XML and SVG, which a browser shows as pages, are sandboxed pages: a link may open a new window, which stays
+    // in the sandbox, no form is sent and nothing downloads. A video or a sound opened alone is shown by a page of the
+    // browser's own, which has to be let load it. The rest is as it is
+    const page = /[/+](html|xml)\b/.test(type)
+      ? "; sandbox allow-popups; form-action 'none'"
+      : /^(video|audio)\//.test(type)
+        ? "; media-src 'self'"
+        : "";
     stream(
       res,
       hub.open(rel),
       {
-        "content-type": TYPES[path.extname(rel).toLowerCase()] ?? "application/octet-stream",
+        "content-type": type,
         "content-disposition": `inline; ${fileNameField(rel)}`,
-        "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+        "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; img-src data:${page}`,
         "x-content-type-options": "nosniff",
         "cache-control": "no-cache",
       },

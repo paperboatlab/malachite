@@ -2,7 +2,10 @@
 // contents cut to one chapter, reader.css made a shadow root's, and a docs build's: its version under the embed's keys,
 // the site's guides and versions, and the site's merged search.
 import assert from "node:assert/strict";
+import path from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { build } from "esbuild";
 import {
   buildOf,
   chapterContents,
@@ -24,6 +27,24 @@ import {
   type SiteVersions,
   VERSIONS_SCHEMA,
 } from "../shared/reader/book.ts";
+
+// the kit's place of a page, bundled: node doesn't strip TypeScript under node_modules
+const out = path.join(import.meta.dirname, "../node_modules/.cache/site-model-test.mjs");
+await build({
+  stdin: {
+    contents: 'export { placeOf } from "./node_modules/@paperboatlab/ui/src/reader/readerModel.ts";',
+    resolveDir: path.join(import.meta.dirname, ".."),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  outfile: out,
+  logLevel: "silent",
+});
+const { placeOf } = (await import(pathToFileURL(out).href)) as {
+  placeOf: (contents: ReaderContents, current: string) => { at: number; count: number; crumbs: { id: string }[] };
+};
 
 const ROOT = "https://docs.example.org/simplicial/guide/";
 
@@ -119,18 +140,27 @@ test("chapter: the contents cut to one chapter's folder, its Other pages with it
   ]);
 });
 
-test("a page in no toctree put in its chapter: its last page; with no such chapter, the contents as they are", () => {
+test("a page in no toctree put in its chapter: its last page, not counted; with no such chapter, nothing changes", () => {
   const page = { id: "help/kit.msg.renamed", title: "Renamed the old name to the new name" };
   const within = inChapter(CONTENTS, "stations/index", page);
   assert.equal(contentsPages(within).length, contentsPages(CONTENTS).length + 1);
-  assert.equal(chapterContents(within, "stations").root.kids?.at(-1), page);
+  assert.deepEqual(chapterContents(within, "stations").root.kids?.at(-1), { ...page, aside: true });
+  // it is no page of the row: the count stays the guide's, and it stands where its chapter does
+  const chapter = placeOf(CONTENTS, "stations/index"),
+    place = placeOf(within, page.id);
+  assert.deepEqual([place.at, place.count], [chapter.at, chapter.count]);
+  assert.deepEqual(
+    place.crumbs.map((c) => c.id),
+    [...chapter.crumbs.map((c) => c.id), page.id],
+  );
   assert.equal(inChapter(CONTENTS, "nowhere", page), CONTENTS);
   assert.equal(inChapter(CONTENTS, "", page), CONTENTS);
   // a chapter that is itself in no toctree comes under the start note with it, and is no Other page
   const lone = CONTENTS.other![0];
   const put = inChapter(CONTENTS, lone.id, page);
-  assert.deepEqual(put.root.kids?.at(-1), { ...lone, kids: [page] });
+  assert.deepEqual(put.root.kids?.at(-1), { ...lone, aside: true, kids: [{ ...page, aside: true }] });
   assert.equal(contentsPages(put).length, contentsPages(CONTENTS).length + 1);
+  assert.equal(placeOf(put, page.id).count, placeOf(CONTENTS, page.id).count);
   assert.deepEqual(put.other, CONTENTS.other!.slice(1));
 });
 

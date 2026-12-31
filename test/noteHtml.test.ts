@@ -1,6 +1,7 @@
 // Export note as HTML (malachite#323; owner 2026-12-09: a report is a note exported this way): one self-contained
 // page of a note: its pictures, diagrams and styles inside as data, a CSV's plot and a flow as SVG, a cell's saved
-// output, no script, no link to a file that doesn't go with it. A browser opens the file and asks for nothing else.
+// output, no link to a file that doesn't go with it, and no script of the note's own: the build's make a plot live
+// (notePlot.test.ts). A browser opens the file and asks for nothing else.
 // The route writes it where the shell's Save asked, or sends it back. Needs the build (dist/render.js, dist/note.css).
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -71,21 +72,29 @@ function hubIn(dir: string) {
   return { hub, index, sessions };
 }
 
-test("one page, everything inside, no script", { skip }, async () => {
+test("one page, everything inside, no script of the note's", { skip }, async () => {
   const tmp = tempDir("malachite-notehtml-");
   const o = hubIn(path.join(tmp, "hub"));
   const { title, html } = await noteHtml(o, "report.md");
   assert.equal(title, "Rig report");
   assert.match(html, /^<!doctype html>/);
   assert.match(html, /<title>Rig report<\/title>/);
-  // no script: none of the page's, and the note's own shows as text
-  assert.ok(!/<script/i.test(html), "no <script>");
-  assert.ok(!/<[a-z][^>]*\son\w+=/i.test(html), "no event handler attributes");
-  assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  // the page itself has no script, and the note's own shows as text; after it, the plots' data and the build's script
+  const end = html.indexOf("</article>"),
+    page = html.slice(0, end);
+  assert.ok(!/<script/i.test(page), "no <script> in the page");
+  assert.ok(!/<[a-z][^>]*\son\w+=/i.test(page), "no event handler attributes");
+  assert.match(page, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  const tags = html.slice(end).replace(/(<script[^>]*>)[\s\S]*?<\/script>/g, "$1");
+  assert.deepEqual(tags.match(/<script[^>]*>/g), [
+    '<script type="application/octet-stream" data-plot-data="runs/run.csv">',
+    '<script type="application/octet-stream" data-plot-data="runs/motor.pbr">',
+    '<script type="module">',
+  ]);
   // everything it shows is inside it: every src a data: URL, every href the web or a heading of the page
-  for (const [, url] of html.matchAll(/\ssrc="([^"]*)"/g)) assert.match(url, /^data:/, `src ${url.slice(0, 40)}`);
-  for (const [, url] of html.matchAll(/\shref="([^"]*)"/g)) assert.match(url, /^(https?:|mailto:|#)/, `href ${url}`);
-  assert.ok(!/url\((?!data:|#|\))/.test(html), "the styles' fonts inside too");
+  for (const [, url] of page.matchAll(/\ssrc="([^"]*)"/g)) assert.match(url, /^data:/, `src ${url.slice(0, 40)}`);
+  for (const [, url] of page.matchAll(/\shref="([^"]*)"/g)) assert.match(url, /^(https?:|mailto:|#)/, `href ${url}`);
+  assert.ok(!/url\((?!data:|#|\))/.test(page), "the styles' fonts inside too");
   assert.match(html, /src="data:image\/png;base64,/, "the picture inside");
   assert.match(html, /src="data:image\/svg\+xml;base64,/, "the diagram inside");
   assert.match(html, /<svg[^>]*class="[^"]*plot/, "the CSV's plot as SVG");
@@ -134,6 +143,17 @@ test("POST /api/reader/note-html: sent back, or written where Save asked", { ski
     assert.equal(saved.status, 200);
     assert.equal(saved.body.to, to);
     assert.equal(fs.readFileSync(to, "utf8"), back.body.html);
+    if (process.platform !== "win32") {
+      // the page takes the place of what has the name: a file a link there names stays as it is
+      const other = path.join(tmp, "other.txt"),
+        named = path.join(tmp, "out", "Named.html");
+      fs.writeFileSync(other, "a marker\n");
+      fs.symlinkSync(other, named);
+      assert.equal((await post({ path: "report.md", to: named })).status, 200);
+      assert.equal(fs.readFileSync(other, "utf8"), "a marker\n");
+      assert.ok(fs.lstatSync(named).isFile());
+      assert.equal(fs.readFileSync(named, "utf8"), back.body.html);
+    }
     assert.equal((await post({ path: "report.md", to: "relative.html" })).status, 400);
     assert.equal((await post({ path: "report.md", to: path.join(tmp, "x.sh") })).status, 400);
     assert.equal((await post({ path: "pictures/rig.png" })).status, 400);

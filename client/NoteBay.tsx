@@ -20,15 +20,18 @@ import {
   type EditorPalette,
   EditorTabs,
   markdown,
+  paletteOf,
   type ThemeSpec,
   useCursorMode,
 } from "@paperboatlab/ui/editor";
-import { fileIconFor } from "@paperboatlab/ui/files";
+import { type FileStep, fileIconFor } from "@paperboatlab/ui/files";
 import { folderOf } from "@paperboatlab/ui/hub";
 import { baseName } from "@paperboatlab/ui/workspace";
 import {
+  useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type Dispatch,
   type JSX,
@@ -36,11 +39,14 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
-import { diagramPath, linkPath, toSvg } from "../shared/diagram.ts";
+import { diagramPath, linkPath } from "../shared/diagram.ts";
 import { LANGS } from "../shared/langs.ts";
-import { api, type Cell, type HubConf, type Item, type Links, type NoteData, type Props, type Run } from "./api.ts";
+import { SLIDE_WIDTHS, type SlideProblem } from "../shared/slides.ts";
+import { isWebAddress } from "../shared/wikilink.ts";
+import { type Cell, type HubConf, type Item, type Links, type NoteData, type Props, type Run } from "./api.ts";
 import type { Mode } from "./commands.ts";
 import { DiagramFile } from "./Diagram.tsx";
+import type { KeptDrawings } from "./keptDrawings.ts";
 import { type BlockApi, BlockEditor, type Dropped, type EmbedTarget } from "./editor/BlockEditor.tsx";
 import type { TocLook } from "./editor/toctreeBlock.ts";
 import { typeHeld } from "./fileActions.ts";
@@ -49,13 +55,17 @@ import type { RegistryApp } from "./files.tsx";
 import { FileView } from "./FileView.tsx";
 import { guest } from "./guest.ts";
 import { HELP, toast } from "./help.ts";
-import type { PlainText } from "./hubLoad.ts";
 import { type CodeLook, NoteCell, PropsEditor } from "./Note.tsx";
 import { NOTE_SIZES } from "./noteSize.ts";
 import { PointerMenu } from "./PointerMenu.tsx";
 import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
+import { useNoteCheck } from "./slideCheck.ts";
+import { Slides, themeOf } from "./Slides.tsx";
+import { SlideSettingsWindow } from "./SlideSettings.tsx";
+import { SlidesKey } from "./SlidesKey.tsx";
 import { usePrinting } from "./usePrinting.ts";
+import { useSlideSettings } from "./useSlideSettings.ts";
 import { count, statuses, valuesIn } from "./viewFiles.ts";
 
 /** The fence languages a cell runs in, as the server reads them (its short names too). */
@@ -74,6 +84,8 @@ export type NoteBayProps = {
   docStates: DocStates;
   /** The key of a file's editor: the same while it is renamed or moved (steadyKeys.ts). */
   editorKey: (path: string) => number;
+  /** The drawings not yet saved: their tabs are marked, and the open drawing file shows its own. */
+  drawings: KeptDrawings;
   draft: RefObject<Draft | null>;
   dropBlocks: (files: File[]) => Promise<Dropped[]>;
   embedCreatable: (name: string) => boolean;
@@ -108,7 +120,7 @@ export type NoteBayProps = {
   noteMenu: (at?: number | null) => MenuEntry[];
   /** The shown file waits for the answer about another's change. */
   notSaved: boolean;
-  /** The line over a file that is in the trash or deleted (GoneBanner.tsx). */
+  /** The line over a file that is in the trash or deleted (the kit's GoneBanner). */
   gone: ReactNode;
   /** The note column's width (Settings › Malachite › Margin, client/App.tsx): 580px, 760px or 100%. */
   noteDocMax: string;
@@ -141,20 +153,26 @@ export type NoteBayProps = {
       draft?: boolean;
       accept?: string | null;
       inline?: boolean;
+      still?: boolean;
       set?: (a: { draft?: boolean; alt?: string }) => void;
       remove?: () => void;
     },
     run: (c: Cell) => void,
   ) => ReactNode;
+  /** The hub's file an embed's target is; null: none. */
+  embedPath: (target: string, wiki: boolean) => string | null;
   restored: number;
   ro: boolean;
   runs: Record<string, Run>;
   setCtx: Dispatch<SetStateAction<{ x: number; y: number; at: number | null } | null>>;
   setMode: Dispatch<SetStateAction<Mode>>;
-  setPlain: Dispatch<SetStateAction<PlainText | null>>;
   setProps: (next: Props) => void;
   show: ReturnType<typeof useToasts>["show"];
+  /** The note shown has a separator, so it can show as slides. */
+  slides: boolean;
   showVersions: (path: string) => void;
+  /** A step of the window's undo, with its toast. */
+  step: (s: FileStep) => void;
   stopCell: (c: Cell) => void;
   strip: string[];
   t: string;
@@ -175,6 +193,7 @@ export function NoteBay(o: NoteBayProps) {
     others,
     docStates,
     editorKey,
+    drawings,
     draft,
     dropBlocks,
     embedCreatable,
@@ -218,15 +237,17 @@ export function NoteBay(o: NoteBayProps) {
     plainView,
     prose,
     renderEmbed,
+    embedPath,
     restored,
     ro,
     showVersions,
     runs,
     setCtx,
     setMode,
-    setPlain,
     setProps,
     show,
+    slides,
+    step,
     stopCell,
     strip,
     t,
@@ -234,6 +255,9 @@ export function NoteBay(o: NoteBayProps) {
     typed,
   } = o;
   const { current, preview, pinned, setPinned } = useTabs();
+  // the note shown now: a property's text is also taken as its field goes, and must not reach another note
+  const shownNote = useRef(note?.path);
+  shownNote.current = note?.path;
   const [lines, setLines] = useState(0);
   const icon = fileIconFor(current ?? "", "file").icon;
   const typeLabel = note ? "Markdown" : t.toUpperCase();
@@ -302,6 +326,81 @@ export function NoteBay(o: NoteBayProps) {
       : { ...cursorMode.snapshot, anchor: sourceAnchor };
   const { unsaved, setAsk } = useDialogs();
   const printing = usePrinting();
+  const inSlides = mode === "slides" && !!note;
+  const [onSlide, setOnSlide] = useState({ n: 0, of: 0 }); // the slide in the middle of the page, and how many
+  const goTo = useRef<number | undefined>(undefined); // the block a double click on a slide asked for
+  // what is wrong with the slides, counted by the view that shows (in Edit source: as last counted); the one picked
+  const [problems, setProblems] = useState<SlideProblem[]>([]);
+  const [found, setFound] = useState<SlideProblem | null>(null);
+  const [editorMade, setEditorMade] = useState(0);
+  const report = useCallback(
+    (next: SlideProblem[]) => setProblems((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next)),
+    [],
+  );
+  const pathOf = useRef(embedPath);
+  pathOf.current = embedPath;
+  const there = useCallback(
+    (target: string, wiki: boolean) => isWebAddress(target) || !!pathOf.current(target, wiki),
+    [items, current],
+  );
+  useEffect(() => setProblems([]), [current]);
+  useEffect(() => setFound(null), [current, mode]);
+  // what holds for all of the slides (Slide settings…), and the slides' own theme: their background's
+  const slideSettings = useSlideSettings(slides ? note?.path : undefined, fail, step);
+  const { background, ratio } = slideSettings.settings;
+  const slideTheme = themeOf(background);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  useEffect(() => setSettingsOpen(false), [current, mode]);
+  useNoteCheck(
+    blocksApi,
+    slides,
+    editorMade,
+    there,
+    report,
+    SLIDE_WIDTHS[ratio],
+    slideSettings.settings.arranged ?? [],
+  );
+  // the code on a slide in the slide's theme (kept: an editor colours again for a new one)
+  const paper = useMemo(
+    () => paletteOf(look.settings.theme, slideTheme, look.settings.themes),
+    [look.settings.theme, look.settings.themes, slideTheme],
+  );
+  const linked = {
+    targets: () => embedTargets({ wiki: true, target: "", accept: null }),
+    creatable: embedCreatable,
+    create: embedCreate,
+    look: linkLook,
+    follow: followLink,
+  };
+  /** How a snippet draws its cell under its code, its code's colours as `codeLook` says. */
+  const cellsIn = (of: NoteData, codeLook: CodeLook) => ({
+    langs: CELL_LANGS,
+    names: installed,
+    convert: mermaidToDrawing,
+    render: (lang: string, code: string) => (
+      <NoteCell lang={lang} code={code} note={of} runs={runs} look={codeLook} onStop={stopCell} onRun={blockRun} />
+    ),
+  });
+  // the note as the slides show it, and a block of it as the note view draws it: for the page of slides, and for the
+  // one in Slide settings
+  const slideText = !note
+    ? ""
+    : (session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text));
+  // blocks are moved and resized by hand but in a sealed note and in an example
+  const stays = note?.sealed ? "This note is sealed: its slides stay as they are." : locked;
+  const drawSlide = (markdown: string, label: string) => (
+    <BlockEditor
+      text={markdown}
+      readOnly
+      ariaLabel={label}
+      onChange={() => {}}
+      palette={paper}
+      links={linked}
+      toc={toc}
+      embeds={{ render: (e) => renderEmbed({ ...e, set: undefined, remove: undefined, still: true }, blockRun) }}
+      cells={cellsIn(note!, { ...look, appTheme: slideTheme })}
+    />
+  );
   return (
     <div className="bay">
       <section
@@ -323,7 +422,7 @@ export function NoteBay(o: NoteBayProps) {
             id: p,
             label: baseName(p).replace(/\.md$/, ""),
             pinned: pinned.has(p),
-            dirty: (p === current && dirty) || others.has(p),
+            dirty: (p === current && dirty) || others.has(p) || drawings.held(p).length > 0,
             preview: p === preview,
           }))}
         />
@@ -362,6 +461,20 @@ export function NoteBay(o: NoteBayProps) {
                               ? "sealed"
                               : "saved"}
                 </span>
+              )}
+              {note && !gone && (
+                <SlidesKey
+                  shown={mode === "slides"}
+                  there={slides}
+                  problems={slides ? problems : []}
+                  onToggle={() => setMode(mode === "slides" ? "blocks" : "slides")}
+                  onGo={(p) => {
+                    if (mode === "slides") return setFound({ ...p });
+                    if (mode === "blocks") return blocksApi.current?.goTo(p.at);
+                    goTo.current = p.at;
+                    setMode("blocks");
+                  }}
+                />
               )}
               {note && !note.sealed && !ro && !gone && (
                 <Key
@@ -428,9 +541,10 @@ export function NoteBay(o: NoteBayProps) {
               {ctx && <PointerMenu at={ctx} label="Note" entries={noteMenu(null)} onClose={() => setCtx(null)} />}
               <div className="livecol">
                 <PropsEditor
+                  key={note.path}
                   props={liveProps}
                   sealed={note.sealed || ro}
-                  onChange={setProps}
+                  onChange={(next) => shownNote.current === note.path && setProps(next)}
                   choices={(k) => {
                     const used = valuesIn(
                       items.filter((i) => i.type === "md"),
@@ -456,6 +570,9 @@ export function NoteBay(o: NoteBayProps) {
                   states={docStates}
                   onReady={(a) => {
                     blocksApi.current = a;
+                    setEditorMade((n) => n + 1);
+                    if (goTo.current !== undefined) a.goTo(goTo.current);
+                    goTo.current = undefined;
                     if (made.current?.path === note.path) {
                       const { release } = made.current;
                       made.current = null;
@@ -469,13 +586,7 @@ export function NoteBay(o: NoteBayProps) {
                   readOnly={note.sealed || ro}
                   ariaLabel={`${note.title}, the note`}
                   onChange={(text) => typed(note.path, text)}
-                  links={{
-                    targets: () => embedTargets({ wiki: true, target: "", accept: null }),
-                    creatable: embedCreatable,
-                    create: embedCreate,
-                    look: linkLook,
-                    follow: followLink,
-                  }}
+                  links={linked}
                   toc={toc}
                   embeds={{
                     render: (e) => renderEmbed(e, blockRun),
@@ -489,25 +600,29 @@ export function NoteBay(o: NoteBayProps) {
                       return linkPath(dir ? p.slice(dir.length + 1) : p);
                     },
                   }}
-                  cells={{
-                    langs: CELL_LANGS,
-                    names: installed,
-                    convert: mermaidToDrawing,
-                    render: (lang, code) => (
-                      <NoteCell
-                        lang={lang}
-                        code={code}
-                        note={note}
-                        runs={runs}
-                        look={look}
-                        onStop={stopCell}
-                        onRun={blockRun}
-                      />
-                    ),
-                  }}
+                  cells={cellsIn(note, look)}
                 />
               </div>
             </div>
+          )}
+          {inSlides && (
+            <Slides
+              key={note.path}
+              text={slideText}
+              settings={slideSettings.settings}
+              draw={drawSlide}
+              onOpen={(at) => {
+                goTo.current = at;
+                setMode("blocks");
+              }}
+              onShown={(n, of) => setOnSlide((was) => (was.n === n && was.of === of ? was : { n, of }))}
+              there={there}
+              onChecked={report}
+              go={found}
+              onArrange={stays ? undefined : slideSettings.arrange}
+              onArrangeByItself={slideSettings.byItself}
+              fixed={stays}
+            />
           )}
           {note &&
             mode === "source" &&
@@ -562,18 +677,25 @@ export function NoteBay(o: NoteBayProps) {
             })()}
           {current && t === "svg" && (
             <DiagramFile
+              key={editorKey(current)}
               states={docStates}
+              drawings={drawings}
               path={current}
               text={plain}
               readOnly={ro || own(current)}
               backup={keepBackup(current)}
-              save={(d) => {
-                const svg = toSvg(d);
-                return api.save(current, svg).then(() => {
-                  setPlain({ path: current, text: svg });
-                  show(toast("malachite.msg.drawing-saved", { path: current }));
-                }, fail);
-              }}
+              save={(d, base) =>
+                drawings.save(current, d, base).then(
+                  (end) => {
+                    if (end && !end.theirs) show(toast("malachite.msg.drawing-saved", { path: end.at }));
+                    return !!end;
+                  },
+                  (e) => {
+                    fail(e);
+                    return false;
+                  },
+                )
+              }
               plain={
                 <FileView
                   path={current}
@@ -618,10 +740,14 @@ export function NoteBay(o: NoteBayProps) {
         {current && (note?.path === current || (plain !== null && t !== "svg")) && (
           <Notch
             edge="bottom"
-            drops={["links"]}
+            drops={inSlides ? ["words"] : ["links"]}
             label="Note controls"
             shortcut={null}
-            peek={{ icon, text: String(note ? words : lines), unit: note ? (words === 1 ? "word" : "words") : "LOC" }}
+            peek={
+              inSlides
+                ? { icon: "a-board", text: String(onSlide.n), unit: `of ${onSlide.of}` }
+                : { icon, text: String(note ? words : lines), unit: note ? (words === 1 ? "word" : "words") : "LOC" }
+            }
           >
             <div className="efoot">
               <Key
@@ -635,56 +761,80 @@ export function NoteBay(o: NoteBayProps) {
                 disabled={!noteHistory.back}
                 onClick={noteHistory.back}
               />
-              <span
-                className="note-info"
-                data-notch-fit
-                title={note ? `Markdown · ${info} · ${counts}` : `${typeLabel} · ${count(lines, "line")} of code`}
-              >
-                <Icon name={icon} label={typeLabel} /> {info}
-                {note && <span className="note-links"> · {counts}</span>}
-              </span>
-              {note && mode === "source" && (
-                <Key
-                  size="sm"
-                  kind="quiet"
-                  onClick={() => setMode("blocks")}
-                  title={`Back to the note (${describe("Ctrl K")} › Back to the note)`}
-                >
-                  Back to the note
-                </Key>
-              )}
+              {inSlides ? (
+                <>
+                  <Key
+                    size="sm"
+                    kind="quiet"
+                    aria-label="Slide settings…"
+                    title="Slide settings…"
+                    onClick={() => setSettingsOpen(true)}
+                  >
+                    <span className="slide-key-icon">
+                      <Icon name="settings-gear" />
+                    </span>
+                    <span className="slide-key-words">Slide settings…</span>
+                  </Key>
+                  {onSlide.of > 0 && (
+                    <span className="slide-count">
+                      {onSlide.n} of {onSlide.of}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <>
+                  <span
+                    className="note-info"
+                    data-notch-fit
+                    title={note ? `Markdown · ${info} · ${counts}` : `${typeLabel} · ${count(lines, "line")} of code`}
+                  >
+                    <Icon name={icon} label={typeLabel} /> {info}
+                    {note && <span className="note-links"> · {counts}</span>}
+                  </span>
+                  {note && mode === "source" && (
+                    <Key
+                      size="sm"
+                      kind="quiet"
+                      onClick={() => setMode("blocks")}
+                      title={`Back to the note (${describe("Ctrl K")} › Back to the note)`}
+                    >
+                      Back to the note
+                    </Key>
+                  )}
 
-              {note && (
-                <span className="note-size" role="group" aria-label="Note text size">
-                  <Key
-                    size="sm"
-                    kind="quiet"
-                    onClick={noteSize.smaller}
-                    disabled={noteSize.size === NOTE_SIZES[0]}
-                    title={`Smaller note text (${describe("Ctrl -")})`}
-                    aria-label="Smaller note text"
-                  >
-                    −
-                  </Key>
-                  <button
-                    type="button"
-                    className="note-size-now"
-                    onClick={noteSize.usual}
-                    title={`Note text at its usual size (${describe("Ctrl 0")})`}
-                  >
-                    {Math.round(noteSize.size * 100)} %
-                  </button>
-                  <Key
-                    size="sm"
-                    kind="quiet"
-                    onClick={noteSize.bigger}
-                    disabled={noteSize.size === NOTE_SIZES.at(-1)}
-                    title={`Bigger note text (${describe("Ctrl =")})`}
-                    aria-label="Bigger note text"
-                  >
-                    +
-                  </Key>
-                </span>
+                  {note && (
+                    <span className="note-size" role="group" aria-label="Note text size">
+                      <Key
+                        size="sm"
+                        kind="quiet"
+                        onClick={noteSize.smaller}
+                        disabled={noteSize.size === NOTE_SIZES[0]}
+                        title={`Smaller note text (${describe("Ctrl -")})`}
+                        aria-label="Smaller note text"
+                      >
+                        −
+                      </Key>
+                      <button
+                        type="button"
+                        className="note-size-now"
+                        onClick={noteSize.usual}
+                        title={`Note text at its usual size (${describe("Ctrl 0")})`}
+                      >
+                        {Math.round(noteSize.size * 100)} %
+                      </button>
+                      <Key
+                        size="sm"
+                        kind="quiet"
+                        onClick={noteSize.bigger}
+                        disabled={noteSize.size === NOTE_SIZES.at(-1)}
+                        title={`Bigger note text (${describe("Ctrl =")})`}
+                        aria-label="Bigger note text"
+                      >
+                        +
+                      </Key>
+                    </span>
+                  )}
+                </>
               )}
               <Key
                 size="sm"
@@ -698,6 +848,18 @@ export function NoteBay(o: NoteBayProps) {
               />
             </div>
           </Notch>
+        )}
+        {inSlides && settingsOpen && (
+          <SlideSettingsWindow
+            text={slideText}
+            at={onSlide.n}
+            draw={drawSlide}
+            settings={slideSettings.settings}
+            locked={note.sealed ? "This note is sealed: its slides keep these settings." : locked}
+            onChange={slideSettings.set}
+            onDone={slideSettings.done}
+            onClose={() => setSettingsOpen(false)}
+          />
         )}
       </section>
     </div>

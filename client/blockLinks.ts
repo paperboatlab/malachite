@@ -243,6 +243,7 @@ export function blockLinks(env: BlockLinksEnv) {
   /** A link in the note: where it goes, or what a click would create (null: nothing, a web or mail link). */
   const linkTarget = (t: string, wiki: boolean): { path: string } | { create: string } | null => {
     if (!current || isWebAddress(t) || (!wiki && /^[a-z][\w+.-]*:/i.test(t))) return null;
+    if (wiki && !t.trim()) return { path: current }; // `[[#…]]`: a part of this note
     const p = resolve(wiki ? t : createPath(t, false, current), current);
     return p ? { path: p } : { create: createPath(t, wiki, current) };
   };
@@ -280,6 +281,7 @@ export function blockLinks(env: BlockLinksEnv) {
         ...edit,
       ];
     }
+    if (!o.target.trim()) return edit; // a part of this note: no file to open, rename or trash
     const to = linkTarget(o.target, true);
     if (!to) return [];
     const ro = locked ? { disabled: true, why: locked } : {},

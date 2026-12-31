@@ -6,7 +6,7 @@ import path from "node:path";
 import { isAlgorithm } from "../shared/algorithm.ts";
 import { fenceAt } from "../shared/cells.ts";
 import { plainLine } from "../shared/reader/book.ts";
-import { headings } from "../shared/reader/content.ts";
+import { sectionNames } from "../shared/reader/content.ts";
 import { split } from "../shared/frontmatter.ts";
 import { destText, diagramLinks, mdDests, parse, unread } from "./note.ts";
 import { linkNames, mdResolver, resolveIn } from "../shared/reader/paths.ts";
@@ -210,7 +210,7 @@ export class Index {
       // every occurrence only where one repeats: else `links` says the same, and the page's index stays small
       if (n.linkOccurrences.length > n.links.length) it.linkOccurrences = n.linkOccurrences;
       if (n.mdLinkOccurrences.length > n.mdLinks.length) it.mdLinkOccurrences = n.mdLinkOccurrences;
-      const sections = headings(n.body).map((h) => h.text);
+      const sections = sectionNames(n.body);
       if (sections.length) it.sections = sections;
       if (n.mdLinks.length) it.mdLinks = n.mdLinks;
       const ds = diagramLinks(text).map((l) => path.posix.join(path.posix.dirname(rel), l));

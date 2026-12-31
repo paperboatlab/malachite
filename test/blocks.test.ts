@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { chromium } from "playwright-core";
 import { fromSvg, toSvg } from "../shared/diagram.ts";
 import { chrome, END, HOME, makeHub, openNotch, tempDir, skip, startApp, waitForFile } from "./browser.ts";
+import { fakeDaemon } from "./fakes.ts";
 
 const NOTE =
   "---\ntags: [tank]\n---\n# Tank fill\n\nThe level follows $\\dot h = q/A$, see [[Pump notes]].\n\n| a | b |\n| - | - |\n| 1 | 2 |\n";
@@ -543,6 +544,44 @@ test("Blocks: a code block, an equation and a Contents card emptied stay: what i
     for (let i = 0; i < "two".length + 1; i++) await page.keyboard.press("Backspace");
     await page.keyboard.type(" More", { delay: 20 });
     await saved(f, note("two", "z", "Tank").replace("Start.\n\n```toml\ntwo\n```", "Start. More"));
+  });
+});
+
+test("Blocks: a redraw right after End leaves the caret at the end: the next key is taken there", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  await gapHub("endkey", async ({ page, open, saved, dir }) => {
+    const doc = page.locator(".pm-doc"),
+      f = "end.md",
+      note = (start: string, code: string, card: string) => `# T\n\n${start}\n\n\`\`\`toml\n${code}\n\`\`\`\n${card}`,
+      card = "\n```toctree\n[[Pump notes]]\n```\n";
+    // the browser moves the caret at once and tells the page of it in a later task, held here until the redraw is in
+    await page.addInitScript(() => {
+      addEventListener(
+        "selectionchange",
+        (e) => (window as { held?: true }).held && e.stopImmediatePropagation(),
+        true,
+      );
+    });
+    const held = (on: boolean) => page.evaluate((v) => Object.assign(window, { held: v }), on);
+    for (const [under, change, drawn] of [
+      // the Contents card drawn again: a note it lists has a new title
+      [card, () => fs.writeFileSync(path.join(dir, "Pump notes.md"), "# Pumps\n"), doc.getByText("Pumps")],
+      // the open note drawn again: another program wrote it
+      ["", () => fs.writeFileSync(path.join(dir, f), note("Begin.", "two", "")), doc.getByText("Begin.")],
+    ] as const) {
+      fs.writeFileSync(path.join(dir, f), note("Start.", "two", under));
+      await open(f);
+      await doc.locator(".pm-code-src code").click();
+      await held(true);
+      await page.keyboard.press(END);
+      change();
+      await drawn.waitFor();
+      await held(false);
+      await page.keyboard.press("Backspace");
+      await saved(f, note(under ? "Start." : "Begin.", "tw", under));
+    }
   });
 });
 
@@ -2250,7 +2289,10 @@ test("Blocks: a right click in the note opens the Note menu there; its Insert ma
   fs.writeFileSync(file, NOTE_X);
   const SEALED_X = "---\nid: n_sx\nsealed: 2026-11-29T10:00:00Z\n---\n# Sealed\n\nKept as it is.\n";
   fs.writeFileSync(path.join(hub, "notes", "s.md"), SEALED_X);
-  const { browser, url, close } = await startApp(hub, { tmp });
+  // the computer's runtimes, Julia and Python: the menu inserts a cell in each
+  const sock = path.join(tmp, "control.sock"),
+    daemon = fakeDaemon(sock, tmp, { calls: [] });
+  const { browser, url, close } = await startApp(hub, { tmp, sock });
   const saved = (want: string) => waitForFile(file, want);
   try {
     const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
@@ -2297,6 +2339,7 @@ test("Blocks: a right click in the note opens the Note menu there; its Insert ma
     assert.deepEqual(errors, []);
   } finally {
     await close();
+    daemon.close();
   }
 });
 

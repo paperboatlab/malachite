@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-commands/1",
   "app": "malachite",
-  "version": "0.19.1",
+  "version": "0.21.0",
   "commands": [
     {
       "id": "file.new",
@@ -493,6 +493,23 @@
       "first": "file.connect"
     },
     {
+      "id": "view.slides",
+      "label": "Slides",
+      "menu": [
+        "View"
+      ],
+      "keys": [],
+      "when": "a note is open",
+      "description": "The note as slides, one for each part between --- lines.",
+      "alias": [
+        "board view",
+        "presentation",
+        "deck",
+        "beamer",
+        "powerpoint"
+      ]
+    },
+    {
       "id": "view.source",
       "label": "Edit source",
       "menu": [
@@ -634,6 +651,24 @@
         "spreadsheet",
         "matrix",
         "excel"
+      ]
+    },
+    {
+      "id": "note.callout",
+      "label": "Insert callout",
+      "menu": [
+        "Note"
+      ],
+      "keys": [],
+      "when": "a note is open",
+      "description": "A box with an icon and a title at the caret.",
+      "alias": [
+        "add callout",
+        "tip, success, example",
+        "warning, failure, bug",
+        "danger, question, quote",
+        "note, info, todo",
+        "abstract"
       ]
     },
     {
@@ -997,9 +1032,22 @@
         "publish",
         "share",
         "send",
-        "save as html",
-        "pdf",
-        "print"
+        "save as html"
+      ]
+    },
+    {
+      "id": "reader.notePdf",
+      "label": "Export note as PDF…",
+      "menu": [],
+      "keys": [],
+      "when": "a note is open",
+      "description": "The note on pages, to print or to send.",
+      "alias": [
+        "print",
+        "publish",
+        "share",
+        "send",
+        "save as pdf"
       ]
     },
     {

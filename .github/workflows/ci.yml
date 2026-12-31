@@ -7,9 +7,10 @@ on:
     types: [checks_requested]
   workflow_dispatch:
 
-# A pull request and the merge queue run the quick jobs and `ready`; main and Run workflow run everything, the browser
-# tests too, and so does a pull request that puts several together, from a branch named together/…: one run for all of
-# them, before the merge. A run started by hand never counts for a pull request's `ready`.
+# A pull request and the merge queue run the quick jobs and `ready`; Run workflow runs everything, the browser tests too,
+# and so does a pull request that puts several together, from a branch named together/…: one run for all of them, before
+# the merge. A run started by hand never counts for a pull request's `ready`. Main runs the browser tests, and leaves the
+# quick jobs out when the merge queue's run of the very commit was green (job `changes`).
 
 # A pull request's newer push cancels its older run. A running run of main is never cancelled: GitHub keeps one more
 # waiting, and a newer one takes its place, so several merges get one full run. A queue entry's run is its own group.
@@ -18,13 +19,30 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # on main, whether the merge queue's run of this very commit was green: then the quick jobs don't run again
+  changes:
+    name: what runs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # ci.yml's runs, for `tested`
+    outputs:
+      queued: ${{ steps.tested.outputs.queued }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: tested
+        uses: paperboatlab/paperboat/.github/actions/tested@1e0634e351013aa0ee822d97d713fcececc4f648
+
   # format, lint, types, docs/export, and the tests that start no browser (scripts/test-files.sh)
   check:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.queued != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: scripts/lint-workflows.sh  # a workflow GitHub can't parse never runs, and says so nowhere
+      - uses: paperboatlab/paperboat/.github/actions/lint-workflows@8bba267637fe2fa89b6e514d6512fac52cf62ea2  # a workflow GitHub can't parse never runs, and says so nowhere
       # a real hub layout for test/important.test.ts (and example.test.ts): pinned, so a new example never breaks CI
       - uses: actions/checkout@v4
         with: { repository: paperboatlab/paperboat-examples, ref: fed9390b23ce7c67c2ce3e38f90f380f4590f00c, path: .examples }
@@ -37,15 +55,15 @@ jobs:
       - run: TEST_FILES="$(scripts/test-files.sh other)" npm test
         env: { PAPERBOAT_EXAMPLES_DIR: "${{ github.workspace }}/.examples" }
 
-  # the tests that start a browser, in two halves side by side (Node splits the files): slow, not on a pull request or
-  # in the merge queue
+  # the tests that start a browser, in four parts side by side: slow, not on a pull request or in the merge queue.
+  # Node deals the files out in turn; in two or three parts the slowest ones meet and one part takes 15 minutes.
   browser:
     name: browser tests
     if: ${{ startsWith(github.head_ref, 'together/') || (github.event_name != 'pull_request' && github.event_name != 'merge_group') }}
     strategy:
-      fail-fast: false  # every file runs, whatever the other half found
+      fail-fast: false  # every file runs, whatever another part found
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -57,12 +75,14 @@ jobs:
       - run: npm ci
       - run: npm run build   # before the tests: keys.test.ts drives the built page in Chrome
       - run: TEST_FILES="$(scripts/test-files.sh browser)" npm test
-        env: { PAPERBOAT_EXAMPLES_DIR: "${{ github.workspace }}/.examples", TEST_SHARD: "${{ matrix.shard }}/2" }
+        env: { PAPERBOAT_EXAMPLES_DIR: "${{ github.workspace }}/.examples", TEST_SHARD: "${{ matrix.shard }}/4" }
 
   # Malachite's own docs hub (docs/): the build exports it into dist/docs, which the release ships and F1 opens, failing
   # on what --check finds (a link to nothing, a help id of docs/export/ no page documents); then that export must read
   # with no connection (scripts/docs-offline.ts)
   docs:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.queued != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -77,6 +97,8 @@ jobs:
   # the release tarball, packed as a tag packs it and started from it alone (no checkout or node_modules above it): a
   # server import the tarball doesn't ship fails a pull request, not a tag (v0.2.0 didn't start: malachite#257)
   tarball:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.queued != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -97,6 +119,8 @@ jobs:
   # this pull request's own build: the clean fixture hub exports, checked against the fixture platform guide's export
   # (its `pb:` link, through `guides`), and uploads; the broken one fails the step
   hub-site:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.queued != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -160,10 +184,11 @@ jobs:
         if: steps.broken.outcome != 'failure'
         run: echo "::error::the action passed test/hubs/docs-broken, whose index.md links a note it hasn't"; exit 1
 
-  # the one check a pull request and the merge queue require: every quick job passed. A new quick job goes in `needs`
+  # the one check a pull request and the merge queue require: every quick job passed, or was left out on main after the
+  # queue's run. A new quick job goes in `needs`
   ready:
     name: ready
-    needs: [check, docs, tarball, hub-site]
+    needs: [changes, check, docs, tarball, hub-site]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -171,6 +196,8 @@ jobs:
       - name: Every quick job passed
         env:
           NEEDS: ${{ toJSON(needs) }}
+          QUEUED: ${{ needs.changes.outputs.queued }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
-          jq -e 'all(to_entries[]; .value.result == "success")' <<< "$NEEDS" > /dev/null
+          jq -e --arg queued "$QUEUED" 'all(to_entries[]; .value.result == "success"
+            or (.value.result == "skipped" and .key != "changes" and $queued == "true"))' <<< "$NEEDS" > /dev/null

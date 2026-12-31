@@ -1,11 +1,18 @@
 // The Files panel's tree: the kit's FileTree over the hub's rows, with the file menu, drag and drop (a big folder asks
-// first) and undo; `describe`, a row's title and when it changed. In contents order (malachite#378) a ghost row's menu
+// first) and undo; `describe`, what the Open picker says of a note. In contents order (malachite#378) a ghost row's menu
 // holds its line's fixes, a drop between rows moves a toctree line, and a file dropped onto a folder takes its line.
-import { describe as describeKeys, formatBytes } from "@paperboatlab/ui";
-import { type FileEntry, type FileHistory, FileTree, type FileTreeHandle } from "@paperboatlab/ui/files";
+import { describe as describeKeys } from "@paperboatlab/ui";
+import {
+  type FileEntry,
+  type FileHistory,
+  FileTree,
+  type FileTreeHandle,
+  sendFile,
+  type TreeDrops,
+} from "@paperboatlab/ui/files";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { useCallback, useMemo, useRef } from "react";
-import type { Item } from "./api.ts";
+import { api, type Item } from "./api.ts";
 import { OWN } from "./commands.ts";
 import { type FileActions, fileMenu } from "./fileMenu.ts";
 import { HELP } from "./help.ts";
@@ -57,20 +64,10 @@ export function useFileTree(o: FileTreeOf) {
     ro,
   } = o;
   const { setAsk } = useDialogs();
+  // what the Open picker adds to a note's time and size: its title, when that isn't the file's name
   const describe = (e: FileEntry) => {
-    const it = items.find((i) => i.path === e.path),
-      size = it?.size;
-    return (
-      it && (
-        <>
-          {it.title !== baseName(e.path) && <small>{it.title}</small>}
-          <small>
-            changed {new Date(it.mtime).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
-            {size === undefined ? "" : ` · ${formatBytes(size)}`}
-          </small>
-        </>
-      )
-    );
+    const title = items.find((i) => i.path === e.path)?.title;
+    return title && title !== baseName(e.path) ? <small>{title}</small> : undefined;
   };
 
   // the hub's tree (thousands of rows) redraws when its rows or the open file change, not with the rest of the
@@ -89,10 +86,21 @@ export function useFileTree(o: FileTreeOf) {
   const { tree } = o;
   const pickIcon = (e: FileEntry) => tree.current?.pickIcon(e);
   const collapseAll = useCallback(() => tree.current?.collapseAll(), []);
+  // files and folders dropped from outside are copied in; an example takes none
+  const drops = useMemo<TreeDrops>(
+    () => ({
+      history: fileSteps,
+      write: (path, file, job) =>
+        file ? api.addFile(path, (url, headers) => sendFile(url, file, { ...job, headers })) : api.addFolder(path),
+      added: () => reload(),
+    }),
+    [fileSteps, reload],
+  );
   const fileTree = useMemo(
     () => (
       <div style={{ display: "contents" }} onDragStartCapture={noOwnDrag}>
         <FileTree
+          drops={ro ? undefined : drops}
           ref={tree}
           entries={entries}
           keep={hub?.id}
@@ -155,7 +163,7 @@ export function useFileTree(o: FileTreeOf) {
         />
       </div>
     ),
-    [entries, revealed, current, reload, fail, ro, fileSteps, ghosts, contentsOrder, hub?.id, hub?.name],
+    [entries, revealed, current, reload, fail, ro, fileSteps, drops, ghosts, contentsOrder, hub?.id, hub?.name],
   );
   return { collapseAll, describe, fileTree };
 }

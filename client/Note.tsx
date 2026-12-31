@@ -1,6 +1,7 @@
 // A note's parts around its text: the properties table (the front matter, time and author set by the app) and a
 // cell's run card and output, which Blocks draws under a snippet and for a run card's embed.
 import {
+  copyText,
   commandKey,
   describe,
   clockTime,
@@ -10,17 +11,19 @@ import {
   MenuKey,
   RemoveKey,
   Spinner,
+  TextField,
   type IconName,
   type MenuEntry,
 } from "@paperboatlab/ui";
 import { Editor, julia, python, type EditorSettings } from "@paperboatlab/ui/editor";
 import { baseName } from "@paperboatlab/ui/workspace";
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "../shared/langs.ts";
-import { cardState, runResults } from "../shared/cells.ts";
+import { cardState, FIGURE, runResults } from "../shared/cells.ts";
 import { localRan } from "../shared/reader/ranTime.ts";
 import type { Cell, NoteData, Output, Props, Run } from "./api.ts";
 import { webCellHash } from "./cellHash.ts";
+import { figureOf, figureSlot } from "./figureSlot.ts";
 import { cellRestriction, noCells } from "./guest.ts";
 
 const PROPS: Record<string, [IconName, string]> = {
@@ -149,15 +152,12 @@ export function PropsEditor({
                 <Icon name="chevron-down" />
               </MenuKey>
             ) : (
-              <input
-                key={v}
+              <TextField
                 className="pv"
-                defaultValue={v}
+                value={v}
                 aria-label={k}
                 type={/^\d{4}-\d\d-\d\d$/.test(v) ? "date" : "text"}
-                // the field drops a text's line ends: that alone is no change
-                onBlur={(e) => e.target.value !== v.replace(/[\r\n]/g, "") && set(k, e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+                onDone={(text) => set(k, text)}
               />
             )}
             {k === "created" && <span className="auto">set by Malachite</span>}
@@ -185,6 +185,26 @@ export function PropsEditor({
   );
 }
 
+/** figure.js, beside the page's script. */
+const FIGURE_JS = new URL("figure.js", import.meta.url).href;
+
+/** A figure's picture, and over it the figure itself, to zoom and turn, once it is on screen (figureSlot.ts). */
+function FigureOut({ figure, label, children }: { figure: string; label: string; children: ReactNode }) {
+  const slot = useRef<HTMLDivElement>(null);
+  useEffect(
+    () =>
+      figureSlot(slot.current!, async () =>
+        figureOf((await import(FIGURE_JS)) as typeof import("./figureScript.tsx"), figure, label),
+      ),
+    [figure, label],
+  );
+  return (
+    <div className="figure-slot" ref={slot}>
+      {children}
+    </div>
+  );
+}
+
 function Out({ o }: { o: Output }) {
   if (o.type === "stream") return <pre className={`stream ${o.name}`}>{o.text}</pre>;
   if (o.type === "error")
@@ -199,22 +219,23 @@ function Out({ o }: { o: Output }) {
     );
   const d = o.data;
   // a picture shows itself; HTML from a runtime is not trusted in the page, its text stands in
-  if (d["image/png"])
-    return (
-      <div className="screen">
-        <img alt={d["text/plain"] ?? "image"} src={`data:image/png;base64,${d["image/png"]}`} />
-      </div>
-    );
-  if (d["image/svg+xml"])
-    return (
-      <div className="screen paper pb-paper-light">
-        <img
-          alt={d["text/plain"] ?? "image"}
-          src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(d["image/svg+xml"])}`}
-        />
-      </div>
-    );
-  return <pre className="val">{d["text/plain"] ?? ""}</pre>;
+  const src = d["image/png"]
+    ? `data:image/png;base64,${d["image/png"]}`
+    : d["image/svg+xml"] && `data:image/svg+xml;charset=utf-8,${encodeURIComponent(d["image/svg+xml"])}`;
+  if (!src) return <pre className="val">{d["text/plain"] ?? ""}</pre>;
+  const label = d["text/plain"] ?? "image",
+    img = <img alt={label} src={src} />;
+  return (
+    <div className={d["image/png"] ? "screen" : "screen paper pb-paper-light"}>
+      {d[FIGURE] ? (
+        <FigureOut figure={d[FIGURE]} label={label}>
+          {img}
+        </FigureOut>
+      ) : (
+        img
+      )}
+    </div>
+  );
 }
 
 export type CodeLook = { settings: EditorSettings; appTheme: "light" | "dark" };
@@ -477,7 +498,7 @@ export function RunCard({
               label: "Copy path",
               icon: "copy",
               run: () => {
-                navigator.clipboard?.writeText(file).catch(() => {});
+                void copyText(file);
               },
             },
             "-",

@@ -5,6 +5,8 @@
 // switched hubs leaves the page nowhere to go on: it is loaded again, or waits for its own hub while something in it
 // isn't saved. `Disconnected.tsx` is what the user sees. The kit's eventStream follows one server for good, so each
 // connection has an address of its own.
+import { newId } from "@paperboatlab/ui";
+import { goneBy as whoTookOut, hubGoneWords } from "@paperboatlab/ui/gone-words";
 import {
   eventStream,
   heardServer,
@@ -20,8 +22,8 @@ import { toast } from "./help.ts";
 import { answerWindows, goodbye, heardWindows } from "./otherWindows.ts";
 
 /** "lost": nothing answers; "other": something else does, or another server on another hub; "switched": the server
- *  opened another hub than the page's, or closed it; a guest's: signed out, the hub closed. */
-export type Way = "here" | "lost" | "other" | "switched" | Gone;
+ *  opened another hub than the page's, or closed it; a guest's: signed out, the hub closed, taken out of it. */
+export type Way = "here" | "lost" | "other" | "switched" | "taken-out" | Gone;
 type Hub = { hub: string; root: string } | null;
 
 let way: Way = "here",
@@ -74,12 +76,10 @@ let turn = 0,
   soon = 0, // how long until the stream is opened again, while it keeps breaking with the server there
   joined = false, // a stream has been open before
   heard = 0, // when anything last came on it: the server says it is there every ten seconds
+  spoke = false, // something has come on the stream as it is now
   later: ReturnType<typeof setTimeout> | undefined,
   stop: (() => void) | undefined;
-// Plain HTTP pages have getRandomValues, even when randomUUID isn't available.
-export const windowId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
-  n.toString(16).padStart(2, "0"),
-).join("");
+export const windowId = newId(); // a page over plain http has it too
 const stream = () => {
   const q = new URLSearchParams({ window: windowId });
   if (turn) q.set("again", String(turn));
@@ -122,11 +122,13 @@ function openStream() {
   stop = undefined;
   if (!hearing.size) return;
   opened = heard = Date.now();
+  spoke = false;
   const off = [
     onServerReplaced(() => void look(), stream()),
     eventStream(stream())((event) => {
       // Socket edits can continue when the stream carrying write failures stalls.
       heard = Date.now();
+      spoke = true;
       tell(event);
     }),
   ];
@@ -134,7 +136,15 @@ function openStream() {
     for (const f of off) f();
   };
 }
-/** Server-Sent Events: files, cells, runtimes, the log; one stream for the page, whichever connection it is. */
+/** The server has no stream for this window, though the page's may look open (a proxy can hold one that ended): another
+ *  one, which says anew what may run from here. A stream that nothing has come on yet is on its way, and waited for. */
+function renewStream() {
+  if (!spoke) return;
+  turn++;
+  if (id !== undefined) heardServer(stream(), id);
+  openStream();
+}
+/** The server's events (files, cells, runtimes, the log), over a WebSocket; one stream for the page, whichever connection it is. */
 export const listen: Listen = (f) => {
   hearing.add(f);
   if (hearing.size === 1) openStream();
@@ -159,6 +169,22 @@ const pending = new Set<AbortController>();
 export const serverName = stream;
 
 // ── who answers ──
+
+let takenBy = ""; // who took this guest out of the hub
+export const takenOutBy = () => takenBy;
+const takenOutError = () => Object.assign(new Error(hubGoneWords(takenBy).join(" ")), { status: 401 });
+/** Paperboat's answer to somebody who was taken out of a shared hub says who did it. */
+function takenOut(status: number, body: unknown): boolean {
+  const by = guest ? whoTookOut(status, body) : undefined;
+  if (by === undefined) return false;
+  takenBy = by;
+  return true;
+}
+
+/** Paperboat refuses a page that isn't signed in by the status alone (Malachite's own share says it too). */
+const signedOut = (status: number) => !!guest && status === 401;
+/** What a request throws while others' page can't go on. */
+const goneError = (g: Gone) => Object.assign(new Error(toast(GONE[g]).title), { id: GONE[g], status: 401 });
 
 /** The hub the page is on, on a request: the server answers for that hub only. */
 const onHub = (headers: Headers) => {
@@ -185,6 +211,8 @@ async function who(): Promise<{ way: Way; id?: string; moved?: boolean; left?: b
   }
   const gone = goneBy(j?.id);
   if (gone) return { way: gone };
+  if (takenOut(r.status, j)) return { way: "taken-out" };
+  if (signedOut(r.status)) return { way: "signed-out" };
   if (r.status >= 500) return { way: "lost" }; // something between here and there, with nothing behind it
   if (!r.ok || !j || j.workspace === undefined) return { way: "other" };
   const server = r.headers.get(SERVER_HEADER) ?? undefined,
@@ -207,7 +235,8 @@ export function look(): Promise<void> {
     else if (w.moved)
       tell({ type: "workspace" }); // a hub opened where there was none, and the page is about to hear it
     else if (w.way === "here") goOn(w.id);
-    else lose(w.way);
+    // who was taken out is told so until they are in again, whatever answers meanwhile
+    else lose(way === "taken-out" ? way : w.way);
   });
   return asking;
 }
@@ -256,11 +285,37 @@ export class NoAnswer extends Error {
   }
 }
 
-/** `fetch` from the page's own server and from no other. */
-export async function ask(input: string, init: RequestInit = {}): Promise<Response> {
-  const read = (init.method ?? "GET") === "GET";
-  if (way === "lost" || way === "other" || way === "switched") throw new NoAnswer(true, read);
+/** A request the page sends by another way than `ask`'s (a dropped file, which says how far it is), with what `ask` puts
+ *  on one: refused at once while the server isn't there, and the server looked for when no answer came. */
+export async function askBy(
+  input: string,
+  send: (url: string, headers: Record<string, string>) => Promise<Response>,
+): Promise<Response> {
+  if (way === "taken-out") throw takenOutError();
+  if (way === "lost" || way === "other" || way === "switched") throw new NoAnswer(true, false);
   if (way !== "here") throw Object.assign(new Error(toast(GONE[way]).title), { id: GONE[way], status: 401 });
+  const headers = onHub(new Headers());
+  if (id !== undefined) headers.set(SERVER_HEADER, id);
+  let r: Response;
+  try {
+    r = await send(appBase + input, Object.fromEntries(headers));
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    void look();
+    throw new NoAnswer(true, false);
+  }
+  await heardRefusal(r, false);
+  return r;
+}
+
+/** `fetch` from the page's own server and from no other. `waiting`: asked also by a page that waits for its own hub,
+ *  which asks for nothing but what is open and its own hub again (OtherPlace.tsx). */
+export async function ask(input: string, init: RequestInit = {}, waiting = false): Promise<Response> {
+  const read = (init.method ?? "GET") === "GET";
+  if (way === "lost" || way === "other" || (way === "switched" && !waiting)) throw new NoAnswer(true, read);
+  if (way === "taken-out") throw takenOutError();
+  // "switched" is here only for a request that a waiting window may make
+  if (way !== "here" && way !== "switched") throw goneError(way);
   const headers = onHub(new Headers(init.headers));
   if (id !== undefined) headers.set(SERVER_HEADER, id);
   const ctl = new AbortController(),
@@ -305,23 +360,38 @@ export async function ask(input: string, init: RequestInit = {}): Promise<Respon
     }
     id = from;
   }
-  // refused: the server is on another hub by now, and did nothing. The page hears it, and holds what was typed
+  const refused = await heardRefusal(r, read);
+  if (refused?.noStream) renewStream();
+  return r;
+}
+
+/** What a refusal says of the connection itself: the server is on another hub by now, and did nothing (the page hears
+ *  it, and holds what was typed), or Paperboat refused somebody who was taken out. Else the refusal's body. */
+async function heardRefusal(r: Response, read: boolean) {
   const refused =
-    r.status === 409
+    r.status === 409 || r.status === 401
       ? await r
           .clone()
           .json()
           .catch(() => undefined)
       : undefined;
+  if (takenOut(r.status, refused)) {
+    lose("taken-out");
+    throw takenOutError();
+  }
+  if (signedOut(r.status)) {
+    lose("signed-out");
+    throw goneError("signed-out");
+  }
   if (refused?.id === "malachite.msg.other-hub") {
     missed = true;
     void look();
     throw new NoAnswer(true, read);
   }
-  return r;
+  return refused;
 }
 
 /** A request refused because the sign-in ended or the hub was closed, or the event stream said so. */
 export function refusedAs(g: Gone | undefined) {
-  if (guest && g && way !== g) lose(g);
+  if (guest && g && way !== g && way !== "taken-out") lose(g);
 }

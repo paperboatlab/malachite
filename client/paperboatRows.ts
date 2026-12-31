@@ -11,7 +11,7 @@ export const usePaperboatRows = (o: {
   sharedView: SharedHub | undefined;
   openOther: (app: string) => void;
   openExample: (id: string) => void;
-  offerExample: (e: { id: string; name: string; pkg: string }) => void;
+  offerExample: (e: { id: string; name: string; package: string }) => void;
   /** A package was installed: its examples are among the window's now. */
   installed: (examples: Awaited<ReturnType<typeof api.examples>>) => void;
   show: ReturnType<typeof useToasts>["show"];

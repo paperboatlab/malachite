@@ -26,7 +26,7 @@ eval = "document.head.appendChild(document.createElement('style')).textContent =
 sleep = 3
 
 [[step]]
-click = { text = "cursors" }
+click = { css = ".pm-embed button[data-tip^=\"Measure\"]" }
 
 [[step]]
 hover = { text = "Fill test", in = { css = ".pm-doc" } }
@@ -40,19 +40,19 @@ eval = "const t = document.querySelector('.pb-results-box.cursors')?.innerText ?
 [[mark]]
 kind = "number"
 n = 1
-on = { css = ".pbrfacts" }
+on = { css = ".embedcard .pb-results-facts" }
 place = "top"
 
 [[mark]]
 kind = "number"
 n = 2
-on = { text = "time" }
+on = { text = "Time", in = { css = ".pm-embed" } }
 place = "left"
 
 [[mark]]
 kind = "number"
 n = 3
-on = { text = "cursors" }
+on = { css = ".pm-embed button[data-tip^=\"Measure\"]" }
 place = "top"
 
 [[mark]]
@@ -66,12 +66,12 @@ dy = 12
 [[mark]]
 kind = "number"
 n = 5
-on = { text = "signals" }
+on = { css = ".pm-embed .pb-plot-add" }
 place = "top"
 
 [[mark]]
 kind = "number"
 n = 6
-on = { label = "More", in = { css = ".pm-embed" }, nth = 1 }
+on = { css = ".pm-embed .pb-plot-morekey" }
 place = "right"
 dx = 14

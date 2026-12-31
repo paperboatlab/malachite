@@ -2,8 +2,8 @@
 // on <html>. What others can't do there isn't shown, or says why; the server refuses it all the same. In Malachite's own
 // window `guest` is null.
 import type { Command } from "@paperboatlab/ui";
-import type { HubData } from "@paperboatlab/ui/hub";
-import type { SettingsIO } from "@paperboatlab/ui/workspace";
+import { browserSettingsIO, sharedHubPage } from "@paperboatlab/ui/workspace";
+import { RUNTIMES } from "../shared/langs.ts";
 
 export const appBase = typeof document === "undefined" ? "" : (document.documentElement.dataset.base ?? "");
 const said = typeof document === "undefined" ? undefined : document.documentElement.dataset.guest;
@@ -80,7 +80,7 @@ export const unasked = (method: string, url: string): unknown => {
   const request = `${method} ${url.split("?")[0]}`;
   // a cell can still be written
   if (request === "GET /api/runtimes" && !guest.cells)
-    return { sessions: [], runtimes: ["julia", "python"].map((name) => ({ name, version: "" })) };
+    return { sessions: [], runtimes: Object.keys(RUNTIMES).map((name) => ({ name, version: "" })) };
   return structuredClone(NONE[request]);
 };
 
@@ -89,38 +89,21 @@ const OFF =
   /^(file\.(open|openFolder|recent|saveAs|closeWorkspace)|note\.(fromTemplate|makePackage|runtimes)|reader\.export|hub\.switch|example:.*)$/;
 const CELL_COMMANDS = /^note\.(runall|restart\..*)$/;
 
-/** Signs out of a hub shared by Paperboat, which holds the sign-in for every app; undefined where there is no sign-out:
- *  Malachite's own window and a `--share` page. */
-export const signOut = appBase
-  ? () => {
-      const form = document.createElement("form");
-      form.method = "post";
-      form.action = appBase.slice(0, -"malachite".length) + "auth/sign-out";
-      document.body.append(form);
-      form.submit();
-    }
-  : undefined;
-
-const fromHub = async (what: string) => {
-  const r = await fetch(`${appBase.slice(0, -"malachite".length)}api/launcher/${what}`);
-  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
-  return r.json();
-};
-/** What a shared hub holds, for the page's own hub window: the route of the Paperboat that shares it. */
-export const hubData = appBase ? (): Promise<HubData> => fromHub("overview") : undefined;
+/** The page of a hub shared by Paperboat, which holds the sign-in and the list for every app; none for Malachite's own
+ *  window and a `--share` page. */
+const hubPage = appBase ? sharedHubPage(appBase.slice(0, -"malachite".length)) : undefined;
+/** Signs out of the shared hub; undefined where there is no sign-out. */
+export const signOut = hubPage?.signOut;
+/** What a shared hub holds, for the page's own hub window. */
+export const hubData = hubPage?.hubData;
 /** Paperboat's list as others get it; none on a `--share` page. */
-export const guestList = async (): Promise<unknown> => (appBase ? (await fromHub("list")).rows : []);
+export const guestList = async (): Promise<unknown> => (hubPage ? hubPage.list() : []);
 
 /** The window's commands as others have them. */
 export const guestCommands = (commands: Command[]): Command[] => {
   if (!guest) return commands;
   const why = noCells();
-  return [
-    ...commands,
-    ...(signOut
-      ? [{ id: "file.signOut", label: "Sign out of shared hub", menu: "file", group: "session", run: signOut }]
-      : []),
-  ]
+  return [...commands, ...(hubPage ? [hubPage.signOutCommand] : [])]
     .filter((c) => (appBase && c.id === "hub.switch") || !OFF.test(c.id))
     .map((c) => (why && CELL_COMMANDS.test(c.id) ? { ...c, enabled: false, why } : c));
 };
@@ -128,22 +111,6 @@ export const guestCommands = (commands: Command[]): Command[] => {
 export const cellRestriction = (lang: string) =>
   cells === "julia" && lang !== "julia" ? "Only Julia is enabled in this hub." : noCells();
 
-const KEY = "malachite.guest.settings";
-const kept = (): Record<string, unknown> => {
-  try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "{}") ?? {};
-  } catch {
-    return {};
-  }
-};
-/** Others' settings (the theme, the sizes, the editor): in their own browser, never the computer's settings.json. */
-export const guestSettings: SettingsIO = {
-  get: async () => kept(),
-  put: async (patch) => {
-    const was = kept(),
-      { $fill: fill, ...set } = patch as Record<string, unknown>;
-    const now = { ...was, ...set, ...(fill ? was : {}), rev: (Number(was.rev) || 0) + 1 };
-    localStorage.setItem(KEY, JSON.stringify(now));
-    return now;
-  },
-};
+/** Others' settings (the theme, the sizes, the editor): in their own browser, never the computer's settings.json; one
+ *  place for every app of a shared hub. */
+export const guestSettings = browserSettingsIO();

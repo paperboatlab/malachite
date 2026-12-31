@@ -2,7 +2,7 @@
 import { toggleComment } from "@codemirror/commands";
 import { EditorView, type KeyBinding } from "@codemirror/view";
 import type { MenuEntry, useToasts } from "@paperboatlab/ui";
-import { paletteOf } from "@paperboatlab/ui/editor";
+import { type DocStates, paletteOf } from "@paperboatlab/ui/editor";
 import { folderOf } from "@paperboatlab/ui/hub";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { type RefObject, useEffect, useMemo, useRef } from "react";
@@ -10,6 +10,7 @@ import { cellAt } from "../shared/cells.ts";
 import { webCellHash } from "./cellHash.ts";
 import { backupPath } from "../shared/diagram.ts";
 import { patch, split } from "../shared/frontmatter.ts";
+import { RUNTIMES } from "../shared/langs.ts";
 import type { MessageId, Values } from "../shared/messages.ts";
 import { isWebAddress, linkAddress } from "../shared/wikilink.ts";
 import { isWebPicture } from "../shared/reader/embeds.ts";
@@ -27,6 +28,9 @@ import { tableEdit } from "./sourceTable.tsx";
 import { insertTable } from "./SourceTableBar.tsx";
 import type { Draft } from "./useDraft.ts";
 import { useTocLook } from "./tocLook.ts";
+import { type ChangedPicture, usePictureEditor } from "./Media.tsx";
+import type { SteadyKeys } from "./steadyKeys.ts";
+import type { KeptDrawings } from "./keptDrawings.ts";
 import type { Contents } from "../shared/reader/contents.ts";
 import type { tocFixes } from "./tocFixes.ts";
 
@@ -48,11 +52,17 @@ export type NoteEditingOf = {
   flush: RefObject<() => Promise<void>>;
   glance: (p: string) => void;
   items: Item[];
+  /** A key for each file that stays with it under a new name (steadyKeys.ts). */
+  keys: SteadyKeys;
+  drawings: KeptDrawings;
+  states: DocStates;
   locked: string | undefined;
   lockedRef: RefObject<string | undefined>;
   look: CodeLook;
   mode: Mode;
   note: NoteData | null;
+  /** Told the picture whose editor holds changes not saved. */
+  onPicture: (picture: ChangedPicture | undefined) => void;
   onLink: (target: string, missing: boolean, embed?: boolean) => number | void;
   open: (p: string, side?: boolean, view?: Mode, glance?: boolean) => void;
   openApp: (app: string, p: string, copy: boolean) => Promise<number | void>;
@@ -61,6 +71,8 @@ export type NoteEditingOf = {
   ro: boolean;
   runCell: (c: Cell) => void;
   runs: Record<string, Run>;
+  /** The runtimes the computer has that run cells: an Insert for each. */
+  runtimes: Lang[];
   show: ReturnType<typeof useToasts>["show"];
   stopCell: (c: Cell) => void;
 };
@@ -81,6 +93,7 @@ export function useNoteEditing(o: NoteEditingOf) {
     flush,
     glance,
     items,
+    keys,
     locked,
     lockedRef,
     look,
@@ -94,6 +107,7 @@ export function useNoteEditing(o: NoteEditingOf) {
     ro,
     runCell,
     runs,
+    runtimes,
     show,
     stopCell,
   } = o;
@@ -292,8 +306,16 @@ export function useNoteEditing(o: NoteEditingOf) {
     if (draft.current) await flush.current();
     if (!current || !clashed(current)) runCell(c); // which lines run waits for the answer
   };
+  const picture = usePictureEditor({
+    keys,
+    saved: (p) => {
+      reload();
+      show(toast("malachite.msg.media-saved", { path: p }));
+    },
+    unsaved: o.onPicture,
+  });
   // how an embed is drawn (embedViews.tsx): media, another kind of file, a run card, a diagram, a draft
-  const { mediaFor, renderEmbed } = embedViews({
+  const { mediaFor, renderEmbed, embedPath } = embedViews({
     note,
     current,
     items,
@@ -311,9 +333,12 @@ export function useNoteEditing(o: NoteEditingOf) {
     open,
     onLink,
     keepBackup,
-    reload,
     show,
     fail,
+    keys,
+    drawings: o.drawings,
+    states: o.states,
+    editPicture: picture.edit,
   });
   const editExt = useMemo(() => [editTables, dropExt], [editTables, dropExt]);
   const noteExt = editExt;
@@ -419,22 +444,14 @@ export function useNoteEditing(o: NoteEditingOf) {
     ask("");
   };
   const noteMenu = (at?: number | null): MenuEntry[] => [
-    {
-      id: "jl",
-      label: "Insert Julia cell",
-      icon: "add",
+    ...runtimes.map((lang) => ({
+      id: RUNTIMES[lang].short,
+      label: `Insert ${RUNTIMES[lang].name} cell`,
+      icon: "add" as const,
       disabled: !!note?.sealed || ro,
       why: locked ?? "It is sealed",
-      run: () => insertCell("julia", at),
-    },
-    {
-      id: "py",
-      label: "Insert Python cell",
-      icon: "add",
-      disabled: !!note?.sealed || ro,
-      why: locked ?? "It is sealed",
-      run: () => insertCell("python", at),
-    },
+      run: () => insertCell(lang, at),
+    })),
     {
       id: "table",
       label: "Insert table",
@@ -442,6 +459,14 @@ export function useNoteEditing(o: NoteEditingOf) {
       disabled: !!note?.sealed || ro,
       why: locked ?? "It is sealed",
       run: () => tableHere(at),
+    },
+    {
+      id: "callout",
+      label: "Insert callout",
+      icon: "note",
+      disabled: !!note?.sealed || ro || mode !== "blocks",
+      why: locked ?? (note?.sealed ? "It is sealed" : "In the note, not its source"),
+      run: () => blocksApi.current?.callout(),
     },
     {
       id: "algorithm",
@@ -477,6 +502,7 @@ export function useNoteEditing(o: NoteEditingOf) {
     },
   ];
   return {
+    pictureDialog: picture.dialog,
     blockRun,
     blocksApi,
     codePalette,
@@ -495,6 +521,7 @@ export function useNoteEditing(o: NoteEditingOf) {
     noteKeys,
     noteMenu,
     renderEmbed,
+    embedPath,
     setProps,
     toc,
   };

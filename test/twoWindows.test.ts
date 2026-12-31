@@ -8,8 +8,10 @@ import http from "node:http";
 import net from "node:net";
 import path from "node:path";
 import { test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
+import { toSvg } from "../shared/diagram.ts";
 import { CTRL, END, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
+import { png } from "./png.ts";
 import { fullGit } from "./standIn.ts";
 
 const NOTE = "# Shared\n\nalpha line\n\nmiddle line\n\nbeta line\n";
@@ -178,6 +180,115 @@ for (const pick of ["Keep mine", "Load from disk"] as const) {
   });
 }
 
+const told = (page: Page, name: string) => page.locator(".toast", { hasText: `Your changes to ${name} were replaced` });
+
+test("Keep mine: the window whose line it replaced is told, and Show them opens Versions at it", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const a = await t.open(),
+      b = await t.open();
+    await at(a, "middle line");
+    await at(b, "middle line");
+    await Promise.all([type(a, " from A"), type(b, " from B")]);
+    const asked = await Promise.any(
+      [a, b].map((p) =>
+        question(p)
+          .waitFor({ timeout: 10_000 })
+          .then(() => p),
+      ),
+    );
+    const [other, mine, theirs] = asked === a ? [b, "from A", "from B"] : [a, "from B", "from A"];
+    await waitForFile(t.file, (s) => s.includes(`middle line ${theirs}`), 10_000);
+    assert.equal(await told(other, "a.md").count(), 0, "nothing is replaced yet");
+    await question(asked).getByRole("button", { name: "Keep mine" }).click();
+    await waitForFile(t.file, NOTE.replace("middle line", `middle line ${mine}`), 10_000);
+    const toast = told(other, "a.md");
+    await toast.getByText("Keep mine was pressed in another window. Yours are in Versions.").waitFor();
+    assert.equal(await toast.count(), 1);
+    assert.equal(await told(asked, "a.md").count(), 0, "not the window that pressed it");
+    await toast.getByRole("button", { name: "Show them" }).click();
+    const version = other.locator('.panel[aria-label="Links"] .ver[aria-current]');
+    await version.getByRole("button", { name: "Restore" }).click();
+    const restore = other.getByRole("dialog", { name: /^Restore a\.md as it was/ });
+    await restore.getByText(`middle line ${theirs}`).waitFor();
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("Keep mine in a file that is no note: the other window sees what its version would bring back", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const code = path.join(t.hub, "m.py"),
+      CODE = "a = 1\nb = 2\n";
+    fs.writeFileSync(code, CODE);
+    const open = async () => {
+      const page = await (await t.browser.newContext()).newPage();
+      page.on("pageerror", (e) => t.errors.push(String(e)));
+      await page.goto(`${t.url}?open=m.py`);
+      await page.locator(".cm-content").getByText("b = 2").waitFor();
+      await page.locator(".cm-content").getByText("b = 2").click();
+      await page.keyboard.press(END);
+      return page;
+    };
+    const a = await open(),
+      b = await open();
+    await Promise.all([type(a, " # A"), type(b, " # B")]);
+    const ask = (p: Page) => p.getByRole("dialog", { name: "m.py changed on disk" });
+    const asked = await Promise.any(
+      [a, b].map((p) =>
+        ask(p)
+          .waitFor({ timeout: 10_000 })
+          .then(() => p),
+      ),
+    );
+    const [other, mine, theirs] = asked === a ? [b, "# A", "# B"] : [a, "# B", "# A"];
+    await waitForFile(code, (s) => s.includes(`b = 2 ${theirs}`), 10_000);
+    await ask(asked).getByRole("button", { name: "Keep mine" }).click();
+    await waitForFile(code, CODE.replace("b = 2", `b = 2 ${mine}`), 10_000);
+    await told(other, "m.py").getByRole("button", { name: "Show them" }).click();
+    const restore = other.getByRole("dialog", { name: /^Restore m\.py as it was/ });
+    await restore.getByText(`b = 2 ${theirs}`).waitFor();
+    assert.equal(await told(asked, "m.py").count(), 0);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("Load from disk replaces nobody's line: nobody is told", { skip, timeout: 90_000 }, async () => {
+  const t = await setup();
+  try {
+    const a = await t.open(),
+      b = await t.open();
+    await at(a, "middle line");
+    await at(b, "middle line");
+    await Promise.all([type(a, " from A"), type(b, " from B")]);
+    const asked = await Promise.any(
+      [a, b].map((p) =>
+        question(p)
+          .waitFor({ timeout: 10_000 })
+          .then(() => p),
+      ),
+    );
+    const theirs = asked === a ? "from B" : "from A";
+    await question(asked).getByRole("button", { name: "Load from disk" }).click();
+    await waitForFile(t.file, NOTE.replace("middle line", `middle line ${theirs}`), 10_000);
+    await a.waitForTimeout(1500);
+    for (const page of [a, b]) assert.equal(await told(page, "a.md").count(), 0);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 test("Keep mine while no version can be made writes nothing and says why; with room again it works", {
   skip: skip || (process.platform === "win32" && "a shell script stands in for Git"),
   timeout: 90_000,
@@ -188,7 +299,15 @@ test("Keep mine while no version can be made writes nothing and says why; with r
   try {
     const a = await t.open();
     const checkpoint = () =>
-      a.evaluate(async () => (await fetch("/api/versions/checkpoint", { method: "POST", body: "{}" })).json());
+      a.evaluate(async () =>
+        (
+          await fetch("/api/versions/checkpoint", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: "{}",
+          })
+        ).json(),
+      );
     await at(a, "middle line");
     disk.fill();
     await type(a, " mine");
@@ -1008,7 +1127,11 @@ test("after the trash is emptied, a new file of the name is not taken for the no
     await strip(a).filter({ hasText: "Moved to the trash" }).waitFor();
     await at(a, "beta line");
     await type(a, " HELD");
-    await a.evaluate(() => fetch("/api/trash/empty", { method: "POST" }).then((r) => r.status));
+    await a.evaluate(() =>
+      fetch("/api/trash/empty", { method: "POST", headers: { "content-type": "application/json" } }).then(
+        (r) => r.status,
+      ),
+    );
     fs.writeFileSync(t.file, other);
     await a.waitForTimeout(3000);
     await strip(a).waitFor();
@@ -1086,6 +1209,205 @@ test("a note renamed by a second server on the hub: the save goes to the new nam
     assert.deepEqual(t.errors, []);
   } finally {
     other?.kill();
+    await t.close();
+  }
+});
+
+const DRAWING = toSvg({ shapes: [{ id: "n1", kind: "box", x: 0, y: 0, w: 120, h: 44, text: "Tank" }], arrows: [] });
+
+test("a drawing open while another window renames or trashes it: what isn't saved stays, no old file is made", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const d = path.join(t.hub, "d.diagram.svg"),
+      e = path.join(t.hub, "e.diagram.svg");
+    fs.writeFileSync(d, DRAWING);
+    const a = await t.open(),
+      b = await t.open();
+    await file(a, "d.diagram.svg").dblclick();
+    const surf = a.locator(".dg-surf"),
+      save = a.getByRole("button", { name: /^Save\s*Esc$/ });
+    /** The drawing's one shape, its text written anew and not saved. */
+    const rewrite = async (text: string) => {
+      await surf.locator(".react-flow__node").first().dblclick();
+      await a.keyboard.press(`${MOD}+a`);
+      await a.keyboard.type(text);
+      await a.keyboard.press("Enter");
+      await surf.getByText(text).waitFor();
+    };
+    await rewrite("Pump");
+    assert.equal(await move(b, "d.diagram.svg", "e.diagram.svg"), 200);
+    await tab(a, "e.diagram.svg").waitFor();
+    await surf.getByText("Pump").waitFor({ timeout: 4000 }); // not drawn anew from the file
+    await save.click();
+    await waitForFile(e, (s) => s.includes(">Pump<"), 10_000);
+    assert.ok(!fs.existsSync(d), "the old name isn't made again");
+    // trashed: what isn't saved stays on screen, and Save writes nothing till it is back
+    await rewrite("Valve");
+    assert.equal(await toTrash(b, "e.diagram.svg"), 200);
+    await strip(a).filter({ hasText: "Moved to the trash" }).waitFor();
+    await save.click();
+    await a.getByText("e.diagram.svg not found").first().waitFor();
+    assert.ok(!fs.existsSync(e), "what is in the trash isn't made again");
+    await strip(a).getByRole("button", { name: "Restore" }).click();
+    await strip(a).waitFor({ state: "detached" });
+    await surf.getByText("Valve").waitFor({ timeout: 4000 });
+    await save.click();
+    await waitForFile(e, (s) => s.includes(">Valve<"), 10_000);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+/** A drawing's one shape on `surf`, its text written anew and not saved. */
+async function rewrite(page: Page, surf: Locator, text: string) {
+  await surf.locator(".react-flow__node").first().dblclick();
+  await page.keyboard.press(`${MOD}+a`);
+  await page.keyboard.type(text);
+  await page.keyboard.press("Enter");
+  await surf.getByText(text).waitFor();
+}
+/** To the trash from `page`'s window; the answer brings it back (`restore`). */
+const bin = (page: Page, path: string) =>
+  page.evaluate(async (body) => {
+    const headers = { "content-type": "application/json" };
+    return (await (await fetch("/api/trash", { method: "POST", headers, body })).json()).id as string;
+  }, JSON.stringify({ path }));
+const restore = (page: Page, id: string) =>
+  page.evaluate(async (body) => {
+    const headers = { "content-type": "application/json" };
+    return (await fetch("/api/trash/restore", { method: "POST", headers, body })).status;
+  }, JSON.stringify({ id }));
+
+test("a drawing edited inside a note stays through another window's rename and trash, and Done writes it", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const d = path.join(t.hub, "d.diagram.svg"),
+      e = path.join(t.hub, "e.diagram.svg");
+    fs.writeFileSync(d, DRAWING);
+    fs.writeFileSync(t.file, "# Shared\n\n![Diagram](d.diagram.svg)\n\nbeta line\n");
+    const a = await t.open(),
+      b = await t.open();
+    const figure = a.locator(".pm-doc .dg-fig"),
+      surf = a.locator(".pm-doc .dg-surf"),
+      done = a.getByRole("button", { name: /^Done\s*Esc$/ });
+    const edit = () => figure.getByRole("button", { name: "Edit" }).click();
+    await edit();
+    await rewrite(a, surf, "Pump");
+    assert.equal(await move(b, "d.diagram.svg", "e.diagram.svg"), 200);
+    await waitForFile(t.file, (s) => s.includes("e.diagram.svg"), 10_000); // the note's link follows
+    await surf.getByText("e.diagram.svg").waitFor({ timeout: 10_000 });
+    await surf.getByText("Pump").waitFor({ timeout: 4000 });
+    await done.click();
+    await waitForFile(e, (s) => s.includes(">Pump<"), 10_000);
+    assert.ok(!fs.existsSync(d), "the old name isn't made again");
+    // trashed: the note has no such file now, and the drawing stays open
+    await edit();
+    await rewrite(a, surf, "Valve");
+    const id = await bin(b, "e.diagram.svg");
+    await file(a, "e.diagram.svg").waitFor({ state: "detached" }); // this window has heard
+    await done.click();
+    await a.getByText("e.diagram.svg not found").first().waitFor();
+    await surf.getByText("Valve").waitFor({ timeout: 4000 });
+    assert.ok(!fs.existsSync(e), "what is in the trash isn't made again");
+    assert.equal(await restore(b, id), 200);
+    await file(a, "e.diagram.svg").waitFor();
+    await done.click();
+    await waitForFile(e, (s) => s.includes(">Valve<"), 10_000);
+    await figure.waitFor();
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a picture edited inside a note stays through another window's rename and trash, and Save writes it", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const p = path.join(t.hub, "p.png"),
+      q = path.join(t.hub, "q.png");
+    /** A PNG's width and height, as its header says them. */
+    const size = (f: string) => [16, 20].map((at) => fs.readFileSync(f).readUInt32BE(at));
+    fs.writeFileSync(p, png(60, 40, [204, 51, 51]));
+    fs.writeFileSync(t.file, "# Shared\n\n![The rig](p.png)\n\nbeta line\n");
+    const a = await t.open(),
+      b = await t.open();
+    const figure = a.locator(".pm-doc figure.media"),
+      editor = a.locator(".dialog.workbench"),
+      save = a.locator(".dialog.workbench .dialog-head button", { hasText: /^Save$/ });
+    const rotate = async () => {
+      await figure.hover();
+      await figure.getByRole("button", { name: "Edit (crop, rotate)" }).click();
+      await a.locator(".shot-image svg image").first().waitFor({ state: "attached" });
+      await a.getByRole("button", { name: "Rotate right" }).click();
+    };
+    await rotate();
+    assert.equal(await move(b, "p.png", "q.png"), 200);
+    await waitForFile(t.file, (s) => s.includes("q.png"), 10_000);
+    await a.locator('.dialog.workbench[aria-label="Edit q.png"]').waitFor({ timeout: 10_000 });
+    await save.click(); // still to be saved: the turn is kept
+    await editor.waitFor({ state: "detached", timeout: 15_000 });
+    assert.deepEqual(size(q), [40, 60]);
+    // and the note draws it as it is now
+    const picture = figure.locator("img");
+    for (let i = 0; (await picture.evaluate((el: HTMLImageElement) => el.naturalWidth)) !== 40; i++) {
+      assert.ok(i < 100, "the note still draws the old picture");
+      await a.waitForTimeout(100);
+    }
+    assert.ok(!fs.existsSync(p), "the old name isn't made again");
+    await rotate();
+    const id = await bin(b, "q.png");
+    await file(a, "q.png").waitFor({ state: "detached" });
+    await save.click();
+    await a.getByText("q.png not found").first().waitFor();
+    await editor.waitFor();
+    assert.ok(!fs.existsSync(q), "what is in the trash isn't made again");
+    assert.equal(await restore(b, id), 200);
+    await file(a, "q.png").waitFor();
+    await save.click();
+    await editor.waitFor({ state: "detached", timeout: 15_000 });
+    assert.deepEqual(size(q), [60, 40]); // turned twice from the first
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("Save as and Download copy of a trashed drawing write what is on screen", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const d = path.join(t.hub, "d.diagram.svg"),
+      f = path.join(t.hub, "f.diagram.svg");
+    fs.writeFileSync(d, DRAWING);
+    const a = await t.open(),
+      b = await t.open();
+    await file(a, "d.diagram.svg").dblclick();
+    const surf = a.locator(".dg-surf");
+    await rewrite(a, surf, "Pump");
+    assert.equal(await toTrash(b, "d.diagram.svg"), 200);
+    await strip(a).filter({ hasText: "Moved to the trash" }).waitFor();
+    assert.match(await downloaded(a), />Pump</);
+    await strip(a).getByRole("button", { name: "Save as…" }).click();
+    const dialog = a.getByRole("dialog", { name: "Save as" });
+    await dialog.getByRole("textbox").fill("f.diagram.svg");
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await waitForFile(f, (s) => s.includes(">Pump<"), 10_000);
+    assert.ok(!fs.existsSync(d), "the trashed one stays in the trash");
+    await tab(a, "f.diagram.svg").waitFor();
+    assert.deepEqual(t.errors, []);
+  } finally {
     await t.close();
   }
 });

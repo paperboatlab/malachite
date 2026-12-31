@@ -2,7 +2,7 @@
 // for sourceTable.tsx), the writes it makes through the editor (so Ctrl Z is the editor's), and a new table.
 import type { MessageId, Values } from "../shared/messages.ts";
 import type { EditorView } from "@codemirror/view";
-import { Key, Menu, type MenuEntry } from "@paperboatlab/ui";
+import { copyText, Key, Menu, type MenuEntry } from "@paperboatlab/ui";
 import { useState } from "react";
 import * as T from "../shared/pipeTable.ts";
 import { count } from "./viewFiles.ts";
@@ -112,9 +112,10 @@ export function TableBar({
       label: "Copy as tab-separated",
       icon: "copy",
       run: () => {
-        void navigator.clipboard?.writeText(T.toTsv(t)).then(
-          () => say("malachite.msg.table-copied", { rows: count(R + (t.header ? 1 : 0), "row") }),
-          () => say("malachite.msg.table-not-copied"),
+        void copyText(T.toTsv(t)).then((copied) =>
+          copied
+            ? say("malachite.msg.table-copied", { rows: count(R + (t.header ? 1 : 0), "row") })
+            : say("malachite.msg.table-not-copied"),
         );
       },
     },

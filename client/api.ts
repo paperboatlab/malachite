@@ -8,13 +8,14 @@ import type { TemplateShelf } from "./templateWords.ts";
 import type { Example, RuntimeSession } from "@paperboatlab/ui";
 import { editorFromToml } from "@paperboatlab/ui/editor";
 import { shownIn } from "./filesShown.ts";
+import type { Arranged, SlideFile, SlideSettings } from "../shared/slides.ts";
 import { withoutBom } from "../shared/text.ts";
 import type { Said } from "../shared/otherWindows.ts";
 import type { HubPlace } from "@paperboatlab/ui/hub";
 import type { FileOpReason, FileOps, Stamp } from "@paperboatlab/ui/files";
 import { httpSettingsIO, type SettingsIO, type AppSession, type RecentStore } from "@paperboatlab/ui/workspace";
 import type { RegistryApp } from "./files.tsx";
-import { ask, listen, NoAnswer, refusedAs, serverName, windowId } from "./connection.ts";
+import { ask, askBy, listen, NoAnswer, refusedAs, serverName, windowId } from "./connection.ts";
 import { goneBy, guest, guestSettings, noCells, unasked } from "./guest.ts";
 import { docsUrl } from "./help.ts";
 import type { Contents } from "../shared/reader/contents.ts";
@@ -129,14 +130,19 @@ export type Peek = { sessions: Session[]; runtimes: { name: string; version: str
  *  its trash entry gone; anything else the server's usual refusal. */
 const REASONS: Record<number, FileOpReason> = { 409: "taken", 404: "missing", 410: "trash-gone" };
 
-async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
+async function call<T>(method: string, url: string, body?: unknown, waiting = false): Promise<T> {
   const none = unasked(method, url); // from another computer (guest.ts): what it would be refused
   if (none !== undefined) return none as T;
-  const r = await ask(url, {
-    method,
-    headers: body ? { "content-type": "application/json" } : {},
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  const r = await ask(
+    url,
+    {
+      method,
+      // the server takes a change only as JSON, one that says nothing more included
+      headers: method === "GET" ? {} : { "content-type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    },
+    waiting,
+  );
   const j = await r.json().catch(() => ({ error: r.statusText }));
   // a refusal names its catalogue message (shared/messages.ts): its toast offers Learn more on the docs' page
   if (!r.ok) throw refused(r, j);
@@ -178,7 +184,47 @@ async function asked<T>(p: string, answer: Promise<T>): Promise<T> {
   return got;
 }
 
+/** `write` at a file's name; one renamed or moved since the page last heard is written under its new name. */
+async function following<T>(p: string, write: (p: string) => Promise<T>): Promise<T> {
+  try {
+    return await write(p);
+  } catch (e) {
+    const to = wentTo(e);
+    if (to === undefined) throw e;
+    return following(to, write);
+  }
+}
+
+/** Bytes into the hub: a new file gets a free name; `replace` sends the old one to the trash first, and "there" is
+ *  refused besides when that one was renamed, moved or is gone. */
+async function upload(p: string, body: Blob, replace: boolean | "there" = false) {
+  const over = replace ? `&replace=1${replace === "there" ? "&there=1" : ""}` : "";
+  const r = await ask(`/api/upload?path=${q(p)}${over}`, { method: "POST", body });
+  const j = await r.json().catch(() => ({ error: r.statusText }));
+  if (!r.ok) throw refused(r, j);
+  return j as { path: string };
+}
+
+/** A file dropped on Files, into a new one at `p`: `send` posts it (the kit's sendFile). Refused as "taken" where a
+ *  name is, and the kit takes the next free one. */
+async function addFile(p: string, send: (url: string, headers: Record<string, string>) => Promise<Response>) {
+  const r = await askBy(`/api/upload?path=${q(p)}&new=1`, send);
+  const j = await r.json().catch(() => ({ error: r.statusText }));
+  if (!r.ok) throw refused(r, j);
+  return j as { path: string; expect?: Stamp };
+}
+/** What a drop makes anew is "taken" only where the name is, and then tried under the next one: any other 409 (no hub
+ *  open, another server at this address) is said. */
+function onlyName(e: unknown): never {
+  const x = e as { id?: string; reason?: string };
+  if (x.reason === "taken" && x.id !== "malachite.msg.file-exists") x.reason = "refused";
+  throw e;
+}
+
 export const api = {
+  addFile: (p: string, send: Parameters<typeof addFile>[1]) => addFile(p, send).catch(onlyName),
+  addFolder: (p: string) =>
+    call<{ path: string; expect?: Stamp }>("POST", "/api/folder", { path: p, new: true }).catch(onlyName),
   hub: () => call<HubConf>("GET", "/api/hub"),
   hubs: () => call<KnownHub[]>("GET", "/api/hubs"),
   hubSet: (key: "name" | "author" | "keep" | "ignore", value: string) =>
@@ -248,6 +294,10 @@ export const api = {
   enter: (to: { id: string } | { path: string; make?: boolean } | Record<string, never>, said?: Said) =>
     call<Entered>("POST", "/api/workspace", { ...to, window: windowId, ...said }),
   hubNew: (name: string, said?: Said) => call<Entered>("POST", "/api/hubs/new", { name, window: windowId, ...said }),
+  /** For a window that waits for its own hub (OtherPlace.tsx): what is open now, and its hub opened again. */
+  openNow: () => call<{ workspace: Workspace | null }>("GET", "/api/workspace", undefined, true),
+  goBack: (path: string, said?: Said) =>
+    call<Entered>("POST", "/api/workspace", { path, window: windowId, ...said }, true),
   recent: () => call<RecentStore>("GET", "/api/recent"),
   opened: (p: string) => call("POST", "/api/recent", { path: p }),
   clearRecent: () => call("POST", "/api/recent/clear", {}),
@@ -292,6 +342,10 @@ export const api = {
     ),
   /** A .pst a note embeds: what it holds (server/station.ts) and the hub's flows on it. */
   station: (p: string) => call<Station>("GET", `/api/station?path=${q(p)}`),
+  /** What holds for all of a note's slides (server/slides.ts), and a change of it: what stands after it comes back. */
+  slides: (p: string) => call<SlideFile>("GET", `/api/slides?path=${q(p)}`),
+  setSlides: (p: string, set: Partial<SlideSettings> | { arrange: Arranged } | { unarrange: number }) =>
+    call<SlideFile>("PUT", `/api/slides?path=${q(p)}`, set),
   /** The Views page's files with their text: `.paperboat/views/*.toml` and any still in `views/` (server/hub.ts). */
   views: () => call<{ home: string; files: ViewFile[] }>("GET", "/api/views"),
   /** Writes a view file: the views' own write, the only one that may write in `.paperboat/views/`. */
@@ -302,14 +356,34 @@ export const api = {
   renameView: (from: string, to: string, name: string) =>
     call<{ path: string }>("POST", "/api/view/rename", { from, to, name }),
   /** Writes the file; `mtime` is the one it has now (its watcher event says the same). `base`: the text the new one
-   *  was made on; refused (409, `movedOn` reads the text there now) when the file holds another by now. */
-  save: (p: string, text: string, base?: string) =>
+   *  was made on; refused (409, `movedOn` reads the text there now) when the file holds another by now. `over`: it
+   *  writes over another's lines, as Keep mine was answered, and the other windows are told. */
+  save: (p: string, text: string, base?: string, over?: boolean) =>
     asked(
       p,
       call<{ mtime?: number }>("PUT", `/api/note?path=${q(p)}`, {
         text,
         ...(base !== undefined ? { base: textHash(base) } : {}),
+        ...(over && { over: windowId }),
       }),
+    ),
+  /** A drawing's file, under the name it has by now. `base`: the text it was drawn on, so a file changed meanwhile is
+   *  refused (409, `movedOn`; `at` on the error is the name asked); none: a new drawing, written where there is none. */
+  saveDrawing: (p: string, text: string, base?: string, over?: boolean) =>
+    following(p, (at) =>
+      asked(
+        at,
+        call("PUT", `/api/note?path=${q(at)}`, {
+          text,
+          ...(base !== undefined && { base: textHash(base) }),
+          ...(over && { over: windowId }),
+        }),
+      ).then(
+        () => at,
+        (e) => {
+          throw Object.assign(e, { at });
+        },
+      ),
     ),
   /** A file a link names, not written yet, from its starter (shared/starters.ts). */
   createFile: (p: string) => call<{ path: string; dirs: string[]; expect?: Stamp }>("POST", "/api/create", { path: p }),
@@ -369,6 +443,14 @@ export const api = {
       path: p,
       to,
     }),
+  /** A note's PDF written to `to` (a full path), where Save asked. */
+  notePdf: async (to: string, pdf: Uint8Array) => {
+    const body = new Blob([pdf as BlobPart], { type: "application/pdf" });
+    const r = await ask(`/api/reader/note-pdf?to=${q(to)}`, { method: "POST", body });
+    const j = await r.json().catch(() => ({ error: r.statusText }));
+    if (!r.ok) throw refused(r, j);
+    return j as { to: string; shown: string };
+  },
   log: () => call<LogEvent[]>("GET", "/api/log?limit=300"),
   run: (p: string, hash: string) => call<Run>("POST", "/api/run", { path: p, hash }),
   /** Every cell of the note, in order; after one fails the rest are skipped. */
@@ -401,13 +483,10 @@ export const api = {
   },
   /** A file's bytes; `v` (its mtime) makes a changed file load again. */
   raw: (p: string, v?: number) => appBase + `/api/raw?path=${q(p)}${v ? `&v=${Math.round(v)}` : ""}`,
-  /** Bytes into the hub: a new file gets a free name; `replace` sends the old one to the trash first. */
-  upload: async (p: string, body: Blob, replace = false) => {
-    const r = await ask(`/api/upload?path=${q(p)}${replace ? "&replace=1" : ""}`, { method: "POST", body });
-    const j = await r.json().catch(() => ({ error: r.statusText }));
-    if (!r.ok) throw refused(r, j);
-    return j as { path: string };
-  },
+  upload,
+  /** A picture's editor writes over the file it opened, whatever it holds by now: under its new name if it was renamed or
+   *  moved since, refused (404) if it is gone. */
+  uploadOver: (p: string, body: Blob) => following(p, (at) => upload(at, body, "there")),
 };
 
 /** settings.json through the kit, from the server as it is named now (connection.ts). */

@@ -27,13 +27,14 @@ import {
   type NodeProps,
   type OnConnect,
 } from "@xyflow/react";
-import { commandKey, describe, Key } from "@paperboatlab/ui";
+import { commandKey, composing, describe, Key } from "@paperboatlab/ui";
 import { usePortsMeasured, useUndo } from "@paperboatlab/ui/canvas";
 import type { DocStates } from "@paperboatlab/ui/editor";
 import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -57,6 +58,8 @@ import {
   type Kind,
   type Shape,
 } from "../shared/diagram.ts";
+import type { KeptDrawings } from "./keptDrawings.ts";
+import type { SteadyKeys } from "./steadyKeys.ts";
 
 type SN = Node<{ kind: Kind; text: string }, "shape">;
 type AE = Edge<{ text: string }, "arrow">;
@@ -178,6 +181,7 @@ function TextInput({
       onFocus={(e) => e.currentTarget.select()}
       onKeyDown={(e) => {
         e.stopPropagation();
+        if (composing(e)) return;
         if (e.key === "Escape" || (e.key === "Enter" && (commandKey(e) || !onLive))) {
           e.preventDefault();
           back(e.currentTarget);
@@ -299,9 +303,18 @@ type SurfaceProps = {
   onDone: (d: Diagram) => void;
   onCancel?: () => void;
   states?: DocStates;
+  /** What the file has, where `diagram` may be a kept one with more in it. A canvas with nothing of its own unsaved
+   *  follows it. */
+  saved?: Diagram;
+  /** Told the drawing while it differs from `saved`, and nothing once it doesn't. */
+  onUnsaved?: (d: Diagram | undefined) => void;
 };
 
-function Surface({ diagram, path, readOnly: ro = false, focus, done, onDone, onCancel, states }: SurfaceProps) {
+/** `d` as a canvas gives it back, to tell two drawings apart. */
+const asDrawn = (d: Diagram) => JSON.stringify(fromFlow(...toFlow(d)));
+
+function Surface(props: SurfaceProps) {
+  const { diagram, path, readOnly: ro = false, focus, done, onDone, onCancel, states, saved, onUnsaved } = props;
   const readOnly = ro || diagram.over !== undefined; // more shapes than it reads: a save would drop the rest
   const [init] = useState(() => toFlow(diagram));
   const [nodes, setNodes] = useState<SN[]>(init[0]);
@@ -463,6 +476,24 @@ function Surface({ diagram, path, readOnly: ro = false, focus, done, onDone, onC
   }, [nodes]);
 
   const finish = () => onDone(fromFlow(nodes, edges));
+  const file = JSON.stringify(saved ?? diagram);
+  const has = useMemo(() => asDrawn(JSON.parse(file) as Diagram), [file]);
+  const had = useRef(has);
+  useLayoutEffect(() => {
+    const now = fromFlow(nodes, edges),
+      is = JSON.stringify(now);
+    if (had.current !== has) {
+      const follows = is === had.current && is !== has; // the file changed under a drawing with nothing unsaved
+      had.current = has;
+      if (follows) {
+        const [n, e] = toFlow(JSON.parse(has) as Diagram);
+        setNodes(n);
+        setEdges(e);
+        return;
+      }
+    }
+    if (!readOnly) onUnsaved?.(is === has ? undefined : now);
+  }, [nodes, edges, has]);
   const keys = (e: KeyboardEvent) => {
     const tag = (e.target as HTMLElement).tagName;
     if (tag === "INPUT" || tag === "TEXTAREA") return; // the text being written: the canvas's keys are not its own
@@ -757,9 +788,18 @@ function Unreadable({ path, start }: { path: string; start?: () => void }) {
 }
 const EMPTY: Diagram = { shapes: [], arrows: [] };
 
-/** A note's diagram, as the note draws it: the picture, its alt text and file, and Edit, which opens the surface in its place. */
+/** A note's diagram, as the note draws it: the picture, its alt text and file, and Edit, which opens the surface in its
+ *  place. It stays this component while its file isn't there (`path` null: `missing` is drawn), so an open surface stays,
+ *  with what isn't saved, when the file is renamed, trashed or restored; what wasn't saved when the note was left is
+ *  open again when it shows. */
 export function DiagramEmbed({
   path,
+  file,
+  note,
+  missing,
+  keys,
+  drawings,
+  states,
   alt,
   src,
   readOnly,
@@ -768,43 +808,76 @@ export function DiagramEmbed({
   backup,
   why,
 }: {
-  path: string;
+  path: string | null;
+  /** The drawing's file, written or not. */
+  file: string;
+  /** The note it is drawn in. */
+  note: string;
+  missing: ReactNode;
+  /** The window's keys for files: the open surface's file is found under a new name. */
+  keys: SteadyKeys;
+  drawings: KeptDrawings;
+  states?: DocStates;
   alt: string;
   src: string;
   readOnly: boolean;
-  load: () => Promise<string>;
-  save: (d: Diagram) => Promise<unknown>;
-  backup: (text: string) => Promise<unknown>;
+  load: (path: string) => Promise<string>;
+  /** `base`: the file's text it was drawn on; none: written where there is no file. False: what was drawn stays. */
+  save: (d: Diagram, path: string, base?: string) => Promise<boolean>;
+  backup: (path: string, text: string) => Promise<unknown>;
   why?: string;
 }): ReactNode {
-  const [d, setD] = useState<Diagram | null>(null);
+  type Open = { d: Diagram; base?: string; key: number; path: string; taken: number };
+  const opening = (d: Diagram, p: string, base?: string): Open => ({
+    d,
+    base,
+    key: keys.of(p),
+    path: p,
+    taken: drawings.taken(p),
+  });
+  const [open, setOpen] = useState<Open | null>(() => {
+    const kept = drawings.of(file);
+    return kept?.in === note ? opening(kept.d, file, kept.base) : null;
+  });
   const [broken, setBroken] = useState<string | null>(null);
   const [v, setV] = useState(0);
-  // a failed save keeps the drawing open
-  if (d)
+  const start = (d: Diagram, p: string, base?: string) => setOpen(opening(d, p, base));
+  const at = open ? (keys.at(open.key) ?? open.path) : file;
+  // a failed save keeps the drawing open; one whose file's drawing was taken instead is over
+  if (open && open.taken === drawings.taken(at)) {
+    const base = drawings.base(at, open.base);
     return (
       <DiagramSurface
-        diagram={d}
-        path={path}
+        diagram={open.d}
+        saved={(base !== undefined && fromSvg(base)) || EMPTY}
+        onUnsaved={(d) => drawings.put(at, d && { d, base, in: note })}
+        states={states}
+        path={at}
         focus
         done="Done"
         onDone={(n) => {
-          void save(n).then(
-            () => {
-              setD(null);
-              setV(Date.now());
-            },
-            () => {},
-          );
+          void save(n, at, base).then((done) => {
+            if (!done) return;
+            setOpen(null);
+            setV(Date.now());
+          });
         }}
-        onCancel={() => setD(null)}
+        onCancel={() => {
+          drawings.drop(at);
+          states?.drop(at); // nor does Undo bring it back
+          setOpen(null);
+        }}
       />
     );
+  }
+  if (path === null) return missing;
   const edit = () => {
     if (!readOnly)
-      void load().then((s) => {
+      void load(path).then((s) => {
+        const kept = drawings.of(path); // drawn on already, in its tab: that one goes on
+        if (kept) return start(kept.d, path, kept.base);
         const r = fromSvg(s);
-        if (r) setD(r);
+        if (r) start(r, path, s);
         else setBroken(s);
       });
   };
@@ -830,10 +903,10 @@ export function DiagramEmbed({
         <Unreadable
           path={path}
           start={() => {
-            void backup(broken).then(
+            void backup(path, broken).then(
               () => {
                 setBroken(null);
-                setD(EMPTY);
+                start(EMPTY, path, broken);
               },
               () => {},
             );
@@ -845,7 +918,8 @@ export function DiagramEmbed({
 }
 
 /** A .diagram.svg opened on its own: the surface, Save writing the file back (view-only in an example); a picture
- *  without Malachite's metadata is `plain` (an image, as any SVG), and one whose metadata won't read says so. */
+ *  without Malachite's metadata is `plain` (an image, as any SVG), and one whose metadata won't read says so.
+ *  Keyed by the caller for its file, and by the same key under a new name: what is drawn stays through a rename. */
 export function DiagramFile({
   path,
   text,
@@ -854,18 +928,25 @@ export function DiagramFile({
   backup,
   plain,
   states,
+  drawings,
 }: {
   states?: DocStates;
+  drawings: KeptDrawings;
   path: string;
   text: string | null;
   readOnly: boolean;
-  save: (d: Diagram) => Promise<unknown>;
+  /** `base`: the file's text it was drawn on. False: what was drawn stays. */
+  save: (d: Diagram, base: string) => Promise<boolean>;
   backup: (text: string) => Promise<unknown>;
   plain: ReactNode;
 }): ReactNode {
-  const [fresh, setFresh] = useState<string | null>(null); // started over: the path whose drawing is new
+  const [fresh, setFresh] = useState(false); // started over: its drawing is new
+  const kept = drawings.of(path);
+  const taken = drawings.taken(path);
+  const [opened] = useState(() => ({ d: kept?.d, taken })); // what wasn't saved when the tab was left
   if (text === null) return null;
-  const d = fresh === path ? EMPTY : fromSvg(text);
+  const base = kept?.base ?? text;
+  const d = fresh ? EMPTY : fromSvg(base);
   if (!d && !text.includes('<metadata id="malachite-diagram">')) return plain;
   if (!d)
     return (
@@ -879,7 +960,7 @@ export function DiagramFile({
                 ? undefined
                 : () => {
                     void backup(text).then(
-                      () => setFresh(path),
+                      () => setFresh(true),
                       () => {},
                     );
                   }
@@ -891,14 +972,16 @@ export function DiagramFile({
   return (
     <div className="dg-file">
       <DiagramSurface
-        key={`${path}${fresh === path ? ":new" : ""}`}
-        diagram={d}
+        key={`${fresh ? "new" : "read"} ${taken}`}
+        diagram={fresh || opened.taken !== taken ? d : (opened.d ?? d)}
+        saved={d}
+        onUnsaved={(n) => drawings.put(path, n && { d: n, base, in: path })}
         path={path}
         states={states}
         readOnly={readOnly}
         done="Save"
         onDone={(n) => {
-          void save(n).then(() => setFresh(null));
+          void save(n, base).then((done) => done && setFresh(false));
         }}
       />
     </div>

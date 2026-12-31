@@ -20,7 +20,7 @@
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
   "javascript": { "formatter": { "quoteStyle": "double", "semicolons": "always" } },
-  // the workflows keep their one-line `with: { … }` maps; scripts/lint-workflows.sh checks them
+  // the workflows keep their one-line `with: { … }` maps; the lint-workflows action checks them
   "yaml": { "formatter": { "enabled": false } },
   // prose and the round-trip fixtures (test/roundtrip/, kept byte for byte) are not reformatted
   "markdown": { "formatter": { "enabled": false } },

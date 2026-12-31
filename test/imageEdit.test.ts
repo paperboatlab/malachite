@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { END, makeHub, skip, startApp, tempDir, waitForFile } from "./browser.ts";
+import { END, makeHub, skip, startApp, tempDir, type Told, TOLD, waitForFile } from "./browser.ts";
 import { png } from "./png.ts";
 
 const NOTE = "# Pictures\n\n![[pics/rig.png|The rig]]\n";
@@ -65,7 +65,7 @@ test("Edit opens the picture editor; the pen and the crop are saved to the file;
     await waitForFile(note, typed);
     await figure.hover();
     await figure.getByRole("button", { name: "Edit (crop, rotate)" }).click();
-    const editor = page.locator(".pb-imgedit");
+    const editor = page.locator(".dialog.workbench");
     await editor.waitFor({ timeout: 15_000 });
     await page.locator(".shot-image svg image").first().waitFor({ state: "attached" });
     assert.equal(await editor.getAttribute("aria-label"), "Edit rig.png");
@@ -126,13 +126,103 @@ test("Edit opens the picture editor; the pen and the crop are saved to the file;
       [0.1, 0.1],
       [0.6, 0.6],
     ]);
-    await page.locator(".pb-imgedit-foot button", { hasText: /^Save$/ }).click();
+    await page.locator(".dialog.workbench .dialog-head button", { hasText: /^Save$/ }).click();
     await editor.waitFor({ state: "detached", timeout: 15_000 });
     const cropped = await look(page, "pics/rig.png", 5, 5);
     assert.ok(cropped.w < 600 && cropped.h < 400, `the file is cropped: ${cropped.w} × ${cropped.h}`);
     assert.deepEqual(errors, [], "no script error");
   } finally {
     await close();
+  }
+});
+
+test("the window's close asks only while something in the picture editor is changed and not saved", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const tmp = tempDir("malachite-imgask-"),
+    hub = makeHub(path.join(tmp, "hub"), { id: "h_imgask", name: "Pictures" }),
+    file = path.join(hub, "rig.png");
+  const bytes = png(600, 400, [204, 51, 51]);
+  fs.writeFileSync(file, bytes);
+  fs.writeFileSync(path.join(hub, "pictures.md"), "# Pictures\n\n![[rig.png|The rig]]\n");
+  const app = await startApp(hub, { tmp });
+  try {
+    const page = await app.browser.newPage({ viewport: { width: 1280, height: 860 } });
+    await page.addInitScript(TOLD);
+    await page.goto(`${app.url}?open=pictures.md&mode=blocks`);
+    const figure = page.locator(".pm-doc figure.media").first(),
+      editor = page.locator(".dialog.workbench");
+    const edit = async () => {
+      await figure.hover();
+      await figure.getByRole("button", { name: "Edit (crop, rotate)" }).click();
+      await page.locator(".shot-image svg image").first().waitFor({ state: "attached" });
+    };
+    const asks = () => page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+    const named = () => page.evaluate(() => (window as unknown as Told).named ?? []);
+    /** The Paperboat window's Save in its question. */
+    const save = () =>
+      page.evaluate(() =>
+        (window as unknown as Told).saveNamed().then(
+          () => "saved",
+          (e: Error) => e.message,
+        ),
+      );
+    const turn = () => page.getByRole("button", { name: "Rotate right" }).click();
+    await edit();
+    assert.deepEqual([await asks(), await named()], [false, []], "opened, nothing done: nothing to ask about");
+    await turn();
+    await page.waitForFunction(() => (window as unknown as Told).named?.length === 1);
+    assert.deepEqual([await asks(), await named()], [true, ["rig.png"]]);
+    await page.locator(".dialog.workbench .dialog-head button", { hasText: /^Reset$/ }).click();
+    await page.waitForFunction(() => (window as unknown as Told).named?.length === 0);
+    assert.equal(await asks(), false, "back as it was");
+    await turn();
+    await editor.getByRole("button", { name: "Close", exact: true }).click();
+    await page.getByRole("button", { name: "Discard" }).click();
+    await editor.waitFor({ state: "detached" });
+    assert.deepEqual([await asks(), await named()], [false, []], "given up");
+    await edit();
+    await turn();
+    await page.locator(".dialog.workbench .dialog-head button", { hasText: /^Save$/ }).click();
+    await editor.waitFor({ state: "detached", timeout: 15_000 });
+    assert.ok(!fs.readFileSync(file).equals(bytes), "written");
+    assert.deepEqual([await asks(), await named()], [false, []], "saved");
+
+    // the question's Save writes it as the editor's would
+    const saved = fs.readFileSync(file);
+    await edit();
+    await turn();
+    await page.waitForFunction(() => (window as unknown as Told).named?.length === 1);
+    assert.equal(await save(), "saved");
+    await editor.waitFor({ state: "detached", timeout: 15_000 });
+    assert.ok(!fs.readFileSync(file).equals(saved), "written");
+    await page.waitForFunction(() => (window as unknown as Told).named?.length === 0);
+    assert.equal(await asks(), false);
+
+    // one that can't be written: the editor says why under the picture, the question says the same, and no toast
+    const kept = fs.readFileSync(file);
+    await edit();
+    await turn();
+    await page.waitForFunction(() => (window as unknown as Told).named?.length === 1);
+    fs.chmodSync(file, 0o444);
+    const why = await save();
+    assert.equal(why, "rig.png is read-only");
+    const said = editor.getByRole("alert"),
+      toasts = page.locator(".toast.failed");
+    assert.equal(await said.textContent(), why);
+    assert.deepEqual([await asks(), await named()], [true, ["rig.png"]]);
+    assert.ok(fs.readFileSync(file).equals(kept), "as it was");
+    assert.equal(await toasts.count(), 0, "said once");
+    // the editor's own Save says it in the same place
+    await turn();
+    await said.waitFor({ state: "detached" });
+    await page.locator(".dialog.workbench .dialog-head button", { hasText: /^Save$/ }).click();
+    await said.waitFor();
+    assert.equal(await said.textContent(), why);
+    assert.equal(await toasts.count(), 0, "said once");
+  } finally {
+    await app.close();
   }
 });
 
@@ -161,7 +251,7 @@ test("a drawing with a viewBox and no size of its own, on a line of its own: dra
       .click();
     const pictures = page.locator(".pm-doc figure.media img");
     await pictures.nth(2).waitFor();
-    await page.locator(".pm-doc img[data-unsized]").waitFor();
+    await page.locator(".pm-doc img.unsized").waitFor();
     const widths = await pictures.evaluateAll(async (all) => {
       await Promise.all(all.map((el) => (el as HTMLImageElement).decode()));
       return all.map((el) =>
@@ -173,7 +263,7 @@ test("a drawing with a viewBox and no size of its own, on a line of its own: dra
     // one with a size, or only a width, keeps it, and its figure is no wider: Full screen stays at its corner
     assert.deepEqual(sized.slice(0, 2), [200, 200]);
     assert.deepEqual(narrow.slice(0, 2), [120, 120]);
-    assert.equal(await page.locator(".pm-doc img[data-unsized]").count(), 1);
+    assert.equal(await page.locator(".pm-doc img.unsized").count(), 1);
   } finally {
     await app.close();
   }

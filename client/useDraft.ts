@@ -11,13 +11,12 @@
 import type { Had, LiveSession } from "./liveSession.ts";
 import type { Toast } from "@paperboatlab/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { baseName, useUnsavedFiles } from "@paperboatlab/ui/workspace";
+import { baseName } from "@paperboatlab/ui/workspace";
 import { api, movedOn, NoAnswer, wentTo } from "./api.ts";
 import { clashTitle } from "./ClashDialog.tsx";
 import { sameNote } from "./editor/mergeDoc.ts";
 import { extOf } from "./files.tsx";
 import { toast } from "./help.ts";
-import { useOtherWindows } from "./otherWindows.ts";
 import { merge3 } from "@paperboatlab/collab/merge";
 
 export type Draft = { path: string; text: string };
@@ -29,8 +28,10 @@ export function useDraft(o: {
   session?: (path: string) => LiveSession | undefined;
   /** Why nothing here may be saved (an example), read as a save starts. */
   locked: () => string | undefined;
-  /** A file saved by this page. */
-  onSaved: (path: string) => void;
+  /** A file saved by this page; `text`: what it holds now, when this page sent it. */
+  onSaved: (path: string, text?: string) => void;
+  /** A save of this page's made a file's text `now`, typed on `was`. */
+  wrote: (path: string, was: string, now: string) => void;
   /** A save said its file is called `to` now: the whole window follows (and calls `moved` here). */
   onMoved: (from: string, to: string) => void;
   /** The files that aren't there any more, to which nothing is written (useGone.ts). */
@@ -86,6 +87,8 @@ export function useDraft(o: {
   const refused = useRef(new Map<string, string>());
   /** The files with an answer being carried out: their saves wait for it, and ask nothing meanwhile. */
   const answering = useRef(new Map<string, Promise<void>>());
+  /** The files whose next save writes over another's lines, as Keep mine was answered: the server tells the others. */
+  const over = useRef(new Set<string>());
   const saved = useRef(""); // "<path>:<mtime>" of this page's last save: its watcher event is not news
   const failures = useRef(new Map<string, { id: number; detail?: string }>());
   /** Why the last save of each file didn't work, for whoever asked to save all before closing the window. */
@@ -106,6 +109,7 @@ export function useDraft(o: {
         held.current.delete(path);
         unsure.current.delete(path);
         refused.current.delete(path);
+        over.current.delete(path);
         markUnsent(path, false);
         setClash((c) => (c === path ? null : c));
         if (kept.current.delete(path)) mark();
@@ -123,6 +127,7 @@ export function useDraft(o: {
     held.current.clear();
     unsure.current.clear();
     refused.current.clear();
+    over.current.clear();
     disk.current.clear();
     failures.current.clear();
     setClash(null);
@@ -211,11 +216,13 @@ export function useDraft(o: {
             asked = p;
           try {
             // renamed while it was on its way (`moved`): what follows is said of its new name
-            const r = await api.save(p, text, base).finally(() => {
+            const r = await api.save(p, text, base, over.current.has(p)).finally(() => {
               p = saving.current ?? p;
             });
             saved.current = `${p}:${r.mtime}`;
+            over.current.delete(p);
             unsure.current.delete(p);
+            on.current.wrote(p, base ?? "", text);
             break;
           } catch (e) {
             const to = wentTo(e);
@@ -246,9 +253,13 @@ export function useDraft(o: {
                   return !m.clashes && m.text === theirs;
                 });
             unsure.current.delete(p);
-            if (arrived !== undefined) disk.current.set(p, arrived);
+            if (arrived !== undefined) {
+              on.current.wrote(p, base, arrived);
+              disk.current.set(p, arrived);
+            }
             const m = merge3(arrived ?? base, mine, theirs);
             if (m.clashes) {
+              over.current.delete(p); // asked again
               held.current.set(p, theirs);
               setClash(p);
               return;
@@ -264,7 +275,7 @@ export function useDraft(o: {
           mark();
         }
         if (draft.current?.path === p && draft.current.text === text) dropDraft(); // typed on while it saved: that stays to save next
-        on.current.onSaved(p);
+        on.current.onSaved(p, text);
         savedAgain(p);
       } catch (e) {
         markUnsent(p, textOf(p) !== undefined); // not: dropped while it was on its way
@@ -388,6 +399,7 @@ export function useDraft(o: {
             map.current.set(at(p), v);
           }
       if (draft.current) draft.current = { ...draft.current, path: at(draft.current.path) };
+      over.current = new Set([...over.current].map(at));
       if (saving.current) saving.current = at(saving.current);
       for (const names of askedFor.current) names.forEach((p, i) => (names[i] = at(p)));
       setClash((c) => c && at(c));
@@ -451,7 +463,10 @@ export function useDraft(o: {
         take(p, mine, m.text, theirs, pick === "theirs");
         answering.current.delete(p); // this save is the answer's own
         if (m.text === theirs) dropDraft(p);
-        else await send(p);
+        else {
+          if (pick === "mine") over.current.add(p);
+          await send(p);
+        }
       } finally {
         answering.current.delete(p);
         done();
@@ -480,18 +495,11 @@ export function useDraft(o: {
     if (left) void send(p);
     return left;
   };
-  // Closing or leaving the page asks while something typed isn't saved; a Paperboat window names the files and offers
-  // to save them.
+  // why a text isn't saved, for whoever asks before something closes (keptDrawings.ts `useAsked`)
   const whyNot = (p: string) =>
     on.current.gone.has(p) ? on.current.gone.words(p) : held.current.has(p) ? clashTitle(p) : whys.current.get(p);
-  useUnsavedFiles(unsavedFiles().map(baseName), async () => {
-    await saveAll();
-    const why = unsavedFiles().map(whyNot).find(Boolean);
-    if (why) throw new Error(why);
-  });
-  // another window that closes or switches the hub hears of the same files
-  useOtherWindows({ unsavedFiles, textOf, saveAll, dropDraft, whyNot });
   return {
+    whyNot,
     liveText,
     liveFailed,
     liveEnded,

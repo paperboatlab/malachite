@@ -4,11 +4,11 @@
 // for the browser to download.
 import path from "node:path";
 import { reveal } from "@paperboatlab/ui/app-server";
+import { saveAt } from "../exportFile.ts";
 import { HubError } from "../hub.ts";
 import { tilde } from "../knownHubs.ts";
 import { noteHtml } from "../noteHtml.ts";
 import { exportSite, rememberSite, siteFolder } from "../site.ts";
-import fs from "node:fs";
 import { say } from "../../shared/messages.ts";
 import type { HubCtx, Routes } from "./context.ts";
 
@@ -44,7 +44,7 @@ export const siteRoutes: Routes<HubCtx> = {
       throw new HubError(
         say("malachite.msg.bad-request", { why: "where to save the page, a full path to an .html file" }),
       );
-    fs.writeFileSync(to, page.html);
+    saveAt(ctx.hub.root, to, page.html);
     return { name, to, shown: tilde(to) };
   },
 };

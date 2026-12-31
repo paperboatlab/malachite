@@ -1,7 +1,7 @@
 {
   "schema": "paperboat-help-ids/1",
   "app": "malachite",
-  "version": "0.19.1",
+  "version": "0.21.0",
   "ids": [
     {
       "id": "malachite.page.start",
@@ -718,6 +718,11 @@
       "title": "{key} is not a property to set"
     },
     {
+      "id": "malachite.msg.bad-slide-setting",
+      "kind": "message",
+      "title": "{key} can't be set to that"
+    },
+    {
       "id": "malachite.msg.sealed-cards",
       "kind": "message",
       "title": "{path} is sealed: its cards keep their outputs"
@@ -751,6 +756,11 @@
       "id": "malachite.msg.upload-name",
       "kind": "message",
       "title": "{path}: a file name with its type, outside dot folders"
+    },
+    {
+      "id": "malachite.msg.add-name",
+      "kind": "message",
+      "title": "{path}: a name the hub doesn't take"
     },
     {
       "id": "malachite.msg.upload-too-large",
@@ -1088,6 +1098,11 @@
       "title": "Exported {note} as HTML"
     },
     {
+      "id": "malachite.msg.note-pdf-saved",
+      "kind": "message",
+      "title": "Exported {note} as PDF"
+    },
+    {
       "id": "malachite.msg.hub-name-not-folder",
       "kind": "message",
       "title": "\"{name}\" is a hub's name, not a folder: paperboat hub new <name> --in <folder>"
@@ -1131,6 +1146,11 @@
       "id": "malachite.msg.share-cells-off",
       "kind": "message",
       "title": "the host hasn't let you run code in this hub"
+    },
+    {
+      "id": "malachite.msg.share-julia-box",
+      "kind": "message",
+      "title": "a shared hub runs Julia only in Podman, where it can't change the hub's files: install or update podman (podman.io) on the computer that shares the hub"
     },
     {
       "id": "malachite.msg.share-hidden",
@@ -1226,6 +1246,11 @@
       "id": "malachite.msg.words-kept",
       "kind": "message",
       "title": "Some of your words are not in the note"
+    },
+    {
+      "id": "malachite.msg.words-replaced",
+      "kind": "message",
+      "title": "Your changes to {name} were replaced"
     },
     {
       "id": "malachite.msg.live-too-many",
@@ -1331,6 +1356,31 @@
       "id": "kit.msg.created",
       "kind": "message",
       "title": "Created {what}"
+    },
+    {
+      "id": "kit.msg.adding",
+      "kind": "message",
+      "title": "Adding {what} to {where}"
+    },
+    {
+      "id": "kit.msg.added",
+      "kind": "message",
+      "title": "{what} added to {where}"
+    },
+    {
+      "id": "kit.msg.added-stopped",
+      "kind": "message",
+      "title": "{what} added to {where}"
+    },
+    {
+      "id": "kit.msg.add-stopped",
+      "kind": "message",
+      "title": "Stopped adding {what}"
+    },
+    {
+      "id": "kit.msg.not-added",
+      "kind": "message",
+      "title": "Couldn't add {what}"
     },
     {
       "id": "kit.msg.restored",

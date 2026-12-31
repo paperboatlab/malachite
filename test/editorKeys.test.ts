@@ -178,11 +178,11 @@ test("a callout typed by hand is one at once", { skip, timeout: 60_000 }, async 
     await type(page, " Warm water");
     await waitForFile(t.file("a.md"), "start\n\n> [!tip] Warm water\n");
     assert.equal(await callout.getAttribute("data-callout"), "tip");
-    // in a paragraph the same signs are text
+    // in a sentence the same signs are text (calloutList.test.ts has a line's start)
     await at(page, "start");
     await page.keyboard.press("Enter");
-    await type(page, "[!tip] no");
-    await waitForFile(t.file("a.md"), "start\n\n[!tip] no\n\n> [!tip] Warm water\n");
+    await type(page, "no [!tip]");
+    await waitForFile(t.file("a.md"), "start\n\nno [!tip]\n\n> [!tip] Warm water\n");
     assert.equal(await callout.count(), 1);
     assert.deepEqual(t.errors, []);
   } finally {

@@ -4,9 +4,9 @@
 // embed adds.
 import { formatBytes, Icon, Key } from "@paperboatlab/ui";
 import { FileIcon } from "@paperboatlab/ui/files";
-import { Plot2D, type PlotSeries } from "@paperboatlab/ui/plot";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "./api.ts";
+import { CsvPlot, plotOf } from "./CsvPlot.tsx";
 import { meshSlot } from "./meshSlot.ts";
 import { count } from "./viewFiles.ts";
 import { csvRows, headings, modelica, section } from "../shared/reader/content.ts";
@@ -231,38 +231,6 @@ export function NoteEmbed({
   );
 }
 
-/** A CSV's numeric columns against its first, or null when it has none to plot. */
-function plotOf(text: string): { series: PlotSeries[]; xlabel: string } | null {
-  const lines = text.trim().split(/\r?\n/);
-  if (lines.length < 3) return null;
-  const head = lines[0].split(",").map((h) => h.trim());
-  const rows = lines.slice(1).map((l) => l.split(",").map(Number));
-  const x = rows.map((r) => r[0]);
-  if (!x.every(Number.isFinite)) return null;
-  const series: PlotSeries[] = head
-    .slice(1)
-    .map((label, i) => ({ label, x, y: rows.map((r) => r[i + 1]) }))
-    .filter((s) => s.y.every(Number.isFinite));
-  return series.length ? { series, xlabel: head[0] } : null;
-}
-
-/** A CSV's numeric columns against its first: what a run left behind, at a glance. In a note, which scrolls, `wheel` is
- * "ctrl": the plot zooms with Ctrl and the wheel. */
-export function CsvPlot({ text, wheel }: { text: string; wheel?: "ctrl" }) {
-  const plot = useMemo(() => plotOf(text), [text]);
-  if (!plot) return null;
-  return (
-    <div className="fplot">
-      <Plot2D
-        wheel={wheel}
-        series={plot.series}
-        // a column name is plain text: sleep_h is not a subscript (malachite#111)
-        axes={{ interpreter: "none", xlabel: { text: plot.xlabel }, legend: { show: plot.series.length > 1 } }}
-      />
-    </div>
-  );
-}
-
 /** A CSV in a note: its plot when its columns are numbers, else its first rows. */
 export function CsvEmbed({
   path,
@@ -298,10 +266,18 @@ export function CsvEmbed({
     </Frame>
   );
 }
+/** Whether a plot stands on a slide: it has no line round it there, and stands on the slide's paper itself. */
+function useOnSlide() {
+  const box = useRef<HTMLDivElement>(null);
+  const [slide, setSlide] = useState(false);
+  useLayoutEffect(() => setSlide(!!box.current?.closest(".slide")), []);
+  return { box, bare: slide };
+}
 function Plotted({ text, rows }: { text: string; rows: ReturnType<typeof csvRows> }) {
+  const { box, bare } = useOnSlide();
   return useMemo(() => plotOf(text), [text]) ? (
-    <div className="csvplot">
-      <CsvPlot text={text} wheel="ctrl" />
+    <div className="csvplot" ref={box}>
+      <CsvPlot text={text} wheel="ctrl" bare={bare} />
     </div>
   ) : (
     <div className="csvrows">
@@ -333,7 +309,7 @@ function Plotted({ text, rows }: { text: string; rows: ReturnType<typeof csvRows
 }
 
 /** mesh.js, beside the page's script. */
-const MESH_JS = new URL("mesh.js", import.meta.url).href;
+export const MESH_JS = new URL("mesh.js", import.meta.url).href;
 
 /** A 3D file (STL, OBJ, PLY, GLB, glTF) to turn, in the numbers of the file; read again when `version` changes. */
 export function Mesh({ path, version, size }: { path: string; version?: number; size?: number }) {

@@ -127,6 +127,11 @@ export type Anchor = { id: string; text: string; level: number };
 /** A heading of a page's HTML: its level, the mark of an embedded note's, its own id, its words. */
 const HEADING = /<h([2-6])( data-embedded)?(?: id="([^"]*)")?>([\s\S]*?)<\/h\1>/g;
 
+/** An algorithm that has a title, down to its title's heading (algorithm.ts): the title's words and the heading's level
+ *  in the groups. */
+const ALGORITHM =
+  /<div class="algo" role="group" aria-label="Algorithm \d+: ([^"]*)">\n<h([2-6]) class="algo-title" data-line="\d+">/g;
+
 /** A link reading as its note's title (embeds.ts), the words it was written with in the group. */
 const TITLED = /<a [^>]*\bdata-tip="([^"]*)" data-titled>[\s\S]*?<\/a>/g;
 
@@ -158,11 +163,22 @@ export function withHeadingIds(html: string): {
       headings.push({ id: ids[i], text: h.text, level: Number(h.level) });
   });
   let i = 0;
-  const out = html.replace(HEADING, (_m, level: string, embedded = "", own: string | undefined, inner: string) => {
-    const k = i++,
-      alsoAt = alias[k] ? `<span id="${alias[k]}"></span>` : "";
-    return `<h${level}${embedded} id="${own ?? ids[k]}">${alsoAt}${inner}</h${level}>`;
-  });
+  const taken = new Set([...ids, ...alias]);
+  const out = html
+    .replace(HEADING, (_m, level: string, embedded = "", own: string | undefined, inner: string) => {
+      const k = i++,
+        alsoAt = alias[k] ? `<span id="${alias[k]}"></span>` : "";
+      return `<h${level}${embedded} id="${own ?? ids[k]}">${alsoAt}${inner}</h${level}>`;
+    })
+    // `page#title` lands on an algorithm too, where no heading has that name; it is none of On this page
+    .replace(ALGORITHM, (start, name: string, level: string) => {
+      const text = textOf(name),
+        id = slug(text);
+      if (taken.has(id)) return start;
+      taken.add(id);
+      anchors.push({ id, text, level: Number(level) });
+      return `${start}<span id="${id}"></span>`;
+    });
   return { html: out, headings, anchors, aliases: alias.filter(Boolean) };
 }
 

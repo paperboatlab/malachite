@@ -15,8 +15,6 @@ export type View = {
   filter: Record<string, string>;
 };
 
-/** Whether a path is a view file: .paperboat/views/<name>.toml, or views/<name>.toml where one still is. */
-export const isViewFile = (p: string) => /^(\.paperboat\/)?views\/[^/]+\.toml$/.test(p);
 /** Where a view is saved (the server's VIEWS): its own folder in the hub's `.paperboat/`. */
 export const VIEWS = ".paperboat/views";
 

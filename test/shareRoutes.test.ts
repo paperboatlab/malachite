@@ -29,7 +29,7 @@ const tables = {
 // what main.ts hands on to Paperboat's pbr service (its docs/pbr/api.md), by the kit's relay
 const PBR = "GET /__paperboat/pbr/";
 // what main.ts answers itself, outside the tables
-const OWN = ["GET page", "GET /events", "POST /api/upload", "GET /page/", "GET /site/"];
+const OWN = ["GET page", "GET /events", "POST /api/upload", "POST /api/reader/note-pdf", "GET /page/", "GET /site/"];
 
 test("every route of the server is open to others, open with --share-cells, or closed: one of them", () => {
   const lists = [...Object.keys(OPEN), ...Object.keys(CELLS), ...CLOSED];
@@ -56,7 +56,7 @@ test("the tables above are the ones main.ts serves, and main.ts answers no other
   const imported = [...main.matchAll(/import \{ (\w+Routes) \} from "\.\/routes\//g)].map((m) => m[1]);
   assert.deepEqual(imported.sort(), Object.keys(tables).sort());
   const named = [...main.matchAll(/url\.pathname (?:=== |!== )"([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual([...new Set(named)].sort(), ["/api/upload", "/events"]);
+  assert.deepEqual([...new Set(named)].sort(), ["/api/reader/note-pdf", "/api/upload", "/events"]);
 });
 
 test("a route in no list is refused, as a closed one is; a cell's needs --share-cells", () => {

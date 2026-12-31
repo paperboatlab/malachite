@@ -69,7 +69,13 @@ test("a row has the person's disc before the name, in the top bar's colour, and 
     await top.waitFor();
     const color = await top.evaluate((e) => (e as HTMLElement).style.getPropertyValue("--person"));
     await b.context().close(); // she is gone: her rows look as before
-    await a.evaluate(() => fetch("/api/versions/checkpoint", { method: "POST", body: "{}" }));
+    await a.evaluate(() =>
+      fetch("/api/versions/checkpoint", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      }),
+    );
     await a.reload();
     const panel = a.locator('.panel[aria-label="Links"]');
     const grace = { letters: "G", color, filled: true, silent: true, name: "Grace" };

@@ -1,7 +1,8 @@
 // End to end in a browser: a to-do that leaves its list keeps no box. Backspace before the box, Shift Tab on a top-level
 // to-do and a '/' kind on its line used to lift the item out and leave the box behind, a checkbox of its own in a
-// paragraph, to the left of the caret. Now the line is plain text. A nested to-do lifted into its parent's list is still
-// an item, so it keeps its box; one Ctrl Z takes each back.
+// paragraph, to the left of the caret. Now the line is plain text (at Backspace, the first to-do's; any other's words go
+// to the line above, without the box). A nested to-do lifted into its parent's list is still an item, so it keeps its
+// box; one Ctrl Z takes each back.
 // Needs the built page and a Chrome, as keys.test.ts. PB_SHOTS=<dir> keeps screenshots, light and dark.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -38,19 +39,28 @@ test("Blocks: a to-do taken out of its list loses its box: Backspace, Shift Tab 
         .locator("input.pm-check")
         .count()
         .then((c) => assert.equal(c, n, why));
-    // Backspace before the box of a top-level to-do: the item is plain text, and no box stays in the paragraph
-    await mop().click();
+    // Backspace before the box of the first to-do: the item is plain text, and no box stays in the paragraph
+    const first = "# Chores\n\nsweep\n\n- [ ] mop the floor\n- [x] dishes\n\nNotes below.\n";
+    await doc.locator("ul li", { hasText: "sweep" }).locator("p").click();
     await page.keyboard.press(HOME);
     await page.keyboard.press("Backspace");
-    await saved(lifted);
-    await boxes(2, "sweep and dishes only: no ghost box beside the caret");
+    await saved(first);
+    await boxes(2, "mop and dishes only: no ghost box beside the caret");
     assert.equal(await doc.locator(":scope > p input.pm-check").count(), 0, "no checkbox outside a list item");
     await page.keyboard.type("Then ");
-    await saved(lifted.replace("mop", "Then mop"));
+    await saved(first.replace("sweep", "Then sweep"));
     await page.keyboard.press("ControlOrMeta+z");
     await page.keyboard.press("ControlOrMeta+z");
     await saved(NOTE_L);
     await boxes(3, "one Ctrl Z or two bring the box back");
+    // before the box of any other: its words go to the line above, and its box goes with its marker
+    await mop().click();
+    await page.keyboard.press(HOME);
+    await page.keyboard.press("Backspace");
+    await saved("# Chores\n\n- [ ] sweepmop the floor\n- [x] dishes\n\nNotes below.\n");
+    await boxes(2, "no box in the middle of a line");
+    await page.keyboard.press("ControlOrMeta+z");
+    await saved(NOTE_L);
     // Shift Tab on a top-level to-do: out of the list, as text
     await mop().click();
     await page.keyboard.press(END);
@@ -59,7 +69,7 @@ test("Blocks: a to-do taken out of its list loses its box: Backspace, Shift Tab 
     await boxes(2, "no ghost box");
     await page.keyboard.press("ControlOrMeta+z");
     await saved(NOTE_L);
-    // a to-do that is only its box: Backspace before it leaves an empty line, not a lone checkbox
+    // a to-do that is only its box: Backspace before it takes the empty item away, not leaving a lone checkbox
     await page.keyboard.press(END);
     await page.keyboard.press(`Shift+${HOME}`);
     await page.keyboard.press("Backspace"); // the words and the box
@@ -68,7 +78,7 @@ test("Blocks: a to-do taken out of its list loses its box: Backspace, Shift Tab 
     await saved(NOTE_L.replace("- [ ] mop the floor", "- [ ] "));
     await page.keyboard.press(HOME);
     await page.keyboard.press("Backspace");
-    await saved("# Chores\n\n- [ ] sweep\n\n\n- [x] dishes\n\nNotes below.\n".replace("\n\n\n", "\n\n"));
+    await saved("# Chores\n\n- [ ] sweep\n- [x] dishes\n\nNotes below.\n");
     await boxes(2, "no lone checkbox in a paragraph");
     await page.keyboard.press("ControlOrMeta+z");
     await page.keyboard.press("ControlOrMeta+z");

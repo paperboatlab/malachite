@@ -8,6 +8,7 @@ import type { EditorView } from "@codemirror/view";
 import {
   commandKey,
   DocsScope,
+  download,
   type Example,
   readStored,
   type Theme,
@@ -24,7 +25,7 @@ import {
 } from "@paperboatlab/ui";
 import { editorOf, editorPatch, type EditorSettings, orderTabs } from "@paperboatlab/ui/editor";
 import { DocsWindow, normalizeReaderMargin, READER_MARGINS } from "@paperboatlab/ui/reader";
-import type { FileEntry, FileTreeHandle } from "@paperboatlab/ui/files";
+import { type FileEntry, type FileTreeHandle, GoneBanner } from "@paperboatlab/ui/files";
 import {
   baseName,
   fileClick,
@@ -36,7 +37,8 @@ import {
 } from "@paperboatlab/ui/workspace";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { split } from "../shared/frontmatter.ts";
-import { LANGS } from "../shared/langs.ts";
+import { cellRuntimes } from "../shared/langs.ts";
+import { separated } from "../shared/slides.ts";
 import { linkResolver, walkOrder } from "../shared/reader/paths.ts";
 import {
   api,
@@ -70,6 +72,7 @@ import { hubLinks } from "./Graph.tsx";
 import { docsAt, docsWindow, HELP, news, toast } from "./help.ts";
 import type { MessageId } from "../shared/messages.ts";
 import { Disconnected } from "./Disconnected.tsx";
+import { OtherPlace } from "./OtherPlace.tsx";
 import type { AskedVersion } from "./Side.tsx";
 import { HubBanners } from "./HubBanners.tsx";
 import { HubDialogs } from "./HubDialogs.tsx";
@@ -78,8 +81,8 @@ import { type PlainText, useHubLoad } from "./hubLoad.ts";
 import { useHubNeeds } from "./hubNeeds.ts";
 import { useHubPageActs } from "./hubPageActs.ts";
 import { LinksPanel } from "./LinksPanel.tsx";
+import type { ChangedPicture } from "./Media.tsx";
 import type { CodeLook } from "./Note.tsx";
-import { GoneBanner } from "./GoneBanner.tsx";
 import { NoteBay } from "./NoteBay.tsx";
 import { useNoteEditing } from "./noteEditing.tsx";
 import { mergeView } from "@paperboatlab/collab/merge/view";
@@ -88,15 +91,17 @@ import { OpenDialogs } from "./OpenDialogs.tsx";
 import { OtherPages } from "./OtherPages.tsx";
 import { useServerEvents } from "./serverEvents.ts";
 import { useSteadyKeys } from "./steadyKeys.ts";
+import { toSvg } from "../shared/diagram.ts";
 import { goneNotes, useGone } from "./useGone.ts";
 import { SharedStates } from "./sharedStates.ts";
-import { appBase, cellsSaid, guest, onCells, sharedHub } from "./guest.ts";
-import { freshUrl, onBack, onLeft, onWay, showsHub, tell, waitForHub, wayNow } from "./connection.ts";
-import { useFocusBack } from "./focusBack.ts";
+import { appBase, cellsSaid, guest, noCells, onCells, sharedHub } from "./guest.ts";
+import { freshUrl, onBack, onLeft, showsHub, tell, waitForHub } from "./connection.ts";
 import { StartPage } from "./StartPage.tsx";
 import { PageProvider, useDialogs, useLayout, useTabs } from "./state/context.tsx";
 import { useNoteHistory } from "./noteHistory.ts";
 import { useTabActions } from "./tabActions.ts";
+import { useAsked, useKeptDrawings } from "./keptDrawings.ts";
+import { OwnLines } from "./ownLines.ts";
 import type { TemplateShelf } from "./templateWords.ts";
 import { TopBar } from "./TopBar.tsx";
 import { useSharedHub, HubPeople } from "@paperboatlab/ui/workspace";
@@ -106,7 +111,7 @@ import { useLive } from "./useLive.ts";
 import { useDraft } from "./useDraft.ts";
 import { FILES_W, LINKS_W, NOTE_MIN, ROW_FIXED } from "./widths.ts";
 import { useViewFiles } from "./useViewFiles.ts";
-import { useWindowActions } from "./windowActions.ts";
+import { asked, useWindowActions } from "./windowActions.ts";
 import { useWindowCommands } from "./windowCommands.tsx";
 import { WindowDialogs } from "./WindowDialogs.tsx";
 import { WindowRail } from "./WindowRail.tsx";
@@ -165,7 +170,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const { setAbout, setAsk, setNotHub, setSettings, unsaved, setUnsaved } = useDialogs();
   const askUnsaved = (path: string, run: () => void) => {
     const then = (answer: "save" | "drop") => {
-      if (answer === "drop") dropDraft(path);
+      if (answer === "drop") allUnsaved.dropDraft(path);
       run();
     };
     setUnsaved({ path, then });
@@ -224,17 +229,22 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const [plainOf, setPlain] = useState<PlainText | null>(null);
   const plain = plainOf?.path === current ? plainOf.text : null;
   const [mode, setMode] = useState<Mode>("blocks");
-  // the runtimes the manifest has a session for (runtimes.list): '/' offers a snippet in each, no other
-  const [installed, setInstalled] = useState<string[]>([]);
+  // whether the note shown has a separator, so it can show as slides: asked of every text it has
+  const [hasSeparator, setHasSeparator] = useState(false);
+  // the runtimes the manifest has a session for (runtimes.list) that run cells: '/', the Note menu and Ctrl K insert a
+  // cell and restart a session in each, no other
+  const [installed, setInstalled] = useState<Lang[]>([]);
+  const readRuntimes = useCallback(() => {
+    api.runtimes().then(
+      (p) => {
+        const now = cellRuntimes(p.runtimes.map((r) => r.name));
+        setInstalled((was) => (was.join() === now.join() ? was : now));
+      },
+      () => setInstalled([]),
+    );
+  }, []);
   // a shared hub's page only: whether cells run from here, which may change while it is open (guest.ts)
   const cells = useSyncExternalStore(onCells, cellsSaid);
-  useEffect(() => {
-    if (mode === "blocks")
-      api.runtimes().then(
-        (p) => setInstalled(p.runtimes.map((r) => r.name).filter((n) => n in LANGS)),
-        () => setInstalled([]),
-      );
-  }, [mode, cells]);
   const [ctx, setCtx] = useState<{ x: number; y: number; at: number | null } | null>(null);
   const [front, setFrontState] = useState<{ path: string; text: string } | null>(null); // the front matter as typed: the properties table's
   const frontRef = useRef(front);
@@ -255,6 +265,24 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const notes = useToasts();
   const opener = useOpening(); // a hub on its way: Start, the well and Open a hub say so
   const { toasts, show, dismiss, copy } = notes;
+  // the host took the right to run while the page is open: it is said once, and what this window asked for and still
+  // waits reads skipped at once (the server has dropped it, sessions.ts)
+  useEffect(
+    () =>
+      onCells(() => {
+        if (!noCells()) return;
+        show(toast("malachite.msg.share-cells-off"));
+        setRuns((m) =>
+          Object.fromEntries(
+            Object.entries(m).map(([hash, r]) => [
+              hash,
+              r.state === "queued" && asked.has(hash) ? { ...r, state: "skipped" } : r,
+            ]),
+          ),
+        );
+      }),
+    [show],
+  );
   // what the page only read isn't said while the window waits for its server: it is read again then (connection.ts)
   const fail: typeof notes.fail = useCallback(
     (e, title) => (e instanceof NoAnswer && e.again && e.read ? -1 : notes.fail(e, title)),
@@ -268,6 +296,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   // the open files that are in the trash or deleted (useGone.ts): their text stays, and nothing is written to them
   const gone = useGone();
   const goneRef = useRef<ReturnType<typeof goneNotes>>(null!); // made below, with all that it takes
+  // the lines this window saved, for another's Keep mine that takes one of them (ownLines.ts)
+  const [ownLines] = useState(() => new OwnLines());
+  const replacedRef = useRef<(path: string, version: string) => void>(() => {});
   // what is typed and not yet saved (useDraft.ts): saved 700 ms after the last key, on Ctrl S, and before what needs it
   const {
     liveText,
@@ -299,22 +330,30 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     unsent,
     resolve: answer,
     later,
+    whyNot,
   } = useDraft({
     onMoved: (from, to) => movedToRef.current(from, to),
     gone,
     onGone: (p, had) => goneRef.current.went(p, had),
     session: (p) => sessions.get(p),
     locked: () => lockedRef.current,
-    onSaved: (p) => {
-      if (extOf(p) === "md")
-        api.note(p).then(
-          (n) => currentRef.current === p && setNote(n),
-          () => {},
-        ); // the note as saved (properties, cells)
+    wrote: (p, was, now) => ownLines.wrote(p, was, now),
+    onSaved: (p, text) => {
+      if (extOf(p) !== "md") return;
+      // The saved words are the note's from now, not from when it has been read again: an editor made in between (back
+      // from the slides, or from Edit source) starts on them, else its next save would take them out of the file.
+      if (text !== undefined) setNote((n) => (n?.path === p ? { ...n, text, body: split(text).body } : n));
+      const was = onDisk(p);
+      api.note(p).then(
+        // saved again while it was on its way: what was read may be from before
+        (n) => currentRef.current === p && onDisk(p) === was && setNote(n),
+        () => {},
+      ); // the note as saved (properties, cells)
     },
     onTyped: (path, text, first) => {
       typedIn.current.add(path);
       if (first) keep(path); // the first key in this file keeps a preview, even while another file's draft still saves
+      if (path === currentRef.current && extOf(path) === "md") setHasSeparator(separated(text));
       if (extOf(path) === "md") {
         // the properties table follows the front matter: redrawn only when it changes
         const m = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---(\r?\n|$)/.exec(text),
@@ -330,13 +369,34 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         if (path === currentRef.current && plainView.current) mergeView(plainView.current, merged, step);
       } else if (path === currentRef.current && noteRef.current?.path === path) {
         if (modeRef.current === "blocks") blocksApi.current?.merge(mine, merged, step);
-        else if (liveView.current) mergeView(liveView.current, merged, step);
+        else if (modeRef.current === "source" && liveView.current) mergeView(liveView.current, merged, step);
+        setHasSeparator(separated(merged));
         setFront(null); // the properties table reads the note again
       }
     },
     show,
     asking: !!unsaved,
   });
+  // the drawings not yet saved, and with them all that is asked about before it would go
+  const drawings = useKeptDrawings(
+    (p, svg) => {
+      reload();
+      if (currentRef.current === p) setPlain({ path: p, text: svg });
+    },
+    (p, was, now) => ownLines.wrote(p, was, now),
+  );
+  const changed = drawings.question();
+  const [picture, setPicture] = useState<ChangedPicture>(); // changed in its editor, not saved
+  const allUnsaved = useAsked({
+    texts: { unsavedFiles, textOf, saveAll, dropDraft, whyNot },
+    drawings,
+    picture,
+    saved: (p) => show(toast("malachite.msg.drawing-saved", { path: p })),
+    fail: (e) => fail(e),
+  });
+  // nothing is written into a file that is gone, a drawing's shown or not: it is asked about as Save as
+  const notThere = (p: string) =>
+    gone.has(p) || (drawings.of(p)?.base !== undefined && !items.some((i) => i.path === p));
   const { answerHub, answering, hubNeeds, installNeeds, needs, needsHub } = useHubNeeds({ fail, show });
   const currentRef = useRef(current);
   currentRef.current = current;
@@ -364,12 +424,15 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const plainView = useRef<EditorView | null>(null);
-  docStates.hold = (p) => p === currentRef.current || pinned.has(p) || unsavedFiles().includes(p);
+  docStates.hold = (p) =>
+    p === currentRef.current || pinned.has(p) || allUnsaved.unsavedFiles().includes(p) || drawings.held(p).length > 0;
   const sessionNote = useRef<Partial<Record<Lang, number>>>({});
 
   const wsId = ws?.hub ?? null;
   const wsRef = useRef(wsId);
   wsRef.current = wsId;
+  // asked again in another hub, and where what a guest may run changes
+  useEffect(() => readRuntimes(), [readRuntimes, mode, wsId, cells]);
   // an example opened where it is: the server says so, with its name, however the window was opened (with or
   // without ?example=, paperboat tells it), as does this window's URL for the hub it first opened.
   // Read-only: nothing on the page changes it (the server refuses anyway); its banner copies it
@@ -397,6 +460,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       liveText(p, text);
       if (currentRef.current !== p) return;
       if (modeRef.current === "source" && liveView.current) mergeView(liveView.current, text, false);
+      setHasSeparator(separated(text));
       setFront({ path: p, text: text.slice(0, text.length - split(text).body.length) });
     },
     failed: liveFailed,
@@ -404,9 +468,10 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       savedAgain(p);
       if (textOf(p) !== undefined) {
         dropDraft(p);
-        const asked = unsaved?.path ?? currentRef.current;
+        const about = unsaved?.path ?? currentRef.current;
         // a question about other windows' files too stays
-        if (unsaved && !unsaved.others && (unsaved.closing ? !unsavedFiles().length : asked === p)) setUnsaved(null);
+        if (unsaved && !unsaved.others && (unsaved.closing ? !allUnsaved.unsavedFiles().length : about === p))
+          setUnsaved(null);
         if (currentRef.current === p) load(p, true);
       }
     },
@@ -434,12 +499,19 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const steady = useSteadyKeys();
   const movedToRef = useRef<(from: string, to: string) => void>(() => {});
   const moved = useCallback((from: string, to: string) => movedToRef.current(from, to), []);
+  // a drawing not saved, as it is on screen: Save as and Download write that
+  const drawn = (p: string) => {
+    const kept = drawings.of(p);
+    return kept && toSvg(kept.d);
+  };
   const follow = (from: string, to: string) => {
     const at = (p: string) => (p === from || p.startsWith(`${from}/`) ? to + p.slice(from.length) : p);
     const named = <T extends { path: string }>(x: T | null) =>
       x && at(x.path) !== x.path ? { ...x, path: at(x.path) } : x;
     gone.moved(from, to); // first: nothing is written to a gone note under its new name either
+    drawings.moved(from, to);
     draftMoved(from, to);
+    ownLines.moved(from, to);
     liveMoved(from, to);
     steady.moved(from, to);
     setNote((n) => (extOf(at(n?.path ?? "")) === "md" ? named(n) : null)); // no note under its new name: read as a file
@@ -470,6 +542,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     if (wsId) writeStored(`malachite.pinned:${wsId}`, [...pinned]);
   }, [pinned]);
   const strip = useMemo(() => orderTabs(tabs, pinned), [tabs, pinned]);
+  // a note that shows: what was typed in it, else its file, else what others have typed
+  useEffect(() => {
+    if (note)
+      setHasSeparator(separated(session?.text ?? (draft.current?.path === note.path ? draft.current.text : note.text)));
+  }, [note, session]);
 
   // The index is read whole and patched by file events, in one order: an answer to an older read is dropped, and what
   // changed while a read was on its way goes on top of its answer.
@@ -499,10 +576,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   // waits for its own hub instead (Disconnected.tsx)
   const switching = useRef(false); // this window asked for the switch: its answer says what to open (hubFlow.ts)
   const [leaving, setLeaving] = useState<{ open?: string }>();
+  const unsavedTexts = () => allUnsaved.unsavedFiles().map((path) => ({ path, text: allUnsaved.textOf(path) ?? "" }));
   const leave = useCallback(
     // once: what asked for the switch says which file to open, and a second word of the switch doesn't
-    (open?: string) => (unsavedFiles().length ? waitForHub() : setLeaving((was) => was ?? { open })),
-    [unsavedFiles],
+    (open?: string) => (allUnsaved.unsavedFiles().length ? waitForHub() : setLeaving((was) => was ?? { open })),
+    [allUnsaved.unsavedFiles],
   );
   useEffect(() => onLeft(() => void (switching.current || leave())), [leave]);
   // as an effect: by then nothing of the page's asks whether to leave it (useDraft)
@@ -551,7 +629,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   useEffect(() => {
     readApps(false);
     const back = () => {
-      if (document.visibilityState !== "hidden") readApps(true);
+      if (document.visibilityState === "hidden") return;
+      readApps(true);
+      readRuntimes(); // a runtime too may have come or gone meanwhile
     };
     window.addEventListener("focus", back);
     document.addEventListener("visibilitychange", back);
@@ -559,7 +639,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       window.removeEventListener("focus", back);
       document.removeEventListener("visibilitychange", back);
     };
-  }, [readApps]);
+  }, [readApps, readRuntimes]);
   useEffect(() => {
     if (current && ownerOf(current)) readApps(false); // the server keeps what it read for 10 s
   }, [current, readApps]);
@@ -569,7 +649,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     currentRef,
     docStates,
     draft,
-    dropAll,
+    dropAll: () => {
+      dropAll();
+      drawings.clear();
+      ownLines.clear();
+    },
     dropDraft,
     fail,
     gone,
@@ -623,6 +707,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
       for (const p of gone.paths())
         if (items.some((i) => i.path === p || i.path === gone.of(p)?.from)) void goneRef.current.back(p);
     },
+    replaced: (p, version) => replacedRef.current(p, version),
     reload,
     saved,
     sessionNote,
@@ -636,7 +721,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   useEffect(() => {
     if (page === "log") api.log().then(setLog, fail);
   }, [page, fail]);
-  useFocusBack(useSyncExternalStore(onWay, wayNow) !== "here" || !!clash);
   // the page hears only of what changes: which runtimes run a cell is asked when a hub shows, and after a loss
   const readRunning = useCallback(
     () =>
@@ -684,6 +768,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     unsavedFiles,
     held: gone.has,
     ask: askUnsaved,
+    drawings,
   });
   // words typed here are only in a version now: one toast a note, for the last such version
   const keptToasts = useRef(new Map<string, number>());
@@ -707,6 +792,37 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     });
     keptToasts.current.set(path, id);
   }
+  // another window's Keep mine took a line written here: one toast a file, with the way to the version that has it
+  const replacedToasts = useRef(new Map<string, number>());
+  // the versions already looked at: the host's window of a shared hub hears of one from both of its servers
+  const lookedAt = useRef(new Set<string>());
+  replacedRef.current = (path, version) => {
+    const seen = `${version}\n${path}`;
+    if (!ownLines.has(path) || lookedAt.current.has(seen)) return;
+    lookedAt.current.add(seen);
+    api.versionDiff(version, path).then(
+      ({ before, after }) => {
+        if (before === null || after === null || !ownLines.taken(path, before, after)) return;
+        const id = show({
+          ...toast("malachite.msg.words-replaced", { name: baseName(path) }),
+          id: replacedToasts.current.get(path),
+          actions: [
+            { label: "Dismiss", run() {} },
+            {
+              label: "Show them",
+              primary: true,
+              run: () => {
+                open(path);
+                showVersions(path, version);
+              },
+            },
+          ],
+        });
+        replacedToasts.current.set(path, id);
+      },
+      () => {},
+    );
+  };
   useEffect(() => {
     const pg = new URLSearchParams(location.search).get("page");
     if (pg === "graph" || pg === "views" || pg === "log") setPage(pg);
@@ -766,6 +882,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
           people: sharedView ? sharedView.files[e.path] : present.filter((p) => p.path === e.path).map((p) => p.disc),
           ...(badge ? { badge } : {}),
           ...(e.icon ? { icon: e.icon } : {}),
+          // the Open picker says these (the kit's OpenFile)
+          ...(e.kind === "file" ? { modifiedAt: e.mtime, size: e.size } : {}),
         });
         if (e.children) walk(e.children, depth + 1);
         if (e.children?.length && out.length === at) out.pop(); // a folder of minor files only (views/): hidden with them
@@ -832,6 +950,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     others,
     saveAll,
     unsavedFiles,
+    slides: mode === "slides",
   });
   movedToRef.current = movedTo;
   goneRef.current = goneNotes({
@@ -841,10 +960,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     setNote,
     setPlain,
     textOf,
+    drawn,
     onDisk,
     liveLeft,
     saveAll,
-    dropDraft,
+    dropDraft: allUnsaved.dropDraft,
     load,
     rejoin,
     moved: movedTo,
@@ -932,8 +1052,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const noteHistory = useNoteHistory(
     wsId,
     note?.path === current || (plain !== null && current && extOf(current) !== "svg") ? current : null,
+    mode === "slides" && !!note,
     filePaths,
-    open,
+    (p, slides) => open(p, false, slides ? "slides" : "blocks"),
   );
   const fixes = tocFixes({
     contents,
@@ -969,7 +1090,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     noteExt,
     noteKeys,
     noteMenu,
+    pictureDialog,
     renderEmbed,
+    embedPath,
     setProps,
     toc,
   } = useNoteEditing({
@@ -985,6 +1108,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     flush,
     glance,
     items,
+    keys: steady,
+    drawings,
+    states: docStates,
     locked,
     lockedRef,
     look,
@@ -993,6 +1119,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     mode,
     note,
     onLink,
+    onPicture: setPicture,
     open,
     openApp,
     reload,
@@ -1000,6 +1127,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     ro,
     runCell,
     runs,
+    runtimes: installed,
     show,
     stopCell,
   });
@@ -1018,7 +1146,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     closeHub,
     copyExample,
     copyTo,
-    exampleOfferAdapter,
+    goBack,
+    offer,
     leaveHub,
     newHub,
     offerExample,
@@ -1033,8 +1162,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   } = useHubFlow({
     closeTabs,
     current,
+    drawn,
     draft,
-    dropDraft,
+    dropDraft: allUnsaved.dropDraft,
     example,
     examples,
     fail,
@@ -1055,11 +1185,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     show,
     ws,
     wsRef,
-    saveAll,
+    saveAll: allUnsaved.saveAll,
     savingOf,
     setAside,
-    unsavedFiles,
-    held: gone.has,
+    unsavedFiles: allUnsaved.unsavedFiles,
+    held: notThere,
     switching,
     leave,
   });
@@ -1108,8 +1238,10 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     recentItems,
     ro,
     runAll,
+    runtimes: installed,
     setEditor,
     setMode,
+    separated: hasSeparator,
     setShownFiles,
     setTrashVersion,
     shelf,
@@ -1262,6 +1394,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     actions,
                     apps,
                     editorKey: steady.of,
+                    drawings,
                     blockRun,
                     blocksApi,
                     closeTabs,
@@ -1313,29 +1446,38 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     plainView,
                     prose,
                     renderEmbed,
+                    embedPath,
                     restored,
                     ro,
                     showVersions,
                     runs,
                     setCtx,
                     setMode,
-                    setPlain,
                     setProps,
                     show,
+                    slides: hasSeparator,
                     stopCell,
+                    step,
                     strip,
                     t,
                     tabItems,
                     typed,
-                    notSaved: !!current && (clashed(current) || unsent.has(current) || !!gone.of(current)?.said),
+                    notSaved:
+                      !!current &&
+                      (clashed(current) ||
+                        unsent.has(current) ||
+                        !!gone.of(current)?.said ||
+                        drawings.held(current).length > 0),
                     gone: current && gone.of(current)?.said && (
                       <GoneBanner
-                        path={current}
-                        gone={gone.of(current)!}
-                        words={gone.words(current)}
-                        text={() => goneRef.current.textOf(current)}
-                        onRestore={(entry) => void goneRef.current.restore(current, entry)}
+                        className="file-strip"
+                        onRestore={
+                          gone.of(current)!.trash &&
+                          (() => void goneRef.current.restore(current, gone.of(current)!.trash!))
+                        }
                         onSaveAs={() => goneRef.current.saveAs(current)}
+                        onDownload={() => download(baseName(current), new Blob([goneRef.current.textOf(current)]))}
+                        why={gone.of(current)!.why}
                       />
                     ),
                     unsaved,
@@ -1390,7 +1532,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             examples,
             hub,
             hubPageActs,
-            exampleOfferAdapter,
+            offer,
             fromPaperboat: { openOther, openExample, offerExample, installed: setExamples, show, fail },
             locked,
             open,
@@ -1412,13 +1554,22 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
             answer={(pick) => void answer(clash, pick, api.keepVersion).catch(fail)}
           />
         )}
+        {changed && (
+          <ClashDialog
+            drawing
+            path={changed.path}
+            refused={changed.refused}
+            later={drawings.later}
+            answer={(pick) => void drawings.answer(pick).catch(fail)}
+          />
+        )}
         {/* before the others: Make a package asks for its folder over itself */}
         <HubDialogs {...{ answerHub, answering, apps, fail, home, hub, loadShelf, pickFolder, setHubs, show }} />
         <OpenDialogs
           {...{
-            saveAll,
-            unsavedFiles,
-            held: gone.has,
+            saveAll: allUnsaved.saveAll,
+            unsavedFiles: allUnsaved.unsavedFiles,
+            held: notThere,
             saveElsewhere: (p: string, then: () => void) => goneRef.current.saveAs(p, then),
             copyExample,
             current,
@@ -1436,12 +1587,22 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
         />
         <AboutDialog />
         {shot.element}
+        {pictureDialog}
         <DocsWindow docs={docsWindow} shortcuts={() => setSettings("shortcuts")} />
         <Toasts toasts={toasts} onDismiss={dismiss} />
-        <Disconnected
-          live={!!session}
-          unsaved={() => unsavedFiles().map((path) => ({ path, text: textOf(path) ?? "" }))}
-        />
+        <Disconnected live={!!session} unsaved={unsavedTexts} />
+        {ws && (
+          <OtherPlace
+            own={ws}
+            unsaved={unsavedTexts}
+            asking={!!unsaved}
+            onBack={goBack}
+            onDiscard={() => {
+              for (const path of allUnsaved.unsavedFiles()) allUnsaved.dropDraft(path);
+              setLeaving({});
+            }}
+          />
+        )}
       </div>
     </DocsScope>
   );

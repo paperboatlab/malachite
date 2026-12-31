@@ -3,8 +3,6 @@ import {
   type Command,
   type Example,
   exampleFooter,
-  ExampleOffer,
-  type ExampleOfferAdapter,
   firstSteps,
   HelpScope,
   Search,
@@ -12,15 +10,15 @@ import {
 } from "@paperboatlab/ui";
 import type { EditorSettings } from "@paperboatlab/ui/editor";
 import { AppSwitcher, type SharedSettings, type SwitchItem, type useSettings } from "@paperboatlab/ui/workspace";
+import type { ReactNode } from "react";
 import type { HubConf, Workspace } from "./api.ts";
 import type { Mode } from "./commands.ts";
 import type { RegistryApp } from "./files.tsx";
 import { GUIDE_ITEMS, HELP } from "./help.ts";
 import { usePaperboatRows } from "./paperboatRows.ts";
-import { FIRST } from "./searchItems.ts";
+import { FIRST, hubSteps } from "./searchItems.ts";
 import { type HubPageActs, SettingsDialog, settingRows } from "./SettingsDialog.tsx";
 import { useDialogs } from "./state/context.tsx";
-import type { PackageOffer } from "./state/dialogs.ts";
 
 export type WindowDialogsProps = {
   appFor: (p: string) => RegistryApp | undefined;
@@ -31,7 +29,8 @@ export type WindowDialogsProps = {
   examples: Example[];
   hub: HubConf | null;
   hubPageActs: HubPageActs;
-  exampleOfferAdapter: (o: PackageOffer) => ExampleOfferAdapter;
+  /** The offer to install an example's package (the kit's useExampleOffer). */
+  offer: ReactNode;
   locked: string | undefined;
   /** What Ctrl K's rows from Paperboat's list do here (paperboatRows.ts). */
   fromPaperboat: Omit<Parameters<typeof usePaperboatRows>[0], "searching" | "sharedView">;
@@ -56,7 +55,7 @@ export function WindowDialogs(o: WindowDialogsProps) {
     examples,
     hub,
     hubPageActs,
-    exampleOfferAdapter,
+    offer,
     locked,
     open,
     openApp,
@@ -67,7 +66,7 @@ export function WindowDialogs(o: WindowDialogsProps) {
     switchTo,
     ws,
   } = o;
-  const { settings, search, switcher, offer, setSettings, setSearch, setSwitcher, setOffer } = useDialogs();
+  const { settings, search, switcher, setSettings, setSearch, setSwitcher } = useDialogs();
   const fromPaperboat = usePaperboatRows({ ...o.fromPaperboat, searching: search, sharedView: o.sharedView });
   const found = search
     ? [...searchItems(), ...fromPaperboat.items, ...settingRows((page) => setSettings(page)), ...GUIDE_ITEMS]
@@ -100,25 +99,13 @@ export function WindowDialogs(o: WindowDialogsProps) {
             items={found}
             app="malachite"
             footer={(sel) => exampleFooter(examples, sel)}
-            start={firstSteps(ws ? FIRST.hub : FIRST.none, found)}
+            start={firstSteps(ws ? hubSteps(found) : FIRST.none, found)}
             onClose={() => setSearch(false)}
           />
         </HelpScope>
       )}
       {fromPaperboat.offer && <HelpScope id={HELP["example-offer"]}>{fromPaperboat.offer}</HelpScope>}
-      {offer && (
-        <HelpScope id={HELP["example-offer"]}>
-          <ExampleOffer
-            name={offer.name}
-            pkg={offer.pkg}
-            version={offer.version}
-            index={offer.index}
-            adds={offer.adds}
-            adapter={exampleOfferAdapter(offer)}
-            onClose={() => setOffer(null)}
-          />
-        </HelpScope>
-      )}
+      {offer && <HelpScope id={HELP["example-offer"]}>{offer}</HelpScope>}
       {settings && (
         <HelpScope id={HELP.settings}>
           <SettingsDialog

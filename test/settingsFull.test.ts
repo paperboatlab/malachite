@@ -13,6 +13,7 @@ import { History } from "../server/history.ts";
 import { Hub } from "../server/hub.ts";
 import { serve } from "../server/main.ts";
 import { makeHub, tempDir } from "./browser.ts";
+import { openStream } from "./stream.ts";
 
 const skip = process.platform === "win32" ? "a shell script stands in for Git" : false;
 const full = () =>
@@ -80,11 +81,11 @@ async function rig() {
         return r as Record<string, unknown>;
       };
       /** What the server has sent on /events so far: its notices' titles. */
-      const events = await fetch(`${base}/events`, { signal: stop.signal });
+      const events = await openStream(`${base}/events`, { signal: stop.signal });
       const said: string[] = [];
       void (async () => {
         let text = "";
-        for await (const chunk of events.body as unknown as AsyncIterable<Uint8Array>) {
+        for await (const chunk of events.body) {
           text += Buffer.from(chunk).toString("utf8");
           const parts = text.split("\n\n");
           text = parts.pop() as string;

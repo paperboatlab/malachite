@@ -13,7 +13,8 @@ import { expandKey } from "@paperboatlab/ui/reader";
 import { flowPreviewSvg } from "@paperboatlab/ui/flowpreview";
 import { graphProblem, parseFlow, parsePss, type FlowFile, type FlowFileGraph } from "@paperboatlab/ui/flowfile";
 import { baseName } from "@paperboatlab/ui/workspace";
-import { cardState, runResults } from "../cells.ts";
+import { endState, madeBy, type ResultsFacts, type ResultsState, sourceState } from "@paperboatlab/ui/results";
+import { cardState, FIGURE, runResults } from "../cells.ts";
 import { split } from "../frontmatter.ts";
 import type { Cell, Output, Run, StationInfo } from "../types.ts";
 import { csvRows, headings, modelica, section } from "./content.ts";
@@ -23,10 +24,26 @@ import type { Guides } from "./guides.ts";
 import { highlight, highlightLang } from "./highlight.ts";
 import { csvPlotHtml, plotOf } from "./plotSvg.ts";
 import { ranTime } from "./ranTime.ts";
-import { endState, madeBy, type ResultsState, sourceState, type StillResults } from "./results.ts";
 
 /** `[[x]]` to a hub path, from the note `from`; null when there is none. */
 export type Resolve = (link: string, from?: string) => string | null;
+
+/** What the still form of a file shows (resultsStill.ts): `svg`, its plot as the page takes it (two drawings, with its
+ *  title and names as text: plotNarrow.ts), or why there is none (`why`), or, when it has no view of the name asked
+ *  for, the names of those it has (`views`). */
+export type StillResults = {
+  facts?: ResultsFacts;
+  /** The run never came to its end, as the file itself says. */
+  stopped?: boolean;
+  /** `stale` or `missing`: the file it was made of, now. */
+  source?: string;
+  svg?: string;
+  why?: string;
+  views?: string[];
+  /** For a page whose plots are live (`ReaderHub.live`): the drawn file cut down to what a plot reads, or, when that is
+   *  too much to read, its size in bytes. */
+  data?: Uint8Array | number;
+};
 
 /** What a page knows of the hub beside the note it draws. Only `resolve` is needed: an embed whose file it can't
  *  read is named, not drawn. */
@@ -47,7 +64,7 @@ export type ReaderHub = {
   /** The size a picture is drawn at (never wider than the column), written on its `<img>` so that the page holds its
    *  place before the picture has come: its size in pixels, or less for a screenshot taken at a higher density
    *  (reader.toml's `shots_scale`). Undefined when none is read from the file; 0 by 0 for a drawing with only a
-   *  viewBox, and its `<img>` says so instead (`data-unsized`: app.css gives it the column). */
+   *  viewBox, and its `<img>` says so instead (class `unsized`: app.css gives it the column). */
   size?: (path: string) => { width: number; height: number } | undefined;
   /** Where a link to a hub file goes (the export's page); none unless given: the page opens `data-wl` itself. */
   href?: (path: string) => string | undefined;
@@ -57,6 +74,11 @@ export type ReaderHub = {
   /** A results file (.pbr) as its still form shows it, at the view `part` names (resultsStill.ts); none given, it is
    *  named. */
   results?: (path: string, part: string) => StillResults | undefined;
+  /** A page whose plots are live (a note exported as HTML): takes along `data`, what the plot of `path` is drawn from
+   *  (its size in bytes when too much to read), or says why the plot stays a still picture. */
+  live?: (path: string, data: Uint8Array | number) => string | undefined;
+  /** As `live`, for a JulixPlot figure a cell drew: what the page calls its file, or why it stays a picture. */
+  figure?: (file: string) => { name?: string; why?: string };
   /** Whether the reader leaves this hub path out (reader.toml's `hidden`): no link to it, no line of a toctree list. */
   hidden?: (path: string) => boolean;
   /** The app that opens a file of another kind (`Simplicial`), installed or not. */
@@ -174,20 +196,31 @@ function textOf(hub: ReaderHub, p: string): { text: string } | { why: string } {
 
 /** One piece of a cell's output, as the page's Out: a picture shows itself; HTML from a runtime is not trusted, its
  *  text stands in. */
-export function outputHtml(o: Output): string {
+export function outputHtml(o: Output, hub?: Pick<ReaderHub, "figure">): string {
   if (o.type === "stream") return `<pre class="stream ${esc(o.name)}">${esc(o.text)}</pre>`;
   if (o.type === "error")
     return `<pre class="err"><b>${esc(o.error.type ? `${o.error.type}: ` : "")}${esc(o.error.message)}</b>${o.error.traceback ? esc(`\n${o.error.traceback}`) : ""}</pre>`;
   const d = o.data,
     alt = esc(d["text/plain"] ?? "image");
+  // a figure's picture holds the place the figure is drawn over (client/figureSlot.ts)
+  const screen = (cls: string, src: string) => {
+    const img = `<img alt="${alt}" src="${src}">`,
+      file = d[FIGURE] ? hub?.figure?.(d[FIGURE]) : undefined;
+    if (file?.name !== undefined)
+      return `<div class="${cls}"><div class="figure-slot" data-figure="${esc(file.name)}">${img}</div></div>`;
+    return `<div class="${cls}">${img}</div>${file?.why ? `<div class="ofoot plot-why">${esc(file.why)}</div>` : ""}`;
+  };
   if (d["image/png"] && /^[A-Za-z0-9+/=\s]+$/.test(d["image/png"]))
-    return `<div class="screen"><img alt="${alt}" src="data:image/png;base64,${d["image/png"].replace(/\s/g, "")}"></div>`;
+    return screen("screen", `data:image/png;base64,${d["image/png"].replace(/\s/g, "")}`);
   if (d["image/svg+xml"])
-    return `<div class="screen paper pb-paper-light"><img alt="${alt}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(d["image/svg+xml"])}"></div>`;
+    return screen(
+      "screen paper pb-paper-light",
+      `data:image/svg+xml;charset=utf-8,${encodeURIComponent(d["image/svg+xml"])}`,
+    );
   return `<pre class="val">${esc(d["text/plain"] ?? "")}</pre>`;
 }
-const outputs = (r: Run | undefined, cls = "out") =>
-  r?.outputs.length ? `<div class="${cls}">${r.outputs.map(outputHtml).join("")}</div>` : "";
+const outputs = (hub: ReaderHub, r: Run | undefined, cls = "out") =>
+  r?.outputs.length ? `<div class="${cls}">${r.outputs.map((o) => outputHtml(o, hub)).join("")}</div>` : "";
 const foot = (r: Run | undefined) =>
   r?.runtime
     ? `<div class="ofoot">${esc(`${r.runtime.name} ${r.runtime.version} · ${r.runtime.backend}`)}${r.ran ? ` · ran ${ranTime(r.ran, false, esc(r.ran.slice(0, 16).replace("T", " ")))}` : ""}${r.state === "failed" ? " · failed" : ""}</div>`
@@ -207,7 +240,7 @@ export function cellHtml(hub: ReaderHub, lang: string, text: string): string {
   return (
     `<div class="cell static" role="group" aria-label="Cell ${i >= 0 ? i + 1 : ""}, ${esc(lang)}">` +
     `<div class="chd"><span class="tag">${esc(lang)}</span><span>[${i >= 0 ? i + 1 : "·"}]</span>${done?.ms !== undefined ? `<span>· ${done.ms < 1000 ? `${done.ms} ms` : `${(done.ms / 1000).toFixed(1)} s`}</span>` : ""}</div>` +
-    `${code(lang, text)}${outputs(done)}${foot(done)}</div>`
+    `${code(lang, text)}${outputs(hub, done)}${foot(done)}</div>`
   );
 }
 
@@ -240,10 +273,10 @@ function runCardHtml(hub: ReaderHub, p: string): string {
       : "") +
     (state === "never" || (state === "busy" && !good) ? `<div class="rnever"><b>Not run yet</b></div>` : "") +
     (state !== "never"
-      ? outputs(shown, state === "stale" ? "out prev" : "out") + runResultsHtml(hub, shown, state === "stale")
+      ? outputs(hub, shown, state === "stale" ? "out prev" : "out") + runResultsHtml(hub, shown, state === "stale")
       : "") +
     (state === "error" && good
-      ? `<div class="olabel">the last good result is kept</div>${outputs(good, "out prev")}`
+      ? `<div class="olabel">the last good result is kept</div>${outputs(hub, good, "out prev")}`
       : "") +
     foot(shown) +
     `</div>`
@@ -277,9 +310,9 @@ export function mediaHtml(hub: ReaderHub, p: string, alt: string): string {
  *  where there is one: render.ts). */
 export function pictureHtml(hub: ReaderHub, p: string, alt: string, cls = ""): string {
   const img = (f: string, side?: "light" | "dark") => {
-    const c = [cls, side && `pair-${side}`].filter(Boolean).join(" "),
-      size = hub.size?.(f),
-      sized = !size ? "" : size.width ? ` width="${size.width}" height="${size.height}"` : " data-unsized";
+    const size = hub.size?.(f),
+      c = [cls, side && `pair-${side}`, size && !size.width && "unsized"].filter(Boolean).join(" "),
+      sized = size?.width ? ` width="${size.width}" height="${size.height}"` : "";
     return `<img${c ? ` class="${c}"` : ""} src="${esc((hub.src ?? rawSrc)(f))}" alt="${esc(alt)}"${sized}>`;
   };
   const pair = pairOf(p, (t) => hub.resolve(t) === t);
@@ -371,6 +404,17 @@ function flowHtml(hub: ReaderHub, p: string, part: string, lacks: Lacks): string
   );
 }
 
+/** A drawn plot in the page. Where plots are live, its data goes along and the script draws the plot in its place
+ *  (client/notePlot.tsx), or a line says why it stays a picture; `view`: the one a results file's link names. */
+function plotHtml(hub: ReaderHub, p: string, still: string, data: Uint8Array | number | undefined, view = ""): string {
+  const why = data === undefined ? undefined : hub.live?.(p, data);
+  const live = hub.live && data !== undefined && why === undefined;
+  return (
+    `<div class="csvplot"${live ? ` data-plot="${esc(p)}"${view ? ` data-view="${esc(view)}"` : ""}` : ""}>${still}</div>` +
+    (why === undefined ? "" : `<div class="ofoot plot-why">${esc(why)}</div>`)
+  );
+}
+
 /** A CSV: its plot when its columns are numbers, else its first rows. */
 function csvHtml(hub: ReaderHub, p: string): string {
   const r = textOf(hub, p);
@@ -381,7 +425,7 @@ function csvHtml(hub: ReaderHub, p: string): string {
     return frame(
       hub,
       { path: p, kind: "csvcard", tag },
-      `<div class="csvplot">${csvPlotHtml(r.text, { label: p })}</div>`,
+      plotHtml(hub, p, csvPlotHtml(r.text, { label: p }), hub.live && new TextEncoder().encode(r.text)),
     );
   return frame(
     hub,
@@ -430,7 +474,7 @@ function resultsHtml(hub: ReaderHub, p: string, part: string, lacks?: Lacks): st
     );
   }
   if (!r.svg) return frame(hub, { ...card, bad: true }, nudge(`Can't draw <b>${esc(p)}</b>: ${esc(r.why ?? "")}.`));
-  return frame(hub, card, `<div class="csvplot">${r.svg}</div>`);
+  return frame(hub, card, plotHtml(hub, p, r.svg, r.data, part));
 }
 
 /** A Modelica file: the class it declares, its description, the classes inside. */

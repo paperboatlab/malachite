@@ -22,7 +22,7 @@ const ALLOWED: [file: RegExp, line: RegExp, why: string][] = [
   [
     /^shared\/messages\.ts$/,
     /\b(title|detail|meaning|fix): "/,
-    "the catalogue: client/help.ts shows its words through keyWords (describe), the docs as written",
+    "the catalogue: the kit's appDocs shows its words with a Mac's keys, the docs as written",
   ],
   [/^shared\/reader\/reference\.ts$/, /On a Mac, Ctrl is Cmd/, "the reference page says what a Mac's keys are"],
 ];

@@ -10,7 +10,7 @@ export type Who = { name: string; guest: string; color?: number };
 /** Throws when they may not change the file or folder `rel` (`move`: nor what is under it), or not `read` it. */
 export type Check = (rel: string, how: "read" | "write" | "move") => void;
 
-/** Whether a cell of theirs may still begin to run. */
+/** Whether a cell of theirs may still run. */
 export type Permit = () => boolean;
 const now = new AsyncLocalStorage<{ who: Who; check: Check; julia?: Permit }>();
 /** Present only for an explicitly authorised request through the hub gateway. */

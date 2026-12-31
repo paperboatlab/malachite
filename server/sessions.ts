@@ -17,8 +17,10 @@ import { depsVolume, instantiate, missing, readonly } from "./juliaPackages.ts";
 import { Runtime, RuntimeError, type ErrorInfo } from "./runtime.ts";
 import { HubError, type Hub } from "./hub.ts";
 import { say, type MessageId, type Said } from "../shared/messages.ts";
+import { FIGURE } from "../shared/cells.ts";
+import { RUNTIMES } from "../shared/langs.ts";
 import { newsNote, packageNews, usedKinds } from "./changes.ts";
-import { juliaPermit } from "./who.ts";
+import { juliaPermit, type Permit } from "./who.ts";
 import type { Output, Run } from "../shared/types.ts";
 
 export type { Output, Run };
@@ -55,10 +57,8 @@ export const sessionAccess = (hub: Pick<Hub, "example">) =>
 /** What a cell whose write the read-only hub refused says, once a session, when the hub could have been writable. */
 const READ_ONLY_FS = /read-only file system/i;
 
-const NAME: Record<Lang, string> = { julia: "Julia", python: "Python" };
 /** A figure the app draws itself (paperboat/docs/runtime.md "Figures": JulixPlot's) comes with no picture.
  *  Malachite draws pictures only, so it asks the session for the figure's SVG, which the runtime keeps as `ans`. */
-const FIGURE = "application/vnd.paperboat.figure+json";
 const FIGURE_SVG =
   'let x = ans; showable(MIME"image/svg+xml"(), x) && print(sprint(show, MIME"image/svg+xml"(), x)) end; nothing';
 const INTERRUPT_GRACE_MS = 3000; // after an interrupt with no reply, the session restarts (docs/runtime.md)
@@ -93,6 +93,10 @@ export class Sessions {
   /** What a session's results files are told to, by its lease: the run card it ran last. */
   private wrote = new Map<string, (e: Record<string, unknown>) => void>();
   private where = new WeakMap<Run, { path: string; title: string }>(); // for the peek, never saved with the run
+  /** The cells that wait their turn for somebody who may lose the right: each skips itself if they have (`withdraw`). */
+  private waiting = new Set<() => void>();
+  /** And the cell of each language that has begun to run for one, which `withdraw` stops. */
+  private begun = new Map<Lang, Permit>();
   /** The hub closed (`stop`): no session starts for it again, and its queued cells don't run. */
   private closed = false;
 
@@ -141,8 +145,8 @@ export class Sessions {
           state: "starting",
           detail:
             e.event === "runtime.pulling"
-              ? `Downloading the ${NAME[lang]} runtime: the first start takes a few minutes`
-              : `Starting ${NAME[lang]}`,
+              ? `Downloading the ${RUNTIMES[lang].name} runtime: the first start takes a few minutes`
+              : `Starting ${RUNTIMES[lang].name}`,
         });
       }
       // a Mac's engine machine starting is the start's step too: the toast says so under the session's title (the kit's
@@ -158,7 +162,7 @@ export class Sessions {
               detail:
                 e.event === "engine.starting"
                   ? `Starting ${engineName(e.engine)}'s virtual machine`
-                  : `Starting ${NAME[l]}`,
+                  : `Starting ${RUNTIMES[l].name}`,
             });
       }
       if (e.event === "runtime.exited" || e.event === "runtime.failed") {
@@ -219,9 +223,10 @@ export class Sessions {
     }
     entry.lease = lease.id;
     try {
-      if (remote && (lease.backend !== "podman" || !lease.readonly))
-        throw new Error("Shared Julia needs a read-only Podman workspace.");
+      // Paperboat's own reason first; a guest's cell then runs in nothing but the container it asked for
       if (lease.state === "failed") throw new Error(lease.error ?? `${lang} failed to start`);
+      if (remote && (lease.backend !== "podman" || !lease.readonly))
+        throw new Error(say("malachite.msg.share-julia-box").title);
       entry.abort.signal.throwIfAborted();
       const rt = await Runtime.connect(path.join(lease.ipc, "runtime.sock"), 120_000, entry.abort.signal);
       rt.onClose = () => {
@@ -291,8 +296,10 @@ export class Sessions {
   outputs(noteId: string): Record<string, Run> {
     const dir = this.outDir(noteId),
       out: Record<string, Run> = {};
-    // a first run has no folder yet, and runs all the same: a page that comes back shows it
-    for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+    // a first run has no folder yet, and runs all the same: a page that comes back shows it. A folder that is a link
+    // isn't listed (an example's outputs are beside the hubs, not in it)
+    const listed = !(this.hub.within && this.hub.linked(this.hub.rel(dir))) && fs.existsSync(dir);
+    for (const f of listed ? fs.readdirSync(dir) : []) {
       if (!f.endsWith(".json")) continue;
       try {
         out[f.slice(0, -5)] = JSON.parse(this.kept(path.join(dir, f)));
@@ -350,6 +357,17 @@ export class Sessions {
       });
   }
 
+  /** Somebody may run no more (their sign-in or their right ended): their cells that wait are skipped now, not when
+   *  their turns come, and one that has begun to run is stopped, as by Stop. */
+  withdraw() {
+    for (const drop of this.waiting) drop();
+    for (const [lang, permit] of this.begun) {
+      if (permit()) continue;
+      this.begun.delete(lang); // once: it is on its way out
+      this.interrupt(lang);
+    }
+  }
+
   /** Queues a cell behind its language's queue and `after` (the cell before it in a Run all). */
   private queue(rel: string, n: Note, cell: Cell, after?: Promise<Run>): { run: Run; done: Promise<Run> } {
     const noteId = typeof n.props.id === "string" ? n.props.id : rel,
@@ -390,8 +408,17 @@ export class Sessions {
       skip();
       return true;
     };
+    const drop = () => {
+      if (permit && !permit()) {
+        this.waiting.delete(drop);
+        skip();
+      }
+    };
+    if (permit) this.waiting.add(drop);
     const next = Promise.all([prev, after])
       .then(async ([, before]) => {
+        this.waiting.delete(drop);
+        if (run.state === "skipped") return; // dropped already (withdraw)
         // the hub closed or who asked may run no more before its turn, or a cell before it failed
         if (this.closed || (permit && !permit()) || (before && before.state !== "done")) return skip();
         run.state = "running";
@@ -434,6 +461,7 @@ export class Sessions {
               if (run.ms !== undefined && this.saved(noteId, hash)) this.put(noteId, `${hash}.json`, run);
               send();
             });
+          if (permit) this.begun.set(cell.lang, permit);
           const result = await s.rt.request<{ data: Record<string, string> | null }>(
             "eval",
             { code: cell.code, cell: cell.file ? `${cell.file}:1` : `${rel}:${cell.line + 1}` },
@@ -462,6 +490,7 @@ export class Sessions {
         }
         run.ms = Date.now() - t0;
         this.running.delete(cell.lang);
+        this.begun.delete(cell.lang);
         try {
           if (cell.file) this.keep(noteId, cell.file, run);
           this.put(noteId, `${hash}.json`, run);
@@ -558,7 +587,7 @@ export class Sessions {
         )
       : "";
     return {
-      message: `The ${NAME[lang]} session ended while the cell ran: its variables are gone, and the next cell starts a new one.`,
+      message: `The ${RUNTIMES[lang].name} session ended while the cell ran: its variables are gone, and the next cell starts a new one.`,
       ...(log && { traceback: log }),
     };
   }
@@ -578,7 +607,7 @@ export class Sessions {
       if (this.running.get(lang) === run && this.sessions.get(lang) === x)
         this.drop(
           lang,
-          `The cell didn't stop within ${INTERRUPT_GRACE_MS / 1000} s, so the ${NAME[lang]} session restarted: its variables are gone.`,
+          `The cell didn't stop within ${INTERRUPT_GRACE_MS / 1000} s, so the ${RUNTIMES[lang].name} session restarted: its variables are gone.`,
         );
     }, INTERRUPT_GRACE_MS);
     this.control.call("interrupt", { lease: s.lease.id }).catch(() => s.rt.request("interrupt").catch(() => {}));
@@ -637,7 +666,7 @@ export class Sessions {
 
   /** A fresh session: the namespace is lost; the next cell starts a new one. */
   restart(lang: Lang) {
-    this.drop(lang, `The ${NAME[lang]} session restarted while the cell ran.`);
+    this.drop(lang, `The ${RUNTIMES[lang].name} session restarted while the cell ran.`);
     return {};
   }
 

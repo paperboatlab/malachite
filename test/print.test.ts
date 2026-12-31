@@ -223,3 +223,28 @@ The last line of the note.
     await close();
   }
 });
+
+// A plot printed with its note is its drawing and its lines' names: its buttons go with the note's other keys, but not
+// those that name its lines.
+test("a note with a CSV's plot prints the lines' names and no bar under the plot", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const tmp = tempDir("malachite-print-plot-"),
+    dir = path.join(tmp, "hub");
+  makeHub(dir, { id: "h_printplot", name: "Furuta Lab" });
+  fs.writeFileSync(path.join(dir, "run.csv"), "t,theta,alpha\n0,0,0.03\n1,0.5,0.01\n2,1,0\n");
+  fs.writeFileSync(path.join(dir, "Run.md"), "# Run\n\n![[run.csv]]\n");
+  const { browser, url, close } = await startApp(dir, { tmp });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+    await page.goto(`${url}?open=Run.md&mode=blocks`);
+    const plot = page.locator(".pm-embed .csvplot");
+    await plot.locator(".u-over").waitFor();
+    await page.emulateMedia({ media: "print" });
+    for (const name of ["theta", "alpha"]) await plot.getByText(name, { exact: true }).waitFor({ timeout: 10_000 });
+    assert.equal(await plot.locator(".pb-plot2d-bar").isVisible(), false);
+  } finally {
+    await close();
+  }
+});

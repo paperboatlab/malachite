@@ -33,8 +33,10 @@ async function rig() {
     }).then((r) => assert.equal(r.status, 200));
   await enter(other);
   await enter(hub);
-  const open = async () => {
+  /** A window of the hub; `before` runs on its page before the page is loaded. */
+  const open = async (before?: (page: Page) => Promise<unknown>) => {
     const page = await (await app.browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    await before?.(page);
     await page.goto(app.url);
     await page.getByRole("treeitem", { name: /^index\.md/ }).waitFor();
     return page;
@@ -194,6 +196,35 @@ test("both windows hold one: the question names both, and Don't save drops both"
   }
 });
 
+test("Close hub pressed before the window's event stream is open closes the hub once it is", {
+  skip,
+  timeout: 90_000,
+}, async () => {
+  const r = await rig(),
+    { open, close } = r;
+  try {
+    const other = await open();
+    let go!: () => void;
+    const gate = new Promise<void>((r) => (go = r));
+    const page = await open((p) =>
+      p.routeWebSocket(
+        (url) => url.pathname === "/events",
+        async (ws) => {
+          await gate;
+          ws.connectToServer();
+        },
+      ),
+    );
+    const answered = other.waitForResponse((res) => res.url().endsWith("/api/windows/answer"));
+    await menu(page, /^Close hub/);
+    await answered; // the round is over now, and the page that asked has had no stream to hear it on
+    go();
+    await start(page).waitFor({ timeout: 8000 });
+  } finally {
+    await close();
+  }
+});
+
 test("switching the hub and opening another folder ask too", { skip: cannot, timeout: 90_000 }, async () => {
   const r = await rig(),
     { open, other, close } = r;
@@ -301,15 +332,20 @@ test("a window with nothing left unsaved, or one that waits for another hub, is 
     await unsavable(r, a, "two", " Kept words.");
 
     // the server is taken to another hub by no window's asking: the first window waits for its own with the note
+    // the second window has nothing to keep, so it is loaded again on the other hub (which has an index.md too). What
+    // the windows hold is said on the asking one's event stream, so it closes the hub once its new page's is open
+    const streamed = b
+      .waitForEvent("websocket", (s) => new URL(s.url()).pathname === "/events")
+      .then((s) => s.waitForEvent("framereceived"));
     await enter(other);
-    await a.getByRole("dialog", { name: "Another hub is open" }).waitFor();
-    await b.getByRole("treeitem", { name: /^index\.md/ }).waitFor();
-    await b.waitForTimeout(800);
+    await a.getByRole("dialog", { name: /aren't saved$/ }).waitFor();
+    await streamed;
+    await b.waitForFunction(() => document.title === "Other hub · Malachite");
     const from = Date.now();
     await menu(b, /^Close hub/);
     await start(b).waitFor();
     assert.ok(Date.now() - from < 2500, "not asked, nor waited for");
-    await a.getByRole("dialog", { name: "Another hub is open" }).waitFor();
+    await a.getByRole("dialog", { name: /aren't saved$/ }).waitFor();
   } finally {
     await close();
   }
@@ -500,7 +536,7 @@ test("Don't save drops the text that was named: words typed after it are asked a
     await more(a, "one", " Last.");
     answer.go();
     await b.getByRole("dialog", { name: /^Save changes/ }).waitFor({ state: "detached" });
-    await a.getByRole("dialog", { name: "Another hub is open" }).waitFor({ timeout: 8000 });
+    await a.getByRole("dialog", { name: /aren't saved$/ }).waitFor({ timeout: 8000 });
     await doc(a).getByText("Text of one. First words. Later. Last.").waitFor({ timeout: 3000 });
     assert.doesNotMatch(read("one"), /First words/);
   } finally {

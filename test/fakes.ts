@@ -86,6 +86,10 @@ export function fakeDaemon(
     execLog?: string | string[];
     execError?: string;
     keeps?: boolean;
+    /** The names of the runtimes it lists, in place of Julia and Python; changed, the next list has them. */
+    runtimes?: string[];
+    /** What a lease says in place of the usual, as a Paperboat that gives something else than was asked. */
+    lease?: object;
     /** While there is one, a lease isn't answered: its runtime is still starting. */
     starting?: Promise<unknown>;
     /** Set here: sends an event to who is connected. */
@@ -130,6 +134,7 @@ export function fakeDaemon(
               readonly: m.args.readonly,
               log,
               readonly_paths: o.keeps === false ? [] : (m.args.readonly_paths ?? []),
+              ...o.lease,
             });
             result = leases.get(id);
           } else if (m.op === "ps") {
@@ -143,7 +148,7 @@ export function fakeDaemon(
               runtimes: [
                 { name: "julia", version: "1.11.9", modes: ["session", "exec"] },
                 { name: "python", version: "3.12", modes: ["session"] },
-              ],
+              ].filter((r) => !o.runtimes || o.runtimes.includes(r.name)),
             };
           else if (m.op === "volumes") result = o.volumes ?? [];
           else if (m.op === "release") leases.delete(m.args.lease);

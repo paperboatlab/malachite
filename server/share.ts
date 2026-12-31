@@ -12,9 +12,10 @@ import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import type { Duplex } from "node:stream";
 import { WebSocketServer } from "ws";
 import { WebSocketEndpoint, type WebSocketChannel } from "@paperboatlab/collab/websocket";
-import { PBR_ROUTE } from "@paperboatlab/ui/app-server";
+import { eventUpgrade, PBR_ROUTE } from "@paperboatlab/ui/app-server";
 import { say } from "../shared/messages.ts";
 import { type Hub, HubError, Moved, paperboatHome, withoutPlaces } from "./hub.ts";
 import { refusal, send } from "./responses.ts";
@@ -116,6 +117,8 @@ export type ShareOf = {
   /** Whether a path is a file of the app's page (dist/). */
   isPage: (pathname: string) => boolean;
   answer: (req: http.IncomingMessage, res: http.ServerResponse, guest: Guest) => Promise<unknown>;
+  /** Somebody may run no more: what waits for them is over, and what runs for them stops. */
+  narrowed?: () => void;
   /** The live notes of the hub (live.ts): each window's stream is its own. */
   live?: Live;
   maxPayload?: number;
@@ -133,8 +136,12 @@ const answered = (r: unknown) =>
 export class Share {
   private servers: http.Server[] = [];
   private readonly sockets: WebSocketServer;
+  private readonly streaming = new Set<Duplex>();
   /** Who is signed in, and who of them has the hub open now. */
   readonly people = new People();
+  /** Each sign-in's right by Paperboat's last message about it. It stands over what a request says, as one that was on
+   *  its way when the message came still carries the right from before. */
+  private told = new Map<string, "run" | "edit">();
   private tries = new Tries();
   private doors = new Doors();
   private sweep: NodeJS.Timeout;
@@ -157,10 +164,11 @@ export class Share {
       throw bad(`this hub's folder holds Paperboat's own (${paperboatHome()}), which others must not see`);
     if (to.at.length) ensureCode(this.root);
     for (const a of to.at) {
-      const s = http.createServer((req, res) => void this.admit(s, a, req, res));
+      const answer = (req: http.IncomingMessage, res: http.ServerResponse) => void this.admit(s, a, req, res);
+      const s = http.createServer(answer);
       s.maxConnections = 256;
       s.on("connection", (c) => this.doors.came(c));
-      this.attach(s, (req) => {
+      this.attach(s, answer, (req) => {
         const port = portOf(s);
         const host = req.headers.host?.toLowerCase();
         if (!host || !hostsFor(a, port).includes(host) || req.headers.origin !== "http://" + host) return null;
@@ -193,8 +201,9 @@ export class Share {
     // another hub here now: their pages hear nothing more, and say so
     if (!this.here()) return this.leave(on, { type: "hub-closed" });
     const m = plainMessage(e, true);
-    // a move into a hidden folder, or out of one, isn't another computer's to hear of
-    if (!m || (m.type === "moved" && ![m.from, m.to].every((p) => canRead(this.here()!, String(p))))) return;
+    // a move into a hidden folder, or out of one, or a write over one there, isn't another computer's to hear of
+    const about = m?.type === "moved" ? [m.from, m.to] : m?.type === "replaced" ? [m.path] : [];
+    if (!m || !about.every((p) => canRead(this.here()!, String(p)))) return;
     this.tidy();
     // what is news of running code is for who may run it
     const all = !!plainMessage(e, false);
@@ -213,13 +222,33 @@ export class Share {
   private hear(person: Person, req: http.IncomingMessage) {
     const may = req.headers["x-paperboat-person-may"];
     if (typeof may !== "string") return;
-    for (const p of this.people.gateway.values()) if (p.id === person.id) p.may = may === "run" ? "run" : "edit";
+    for (const [session, p] of this.people.gateway)
+      if (p.id === person.id) this.rightIs(p, this.told.get(session) ?? (may === "run" ? "run" : "edit"));
+  }
+  private rightIs(p: Person, may: "run" | "edit") {
+    const less = p.may === "run" && may === "edit";
+    p.may = may;
+    if (less) this.o.narrowed?.();
+  }
+  /** Paperboat's message that a sign-in's right changed: the person's from now, with no request of theirs. One for a
+   *  sign-in that has asked for nothing yet is kept for its first request. */
+  private newRight(session: string, may: "run" | "edit") {
+    this.told.set(session, may);
+    const id = this.people.gateway.get(session)?.id;
+    if (id === undefined) return;
+    for (const [other, p] of this.people.gateway)
+      if (p.id === id) {
+        this.told.set(other, may);
+        this.rightIs(p, may);
+      }
   }
 
   close() {
     clearInterval(this.sweep);
     for (const ws of this.sockets.clients) ws.terminate();
     this.sockets.close();
+    // an event stream's socket is none of the connections its server closes
+    for (const socket of this.streaming) socket.destroy();
     for (const s of this.servers) {
       s.close();
       s.closeAllConnections();
@@ -247,9 +276,10 @@ export class Share {
 
   // ── a request ──
 
-  attachGateway(server: http.Server, secret: string) {
+  attachGateway(server: http.Server, answer: http.RequestListener, secret: string) {
     this.attach(
       server,
+      answer,
       (req) => {
         if (!trustedGateway(req, secret) || req.headers["x-paperboat-hub-id"] !== this.here()?.id) return null;
         return this.people.gateway.get(String(req.headers["x-paperboat-session-id"] ?? "")) ?? null;
@@ -258,19 +288,32 @@ export class Share {
     );
   }
 
-  /** The socket of Malachite's own window: what the others type and where they are, as they have it of each other. */
-  attachOwn(server: http.Server, mayAsk: (req: http.IncomingMessage) => boolean, streams: Own["streams"]) {
+  /** The sockets of Malachite's own window: its event stream, and what the others type and where they are, as they
+   *  have it of each other. */
+  attachOwn(
+    server: http.Server,
+    answer: http.RequestListener,
+    mayAsk: (req: http.IncomingMessage) => boolean,
+    streams: Own["streams"],
+  ) {
     const own: Own = { streams };
-    this.attach(server, (req) => (mayAsk(req) ? own : null));
+    this.attach(server, answer, (req) => (mayAsk(req) ? own : null));
   }
 
   private attach(
     server: http.Server,
+    /** The server's own answer to a request: an event stream's socket is asked of it as the request it stands for. */
+    answer: http.RequestListener,
     authenticate: (req: http.IncomingMessage) => Person | Own | null,
     /** A person's socket opens: what its request says of them. */
     opens?: (person: Person, req: http.IncomingMessage) => void,
   ) {
     server.on("upgrade", (req, socket, head) => {
+      if (isEventStream(req)) {
+        this.streaming.add(socket);
+        socket.once("close", () => this.streaming.delete(socket));
+        return eventUpgrade(req, socket, head, answer);
+      }
       const live = this.o.live;
       const id = /^\/api\/live\/socket\?window=([\w-]{8,64})$/.exec(req.url ?? "")?.[1];
       const person = authenticate(req);
@@ -377,18 +420,27 @@ export class Share {
     };
     if (!trustedGateway(req, secret)) return refuse();
     try {
-      if (req.url === "/_paperboat/revoke" && req.method === "POST") {
+      // Paperboat's two messages about a sign-in: it is over, or its right changed
+      const message = req.method === "POST" && /^\/_paperboat\/(revoke|rights)$/.exec(req.url ?? "")?.[1];
+      if (message) {
         let body = "";
         for await (const part of req) {
           body += part;
           if (body.length > 512) return refuse();
         }
-        const { sessionId } = JSON.parse(body);
-        const p = this.people.gateway.get(sessionId);
-        if (p) {
-          this.people.gateway.delete(sessionId);
-          for (const stream of p.streams) stream.end();
-          this.leave([p], { type: "signed-out" });
+        const { sessionId, may } = JSON.parse(body);
+        if (message === "rights") {
+          if (typeof sessionId !== "string" || (may !== "run" && may !== "edit")) return refuse();
+          this.newRight(sessionId, may);
+        } else {
+          this.told.delete(sessionId);
+          const p = this.people.gateway.get(sessionId);
+          if (p) {
+            this.people.gateway.delete(sessionId);
+            for (const stream of p.streams) stream.end();
+            this.leave([p], { type: "signed-out" });
+            this.o.narrowed?.();
+          }
         }
         res.writeHead(204).end();
         return;
@@ -484,7 +536,7 @@ export class Share {
     const julia = !!base && cells;
     const said = julia ? "julia" : cells ? "cells" : "no-cells";
     const session = req.headers["x-paperboat-session-id"];
-    // what hasn't begun to run needs the right still
+    // a cell of theirs waits, and runs, only while this holds
     const permit = julia
       ? () =>
           typeof session === "string" &&
@@ -521,8 +573,11 @@ export class Share {
           "cache-control": "no-cache",
           connection: "keep-alive",
         });
-        // and what may run from here: Paperboat ends the streams of a person whose right changes, and theirs open again
-        res.write(`: malachite\n\n${this.o.hello}data: ${JSON.stringify({ type: "cells", cells: said })}\n\n`);
+        // and what may run from here: Paperboat ends the streams of a person whose right changes, and theirs open again,
+        // after a second and not the browser's three
+        res.write(
+          `: malachite\nretry: 1000\n\n${this.o.hello}data: ${JSON.stringify({ type: "cells", cells: said })}\n\n`,
+        );
         person.streams.add(res);
         res.once("close", () => {
           person.streams.delete(res);
@@ -631,6 +686,9 @@ const hostsFor = (at: ShareTo["at"][number], port: number) =>
     port === 80 ? [inUrl(h), `${inUrl(h)}:80`] : [`${inUrl(h)}:${port}`],
   );
 const portOf = (s: http.Server) => (s.address() as net.AddressInfo | null)?.port ?? 0;
+/** An upgrade for one of a server's event streams, and not for the live notes' socket. */
+export const isEventStream = (req: http.IncomingMessage) =>
+  ["/events", `${PBR_ROUTE}events`].includes(URL.parse(req.url ?? "/", "http://x")?.pathname ?? "");
 const inWords = (s: number) =>
   s < 60 ? `${s} second${s === 1 ? "" : "s"}` : `${Math.ceil(s / 60)} minute${s > 60 ? "s" : ""}`;
 

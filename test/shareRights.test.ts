@@ -19,6 +19,7 @@ import { parse, schema } from "../shared/noteDocument.ts";
 import { makeHub, tempDir } from "./browser.ts";
 import { fakeDaemon, fakeRuntime } from "./fakes.ts";
 import { standInCli } from "./standIn.ts";
+import { openStream } from "./stream.ts";
 
 const THERE = "127.0.0.2";
 const skip = process.platform !== "linux" && "only Linux has 127.0.0.2 without being asked for it";
@@ -96,7 +97,11 @@ async function rig({ flag = false } = {}) {
       ...(p.may && { "x-paperboat-person-may": p.may }),
     });
     const post = (route: string, body: object = {}) =>
-      fetch(`${url}/api/${route}`, { method: "POST", headers: headers(), body: JSON.stringify(body) });
+      fetch(`${url}/api/${route}`, {
+        method: "POST",
+        headers: { ...headers(), "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
     const p = {
       may,
       headers,
@@ -106,13 +111,13 @@ async function rig({ flag = false } = {}) {
       /** A window's event stream: what it has heard. */
       async stream(window: string) {
         const ctl = new AbortController(),
-          r = await fetch(`${url}/events?window=${window}`, { headers: headers(), signal: ctl.signal }),
+          r = await openStream(`${url}/events?window=${window}`, { headers: headers(), signal: ctl.signal }),
           heard: Record<string, any>[] = [];
         assert.equal(r.status, 200);
         open.push(() => ctl.abort());
         void (async () => {
           let text = "";
-          for await (const part of r.body!.pipeThrough(new TextDecoderStream())) {
+          for await (const part of r.body.pipeThrough(new TextDecoderStream())) {
             const lines = (text + part).split("\n");
             text = lines.pop()!;
             for (const line of lines) if (line.startsWith("data: ")) heard.push(JSON.parse(line.slice(6)));
@@ -130,6 +135,18 @@ async function rig({ flag = false } = {}) {
     };
     return p;
   };
+  const tell = async (message: string, body: object, key = KEY) => {
+    const r = await fetch(`${url}/_paperboat/${message}`, {
+      method: "POST",
+      headers: { "x-paperboat-gateway": key, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return r.status;
+  };
+  /** Paperboat's own message that a sign-in's right changed. */
+  const rights = (sessionId: string, may: string, key = KEY) => tell("rights", { sessionId, may }, key);
+  /** And that a sign-in is over: signed out, or taken out by the host. */
+  const revoke = (sessionId: string) => tell("revoke", { sessionId });
   const close = async () => {
     for (const stop of open) stop();
     app.server.closeAllConnections();
@@ -137,7 +154,7 @@ async function rig({ flag = false } = {}) {
     runtime.close();
     paperboatd.close();
   };
-  return { root, url, person, calls, evals, daemon, close };
+  return { root, url, person, rights, revoke, calls, evals, daemon, close };
 }
 /** A run's state as a stream heard it last, by its cell's hash. */
 const stateOf = (s: { of: (type: string) => Record<string, any>[] }, hash: string) =>
@@ -150,6 +167,31 @@ test("the request that Paperboat starts with is told that each person's right co
     const r = await fetch(t.url);
     assert.equal(r.status, 403);
     assert.equal(r.headers.get("x-paperboat-rights"), "1");
+  } finally {
+    await t.close();
+  }
+});
+
+test("a cell run from another computer says why no Julia started: Paperboat's reason, else what to install", async () => {
+  const t = await rig();
+  try {
+    const ada = t.person("Ada", "run"),
+      a = await ada.stream("ada-window-1");
+    await until(() => a.of("cells").length === 1);
+    const [slow] = await ada.hashes();
+    const failed = () => a.of("session").filter((e) => e.state === "failed");
+    for (const [lease, said] of [
+      // Paperboat gave something else than the Podman container that was asked for
+      [{ backend: "docker" }, /only in Podman.*install or update podman \(podman\.io\)/],
+      // it gave a reason of its own
+      [{ state: "failed", readonly: false, error: "there is no room left" }, /^there is no room left$/],
+    ] as const) {
+      const before = failed().length;
+      t.daemon.lease = lease;
+      assert.equal(await ada.status("run", { path: "a.md", hash: slow }), 200);
+      await until(() => failed().length > before);
+      assert.match(failed().at(-1)!.error, said);
+    }
   } finally {
     await t.close();
   }
@@ -235,7 +277,51 @@ test("one may run and one may only edit: requests, events, the page, live editin
   }
 });
 
-test("a right taken away ends what waits, a cell whose runtime is starting too; what has begun to run finishes", async () => {
+test("Paperboat's message of a changed right counts at once, over what a request from before it says", async () => {
+  const t = await rig();
+  try {
+    const ada = t.person("Ada", "run"),
+      other = t.person("Ada", "run", "s-other"),
+      a = await ada.stream("ada-window-1"),
+      [slow, second] = await other.hashes();
+    let start = () => {};
+    t.daemon.starting = new Promise<void>((ok) => (start = ok));
+    assert.equal(await ada.status("run-all", { path: "a.md" }), 200);
+    await until(() => stateOf(a, slow) === "running" && stateOf(a, second) === "queued");
+
+    // no request of Ada's says it, and Paperboat may send it again
+    assert.equal(await t.rights("s-Ada", "edit"), 204);
+    assert.equal(await t.rights("s-Ada", "edit"), 204);
+    // what waits is over at once, before the cell ahead of it has even begun
+    await until(() => stateOf(a, second) === "skipped");
+    assert.equal(stateOf(a, slow), "running");
+    // requests that were on their way still say "run", from either of her sign-ins
+    assert.equal(await ada.status("run", { path: "a.md", hash: second }), 403);
+    assert.equal(await other.status("run", { path: "a.md", hash: second }), 403);
+    start();
+    await until(() => stateOf(a, slow) === "skipped" && stateOf(a, second) === "skipped");
+    assert.deepEqual(t.evals, [], "neither began to run");
+
+    // only Paperboat's message counts, and only one that says which right
+    assert.equal(await t.rights("s-Ada", "run", "x".repeat(48)), 403);
+    assert.equal(await t.rights("s-Ada", "both"), 403);
+    assert.equal(await ada.status("run", { path: "a.md", hash: second }), 403);
+
+    // given back: what a request from before says doesn't count either way
+    assert.equal(await t.rights("s-Ada", "run"), 204);
+    ada.may = "edit";
+    assert.equal(await ada.status("run", { path: "a.md", hash: second }), 200);
+    await until(() => stateOf(a, second) === "done");
+
+    // for a sign-in that has asked for nothing yet: its first request is read by it
+    assert.equal(await t.rights("s-Bo", "edit"), 204);
+    assert.equal(await t.person("Bo", "run").status("run", { path: "a.md", hash: slow }), 403);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a right taken away ends what waits, a cell whose runtime is starting too, and stops what has begun", async () => {
   const t = await rig();
   try {
     const ada = t.person("Ada", "run"),
@@ -271,14 +357,63 @@ test("a right taken away ends what waits, a cell whose runtime is starting too; 
     assert.equal(await ada.status("run-all", { path: "a.md" }), 200);
     await until(() => stateOf(a, second) === "done" && t.evals.length === 4);
 
-    // taken while the first cell runs: it finishes, the second one, which waits, keeps the output it had
+    // taken while the first cell runs: it is asked to stop (this runtime finishes it all the same), and the second one,
+    // which waits, keeps the output it had
+    const interrupts = () => t.calls.filter((c) => c.op === "interrupt").length;
     assert.equal(await ada.status("run-all", { path: "a.md" }), 200);
     await until(() => t.evals.length === 5);
+    assert.equal(interrupts(), 0);
     await other.stream("ada-window-2");
-    await until(() => stateOf(a, second) === "skipped");
-    assert.equal(stateOf(a, slow), "done");
+    await until(() => stateOf(a, second) === "skipped" && stateOf(a, slow) === "done");
+    assert.equal(interrupts(), 1);
     assert.equal(t.evals.length, 5);
     assert.deepEqual(text(second), ["second\n"]);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a running cell stops once its person is signed out or may run no more, only theirs, and not for a closed window", async () => {
+  const t = await rig();
+  try {
+    // a cell that ends only as its session does, a moment after it was asked to stop
+    fs.writeFileSync(path.join(t.root, "b.md"), "# Rig\n\n```julia\nhang\n```\n");
+    const bo = t.person("Bo", "run"),
+      b = await bo.stream("bo-window-1"),
+      [, second] = await bo.hashes(),
+      note = (await (await bo.get("/api/note?path=b.md")).json()) as { cells: { hash: string }[] },
+      hang = note.cells[0].hash;
+    const interrupts = () => t.calls.filter((c) => c.op === "interrupt").length;
+    /** Their cell runs, and Bo's waits behind it. */
+    const behind = async (name: string) => {
+      const person = t.person(name, "run"),
+        window = await person.stream(`${name.toLowerCase()}-window-1`),
+        began = t.evals.length;
+      assert.equal(await person.status("run", { path: "b.md", hash: hang }), 200);
+      await until(() => t.evals.length === began + 1);
+      assert.equal(await bo.status("run", { path: "a.md", hash: second }), 200);
+      await until(() => stateOf(b, second) === "queued");
+      return { window, began };
+    };
+
+    const ada = await behind("Ada");
+    // her window closes, and somebody else's sign-in and right end: it goes on
+    ada.window.close();
+    const cy = t.person("Cy", "run");
+    await cy.stream("cy-window-1");
+    assert.equal(await t.rights("s-Cy", "edit"), 204);
+    assert.equal(await t.revoke("s-Cy"), 204);
+    await new Promise((r) => setTimeout(r, 500));
+    assert.deepEqual([interrupts(), stateOf(b, hang), stateOf(b, second)], [0, "running", "queued"]);
+    // she signs out, or the host takes her out: stopped, as by Stop, and the next one's turn comes
+    assert.equal(await t.revoke("s-Ada"), 204);
+    await until(() => t.evals.length === ada.began + 2 && stateOf(b, second) === "done");
+    assert.deepEqual([interrupts(), stateOf(b, hang)], [1, "failed"]);
+
+    const dee = await behind("Dee");
+    assert.equal(await t.rights("s-Dee", "edit"), 204);
+    await until(() => t.evals.length === dee.began + 2 && stateOf(b, second) === "done");
+    assert.deepEqual([interrupts(), stateOf(b, hang)], [2, "failed"]);
   } finally {
     await t.close();
   }
@@ -292,7 +427,7 @@ test("the header counts from the share's own connection only, never from a brows
     const [slow] = await ada.hashes();
     const forged = await fetch(`${t.url}/api/run`, {
       method: "POST",
-      headers: { ...ada.headers(), "x-paperboat-gateway": "x".repeat(48) },
+      headers: { ...ada.headers(), "content-type": "application/json", "x-paperboat-gateway": "x".repeat(48) },
       body: JSON.stringify({ path: "a.md", hash: slow }),
     });
     assert.equal(forged.status, 403);
@@ -317,14 +452,7 @@ test("the header counts from the share's own connection only, never from a brows
         { host: THERE, port, path: url, method: body === undefined ? "GET" : "POST", headers, agent: false },
         (res) => {
           let text = "";
-          res.setEncoding("utf8").on("data", (d) => {
-            text += d;
-            // an event stream doesn't end: what it says first is enough
-            if (url.startsWith("/events") && text.includes('"cells"')) {
-              ok({ status: res.statusCode!, text, headers: res.headers });
-              req.destroy();
-            }
-          });
+          res.setEncoding("utf8").on("data", (d) => (text += d));
           res.on("end", () => ok({ status: res.statusCode!, text, headers: res.headers }));
         },
       );
@@ -348,7 +476,15 @@ test("the header counts from the share's own connection only, never from a brows
     const note = await ask("/api/note?path=a.md", headers);
     const hash = (JSON.parse(note.text) as { cells: { hash: string }[] }).cells[0].hash;
     assert.equal((await ask("/api/run", headers, JSON.stringify({ path: "a.md", hash }))).status, 403);
-    assert.match((await ask("/events?window=mallory-window", headers)).text, /"cells":"no-cells"/);
+    const stop = new AbortController();
+    const news = await openStream(`${origin}/events?window=mallory-window`, { headers, signal: stop.signal });
+    let heard = "";
+    for await (const part of news.body.pipeThrough(new TextDecoderStream())) {
+      heard += part;
+      if (heard.includes('"cells"')) break; // an event stream doesn't end: what it says first is enough
+    }
+    stop.abort();
+    assert.match(heard, /"cells":"no-cells"/);
   } finally {
     app.server.closeAllConnections();
     await new Promise((r) => app.server.close(r));

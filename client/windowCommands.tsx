@@ -5,6 +5,7 @@ import { openSearchPanel } from "@codemirror/search";
 import type { EditorView } from "@codemirror/view";
 import {
   type Command,
+  download,
   type Example,
   hubsWindow,
   type MenuEntry,
@@ -20,17 +21,17 @@ import type { FileHistory } from "@paperboatlab/ui/files";
 import { baseName, hasShell, shell } from "@paperboatlab/ui/workspace";
 import { type Dispatch, type RefObject, type SetStateAction, useEffect } from "react";
 import { pageId } from "../shared/reader/book.ts";
+import type { Lang } from "../shared/langs.ts";
 import { api, type HubConf, type Item, type NoteData, type Workspace } from "./api.ts";
 import { malachiteCommands, type Mode } from "./commands.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
 import type { FileActions } from "./fileMenu.ts";
+import { paperPdf } from "./notePdf.ts";
 import { guest, guestCommands } from "./guest.ts";
 import { f1Key, HELP, openDocs, toast } from "./help.ts";
-import { captureCommands } from "./plainHttp.ts";
 import { screenshotSave } from "./screenshot.ts";
 import { searchItems } from "./searchItems.ts";
 import { useDialogs, useLayout, useTabs, useViews } from "./state/context.tsx";
-import type { PackageOffer } from "./state/dialogs.ts";
 import { NO_TEMPLATES, type TemplateShelf } from "./templateWords.ts";
 import { count, DEFAULT } from "./viewFiles.ts";
 
@@ -63,7 +64,7 @@ export type WindowCommandsOf = {
   note: NoteData | null;
   noteMenu: (at?: number | null) => MenuEntry[];
   noteSize: { size: number; bigger: () => void; smaller: () => void; usual: () => void };
-  offerExample: (o: PackageOffer) => void;
+  offerExample: (e: Pick<Example, "id" | "name" | "package" | "version" | "index">) => void;
   openAbout: () => void;
   openExample: (id: string) => Promise<number | void | undefined>;
   openFile: () => void;
@@ -74,9 +75,12 @@ export type WindowCommandsOf = {
   own: (p?: string | null) => boolean;
   recentItems: MenuEntry[];
   ro: boolean;
+  runtimes: Lang[];
   runAll: () => Promise<void>;
   setEditor: (next: EditorSettings) => void;
   setMode: Dispatch<SetStateAction<Mode>>;
+  /** The note shown has a separator, so it can show as slides. */
+  separated: boolean;
   setShownFiles: (v: "important" | "all") => void;
   setTrashVersion: Dispatch<SetStateAction<number>>;
   shelf: TemplateShelf[];
@@ -84,7 +88,7 @@ export type WindowCommandsOf = {
   showFiles: () => void;
   shownItems: Item[];
   theme: Theme;
-  undoWords: { files: boolean; undo: string; redo: string };
+  undoWords: { files: boolean; undo: string; redo: string; can?: { undo: boolean; redo: boolean } };
   ws: Workspace | null | undefined;
 };
 
@@ -128,9 +132,11 @@ export function useWindowCommands(o: WindowCommandsOf) {
     own,
     recentItems,
     ro,
+    runtimes,
     runAll,
     setEditor,
     setMode,
+    separated,
     setShownFiles,
     setTrashVersion,
     shelf,
@@ -171,8 +177,8 @@ export function useWindowCommands(o: WindowCommandsOf) {
           files: true,
           undo: undoWords.undo,
           redo: undoWords.redo,
-          canUndo: fileSteps.canUndo,
-          canRedo: fileSteps.canRedo,
+          canUndo: undoWords.can?.undo ?? fileSteps.canUndo,
+          canRedo: undoWords.can?.redo ?? fileSteps.canRedo,
         }
       : {
           files: false,
@@ -185,6 +191,8 @@ export function useWindowCommands(o: WindowCommandsOf) {
     setEditor,
     page,
     source: mode === "source",
+    slides: mode === "slides",
+    separated,
     shown: (side) => fit.shown(side),
     focus: { on: focusMode.on, onToggle: focusMode.toggle },
     files: allFiles ? "all" : "important",
@@ -194,6 +202,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
     hub: !!hub,
     examples,
     inserts: noteMenu(),
+    runtimes,
     on: {
       // Malachite reader in its own window (the Launcher makes it a Paperboat window; a browser, a tab), at the note
       // shown, else at the start of the contents
@@ -241,14 +250,35 @@ export function useWindowCommands(o: WindowCommandsOf) {
             show(toast("malachite.msg.note-html-saved", { note: baseName(current), path: r.shown ?? to }));
           } else {
             const r = await api.noteHtml(current);
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(new Blob([r.html ?? ""], { type: "text/html" }));
-            a.download = r.name;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+            download(r.name, new Blob([r.html ?? ""], { type: "text/html" }));
           }
         } catch (e) {
           fail(e, "Couldn't export the note as HTML");
+        }
+      },
+      // the same page on paper: a Paperboat window's PDF saved where the shell asks, else downloaded; a browser prints
+      notePdf: async () => {
+        if (!current?.toLowerCase().endsWith(".md")) return;
+        try {
+          const note = baseName(current).replace(/\.md$/i, ""),
+            sh = guest ? null : shell(), // a path is the sharing computer's: others download it
+            save: { to?: string } = {};
+          const pdf = await paperPdf(note, async (made) => {
+            await flush.current(); // the note as typed
+            if (made && sh) {
+              const to = await sh.pickSave(`${note}.pdf`, ["pdf"], "Export note as PDF");
+              if (!to) return null;
+              save.to = to;
+            }
+            return (await api.noteHtml(current)).html!;
+          });
+          if (!pdf) return;
+          if (save.to) {
+            const r = await api.notePdf(save.to, pdf);
+            show(toast("malachite.msg.note-pdf-saved", { note: baseName(current), path: r.shown }));
+          } else download(`${note}.pdf`, new Blob([pdf as BlobPart], { type: "application/pdf" }));
+        } catch (e) {
+          fail(e, "Couldn't export the note as PDF");
         }
       },
       newNote: () => newNote(),
@@ -300,6 +330,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
       toggle: fit.toggle,
       setFiles: setShownFiles,
       source: () => setMode((m) => (m === "source" ? "blocks" : "source")),
+      slides: () => setMode((m) => (m === "slides" ? "blocks" : "slides")),
       bigger: noteSize.bigger,
       smaller: noteSize.smaller,
       usual: noteSize.usual,
@@ -347,19 +378,12 @@ export function useWindowCommands(o: WindowCommandsOf) {
       openExample: (id) => {
         void openExample(id);
       },
-      offerExample: (e) =>
-        offerExample({
-          id: e.id,
-          name: e.name,
-          pkg: e.package!,
-          version: e.version ?? undefined,
-          index: e.index ?? undefined,
-        }),
+      offerExample,
       files: showFiles,
       switchApp: openSwitcher,
     },
   });
-  const commands = guestCommands([...all, ...captureCommands(shot.commands)]); // from another computer: what it may do
+  const commands = guestCommands([...all, ...shot.commands]); // from another computer: what it may do
   useShortcuts(commands);
   // F1: the docs window at the page of the panel, page or dialog with the focus (its help id); elsewhere, shown or hidden
   useEffect(() => {

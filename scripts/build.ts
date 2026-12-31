@@ -4,7 +4,7 @@
 // the server imports: it keeps no runtime dependency, the kit, marked and KaTeX are in the bundle; and a note's
 // styles with their fonts inside, dist/note.css, for Export note as HTML; and the kit's icons, dist/icons.json, for the
 // server (server/icons.ts); and what draws a 3D file (mesh.js, its reader mesh-worker.js; both again in dist/site/, and
-// note-mesh.js for Export note as HTML); last, the docs F1 opens (dist/docs/: docs/ exported by this build). `--watch`
+// note-mesh.js for Export note as HTML), and what draws a note's JulixPlot figure (figure.js); last, the docs F1 opens (dist/docs/: docs/ exported by this build). `--watch`
 // rebuilds on change, without the docs.
 import * as esbuild from "esbuild";
 import fs from "node:fs";
@@ -171,6 +171,29 @@ const mesh: esbuild.BuildOptions = {
   },
   sourcemap: false,
 };
+// what draws a JulixPlot figure of a note (client/figureScript.tsx): beside the page's script, which loads it for one
+// (client/figureSlot.ts); for a site export too, and once more inside a note exported as one file (client/noteFigure.ts)
+const figure: esbuild.BuildOptions = {
+  ...options,
+  entryPoints: {
+    figure: path.join(root, "client/figureScript.tsx"),
+    "site/figure": path.join(root, "client/figureScript.tsx"),
+    "note-figure": path.join(root, "client/noteFigure.ts"),
+  },
+  sourcemap: false,
+  loader: { ".css": "empty", ".woff2": "empty", ".woff": "empty", ".ttf": "empty" },
+};
+// what makes plots live: in that file (client/notePlot.ts), and in a site export (client/plotScript.tsx, which its reader
+// loads for a page with one); their styles are the page's already
+const plot: esbuild.BuildOptions = {
+  ...options,
+  entryPoints: {
+    "note-plot": path.join(root, "client/notePlot.ts"),
+    "site/plot": path.join(root, "client/plotScript.tsx"),
+  },
+  sourcemap: false,
+  loader: { ".css": "empty", ".woff2": "empty", ".woff": "empty", ".ttf": "empty" },
+};
 for (const at of ["", "site"]) await meshWorker({ esbuild, outfile: path.join(dist, at, "mesh-worker.js") });
 if (process.argv.includes("--watch")) {
   await (await esbuild.context(options)).watch();
@@ -178,6 +201,8 @@ if (process.argv.includes("--watch")) {
   await (await esbuild.context(note)).watch();
   await (await esbuild.context(site)).watch();
   await (await esbuild.context(mesh)).watch();
+  await (await esbuild.context(figure)).watch();
+  await (await esbuild.context(plot)).watch();
   console.log("watching client/ and shared/ → dist/");
 } else {
   await esbuild.build(options);
@@ -185,6 +210,8 @@ if (process.argv.includes("--watch")) {
   await esbuild.build(note);
   await esbuild.build(site);
   await esbuild.build(mesh);
+  await esbuild.build(figure);
+  await esbuild.build(plot);
   // the docs F1 opens with no connection: docs/ as a site, by the build just made. Its check stops the build and names
   // what is wrong; its warnings (a pb: link into a guide this export has no address for) are said only then
   const hubSite = ["hub", "site", path.join(root, "docs"), path.join(dist, "docs"), "--check", "--version", docs];

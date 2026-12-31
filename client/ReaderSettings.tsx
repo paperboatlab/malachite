@@ -4,7 +4,16 @@
 // Fill, the same presets as Settings › Malachite › Margin), On this page and Hidden (the folders, files and globs the
 // reader leaves out: a chip each, a picker for the hub's own and a well for a glob); a key that reads as its default says why under its row.
 // An example shows them read-only.
-import { Icon, Segmented, Select, SettingRow, SettingsSection, type SelectOption } from "@paperboatlab/ui";
+import {
+  Icon,
+  Segmented,
+  Select,
+  SettingRow,
+  SettingsSection,
+  TextField,
+  type SelectOption,
+  composing,
+} from "@paperboatlab/ui";
 import { READER_ACCENTS, READER_MARGINS } from "@paperboatlab/ui/reader";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "./api.ts";
@@ -101,14 +110,13 @@ export function ReaderSettings({ readOnly, onFail }: { readOnly?: boolean; onFai
         {readOnly ? (
           <span className="set-fact">{conf.title}</span>
         ) : (
+          // biome-ignore lint/a11y/noLabelWithoutControl: TextField is the input
           <label className="well">
-            <input
+            <TextField
               aria-label="Title"
               value={title}
               placeholder="Malachite reader"
-              onChange={(e) => setTitle(e.target.value)}
-              onBlur={() => title !== w.title && set("title", title)}
-              onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+              onDone={(v) => set("title", v)}
             />
           </label>
         )}
@@ -234,7 +242,7 @@ export function ReaderSettings({ readOnly, onFail }: { readOnly?: boolean; onFai
                   onChange={(e) => setGlob(e.target.value)}
                   onKeyDown={(e) => {
                     const typed = glob.trim();
-                    if (e.key !== "Enter" || !typed) return;
+                    if (e.key !== "Enter" || composing(e) || !typed) return;
                     const added = hidden.includes(typed)
                       ? undefined
                       : set("hidden", JSON.stringify([...hidden, typed]));

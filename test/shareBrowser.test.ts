@@ -4,22 +4,39 @@
 // or says why. Needs the built page (npm run build) and a Chrome.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import path from "node:path";
+import type { Duplex } from "node:stream";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { parse } from "../shared/noteDocument.ts";
 import { observeTyping } from "./typing.ts";
+import { fakeDaemon, fakeRuntime } from "./fakes.ts";
 import { Control } from "../server/control.ts";
 import type { LiveTimes } from "../server/live.ts";
 import { serve } from "../server/main.ts";
 import { newCode, readCode, spoken } from "../server/shareCode.ts";
-import { CTRL, END, makeHub, skip, startApp, tempDir, TOLD, waitForFile, type Told } from "./browser.ts";
+import { CTRL, END, HOME, makeHub, skip, startApp, tempDir, TOLD, waitForFile, type Told } from "./browser.ts";
+import { carryStreams } from "./stream.ts";
 
 const NOTE = "# Shared\n\nalpha line\n\nmiddle line\n\nbeta line\n\n```julia\n1 + 1\n```\n\n![[fit.jl]]\n";
 const MOD = CTRL === "⌘" ? "Meta" : "Control";
 const NAME = "hub.test";
 const here = skip || (process.platform !== "linux" && "only Linux has 127.0.0.2 without being asked for it");
+
+/** The page goes on over plain requests, without the live socket: its event streams, which are sockets too, stay. */
+const noLiveSocket = () => {
+  window.WebSocket = class extends WebSocket {
+    constructor(url: string | URL, protocols?: string | string[]) {
+      const at = new URL(url, location.href);
+      if (at.pathname.endsWith("/api/live/socket")) at.pathname += "-none"; // no server has it
+      super(at, protocols);
+    }
+  };
+};
 
 async function setup(cells = false, live: LiveTimes = {}, httpOnly = false) {
   const tmp = tempDir("mlc-shared-");
@@ -42,7 +59,7 @@ async function setup(cells = false, live: LiveTimes = {}, httpOnly = false) {
   const person = async (name: string, at = "?open=a.md", hasTouch = false) => {
     const page = await (await app.browser.newContext({ hasTouch })).newPage();
     // Tests that delay individual fetches or suppress SSE events also exercise the fallback.
-    if (httpOnly) await page.addInitScript(() => Object.defineProperty(window, "WebSocket", { value: undefined }));
+    if (httpOnly) await page.addInitScript(noLiveSocket);
     page.on("pageerror", (e) => errors.push(String(e)));
     page.on("response", (r) => {
       if (r.status() >= 400 && r.status() !== 409) refused.push(`${r.status()} ${new URL(r.url()).pathname}`);
@@ -210,13 +227,17 @@ test("a successful flush clears the hidden draft of a reader after switching not
         }
         return reply;
       };
-      window.EventSource = class extends EventSource {
-        constructor(url: string | URL, options?: EventSourceInit) {
-          super(url, options);
+      window.WebSocket = class extends WebSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          if (!new URL(url, location.href).pathname.endsWith("/events")) return; // the event streams only
           const data = document.documentElement.dataset;
           this.addEventListener("message", (e) => {
-            const notice = JSON.parse(e.data);
-            if (notice.path !== "a.md" || !["live-held", "live-saved"].includes(notice.type) || !e.isTrusted) return;
+            // a message is what the server wrote at once: one event, or several
+            const notice = [...String(e.data).matchAll(/^data: (.*)$/gm)]
+              .map((m) => JSON.parse(m[1]!))
+              .find((said) => said.path === "a.md" && ["live-held", "live-saved"].includes(said.type));
+            if (!notice || !e.isTrusted) return;
             e.stopImmediatePropagation();
             data[notice.type === "live-held" ? "held" : "saved"] = String(notice.sequence);
             window.addEventListener(
@@ -282,16 +303,17 @@ test("socket edits in both directions cannot mask a stalled write notification s
     const a = await t.person("Ada"),
       b = await t.person("Bo");
     await a.addInitScript(() => {
-      window.EventSource = class extends EventSource {
-        constructor(url: string | URL, options?: EventSourceInit) {
-          super(url, options);
+      window.WebSocket = class extends WebSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          if (!new URL(url, location.href).pathname.endsWith("/events")) return; // the event streams only
           const data = document.documentElement.dataset;
           const stream = String(Number(data.streams ?? 0) + 1);
           data.streams = stream;
           this.addEventListener("message", (e) => {
             if (data.stall === stream) {
               e.stopImmediatePropagation();
-              if (JSON.parse(e.data).type === "live-held") data.held = "missed";
+              if (String(e.data).includes('"type":"live-held"')) data.held = "missed";
             }
           });
         }
@@ -309,7 +331,7 @@ test("socket edits in both directions cannot mask a stalled write notification s
       p.on("request", (r) => {
         if (r.url().endsWith("/api/live/steps")) fallback.push(r.url());
       });
-      const connected = p.waitForEvent("websocket");
+      const connected = p.waitForEvent("websocket", (s) => s.url().includes("/api/live/socket"));
       await p.reload();
       await connected;
       await shows(p, "alpha line");
@@ -379,6 +401,7 @@ test("carets and selection clears reach peers while an edit reply is pending", {
       window.WebSocket = class extends WebSocket {
         constructor(url: string | URL, options?: string | string[]) {
           super(url, options);
+          if (!new URL(url, location.href).pathname.endsWith("/socket")) return; // the live socket only
           const data = document.documentElement.dataset;
           this.addEventListener("open", () => {
             data.connected = "yes";
@@ -467,6 +490,7 @@ test("signed-in peers see independent pointers, carets and selections in their o
         window.WebSocket = class extends WebSocket {
           constructor(url: string | URL, protocols?: string | string[]) {
             super(url, protocols);
+            if (!new URL(url, location.href).pathname.endsWith("/socket")) return; // the live socket only
             this.addEventListener("open", () => {
               const data = document.documentElement.dataset;
               data.online = String(Number(data.online ?? 0) + 1);
@@ -721,6 +745,7 @@ test("two socket editors converge on prose, fenced code and an embedded card aft
         window.WebSocket = class extends WebSocket {
           constructor(url: string | URL, protocols?: string | string[]) {
             super(url, protocols);
+            if (!new URL(url, location.href).pathname.endsWith("/socket")) return; // the live socket only
             const data = document.documentElement.dataset;
             this.addEventListener("open", () => {
               data.opens = String(Number(data.opens ?? 0) + 1);
@@ -891,15 +916,16 @@ for (const [name, { from, move, to }] of Object.entries(moves))
         b = await t.person("Bo");
       await a.addInitScript(() => {
         const held: (() => void)[] = [];
-        window.EventSource = class extends EventSource {
-          constructor(url: string | URL, options?: EventSourceInit) {
-            super(url, options);
+        window.WebSocket = class extends WebSocket {
+          constructor(url: string | URL, protocols?: string | string[]) {
+            super(url, protocols);
+            if (!new URL(url, location.href).pathname.endsWith("/events")) return; // the event streams only
             this.addEventListener("message", (e) => {
               const data = document.documentElement.dataset;
               if (!data.hold) return;
               e.stopImmediatePropagation();
               held.push(() => this.dispatchEvent(new MessageEvent("message", { data: e.data })));
-              if (JSON.parse(e.data).type === "live-steps") data.hold = "steps";
+              if (String(e.data).includes('"type":"live-steps"')) data.hold = "steps";
             });
           }
         };
@@ -1065,6 +1091,53 @@ test("Ctrl Z and Ctrl Shift Z never take another person's words, whatever came i
   }
 });
 
+test("Backspace takes a list item up while another types in that list: their words stay, and undo is one's own", {
+  skip: here,
+  timeout: 90_000,
+}, async () => {
+  const t = await httpShare();
+  const list = (items: string) => `# Shared\n\n${items}\n\nbeta line\n`;
+  try {
+    fs.writeFileSync(t.file, list("1. item one\n2. item two\n3. text\n   - child\n4. four"));
+    const a = await t.person("Ada"),
+      b = await t.person("Grace");
+    const saved = (items: string) => waitForFile(t.file, list(items), 10_000);
+    // Grace's words are on their way while Ada takes their line up: they go with it
+    let go = () => {};
+    const held = new Promise<void>((r) => (go = r));
+    await b.route("**/api/live/steps", async (r) => {
+      if (r.request().method() === "POST") await held;
+      await r.continue();
+    });
+    await at(b, "text");
+    await type(b, " by Grace");
+    await at(a, "text");
+    await a.keyboard.press(HOME);
+    await a.keyboard.press("Backspace");
+    await saved("1. item one\n2. item twotext\n   - child\n3. four");
+    go();
+    await saved("1. item one\n2. item twotext by Grace\n   - child\n3. four");
+    await reads(a, "item twotext by Grace");
+    await reads(b, "item twotext by Grace");
+    // Ada's one Ctrl Z takes the line down again, with Grace's words still in it
+    await a.keyboard.press(`${MOD}+z`);
+    await saved("1. item one\n2. item two\n3. text by Grace\n   - child\n4. four");
+    await reads(b, "text by Grace");
+    // Grace takes a line up while Ada types at the end of the list
+    await at(a, "four");
+    await type(a, " by Ada");
+    await at(b, "child");
+    await b.keyboard.press(HOME);
+    await b.keyboard.press("Backspace");
+    await saved("1. item one\n2. item two\n3. text by Gracechild\n4. four by Ada");
+    await reads(a, "text by Gracechild");
+    assert.equal(await a.locator(".pm-doc li").count(), 4);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
 test("two people on one line see both insertions, then undo their own", { skip: here, timeout: 60000 }, async () => {
   const t = await setup();
   try {
@@ -1099,13 +1172,14 @@ async function holdJoin(page: Page) {
       }
       return reply;
     };
-    window.EventSource = class extends EventSource {
-      constructor(url: string | URL, options?: EventSourceInit) {
-        super(url, options);
+    window.WebSocket = class extends WebSocket {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols);
+        if (!new URL(url, location.href).pathname.endsWith("/events")) return; // the event streams only
         this.addEventListener("message", (e) => {
-          const event = JSON.parse(e.data);
-          if (event.type === "live-saved" && event.path === "a.md")
-            document.documentElement.dataset.savedVersion = String(event.version);
+          for (const event of [...String(e.data).matchAll(/^data: (.*)$/gm)].map((m) => JSON.parse(m[1]!)))
+            if (event.type === "live-saved" && event.path === "a.md")
+              document.documentElement.dataset.savedVersion = String(event.version);
         });
       }
     };
@@ -1374,9 +1448,9 @@ for (const restart of [true, false])
     try {
       const a = await t.browser.newPage();
       a.on("pageerror", (e) => t.errors.push(String(e)));
+      // the reply that is lost is a request's: without the live socket, as in `setup`
+      await a.addInitScript(noLiveSocket);
       await a.addInitScript(() => {
-        // the reply that is lost is a request's: without a socket, as in `setup`
-        Object.defineProperty(window, "WebSocket", { value: undefined });
         // A browser can leave the old stream open briefly after going offline. Start the
         // delayed join on the replacement stream so that it hears the next edit and save.
         let listening!: () => void;
@@ -1398,15 +1472,17 @@ for (const restart of [true, false])
           }
           return reply;
         };
-        window.EventSource = class extends EventSource {
-          constructor(url: string | URL, options?: EventSourceInit) {
-            super(url, options);
+        window.WebSocket = class extends WebSocket {
+          constructor(url: string | URL, protocols?: string | string[]) {
+            super(url, protocols);
+            if (!new URL(url, location.href).pathname.endsWith("/events")) return; // the event streams only
             window.addEventListener("lose", () => this.close(), { once: true });
             this.addEventListener("message", (e) => {
-              const event = JSON.parse(e.data);
-              if (data().accepted && event.type === "joined") listening();
-              if (data().joinedAgain && event.type === "live-saved" && event.path === "a.md")
-                data().savedVersion = String(event.version);
+              for (const event of [...String(e.data).matchAll(/^data: (.*)$/gm)].map((m) => JSON.parse(m[1]!))) {
+                if (data().accepted && event.type === "joined") listening();
+                if (data().joinedAgain && event.type === "live-saved" && event.path === "a.md")
+                  data().savedVersion = String(event.version);
+              }
             });
           }
         };
@@ -1631,9 +1707,9 @@ test("people in the bar and Files, Edit source alone and together, follow to ano
     await b.evaluate(
       () =>
         new Promise<void>((done) => {
-          const stream = new EventSource("/events?window=grace-window-2");
+          const stream = new WebSocket(`${location.origin.replace(/^http/, "ws")}/events?window=grace-window-2`);
           stream.onmessage = (e) => {
-            if (JSON.parse(e.data).type === "joined") {
+            if (String(e.data).includes('"type":"joined"')) {
               stream.close();
               done();
             }
@@ -1726,9 +1802,10 @@ test("desktop and gateway people menus keep same-name identities, multi-window l
       await page.evaluate(
         (id) =>
           new Promise<void>((done) => {
-            const stream = new EventSource("/events?window=grace-window-disconnected-" + id);
+            const at = `${location.origin.replace(/^http/, "ws")}/events?window=grace-window-disconnected-${id}`;
+            const stream = new WebSocket(at);
             stream.onmessage = (event) => {
-              if (JSON.parse(event.data).type === "joined") {
+              if (String(event.data).includes('"type":"joined"')) {
                 stream.close();
                 done();
               }
@@ -1945,17 +2022,19 @@ test("a read-only source window catches up after losing the final steps and save
     const ada = await t.person("Ada"),
       grace = await t.person("Grace");
     await grace.addInitScript(() => {
-      window.EventSource = class extends EventSource {
-        constructor(url: string | URL, options?: EventSourceInit) {
-          super(url, options);
+      window.WebSocket = class extends WebSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          if (!new URL(url, location.href).pathname.endsWith("/events")) return; // the event streams only
           this.addEventListener("message", (e) => {
-            const event = JSON.parse(e.data),
-              data = document.documentElement.dataset;
-            if (event.type === "joined") data.joins = String(Number(data.joins ?? 0) + 1);
-            if (data.drop && event.path === "a.md") {
-              if (event.type === "live-steps") data.missed = "steps";
-              if (event.type === "live-saved" && data.missed) data.missed = "saved";
-              e.stopImmediatePropagation();
+            const data = document.documentElement.dataset;
+            for (const event of [...String(e.data).matchAll(/^data: (.*)$/gm)].map((m) => JSON.parse(m[1]!))) {
+              if (event.type === "joined") data.joins = String(Number(data.joins ?? 0) + 1);
+              if (data.drop && event.path === "a.md") {
+                if (event.type === "live-steps") data.missed = "steps";
+                if (event.type === "live-saved" && data.missed) data.missed = "saved";
+                e.stopImmediatePropagation();
+              }
             }
           });
         }
@@ -2093,7 +2172,7 @@ test("what isn't theirs to do is hidden or says why, at the cell too; copying wo
     );
     await a.keyboard.press("Escape");
     const before = await a.evaluate(() => document.documentElement.dataset.theme);
-    await a.evaluate(() => localStorage.setItem("malachite.guest.settings", '{"theme":"dark","rev":9}'));
+    await a.evaluate(() => localStorage.setItem("paperboat.settings", '{"theme":"dark","rev":9}'));
     await a.reload();
     await a.locator('html[data-theme="dark"]').waitFor({ state: "attached" });
     assert.notEqual(before, "dark");
@@ -2127,7 +2206,14 @@ test("who edited shows in Versions and in History, and a name is only text there
       await page.goto(`${url}?open=a.md`);
       await page.locator(".pm-doc").waitFor();
       const status = await page.evaluate(
-        async () => (await fetch("/api/versions/checkpoint", { method: "POST", body: "{}" })).status,
+        async () =>
+          (
+            await fetch("/api/versions/checkpoint", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: "{}",
+            })
+          ).status,
       );
       assert.equal(status, 200);
       await page.reload();
@@ -2220,7 +2306,7 @@ for (const fault of ["file", "folder", "full disk"]) {
       const dialog = a.getByRole("dialog", { name: /^Restore a.md/ });
       await refused(a, () => dialog.getByRole("button", { name: "Restore this version" }).click());
       await a.locator(".toast.failed", { hasText: "Nothing was restored" }).waitFor();
-      await dialog.getByRole("button", { name: "Cancel" }).click({ timeout: 3000 });
+      await dialog.getByRole("button", { name: "Close", exact: true }).click({ timeout: 3000 });
       await dialog.waitFor({ state: "detached" });
       // Persistence in another window also ends a pending Save changes question, without closing the note.
       await a.getByRole("menubar").getByRole("menuitem", { name: "File", exact: true }).click();
@@ -2353,6 +2439,8 @@ test("a restore that can't be done says why, and what is typed stays: a full dis
     const restore = async () => {
       await a.locator(".panel .ver").getByRole("button", { name: "Restore" }).first().click();
       await a.getByRole("button", { name: "Restore this version" }).click();
+      // the key is at the window's foot, where a toast comes: one under a resting pointer stays
+      await a.mouse.move(0, 0);
     };
     const left = async (text: string) => {
       await shows(a, text);
@@ -2464,7 +2552,7 @@ test("a new code signs everybody out: what is typed stays, and is saved once sig
     // Without an event stream Grace learns of the sign-out on joining the note.
     // Hold that request until she has typed so the dialog can't interrupt her keystrokes.
     const deaf = await t.person("Grace");
-    await deaf.route("**/events?*", (r) => r.fulfill({ status: 401, json: { error: "sign in first" } }));
+    await deaf.routeWebSocket(/\/events\?/, (ws) => void ws.close({ code: 4401 })); // refused: sign in first
     let allowJoin = () => {};
     const join = new Promise<void>((done) => (allowJoin = done));
     await deaf.route("**/api/live/join", async (r) => {
@@ -2534,8 +2622,17 @@ test("a hub shared by Paperboat: the icon's window has its name and Sign out, th
   try {
     const signOuts: string[] = [];
     const page = await (await t.browser.newContext()).newPage();
-    // a route carries no socket: the page goes on over plain requests
-    await page.addInitScript(() => Object.defineProperty(window, "WebSocket", { value: undefined }));
+    // a route carries no socket: the live text goes on over plain requests, the event stream by a way of the test's own
+    const guest = {
+      "x-paperboat-gateway": key,
+      "x-paperboat-hub-id": "h_shared",
+      "x-paperboat-base": "/h/h_shared/malachite",
+      "x-paperboat-person-id": "ada",
+      "x-paperboat-person-name": "Ada",
+      "x-paperboat-person-color": "1",
+      "x-paperboat-session-id": "guest1",
+    };
+    await carryStreams(page, (url) => url.replace("/h/h_shared/malachite/", "/"), guest);
     await page.route("**/*", (route) => {
       const request = route.request(),
         url = new URL(request.url());
@@ -2544,19 +2641,7 @@ test("a hub shared by Paperboat: the icon's window has its name and Sign out, th
         return route.fulfill({ contentType: "text/html", body: "<!doctype html><p>Signed out</p>" });
       }
       url.pathname = url.pathname.replace(/^\/h\/h_shared\/malachite(?=\/)/, "");
-      return route.continue({
-        url: url.href,
-        headers: {
-          ...request.headers(),
-          "x-paperboat-gateway": key,
-          "x-paperboat-hub-id": "h_shared",
-          "x-paperboat-base": "/h/h_shared/malachite",
-          "x-paperboat-person-id": "ada",
-          "x-paperboat-person-name": "Ada",
-          "x-paperboat-person-color": "1",
-          "x-paperboat-session-id": "guest1",
-        },
-      });
+      return route.continue({ url: url.href, headers: { ...request.headers(), ...guest } });
     });
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e)));
@@ -2581,6 +2666,309 @@ test("a hub shared by Paperboat: the icon's window has its name and Sign out, th
     await hubWindow.getByRole("button", { name: "Sign out", exact: true }).click();
     await page.waitForURL("**/h/h_shared/auth/sign-out");
     assert.deepEqual(signOuts, ["POST"]);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a hub shared by Paperboat over plain http at another address: the page starts", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await paperboat(NOTE, "hub.test");
+  try {
+    const page = await t.window();
+    assert.equal(await page.evaluate(() => window.isSecureContext), false);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+/** A hub as Paperboat shares it, with a stand-in for its gateway: who asks goes with each request. `cut` ends what the
+ *  guest has open, as the gateway does when it takes them out or changes what they may do. */
+async function paperboat(note = NOTE, name = "127.0.0.1") {
+  const tmp = tempDir("mlc-gateway-");
+  const hub = makeHub(path.join(tmp, "hub"), { id: "h_shared", name: "lab" });
+  const file = path.join(hub, "a.md");
+  fs.writeFileSync(file, note);
+  // a stand-in paperboatd and runtime, for the cells that are run
+  const ipc = path.join(tmp, "ipc"),
+    sock = path.join(tmp, "control.sock"),
+    evals: string[] = [];
+  fs.mkdirSync(ipc);
+  const runtime = fakeRuntime(path.join(ipc, "runtime.sock"), evals),
+    paperboatd = fakeDaemon(sock, ipc, { calls: [] });
+  const key = "x".repeat(48);
+  process.env.PAPERBOAT_GATEWAY_TOKEN = key;
+  const args = [`--host-resolver-rules=MAP ${name} 127.0.0.1`];
+  const t = await startApp(hub, { tmp, sock, args }).finally(() => delete process.env.PAPERBOAT_GATEWAY_TOKEN);
+  /** `takenBy`: who took the guest out; `ended`: their sign-in is over. */
+  const guest = { may: "edit" as "edit" | "run", takenBy: "", ended: false };
+  const open = new Set<Duplex>(),
+    upgraded = new Set<Duplex>(),
+    streams = new Set<() => void>(); // each ends the server's side of an event stream, and leaves the window's open
+  const app = new URL(t.url);
+  const forward = (req: http.IncomingMessage) =>
+    http.request({
+      host: app.hostname,
+      port: app.port,
+      method: req.method,
+      path: req.url!.replace(/^\/h\/h_shared\/malachite(?=\/)/, ""),
+      agent: false,
+      headers: {
+        ...req.headers,
+        "x-paperboat-gateway": key,
+        "x-paperboat-hub-id": "h_shared",
+        "x-paperboat-base": "/h/h_shared/malachite",
+        "x-paperboat-person-id": "ada",
+        "x-paperboat-person-name": "Ada",
+        "x-paperboat-person-color": "1",
+        "x-paperboat-person-may": guest.may,
+        "x-paperboat-session-id": "guest1",
+      },
+    });
+  const gateway = http.createServer((req, res) => {
+    // the hub's own address, which asks who comes in
+    if (req.url === "/h/h_shared/")
+      return void res.writeHead(200, { "content-type": "text/html" }).end("<title>Who comes in</title>");
+    if (guest.ended) return void res.writeHead(401, { "content-type": "application/json" }).end("{}");
+    if (guest.takenBy)
+      return void res
+        .writeHead(401, { "content-type": "application/json" })
+        .end(JSON.stringify({ gone: { by: guest.takenBy } }));
+    const on = forward(req);
+    open.add(res.socket!);
+    on.on("response", (r) => {
+      res.writeHead(r.statusCode!, r.headers);
+      res.flushHeaders();
+      r.pipe(res);
+    });
+    on.on("error", () => res.destroy());
+    res.on("close", () => on.destroy());
+    req.pipe(on);
+  });
+  gateway.on("upgrade", (req, socket, head) => {
+    if (guest.takenBy) return void socket.end("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n");
+    // the share answers the handshake of a page that isn't signed in, and closes the socket with 4401 and `{}`
+    if (guest.ended) {
+      const accept = createHash("sha1")
+        .update(req.headers["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")
+        .digest("base64");
+      socket.on("error", () => socket.destroy()).resume();
+      socket.write(
+        "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n" +
+          `Sec-WebSocket-Accept: ${accept}\r\n\r\n`,
+      );
+      return void socket.end(Buffer.from([0x88, 4, 0x11, 0x31, 0x7b, 0x7d]));
+    }
+    const on = forward(req);
+    open.add(socket);
+    on.on("upgrade", (r, there, first) => {
+      let held = false;
+      const lines = Object.entries(r.headers).map(([name, value]) => `${name}: ${value}\r\n`);
+      socket.write(`HTTP/1.1 101 Switching Protocols\r\n${lines.join("")}\r\n`);
+      socket.write(first);
+      there.write(head);
+      there.on("error", () => held || socket.destroy()).on("close", () => held || socket.destroy());
+      socket.on("error", () => there.destroy()).on("close", () => there.destroy());
+      socket.pipe(there).pipe(socket);
+      if (!req.url!.includes("/events")) return void upgraded.add(socket);
+      const hold = () => {
+        held = true;
+        there.unpipe(socket);
+        socket.unpipe(there);
+        socket.resume(); // what the window says goes nowhere
+        there.destroy();
+      };
+      streams.add(hold);
+      socket.once("close", () => streams.delete(hold));
+    });
+    on.on("error", () => socket.destroy());
+    on.end();
+  });
+  await new Promise<void>((done) => gateway.listen(0, "127.0.0.1", done));
+  const context = await t.browser.newContext(),
+    errors: string[] = [];
+  return {
+    file,
+    guest,
+    errors,
+    evals,
+    /** A window of the guest's with the note open. */
+    window: async () => {
+      const page = await context.newPage();
+      page.on("pageerror", (e) => errors.push(String(e)));
+      await page.goto(`http://${name}:${(gateway.address() as AddressInfo).port}/h/h_shared/malachite/?open=a.md`);
+      await page.locator(".pm-doc").getByText("beta line").waitFor();
+      return page;
+    },
+    cut: () => {
+      for (const socket of open) socket.destroy();
+      open.clear();
+    },
+    /** As `cut`, by a proxy that doesn't pass on that an event stream ended: the window's live sockets go, the server's
+     *  side of its streams too, and the window's side stays open, with nothing on it. */
+    hold: () => {
+      for (const hold of streams) hold();
+      streams.clear();
+      for (const socket of upgraded) socket.destroy();
+      upgraded.clear();
+    },
+    /** Paperboat's message of the guest's right. */
+    rights: async () => {
+      const r = await fetch(t.url + "_paperboat/rights", {
+        method: "POST",
+        headers: { "x-paperboat-gateway": key, "content-type": "application/json" },
+        body: JSON.stringify({ sessionId: "guest1", may: guest.may }),
+      });
+      return r.status;
+    },
+    close: async () => {
+      gateway.close();
+      gateway.closeAllConnections();
+      await t.close();
+      runtime.close();
+      paperboatd.close();
+    },
+  };
+}
+
+test("a guest of a hub Paperboat shares whose sign-in ended reads Sign in again, and goes on once signed in", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await paperboat();
+  try {
+    const page = await t.window();
+    await at(page, "alpha line");
+    // the share goes and is back, and the sign-in ended meanwhile
+    t.guest.ended = true;
+    t.cut();
+    await page.keyboard.insertText(" and this"); // at once: the dialog takes the next key
+    const dialog = page.getByRole("dialog", { name: "Sign in again" });
+    await dialog.waitFor({ timeout: 15_000 });
+    assert.match(await dialog.getByRole("textbox").inputValue(), /alpha line and this/);
+    const [tab] = await Promise.all([
+      page.context().waitForEvent("page"),
+      dialog.getByRole("button", { name: /new tab/ }).click(),
+    ]);
+    await tab.waitForLoadState();
+    assert.equal(new URL(tab.url()).pathname, "/h/h_shared/");
+    assert.ok(!fs.readFileSync(t.file, "utf8").includes("and this"));
+    t.guest.ended = false; // signed in there
+    await dialog.waitFor({ state: "detached", timeout: 15_000 });
+    await waitForFile(t.file, (s) => s.includes("alpha line and this"), 10_000);
+    await tab.close();
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a guest taken out of a hub Paperboat shares reads who did it, and keeps what wasn't saved", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await paperboat();
+  try {
+    const idle = await t.window(),
+      writing = await t.window();
+    await at(writing, "alpha line");
+    t.guest.takenBy = "Grace";
+    t.cut();
+    await writing.keyboard.insertText(" and this"); // at once: the dialog takes the next key
+    for (const page of [writing, idle]) {
+      const dialog = page.getByRole("dialog", { name: "Taken out of this hub" });
+      await dialog.waitFor({ timeout: 15_000 });
+      await dialog.getByText("Grace has taken you out of this hub.", { exact: true }).waitFor();
+      await dialog.getByText("To come back, ask for a new invitation.", { exact: true }).waitFor();
+      assert.equal(await dialog.getByRole("button", { name: "Try now" }).count(), 0);
+    }
+    const dialog = writing.getByRole("dialog", { name: "Taken out of this hub" });
+    assert.match(await dialog.getByRole("textbox").inputValue(), /alpha line and this/);
+    assert.ok(!fs.readFileSync(t.file, "utf8").includes("and this"));
+    // it stays said, and can be put away
+    await idle.keyboard.press("Escape");
+    await idle.getByRole("dialog").waitFor({ state: "detached" });
+    await idle.waitForTimeout(2500);
+    assert.equal(await idle.getByRole("dialog").count(), 0);
+    // let in again, the window that waited goes on by itself, and saves
+    t.guest.takenBy = "";
+    await dialog.waitFor({ state: "detached", timeout: 15_000 });
+    await waitForFile(t.file, (s) => s.includes("alpha line and this"), 15_000);
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a right Paperboat changes shows in the guest's window within two seconds or so", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  const t = await paperboat();
+  try {
+    t.guest.may = "run";
+    const page = await t.window(),
+      refused = page.locator(".nocell");
+    await page
+      .getByRole("button", { name: /^Run\b/ })
+      .first()
+      .waitFor();
+    assert.equal(await refused.count(), 0);
+    for (const may of ["edit", "run"] as const) {
+      t.guest.may = may;
+      const changed = Date.now();
+      t.cut();
+      await refused.first().waitFor({ state: may === "edit" ? "attached" : "detached", timeout: 15_000 });
+      // the browser's own wait before it opens a cut stream again is three seconds
+      const after = Date.now() - changed;
+      assert.ok(after < 2500, `it showed after ${after} ms`);
+    }
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+test("a right the host takes away reaches the guest's open page though a proxy holds its event stream open", {
+  skip: here,
+  timeout: 60_000,
+}, async () => {
+  // the first cell never ends, so the second one waits
+  const t = await paperboat("# Shared\n\nalpha line\n\n```julia\nhang\n```\n\n```julia\nsecond\n```\n\nbeta line\n");
+  try {
+    t.guest.may = "run";
+    const page = await t.window(),
+      cells = page.locator(".cell");
+    for (const [at, state] of ["running", "queued"].entries()) {
+      await cells
+        .nth(at)
+        .getByRole("button", { name: /^Run\b/ })
+        .click();
+      await cells.nth(at).getByText(state).waitFor();
+    }
+    await at(page, "alpha line");
+    await page.evaluate(() => Object.assign(window, { stayed: true }));
+    // as Paperboat does when the host changes a right: it ends what the person has open, then tells the server
+    t.guest.may = "edit";
+    const changed = Date.now();
+    t.hold();
+    assert.equal(await t.rights(), 204);
+    await page.keyboard.insertText(" and this");
+    await cells.nth(1).getByText("skipped").waitFor({ timeout: 15_000 });
+    await cells.nth(1).getByText("doesn't run from this computer").waitFor({ timeout: 15_000 });
+    const after = Date.now() - changed;
+    assert.ok(after < 2500, `it showed after ${after} ms`);
+    await waitForFile(t.file, (s) => s.includes("alpha line and this"), 3000);
+    const said = page.getByText(/the host hasn't let you run code in this hub$/i);
+    await said.waitFor();
+    await page.waitForTimeout(1500);
+    assert.equal(await said.count(), 1);
+    assert.ok(await page.evaluate(() => "stayed" in window), "without a reload");
+    assert.deepEqual(t.evals, ["hang"]);
+    assert.deepEqual(t.errors, []);
   } finally {
     await t.close();
   }
@@ -2667,12 +3055,13 @@ test("a key pressed just as a note gets its new name is typed in that note, and 
     const ada = await t.person("Ada");
     // the key comes right after the page heard the name, before anything else runs
     await ada.addInitScript(() => {
-      const Events = window.EventSource;
-      window.EventSource = class extends Events {
-        constructor(url: string | URL) {
-          super(url);
+      const Sockets = window.WebSocket;
+      window.WebSocket = class extends Sockets {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          if (!new URL(url, location.href).pathname.endsWith("/events")) return; // the event streams only
           const key = (e: MessageEvent) =>
-            JSON.parse(e.data).type === "moved" && document.execCommand("insertText", false, "!");
+            String(e.data).includes('"type":"moved"') && document.execCommand("insertText", false, "!");
           setTimeout(() => this.addEventListener("message", key)); // after the page's own listener
         }
       };

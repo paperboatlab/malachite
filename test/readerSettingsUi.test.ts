@@ -126,6 +126,12 @@ test("Settings › Hub › Reader: the six rows write reader.toml; a picture tha
     await pane.getByLabel("Title").press("Enter");
     for (let i = 0; i < 80 && fs.existsSync(file); i++) await new Promise((r) => setTimeout(r, 100));
     assert.ok(!fs.existsSync(file), "only defaults: no reader.toml");
+
+    // a title given up with Escape, which closes Settings, is not written
+    await pane.getByLabel("Title").fill("typed by mistake");
+    await pane.getByLabel("Title").press("Escape");
+    await new Promise((r) => setTimeout(r, 1000));
+    assert.ok(!fs.existsSync(file));
   } finally {
     await close();
   }

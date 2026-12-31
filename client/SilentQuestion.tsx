@@ -17,22 +17,23 @@ export function SilentQuestion({
 }) {
   return (
     <Dialog
+      type="question"
       title={name ? `Save changes to ${name}?` : "Leave the hub?"}
       wait
       onClose={onClose}
       actions={
         <>
+          <Key shortcut="Esc" onClick={onClose}>
+            Cancel
+          </Key>
+          <Key kind={name ? undefined : "primary"} onClick={onDiscard}>
+            {name ? "Don't save" : "Leave"}
+          </Key>
           {name && (
             <Key kind="primary" onClick={onSave}>
               Save
             </Key>
           )}
-          <Key kind={name ? undefined : "primary"} onClick={onDiscard}>
-            {name ? "Don't save" : "Leave"}
-          </Key>
-          <Key shortcut="Esc" onClick={onClose}>
-            Cancel
-          </Key>
         </>
       }
     >

@@ -189,11 +189,13 @@ function filesIn(root: string): string[] {
 }
 
 /** The files of a hub's `.paperboat/views/` (the views, malachite#477), which `filesIn` leaves out with the other dot
- *  folders: a sync client's copy of a view is a conflict like any other. */
+ *  folders: a sync client's copy of a view is a conflict like any other. A folder that is a link isn't looked into. */
 function viewFilesIn(root: string): string[] {
+  const views = path.join(root, ".paperboat", "views");
   try {
+    if (fs.lstatSync(views).isSymbolicLink()) return [];
     return fs
-      .readdirSync(path.join(root, ".paperboat", "views"), { withFileTypes: true })
+      .readdirSync(views, { withFileTypes: true })
       .filter((d) => d.isFile())
       .map((d) => `.paperboat/views/${d.name}`);
   } catch {

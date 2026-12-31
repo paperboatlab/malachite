@@ -17,6 +17,10 @@ import { real } from "./shareCode.ts";
 type Sharing = { pid: number; port: number; root: string; key: string };
 const KEY = "x-paperboat-versions";
 const ROUTE = "/api/versions/checkpoint";
+/** Another server tells this one of a Keep mine in a window of its own, for the windows here (malachite#562). */
+export const REPLACED = "/api/versions/replaced";
+/** A save wrote over another window's lines (fileRoutes.ts): `version` has the file as it was before. */
+export type Replaced = { type: "replaced"; path: string; version: string; window: string };
 /** How long the versions may take: a server that is stopped, not killed, takes the request and never answers. */
 const ANSWER_MS = 15_000;
 const own = randomBytes(16).toString("hex");
@@ -54,7 +58,10 @@ export const asksVersions = (req: http.IncomingMessage) => req.headers[KEY] !== 
 export function mayAsk(req: http.IncomingMessage): boolean {
   const key = Buffer.from(String(req.headers[KEY]));
   return (
-    req.method === "POST" && req.url === ROUTE && key.length === own.length && timingSafeEqual(key, Buffer.from(own))
+    req.method === "POST" &&
+    (req.url === ROUTE || req.url === REPLACED) &&
+    key.length === own.length &&
+    timingSafeEqual(key, Buffer.from(own))
   );
 }
 
@@ -79,5 +86,21 @@ export async function sharerVersions(hub: Hub): Promise<boolean> {
     if (((e as Error).cause as NodeJS.ErrnoException | undefined)?.code === "ECONNREFUSED")
       if (read(hub.id)?.key === at.key) fs.rmSync(sharingFile(hub.id), { force: true });
     return false;
+  }
+}
+
+/** Has the server that shares `hub` tell its windows of `e` too; none does, or it is gone: nothing to tell. */
+export async function tellSharer(hub: Hub, e: Replaced): Promise<void> {
+  const at = sharer(hub);
+  if (!at) return;
+  try {
+    await fetch(`http://127.0.0.1:${at.port}${REPLACED}`, {
+      method: "POST",
+      headers: { [KEY]: at.key, "content-type": "application/json" },
+      body: JSON.stringify(e),
+      signal: AbortSignal.timeout(ANSWER_MS),
+    });
+  } catch {
+    /* it has stopped: its windows with it */
   }
 }

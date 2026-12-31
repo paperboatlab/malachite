@@ -11,7 +11,7 @@ import {
   useFileHistory,
 } from "@paperboatlab/ui/files";
 import { folderOf } from "@paperboatlab/ui/hub";
-import { baseName, openInItem } from "@paperboatlab/ui/workspace";
+import { baseName, openInItem, under } from "@paperboatlab/ui/workspace";
 import {
   createElement,
   type Dispatch,
@@ -34,6 +34,7 @@ import { backlinksOf, type Link } from "./graphLinks.ts";
 import { HELP, toast } from "./help.ts";
 import { useDialogs, useGraph, useLayout, useTabs } from "./state/context.tsx";
 import { templateAskNote, type TemplateRow } from "./templateWords.ts";
+import { ARRANGE_STEP } from "./useSlideSettings.ts";
 
 /** The window's file actions, for the ⋯ on a link or an embed in a note (malachite#327). The editor's menus are
  *  drawn by BlockEditor, which isn't given the page's props; one window works in one hub, so the actions drawn last
@@ -91,6 +92,8 @@ export type FileActionsOf = {
   /** Show the Files panel through the panel fit: a folded one (a narrow window) opens too. */
   showFiles: () => void;
   setTrashVersion: Dispatch<SetStateAction<number>>;
+  /** The note shows as slides. */
+  slides: boolean;
   show: ReturnType<typeof useToasts>["show"];
   /** Takes a toast off the screen (it stays in the bell). */
   dismiss: ReturnType<typeof useToasts>["dismiss"];
@@ -159,6 +162,7 @@ export function useFileActions(o: FileActionsOf) {
     treeView,
     ws,
     wsId,
+    slides,
   } = o;
   const { setTabs, current, setCurrent, preview, pinned, setPinned } = useTabs();
   const { page, setPage, setHideR } = useLayout();
@@ -167,7 +171,6 @@ export function useFileActions(o: FileActionsOf) {
 
   // undo in Files: a rename or move, Move to trash and a new file, note or folder are steps of the
   // window's; Ctrl Z in the tree, the toast's key and Edit › Undo (while Files has the focus) take them back
-  const under = (x: string, from: string) => x === from || x.startsWith(`${from}/`);
   const moveIn = (x: string, from: string, to: string) => (under(x, from) ? to + x.slice(from.length) : x);
   /** What follows a move: tabs, pinned tabs, the shown file, the kept editor states and the root of the Graph's tree. */
   const movedTo = (from: string, to: string) =>
@@ -228,33 +231,48 @@ export function useFileActions(o: FileActionsOf) {
     wasOpen.current.clear();
     prune.current.clear();
   }, [wsId]); // another hub: its own steps
-  // Edit › Undo follows the focus: the file tree's steps while it had it last, else the editor's
-  const [focusIn, setFocusIn] = useState(undoFocus());
-  useEffect(() => {
-    const f = () => queueMicrotask(() => setFocusIn(undoFocus()));
-    window.addEventListener("focusin", f);
-    return () => window.removeEventListener("focusin", f);
-  }, []);
   // the Views page has no editor, so Edit › Undo and Ctrl Z there are the window's steps: a view's rename or delete too.
-  // The key is heard on the page (the file tree has its own); a text field keeps it for its own text, and behind a
-  // dialog it does nothing
+  // Slides have none either: there they take back "Arrange by itself" while it is the window's last step (a block moved
+  // by hand is no step, so an older one is left alone). The key is heard on the page (the file tree has its own); a text
+  // field keeps it for its own text, and behind a dialog it does nothing
+  const onSlides = slides && page === "notes";
   useEffect(() => {
-    if (page !== "views") return;
+    if (page !== "views" && !onSlides) return;
     const on = (e: KeyboardEvent) => {
       if (e.repeat || e.altKey || !commandKey(e) || e.defaultPrevented || dialogOpen()) return;
       const k = e.key.toLowerCase();
       if (k !== "z" && !(k === "y" && !e.shiftKey)) return;
-      if ((e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable], .cm-editor")) return;
+      const redo = k === "y" || e.shiftKey;
+      // a slide's words and code are only read: just a field keeps the key there
+      const fields = onSlides ? "[contenteditable='true']" : "[contenteditable], .cm-editor";
+      if ((e.target as Element | null)?.closest?.(`input, textarea, select, ${fields}`)) return;
+      const last = fileSteps.label();
+      if (onSlides && (redo ? last.redo !== `Redo ${ARRANGE_STEP}` : last.undo !== `Undo ${ARRANGE_STEP}`)) return;
       e.preventDefault();
-      void (k === "y" || e.shiftKey ? fileSteps.redo() : fileSteps.undo());
+      void (redo ? fileSteps.redo() : fileSteps.undo());
     };
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
-  }, [page, fileSteps]);
-  const inFiles = focusIn === "files" || page === "views",
-    undoWords = inFiles
-      ? { files: true, undo: fileSteps.label().undo ?? "Undo", redo: fileSteps.label().redo ?? "Redo" }
-      : editUndoLabels(fileSteps); // "Undo move of fit.jl", "Undo typing"
+  }, [page, onSlides, fileSteps]);
+  // Edit › Undo follows the focus: the file tree's steps while it had it last, else the editor's (useFileHistory draws
+  // this again as the focus moves). On slides, "Arrange by itself" is the window's while it's the last step
+  const inTree = undoFocus() === "files" || page === "views",
+    last = fileSteps.label(),
+    undoes = !inTree && onSlides && last.undo === `Undo ${ARRANGE_STEP}`,
+    redoes = !inTree && onSlides && last.redo === `Redo ${ARRANGE_STEP}`,
+    inFiles = inTree || undoes || redoes,
+    // "Undo move of fit.jl", "Undo typing"; `can`: the one way the step goes, so no older step is taken with it
+    undoWords: ReturnType<typeof editUndoLabels> & { can?: { undo: boolean; redo: boolean } } =
+      undoes || redoes
+        ? {
+            files: true,
+            undo: undoes ? `Undo ${ARRANGE_STEP}` : "Undo",
+            redo: redoes ? `Redo ${ARRANGE_STEP}` : "Redo",
+            can: { undo: undoes, redo: redoes },
+          }
+        : inTree
+          ? { files: true, undo: last.undo ?? "Undo", redo: last.redo ?? "Redo" }
+          : editUndoLabels(fileSteps);
 
   // New file: a note (its title, id and author), or a file of Malachite's or an installed app's types, started as
   // its kind starts (shared/starters.ts); never a Simplicial flow or station (newFileTypes)

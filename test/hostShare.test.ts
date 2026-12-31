@@ -29,7 +29,7 @@ async function setup() {
   const errors: string[] = [],
     refused: string[] = [],
     running = new Set<ChildProcess>();
-  const open = async (url: string, at = "?open=a.md", line = "beta line") => {
+  const open = async (url: string, at = "?open=a.md", line = "beta line", doc = ".pm-doc") => {
     const page = await (await app.browser.newContext()).newPage();
     page.on("pageerror", (e) => errors.push(String(e)));
     page.on("response", (r) => {
@@ -38,7 +38,7 @@ async function setup() {
         refused.push(`${r.status()} ${pathname}`);
     });
     await page.goto(url + at);
-    await page.locator(".pm-doc").getByText(line).waitFor();
+    await page.locator(doc).getByText(line).waitFor();
     return page;
   };
   return {
@@ -47,6 +47,8 @@ async function setup() {
     errors,
     refused,
     open,
+    /** Where that window is. */
+    url: app.url,
     /** The window of the user who shares. */
     own: () => open(app.url),
     /** Shares the hub; `end` with SIGTERM or SIGKILL. */
@@ -269,6 +271,56 @@ for (const how of ["SIGTERM", "SIGKILL"] as const)
       await t.close();
     }
   });
+
+test("Keep mine in a shared hub: whoever's line it replaced is told, the owner's window and a guest's", {
+  skip: only,
+  timeout: 120_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const code = path.join(t.hub, "fit.py");
+    fs.writeFileSync(code, "a = 1\nb = 2\nc = 3\n");
+    const share = await t.share("Ada", "Bo"),
+      file = (url: string) => t.open(url, "?open=fit.py", "c = 3", ".cm-content"),
+      own = await file(t.url),
+      [ada, bo] = await Promise.all(share.guests.map(file));
+    const told = (page: Page) => page.locator(".toast", { hasText: "Your changes to fit.py were replaced" });
+    /** `asks` and `loses` type at the end of `line`; `asks`, whose save waits, is asked and keeps theirs. */
+    const keepMine = async (asks: Page, loses: Page, line: string, word: string) => {
+      for (const page of [asks, loses]) {
+        await page.locator(".cm-content").getByText(line).click();
+        await page.keyboard.press(END);
+      }
+      let waits = true;
+      await asks.route("**/api/note?path=*", async (r) => {
+        if (waits && r.request().method() === "PUT") await new Promise((done) => setTimeout(done, 2500));
+        await r.continue();
+      });
+      await Promise.all([type(asks, ` # ${word} kept`), type(loses, ` # ${word} lost`)]);
+      await asks
+        .getByRole("dialog", { name: "fit.py changed on disk" })
+        .getByRole("button", { name: "Keep mine" })
+        .click();
+      waits = false;
+      await waitForFile(code, (s) => s.includes(`# ${word} kept`) && !s.includes(`# ${word} lost`), 10_000);
+      await told(loses).waitFor();
+      assert.equal(await told(asks).count(), 0, "not the one who pressed it");
+      await told(loses).getByRole("button", { name: "Show them" }).click();
+      const restore = loses.getByRole("dialog", { name: /^Restore fit\.py as it was/ });
+      await restore.getByText(`# ${word} lost`).waitFor();
+      await loses.keyboard.press("Escape");
+      await restore.waitFor({ state: "detached" });
+      for (const page of [asks, loses]) await page.locator(".cm-content").getByText(`# ${word} kept`).waitFor();
+    };
+    await keepMine(ada, bo, "b = 2", "guest");
+    assert.equal(await told(own).count(), 0, "the owner wrote nothing there");
+    await keepMine(ada, own, "c = 3", "owner");
+    await keepMine(own, ada, "a = 1", "shared");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
 
 test("a note renamed in the shared hub's own window: what a guest types next is in the renamed one", {
   skip: only,

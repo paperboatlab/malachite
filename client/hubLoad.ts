@@ -238,16 +238,21 @@ export function useHubLoad(o: HubLoadOf) {
           // saved while it was on its way: what was read may be from before
           if (disk && onDisk(p) !== was) return load(p, true);
           const same = noteRef.current?.path === p;
-          if (disk && same && !live.current(p)) {
-            if (modeRef.current !== "blocks") {
+          // still on screen from before a file that never came, and written by another since: a change on disk too
+          const behind = same && draft.current?.path !== p && onDisk(p) === was && n.text !== was;
+          if ((disk || behind) && same && !live.current(p)) {
+            if (modeRef.current === "source") {
               const v = liveView();
               if (v) takeText(v, n.text);
-            } else if (sharedHub() && was !== undefined) blocksApi()?.merge(was, n.text, false);
-            else blocksApi()?.reload(n.text);
+            } else if (modeRef.current === "blocks") {
+              // (the slides are drawn again from the note read)
+              if (sharedHub() && was !== undefined) blocksApi()?.merge(was, n.text, false);
+              else blocksApi()?.reload(n.text);
+            }
             dropDraft(p); // Edit source heard the new text as typing
           }
           // the disk's text is what typing here is made on once an editor takes it: a note read again keeps its own
-          if (disk || !same) fromDisk(p, n.text);
+          if (disk || behind || !same) fromDisk(p, n.text);
           setNote(n);
           if (draft.current?.path !== p) setFront(null);
           setPlain(null);
@@ -276,6 +281,9 @@ export function useHubLoad(o: HubLoadOf) {
   );
   useEffect(() => {
     setRuns({});
+    // only the shown file's text is held: one still there when the file asked for after it never came would show as it
+    // was on coming back, and the next edit save it over what another program wrote meanwhile
+    setPlain((f) => (f?.path === current ? f : null));
     load(current);
   }, [current, load]);
   // another file shows: what was typed in the one before is saved now, to that file

@@ -18,6 +18,7 @@ import { paperboatHome } from "./knownHubs.ts";
 import { intact, split } from "./note.ts";
 import { checkWho, mayWrite, type Who, whoActs } from "./who.ts";
 import { say } from "../shared/messages.ts";
+import { SLIDES_DIR } from "./slides.ts";
 import type { VersionDiffFile } from "../shared/types.ts";
 
 /** `color`: the person's, where a sign-in gave one (a hub shared by Paperboat): kept in the version itself, so that
@@ -78,6 +79,10 @@ export { machine };
 
 /** The lock of the history of the hub `id`: whoever writes it has it, `paperboat hub` too. */
 export const historyLock = (id: string) => path.join(paperboatHome(), "hubs", id, "git.lock");
+
+/** Where Git writes the bundle `to` before it takes that name: a name nobody knows beforehand, since Git writes
+ *  wherever a name that is there already leads. */
+const bundleTmp = (to: string) => `${to}.${randomBytes(6).toString("hex")}.tmp`;
 
 export class History {
   readonly gitDir: string;
@@ -196,8 +201,9 @@ export class History {
     };
   }
 
-  /** What is never versioned: what no file tree shows (dot files and folders: Malachite's own but hub.toml, reader.toml, icons.toml and views/*.toml,
-   *  an app's own like `.julix/`) and the hub's `ignore`, as far as Git can say it (hub.ts's gitIgnore). */
+  /** What is never versioned: what no file tree shows (dot files and folders: Malachite's own but hub.toml,
+   *  reader.toml, icons.toml, views/*.toml and malachite/slides/*.toml, an app's own like `.julix/`) and the hub's
+   *  `ignore`, as far as Git can say it (hub.ts's gitIgnore). */
   excludes() {
     const lines = [
       ".*",
@@ -209,6 +215,11 @@ export class History {
       "!/.paperboat/views/", // the Views page's files (malachite#477): the view files only
       "/.paperboat/views/*",
       "!/.paperboat/views/*.toml",
+      "!/.paperboat/malachite/", // a note's slides file (slides.ts): those only
+      "/.paperboat/malachite/*",
+      "!/.paperboat/malachite/slides/",
+      "/.paperboat/malachite/slides/*",
+      "!/.paperboat/malachite/slides/*.toml",
       "*.tmp",
       ...gitIgnore(this.hub.conf.ignore, this.hub.folds),
     ];
@@ -238,19 +249,21 @@ export class History {
   }
 
   /** What is versioned whatever the hub's own .gitignore says (malachite#484): the hub's settings, `reader.toml` and
-   *  `icons.toml`, and its view files (in `.paperboat/views/`, and any in `views/`). The work tree's .gitignore wins over
-   *  `info/exclude`, so a hub that ignores `.paperboat/*` (the examples do) would leave them out; they are added by name. */
+   *  `icons.toml`, its view files (in `.paperboat/views/`, and any in `views/`) and its notes' slides files. The work
+   *  tree's .gitignore wins over `info/exclude`, so a hub that ignores `.paperboat/*` (the examples do) would leave
+   *  them out; they are added by name. */
   private always(): string[] {
     const out: string[] = [];
+    // one behind a link is left out: Git takes no file there
     const file = (rel: string) => {
       try {
-        if (fs.lstatSync(path.join(this.hub.root, rel)).isFile()) out.push(rel);
+        if (plainFile(this.hub.root, rel)) out.push(rel);
       } catch {
-        /* not there */
+        /* can't be looked at */
       }
     };
     for (const f of ["hub.toml", "reader.toml", "icons.toml"]) file(`.paperboat/${f}`);
-    for (const dir of [".paperboat/views", "views"]) {
+    for (const dir of [".paperboat/views", "views", SLIDES_DIR]) {
       let names: string[] = [];
       try {
         names = fs.readdirSync(path.join(this.hub.root, dir));
@@ -922,7 +935,7 @@ export class History {
   pack() {
     const to = this.toPack();
     if (!to) return;
-    const tmp = `${to}.${process.pid}.tmp`;
+    const tmp = bundleTmp(to);
     this.git("bundle", "create", "-q", tmp, "main");
     fs.renameSync(tmp, to);
   }
@@ -938,7 +951,7 @@ export class History {
         now.again = this;
         return;
       }
-      const tmp = `${to}.${process.pid}.later.tmp`;
+      const tmp = bundleTmp(to);
       const git = execFile(
         gitProgram(this.hub.root),
         ["bundle", "create", "-q", tmp, "main"],

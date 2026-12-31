@@ -89,12 +89,12 @@ export function chapterContents(c: ReaderContents, chapter?: string): ReaderCont
   return { root, ...(c.other ? { other: c.other.filter((o) => o.id.startsWith(`${folder}/`)) } : {}) };
 }
 
-/** The contents with a page that stands in none of its toctrees put under `chapter`, as its last page; a chapter that
- *  stands in none either (an Other page) comes under the start note with it. The contents as they are when they have no
- *  such chapter. */
+/** The contents with a page that stands in none of its toctrees put under `chapter`, as its last page, aside from the
+ *  row: not counted, at the chapter's place (the kit's placeOf). A chapter that stands in none either (an Other page)
+ *  comes under the start note with it, aside too. The contents as they are when they have no such chapter. */
 export function inChapter(c: ReaderContents, chapter: string, page: ReaderEntry): ReaderContents {
   const put = (e: ReaderEntry): ReaderEntry | null => {
-    if (e.id === chapter) return { ...e, kids: [...(e.kids ?? []), page] };
+    if (e.id === chapter) return { ...e, kids: [...(e.kids ?? []), { ...page, aside: true }] };
     for (const k of e.kids ?? []) {
       const held = put(k);
       if (held) return { ...e, kids: e.kids?.map((o) => (o === k ? held : o)) };
@@ -102,7 +102,7 @@ export function inChapter(c: ReaderContents, chapter: string, page: ReaderEntry)
     return null;
   };
   const lone = c.other?.find((o) => o.id === chapter);
-  const root = put(lone ? { ...c.root, kids: [...(c.root.kids ?? []), lone] } : c.root);
+  const root = put(lone ? { ...c.root, kids: [...(c.root.kids ?? []), { ...lone, aside: true }] } : c.root);
   return root ? { ...c, root, ...(lone ? { other: c.other?.filter((o) => o !== lone) } : {}) } : c;
 }
 

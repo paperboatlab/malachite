@@ -12,6 +12,7 @@ import { hiddenName, starter } from "../shared/starters.ts";
 import { moveCard } from "../shared/frontmatter.ts";
 import { packagesIn, settingText, withoutPackage, withPackage, withSetting } from "./hubToml.ts";
 import { viewsPlace, type ViewsPlace } from "./gitIgnore.ts";
+import { SLIDES_DIR } from "./slides.ts";
 import { held } from "@paperboatlab/collab/hold";
 import { HubUnreadable, hubToml } from "@paperboatlab/ui/app-server";
 import { FolderTrash, TrashError, stampOf, type Stamp } from "@paperboatlab/ui/trash-server";
@@ -22,6 +23,7 @@ import {
   removeWithin,
   WriteError,
   writeNew,
+  writeNewFrom,
   writeWhole,
 } from "@paperboatlab/ui/write-server";
 import { checkWho, mayRead, mayWrite, whoActs } from "./who.ts";
@@ -85,6 +87,13 @@ export class MovedOn extends HubError {
     this.text = text;
   }
 }
+/** A live request of a window whose event stream is closed here: the page opens another (client/connection.ts). Its
+ *  own may still look open to it, where a proxy holds it. */
+export class NoStream extends HubError {
+  constructor() {
+    super(say("malachite.msg.bad-request", { why: "the window is not open" }), 409);
+  }
+}
 /** A file asked for by a name it no longer has: a rename or a move took it, and it is `to` now. */
 export class Moved extends HubError {
   readonly to: string;
@@ -97,6 +106,8 @@ export const textHash = (text: string) => createHash("sha256").update(withoutBom
 
 export const SCHEMA = 3; // 1: hub.toml at the root; 2: .paperboat/hub.toml, with an id; 3: the log in .paperboat/log/
 const MONTH = /^\d{4}-\d{2}\.jsonl$/;
+/** To add to a file, made when it is not there, and never through a link at its name. */
+const APPEND = fs.constants.O_WRONLY | fs.constants.O_APPEND | fs.constants.O_CREAT | fs.constants.O_NOFOLLOW;
 /** A walk's error to pass over: what was removed mid-walk, and, when `lenient`, what can't be read. */
 const skipped = (e: unknown, lenient: boolean) => {
   const code = (e as NodeJS.ErrnoException).code;
@@ -422,8 +433,10 @@ export function detach(root: string) {
   const dir = path.join(root, ".paperboat"),
     file = configFile(root);
   if (!fs.existsSync(file)) return;
+  // the views, the folder icons and the notes' slides files (malachite/) are the hub's own
   for (const f of fs.readdirSync(dir))
-    if (!OWN_FILES.includes(f) && f !== "views" && f !== "icons.toml") removeWithin(root, path.join(dir, f)); // the views and the folder icons are the hub's own
+    if (!OWN_FILES.includes(f) && f !== "views" && f !== "icons.toml" && f !== "malachite")
+      removeWithin(root, path.join(dir, f));
   writeWhole(file, fs.readFileSync(file, "utf8").replace(/^id\s*=.*$/m, `id = "${newId("h")}"`), { within: root });
 }
 
@@ -470,11 +483,14 @@ export class Hub {
   constructor(root: string, o: { readOnly?: boolean } = {}) {
     this.root = fs.realpathSync(root);
     this.readOnly = !!o.readOnly;
+    // everything Malachite keeps of a hub is in .paperboat/, and Git records nothing through a link there: a hub with
+    // one is not opened, an example neither, before a byte of it is read or written (malachite#545)
+    const dot = path.join(this.root, ".paperboat");
+    if (fs.lstatSync(dot, { throwIfNoEntry: false })?.isSymbolicLink())
+      throw new HubError(say("malachite.msg.hub-folder-link", { path: dot }));
     if (this.readOnly) {
       this.example = null; // not asked: asking may run paperboat
-      this.state = path.join(this.root, ".paperboat");
-      if (fs.lstatSync(this.state, { throwIfNoEntry: false })?.isSymbolicLink())
-        throw new HubError(say("malachite.msg.hub-folder-link", { path: this.state }));
+      this.state = dot;
       const c = peek(this.root) ?? { schema: SCHEMA };
       if (c.schema > SCHEMA)
         throw new HubError(say("malachite.msg.hub-schema-newer", { schema: String(c.schema), reads: SCHEMA }));
@@ -498,7 +514,7 @@ export class Hub {
           "examples",
           ...this.example.id.split("/").map((s) => s.replace(/[^\w.-]+/g, "_")),
         )
-      : path.join(this.root, ".paperboat");
+      : dot;
     if (this.example) {
       // as it is: its settings read, never written (nor upgraded)
       const c = peek(this.root) ?? { schema: SCHEMA };
@@ -515,10 +531,6 @@ export class Hub {
       };
       return;
     }
-    // everything Malachite keeps of a hub is written in .paperboat/, and Git records nothing through a link there: a
-    // hub with one is not opened, before a byte of it is written (malachite#545)
-    if (fs.lstatSync(this.state, { throwIfNoEntry: false })?.isSymbolicLink())
-      throw new HubError(say("malachite.msg.hub-folder-link", { path: this.state }));
     const file = configFile(this.root),
       own = ownToml(this.root), // refused here when it can't be read: a new id would be written over the hub's
       old = own === undefined ? oldToml(this.root) : undefined;
@@ -733,44 +745,53 @@ export class Hub {
     this.log("view.renamed", to, { from });
   }
 
-  /** Calls `on` when a view file in `.paperboat/views/` changes, whoever changed it (the tree's watch leaves dot
-   *  folders out). Watches `.paperboat/` for the folder to come, and the folder when it is there. */
+  /** Calls `on` when a view file in `.paperboat/views/` changes, whoever changed it. */
   watchViews(on: () => void): { close: () => void } {
-    const parent = path.join(this.root, ".paperboat"),
-      dir = path.join(this.root, VIEWS);
-    let inner: fs.FSWatcher | undefined,
-      outer: fs.FSWatcher | undefined,
-      closed = false;
-    const attach = () => {
-      if (inner || closed) return;
-      try {
-        inner = fs.watch(dir, (_e, f) => !f || f.toString().endsWith(".tmp") || on());
-        inner.on("error", () => {
-          inner?.close();
-          inner = undefined;
-        });
-      } catch {
-        inner = undefined; // not there yet
+    return this.watchOwn("views", on);
+  }
+
+  /** Calls `on` when a note's slides file changes, whoever changed it (slides.ts). */
+  watchSlides(on: () => void): { close: () => void } {
+    return this.watchOwn(SLIDES_DIR.slice(".paperboat/".length), on);
+  }
+
+  /** Calls `on` when a file of `.paperboat/<rel>/` changes, or a folder on the way to it comes or goes (the tree's watch
+   *  leaves dot folders out): each folder on the way is watched for the next. */
+  private watchOwn(rel: string, on: () => void): { close: () => void } {
+    const parts = [".paperboat", ...rel.split("/")],
+      watching: (fs.FSWatcher | undefined)[] = [];
+    let closed = false;
+    const drop = (from: number) => {
+      for (let i = from; i < parts.length; i++) {
+        watching[i]?.close();
+        watching[i] = undefined;
       }
     };
-    try {
-      outer = fs.watch(parent, (_e, f) => {
-        if (f?.toString() !== "views") return;
-        inner?.close(); // a folder that came, went or came again
-        inner = undefined;
-        attach();
-        on();
-      });
-      outer.on("error", () => outer?.close());
-    } catch {
-      /* no .paperboat/ */
-    }
-    attach();
+    const attach = (i: number) => {
+      if (closed || watching[i]) return;
+      const last = i === parts.length - 1;
+      try {
+        const w = fs.watch(path.join(this.root, ...parts.slice(0, i + 1)), (_e, f) => {
+          if (last) {
+            if (!f || !f.toString().endsWith(".tmp")) on();
+          } else if (f?.toString() === parts[i + 1]) {
+            drop(i + 1); // a folder that came, went or came again
+            attach(i + 1);
+            on();
+          }
+        });
+        w.on("error", () => drop(i));
+        watching[i] = w;
+      } catch {
+        return; // not there yet
+      }
+      if (!last) attach(i + 1);
+    };
+    attach(0);
     return {
       close: () => {
         closed = true;
-        inner?.close();
-        outer?.close();
+        drop(0);
       },
     };
   }
@@ -1264,19 +1285,19 @@ export class Hub {
 
   /** Writes a note; a sealed one refuses (corrections go in a new note). `base`: the hash of the text
    *  the new one was made on; a file that holds another by now (another window or program wrote it) is left, and said
-   *  (`MovedOn`), and one that was renamed or moved away (`Moved`), trashed or deleted (404) isn't made again. Without
-   *  one, written whatever is there. */
-  write(rel: string, text: string, base?: string) {
+   *  (`MovedOn`). `there`: the text was made from what this file held (any with a `base`; a drawing's save has none), so
+   *  one that was renamed or moved away (`Moved`), trashed or deleted (404) isn't made again. Without either, written
+   *  whatever is there. */
+  write(rel: string, text: string, base?: string, there = base !== undefined) {
     this.writable(rel);
     const abs = this.resolve(rel);
     // asked of the file as it is when the new one is whole, right before that takes its place
     const check = () => {
       const now = fs.existsSync(abs) ? this.read(rel) : null;
-      const to = base !== undefined ? this.movedTo(rel) : undefined;
+      const to = there ? this.movedTo(rel) : undefined;
       if (to) throw new Moved(rel, to);
       // what is gone, to the trash or for good, isn't made again by a save of what was in it: it stays so until a Restore
-      if (base !== undefined && now === null)
-        throw new HubError(say("malachite.msg.file-not-found", { path: rel }), 404);
+      if (there && now === null) throw new HubError(say("malachite.msg.file-not-found", { path: rel }), 404);
       if (now !== null && split(now).props.sealed)
         throw new HubError(say("malachite.msg.note-sealed", { path: rel }), 409);
       if (split(text).props.sealed) throw new HubError(say("malachite.msg.seal-by-writing"), 409);
@@ -1284,7 +1305,7 @@ export class Hub {
     };
     // the check and the write are one for every server on this hub (a share's too), and for Paperboat's own programs
     held(this.real(abs), () => {
-      if (base !== undefined && !fs.existsSync(abs)) check(); // refused before the write makes its folder again
+      if (there && !fs.existsSync(abs)) check(); // refused before the write makes its folder again
       this.put(abs, text, check);
     });
     this.log("note.updated", rel);
@@ -1304,6 +1325,23 @@ export class Hub {
       if (next === text) return; // a card dropped where it was
       this.put(abs, next);
       this.log("note.property", rel, { key, from: props[key] ?? "", to: split(next).props[key] ?? "" });
+    });
+  }
+
+  /** The `id` of the note at `rel`, the name of what Malachite keeps of it outside its text; a note without one is given
+   *  one. Never into a sealed note, which is left as it is. */
+  noteId(rel: string): string {
+    this.writable(rel);
+    const abs = this.resolve(rel);
+    return held(this.real(abs), () => {
+      const text = this.read(rel),
+        { props } = split(text);
+      if (props.sealed) throw new HubError(say("malachite.msg.note-sealed", { path: rel }), 409);
+      if (props.id) return String(props.id);
+      const id = newId();
+      this.put(abs, patch(text, { ...props, id }));
+      this.log("note.property", rel, { key: "id", from: "", to: id });
+      return id;
     });
   }
 
@@ -1393,20 +1431,6 @@ export class Hub {
     return { path: p, dirs };
   }
 
-  /** Undo of createFile: the files to the trash (whatever was typed in them is kept there), then the folders it made,
-   *  deepest first, removed while they are empty. */
-  uncreate(paths: string[], dirs: string[]) {
-    this.writable(...paths, ...dirs);
-    for (const p of paths) if (fs.existsSync(this.resolve(p))) this.trash(p);
-    for (const d of dirs) {
-      try {
-        fs.rmdirSync(this.resolve(d));
-      } catch {
-        /* not empty, or gone: left as it is */
-      }
-    }
-  }
-
   /** Refused in words when `rel`, or a folder on the way to it, is a file: nothing is made inside one. */
   private noFileAt(rel: string) {
     let at = this.root;
@@ -1415,6 +1439,55 @@ export class Hub {
       const s = fs.statSync(at, { throwIfNoEntry: false });
       if (s && !s.isDirectory()) throw new HubError(say("malachite.msg.not-a-folder", { path: this.rel(at) }), 409);
     }
+  }
+
+  /** A name a dropped file or folder may take: no way up or aside, no control character, and nothing of Git's (a .git
+   *  folder's hooks and settings run on this computer) or of the hub's own settings, in any case, as it is written and
+   *  where a link leads. */
+  private dropName(rel: string) {
+    const no = (part: string) =>
+      !part || part === "." || part === ".." || /\p{Cc}/u.test(part) || /^\.(git|paperboat)$/i.test(part);
+    const refuse = (p: string) => {
+      if (p.split("/").some(no)) throw new HubError(say("malachite.msg.add-name", { path: rel }), 400);
+    };
+    refuse(rel);
+    refuse(this.rel(this.real(this.resolve(rel))));
+  }
+
+  /** A file a drop on Files brought: a new one, of any kind, whole or not at all and never over one that is there (409:
+   *  the page takes the next free name). Returns where it is. */
+  async addFile(rel: string, bytes: AsyncIterable<Uint8Array>, limit: number): Promise<string> {
+    this.dropName(rel);
+    this.writable(rel);
+    this.noFileAt(path.posix.dirname(rel));
+    const abs = this.resolve(rel);
+    try {
+      await writeNewFrom(abs, bytes, { within: this.root, limit });
+    } catch (e) {
+      const { code, reason } = e as WriteError;
+      if (code === "EEXIST") throw new HubError(say("malachite.msg.file-exists", { path: rel }), 409);
+      if (reason === "too-large") throw new HubError(say("malachite.msg.upload-too-large"), 413);
+      throw e;
+    }
+    this.log("file.added", this.rel(abs), { bytes: fs.statSync(abs).size });
+    return this.rel(abs);
+  }
+
+  /** A folder a drop on Files brought: a new one (409 where anything is). */
+  addFolder(rel: string) {
+    this.dropName(rel);
+    this.writable(rel);
+    this.noFileAt(path.posix.dirname(rel));
+    const abs = this.resolve(rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    try {
+      fs.mkdirSync(abs);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "EEXIST")
+        throw new HubError(say("malachite.msg.file-exists", { path: rel }), 409);
+      throw e;
+    }
+    this.log("folder.created", this.rel(abs));
   }
 
   mkdir(rel: string) {
@@ -1630,9 +1703,14 @@ export class Hub {
       file = path.join(dir, `${e.time.slice(0, 7)}.jsonl`);
     try {
       if (this.within) checkWithin(this.within, file);
-      if (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`${file} is a link`);
       fs.mkdirSync(dir, { recursive: true });
-      fs.appendFileSync(file, JSON.stringify(e) + "\n");
+      // opened as the file it is: a link at its name is refused
+      const fd = fs.openSync(file, APPEND);
+      try {
+        fs.writeFileSync(fd, JSON.stringify(e) + "\n");
+      } finally {
+        fs.closeSync(fd);
+      }
     } catch (err) {
       // the step it records is done: a log that can't be written (a full disk) doesn't say it failed
       return console.error(`malachite: ${action} not logged: ${(err as Error).message}`);
@@ -1643,7 +1721,9 @@ export class Hub {
   /** The newest events first, optionally for one file. A damaged line is shown, not repaired. */
   events(limit = 200, target?: string): (Event | { damaged: string })[] {
     const dir = path.join(this.state, "log");
-    if (!fs.existsSync(dir)) return [];
+    // a log, or a month of it, that is a link isn't read (an example's is beside the hubs, not in it)
+    const plain = (p: string) => !(this.within && this.linked(this.rel(p))) && fs.existsSync(p);
+    if (!plain(dir)) return [];
     const machines = fs
       .readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isDirectory())
@@ -1655,7 +1735,7 @@ export class Hub {
     for (const f of months) {
       // a month at a time: every machine's lines, newest first
       const all: { t: string; e: Event | { damaged: string } }[] = [];
-      for (const m of machines.filter((m) => fs.existsSync(path.join(dir, m, f)))) {
+      for (const m of machines.filter((m) => plain(path.join(dir, m, f)))) {
         let t = ""; // a damaged line sits where it was: at the time of the line before it
         for (const l of fs
           .readFileSync(path.join(dir, m, f), "utf8")

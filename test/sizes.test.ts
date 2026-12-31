@@ -46,7 +46,7 @@ test("Open file…'s preview gives a note's size in the kit's steps: 20 kB, not 
       .click();
     const prev = page.locator(".open-prev");
     await prev.getByText(/changed/).waitFor();
-    assert.match(await prev.innerText(), /changed .+ · 20 kB$/m);
+    assert.equal(await prev.locator("dl.facts dt:text-is('size') + dd").innerText(), "20 kB");
   } finally {
     await close();
   }

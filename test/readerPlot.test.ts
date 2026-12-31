@@ -60,7 +60,7 @@ test("a CSV's plot: every number of its axes is inside it", { skip, timeout: 60_
       cut.push(
         ...(await page.locator(SHOWN).evaluate((svg) => {
           const box = svg.getBoundingClientRect();
-          return [...svg.querySelectorAll(".rd-plot-tick text")]
+          return [...svg.querySelectorAll("text")]
             .filter((t) => {
               const r = t.getBoundingClientRect();
               return r.left < box.left || r.right > box.right;
@@ -103,7 +103,7 @@ test("Read mode: every line of a CSV's plot is named over it, no name cut off or
       const plots = await page.locator(".csvplot").evaluateAll((all) =>
         all.map((plot) => {
           const box = plot.getBoundingClientRect(),
-            frame = [...plot.querySelectorAll(".rd-plot-frame")]
+            frame = [...plot.querySelectorAll('svg > rect[fill="none"]')]
               .map((f) => f.getBoundingClientRect())
               .find((r) => r.width)!,
             names = [...plot.querySelectorAll(".rd-plot-legend > *")].map((el) => el.getBoundingClientRect());
@@ -152,15 +152,16 @@ test("an exported site: a CSV's lines and their names in the colours of the note
     const seen: string[][] = [];
     for (const colorScheme of ["light", "dark"] as const) {
       const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme })).newPage();
-      const strokes = (which: string) =>
-        page.locator(which).evaluateAll((all) => all.map((el) => getComputedStyle(el).stroke));
+      const colours = (which: string, of: "stroke" | "borderTopColor" = "stroke") =>
+        page.locator(which).evaluateAll((all, of) => all.map((el) => getComputedStyle(el)[of]), of);
       await page.goto(`${url}?open=index.md&mode=blocks`);
-      await page.locator(".pb-plot2d-legend-btn").nth(6).waitFor({ timeout: 15_000 });
-      const inNote = await strokes(".pb-plot2d-legend-btn line");
+      // all seven signal buttons are there, those that don't fit the row behind its "more"
+      await page.locator(".pb-plot-signals .pb-plot-signal").nth(6).waitFor({ state: "attached", timeout: 15_000 });
+      const inNote = await colours(".pb-plot-signals .pb-plot-tick", "borderTopColor");
       await page.goto(`${url}site/`);
       await page.locator(".mr-root svg.rd-plot").waitFor({ timeout: 15_000 });
-      assert.deepEqual(await strokes("svg.rd-plot .rd-plot-line"), inNote, `${colorScheme}: the lines`);
-      assert.deepEqual(await strokes(".rd-plot-legend path"), inNote, `${colorScheme}: beside their names`);
+      assert.deepEqual(await colours("svg.rd-plot > path"), inNote, `${colorScheme}: the lines`);
+      assert.deepEqual(await colours(".rd-plot-legend path"), inNote, `${colorScheme}: beside their names`);
       assert.equal(new Set(inNote).size, 6);
       seen.push(inNote);
     }

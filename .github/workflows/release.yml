@@ -4,12 +4,14 @@ name: release
 # dist/, ...; scripts/pack.sh: with the one kit module the server imports, malachite#209), one per machine as paperboat
 # picks them (paperboat#605): malachite-<version>.tar.gz for Linux x86_64 (the plain name, as earlier releases) and
 # malachite-<version>-darwin-arm64.tar.gz for a Mac. A tag with a pre-release part (v0.1.0-beta.1) is a prerelease:
-# only the beta channel sees it.
+# only the beta channel sees it. The release is out with Linux's archives as soon as its jobs and journeys pass, and the
+# Mac's are added to it once the Mac's job does (publish-macos): GitHub often has no Mac, and nothing waits for one. When
+# there was none, Re-run failed jobs adds them later.
 
 on:
   push:
     tags: ['v*']
-  pull_request:  # a change to this file builds the archives at package.json's version, never publishes them
+  pull_request:  # a change to this file builds Linux's archives at package.json's version, never publishes them
     paths: [.github/workflows/release.yml]
   # by hand, on a branch or a commit: Linux's archive at package.json's version and the journeys on it. It publishes
   # nothing, whatever it is started on:  gh workflow run release.yml --ref <branch> [-f commit=<sha>]
@@ -53,7 +55,7 @@ jobs:
   # the Mac's archive: the same files, packed and started on an arm64 Mac (the app is Node's: nothing in it is built
   # for one machine, so this checks the archive runs there)
   macos-arm:
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name == 'push'  # never a pull request's: GitHub often has no Mac
     # the Mac of a tag's push is the one MAC_RELEASE_RUNNER names (arm64, macOS 15), where it is set; any other run's is
     # GitHub's. It needs no more than Xcode and node
     runs-on: ${{ github.event_name == 'push' && github.ref_type == 'tag' && vars.MAC_RELEASE_RUNNER || 'macos-15' }}
@@ -81,33 +83,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: release-app-darwin-arm64, path: "malachite-*-app.tar.gz", if-no-files-found: error }
 
-  # the release's entry for the package index (paperboat's scripts/index_entry.py), from the two archives with app.toml:
-  # attached to the release, and the index's pull request is its files. A prerelease has none: the index lists releases
+  # the release's entry for the package index, from the two archives with app.toml (-app): attached to the release, and
+  # the index's pull request is its files (Paperboat's app-index-entry.yml, the same for every app). A prerelease has
+  # none
   index-entry:
     needs: [tarball, macos-arm]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with: { repository: paperboatlab/paperboat, ref: a8367e12e1fe7a18e9ea3a9d8040c21cc5d01538, path: .paperboat, persist-credentials: false }  # v0.15.1
-      - uses: actions/download-artifact@v4
-        with: { pattern: "release-app*", merge-multiple: true, path: archives }
-      - name: paperboat-cli 0.13.1, the first that reads Malachite's app.toml
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          gh release download v0.13.1 -R paperboatlab/paperboat -p 'paperboat-cli_*_amd64.deb' -D "$RUNNER_TEMP/pb"
-          dpkg-deb -x "$RUNNER_TEMP"/pb/paperboat-cli_*_amd64.deb "$RUNNER_TEMP/pb/root"
-      - run: |
-          case $GITHUB_REF_TYPE/$GITHUB_REF_NAME in tag/*-*) exit 0 ;; esac
-          v=$(node -p 'require("./package.json").version')
-          python3 .paperboat/scripts/index_entry.py index-entry \
-            "linux-x86_64=archives/malachite-$v-app.tar.gz" "darwin-arm64=archives/malachite-$v-darwin-arm64-app.tar.gz" \
-            --repo "https://github.com/$GITHUB_REPOSITORY" --license GPL-3.0-only --requires ">=0.17.0" \
-            --paperboat "$RUNNER_TEMP/pb/root/usr/bin/paperboat"
-          tar -czf "index-entry-malachite-$v.tar.gz" -C index-entry "$(ls index-entry)"  # the folder the script writes: packages-2
-      - uses: actions/upload-artifact@v4
-        with: { name: release-index-entry, path: "index-entry-malachite-*.tar.gz", if-no-files-found: ignore }
+    uses: paperboatlab/paperboat/.github/workflows/app-index-entry.yml@2a114776efa89c5c43860c27492f8be2f4a5b529
+    with: { suffix: -app, requires: ">=0.20.0" }  # the Paperboat this app installs on
 
   # the release as a user installs it, with the newest paperboat and apps: nothing is published until its journeys
   # pass (paperboat journeys/), so a failure stops the release here. Linux's archive only: they run on Linux
@@ -115,18 +97,38 @@ jobs:
     needs: tarball
     if: github.event_name != 'pull_request'
     permissions: { contents: read }
-    uses: paperboatlab/paperboat/.github/workflows/journeys.yml@503b133e9f0f65248223e74f93959d786e0faaf9
-    with: { app: malachite, artifacts: release, ref: 503b133e9f0f65248223e74f93959d786e0faaf9 }  # the same pin: the specs that go with the workflow
+    uses: paperboatlab/paperboat/.github/workflows/journeys.yml@704334e84b95f37fe335f20a3a2a2eaea2510c2f
+    with: { app: malachite, artifacts: release, ref: 704334e84b95f37fe335f20a3a2a2eaea2510c2f }  # the same pin: the specs that go with the workflow
 
   publish:
-    needs: [journeys, macos-arm, index-entry]
+    needs: journeys
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v4
-        with: { pattern: "release*", merge-multiple: true }
+        with: { name: release }
+      - uses: actions/download-artifact@v4
+        with: { name: release-app }
       - run: gh release create "$GITHUB_REF_NAME" *.tar.gz --repo "$GITHUB_REPOSITORY" --generate-notes $(case $GITHUB_REF_NAME in *-*) echo --prerelease ;; esac)
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # the Mac's archives and the index's entry (it needs both systems'), added to the release once the Mac's job has passed.
+  # It can run any number of times: it replaces what the release has
+  publish-macos:
+    needs: [publish, macos-arm, index-entry]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: release-darwin-arm64 }
+      - uses: actions/download-artifact@v4
+        with: { name: release-app-darwin-arm64 }
+      - uses: actions/download-artifact@v4
+        with: { pattern: release-index-entry, merge-multiple: true }  # a prerelease has none
+      - run: gh release upload "$GITHUB_REF_NAME" *.tar.gz --clobber --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}

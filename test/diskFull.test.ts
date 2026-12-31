@@ -122,7 +122,7 @@ test("the picture editor, saving on a full disk: it stays open with the edit, an
     const figure = page.locator(".pm-doc figure.media").first();
     await figure.hover();
     await figure.getByRole("button", { name: "Edit (crop, rotate)" }).click();
-    const editor = page.locator(".pb-imgedit");
+    const editor = page.locator(".dialog.workbench");
     await editor.waitFor({ timeout: 15_000 });
     await page.locator(".shot-image svg image").first().waitFor({ state: "attached" });
     await page
@@ -131,9 +131,10 @@ test("the picture editor, saving on a full disk: it stays open with the edit, an
       .click();
     room = noRoomForUploads();
     await page.keyboard.press("Control+s");
-    await page.locator(".toast", { hasText: "no space left" }).waitFor();
+    await editor.getByRole("alert").filter({ hasText: "no space left" }).waitFor();
     await page.waitForTimeout(1200);
     assert.ok(await editor.isVisible(), "the editor stays");
+    assert.equal(await page.locator(".toast.failed").count(), 0, "said once, by the editor");
     assert.ok(fs.readFileSync(file).equals(picture), "the original stays in place");
     // with room again, the same edit saves
     room();

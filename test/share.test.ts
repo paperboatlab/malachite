@@ -24,6 +24,7 @@ import { zip } from "./fakes.ts";
 import { meanwhile } from "./meanwhile.ts";
 import { pbrService, resultsFile } from "./pbr.ts";
 import { standInCli, trust, trustedHubs } from "./standIn.ts";
+import { endStreams, openStream } from "./stream.ts";
 
 const THERE = "127.0.0.2";
 const skip = process.platform !== "linux" && "only Linux has 127.0.0.2 without being asked for it";
@@ -67,7 +68,9 @@ async function shared({ cells = false, hub = "" } = {}) {
       for (const [k, v] of Object.entries({
         host: `${THERE}:${port}`,
         ...(method === "GET" ? {} : { origin }),
-        ...(o.form ? { "content-type": "application/x-www-form-urlencoded" } : {}),
+        ...(method === "GET"
+          ? {}
+          : { "content-type": o.form ? "application/x-www-form-urlencoded" : "application/json" }),
         ...o.headers,
       }))
         if (v !== undefined) headers[k] = v;
@@ -102,32 +105,27 @@ async function shared({ cells = false, hub = "" } = {}) {
   /** An open event stream, a window's when it is named: what it heard, and whether the server ended it. */
   const stream = async (cookie: string, window?: string) => {
     const heard: Record<string, any>[] = [];
-    const s = { heard, ended: false, close: () => {} };
-    await new Promise<void>((ok, no) => {
-      const req = http.get(
-        {
-          host: THERE,
-          port,
-          path: `/events${window ? `?window=${window}` : ""}`,
-          headers: { host: `${THERE}:${port}`, cookie },
-          agent: false,
-        },
-        (res) => {
-          assert.equal(res.statusCode, 200);
-          res.setEncoding("utf8").on("data", (d: string) => {
-            for (const m of d.matchAll(/^data: (.*)$/gm)) heard.push(JSON.parse(m[1]));
-            ok();
-          });
-          res.on("close", () => (s.ended = true));
-          res.on("error", () => {});
-        },
-      );
-      req.on("error", no);
-      s.close = () => req.destroy();
-    });
+    const stop = new AbortController();
+    const s = { heard, ended: false, close: () => stop.abort() };
+    const at = `http://${THERE}:${port}/events${window ? `?window=${window}` : ""}`;
+    const res = await openStream(at, { headers: { cookie }, signal: stop.signal });
+    assert.equal(res.status, 200);
+    const reader = res.body.getReader(),
+      text = new TextDecoder();
+    const take = async () => {
+      const { done, value } = await reader.read();
+      if (!done) for (const m of text.decode(value).matchAll(/^data: (.*)$/gm)) heard.push(JSON.parse(m[1]));
+      return !done;
+    };
+    while (!heard.length && (await take())); // what it says first
+    void (async () => {
+      while (await take());
+      s.ended = true;
+    })();
     return s;
   };
   const close = async () => {
+    endStreams();
     app.server.closeAllConnections();
     await new Promise((r) => app.server.close(r));
   };
@@ -547,13 +545,10 @@ test("signed in: a results file is read as a note shows it, and by no route that
 
     // a file being written is followed for as long as they are signed in
     let ended = false;
-    const follow = http.get(
-      { host: THERE, port: t.port, path: at("events"), headers: { host: `${THERE}:${t.port}`, cookie }, agent: false },
-      (res) => res.on("error", () => {}).on("close", () => (ended = true)) && res.resume(),
-    );
-    follow.on("error", () => {});
-    const [res] = (await once(follow, "response")) as [http.IncomingMessage];
-    assert.equal(res.statusCode, 200);
+    const follow = await openStream(`http://${THERE}:${t.port}${at("events")}`, { headers: { cookie } });
+    assert.equal(follow.status, 200);
+    void follow.body.pipeTo(new WritableStream()).finally(() => (ended = true));
+    assert.equal((await ask(at("events"))).status, 426, "a plain request is never held");
     newCode(t.root);
     await until(() => ended);
     assert.equal((await ask(at("manifest"))).status, 401);
@@ -726,7 +721,7 @@ test("a path out of the hub, a hidden one, or one in the hub's own packages is r
         for (const k of [...(f.read ?? []), ...(f.write ?? []), ...(f.move ?? [])]) {
           const [method, url] = route.split(" ");
           const body = {
-            [k]: ["paths", "dirs", "prune"].includes(k) ? [p] : p,
+            [k]: k === "prune" ? [p] : p,
             text: "x",
             title: "x",
             key: "tags",
@@ -913,7 +908,11 @@ test("the computer's own window opens another hub: others get nothing of it, and
     const cookie = await t.signIn(),
       s = await t.stream(cookie);
     const own = (body: unknown) =>
-      fetch(`http://127.0.0.1:${t.port}/api/workspace`, { method: "POST", body: JSON.stringify(body) });
+      fetch(`http://127.0.0.1:${t.port}/api/workspace`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
     assert.equal((await own({ path: other })).status, 200);
     await until(() => s.heard.at(-1)?.type === "hub-closed");
     fs.writeFileSync(path.join(other, "b.md"), "# Private too\n");
@@ -1112,7 +1111,7 @@ test("gateway-only listeners require a matching hub, preserve identity and revok
     assert.equal((await fetch(url + "/api/index")).status, 403);
     assert.equal((await fetch(url, { headers: { ...headers, "X-Paperboat-Gateway": "bad" } })).status, 403);
     assert.equal((await fetch(url, { headers: { ...headers, "X-Paperboat-Hub-Id": "other" } })).status, 403);
-    const stream = await fetch(url + "/events?window=peer-window", { headers });
+    const stream = await openStream(url + "/events?window=peer-window", { headers });
     assert.equal(stream.status, 200);
     const person = app.share!.people.connected()[0];
     assert.deepEqual([person.id, person.name, person.color], ["ada", "Ada", 4]);
@@ -1133,7 +1132,7 @@ test("gateway-only listeners require a matching hub, preserve identity and revok
       ).status,
       204,
     );
-    await stream.text();
+    await new Response(stream.body).text(); // it ends
     await revoked;
     assert.equal(app.share!.people.connected().length, 0);
   } finally {
@@ -1178,7 +1177,13 @@ test("gateway cell admission is explicit, Julia-only and scoped to this hub", as
     await once(app.server, "listening");
     const url = "http://127.0.0.1:" + (app.server.address() as net.AddressInfo).port;
     const post = async (route: string, body: object) =>
-      (await fetch(url + "/api/" + route, { headers, method: "POST", body: JSON.stringify(body) })).status;
+      (
+        await fetch(url + "/api/" + route, {
+          headers: { ...headers, "content-type": "application/json" },
+          method: "POST",
+          body: JSON.stringify(body),
+        })
+      ).status;
     try {
       const reply = await fetch(url + "/api/note?path=mixed.md", { headers });
       assert.equal(reply.status, 200);
