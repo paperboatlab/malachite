@@ -1068,6 +1068,21 @@
       ]
     },
     {
+      "id": "reader.slidesPdf",
+      "label": "Export slides as PDF…",
+      "menu": [],
+      "keys": [],
+      "when": "a note is open",
+      "description": "One page a slide, to hand out.",
+      "alias": [
+        "presentation",
+        "handout",
+        "print",
+        "export slides",
+        "save as pdf"
+      ]
+    },
+    {
       "id": "hub.files",
       "label": "Show files",
       "menu": [

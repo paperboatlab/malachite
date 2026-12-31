@@ -84,6 +84,7 @@ import { LinksPanel } from "./LinksPanel.tsx";
 import type { ChangedPicture } from "./Media.tsx";
 import type { CodeLook } from "./Note.tsx";
 import { NoteBay } from "./NoteBay.tsx";
+import type { SlidesKind } from "./SlidesExport.tsx";
 import { useNoteEditing } from "./noteEditing.tsx";
 import { mergeView } from "@paperboatlab/collab/merge/view";
 import { noteSizeKeys } from "./noteSize.ts";
@@ -230,8 +231,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const plain = plainOf?.path === current ? plainOf.text : null;
   const [mode, setMode] = useState<Mode>("blocks");
   const [presenting, setPresenting] = useState(false);
+  const [exporting, setExporting] = useState<SlidesKind | null>(null);
   // whether the note shown has a separator, so it can show as slides: asked of every text it has
   const [hasSeparator, setHasSeparator] = useState(false);
+  // how many things are wrong on its slides, as NoteBay counts them: Export waits for none
+  const [toLookAt, setToLookAt] = useState(0);
   // the runtimes the manifest has a session for (runtimes.list) that run cells: '/', the Note menu and Ctrl K insert a
   // cell and restart a session in each, no other
   const [installed, setInstalled] = useState<Lang[]>([]);
@@ -865,6 +869,15 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   // be open (the hub's settings) without the folder ever showing (malachite#476)
   const sharedView = useSharedHub(appBase ? "malachite" : undefined, current);
   const shownPath = revealed?.path ?? current;
+  // whether the hub has a file at this path, one that Files leaves out too: Export… says when it replaces
+  const hubHas = useCallback(
+    (path: string) => {
+      const look = (es: Entry[]): boolean =>
+        es.some((e) => e.path === path || (path.startsWith(`${e.path}/`) && look(e.children ?? [])));
+      return look(tree);
+    },
+    [tree],
+  );
   const entries = useMemo(() => {
     const out: FileEntry[] = [];
     const present = peopleRows(people);
@@ -1244,7 +1257,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     setEditor,
     setMode,
     setPresenting,
+    setExporting,
     separated: hasSeparator,
+    toLookAt,
     setShownFiles,
     setTrashVersion,
     shelf,
@@ -1458,6 +1473,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     setMode,
                     presenting,
                     setPresenting,
+                    exporting,
+                    setExporting,
+                    flush,
+                    hubHas,
+                    onToLookAt: setToLookAt,
                     setProps,
                     show,
                     slides: hasSeparator,

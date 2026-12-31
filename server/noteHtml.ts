@@ -40,7 +40,7 @@ function meshScript(files: string[]): string {
   }
 }
 
-const esc = (s: string) =>
+export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** The end of a page with live plots: each one's data, and the script. Base64 and esbuild's `<\/script` end no script. */
@@ -83,10 +83,16 @@ function styles(html: string, file: string): string {
   return html.includes('class="katex') ? css : css.replace(/@font-face\{[^}]*font-family:KaTeX_[^}]*\}/g, "");
 }
 
-/** The note `rel` as one page: its title, and the whole HTML. */
-export async function noteHtml(
-  o: { hub: Hub; index: Pick<Index, "resolve">; sessions: Pick<Sessions, "cells" | "outputs"> },
+export type PageOf = { hub: Hub; index: Pick<Index, "resolve">; sessions: Pick<Sessions, "cells" | "outputs"> };
+
+/** A page that holds all it shows, of the note `rel`. `make` writes its body (and what its head has besides) with
+ *  `draw`, which turns the note's Markdown, or a part of it, into HTML as the reader does. */
+export async function selfContained(
+  o: PageOf,
   rel: string,
+  make: (
+    draw: (markdown?: string) => Promise<{ title: string; html: string }>,
+  ) => Promise<{ title: string; body: string; head?: string }>,
   css = NOTE_CSS,
   scripts = MESH_JS,
   plotJs = PLOT_JS,
@@ -111,32 +117,55 @@ export async function noteHtml(
   const script = readScript(plotJs),
     drawing = readScript(figureJs),
     plots = (await renderModule()).livePlots();
-  const page = await readerPage(o, rel, {
+  const links = {
     src,
     href: () => undefined,
     bytes: showableBytes(o.hub),
     live: script ? plots.live : undefined,
     figure: drawing ? plots.figure : undefined,
-  });
-  const body = withHeadingIds(page.html).html;
+  };
+  const { title, body, head } = await make((markdown) => readerPage(o, rel, links, markdown));
   return {
-    title: page.title,
+    title,
     html: `<!doctype html>
 <html lang="en" data-app="malachite">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="Malachite">
-<title>${esc(page.title)}</title>
+<title>${esc(title)}</title>
 <style>${styles(body, css)}</style>
 <style>html,body{height:auto}body{margin:0}</style>
-</head>
+${head ?? ""}</head>
 <body>
-<article class="doc reader-doc">
 ${body}
-</article>
 ${hasMesh(body) ? meshScript(scripts) : ""}${plotScript(plots.taken, script)}${figureScript(plots.figures, drawing)}</body>
 </html>
 `,
   };
 }
+
+/** The note `rel` as one page: its title, and the whole HTML. */
+export const noteHtml = (
+  o: PageOf,
+  rel: string,
+  css?: string,
+  scripts?: string[],
+  plotJs?: string,
+  figureJs?: string,
+) =>
+  selfContained(
+    o,
+    rel,
+    async (draw) => {
+      const page = await draw();
+      return {
+        title: page.title,
+        body: `<article class="doc reader-doc">\n${withHeadingIds(page.html).html}\n</article>`,
+      };
+    },
+    css,
+    scripts,
+    plotJs,
+    figureJs,
+  );

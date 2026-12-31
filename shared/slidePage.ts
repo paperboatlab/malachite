@@ -1,8 +1,10 @@
 // The page a slide is laid out on (SLIDE, in shared/slides.ts): the margins round the grid, the gap between its cells,
 // and what a number of its columns and rows come to. Its width is its shape's (SLIDE_WIDTHS).
 import type { CSSProperties } from "react";
-import { SLIDE, TEXT_SIZES, type TextSize, textPx } from "../shared/slides.ts";
+import { type Background, SLIDE, TEXT_SIZES, type TextSize, textPx } from "./slides.ts";
 
+/** A slide has a theme of its own, its background's, whatever the window's: paper and mint are light ones. */
+export const themeOf = (background: Background) => (background === "dark" ? "dark" : "light");
 /** The margins round the grid and the gap between its cells. */
 const PAGE = { side: 80, top: 48, gap: 18 };
 const ROW = (SLIDE.height - 2 * PAGE.top - (SLIDE.rows - 1) * PAGE.gap) / SLIDE.rows;

@@ -2013,6 +2013,32 @@
       "fix": "Nothing to do; send or open the file."
     },
     {
+      "id": "malachite.msg.slides-html-saved",
+      "level": "done",
+      "from": "page",
+      "title": "Exported the slides of {note} as HTML",
+      "detail": "to {path}: one file",
+      "params": {
+        "note": "the note",
+        "path": "the file, from the hub's top"
+      },
+      "meaning": "The slides are one HTML file in the hub now, with all they show inside: it opens in any browser without a connection, plots zoom and 3D parts turn, and no code runs there.",
+      "fix": "Nothing to do; send or open the file."
+    },
+    {
+      "id": "malachite.msg.slides-pdf-saved",
+      "level": "done",
+      "from": "page",
+      "title": "Exported the slides of {note} as PDF",
+      "detail": "to {path}: one page a slide",
+      "params": {
+        "note": "the note",
+        "path": "the file, from the hub's top"
+      },
+      "meaning": "The slides are a PDF in the hub now, a page each in the slides' own shape, with plots, 3D parts and what cells put out as pictures.",
+      "fix": "Nothing to do; send or print the file."
+    },
+    {
       "id": "malachite.msg.note-pdf-saved",
       "level": "done",
       "from": "page",

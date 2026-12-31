@@ -1,0 +1,22 @@
+/* Export… on a note's slides (server/slidesExport.ts): the slides one under the other, each scaled to the window's
+   width; on paper a sheet each. What is on a slide reads as app.css draws it, of the reader's HTML here. */
+.slides-out { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 16px; }
+.slides-out > .slide { width: var(--slide-width); height: 720px; aspect-ratio: auto; zoom: var(--fit, 1); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.slide-grid { box-sizing: border-box; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr)); gap: var(--slide-gap); height: 100%; padding: var(--slide-top) var(--slide-side); }
+.slide-grid > .slide-block { min-width: 0; overflow: hidden; }
+.slide .doc.reader-doc { max-width: none; min-height: 0; margin: 0; padding: 0; line-height: 1.4; }
+.slide .reader-doc > :first-child { margin-top: 0; }
+.slide .reader-doc > :last-child { margin-bottom: 0; }
+.slide .reader-doc :is(ul, ol) { padding-left: 1.5em; }
+.slide .reader-doc h1 { font-size: 56px; line-height: 1.15; }
+.slide .reader-doc h2 { font-size: 40px; }
+.slide-block.text .reader-doc :is(h1, h2, h3, h4, h5, h6, pre) { --note-scale: 2.5; }
+.slide .reader-doc input[type="checkbox"] { width: calc(13px * var(--note-scale)); height: calc(13px * var(--note-scale)); }
+/* a line of code is broken, as in the window's cells; a picture takes its own shape in its room, not the width the page
+   says for it */
+.slide .reader-doc pre, .slides-out .slide .reader-doc pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.slide .reader-doc figure.media.img img { width: auto; height: auto; margin-inline: auto; }
+@media print {
+  .slides-out { display: block; gap: 0; padding: 0; }
+  .slides-out > .slide { zoom: 1; border-radius: 0; box-shadow: none; break-after: page; }
+}

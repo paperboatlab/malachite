@@ -70,6 +70,7 @@ export const OPEN: Record<string, Fields> = {
   // a note's slides file, by the note's path
   "GET /api/slides": { read: ["path"] },
   "PUT /api/slides": { write: ["path"] },
+  "POST /api/slides/export": { read: ["path"] },
   // the trash and the versions
   "POST /api/trash": { move: ["path", "prune"] },
   "GET /api/trash": {},

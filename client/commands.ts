@@ -65,6 +65,8 @@ export type CommandsOf = {
   /** The note shows as slides; `separated`: it has a separator, so it can. */
   slides: boolean;
   separated: boolean;
+  /** How many things are wrong on its slides: none is exported meanwhile. */
+  toLookAt: number;
   shown: (side: "l" | "r") => boolean;
   focus: { on: boolean; onToggle: () => void };
   files: "important" | "all";
@@ -127,6 +129,7 @@ export type CommandsOf = {
     exportSite: () => void;
     noteHtml: () => void;
     notePdf: () => void;
+    slidesPdf: () => void;
     openExample: (id: string) => void;
     offerExample: (e: Example) => void;
     files: () => void;
@@ -556,6 +559,23 @@ export function malachiteCommands(c: CommandsOf): Command[] {
         when: NOTE,
         ...needNote(),
         run: c.on.notePdf,
+      },
+      // the Export the slides window, on PDF: the slides show behind it, as what goes in the file
+      {
+        id: "reader.slidesPdf",
+        label: "Export slides as PDF…",
+        menu: "reader",
+        group: "reader",
+        icon: "desktop-download",
+        when: NOTE,
+        ...needNote(
+          !c.separated
+            ? "no separator yet: type --- where the next slide begins"
+            : c.toLookAt
+              ? `${c.toLookAt} to look at first`
+              : undefined,
+        ),
+        run: c.on.slidesPdf,
       },
       ...exampleCommands(c.examples, c.on.openExample, c.on.offerExample), // Ctrl K only: "examples" is no menu of the bar
       ...hubCommands({ onFiles: c.on.files, onSwitch: c.on.switchApp }).map((x) => ({

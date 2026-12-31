@@ -29,6 +29,7 @@ import type { FileActions } from "./fileMenu.ts";
 import { paperPdf } from "./notePdf.ts";
 import { guest, guestCommands } from "./guest.ts";
 import { f1Key, HELP, openDocs, toast } from "./help.ts";
+import type { SlidesKind } from "./SlidesExport.tsx";
 import { screenshotSave } from "./screenshot.ts";
 import { searchItems } from "./searchItems.ts";
 import { useDialogs, useLayout, useTabs, useViews } from "./state/context.tsx";
@@ -81,8 +82,12 @@ export type WindowCommandsOf = {
   setMode: Dispatch<SetStateAction<Mode>>;
   /** The slides, one at a time on the whole screen (Present.tsx). */
   setPresenting: (on: boolean) => void;
+  /** The Export the slides window, open on a kind of file (SlidesExport.tsx). */
+  setExporting: (kind: SlidesKind | null) => void;
   /** The note shown has a separator, so it can show as slides. */
   separated: boolean;
+  /** How many things are wrong on its slides. */
+  toLookAt: number;
   setShownFiles: (v: "important" | "all") => void;
   setTrashVersion: Dispatch<SetStateAction<number>>;
   shelf: TemplateShelf[];
@@ -139,7 +144,9 @@ export function useWindowCommands(o: WindowCommandsOf) {
     setEditor,
     setMode,
     setPresenting,
+    setExporting,
     separated,
+    toLookAt,
     setShownFiles,
     setTrashVersion,
     shelf,
@@ -196,6 +203,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
     source: mode === "source",
     slides: mode === "slides",
     separated,
+    toLookAt,
     shown: (side) => fit.shown(side),
     focus: { on: focusMode.on, onToggle: focusMode.toggle },
     files: allFiles ? "all" : "important",
@@ -337,6 +345,10 @@ export function useWindowCommands(o: WindowCommandsOf) {
       present: () => {
         setMode("slides");
         setPresenting(true);
+      },
+      slidesPdf: () => {
+        setMode("slides");
+        setExporting("pdf");
       },
       bigger: noteSize.bigger,
       smaller: noteSize.smaller,
