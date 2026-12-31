@@ -359,6 +359,7 @@ export function NoteBay(o: NoteBayProps) {
     report,
     SLIDE_WIDTHS[ratio],
     slideSettings.settings.arranged ?? [],
+    slideSettings.settings.text,
   );
   // the code on a slide in the slide's theme (kept: an editor colours again for a new one)
   const paper = useMemo(

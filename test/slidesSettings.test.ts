@@ -133,7 +133,7 @@ async function open(page: Page) {
 }
 
 // fits a slide of 16 by 9, and not one of 4 by 3, which is narrower
-const LONG = "The grip holds while the current stays low. ".repeat(17);
+const LONG = "The grip holds while the current stays low. ".repeat(23);
 const TALK = `# The talk\n\n---\n\n## Two\n\n${LONG}\n\n---\n\n## Three\n\nlast words\n`;
 
 test("Slide settings changes the note's slides, and they stay so", {
