@@ -510,6 +510,23 @@
       ]
     },
     {
+      "id": "view.present",
+      "label": "Present",
+      "menu": [
+        "View"
+      ],
+      "keys": [],
+      "when": "a note is open",
+      "description": "The slides one at a time, on the whole screen.",
+      "alias": [
+        "presentation",
+        "talk",
+        "full screen",
+        "slideshow",
+        "beamer"
+      ]
+    },
+    {
       "id": "view.source",
       "label": "Edit source",
       "menu": [
