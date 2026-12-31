@@ -1,8 +1,10 @@
 // A note's slides file (server/slides.ts), its settings and its arranged slides: read as the note with slides shows,
 // and again when a slides file changes, whoever changed it. A change shows at once; the footer's words are sent once the
 // typing pauses, and what still waits goes with the note it was typed for. A block moved or resized by hand, and
-// "Arrange by itself", are steps of the window's undo, the one history views and icons are steps of.
+// "Arrange by itself", are steps of the window's undo, the one history views and icons are steps of: recorded as the
+// change is made, dropped when the server refuses it, and each taken only while its note shows as slides.
 import type { FileStep } from "@paperboatlab/ui/files";
+import { baseName } from "@paperboatlab/ui/workspace";
 import { useEffect, useRef, useState } from "react";
 import { type Arranged, SLIDE_SETTINGS, type SlideFile, type SlideKey, type SlideSettings } from "../shared/slides.ts";
 import { api, listen } from "./api.ts";
@@ -14,9 +16,36 @@ export const ARRANGE_STEP = "Arrange by itself";
 /** How a block was arranged by hand. `run`: the same object for each arrow-key press of a row of them. */
 export type Move = { what: "move" | "resize"; run?: object };
 const STEPS = [ARRANGE_STEP, "move of a block", "resize of a block"];
-/** Whether Undo's or Redo's words name a step of the slides: Ctrl Z on a slide takes back these alone. */
+/** Whether Undo's or Redo's words name a step of the slides that show: Ctrl Z on a slide takes back these alone. */
 export const isSlideStep = (words: string | undefined) =>
   STEPS.some((s) => words === `Undo ${s}` || words === `Redo ${s}`);
+/** Whether they name a step of slides that don't show (ofItsNote's words). */
+export const isUnseenStep = (words: string | undefined) =>
+  STEPS.some((s) => words?.startsWith(`Undo ${s} in `) || words?.startsWith(`Redo ${s} in `));
+
+/** The note a step of the slides belongs to: its path, which a rename moves. */
+export type StepNote = { note: string };
+/** Records a step of one note's slides. `say` shows its toast, once the server has the change; `drop` takes it away
+ *  again, when the server refused it. */
+export type SlideStep = (step: FileStep, of: StepNote) => { say: () => void; drop: () => void };
+
+/** A step of one note's slides is taken only while that note shows as slides: nothing changes out of sight. Elsewhere
+ *  its words name the note, so Ctrl Z on another note's slides leaves it (isSlideStep), and taking it from Files, or
+ *  with a toast's key, changes nothing and says why. `shown`: the note that shows as slides. */
+export function ofItsNote(step: FileStep, of: StepNote, shown: () => string | null): FileStep {
+  if (step.kind !== "custom") return step;
+  const here = () => shown() === of.note;
+  const only = (run: () => Promise<void>) => () =>
+    here() ? run() : Promise.reject(Object.assign(new Error("its slides aren't shown"), { reason: "taken" }));
+  return {
+    ...step,
+    get label() {
+      return here() ? step.label : `${step.label} in ${baseName(of.note)}`;
+    },
+    undo: only(step.undo),
+    redo: only(step.redo),
+  };
+}
 
 /** Puts a slide of the note at `path` from where a step left its blocks (`from`) to where it found them, or back
  *  (`to`); none: the slide arranges itself. Not over what was arranged since. */
@@ -30,12 +59,7 @@ async function putBack(path: string, slide: SlideKey, from: number[][] | undefin
   await api.setSlides(path, to ? { arrange: { number, kinds, words, places: to } } : { unarrange: number });
 }
 
-export function useSlideSettings(
-  path: string | undefined,
-  fail: (e: Error) => void,
-  /** `quiet`: with no toast of its own. */
-  step: (s: FileStep, quiet?: boolean) => void,
-) {
+export function useSlideSettings(path: string | undefined, fail: (e: Error) => void, step: SlideStep) {
   const [known, setKnown] = useState<{ path: string | undefined; settings: SlideFile }>({
     path,
     settings: SLIDE_SETTINGS,
@@ -57,7 +81,7 @@ export function useSlideSettings(
       gone = true;
     };
   }, [path, changed]);
-  const post = (to: string, body: Parameters<typeof api.setSlides>[1], written?: () => void) => {
+  const post = (to: string, body: Parameters<typeof api.setSlides>[1], written?: () => void, refused?: () => void) => {
     writing.current++;
     sent.current = sent.current
       .then(() => api.setSlides(to, body))
@@ -69,6 +93,7 @@ export function useSlideSettings(
         (e: Error) => {
           writing.current--;
           setChanged((n) => n + 1); // back to what the file says
+          refused?.();
           fail(e);
         },
       );
@@ -94,8 +119,8 @@ export function useSlideSettings(
     if (typed) waiting.current.late = window.setTimeout(() => send.current(), PAUSE);
     else send.current();
   };
-  // the row of arrow-key presses whose step is the last one, and where its blocks stand now
-  const row = useRef<{ run: object; at: { places: number[][] } }>(null);
+  // the row of arrow-key presses whose step is the last one, and what sends its next press
+  const row = useRef<{ run: object; keep: (now: Arranged) => void }>(null);
   /** Keeps where one slide's blocks stand now; `was`: what was kept of it. A step of the window's undo, one for a row
    *  of arrow-key presses. */
   const arrange = (slide: Arranged, was: Arranged | undefined, how: Move) => {
@@ -105,42 +130,53 @@ export function useSlideSettings(
       ...s,
       arranged: [slide, ...(s.arranged ?? []).filter((a) => a.number !== slide.number || a.words !== slide.words)],
     }));
-    post(path, { arrange: slide });
-    if (how.run && row.current?.run === how.run) {
-      row.current.at.places = slide.places;
-      return;
-    }
-    const at = { places: slide.places };
-    row.current = how.run ? { run: how.run, at } : null;
-    const put = (from: number[][] | undefined, to: number[][] | undefined) => {
+    if (how.run && row.current?.run === how.run) return row.current.keep(slide);
+    const of = { note: path };
+    /** Where the blocks stand as the file has it; none until a write of the step is answered. */
+    let at: number[][] | undefined;
+    const put = (again: boolean) => {
       row.current = null;
-      return sent.current.then(() => putBack(path, slide, from, to));
+      return sent.current.then(() => putBack(of.note, slide, again ? was?.places : at, again ? at : was?.places));
     };
-    step(
-      {
-        kind: "custom",
-        label: `${how.what} of a block`,
-        undo: () => put(at.places, was?.places),
-        redo: () => put(was?.places, at.places),
-      },
-      true,
+    const recorded = step(
+      { kind: "custom", label: `${how.what} of a block`, undo: () => put(false), redo: () => put(true) },
+      of,
     );
+    const keep = (now: Arranged) =>
+      post(
+        of.note,
+        { arrange: now },
+        () => {
+          at = now.places;
+        },
+        () => {
+          row.current = null;
+          if (!at) recorded.drop();
+        },
+      );
+    row.current = how.run ? { run: how.run, keep } : null;
+    keep(slide);
   };
   /** Slide `n` lays itself out again: `kept`, what a person arranged of it, goes; an undo puts it back. */
   const byItself = (n: number, slide: SlideKey, kept: Arranged) => {
     if (!path) return;
     row.current = null;
     show(path, (was) => ({ ...was, arranged: was.arranged?.filter((a) => a !== kept) }));
-    post(path, { unarrange: n }, () =>
-      step({
+    const of = { note: path };
+    const put = (from: number[][] | undefined, to: number[][] | undefined) =>
+      sent.current.then(() => putBack(of.note, slide, from, to));
+    const recorded = step(
+      {
         kind: "custom",
         label: ARRANGE_STEP,
         done: `Slide ${n} arranges itself`,
         undone: `Put slide ${n}'s arrangement back`,
-        undo: () => putBack(path, slide, undefined, kept.places),
-        redo: () => putBack(path, slide, kept.places, undefined),
-      }),
+        undo: () => put(undefined, kept.places),
+        redo: () => put(kept.places, undefined),
+      },
+      of,
     );
+    post(path, { unarrange: n }, recorded.say, recorded.drop);
   };
   return {
     settings: (known.path === path ? known.settings : SLIDE_SETTINGS) as SlideFile,

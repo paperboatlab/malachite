@@ -24,7 +24,7 @@ import {
   type ThemeSpec,
   useCursorMode,
 } from "@paperboatlab/ui/editor";
-import { type FileStep, fileIconFor } from "@paperboatlab/ui/files";
+import { fileIconFor } from "@paperboatlab/ui/files";
 import { folderOf } from "@paperboatlab/ui/hub";
 import { baseName } from "@paperboatlab/ui/workspace";
 import {
@@ -65,7 +65,7 @@ import { Slides, themeOf } from "./Slides.tsx";
 import { SlideSettingsWindow } from "./SlideSettings.tsx";
 import { SlidesKey } from "./SlidesKey.tsx";
 import { usePrinting } from "./usePrinting.ts";
-import { useSlideSettings } from "./useSlideSettings.ts";
+import { type SlideStep, useSlideSettings } from "./useSlideSettings.ts";
 import { count, statuses, valuesIn } from "./viewFiles.ts";
 
 /** The fence languages a cell runs in, as the server reads them (its short names too). */
@@ -171,8 +171,8 @@ export type NoteBayProps = {
   /** The note shown has a separator, so it can show as slides. */
   slides: boolean;
   showVersions: (path: string) => void;
-  /** A step of the window's undo, with its toast. */
-  step: (s: FileStep, quiet?: boolean) => void;
+  /** Records a step of the shown note's slides. */
+  slideStep: SlideStep;
   stopCell: (c: Cell) => void;
   strip: string[];
   t: string;
@@ -247,7 +247,7 @@ export function NoteBay(o: NoteBayProps) {
     setProps,
     show,
     slides,
-    step,
+    slideStep,
     stopCell,
     strip,
     t,
@@ -346,7 +346,7 @@ export function NoteBay(o: NoteBayProps) {
   useEffect(() => setProblems([]), [current]);
   useEffect(() => setFound(null), [current, mode]);
   // what holds for all of the slides (Slide settings…), and the slides' own theme: their background's
-  const slideSettings = useSlideSettings(slides ? note?.path : undefined, fail, step);
+  const slideSettings = useSlideSettings(slides ? note?.path : undefined, fail, slideStep);
   const { background, ratio } = slideSettings.settings;
   const slideTheme = themeOf(background);
   const [settingsOpen, setSettingsOpen] = useState(false);
