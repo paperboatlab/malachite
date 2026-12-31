@@ -1,5 +1,5 @@
 // The file tree's actions: undo in Files (a move, the trash and a new file as the window's steps), New note and From template, rename, move, trash, copy path, Open in, and a tab's menu.
-import { commandKey, dialogOpen, holdKeys, type useToasts } from "@paperboatlab/ui";
+import { commandKey, dialogOpen, type HeldKeys, holdKeys, type useToasts } from "@paperboatlab/ui";
 import type { EditorView } from "@codemirror/view";
 import { type DocStates, tabMenu } from "@paperboatlab/ui/editor";
 import {
@@ -108,7 +108,7 @@ export type FileActionsOf = {
 /** The editor of a file just made has the caret, under what the file starts with (in the body of a module or a model), and
  *  the words held until then. They go in as one change: the editor is still being set up, and would lose what is typed
  *  into its page now. With Vim's or Helix's keys (not `plain`) they would be commands, and are dropped. */
-export function typeHeld(v: EditorView, release: (replay?: boolean) => void, plain: boolean) {
+export function typeHeld(v: EditorView, release: HeldKeys, plain: boolean) {
   const text = v.state.doc.toString(),
     end = text.lastIndexOf("\nend"),
     at = end < 0 ? text.length : end;
@@ -302,36 +302,16 @@ export function useFileActions(o: FileActionsOf) {
   // focus was left on the page, and what the user typed next went nowhere). What is typed from the name's Enter until
   // then is held (the kit's holdKeys) and typed there: meanwhile the old note's editor has the focus back, and keys
   // typed at once went into it. So does a table's or a script's editor; a diagram takes no caret: they are dropped.
-  const made = useRef<{ path: string; release: (replay?: boolean) => void } | null>(null);
+  const made = useRef<{ path: string; release: HeldKeys } | null>(null);
   /** The keys typed after Enter are held until the new note is ready (or the creation fails), however long that takes
    *  (malachite#272: the kit's default let go after 3 s, and what was typed went nowhere); the limit is only for a hold
    *  that nothing ends (a minute and a half: the note never came). A dialog that takes the focus meanwhile ends it too
-   *  (malachite#958: New file asked for again got nothing typed, and its Create stayed off): what is typed from then on
-   *  is the dialog's, and the file on its way takes no focus when it comes. */
-  const holdTyping = () => {
-    const held = holdKeys({ ms: HOLD_MS });
-    const hold = {
-      left: false,
-      release(replay?: boolean) {
-        window.removeEventListener("focusin", leave, true);
-        held(replay);
-      },
-    };
-    const leave = (e: FocusEvent) => {
-      if (!(e.target as Element).closest?.("[role=dialog]")) return;
-      hold.left = true;
-      if (made.current?.release === hold.release) made.current = null;
-      hold.release(false);
-    };
-    window.addEventListener("focusin", leave, true);
-    return hold;
-  };
-  type Hold = ReturnType<typeof holdTyping>;
-  const madeNote = (hold: Hold, text: boolean) => (r: { path: string; expect?: unknown }) => {
-    const { release } = hold;
+   *  (malachite#958, the kit's `taken`), and the file on its way takes no focus when it comes. */
+  const holdTyping = () => holdKeys({ ms: HOLD_MS });
+  const madeNote = (release: HeldKeys, text: boolean) => (r: { path: string; expect?: unknown }) => {
     reload();
     made.current?.release(false);
-    if (text && !hold.left) {
+    if (text && !release.taken) {
       const mine = { path: r.path, release };
       made.current = mine;
       setTimeout(() => {
@@ -350,8 +330,8 @@ export function useFileActions(o: FileActionsOf) {
       made.current = null;
     }
   }, [current]);
-  const notMade = (hold: Hold) => (e: unknown) => {
-    hold.release(false);
+  const notMade = (release: HeldKeys) => (e: unknown) => {
+    release(false);
     fail(e);
   };
   const newNote = useCallback(
