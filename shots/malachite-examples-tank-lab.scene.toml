@@ -28,6 +28,18 @@ eval = "new Promise((ok) => { const t = setInterval(() => { const c = document.q
 sleep = 2
 
 [[step]]
+click = { text = "Run", nth = 1, in = { label = "Run card projects/tank-level/calibrate.jl" } }
+
+[[step]]
+sleep = 3
+
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(() => { const c = document.querySelector('[aria-label=\"Run card projects/tank-level/calibrate.jl\"]'); if (c.querySelector('.out img, .out svg') && !c.classList.contains('run')) { clearInterval(t); ok(1); } }, 1000); })"
+
+[[step]]
+sleep = 2
+
+[[step]]
 eval = "[...document.querySelectorAll('h1')].find(e => e.textContent.trim().startsWith(\"Level sensor\")).scrollIntoView({block: 'start'})"
 
 [[step]]
