@@ -229,6 +229,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const [plainOf, setPlain] = useState<PlainText | null>(null);
   const plain = plainOf?.path === current ? plainOf.text : null;
   const [mode, setMode] = useState<Mode>("blocks");
+  const [presenting, setPresenting] = useState(false);
   // whether the note shown has a separator, so it can show as slides: asked of every text it has
   const [hasSeparator, setHasSeparator] = useState(false);
   // the runtimes the manifest has a session for (runtimes.list) that run cells: '/', the Note menu and Ctrl K insert a
@@ -1242,6 +1243,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     runtimes: installed,
     setEditor,
     setMode,
+    setPresenting,
     separated: hasSeparator,
     setShownFiles,
     setTrashVersion,
@@ -1454,6 +1456,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                     runs,
                     setCtx,
                     setMode,
+                    presenting,
+                    setPresenting,
                     setProps,
                     show,
                     slides: hasSeparator,

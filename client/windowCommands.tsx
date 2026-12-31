@@ -79,6 +79,8 @@ export type WindowCommandsOf = {
   runAll: () => Promise<void>;
   setEditor: (next: EditorSettings) => void;
   setMode: Dispatch<SetStateAction<Mode>>;
+  /** The slides, one at a time on the whole screen (Present.tsx). */
+  setPresenting: (on: boolean) => void;
   /** The note shown has a separator, so it can show as slides. */
   separated: boolean;
   setShownFiles: (v: "important" | "all") => void;
@@ -136,6 +138,7 @@ export function useWindowCommands(o: WindowCommandsOf) {
     runAll,
     setEditor,
     setMode,
+    setPresenting,
     separated,
     setShownFiles,
     setTrashVersion,
@@ -331,6 +334,10 @@ export function useWindowCommands(o: WindowCommandsOf) {
       setFiles: setShownFiles,
       source: () => setMode((m) => (m === "source" ? "blocks" : "source")),
       slides: () => setMode((m) => (m === "slides" ? "blocks" : "slides")),
+      present: () => {
+        setMode("slides");
+        setPresenting(true);
+      },
       bigger: noteSize.bigger,
       smaller: noteSize.smaller,
       usual: noteSize.usual,

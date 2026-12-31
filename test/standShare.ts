@@ -1,6 +1,7 @@
 // `paperboat share` as Malachite meets it: node test/standShare.ts <hub> <guest>… runs a Malachite that shares the hub,
 // an address for each guest, who is signed in there already, and the door for the windows of the user who shares. A
-// process of its own, so that a test can stop it and kill it. It prints one line of JSON when all of it answers.
+// process of its own, so that a test can stop it and kill it. It prints one line of JSON when all of it answers. On
+// SIGUSR2 the user who shares joins the hub by their link: the door calls their windows by that person from then on.
 import "./ownFolders.ts";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -25,7 +26,8 @@ const app = serve(root, 0, new Control("/none.sock", false)),
 await new Promise((ok) => app.server.once("listening", ok));
 const { port } = app.server.address() as AddressInfo;
 
-type Person = { id: string; name: string; color: number };
+/** `session`: the sign-in, when it isn't the person's own: the user who shares has one, whoever they are called. */
+type Person = { id: string; name: string; color: number; session?: string };
 /** To the shared Malachite, with who asks. */
 const asked = (req: http.IncomingMessage, url: string, p: Person) =>
   http.request({
@@ -42,7 +44,7 @@ const asked = (req: http.IncomingMessage, url: string, p: Person) =>
       "x-paperboat-person-id": p.id,
       "x-paperboat-person-name": p.name,
       "x-paperboat-person-color": String(p.color),
-      "x-paperboat-session-id": `session-${p.id}`,
+      "x-paperboat-session-id": p.session ?? `session-${p.id}`,
     },
   });
 function forward(req: http.IncomingMessage, res: http.ServerResponse, url: string, p: Person) {
@@ -90,8 +92,9 @@ const guests = await Promise.all(
   }),
 );
 
-const host = { id: "host", name: "Mara Lind", color: 5 },
+const host = { id: "host", name: "Mara Lind", color: 5, session: "session-author" },
   route = (url: string) => url.replace(/^\/malachite(?=\/)/, "");
+process.on("SIGUSR2", () => Object.assign(host, { id: "mara", name: "Mara", color: 3 }));
 const door = await openDoor({ runtimeDir: runtimeDir(), hub: id, root });
 door.open({
   live: { malachite: ["md"] },

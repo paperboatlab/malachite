@@ -39,10 +39,10 @@ The ending of the name does the same: type `sizes.csv` and press {kbd}`Enter`, a
 A template is a note that a package brings along. Use one for notes that always have the same parts, such as an experiment with a setup, a result and a conclusion.
 
 1. Open the arrow beside **New note** and choose **From a template…**.
-2. Choose a template. Its first lines show below the list.
+2. Choose a template. Its first lines show beside the list.
 3. Press **Next…**, type a name, and press **Make the note**.
 
-![A list with two note templates, the first one chosen, and its first lines below.](../../shots/malachite-create-a-note-templates-light.webp)
+![A list with two note templates, the first one chosen, and its first lines beside it.](../../shots/malachite-create-a-note-templates-light.webp)
 
 *The templates of the package `labnotes`.*
 

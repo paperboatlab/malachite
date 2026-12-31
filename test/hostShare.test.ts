@@ -65,6 +65,8 @@ async function setup() {
       return {
         guests,
         places,
+        /** The user who shares opens their link and joins (standShare.ts). */
+        join: () => void child.kill("SIGUSR2"),
         async end(how: "SIGTERM" | "SIGKILL" = "SIGTERM") {
           const gone = once(child, "exit");
           child.kill(how);
@@ -179,6 +181,35 @@ test("a hub shared while its own window is open: what is typed there goes on in 
     await at(own, "other line");
     await type(own, " too");
     await waitForFile(path.join(t.hub, "b.md"), "# Other\n\nother line too\n");
+    assert.deepEqual(t.errors, []);
+  } finally {
+    await t.close();
+  }
+});
+
+// The share calls the sharing user's windows "Host" until their link makes them a person of the hub.
+test("the window of the user who shares goes on in the note when they join the hub by their link", {
+  skip: only,
+  timeout: 90_000,
+}, async () => {
+  const t = await setup();
+  try {
+    const share = await t.share("Ada"),
+      own = await t.own(),
+      ada = await t.open(share.guests[0]!);
+    await at(own, "middle line");
+    await type(own, " before");
+    await same(t.file, [own, ada], ["middle line before"]);
+    await caretOf(ada, "Mara Lind");
+    share.join();
+    // the window answers each sign of life of the share: by the second, it has been asked as who it is now
+    for (let i = 0; i < 2; i++)
+      assert.equal((await own.waitForResponse((r) => r.url().endsWith("/api/live/here"))).status(), 200);
+    await type(own, " after");
+    await own.keyboard.press(`${MOD}+s`);
+    await same(t.file, [own, ada], ["middle line before after"]);
+    await caretOf(ada, "Mara");
+    assert.deepEqual(t.refused, []);
     assert.deepEqual(t.errors, []);
   } finally {
     await t.close();

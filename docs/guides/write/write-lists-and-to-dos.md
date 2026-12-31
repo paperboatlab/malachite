@@ -38,7 +38,7 @@ The note shows this as:
 
 ## Turn text into a list, and back
 
-Put the cursor at the start of a line and type `- ` or `[] `: the words become an item. {kbd}`Backspace` at the start of an item turns it back into plain text, and a to-do loses its box.
+Put the cursor at the start of a line and type `- ` or `[] `: the words become an item. {kbd}`Backspace` at the start of the first item turns it back into plain text, and a to-do loses its box.
 
 You can also click the sign at the left of a block and choose **Turn into**. It changes every block that is selected, so a few paragraphs become a list in one step.
 
@@ -52,6 +52,8 @@ You can also click the sign at the left of a block and choose **Turn into**. It 
 | {kbd}`Tab` | In an item | Puts the item under the one above it |
 | {kbd}`Shift Tab` | In an item | Moves it out one level; from the outermost level it becomes plain text |
 | {kbd}`Backspace` | In an empty item | Removes it and goes to the end of the line above |
+| {kbd}`Backspace` | At the start of the first item | Makes it plain text |
+| {kbd}`Backspace` | At the start of any other item | Adds its words to the end of the line above |
 | {kbd}`Backspace` | At the start of the line below a list | Adds the words to the last item |
 | {kbd}`Delete` | At the end of an item | Adds the next item's words to this one |
 | {kbd}`Delete` | Before a box | Removes the box and keeps the item |

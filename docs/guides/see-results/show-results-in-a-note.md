@@ -12,25 +12,25 @@ Type `![[` on an empty line, a part of the file's name, and {kbd}`Enter`:
 
 ![[drain.csv]]
 
-The first column goes along the bottom, and the names come from the first row of the file. In the app you can drag the plot, zoom into it with {kbd}`Ctrl` and the wheel, and measure between two cursors.
+The first column goes along the bottom, and the names come from the first row of the file. In the app you can drag the plot, zoom into it with {kbd}`Ctrl` and the wheel, and measure between two points. Above a plot with several lines is a button for each, which hides and shows it; below the plot is a bar of tools.
 
 ![A plot of the level over the time, on a card with the name of its file, with two cursors and the values between them.](../../shots/malachite-show-results-in-a-note-card-light.webp)
 
-*The file (1), its menu (2), and the buttons of the plot (4). **A/B** has put two cursors on it, and their values and the difference stand below (3).*
+*The file (1), its menu (2), and the bar of tools below the plot (4). **Measure** has put two lines on it, and their values and the difference stand below (3).*
 
-| Button below the plot | What it does |
+| Below the plot | What it does |
 | --- | --- |
-| **Pan** | Drag to move the plot |
-| **Box zoom** | Drag a rectangle to enlarge it |
-| **A/B** | Two cursors, with the distance between them |
-| **grid** | The grid on or off |
-| **Home view** | Everything in view again |
+| **Move** | A drag moves the plot |
+| **Zoom** | A drag draws a box to zoom into |
+| **Fit** | Shows everything again, as a double click does |
+| **Measure** | Two lines, A and B, with the distance between them |
+| **More** | Shows or hides the grid |
 
 A file without columns of numbers shows its first rows as a table.
 
 ## Compare signals in one plot
 
-When the file has several columns, each one is a line with a colour of its own, and their names become the legend. So a cell can compare two signals without a plotting package: it writes the numbers to a CSV file, and the note draws the file. This cell computes how a tank drains through two valves:
+When the file has several columns, each one is a line with a colour of its own, and a button with its name stands above the plot. A click hides the line, and a second click shows it again. So a cell can compare two signals without a plotting package: it writes the numbers to a CSV file, and the note draws the file. This cell computes how a tank drains through two valves:
 
 ```python
 from math import pi, sqrt
@@ -72,9 +72,11 @@ axislegend(ax)
 fig
 ```
 
-![The measured levels as points on the curve of the model, both falling from 40 cm to 0 in 85 s, with a legend.](../../shots/malachite-show-results-in-a-note-plot-light.webp)
+![The measured levels as points on the curve of the model, both falling from 40 cm to 0 in 85 s, with their names.](../../shots/malachite-show-results-in-a-note-plot-light.webp)
 
 *The last line of the cell is the figure, so the cell shows it.*
+
+In the app the figure is the plot itself: drag it, hold {kbd}`Ctrl` and turn the wheel to zoom, and use the buttons above it and the bar below it as on the other plots. A plot with three axes turns when you drag it. On paper and in a PDF the figure is a still picture.
 
 If you don't have Julix, install the package by itself with `paperboat package install julixplot`. [Draw a figure](pb:julix/guides/see-results/draw-a-figure) in the Julix guide shows what else it can draw.
 

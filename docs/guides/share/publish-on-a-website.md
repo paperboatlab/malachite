@@ -38,7 +38,7 @@ You can also show the book below your own header. In this example the exported f
 
 The script comes from the exported folder. The element `malachite-reader` draws the book: `src` is the folder, and `page` is the page that opens first. Leave `page` out, and the book opens at its beginning. Without a height of your own the element is 640 pixels high.
 
-Your page and the book don't change each other's look. Links inside the book stay in the element, and links to other websites open in a new tab.
+Your page and the book don't change each other's look. Links inside the book stay in the element, and links to other websites open in a new tab. In the element the plots and figures are still pictures. They are live on the book's own pages and in a frame.
 
 ## Where scripts aren't allowed
 
@@ -69,7 +69,7 @@ If your hub is in a Git repository, let the server do the export. [[technical/do
 | Problem | Cause and fix |
 | --- | --- |
 | The element stays empty | Look into the console of the browser. If the book is on another server than your page, that server must allow it with the header `Access-Control-Allow-Origin`. A frame works without. |
-| The pages show, but without the search | They were opened as files. Put the folder on a web server, or [[guides/share/export-a-site#show-it-on-your-computer\|start a small one]]. |
+| The pages show, but without the search, and the plots don't move | They were opened as files. Put the folder on a web server, or [[guides/share/export-a-site#show-it-on-your-computer\|start a small one]]. |
 
 ## See also
 
