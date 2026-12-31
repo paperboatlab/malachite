@@ -42,4 +42,16 @@ export { extOf, mediaOf } from "@paperboatlab/ui/files";
 /** Whether a path is a 3D file (STL, OBJ, PLY, GLB, glTF). */
 /** The text of the file at `path` as another file takes it: a note without the old one's id and seal. */
 export const asCopy = (path: string, text: string) => (extOf(path) === "md" ? asAnother(text) : text);
+/** `asCopy` of a file's bytes: what it doesn't take out stays byte for byte, in a note that isn't UTF-8 too. */
+export async function copyOf(path: string, file: Blob): Promise<Blob> {
+  if (extOf(path) !== "md") return file;
+  const bytes = new Uint8Array(await file.arrayBuffer()),
+    bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
+  // a character for each byte, and back (TextDecoder's "latin1" is windows-1252, which isn't that)
+  let text = "";
+  for (let i = bom; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
+  const other = asAnother(text);
+  if (other === text) return file;
+  return new Blob([bytes.slice(0, bom), Uint8Array.from(other, (c) => c.charCodeAt(0))]);
+}
 export const isMesh = (p: string) => MESH_EXTS.has(extOf(p));

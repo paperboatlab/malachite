@@ -63,6 +63,8 @@ export type NoteData = {
   cells: Cell[];
   sealed: boolean;
   intact?: boolean;
+  /** false: the file isn't UTF-8, and `text` has � where it isn't. */
+  utf8?: false;
   /** The hub keeps versions. */
   versions: boolean;
   outputs: Record<string, Run>;

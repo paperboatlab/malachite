@@ -7,7 +7,7 @@ import { useReducer, useState } from "react";
 import { split } from "../shared/frontmatter.ts";
 import { under } from "../shared/paths.ts";
 import { api, askedAt, type NoteData, type Trashed } from "./api.ts";
-import { asCopy, extOf } from "./files.tsx";
+import { copyOf, extOf } from "./files.tsx";
 import { HELP } from "./help.ts";
 import type { PlainText } from "./hubLoad.ts";
 import type { Had } from "./liveSession.ts";
@@ -213,17 +213,19 @@ export function goneNotes(o: {
         value: p,
         ok: "Save",
         run: (to) =>
-          void api.upload(to, api.asFile(p, asCopy(p, onScreen(p)))).then(({ path }) => {
-            o.dropDraft(p);
-            gone.back(p);
-            if (then) return then();
-            if (path === p) {
-              o.load(p, true);
-              return o.rejoin(); // under its name again: edited together as before
-            }
-            o.closeTabs([p]);
-            o.open(path);
-          }, o.fail),
+          void copyOf(p, api.asFile(p, onScreen(p)))
+            .then((file) => api.upload(to, file))
+            .then(({ path }) => {
+              o.dropDraft(p);
+              gone.back(p);
+              if (then) return then();
+              if (path === p) {
+                o.load(p, true);
+                return o.rejoin(); // under its name again: edited together as before
+              }
+              o.closeTabs([p]);
+              o.open(path);
+            }, o.fail),
       });
     },
   };

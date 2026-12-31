@@ -1,7 +1,7 @@
 // Save as makes the file that shows, byte for byte: a picture and any other file that is no text came out empty, and
 // a text lost its byte-order mark and whatever in it wasn't UTF-8. A note goes as its text (without the old one's id and
-// seal). A text whose file has gone is taken away the same way, by Download copy and by the line's Save as. Needs the
-// built page and a Chrome, as keys.test.ts.
+// seal), one that isn't UTF-8 as its bytes, which is said as it opens. A text whose file has gone is taken away the same
+// way, by Download copy and by the line's Save as. Needs the built page and a Chrome, as keys.test.ts.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -96,6 +96,73 @@ test("a text whose file has gone is downloaded and saved byte for byte", { skip,
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await note.locator(".crumb b", { hasText: "kept.csv" }).waitFor();
     assert.deepEqual(fs.readFileSync(path.join(hub, "kept.csv")), bytes, "Save as");
+  } finally {
+    await close();
+  }
+});
+
+test("a note that isn't UTF-8 is said once, left as it is, and copied byte for byte", {
+  skip,
+  timeout: 180_000,
+}, async () => {
+  const dir = tempDir("mlc-latin-"),
+    hub = path.join(dir, "hub"),
+    file = path.join(hub, "old.md");
+  fs.mkdirSync(path.join(hub, ".paperboat"), { recursive: true });
+  fs.writeFileSync(path.join(hub, ".paperboat/hub.toml"), 'id = "h_latin"\nname = "latin"\nschema = 3\n');
+  // é and è as Windows-1252 writes them, and an à as UTF-8 does: its second byte is a space to some readers
+  const words = (id: string) =>
+    Buffer.from(`---\n${id}title: Caf\xe9 \xc3\xa0\n---\n\n# Caf\xe9\n\nun caf\xe9 \xc3\xa0 la cr\xe8me\n`, "latin1");
+  const bytes = words("id: n_latin\n"),
+    copy = words("");
+  fs.writeFileSync(file, bytes);
+  fs.writeFileSync(path.join(hub, "new.md"), "# Caf\u00e9\n");
+  const { browser, url, close } = await startApp(hub, { tmp: dir });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+    await page.goto(`${url}?open=new.md`);
+    const note = page.getByRole("region", { name: "Note", exact: true }),
+      said = page.locator(".toast", { hasText: "is not UTF-8 text" });
+    const show = async (name: string) => {
+      await page.locator(`.file-row[data-path="${name}"]`).click();
+      await note.locator(".crumb b", { hasText: name }).waitFor();
+    };
+    await note.getByText("Caf\u00e9").first().waitFor();
+    assert.equal(await said.count(), 0, "a note in UTF-8 is said nothing of");
+    await show("old.md");
+    await said.getByText("old.md is not UTF-8 text").waitFor();
+    await page.waitForTimeout(3000); // longer than a save takes to start
+    assert.deepEqual(fs.readFileSync(file), bytes, "opening it writes nothing");
+    await said.getByRole("button", { name: "Dismiss" }).click();
+    await said.waitFor({ state: "detached" });
+    await show("new.md");
+    await show("old.md");
+    await page.waitForTimeout(1000);
+    assert.equal(await said.count(), 0, "once");
+
+    await page.keyboard.press("ControlOrMeta+Shift+S");
+    const dialog = page.getByRole("dialog", { name: /^Save .* as$/ });
+    await dialog.getByRole("textbox", { name: "File name" }).fill("copy.md");
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await note.locator(".crumb b", { hasText: "copy.md" }).waitFor();
+    assert.deepEqual(fs.readFileSync(path.join(hub, "copy.md")), copy, "Save as");
+    assert.deepEqual(fs.readFileSync(file), bytes, "old.md itself");
+
+    await show("old.md");
+    await page.waitForTimeout(1000); // its bytes are read
+    fs.rmSync(file);
+    const line = page.locator(".note .file-strip");
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      line.getByRole("button", { name: "Download copy" }).click(),
+    ]);
+    assert.deepEqual(fs.readFileSync((await download.path())!), bytes, "Download copy of the gone note");
+    await line.getByRole("button", { name: "Save as\u2026" }).click();
+    const gone = page.getByRole("dialog", { name: "Save as" });
+    await gone.getByRole("textbox").fill("kept.md");
+    await gone.getByRole("button", { name: "Save", exact: true }).click();
+    await note.locator(".crumb b", { hasText: "kept.md" }).waitFor();
+    assert.deepEqual(fs.readFileSync(path.join(hub, "kept.md")), copy, "Save as of the gone note");
   } finally {
     await close();
   }
