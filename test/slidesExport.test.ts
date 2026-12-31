@@ -7,6 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import type { Page } from "playwright-core";
+import { cellHash } from "../server/note.ts";
 import { readCode, spoken } from "../server/shareCode.ts";
 import { makeHub, openNotch, PAPERBOAT_WINDOW, skip, startApp, tempDir } from "./browser.ts";
 
@@ -26,11 +27,13 @@ ${["0 0 0, 0 10 0, 10 0 0", "0 0 0, 10 0 0, 0 0 10", "0 0 0, 0 0 10, 0 10 0", "1
   .join("\n")}
 endsolid t
 `;
-const TALK = `${[
+/** A cell that ran: its output is saved beside the note, under the note's id. */
+const RAN = "step = 2";
+const TALK = `---\nid: n_talk\n---\n${[
   "# The talk",
   "## Rig\n\nA motor and an arm, see [the lab][l].\n\n![the rig](rig.svg)",
   "## Logged\n\n![[swing.csv]]",
-  `## Part\n\n![[arm.stl]]\n\n\`\`\`text\n${"one long line ".repeat(8)}\n\`\`\`\n\n[l]: https://paperboatlab.org`,
+  `## Part\n\n![[arm.stl]]\n\n\`\`\`julia\nK = [10, 1] # ${"one long line ".repeat(8)}\n\`\`\`\n\n\`\`\`julia\n${RAN}\n\`\`\`\n\n[l]: https://paperboatlab.org`,
 ].join("\n\n---\n\n")}\n`;
 const GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 
@@ -43,6 +46,13 @@ function hubIn(hub: string, talk = TALK) {
     "arm.stl": ARM,
   }))
     fs.writeFileSync(path.join(hub, name), text);
+  const out = path.join(hub, ".paperboat", "out", "n_talk"),
+    hash = cellHash("julia", RAN);
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(
+    path.join(out, `${hash}.json`),
+    JSON.stringify({ state: "done", hash, outputs: [{ type: "stream", name: "stdout", text: "step is 2\n" }] }),
+  );
 }
 
 const window_ = (page: Page) => page.getByRole("dialog", { name: "Export the slides" });
@@ -145,7 +155,6 @@ test("Export… puts the slides into the hub as one page, and as a PDF of a shee
     // the rows a title takes are settled once its font is there
     await page.evaluate(() => document.fonts.ready.then(() => true));
     await page.waitForTimeout(500);
-    const on = await stand(page, ".slides > .slide");
 
     // the page, under the note's name and beside it
     await ask(page, "HTML");
@@ -154,6 +163,8 @@ test("Export… puts the slides into the hub as one page, and as a PDF of a shee
     await page.getByText(/Exported the slides of .* as HTML/).waitFor({ timeout: 60_000 });
     const made = path.join(hub, "Talk.html");
     assert.ok(fs.existsSync(made));
+    // read now: every editor has come, and each block has the rows its own takes
+    const on = await stand(page, ".slides > .slide");
 
     // opened from the disk, with nothing fetched
     const out = await browser.newPage({ viewport: { width: 1280, height: 860 } }),
@@ -199,6 +210,15 @@ test("Export… puts the slides into the hub as one page, and as a PDF of a shee
     // a line of code too long for its room is broken, not cut
     const code = sections.nth(3).locator("pre").first();
     assert.ok(await code.evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
+    // as on the slide: in the window's colours, on grey with its corners, and no chip over it
+    assert.ok(await code.locator("span[class]").count());
+    assert.notEqual(await code.evaluate((e) => getComputedStyle(e).backgroundColor), "rgba(0, 0, 0, 0)");
+    assert.notEqual(await code.evaluate((e) => getComputedStyle(e).borderTopLeftRadius), "0px");
+    // one that ran: its code over its output, in one frame
+    const ran = sections.nth(3).locator(".cell.static:not(.runcard)");
+    assert.equal(await ran.locator("> .chd").isVisible(), false);
+    assert.equal((await ran.locator("> .out").innerText()).trim(), "step is 2");
+    assert.equal(await ran.evaluate((e) => getComputedStyle(e).borderTopStyle), "solid");
     assert.deepEqual(fetched, []);
     await out.close();
 
@@ -239,14 +259,21 @@ test("in a browser the PDF is printed; Export… waits while something doesn't f
   const { browser, url, close } = await startApp(hub, { tmp, args: GL });
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
-    let paper: { slides: number; beside: number } | undefined;
+    let paper: { slides: number; beside: number; plots: number; frames: number; shaped: boolean } | undefined;
     await page.exposeFunction("printed", async () => {
       await page.emulateMedia({ media: "print" });
       paper = await page.evaluate(() => {
         const at = document.querySelector(".note-pdf")!;
+        const part = at.querySelector<HTMLImageElement>(".mesh-view-paper")!,
+          place = part.parentElement!;
         return {
           slides: at.querySelectorAll("main.slides-out > .slide").length,
           beside: [...document.body.children].filter((e) => e !== at && e.getClientRects().length).length,
+          // the plot as on the slide: open axes, no frame round it
+          plots: at.querySelectorAll("svg.rd-plot").length,
+          frames: at.querySelectorAll("svg.rd-plot rect[stroke]").length,
+          // and the 3D part's picture of the shape of its place there
+          shaped: Math.abs(part.naturalWidth / part.naturalHeight - place.clientWidth / place.clientHeight) < 0.05,
         };
       });
       await page.emulateMedia({ media: null });
@@ -265,7 +292,7 @@ test("in a browser the PDF is printed; Export… waits while something doesn't f
     await window_(page).getByRole("button", { name: "Export", exact: true }).click();
     await page.locator(".note-pdf").waitFor({ state: "attached" });
     await page.locator(".note-pdf").waitFor({ state: "detached", timeout: 60_000 });
-    assert.deepEqual(paper, { slides: 4, beside: 0 });
+    assert.deepEqual(paper, { slides: 4, beside: 0, plots: 1, frames: 0, shaped: true });
 
     // more words than a slide holds: greyed, with what is wrong on it, which stays when the key is pressed
     fs.writeFileSync(

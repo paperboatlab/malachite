@@ -1,8 +1,10 @@
 // What the Export key of the Export the slides window does: the page the server makes of the slides as they are laid out
 // here (server/slidesExport.ts), written into the hub or downloaded; for a PDF it is put on paper first (notePdf.ts).
 import { download } from "@paperboatlab/ui";
+import type { EditorPalette } from "@paperboatlab/ui/editor";
 import { api } from "./api.ts";
 import { paperPdf } from "./notePdf.ts";
+import { inWindowColours } from "./slidesExportCode.ts";
 import { laidSlides, type SlidesKind } from "./SlidesExport.tsx";
 
 export async function exportSlides(o: {
@@ -16,12 +18,14 @@ export async function exportSlides(o: {
   replace: boolean;
   /** The note as typed, written. */
   flush: () => Promise<void>;
+  /** The colours the slides' code has here. */
+  palette: EditorPalette;
 }): Promise<string | undefined> {
   // read at the press, before anything is waited for
   const laid = laidSlides();
   const page = async () => {
     await o.flush();
-    return (await api.slidesExport(o.note, laid)).html;
+    return inWindowColours((await api.slidesExport(o.note, laid)).html, o.palette);
   };
   let made: Blob;
   if (o.kind === "html") made = new Blob([await page()], { type: "text/html" });

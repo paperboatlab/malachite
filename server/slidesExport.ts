@@ -4,7 +4,7 @@
 import type { Node } from "prosemirror-model";
 import { say } from "../shared/messages.ts";
 import { blockText, parse } from "../shared/noteDocument.ts";
-import { pageStyle, pxTall, themeOf } from "../shared/slidePage.ts";
+import { pageStyle, pxTall, pxWide, themeOf } from "../shared/slidePage.ts";
 import { headingsOnly, SLIDE, SLIDE_WIDTHS, type SlideBlock, slidesOf } from "../shared/slides.ts";
 import { withHeadingIds } from "../shared/reader/book.ts";
 import { HubError } from "./hub.ts";
@@ -75,7 +75,7 @@ export async function slidesHtml(o: PageOf, rel: string, laid: unknown): Promise
         cells: string[] = [];
       for (const b of blocks) {
         const [col, row, w, h, zoom] = at(i, b) as Laid,
-          drawn = await draw(defined + blockText(b.node, doc.attrs.eol, doc.attrs.orig));
+          drawn = await draw(defined + blockText(b.node, doc.attrs.eol, doc.attrs.orig), pxWide(w, width) / zoom);
         title = drawn.title;
         cells.push(
           `<div class="slide-block ${b.kind}${zoom > 1 ? " pb-tile" : ""}${centred ? " centred" : ""}" style="grid-area:${row + 1}/${col + 1}/span ${h}/span ${w}">` +

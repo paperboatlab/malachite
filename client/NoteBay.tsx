@@ -940,6 +940,7 @@ export function NoteBay(o: NoteBayProps) {
                 path,
                 replace: !!path && hubHas(path),
                 flush: () => flush.current(),
+                palette: paper,
               }).then(
                 (at) =>
                   at &&

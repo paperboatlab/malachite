@@ -165,7 +165,7 @@ export async function readerPage(
   rel: string,
   links: Pick<
     ReaderHub,
-    "href" | "src" | "miss" | "help" | "guides" | "hidden" | "bytes" | "title" | "live" | "figure"
+    "href" | "src" | "miss" | "help" | "guides" | "hidden" | "bytes" | "title" | "live" | "figure" | "card"
   > = {},
   /** This of the note's Markdown in the place of its whole body (a slide's block). */
   markdown?: string,

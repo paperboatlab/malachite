@@ -91,7 +91,7 @@ export async function selfContained(
   o: PageOf,
   rel: string,
   make: (
-    draw: (markdown?: string) => Promise<{ title: string; html: string }>,
+    draw: (markdown?: string, card?: number) => Promise<{ title: string; html: string }>,
   ) => Promise<{ title: string; body: string; head?: string }>,
   css = NOTE_CSS,
   scripts = MESH_JS,
@@ -124,7 +124,7 @@ export async function selfContained(
     live: script ? plots.live : undefined,
     figure: drawing ? plots.figure : undefined,
   };
-  const { title, body, head } = await make((markdown) => readerPage(o, rel, links, markdown));
+  const { title, body, head } = await make((markdown, card) => readerPage(o, rel, { ...links, card }, markdown));
   return {
     title,
     html: `<!doctype html>

@@ -16,7 +16,28 @@
    says for it */
 .slide .reader-doc pre, .slides-out .slide .reader-doc pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .slide .reader-doc figure.media.img img { width: auto; height: auto; margin-inline: auto; }
+/* what the window draws its own way reads so here too: the reader's HTML in the window's look (app.css `.pm-doc`,
+   `.cm-table`, FlowPreview) */
+.slide .reader-doc table:not(.table) th { background: var(--surface-panel); }
+/* code is grey with its corners in a frame, a run one's output under it: no Run key and no chip */
+.slide .reader-doc .cell.static:not(.runcard) { margin: 0; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); overflow: hidden; }
+.slide .reader-doc .cell.static:not(.runcard) > .chd { display: none; }
+.slide .reader-doc pre.example, .slide .reader-doc .cell.static:not(.runcard) > pre.code { margin: 0; padding: 8px 12px; border: 0; border-radius: var(--radius-md); background: var(--surface-well); font: var(--size-xs)/1.55 var(--font-mono); }
+.slide .reader-doc pre.example { border: 1px solid var(--line); }
+.slide .reader-doc .cell.static:not(.runcard) > .out { margin: 0; padding: 8px; border-top: 1px solid var(--line); }
+/* a callout keeps the room under its last paragraph, and after its icon, that the note's has */
+.slide .reader-doc .callout-title { gap: calc(var(--space-2) + 0.25em); }
+.slide .reader-doc .callout-body > p:last-child { margin-bottom: 10px; }
+/* a plot's names are at its right, over it */
+.slide .reader-doc .rd-plot-legend { justify-content: flex-end; max-width: none; gap: 0 20px; padding: 4px 16px 0 8px; font: var(--size-2xs)/20px var(--font-sans); }
+.slide .reader-doc .rd-plot-legend svg { width: 11px; }
+.slide .reader-doc .rd-plot-legend span span { color: var(--text-muted); }
+.slide .reader-doc .rd-plot-title { display: none; }
+/* a flow stands on the dotted ground */
+.slide .reader-doc .fp-static { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-panel) radial-gradient(var(--dots) 1px, transparent 1px) 0 0 / 16px 16px; }
 @media print {
+  /* a 3D part's picture for paper is on the same ground as the view it stands for (the kit takes it off on paper) */
+  .slides-out .mesh-view > div { background: var(--scene-bg); }
   .slides-out { display: block; gap: 0; padding: 0; }
   .slides-out > .slide { zoom: 1; border-radius: 0; box-shadow: none; break-after: page; }
 }
