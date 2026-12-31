@@ -552,7 +552,7 @@ export function serve(
             // a file dropped on Files: a new one under this name or none
             if (fresh) return await hub.addFile(q("path"), req, UPLOAD_MAX).finally(() => req.resume());
             const on = (k: string) => url.searchParams.get(k) === "1";
-            return await upload(req, hub, q("path"), on("replace"), on("there"));
+            return await upload(req, hub, q("path"), on("replace"), on("there"), on("copy"));
           } finally {
             done?.();
           }
@@ -812,10 +812,12 @@ async function upload(
   rel: string,
   replace: boolean,
   there: boolean,
+  copy: boolean,
 ): Promise<string> {
   let to = rel;
-  // a file brought in has its type. A copy (`replace`: Save as) has the name typed, which may have no ending: LICENSE
-  if ((!path.extname(to) && !replace) || /(^|\/)\./.test(to))
+  // a file brought in has its type. A copy (Save as: `replace`, or `copy` where it takes no file's place) has the name
+  // typed, which may have no ending: LICENSE
+  if ((!path.extname(to) && !replace && !copy) || /(^|\/)\./.test(to))
     throw new HubError(say("malachite.msg.upload-name", { path: rel }));
   // such a name may be a folder's, and a folder is no file to replace: it would go to the trash, all that is in it
   if (replace && fs.statSync(hub.resolve(to), { throwIfNoEntry: false })?.isDirectory()) {

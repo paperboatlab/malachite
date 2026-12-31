@@ -977,6 +977,9 @@ test("media: byte ranges for seeking; uploads never overwrite (a replaced file g
   assert.deepEqual(await up("LICENSE", "first", true), { path: "LICENSE" });
   assert.deepEqual(await up("LICENSE", "second", true), { path: "LICENSE" });
   assert.equal(fs.readFileSync(hub.resolve("LICENSE"), "utf8"), "second");
+  // beside what has the name, as a copy of a gone file
+  assert.deepEqual(await (await post("LICENSE", "&copy=1")).json(), { path: "LICENSE (2)" });
+  assert.deepEqual(await (await post("media", "&copy=1")).json(), { path: "media (2)" });
   assert.equal((await post("media", "&replace=1")).status, 409);
   assert.ok(fs.statSync(hub.resolve("media")).isDirectory() && fs.existsSync(hub.resolve("media/clip.mp4")));
   server.close();

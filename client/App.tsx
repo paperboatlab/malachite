@@ -1507,6 +1507,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                         unsent.has(current) ||
                         !!gone.of(current)?.said ||
                         drawings.held(current).length > 0),
+                    kept: current ? gone.of(current)?.bytes : undefined,
                     gone: current && gone.of(current)?.said && (
                       <GoneBanner
                         className="file-strip"
@@ -1514,9 +1515,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                           gone.of(current)!.trash &&
                           (() => void goneRef.current.restore(current, gone.of(current)!.trash!))
                         }
-                        onSaveAs={() => goneRef.current.saveAs(current)}
-                        onDownload={() =>
-                          download(baseName(current), api.asFile(current, goneRef.current.textOf(current)))
+                        onSaveAs={goneRef.current.copies(current) ? () => goneRef.current.saveAs(current) : undefined}
+                        onDownload={
+                          goneRef.current.copies(current)
+                            ? () => download(baseName(current), goneRef.current.file(current))
+                            : undefined
                         }
                         why={gone.of(current)!.why}
                       />
