@@ -37,7 +37,7 @@ press = "a"
 sleep = 1
 
 [[step]]
-eval = "const [a,b,c,d] = [512,387,579,308], el = document.elementFromPoint(a,b); for (const [t,x,y,k] of [['pointerdown',a,b,1],['pointermove',(a+c)/2,(b+d)/2,1],['pointermove',c,d,1],['pointerup',c,d,0]]) el.dispatchEvent(new PointerEvent(t, {bubbles:true, clientX:x, clientY:y, pointerId:1, pointerType:'mouse', button:0, buttons:k, isPrimary:true}))"
+eval = "const [a,b,c,d] = [523,400,596,314], el = document.elementFromPoint(a,b); for (const [t,x,y,k] of [['pointerdown',a,b,1],['pointermove',(a+c)/2,(b+d)/2,1],['pointermove',c,d,1],['pointerup',c,d,0]]) el.dispatchEvent(new PointerEvent(t, {bubbles:true, clientX:x, clientY:y, pointerId:1, pointerType:'mouse', button:0, buttons:k, isPrimary:true}))"
 
 [[step]]
 sleep = 1
@@ -49,13 +49,13 @@ press = "n"
 sleep = 1
 
 [[step]]
-eval = "const [a,b,c,d] = [232,619,232,619], el = document.elementFromPoint(a,b); for (const [t,x,y,k] of [['pointerdown',a,b,1],['pointermove',(a+c)/2,(b+d)/2,1],['pointermove',c,d,1],['pointerup',c,d,0]]) el.dispatchEvent(new PointerEvent(t, {bubbles:true, clientX:x, clientY:y, pointerId:1, pointerType:'mouse', button:0, buttons:k, isPrimary:true}))"
+eval = "const [a,b,c,d] = [220,652,220,652], el = document.elementFromPoint(a,b); for (const [t,x,y,k] of [['pointerdown',a,b,1],['pointermove',(a+c)/2,(b+d)/2,1],['pointermove',c,d,1],['pointerup',c,d,0]]) el.dispatchEvent(new PointerEvent(t, {bubbles:true, clientX:x, clientY:y, pointerId:1, pointerType:'mouse', button:0, buttons:k, isPrimary:true}))"
 
 [[step]]
 sleep = 1
 
 [[step]]
-eval = "const [a,b,c,d] = [791,714,791,714], el = document.elementFromPoint(a,b); for (const [t,x,y,k] of [['pointerdown',a,b,1],['pointermove',(a+c)/2,(b+d)/2,1],['pointermove',c,d,1],['pointerup',c,d,0]]) el.dispatchEvent(new PointerEvent(t, {bubbles:true, clientX:x, clientY:y, pointerId:1, pointerType:'mouse', button:0, buttons:k, isPrimary:true}))"
+eval = "const [a,b,c,d] = [826,755,826,755], el = document.elementFromPoint(a,b); for (const [t,x,y,k] of [['pointerdown',a,b,1],['pointermove',(a+c)/2,(b+d)/2,1],['pointermove',c,d,1],['pointerup',c,d,0]]) el.dispatchEvent(new PointerEvent(t, {bubbles:true, clientX:x, clientY:y, pointerId:1, pointerType:'mouse', button:0, buttons:k, isPrimary:true}))"
 
 [[step]]
 sleep = 1
@@ -67,7 +67,14 @@ press = "c"
 sleep = 1
 
 [[step]]
-eval = "const [a,b,c,d] = [150,212,826,790], el = document.elementFromPoint(a,b); for (const [t,x,y,k] of [['pointerdown',a,b,1],['pointermove',(a+c)/2,(b+d)/2,1],['pointermove',c,d,1],['pointerup',c,d,0]]) el.dispatchEvent(new PointerEvent(t, {bubbles:true, clientX:x, clientY:y, pointerId:1, pointerType:'mouse', button:0, buttons:k, isPrimary:true}))"
+eval = "const [a,b,c,d] = [130,209,864,837], el = document.elementFromPoint(a,b); for (const [t,x,y,k] of [['pointerdown',a,b,1],['pointermove',(a+c)/2,(b+d)/2,1],['pointermove',c,d,1],['pointerup',c,d,0]]) el.dispatchEvent(new PointerEvent(t, {bubbles:true, clientX:x, clientY:y, pointerId:1, pointerType:'mouse', button:0, buttons:k, isPrimary:true}))"
+
+[[step]]
+sleep = 1
+
+# without the focus, so that no button has the keyboard's ring
+[[step]]
+eval = "document.activeElement?.blur()"
 
 [[step]]
 sleep = 1

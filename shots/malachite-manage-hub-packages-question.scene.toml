@@ -47,4 +47,4 @@ dx = -24
 kind = "number"
 n = 4
 on = { text = "Install 1 and open", in = { css = "[role=dialog]" } }
-place = "top"
+place = "bottom"
