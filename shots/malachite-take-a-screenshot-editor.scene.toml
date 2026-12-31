@@ -1,5 +1,5 @@
 version = 1
-# corners 14
+# corners 21
 app = "malachite"
 name = "malachite-take-a-screenshot-editor"
 
@@ -91,10 +91,10 @@ press = "n"
 sleep = 1
 
 [[step]]
-eval = "document.elementFromPoint(485, 256).dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, clientX: 485, clientY: 256, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, isPrimary: true}))"
+eval = "(() => { const r = document.querySelector('.shot-image').getBoundingClientRect(); const x = r.x + (638 - 398) * r.width / 658, y = r.y + (270 - 242) * r.height / 496; document.elementFromPoint(x, y).dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, isPrimary: true})); })()"
 
 [[step]]
-eval = "document.elementFromPoint(485, 256).dispatchEvent(new PointerEvent('pointerup', {bubbles: true, clientX: 485, clientY: 256, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 0, isPrimary: true}))"
+eval = "(() => { const r = document.querySelector('.shot-image').getBoundingClientRect(); const x = r.x + (638 - 398) * r.width / 658, y = r.y + (270 - 242) * r.height / 496; document.elementFromPoint(x, y).dispatchEvent(new PointerEvent('pointerup', {bubbles: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 0, isPrimary: true})); })()"
 
 [[step]]
 sleep = 2
@@ -124,10 +124,10 @@ press = "n"
 sleep = 1
 
 [[step]]
-eval = "document.elementFromPoint(538, 268).dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, clientX: 538, clientY: 268, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, isPrimary: true}))"
+eval = "(() => { const r = document.querySelector('.shot-image').getBoundingClientRect(); const x = r.x + (691 - 398) * r.width / 658, y = r.y + (282 - 242) * r.height / 496; document.elementFromPoint(x, y).dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, isPrimary: true})); })()"
 
 [[step]]
-eval = "document.elementFromPoint(538, 268).dispatchEvent(new PointerEvent('pointerup', {bubbles: true, clientX: 538, clientY: 268, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 0, isPrimary: true}))"
+eval = "(() => { const r = document.querySelector('.shot-image').getBoundingClientRect(); const x = r.x + (691 - 398) * r.width / 658, y = r.y + (282 - 242) * r.height / 496; document.elementFromPoint(x, y).dispatchEvent(new PointerEvent('pointerup', {bubbles: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 0, isPrimary: true})); })()"
 
 [[step]]
 sleep = 2
