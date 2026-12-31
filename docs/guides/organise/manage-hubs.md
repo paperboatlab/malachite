@@ -30,6 +30,8 @@ What you deleted in this folder with Julix, Articula or Simplicial moves into th
 
 When you change to another hub, the Julia and Python [[concepts/cells-and-sessions|sessions]] of the one you leave end. Its notes and results are as you left them when you come back.
 
+**Open recent**, **Open folder…** and **New hub…** open the other hub in every window of Malachite, and {menu}`File > Close hub` closes the hub in every one. If another window holds text that isn't saved, Malachite asks *Save changes to …?* first, with **Save**, **Don't save** and **Cancel**. For several notes it names the first and says how many more there are. When **Save** can't write one of the notes, the hub stays open and a message names it. When the other window doesn't answer, the question says so, or asks *Leave the hub?*
+
 ## Rename a hub
 
 Open {menu}`Settings > Hub` and press **Rename**. All apps show the new name. The folder keeps the one it has, so shortcuts and scripts that name the folder go on working.

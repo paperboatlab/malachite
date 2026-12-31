@@ -78,6 +78,8 @@ A note saves itself about a second after you stop typing, and {kbd}`Ctrl S` save
 
 If you close Malachite's window before some of your text is saved, it asks *Save changes to drain-test.md?*, with **Save**, **Don't save** and **Cancel**. For more than one file the title gives their number, and their names stand below it. When a file can't be written, the window stays open and the question says why. When Malachite runs in a tab of a browser, the browser shows a warning of its own, which names no file.
 
+When somebody puts the note in the trash from another window while you have it open, nothing more is written to it. The text stays on your screen under *Moved to the trash*, with **Restore**: see [[guides/organise/manage-files#get-back-a-deleted-file|Get back a deleted file]]. If some of it isn't saved, closing its tab asks *Save changes to drain-test.md?*, and **Save** asks for a name to save it under.
+
 {kbd}`Ctrl Z` takes back your last change, also after you looked at other notes in between. It forgets what you did before you reloaded the window or changed the hub. For anything older, [[guides/organise/restore-a-version|restore a version]].
 
 ## When the file changes elsewhere
