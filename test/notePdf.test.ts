@@ -228,7 +228,7 @@ test("a window that draws no 3D is not waited for: the part is printed with its 
   }
 });
 
-test("POST /api/reader/note-pdf writes a PDF where Save asked, and nothing else", async () => {
+test("POST /api/reader/export-file writes a PDF or a page where Save asked, and nothing else", async () => {
   const tmp = tempDir("malachite-pdf-route-"),
     dir = path.join(tmp, "hub");
   hubIn(dir);
@@ -238,7 +238,7 @@ test("POST /api/reader/note-pdf writes a PDF where Save asked, and nothing else"
   await new Promise((r) => server.once("listening", r));
   const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   const post = async (to: string, body: string, type = "application/pdf") => {
-    const r = await fetch(`${base}/api/reader/note-pdf?to=${encodeURIComponent(to)}`, {
+    const r = await fetch(`${base}/api/reader/export-file?to=${encodeURIComponent(to)}`, {
       method: "POST",
       headers: { "content-type": type },
       body,
@@ -257,6 +257,13 @@ test("POST /api/reader/note-pdf writes a PDF where Save asked, and nothing else"
     assert.equal((await post("relative.pdf", "%PDF-1.4\n")).status, 400);
     assert.equal((await post(path.join(tmp, "x.sh"), "%PDF-1.4\n")).status, 400);
     assert.ok(!fs.existsSync(other) && !fs.existsSync(path.join(tmp, "x.sh")));
+    // and a page, the slides': the same, by its ending
+    const page = path.join(tmp, "talk.html");
+    assert.equal((await post(page, "<!doctype html>\n<p>a talk</p>", "text/plain")).status, 400);
+    assert.equal((await post(page, "%PDF-1.4\n", "text/html")).status, 400);
+    assert.ok(!fs.existsSync(page));
+    assert.equal((await post(page, "<!doctype html>\n<p>a talk</p>", "text/html")).status, 200);
+    assert.equal(fs.readFileSync(page, "utf8"), "<!doctype html>\n<p>a talk</p>");
   } finally {
     await new Promise((r) => server.close(r));
     if (was === undefined) delete process.env.PAPERBOAT_HOME;

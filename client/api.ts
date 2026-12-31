@@ -493,10 +493,9 @@ export const api = {
       path: p,
       to,
     }),
-  /** A note's PDF written to `to` (a full path), where Save asked. */
-  notePdf: async (to: string, pdf: Uint8Array) => {
-    const body = new Blob([pdf as BlobPart], { type: "application/pdf" });
-    const r = await ask(`/api/reader/note-pdf?to=${q(to)}`, { method: "POST", body });
+  /** A note's PDF, or the page of its slides, written to `to` (a full path), where Save asked. */
+  exportFile: async (to: string, made: Blob) => {
+    const r = await ask(`/api/reader/export-file?to=${q(to)}`, { method: "POST", body: made });
     const j = await r.json().catch(() => ({ error: r.statusText }));
     if (!r.ok) throw refused(r, j);
     return j as { to: string; shown: string };

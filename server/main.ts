@@ -33,7 +33,7 @@ import { Live, type LiveTimes } from "./live.ts";
 import { kept, notKept as notWritten } from "./kept.ts";
 import { hold, isBusy, LONG_MS, whenFree, withLock } from "./fileLock.ts";
 import { CLOSED_CHANGES, finishPacks, History, historyLock, plainGit } from "./history.ts";
-import { savePdf } from "./exportFile.ts";
+import { saveExport } from "./exportFile.ts";
 import { exampleAt, Hub, HubError, isViewPath, launched, Moved, NoStream, peek } from "./hub.ts";
 import { addRecent, hubAbove, remember, settings, watchSettings } from "./knownHubs.ts";
 import { REPLACED, asksVersions, mayAsk, sharer, sharerVersions, shares, sharesNot } from "./sharing.ts";
@@ -561,10 +561,10 @@ export function serve(
         index.update(p);
         return send(res, 200, fresh ? { path: p, expect: hub.stamp(p) } : { path: p });
       }
-      // a note's PDF, written where Save asked: bytes too
-      if (req.method === "POST" && url.pathname === "/api/reader/note-pdf") {
+      // a note's export the window made, written where Save asked: bytes too
+      if (req.method === "POST" && url.pathname === "/api/reader/export-file") {
         guest?.check(url, {});
-        return send(res, 200, await savePdf(req, mine(req).hub.root, q("to")));
+        return send(res, 200, await saveExport(req, mine(req).hub.root, q("to")));
       }
       if (!sharing && url.pathname.startsWith("/api/live/") && mine(req) && (await hostShare.pass(req, res))) return;
       // a change is sent as JSON (an upload, above, as what its file is)

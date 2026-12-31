@@ -121,7 +121,7 @@ export const CELLS: Record<string, Fields> = {
 export const CLOSED: readonly string[] = [
   "GET /page/", // a web page of the hub, with its scripts
   "GET /site/", // the site export, a folder outside the hub
-  "POST /api/reader/note-pdf", // writes a file where the person's own Save asked; others download their PDF
+  "POST /api/reader/export-file", // writes a file where the person's own Save asked; others download theirs
   "POST /api/workspace",
   "POST /api/windows/answer",
   "GET /api/hubs",
