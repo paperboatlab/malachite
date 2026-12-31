@@ -2,6 +2,7 @@
 // one view, a name in both places, a file that isn't a view, a hub that can't be written, a hub opened twice; and what
 // the move touches: the history and a restore, detach (an example's copy), the views' own write (the only one that may
 // write there) and the watch of the folder. No view is lost in any of them.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

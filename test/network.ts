@@ -1,5 +1,6 @@
 // A network that can be cut, for the tests of a page that loses its server: a proxy the page's browser context goes
 // through, which passes every byte on, or holds, drops or refuses them.
+import "./ownFolders.ts";
 import net from "node:net";
 
 /** The way from a browser (as its proxy, `url`) to a server here, and what it is like now: `up`; `held`, what is sent comes once it is up; `lost`, it never does; `refused`. */

@@ -156,7 +156,11 @@ A `-` after the bracket folds the callout until somebody clicks its title. A `+`
 | `danger` | `error` | red |
 | `bug` | | red |
 
-Any other word gives a `note`. To write a callout in a note, type `> [!tip]` on an empty line and then its title. {kbd}`Enter` goes on to the text below the title.
+Any other word gives a `note`.
+
+To write a callout in a note, type `[!` at the start of a line. A list of the kinds opens at the cursor: type part of a kind's name, or of another name for it, and press {kbd}`Enter`. `[!tip]` typed to its end makes that callout at once. Type the title next; {kbd}`Enter` goes on to the text below it. {kbd}`Backspace` right after the callout appears gives back what you typed.
+
+**Insert callout**, in the **Note** menu and {kbd}`Ctrl K`, puts a `note` callout at the cursor and opens the same list, where {kbd}`Esc` keeps the `note`. With lines selected, they become the text of the callout. To change the kind of a callout that is already there, [[guides/write/edit-a-note#edit-the-markdown-itself|edit the source]].
 
 ## Tables
 
@@ -261,7 +265,7 @@ repeat until h >= h_0
 switch the pump off
 ```
 
-`Algorithm:`, `Input:` and `Output:` stand at the top, and you can leave out each of them. Below them every line is a step. Spaces at the start of a line put the step inside the loop or the choice above it, and `//` begins a remark.
+`Algorithm:`, `Input:` and `Output:` stand at the top, and you can leave out each of them. The words after `Algorithm:` are its title, by which a note [[guides/write/write-an-algorithm#link-to-an-algorithm|links to it or shows it]]. Below them every line is a step. Spaces at the start of a line put the step inside the loop or the choice above it, and `//` begins a remark.
 
 You rarely type these lines: in the note, a card has a field for each part. [[guides/write/write-an-algorithm|Write an algorithm]] shows it, with the words for loops and choices and the signs for formulas.
 
@@ -292,8 +296,8 @@ The sensor is described on [the maker's page](https://example.org).
 | `[[pump-check]]` | A note or another file, found by its name in any folder |
 | `[[tests/pump-check]]` | The same by its path from the top of the hub |
 | `[[pump-check\|the check]]` | The same, shown with your own words |
-| `[[pump-check#Result]]` | A heading in that note |
-| `[[#Result]]` or `[the result](#result)` | A heading in this note |
+| `[[pump-check#Result]]` | A heading in that note, or an [[guides/write/write-an-algorithm#link-to-an-algorithm\|algorithm]] of that title |
+| `[[#Result]]` or `[the result](#result)` | The same in this note |
 | `[the check](../tests/pump-check.md)` | A file, by its path from the folder of this note |
 | `https://example.org` or `<https://example.org>` | A web page |
 | `[the maker](https://example.org)` or `[[https://example.org\|the maker]]` | A web page, shown with your own words |

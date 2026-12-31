@@ -20,7 +20,7 @@ The documentation of the Paperboat apps is made in this way. Each guide is a hub
 
 ## Reading runs nothing
 
-The reader never changes a hub and never runs code. A cell shows its code and the result of its last run, which is saved in the hub. Plots of data, flows and formulas are drawn from their files. Whoever reads your book needs neither Python nor Julia, and sees the numbers that you saw.
+The reader never changes a hub and never runs code. A cell shows its code and the result of its last run, which is saved in the hub. Plots of data, flows and formulas are drawn from their files. On an exported website your readers can also zoom into a plot and measure in it; in the reader's window, and in a book shown inside another page, it is a still picture. Whoever reads your book needs neither Python nor Julia, and sees the numbers that you saw.
 
 So the reader is as current as your last run. If you change a cell and don't run it, it stands there without a result. [[guides/run/run-cells#run-the-whole-note|Run the whole note]] before you give it to others.
 

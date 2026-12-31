@@ -6,6 +6,8 @@ Write in the same notes as other people, at the same time. A shared hub is a hub
 
 Open the address that you were given. Type the **Code** and **Your name**, and press **Open the hub**. The others see your name beside your cursor, so use one that they know.
 
+If the hub is shared through Paperboat, the button says **Continue**, and you come to [the hub's page](pb:paperboat/guides/hubs/join#the-hubs-page): press **Open** on the card of Malachite.
+
 If you were sent a link instead, [Join a hub with a link](pb:paperboat/guides/hubs/join) in the Paperboat guide shows your side.
 
 If you want to share a hub yourself, see [[guides/share/share-a-hub|Share a hub]].
@@ -28,13 +30,19 @@ Type as you do in a hub of your own. Two people can write in the same paragraph 
 
 The hub notes who did what. **History** and **Versions** in the panel **Links** name the person beside each entry, and [[guides/organise/restore-a-version|Restore]] brings an older text back.
 
-Other things you do reach everybody as well: a note that you rename, a box that you tick, a file that you drop into the hub. Your settings, such as the theme and the text size, stay in your browser. The [[reference/interface#help|guide]] that {kbd}`F1` opens is the one for the Malachite that shares the hub.
+Other things you do reach everybody as well: a note that you rename, a box that you tick, a file or a folder that you [[guides/organise/manage-files#add-files-from-your-computer|drag into **Files**]]. A theme, size or editor setting that you choose holds in all apps of the hub. It is kept in your browser and changes nothing for the others. The [[reference/interface#help|guide]] that {kbd}`F1` opens is the one for the Malachite that shares the hub.
+
+In a hub that is shared through Paperboat, a click on the sign before the hub's name in the bar opens the **Hub** window, and **Open hub page** there leads back to [the hub's page](pb:paperboat/guides/hubs/join#the-hubs-page).
+
+When somebody presses **Keep mine** where you and they had written in the same lines, your window says *Your changes to drain-test.md were replaced*. **Show them** opens the version that has yours.
 
 ## Run cells
 
 You see the output of every cell that ran. Whether you may run cells is for the host to say. Without that right, *doesn't run from this computer* stands in the place of **Run**: ask the host to run the cell, or to allow it.
 
-With `malachite --share`, and with `paperboat share <hub folder>`, the right is for all guests or for none. On a hub that is shared from a server, the host says it for each person under **People** in the Launcher's **Hubs** window, from Paperboat 0.18.0 on, and can change it while you are in: see [Invite people and say what they may do](pb:paperboat/guides/hubs/invite). Through `paperboat share`, only Julia cells run for guests.
+With `malachite --share`, the right is for all guests or for none. With `paperboat share <hub folder> --run-code`, every guest may run code. In a hub that you joined with a link, the host says it for each person, **Edit** or **Edit and run code**, and can change it while you are in: see [Invite people and say what they may do](pb:paperboat/guides/hubs/invite). Your window follows at once. Through `paperboat share`, only Julia cells run for guests.
+
+In a hub that is shared through Paperboat, a run is yours for as long as you are in the hub and may run code. When you sign out, the host takes you out, or your right to run code ends, your cell that is running stops, as with **Stop**, and those that wait don't run. Closing the tab leaves your run going.
 
 ## When the connection breaks
 
@@ -55,6 +63,7 @@ Don't close the tab while the note says *not sent*. The browser asks before it c
 | *… is too large to be edited together* | The note has more than 8 MB. You can edit it, and the others see your change once it is saved. |
 | *Moved to the trash* above a note | Somebody deleted it while you had it open. **Restore** brings it back with what you typed. |
 | *The hub is closed* | The person who shares it has closed it or opened another one. Your tab goes on when the hub is open again. |
+| *Mei has taken you out of this hub.* | Mei has removed you from the hub, and signing in again doesn't bring you back. Copy what you need: text that isn't in the hub stands below the words. To come back, ask for a new invitation. |
 
 ## See also
 

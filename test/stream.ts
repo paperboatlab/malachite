@@ -1,5 +1,6 @@
 // An event stream as a test reads it: over the socket it runs on, handed back as a fetch would answer, so a test parses
 // the text the server writes. A refused socket's status is its close code; one refused before it opened has none (0).
+import "./ownFolders.ts";
 import type { Page } from "playwright-core";
 
 const open = new Set<WebSocket>();

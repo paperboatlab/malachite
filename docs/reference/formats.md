@@ -14,6 +14,7 @@ drain-study/
     hub.toml
     icons.toml
     views/tests.toml
+    malachite/slides/n_my221jf681decb38.toml
     out/n_my221jf681decb38/caf7cdb2d91bad24.json
     trash/2026-12-23T22-00-27-758Z-f569b1/old-test.md
     log/lab-pc/2026-12.jsonl
@@ -26,6 +27,7 @@ drain-study/
 | `reader.toml` | The [[reference/reader-settings\|settings of the reader]], once you change one |
 | `icons.toml` | The [icons of folders](#icons-of-folders) |
 | `views/` | A file for each [[reference/views\|view]] |
+| `malachite/slides/` | What was chosen and arranged for a note's [slides](#slides), a file for each note |
 | `out/` | The [results of cells](#results-of-cells) |
 | `trash/` | Every deleted file in a folder of its own, with `trashed.json`, which says where it was, when it went and who deleted it |
 | `log/` | The [activity log](#activity-log), in a folder for each computer |
@@ -69,6 +71,38 @@ The title of a note is its `title`, else its first heading with one `#`, else th
 ## Diagrams
 
 A `.diagram.svg` file is an SVG picture that every browser shows, in light and dark colours. The shapes are in it a second time, as JSON in the element `<metadata id="malachite-diagram">`, and Malachite edits those. When you change the diagram, it draws the picture anew, so a change that another program made to the picture alone is lost.
+
+## Slides
+
+The [[guides/share/show-slides|slides]] of a note come from its text. Only what you choose under **Slide settings…** and what you [[guides/share/show-slides#move-and-resize-blocks|arrange by hand]] is kept, in `.paperboat/malachite/slides/`, in a file named after the note's `id`:
+
+```toml
+# What holds for all of one note's slides, and the slides arranged by hand. Written by Malachite.
+ratio = "4:3"
+background = "mint"
+footer = "Tank lab, bench 2"
+number = true
+text = "small"
+
+[[slide]]
+number = 2
+kinds = "heading text card"
+words = "5f0c1a9e"
+places = [[0, 0, 12, 1], [0, 1, 5, 7], [5, 1, 7, 7]]
+```
+
+A file has a line for each setting that differs from what a new note has: `ratio = "16:9"`, `background = "paper"`, no footer, no number and `text = "medium"`. `text` is `"small"`, `"large"` or a number of px from 14 to 64.
+
+Each `[[slide]]` table is one slide that was arranged by hand:
+
+| Key | What it says |
+| --- | --- |
+| `number` | Which slide it was |
+| `kinds` | Its blocks in their order: `heading`, `text`, `card` (a file shown in place) or `cell` |
+| `words` | Eight characters that stand for its words, by which the slide is found again |
+| `places` | For each block, `[column, row, width, height]` on a grid of 12 by 8, or `[]` for a block without a place |
+
+With nothing to keep, there is no file. The file is in the [versions](#versions) of the hub.
 
 ## Icons of folders
 
@@ -125,6 +159,7 @@ A file for each month, and in it a JSON object on each line:
 | `file.undone` | One of these steps was taken back |
 | `folder.created`, `folder.icon` | A folder was made or got an icon |
 | `view.updated`, `view.renamed`, `views.moved`, `views.kept` | A view was saved or renamed, or the folder of the views changed or had to stay |
+| `slides.updated` | The settings or the arrangement of a note's slides changed |
 | `hub.created`, `hub.config`, `hub.packages`, `hub.reader`, `hub.upgraded` | The hub was made, a setting changed, its folder was brought to the present format |
 | `gitignore.added` | The line for the views was added to `.gitignore` |
 

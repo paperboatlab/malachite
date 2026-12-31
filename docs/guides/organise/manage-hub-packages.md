@@ -48,6 +48,8 @@ When your notes use a package, name it in the hub, so that others get it too.
 
 *What the hub asks for (1), and what you have (2). The button at the end of a row takes the package off the hub (3).*
 
+A package that you install while your hub is open, from the offer of an [[guides/organise/open-an-example|example]] or from the search, is added to this list by itself.
+
 The list is a part of the hub's settings file, `.paperboat/hub.toml`:
 
 ```toml

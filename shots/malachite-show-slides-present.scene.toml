@@ -1,0 +1,45 @@
+version = 1
+app = "malachite"
+name = "malachite-show-slides-present"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=Level%20control%20review.md"
+
+[open]
+launch = "malachite"
+folder = "slides/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 4
+
+[[step]]
+click = { text = "Slides" }
+
+[[step]]
+sleep = 4
+
+[[step]]
+eval = """document.querySelector('.slide[data-slide="2"]').scrollIntoView({block: 'center'})"""
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = """document.querySelector('.notch').dispatchEvent(new PointerEvent('pointerover', {bubbles: true, pointerType: 'mouse'}))"""
+
+[[step]]
+sleep = 0.5
+
+[[step]]
+eval = "[...document.querySelectorAll('.efoot button')].find(b => b.textContent.trim() === 'Present').click()"
+
+[[step]]
+sleep = 3
+
+[[step]]
+press = "ArrowRight"
+
+[[step]]
+sleep = 3

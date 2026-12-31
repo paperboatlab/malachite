@@ -41,9 +41,9 @@ In the app, a card has the name of its file at the top, and a click on it opens 
 
 ![[guides/organise/arrange-the-window#See two notes at once]]
 
-`![[pump-check]]` shows the whole note, and `![[pump-check#Result]]` the section below that heading, up to the next heading of the same level. An embed inside the shown note is a link, so notes that embed each other don't go round in circles.
+`![[pump-check]]` shows the whole note, and `![[pump-check#Result]]` the section below that heading, up to the next heading of the same level. The title of an [[guides/write/write-an-algorithm#link-to-an-algorithm|algorithm]] can stand there too: `![[bisection#Find the valve opening]]` shows that algorithm alone, numbered from 1. An embed inside the shown note is a link, so notes that embed each other don't go round in circles.
 
-If the heading isn't there, the card lists the headings the note has.
+If the note has neither a heading nor an algorithm of that name, the card lists the headings it has.
 
 ## Data
 
@@ -53,7 +53,7 @@ If the heading isn't there, the card lists the headings the note has.
 
 ![[examples/drain.csv]]
 
-A CSV file is drawn as a plot when its first column and at least one other hold only numbers. The first column is the horizontal axis, and the names come from the first row. In a note {kbd}`Ctrl` with the wheel zooms the plot, and the wheel alone scrolls the note. Every other column of numbers is a line of its own, so one file can compare two valves:
+A CSV file is drawn as a plot when its first column and at least one other hold only numbers. The first column is the horizontal axis, and the names come from the first row, where a name with a comma in it stands in quotes, as in `"R[1,1]"`. An empty cell, `NaN` or `Inf` in another column is no point. In a note {kbd}`Ctrl` with the wheel zooms the plot, and the wheel alone scrolls the note. Every other column of numbers is a line of its own, with a button above the plot that hides it, so one file can compare two valves:
 
 ![[examples/valves.csv]]
 
@@ -75,7 +75,7 @@ A run that Simplicial, Julix or a script saved is drawn with the first view in t
 ![[fill-test.pbr#flow]]
 ```
 
-A file without views shows its first three signals. The file can have any size. In the app the plot has tools to zoom, to measure and to choose other signals. [[guides/see-results/show-a-results-file|Show a results file]] explains them, and the words that can stand above the plot.
+A file without views shows its first three signals. The file can have any size. In the app, on an exported website and in a note exported as HTML, the plot has tools to zoom, to measure and to choose other signals. [[guides/see-results/show-a-results-file|Show a results file]] explains them, and the words that can stand above the plot.
 
 ## Scripts
 
@@ -194,7 +194,9 @@ An address on the web that isn't a picture, such as `![[https://example.org]]`, 
 | *… has no view “…”. It has:* | The results file has no view of this name. Below it are the names there are. |
 | *Several parts of … are called “…”* | Two parts of the flow have this name. Rename one of them in Simplicial. |
 | *… an embed reads files up to 1 MB* | The file is too big to draw. Embed a shorter one, such as every tenth row, or [[guides/see-results/show-results-in-a-note#troubleshooting\|make a results file of it]]. |
+| *Can't show …: …, line …* | A quote is out of place in a CSV file, as a lone `6"` is. The line is the one where reading stopped, which for a quote that is never closed is the end of the file. Write a cell that holds a quote in quotes and double the quote inside it, close an open quote, or take it out. |
 | *… its data is too long for a still picture* | On a website or in the reader, a view of a results file has more than 32 MB of data. Save a part of the run as a file of its own. |
+| *A still picture: a plot is live up to 8 MB of data, …*, or *… the page's live plots … stop at 25 MB* | On an exported website or in a note exported as HTML, the plot has more data than the page takes along. Save the part that matters as a file of its own. |
 | *… declares no Modelica class Malachite can find* | The file has no `model`, `block` or `package` in it, or it has a mistake |
 | *The picture could not be loaded* | The computer is offline, or the picture isn't there any more |
 

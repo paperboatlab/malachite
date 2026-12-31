@@ -26,12 +26,11 @@ const request: Ask = async (route, body, keepalive) => {
 };
 const connected = () => wayNow() === "here";
 
-/** How often this window says which file it shows, and its name there: `windowId` in the form of a UUID. */
+/** How often this window says which file it shows. */
 const PLACE_MS = 5000;
-const PLACE_ID = windowId.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
 const atFile = (path: string, leaves = false) => {
   if (!connected()) return;
-  const body = new URLSearchParams({ app: "malachite", window: PLACE_ID, path, ...(leaves && { leave: "1" }) });
+  const body = new URLSearchParams({ app: "malachite", window: windowId, path, ...(leaves && { leave: "1" }) });
   void ask("/api/live/workspace", { method: "POST", body, keepalive: true }).catch(() => {});
 };
 

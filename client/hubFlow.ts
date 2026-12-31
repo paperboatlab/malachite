@@ -16,7 +16,7 @@ import { type Found, holdsBack, type Left, type Said } from "../shared/otherWind
 import { api, type Entered, type KnownHub, type NoteData, type Workspace } from "./api.ts";
 import { look, showsHub } from "./connection.ts";
 import type { Mode } from "./commands.ts";
-import { asCopy } from "./files.tsx";
+import { asCopy, extOf } from "./files.tsx";
 import { failed, HELP, toast } from "./help.ts";
 import { roundOf } from "./otherWindows.ts";
 import { useDialogs } from "./state/context.tsx";
@@ -49,6 +49,8 @@ export type HubFlowOf = {
   /** Holds autosave back while a Don't save is on its way (useDraft.ts). */
   setAside: (is: boolean) => void;
   example: { id: string; name?: string } | undefined;
+  /** What the window calls that example. */
+  exampleName: string | undefined;
   examples: Example[];
   fail: (e: unknown, title?: string) => number;
   flush: RefObject<() => Promise<void>>;
@@ -60,7 +62,6 @@ export type HubFlowOf = {
   open: (p: string, side?: boolean, view?: Mode, glance?: boolean) => void;
   opener: ReturnType<typeof useOpening>;
   pending: RefObject<{ path: string; mode: Mode } | null>;
-  plain: string | null;
   recent: RecentEntry[];
   reload: () => void;
   setExamples: Dispatch<SetStateAction<Example[]>>;
@@ -87,6 +88,7 @@ export function useHubFlow(o: HubFlowOf) {
     held,
     setAside,
     example,
+    exampleName,
     examples,
     fail,
     flush,
@@ -98,7 +100,6 @@ export function useHubFlow(o: HubFlowOf) {
     open,
     opener,
     pending,
-    plain,
     recent,
     reload,
     setExamples,
@@ -287,13 +288,19 @@ export function useHubFlow(o: HubFlowOf) {
         )(),
     });
   // the system's dialogs in a Paperboat window; in a browser, the path typed
-  // the example banner's Copy: to the folder it was opened from, else one asked for as Open folder… asks
-  const copyExample = (to: string) => {
-    if (example)
-      api
-        .copyExample(example.id, to)
-        .then((r) => show(toast("malachite.msg.example-copied", { path: tilde(r.path, home) })), fail);
+  // the example banner's Copy: to the folder it was opened from, else one asked for as Open folder… asks; the kit says
+  // how it went
+  const copyInto = (to: string | undefined) => {
+    if (!example || !exampleName) return;
+    copyExampleTo({
+      name: exampleName,
+      from: to,
+      copy: (to) => api.copyExample(example.id, to).then((r) => tilde(r.path, home)),
+      ask: () => setDlg("copy"),
+      show,
+    });
   };
+  const copyExample = (to: string) => copyInto(to);
   /** A folder the shell picks, else one typed (a page in a plain browser); `at` is where to start. */
   const pickFolder = (title: string, at?: string) => {
     // a Launcher that doesn't take `at` yet starts where the system does
@@ -332,7 +339,7 @@ export function useHubFlow(o: HubFlowOf) {
     },
     failed: fail,
   });
-  const copyTo = () => copyExampleTo({ from: opened?.to, copy: copyExample, ask: () => setDlg("copy"), failed: fail });
+  const copyTo = () => copyInto(opened?.to);
   const openFolder = () => {
     const sh = shell();
     if (sh) sh.pickFolder("Open a hub or a folder").then((p) => p && openPath(p), fail);
@@ -363,13 +370,23 @@ export function useHubFlow(o: HubFlowOf) {
       flush.current();
       return;
     }
-    const text = asCopy(current, drawn(current) ?? draft.current?.text ?? note?.text ?? plain ?? "");
+    // the file that is named, and no other. A note goes as its text, without the old one's id and seal; any other file as
+    // its bytes are, unless something typed or drawn in it here isn't saved yet
+    const typed = () => drawn(current) ?? (draft.current?.path === current ? draft.current.text : undefined);
+    const take = async (): Promise<string | Blob> => {
+      const now = typed();
+      if (now !== undefined) return now;
+      const read = extOf(current) === "md" ? (note?.text ?? (await api.note(current)).text) : await api.bytes(current);
+      return typed() ?? read; // typed while it was on its way: that goes with it
+    };
     setDlg("");
-    api.save(to, text).then(() => {
-      dropDraft(current); // saved as another file: a question about this one's text goes with it
-      reload();
-      open(to);
-    }, fail);
+    take()
+      .then<unknown>((x) => (typeof x === "string" ? api.save(to, asCopy(current, x)) : api.upload(to, x, true)))
+      .then(() => {
+        dropDraft(current); // saved as another file: a question about this one's text goes with it
+        reload();
+        open(to);
+      }, fail);
   };
   return {
     closeFile,

@@ -1,5 +1,6 @@
 // A fake paperboatd and session runtime (paperboat/docs/control.md, runtime.md), for sessions.test.ts and the
 // browser tests that run a cell; and a zip writer, for a station package (.pst).
+import "./ownFolders.ts";
 import net from "node:net";
 import zlib from "node:zlib";
 

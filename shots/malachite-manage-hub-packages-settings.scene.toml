@@ -6,8 +6,8 @@ name = "malachite-manage-hub-packages-settings"
 date = "2026-11-24T10:00:00"
 
 [shots.crop]
-on = [{ css = "[data-shot=head]" }, { css = "[data-shot=end]" }, { css = "[data-shot=off]" }]
-pad = 14
+on = [{ css = "[data-shot=head]", pad = [14, 0] }, { css = "[data-shot=make]", pad = [14, 1] }, { css = "[data-shot=end]", pad = [14, 12] }, { css = "[data-shot=off]", pad = [14, 8] }]
+pad = 0
 
 [open]
 launch = "malachite"
@@ -30,7 +30,7 @@ click = { text = "Hub" }
 sleep = 3
 
 [[step]]
-eval = "const all = [...document.querySelectorAll('body *')].filter(e => e.offsetParent); const leaf = t => all.filter(e => e.textContent.trim() === t && ![...e.children].some(c => c.textContent.trim() === t))[0]; const h = [...document.querySelectorAll('h3')].find(e => e.textContent.trim() === 'Packages'); h.scrollIntoView({block: 'start'}); h.setAttribute('data-shot', 'head'); const end = all.filter(e => e.textContent.includes('Hubs you made here are trusted') && ![...e.children].some(c => c.textContent.includes('Hubs you made here are trusted')))[0]; end.setAttribute('data-shot', 'end'); leaf('Wants').setAttribute('data-shot', 'wants'); leaf('You have').setAttribute('data-shot', 'have'); let row = leaf('julixplot'); while (!row.querySelector('button')) row = row.parentElement; [...row.querySelectorAll('button')].pop().setAttribute('data-shot', 'off'); let sec = h.parentElement; sec.setAttribute('data-shot', 'sec')"
+eval = "const all = [...document.querySelectorAll('body *')].filter(e => e.offsetParent); const leaf = t => all.filter(e => e.textContent.trim() === t && ![...e.children].some(c => c.textContent.trim() === t))[0]; const h = [...document.querySelectorAll('h3')].find(e => e.textContent.trim() === 'Packages'); h.scrollIntoView({block: 'start'}); for (let p = h.parentElement; p; p = p.parentElement) if (p.scrollHeight > p.clientHeight && getComputedStyle(p).overflowY !== 'visible') { p.scrollTop -= 64; break } h.setAttribute('data-shot', 'head'); const end = all.filter(e => e.textContent.includes('Hubs you made here are trusted') && ![...e.children].some(c => c.textContent.includes('Hubs you made here are trusted')))[0]; end.setAttribute('data-shot', 'end'); leaf('Wants').setAttribute('data-shot', 'wants'); leaf('You have').setAttribute('data-shot', 'have'); let row = leaf('julixplot'); while (!row.querySelector('button')) row = row.parentElement; [...row.querySelectorAll('button')].pop().setAttribute('data-shot', 'off'); all.filter(e => e.tagName === 'BUTTON' && e.textContent.trim().startsWith('Make a package'))[0].setAttribute('data-shot', 'make')"
 
 [[step]]
 sleep = 2

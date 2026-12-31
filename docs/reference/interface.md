@@ -19,7 +19,7 @@ The strip at the top: the menus, the hub you work in, and what is going on.
 | Part | What it does |
 | --- | --- |
 | **File**, **Edit**, **View**, **Note**, **Help** (1) | The menus. [[reference/commands\|Commands]] lists every entry. A grey one says why you can't use it now. |
-| The sign before the hub's name (2) | Shows the hub and closes it. In a Paperboat window it opens the list of all your hubs. |
+| The sign before the hub's name (2) | Shows the hub and closes it. In a Paperboat window it opens the list of all your hubs. In a shared hub it has **Sign out**, and **Open hub page** when the hub is shared through Paperboat. |
 | The hub's name (3) | Shows **Files**. Red words beside the name count [[guides/share/sync-with-a-cloud-folder\|conflict copies]]. |
 | **New note** (4) | Makes a note in the folder of the open one. The arrow beside it has **From a template…** |
 | Discs with letters (5) | The people in a [[guides/share/work-in-a-shared-hub\|shared hub]]. The list behind them says who has which note open, and takes you there. |
@@ -90,7 +90,7 @@ A right-click on a tab has **Close**, **Close others**, **Close to the right**, 
 
 ## Files panel
 
-The files of the hub as a tree.
+The files of the hub as a tree. Drag files or folders from your computer onto a folder here to [[guides/organise/manage-files#add-files-from-your-computer|copy them in]].
 
 ![A tree of files, and a menu with Collapse all, All files, Order and Trash.](../shots/malachite-interface-files-light.webp)
 
@@ -155,12 +155,15 @@ The open note, as you read it and edit it.
 | The tabs (1) | The files you have open. The one in italics is a [preview](#tabs) |
 | The path (2) | Where the file is in the hub |
 | *saved* (3) | *saving…* while Malachite writes, and why if it can't. *sealed* on a sealed note, *read-only* in an example |
+| **Slides** | Shows the note [[guides/share/show-slides\|as slides]]. It is grey until the note has a `---` line. |
+| **Present** in the foot | While the note shows as slides, [[guides/share/show-slides#present-the-slides\|shows them one at a time]] on the whole screen |
 | **Seal…** (4) | [[guides/organise/seal-a-note\|Seals the note]] |
 | The properties (5) | [[guides/write/add-properties\|Facts about the note]], with **Add property** (6) |
 | The foot (7) | The number of words, cells, backlinks and links. Point at it for its buttons. |
 | **←** and **→** in the foot | Go back to the notes you looked at before, up to a hundred, and forward again |
 | **−** and **+** in the foot | The size of the text, from 80 to 160 % |
 | **Back to the note** in the foot | Leaves the [Markdown source](#edit-source) |
+| **Slide settings…** in the foot | While the note shows as slides, the foot says which one is in the middle, and has their [[guides/share/show-slides#change-how-the-slides-look\|settings]] |
 
 When another program has changed a [[guides/organise/seal-a-note#what-a-seal-doesn-t-stop|sealed]] note, a line below its path says so.
 
@@ -295,7 +298,7 @@ There are more ways to the same window:
 
 ## About Malachite
 
-{menu}`Help > About Malachite` shows the version, the version of Paperboat below it, the format of the hub, and the software that Malachite is built on. **Copy version info** is for a report of a fault. **Check for updates** opens the list of versions on GitHub, with what is new in each.
+{menu}`Help > About Malachite` shows the version, the version of Paperboat below it, the format of the hub, and the software that Malachite is built on. **Copy version info** is for a report of a fault. **Check for updates** opens the list of versions on GitHub, with what is new in each; a guest of a shared hub doesn't have it.
 
 ## Malachite stopped
 
@@ -305,12 +308,16 @@ This window shows when Malachite, the program behind the page, doesn't answer. F
 | --- | --- |
 | *Malachite isn't answering* | It restarts, or the computer was asleep. Wait, or press **Try now**. |
 | *Malachite stopped* | It ended, or another program answers at its address. Start Malachite again, and **Reload** if the window offers it. |
-| *Another hub is open* | Somebody opened another hub in the same Malachite. Open the first one again, or **Reload** to go to the new one. |
-| *Sign in again*, *The hub is closed* | You are in somebody's shared hub: your sign-in ended, or they closed the hub |
+| *Access ended*, *The hub is closed* | You are in somebody's shared hub: your sign-in ended (**Sign in, in a new tab**), or they closed the hub |
+| *Taken out of this hub* | The host removed you from a shared hub, and the window says who |
 
 Below the text stands what you typed and Malachite couldn't save, each file with a **Copy** button. It is saved as soon as Malachite answers again.
 
+All windows of one Malachite show the same hub. When another window opens another one, or closes yours, a window with text that isn't saved asks: *Your changes to drain-test.md aren't saved*. **Go back to** and the name of your hub opens it again and saves them. **Discard changes** gives them up and goes on with what is open. When the way back fails, **Copy** takes the text to the clipboard.
+
 ## Dialogs for hubs
+
+The windows that open over your work come in a few fixed sizes. Their title and keys stay in place, and only what is between them scrolls.
 
 ### New hub
 
@@ -342,7 +349,7 @@ Asks where a package or a website goes. A Paperboat window shows the system's di
 
 ### Open an example of a package you don't have
 
-Some [[guides/organise/open-an-example|examples]] belong to a package. The dialog says what the package adds to Paperboat. **Install and open** installs it for you and then opens the example.
+Some [[guides/organise/open-an-example|examples]] belong to a package. The dialog says what the package adds to Paperboat. **Install and open** installs it for you and then opens the example. When the example needs another package as well, that one is offered next. With a hub of yours open, the package is also added to the hub's [[guides/organise/manage-hub-packages#name-a-package-in-your-own-hub|list of packages]].
 
 ## Dialogs for files
 
@@ -365,17 +372,19 @@ For a note that is in the trash or deleted, **Save** asks for a name to save it 
 
 {menu}`File > Close hub`, **Open recent**, **Open folder…** and **New hub…** close the hub in every window of it, so the dialog asks about what your other windows haven't saved too. When one of them doesn't answer, the dialog says so. With no file to name, it is called *Leave the hub?*, with **Leave** and **Cancel**.
 
-Closing Malachite's window asks a question with the same three buttons, which names the file in its title: see [[guides/write/edit-a-note#save-and-undo|Save and undo]].
+Closing Malachite's window asks a question with the same three buttons, which names the file in its title: see [[guides/write/edit-a-note#save-and-undo|Save and undo]]. It comes for a drawing or a picture that isn't saved too.
 
 ### A file changed on disk
 
-Another program wrote to a line in which you have typed as well.
+Another program wrote to a line in which you have typed as well, or somebody changed a [[guides/write/draw-a-diagram#save-a-drawing|drawing]] that you have drawn on.
 
 | Button | What happens |
 | --- | --- |
 | **Load from disk** | The other lines are taken there. Your changes in the rest of the file stay. |
 | **Keep mine** | Yours are saved over them. The file as it was stays in its [[guides/organise/restore-a-version\|versions]]. |
 | **Not now** | Nothing is written. Malachite asks again when you type on or save. |
+
+When **Keep mine** in another window replaced words of yours, your window says *Your changes to drain-test.md were replaced*, with **Show them**.
 
 ### New file
 

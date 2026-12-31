@@ -27,7 +27,7 @@ README.txt               how to show the folder
 
 The address of the website opens `index.html`, the page of `index.md`. When the hub has another [[reference/reader-settings#start|start page]], it leads on to that one.
 
-Text, formulas, plots and the saved results of cells are on the pages themselves. On a phone a plot is drawn for the narrow screen, so that you can read its numbers. Where the path above a page is too long for the screen, *…* takes the place of its first parts, and the page keeps its name. Pictures, videos, 3D models and other files come along when a page shows them. Everything else stays at home: the data file behind a plot, files that no page shows, the version history, and all of `.paperboat/`. A link to a file that isn't part of the website becomes plain text there.
+Text, formulas, plots and the saved results of cells are on the pages themselves. A plot of a CSV file or a results file, and a figure of a cell, stay live: your readers zoom into them, measure in them and hide lines. On a phone a plot is drawn for the narrow screen, so that you can read its numbers; a finger that goes up or down scrolls the page past it, one that goes sideways moves it in time, and two fingers zoom into it. Where the path above a page is too long for the screen, *…* takes the place of its first parts, and the page keeps its name. Pictures, videos, 3D models and other files come along when a page shows them. The data behind a live plot comes along too, so whoever reads the site can read it: the whole CSV file, or every signal and event of a results file. The [[guides/share/export-a-note#plots-in-the-file|limits of an exported note]] hold for each page. Everything else stays at home: files that no page shows, the version history, and all of `.paperboat/`. A link to a file that isn't part of the website becomes plain text there.
 
 To keep a note or a folder out, add it to **Hidden** in {menu}`Settings > Hub > Reader`.
 
@@ -47,7 +47,7 @@ The folder is written all the same. The command ends with exit code 1 when there
 
 ## Show it on your computer
 
-You can open `index.html` with a double click. The pages and their links work, but a browser doesn't run the search from a file. For that, start a small web server and open `http://localhost:8000`:
+You can open `index.html` with a double click. The pages and their links work, but a browser doesn't run the search from a file, and the plots are still pictures. For both, start a small web server and open `http://localhost:8000`:
 
 ```sh
 python3 -m http.server --directory ~/rig-guide-site 8000
@@ -62,7 +62,7 @@ python3 -m http.server --directory ~/rig-guide-site 8000
 | *… is inside Rig guide: export the site to a folder outside the hub* | The pages would become files of the hub. Choose a folder somewhere else. A symbolic link that leads into the hub is refused as well. |
 | *… couldn't be read: permission is denied* | You may not read this note, so nothing was exported. Change its permissions, or add it to **Hidden**. |
 | *… holds files no export made* | Choose an empty folder or one from an earlier export. |
-| **Open in browser** shows pages without contents and search | The contents and the search are in files beside the pages, and Malachite lets a page read those only in a hub that you trust. Turn on **Trust this hub** in {menu}`Settings > Hub > Packages`. On your own web server the pages work without it. |
+| **Open in browser** shows pages without contents and search, with still plots | They come from files beside the pages, and Malachite lets a page run and read those only in a hub that you trust. Turn on **Trust this hub** in {menu}`Settings > Hub > Packages`. On your own web server the pages work without it. |
 | A note is missing | It is under **Hidden** in the reader's settings, or **Other pages** is set to **Hidden** there and no contents list names the note. |
 
 ## See also

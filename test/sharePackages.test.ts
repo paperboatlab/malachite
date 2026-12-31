@@ -343,3 +343,141 @@ test("while hub.toml can't be read, packages stay closed: by the last list read,
     }
   }
 });
+
+test("someone on another computer is told what the hub needs and this computer hasn't, and nothing says where", {
+  skip,
+}, async () => {
+  const cli = path.join(tmp, "paperboat-needs"),
+    rows = (root: string) => [
+      {
+        kind: "package",
+        name: "mytools",
+        range: "0.2.0",
+        state: "missing",
+        have: null,
+        from: null,
+        path: `${root}/packages/mytools`,
+        install: { package: "mytools", version: "0.2.0", update: false, path: `${root}/packages/mytools` },
+      },
+      {
+        kind: "package",
+        name: "optimization",
+        range: "^0.2",
+        state: "old",
+        have: "0.1.0",
+        from: "index:paperboat",
+        install: { package: "optimization", version: "0.2.0", update: true, index: "paperboat" },
+      },
+      { kind: "package", name: "met", range: "^1", state: "ok", have: "1.0.0", from: "index:paperboat", install: null },
+      {
+        kind: "package",
+        name: "lost",
+        range: "^1",
+        state: "unknown",
+        have: null,
+        from: null,
+        install: null,
+        why: `${root}: no`,
+      },
+    ];
+  const t = await shared({
+    "a.md": "# A\n",
+    "packages/mytools/paperboat-package.toml": '[package]\nname = "mytools"\n',
+  });
+  const before = process.env.PAPERBOAT_BIN;
+  try {
+    const root = path.dirname(t.at("a.md"));
+    fs.writeFileSync(cli, `#!/usr/bin/env node\nconsole.log(${JSON.stringify(JSON.stringify(rows(root)))});\n`, {
+      mode: 0o755,
+    });
+    process.env.PAPERBOAT_BIN = cli;
+    const [status, answer] = await t.eve("POST", "/api/hub/packages/check");
+    assert.equal(status, 200, JSON.stringify(answer));
+    const row = (name: string, range: string, state: string, have: string | null) => ({
+      kind: "package",
+      name,
+      range,
+      state,
+      have,
+      from: null,
+      install: { package: name, version: "", update: state === "old" },
+    });
+    assert.deepEqual(answer, {
+      notice: [row("mytools", "0.2.0", "missing", null), row("optimization", "^0.2", "old", "0.1.0")],
+      trusted: false,
+    });
+    // installing stays the sharing computer's
+    for (const url of ["open", "install", "answer", "ask"])
+      refused(await t.eve("POST", `/api/hub/packages/${url}`, { package: "optimization" }), "share-closed", url);
+  } finally {
+    process.env.PAPERBOAT_BIN = before;
+    await t.close();
+  }
+});
+
+/** A `paperboat` for one test: `script` (node) is what it does, `starts` how often it was run. */
+async function withCli(name: string, script: string, run: (starts: () => number) => Promise<void>) {
+  const cli = path.join(tmp, name),
+    said = `${cli}.starts`,
+    before = process.env.PAPERBOAT_BIN;
+  fs.writeFileSync(
+    cli,
+    `#!/usr/bin/env node\nrequire("node:fs").appendFileSync(${JSON.stringify(said)}, "x");\n${script}`,
+    {
+      mode: 0o755,
+    },
+  );
+  process.env.PAPERBOAT_BIN = cli;
+  try {
+    await run(() => (fs.existsSync(said) ? fs.readFileSync(said, "utf8").length : 0));
+  } finally {
+    process.env.PAPERBOAT_BIN = before;
+  }
+}
+
+test("a check that fails tells someone on another computer nothing of what the command said", { skip }, async () => {
+  const t = await shared({ "a.md": "# A\n" });
+  try {
+    const place = path.join(tmp, "their-folder");
+    await withCli(
+      "paperboat-fails",
+      `console.error(${JSON.stringify(`can't read ${place}`)});\nprocess.exit(1);\n`,
+      async (starts) => {
+        const answer = await t.eve("POST", "/api/hub/packages/check");
+        assert.deepEqual(answer, [200, { notice: [], trusted: false }]);
+        assert.equal(starts(), 1);
+      },
+    );
+  } finally {
+    await t.close();
+  }
+});
+
+test("asks from another computer while a check runs wait for its answer: one start of the command", {
+  skip,
+}, async () => {
+  const t = await shared({ "a.md": "# A\n" });
+  try {
+    const release = path.join(tmp, "release"),
+      rows = [{ kind: "package", name: "tools", range: "^1", state: "missing", have: null, from: null, install: null }];
+    // it answers once the test lets it
+    const script = `const fs = require("node:fs");
+const wait = () => fs.existsSync(${JSON.stringify(release)}) ? console.log(${JSON.stringify(JSON.stringify(rows))}) : setTimeout(wait, 50);
+wait();
+`;
+    await withCli("paperboat-slow", script, async (starts) => {
+      const asks = [1, 2, 3].map(() => t.eve("POST", "/api/hub/packages/check"));
+      await new Promise((r) => setTimeout(r, 1000));
+      assert.equal(starts(), 1);
+      fs.writeFileSync(release, "");
+      for (const [status, answer] of await Promise.all(asks))
+        assert.deepEqual([status, answer.notice.map((r: { name: string }) => r.name)], [200, ["tools"]]);
+      assert.equal(starts(), 1);
+      // once it has answered, the next ask checks again
+      await t.eve("POST", "/api/hub/packages/check");
+      assert.equal(starts(), 2);
+    });
+  } finally {
+    await t.close();
+  }
+});

@@ -117,10 +117,10 @@ async function draw(
       lines = names.length ? namesHtml(names) : "";
     return {
       ...known,
+      // none over a slide's plot, as the window has none there
+      title: !card && typeof title === "string" && title ? `<div class="rd-plot-title">${esc(title)}</div>` : undefined,
       svg: narrow
-        ? (typeof title === "string" && title ? `<div class="rd-plot-title">${esc(title)}</div>` : "") +
-          twice(drawn, marked(narrow.svg, "rd-plot-small", `${id}-small`, `Plot of ${label}`)) +
-          lines
+        ? twice(drawn, marked(narrow.svg, "rd-plot-small", `${id}-small`, `Plot of ${label}`)) + lines
         : lines + drawn,
     };
   } catch (e) {

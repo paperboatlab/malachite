@@ -16,6 +16,10 @@ A command that can't run now is grey and says what is missing, such as *open a n
 | **Copy link**, **Copy path** | A link looks like `[[Drain test]]`, a path like `reports/Drain test.md`. |
 | **All files** | [[guides/organise/manage-files#choose-what-files-shows\|Choose what Files shows]] lists what is left out otherwise. |
 | **Edit source** | While you see the source, the command is called **Back to the note**. |
+| **Slides** | [[guides/share/show-slides\|Show a note as slides]]. It is grey until the note has a `---` line. While the slides show, **Edit source**, **Find** and the text size are grey. |
+| **Present** | [[guides/share/show-slides#present-the-slides\|Present the slides]] on the whole screen. It is grey until the note has a `---` line. |
+| **Insert callout** | A [[reference/note-syntax#callouts\|callout]] at the cursor, and the list of its kinds |
+| **Insert Julia cell**, **Restart the Julia session**, and the same for Python | They are there only for the [[guides/run/run-cells\|languages your computer can run]]. |
 | **Bigger note text**, **Smaller note text** | The size goes from 80 % to 160 %. |
 | **New note from a template…** | A [[guides/write/create-a-note\|template]] comes with a package. |
 | **Insert table**, **Insert algorithm**, **Insert diagram** | Each has a page: [[guides/write/make-a-table\|Make a table]], [[guides/write/write-an-algorithm\|Write an algorithm]], [[guides/write/draw-a-diagram\|Draw a diagram]]. |
@@ -63,6 +67,7 @@ Some commands are in no menu. Press {kbd}`Ctrl K` and type a word of their name:
 | **Open in reader** | Opens the hub [[guides/share/read-a-hub\|as a book]], at this note |
 | **Export hub as a site…** | Writes the hub as a [[guides/share/export-a-site\|website]] |
 | **Export note as HTML…** | Writes the note as [[guides/share/export-a-note\|one page]] that any browser opens |
+| **Export note as PDF…** | Makes [[guides/share/export-a-note#make-a-pdf\|pages to print or send]] of the note |
 | **Open example:** and its name | Opens an [[guides/organise/open-an-example\|example]] of your packages |
 
 [[guides/see-results/search-a-hub|Search a hub]] shows what else the field finds.

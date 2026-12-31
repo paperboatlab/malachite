@@ -2,6 +2,7 @@
 // every exported id is used; the page's toasts and the server's refusals take their words from the catalogue
 // (shared/messages.ts), never inline; docs/export/ is as the code makes it, and --check says when it isn't. The F1 key
 // itself, in the page: f1.test.ts.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

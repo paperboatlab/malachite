@@ -259,7 +259,7 @@ async function round(t: TestContext, seed: number) {
       say(`${w.name} is asked: ${pick}`);
       const key = w.page.getByRole("dialog").getByRole("button", { name: new RegExp(`^${pick}`) });
       await key.click({ timeout: 2000 }).catch(() => say(`${w.name}: the question went`));
-    } else if (asked === "Sign in again") {
+    } else if (asked === "Access ended") {
       const tab = await w.page.context().newPage();
       await tab
         .goto(shared, { timeout: 4000 })
@@ -635,6 +635,12 @@ async function round(t: TestContext, seed: number) {
         people.connected().map((p) => p.name),
       )) {
         say(what);
+        busy = true;
+      }
+      // Nor do steps asked for by socket show in any of that. A reply the network took is given up after 10 s, and the
+      // window joins the note again: until then it reads the note as it was.
+      for (const request of pendingWebSockets.values()) {
+        say(`${request.by}: waiting for steps over the socket`);
         busy = true;
       }
       quiet = busy ? 0 : quiet + 1;

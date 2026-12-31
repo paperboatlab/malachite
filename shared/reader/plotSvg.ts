@@ -5,22 +5,8 @@
 // shortcut: lines only, no legend past the names.
 
 import { figureSvg, padded, type SvgFigure } from "@paperboatlab/ui/results";
+import { plotOf } from "./csv.ts";
 import { idOf, INKS, marked, NARROW, namesHtml, thinDrawing, twice } from "./plotNarrow.ts";
-
-/** A CSV's numeric columns against its first, or null when it has none to plot (as the page's `plotOf`). */
-export function plotOf(text: string): { x: number[]; xlabel: string; series: { label: string; y: number[] }[] } | null {
-  const lines = text.trim().split(/\r?\n/);
-  if (lines.length < 3) return null;
-  const head = lines[0].split(",").map((h) => h.trim());
-  const rows = lines.slice(1).map((l) => l.split(",").map(Number));
-  const x = rows.map((r) => r[0]);
-  if (!x.every(Number.isFinite)) return null;
-  const series = head
-    .slice(1)
-    .map((label, i) => ({ label, y: rows.map((r) => r[i + 1]) }))
-    .filter((s) => s.y.every(Number.isFinite));
-  return series.length ? { x, xlabel: head[0], series } : null;
-}
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -29,9 +15,13 @@ const colour = (i: number) => INKS.series[i % INKS.series.length]!;
 
 type Plot = NonNullable<ReturnType<typeof plotOf>>;
 
-/** The least and greatest of `values`, one by one: a long file has more than a call takes as arguments. */
+/** The least and greatest of `values` that are numbers, one by one: a long file has more than a call takes as
+ * arguments. */
 const extent = (values: number[]): [number, number] =>
-  values.reduce(([lo, hi], v) => [Math.min(lo, v), Math.max(hi, v)], [Infinity, -Infinity]);
+  values.reduce(
+    ([lo, hi], v) => (Number.isFinite(v) ? [Math.min(lo, v), Math.max(hi, v)] : [lo, hi]),
+    [Infinity, -Infinity],
+  );
 
 /** The kit's figure of a CSV's plot: its lines against the first column, on one axis. */
 function figureOf({ x, xlabel, series }: Plot): SvgFigure {

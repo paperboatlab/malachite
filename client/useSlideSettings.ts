@@ -1,8 +1,8 @@
 // A note's slides file (server/slides.ts), its settings and its arranged slides: read as the note with slides shows,
 // and again when a slides file changes, whoever changed it. A change shows at once; the footer's words are sent once the
-// typing pauses, and what still waits goes with the note it was typed for. A block moved or resized by hand, and
-// "Arrange by itself", are steps of the window's undo, the one history views and icons are steps of: recorded as the
-// change is made, dropped when the server refuses it, and each taken only while its note shows as slides.
+// typing pauses, and what still waits goes with the note it was typed for, or with the page. A block moved or resized
+// by hand, and "Arrange by itself", are steps of the window's undo, the one history views and icons are steps of:
+// recorded as the change is made, dropped when the server refuses it, and each taken only while its note shows as slides.
 import type { FileStep } from "@paperboatlab/ui/files";
 import { baseName } from "@paperboatlab/ui/workspace";
 import { useEffect, useRef, useState } from "react";
@@ -98,14 +98,21 @@ export function useSlideSettings(path: string | undefined, fail: (e: Error) => v
         },
       );
   };
-  const send = useRef(() => {});
-  send.current = () => {
+  const send = useRef((_leaving?: boolean) => {});
+  send.current = (leaving) => {
     const next = waiting.current;
     if (!next) return;
     waiting.current = null;
     clearTimeout(next.late);
+    // as the page goes: at once, in a request that outlives it, as the kit sends its settings then
+    if (leaving) return void api.setSlides(next.path, next.set, true).catch(() => {});
     post(next.path, next.set);
   };
+  useEffect(() => {
+    const go = () => send.current(true);
+    addEventListener("pagehide", go);
+    return () => removeEventListener("pagehide", go);
+  }, []);
   /** What is shown, with `change` made of it. */
   const show = (to: string, change: (was: SlideFile) => SlideFile) =>
     setKnown((was) => ({ path: to, settings: change(was.path === to ? was.settings : SLIDE_SETTINGS) }));

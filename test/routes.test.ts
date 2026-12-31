@@ -1,4 +1,5 @@
 // The API's route tables (server/routes/): each route in one table only, so none hides another when serve joins them.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cellRoutes } from "../server/routes/cellRoutes.ts";

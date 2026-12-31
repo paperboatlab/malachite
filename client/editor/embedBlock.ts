@@ -103,16 +103,29 @@ export class EmbedView implements NodeView {
       setTimeout(() => {
         if (!this.closed) this.slots?.pick?.(this.dom, this.slot());
       });
-    // a click on an embed (not on what is in it: a button, a link, a player, the caption, a diagram, a 3D file, a results
-    // plot) picks another
+    // a click on an embed (not on what is in it: a button, a link, a player, the caption; a drawing, which the click is
+    // for: a plot, a figure or a picture of a run, a flow, a diagram, a 3D file, a picture in an embedded note) picks
+    // another. A drag ends in a click too, a plot turned or words selected: that one picks nothing
+    let press: PointerEvent | undefined,
+      dragged = false;
+    this.dom.addEventListener("pointerdown", (e) => ([press, dragged] = [e, false]), true);
+    this.dom.addEventListener(
+      "pointermove",
+      (e) => {
+        if (press && e.buttons && Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) > 4) dragged = true;
+      },
+      true,
+    );
     this.dom.addEventListener("click", (e) => {
       const a = this.node.attrs as EmbedAttrs;
       if (
+        dragged ||
         !this.view.editable ||
         this.closed ||
         a.draft ||
         (e.target as Element).closest(
-          "button, a, input, textarea, select, video, audio, iframe, .dg-fig, .dg-surf, .mesh-view, .pb-results, .media:not(.img)",
+          "button, a, input, textarea, select, video, audio, iframe, .media:not(.img), " +
+            ".screen, .fplot, .pb-results, .fp-wrap, .fp-subsystem, .dg-fig, .dg-surf, .mesh-view, .notebody img",
         )
       )
         return;

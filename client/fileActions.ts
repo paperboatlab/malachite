@@ -1,5 +1,5 @@
 // The file tree's actions: undo in Files (a move, the trash and a new file as the window's steps), New note and From template, rename, move, trash, copy path, Open in, and a tab's menu.
-import { commandKey, dialogOpen, holdKeys, type useToasts } from "@paperboatlab/ui";
+import { commandKey, dialogOpen, type HeldKeys, holdKeys, type useToasts } from "@paperboatlab/ui";
 import type { EditorView } from "@codemirror/view";
 import { type DocStates, tabMenu } from "@paperboatlab/ui/editor";
 import {
@@ -108,7 +108,7 @@ export type FileActionsOf = {
 /** The editor of a file just made has the caret, under what the file starts with (in the body of a module or a model), and
  *  the words held until then. They go in as one change: the editor is still being set up, and would lose what is typed
  *  into its page now. With Vim's or Helix's keys (not `plain`) they would be commands, and are dropped. */
-export function typeHeld(v: EditorView, release: (replay?: boolean) => void, plain: boolean) {
+export function typeHeld(v: EditorView, release: HeldKeys, plain: boolean) {
   const text = v.state.doc.toString(),
     end = text.lastIndexOf("\nend"),
     at = end < 0 ? text.length : end;
@@ -302,15 +302,16 @@ export function useFileActions(o: FileActionsOf) {
   // focus was left on the page, and what the user typed next went nowhere). What is typed from the name's Enter until
   // then is held (the kit's holdKeys) and typed there: meanwhile the old note's editor has the focus back, and keys
   // typed at once went into it. So does a table's or a script's editor; a diagram takes no caret: they are dropped.
-  const made = useRef<{ path: string; release: (replay?: boolean) => void } | null>(null);
+  const made = useRef<{ path: string; release: HeldKeys } | null>(null);
   /** The keys typed after Enter are held until the new note is ready (or the creation fails), however long that takes
    *  (malachite#272: the kit's default let go after 3 s, and what was typed went nowhere); the limit is only for a hold
-   *  that nothing ends (a minute and a half: the note never came). */
+   *  that nothing ends (a minute and a half: the note never came). A dialog that takes the focus meanwhile ends it too
+   *  (malachite#958, the kit's `taken`), and the file on its way takes no focus when it comes. */
   const holdTyping = () => holdKeys({ ms: HOLD_MS });
-  const madeNote = (release: (replay?: boolean) => void, text: boolean) => (r: { path: string; expect?: unknown }) => {
+  const madeNote = (release: HeldKeys, text: boolean) => (r: { path: string; expect?: unknown }) => {
     reload();
     made.current?.release(false);
-    if (text) {
+    if (text && !release.taken) {
       const mine = { path: r.path, release };
       made.current = mine;
       setTimeout(() => {
@@ -329,7 +330,7 @@ export function useFileActions(o: FileActionsOf) {
       made.current = null;
     }
   }, [current]);
-  const notMade = (release: (replay?: boolean) => void) => (e: unknown) => {
+  const notMade = (release: HeldKeys) => (e: unknown) => {
     release(false);
     fail(e);
   };
@@ -342,14 +343,14 @@ export function useFileActions(o: FileActionsOf) {
         ok: "Create",
         choices: { label: "Type", options: newFileTypes(apps), value: type },
         run: (name, chosen = ".md") => {
-          const release = holdTyping();
+          const hold = holdTyping();
           const ext = newFileType(name, chosen, apps);
           // a note's name is its title: a typed `.md` is no part of it
           return (
             ext === ".md"
               ? api.create(dir, name.trim().replace(/\.md$/i, ""))
               : api.createFile(newFilePath(dir, name, ext))
-          ).then(madeNote(release, ext !== ".diagram.svg"), notMade(release));
+          ).then(madeNote(hold, ext !== ".diagram.svg"), notMade(hold));
         },
       }),
     [current, open, reload, fail, apps, fileSteps],
@@ -379,10 +380,8 @@ export function useFileActions(o: FileActionsOf) {
       label: "Name",
       ok: "Make the note",
       run: (name) => {
-        const release = holdTyping();
-        return api
-          .createFrom(dir, name, { name: t.name, file: t.file })
-          .then(madeNote(release, true), notMade(release));
+        const hold = holdTyping();
+        return api.createFrom(dir, name, { name: t.name, file: t.file }).then(madeNote(hold, true), notMade(hold));
       },
     });
   };

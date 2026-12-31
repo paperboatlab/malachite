@@ -2,7 +2,7 @@
 import type { EditorView } from "@codemirror/view";
 import { readStored, type useToasts } from "@paperboatlab/ui";
 import { type DocStates, reloadText } from "@paperboatlab/ui/editor";
-import { sharedHub } from "./guest.ts";
+import { guest, sharedHub } from "./guest.ts";
 import { mergeView } from "@paperboatlab/collab/merge/view";
 import type { Needs } from "@paperboatlab/ui/packages";
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef } from "react";
@@ -172,8 +172,10 @@ export function useHubLoad(o: HubLoadOf) {
         if (v.conflicts.length === 1) show(toast("malachite.msg.conflict-copy", { hub: v.name, files }));
         else if (v.conflicts.length)
           show(toast("malachite.msg.conflict-copies", { count: v.conflicts.length, hub: v.name, files }));
-        // its packages: its own installed for you when it is yours, else asked; none without the CLI
+        // its packages: its own installed for you when it is yours, else asked; none without the CLI. Someone on another
+        // computer installs nothing: what the hub needs and the sharing computer hasn't is said
         needs.keep([]);
+        if (guest) return needs.ask(NEEDS, (needsHub.current = v.name));
         api.hubPackagesOpen().then(
           (o) => {
             needsHub.current = o.hub;
@@ -238,7 +240,7 @@ export function useHubLoad(o: HubLoadOf) {
           // saved while it was on its way: what was read may be from before
           if (disk && onDisk(p) !== was) return load(p, true);
           const same = noteRef.current?.path === p;
-          // still on screen from before a file that never came, and written by another since: a change on disk too
+          // on screen already (its file renamed, say) and written by another since: a change on disk too
           const behind = same && draft.current?.path !== p && onDisk(p) === was && n.text !== was;
           if ((disk || behind) && same && !live.current(p)) {
             if (modeRef.current === "source") {
@@ -281,8 +283,9 @@ export function useHubLoad(o: HubLoadOf) {
   );
   useEffect(() => {
     setRuns({});
-    // only the shown file's text is held: one still there when the file asked for after it never came would show as it
-    // was on coming back, and the next edit save it over what another program wrote meanwhile
+    // only the shown file's note or text is held: one still there when the file asked for after it never came would show
+    // as it was on coming back, and the next edit save it over what another program wrote meanwhile
+    setNote((n) => (n?.path === current ? n : null));
     setPlain((f) => (f?.path === current ? f : null));
     load(current);
   }, [current, load]);

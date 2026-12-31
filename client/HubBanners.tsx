@@ -3,6 +3,7 @@ import { type Example, ExampleBanner, examplePackage, type useToasts } from "@pa
 import { type Needs, type NeedsEntry, NeedsNotice, needMet } from "@paperboatlab/ui/packages";
 import { tilde } from "@paperboatlab/ui/workspace";
 import { api } from "./api.ts";
+import { guest } from "./guest.ts";
 import { HELP, toast } from "./help.ts";
 import { opened } from "./hubFlow.ts";
 import { NEEDS } from "./hubNeeds.ts";
@@ -46,6 +47,7 @@ export function HubBanners(o: HubBannersProps) {
       {hubNeeds && !hubNeeds.hidden && !ro && (
         <div data-help={HELP["hub-needs"]} style={{ display: "contents" }}>
           <NeedsNotice
+            guest={!!guest}
             {...noticeWords(hubNeeds.ctx, hubNeeds.rows.filter((r) => !needMet(r)).length)}
             needs={hubNeedRows(hubNeeds.rows)}
             allFrom={1}

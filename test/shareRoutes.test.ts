@@ -1,5 +1,6 @@
 // What others may ask of a hub shared with --share (server/shareRoutes.ts): every route of the server is in one of its
 // three lists. A new route in none fails here, and is refused to others until someone decides.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";

@@ -1,7 +1,7 @@
-// What an embed of a note, a CSV or a Modelica file shows.
+// What an embed of a note or a Modelica file shows; a CSV's is csvRead.test.ts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { csvRows, headings, modelica, section } from "../client/embedContent.ts";
+import { headings, modelica, section } from "../client/embedContent.ts";
 
 const NOTE =
   "# E1\n\nIntro.\n\n## Result\n\nIt held.\n\n### Figures\n\n85.6°\n\n```md\n## Not a heading\n```\n\n## Next ##\n\nE2.\n";
@@ -19,18 +19,6 @@ test("a note's section: under its heading (any case), down to the next as high; 
   assert.equal(section(NOTE, " next "), "## Next ##\n\nE2.");
   assert.equal(section(NOTE, "Not a heading"), null);
   assert.equal(section("no headings", "x"), null);
-});
-
-test("a CSV's first rows and how many", () => {
-  assert.deepEqual(csvRows('t,"a b"\r\n0,1\n1,2\n\n2,3\n', 2), {
-    head: ["t", "a b"],
-    rows: [
-      ["0", "1"],
-      ["1", "2"],
-    ],
-    count: 3,
-  });
-  assert.deepEqual(csvRows(""), { head: [], rows: [], count: 0 });
 });
 
 test("a Modelica file: its class, kind, description and package; the classes inside; a word in a string isn't one", () => {

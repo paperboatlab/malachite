@@ -7,12 +7,14 @@ There are three ways:
 | You want to share | Use |
 | --- | --- |
 | The notes, with people on your network | `malachite --share`, on this page |
-| The hub with all its apps, over a safe SSH connection | `paperboat share <hub folder>`: [Share a hub](pb:paperboat/guides/hubs/share) in the Paperboat guide |
-| A hub that stays shared on a server, for people you invite with a link | From Paperboat 0.18.0 on, `paperboat share`: [Share a hub from a server](pb:paperboat/guides/hubs/share-from-a-server) in the Paperboat guide |
+| The hub with all its apps, for a while, with a developer code | `paperboat share <hub folder> --run-code`: [Share a hub](pb:paperboat/guides/hubs/share) in the Paperboat guide |
+| A hub that stays shared, for people you invite with a link | `paperboat share`: [Share a hub from a server](pb:paperboat/guides/hubs/share-from-a-server#who-can-reach-the-hub) in the Paperboat guide |
 
 With the first two, they sign in with a code, and the hub stays on your computer and is shared for as long as the command runs. You write in your own Malachite window as always. Your guests see your words and your cursor, and you see theirs.
 
-On a server, you say for each person whether they may run code, under **People** in the Launcher's **Hubs** window: see [Invite people and say what they may do](pb:paperboat/guides/hubs/invite).
+With `--run-code`, everybody who signs in may run any code on your computer. With links, you say for each person **Edit** or **Edit and run code**: see [Invite people and say what they may do](pb:paperboat/guides/hubs/invite). The command asks who may reach such a hub: people you invite from anywhere, people in your Tailscale network, or people on this network only, which needs no account and isn't encrypted.
+
+The address that Paperboat shares opens [the hub's page](pb:paperboat/guides/hubs/join#the-hubs-page), with a card for each app. **Open** on the card of Malachite opens the notes.
 
 > [!warning] Only on a network you trust
 > The connection of `malachite --share` is plain `http`. The code and the notes travel unencrypted, and somebody who listens on the network can read them. Use a private network such as Tailscale, and never open the port to the internet.

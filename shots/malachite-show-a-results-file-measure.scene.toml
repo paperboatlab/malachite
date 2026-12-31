@@ -47,13 +47,13 @@ place = "top"
 kind = "number"
 n = 2
 on = { text = "Time", in = { css = ".pm-embed" } }
-place = "left"
+place = "bottom"
 
 [[mark]]
 kind = "number"
 n = 3
 on = { css = ".pm-embed button[data-tip^=\"Measure\"]" }
-place = "top"
+place = "bottom"
 
 [[mark]]
 kind = "number"
@@ -73,5 +73,4 @@ place = "top"
 kind = "number"
 n = 6
 on = { css = ".pm-embed .pb-plot-morekey" }
-place = "right"
-dx = 14
+place = "bottom"

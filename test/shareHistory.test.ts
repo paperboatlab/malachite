@@ -534,6 +534,7 @@ test("every open route that isn't a read says how its change is kept, or that it
   // that asked (which saves it as any file it uploads); a live
   // request changes no file: the note is written by live.ts, each person's part under their own name
   const NONE = new Set([
+    "POST /api/hub/packages/check",
     "POST /api/trash/delete",
     "POST /api/trash/empty",
     "POST /api/versions/checkpoint",

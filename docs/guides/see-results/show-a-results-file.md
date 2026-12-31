@@ -39,24 +39,28 @@ The pump gives all it can, 2 l/min, for the first 37 s, until the level has reac
 
 ## Read values from the plot
 
-In the app, a bar above the plot has the tools for this. None of them changes the file.
+In the app, a plot has its controls around the drawing: above it a button for each line, below it a bar of tools. None of them changes the file.
 
-![A plot of a level that rises to 5 cm, with two cursors, a box with the difference between them, and a bar of buttons above it.](../../shots/malachite-show-a-results-file-measure-light.webp)
+![A plot of a level that rises to 5 cm, with two cursors, a box with the difference between them, a button for the signal above it and a bar of tools below it.](../../shots/malachite-show-a-results-file-measure-light.webp)
 
-*Where the run comes from (1), the three kinds of plot (2), **cursors** (3) and what they measure (4), the signals (5), and the menu with the export (6).*
+*Where the run comes from (1). Above the plot, a button for each line and **Add signal** (5). Below it, the three kinds of plot (2), **Measure** (3) with what its two lines measure (4), and **More**, with the export (6).*
+
+A button above the plot bears the name and the colour of its signal. A click hides the line, and a second click shows it again. **Add signal** lists the signals of the file: tick one to draw it in the same plot. A signal whose samples are vectors or matrices has one button, and a line for each element. The values at A and B name the elements by their places, such as `R[1,1]` for the first row and column of a matrix `R`.
 
 | To | Do this |
 | --- | --- |
-| Move the plot | Drag it |
-| Zoom | Hold {kbd}`Ctrl` and turn the wheel. Or choose **zoom** and drag a box around the part you want |
-| See everything again | Double-click the plot |
-| Measure | Press **cursors**, and drag the lines A and B. A small box says how far apart they are, in time and in each signal |
-| Look at other signals | Tick them under **signals**. A click on a name below the plot hides its curve |
-| Draw one signal over another | Tick both, and press **x–y**. The first one goes along the bottom |
-| See which frequencies are in a signal | Press **fft** |
-| Take the numbers or a picture along | Choose an entry under *Export* in the **⋮** menu of the plot: another results file, CSV, MAT for MATLAB, PNG or SVG |
+| Move the plot | Choose **Move**, and drag the plot |
+| Zoom | Hold {kbd}`Ctrl` and turn the wheel. Or choose **Zoom** and drag a box around the part you want |
+| See everything again | Press **Fit**, or double-click the plot |
+| Measure | Press **Measure**, and drag the lines A and B. A small box says how far apart they are, in time and in each signal |
+| Draw another signal too | Tick it under **Add signal** |
+| Draw one signal over another | Tick both, and choose **X–Y**. The first one goes along the bottom |
+| See which frequencies are in a signal | Choose **Frequency** |
+| Take the numbers or a picture along | Open **More** and choose an entry under *Export*: another results file, CSV, MAT for MATLAB, PNG or SVG |
 
 Try it on the level above. The two cursors start at 60 s and at 120 s, and the box says that the level falls by 0.144 cm in this minute.
+
+On a touch screen, a finger that goes up or down scrolls the page and leaves the plot as it is. A finger that goes sideways moves the plot in time, and two fingers zoom and move the plot alone.
 
 ## Know where a run comes from
 
@@ -105,16 +109,19 @@ Run it, and write `![[my-fill.pbr]]` below it. The plot has both signals, each w
 
 ## What readers get
 
-In the [[concepts/the-reader|reader]], on an [[guides/share/export-a-site|exported website]] and in a [[guides/share/export-a-note|note exported as HTML]], the plot is a still picture of the same view, with the same words above it. The file itself doesn't go along.
+On an [[guides/share/export-a-site|exported website]] and in a [[guides/share/export-a-note|note exported as HTML]], the plot stays a plot: your readers zoom into it, measure in it, and hide and show its signals, with the same words above it. For that, the page takes along the data of every signal and the events of the run, so whoever gets the page can read them. The log, the copies of the scripts and the parameters that a results file can hold don't go along.
+
+In the [[concepts/the-reader|reader's window]], in a [[guides/share/export-a-note#make-a-pdf|PDF]] and on paper the plot is a still picture of the same view.
 
 ## Troubleshooting
 
 | Problem | Cause and fix |
 | --- | --- |
-| *… its data is too long for a still picture* | The app draws a run of any length, but readers get no picture of a view with more than 32 MB of data. Zoom to the part that matters, choose **Results (.pbr), visible range…** in the **⋮** menu of the plot, and embed the new file. |
+| *… its data is too long for a still picture* | The app draws a run of any length, but readers get no picture of a view with more than 32 MB of data. Zoom to the part that matters, choose **Results (.pbr), visible range…** in **More**, and embed the new file. |
+| *A still picture: a plot is live up to 8 MB of data, …*, or *… the page's live plots … stop at 25 MB* | A page takes so much data along and no more. For a live plot, save the part that matters in the same way, and embed the new file. |
 | *… it isn't a results file, or it is damaged* | The file wasn't copied or written to its end. Save the run again. |
 | *… a newer Paperboat made it, or it isn't a results file* | Update Paperboat in the Launcher. |
-| *x–y takes two signals: pick another in Signals* | **x–y** draws one signal over another, and the plot shows only one. Tick a second one under **signals**. |
+| *x–y takes two signals: pick another with Add signal* | **X–Y** draws one signal over another, and the plot shows only one. Tick a second one under **Add signal**. |
 
 ## See also
 

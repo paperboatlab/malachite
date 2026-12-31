@@ -43,6 +43,10 @@ function meshScript(files: string[]): string {
 export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
+/** In the head of a page with live plots, run before anything is drawn: their places take the live plot's height from
+ *  the start (client/exported.css). With no script there is none, and the still picture keeps its own. */
+const PLOTS_LIVE = '<script>document.documentElement.classList.add("plots-live")</script>\n';
+
 /** The end of a page with live plots: each one's data, and the script. Base64 and esbuild's `<\/script` end no script. */
 function plotScript(taken: Map<string, Uint8Array>, script: string): string {
   if (!taken.size) return "";
@@ -136,7 +140,7 @@ export async function selfContained(
 <title>${esc(title)}</title>
 <style>${styles(body, css)}</style>
 <style>html,body{height:auto}body{margin:0}</style>
-${head ?? ""}</head>
+${plots.taken.size ? PLOTS_LIVE : ""}${head ?? ""}</head>
 <body>
 ${body}
 ${hasMesh(body) ? meshScript(scripts) : ""}${plotScript(plots.taken, script)}${figureScript(plots.figures, drawing)}</body>

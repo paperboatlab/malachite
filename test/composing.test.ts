@@ -90,7 +90,7 @@ test("Find a template: the Enter that takes a word stays in the field", { skip, 
       .getByRole("menuitem", { name: /From a template…/ })
       .click();
     const picker = page.getByRole("dialog", { name: "New note from a template" }),
-      find = picker.getByRole("textbox", { name: "Find a template" });
+      find = picker.getByRole("searchbox", { name: "Find a template" });
     await find.waitFor();
     const { write, written, its } = await inputMethod(page);
 

@@ -1,0 +1,56 @@
+version = 1
+app = "malachite"
+name = "malachite-show-slides-arrange"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=Level%20control%20review.md"
+[shots.crop]
+on = { css = ".slide[data-slide='2']" }
+pad = 10
+
+[open]
+launch = "malachite"
+folder = "slides/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 4
+
+[[step]]
+click = { text = "Slides" }
+
+[[step]]
+sleep = 4
+
+[[step]]
+eval = """document.querySelector('.slide[data-slide="2"]').scrollIntoView({block: 'center'})"""
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = """(() => {
+const slide = document.querySelector('.slide[data-slide="2"]'), img = slide.querySelector('img'), cell = img.closest('.board-cell'), grid = slide.querySelector('.board-grid');
+const r = cell.getBoundingClientRect(), s = slide.getBoundingClientRect(), dt = new DataTransfer();
+const at = (t, el, x, y) => el.dispatchEvent(new DragEvent(t, {bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y}));
+const x = r.x + r.width / 2, y = r.y + r.height / 2, dx = -1.7 * s.width / 12, dy = 1.8 * s.height / 8;
+at('dragstart', cell, x, y);
+// what the browser draws during a real drag, and a script's drag doesn't: the see-through copy under the pointer, and the pointer
+const ghost = img.cloneNode(), g = img.getBoundingClientRect();
+ghost.style.cssText = `position:fixed;z-index:99;pointer-events:none;opacity:.7;margin:0;max-width:none;object-fit:${getComputedStyle(img).objectFit};border-radius:${getComputedStyle(img).borderRadius};left:${g.x + dx}px;top:${g.y + dy}px;width:${g.width}px;height:${g.height}px`;
+const arrow = document.createElement('div');
+arrow.innerHTML = '<svg width="20" height="28" viewBox="0 0 20 28"><path d="M2 2v20.5l5-4.8 3.4 8 3.6-1.5-3.4-7.9h7z" fill="#000" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+arrow.style.cssText = `position:fixed;z-index:100;pointer-events:none;line-height:0;left:${x + dx - 2}px;top:${y + dy - 2}px`;
+window.__shown = () => document.body.append(ghost, arrow);
+window.__drag = {x: x + dx, y: y + dy, move: () => at('dragover', grid, x + dx, y + dy)};
+})()"""
+
+[[step]]
+sleep = 0.5
+
+[[step]]
+eval = """window.__drag.move(); window.__shown()"""
+
+[[step]]
+sleep = 1
