@@ -103,6 +103,7 @@ export type CommandsOf = {
     setFiles: (v: "important" | "all") => void;
     source: () => void;
     slides: () => void;
+    present: () => void;
     bigger: () => void;
     smaller: () => void;
     usual: () => void;
@@ -285,6 +286,15 @@ export function malachiteCommands(c: CommandsOf): Command[] {
         when: NOTE,
         ...needNote(c.separated || c.slides ? undefined : "no separator yet: type --- where the next slide begins"),
         run: c.on.slides,
+      },
+      {
+        id: "view.present",
+        label: "Present",
+        menu: "view",
+        group: "note",
+        when: NOTE,
+        ...needNote(c.separated ? undefined : "no separator yet: type --- where the next slide begins"),
+        run: c.on.present,
       },
       // the note's Markdown, raw (CodeMirror), and back: the one way to the source
       {
