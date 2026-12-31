@@ -310,7 +310,7 @@ export function Slide({
     <div
       className={`slide theme-${themeOf(background)}${background === "mint" ? " mint" : ""}${current ? " current" : ""}${footed ? " footed" : ""}`}
       data-slide={n}
-      style={pageStyle(width)}
+      style={pageStyle(width, settings.text)}
       onContextMenu={
         onMenu &&
         ((e) => {
@@ -376,7 +376,7 @@ export function Slide({
               held={!!onArrange}
               // a card has its place; a cell takes its height, down to the slide's foot at the most, until it is given one
               room={pxTall(x.block.kind === "cell" && !arranged ? SLIDE.rows - x.place.row : x.place.height)}
-              page={width}
+              page={`${width} ${settings.text}`}
               onHeight={(h) => measured(x.id, h)}
               onOver={(is) => overflows(x.id, is)}
               onOpen={() => onOpen(x.block.at)}
@@ -436,8 +436,8 @@ function Block({
   held: boolean;
   /** The px of the page it may take. */
   room: number;
-  /** The page's width. */
-  page: number;
+  /** The page's width and the size of its text: a change of either, and what a card holds is fitted anew. */
+  page: string;
   onHeight: (height: number) => void;
   onOver: (over: boolean) => void;
   onOpen: () => void;
@@ -465,7 +465,7 @@ function Block({
     watch.observe(body.current!);
     return () => watch.disconnect();
   }, []);
-  // its room changed (the words above it did) or the page's width: from the large size again
+  // its room changed (the words above it did) or the page or its text: from the large size again
   useLayoutEffect(() => setZoom(large), [room, page, large]);
   useLayoutEffect(() => measure.current(), [room, zoom]);
   // the editor would take a press on its words for its own, and the block could not be dragged by them

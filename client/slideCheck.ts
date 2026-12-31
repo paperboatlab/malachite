@@ -14,6 +14,7 @@ import {
   type SlideProblem,
   slideKeys,
   slidesOf,
+  type TextSize,
 } from "../shared/slides.ts";
 import type { BlockApi } from "./editor/BlockEditor.tsx";
 import { pageStyle, pxTall, pxWide, rowsOf } from "./slidePage.ts";
@@ -30,9 +31,10 @@ type Asked = { block: SlideBlock; columns: number; room: number };
 type Measured = { height: number; wide: boolean };
 
 /** Measures blocks as a slide draws them, in one layout, on a page `page` px wide: those not in `kept` already, known
- *  by all they draw. */
+ *  by all they draw and the size of the text. */
 function measure(
   page: number,
+  text: TextSize,
   asked: Asked[],
   root: HTMLElement,
   drawn: (at: number) => HTMLElement | null,
@@ -43,7 +45,7 @@ function measure(
     const el = drawn(block.at);
     // a picture still loading is as short as none
     const images = [...(el?.querySelectorAll("img") ?? [])].map((i) => i.naturalHeight).join();
-    return `${block.kind} ${page} ${columns} ${room} ${images} ${el?.outerHTML}`;
+    return `${block.kind} ${page} ${text} ${columns} ${room} ${images} ${el?.outerHTML}`;
   });
   const fresh = asked.flatMap((a, i) => (kept.has(keys[i]) ? [] : [{ ...a, key: keys[i] }]));
   const bodies = fresh.map(({ block, columns, room }) => {
@@ -73,9 +75,10 @@ function measure(
   return keys.map((k) => kept.get(k)!);
 }
 
-/** The places of the blocks that don't fit on their slide, on a page `page` px wide. */
+/** The places of the blocks that don't fit on their slide, on a page `page` px wide with body text of this size. */
 function shortOf(
   page: number,
+  text: TextSize,
   arranged: readonly Arranged[],
   doc: Node,
   root: HTMLElement,
@@ -89,7 +92,7 @@ function shortOf(
   sheet.className = "slide theme-light slide-measure";
   sheet.inert = true;
   sheet.setAttribute("aria-hidden", "true");
-  for (const [name, value] of Object.entries(pageStyle(page))) sheet.style.setProperty(name, String(value));
+  for (const [name, value] of Object.entries(pageStyle(page, text))) sheet.style.setProperty(name, String(value));
   (root.closest(".panel") ?? document.body).append(sheet);
   const hand = arrangedOf(slideKeys(doc), arranged);
   try {
@@ -105,7 +108,7 @@ function shortOf(
       return [...widths].map(([block, columns]) => ({ block, columns, room: 0 }));
     });
     const tall = new Map(
-      measure(page, words, root, drawn, sheet, kept).map((m, i) => [words[i].block, rowsOf(m.height)] as const),
+      measure(page, text, words, root, drawn, sheet, kept).map((m, i) => [words[i].block, rowsOf(m.height)] as const),
     );
     const cards: Asked[] = [];
     for (const [n, blocks] of slides.entries()) {
@@ -122,7 +125,7 @@ function shortOf(
         } else if (tall.get(block)! > place.height) short.add(block.at);
       });
     }
-    measure(page, cards, root, drawn, sheet, kept).forEach((m, i) => {
+    measure(page, text, cards, root, drawn, sheet, kept).forEach((m, i) => {
       if (m.height > cards[i].room + 1 || m.wide) short.add(cards[i].block.at);
     });
   } finally {
@@ -145,6 +148,8 @@ export function useNoteCheck(
   page: number,
   /** The slides a person arranged. */
   arranged: readonly Arranged[],
+  /** The size of their body text. */
+  text: TextSize,
 ) {
   // each block as measured, by all it draws: kept while the count starts over, as it does when a file of the hub
   // changes, which every save is
@@ -157,7 +162,7 @@ export function useNoteCheck(
     const count = () => {
       const now = api.current?.drawing();
       if (kept.size > 1000) kept.clear();
-      if (now) report(problemsOf(now.doc, shortOf(page, arranged, now.doc, now.root, now.block, kept), there));
+      if (now) report(problemsOf(now.doc, shortOf(page, text, arranged, now.doc, now.root, now.block, kept), there));
     };
     const soon = () => {
       clearTimeout(wait);
@@ -181,5 +186,5 @@ export function useNoteCheck(
       sized.disconnect();
       document.fonts.removeEventListener("loadingdone", fonts);
     };
-  }, [editor, slides, there, page, String(arranged.map((a) => [a.words, a.places]))]);
+  }, [editor, slides, there, page, text, String(arranged.map((a) => [a.words, a.places]))]);
 }

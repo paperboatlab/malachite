@@ -17,6 +17,7 @@ import {
   type SlideFile,
   type SlideSettings,
   slideKeys,
+  takesText,
 } from "../shared/slides.ts";
 import { type Hub, HubError } from "./hub.ts";
 import { split } from "./note.ts";
@@ -25,7 +26,7 @@ export const SLIDES_DIR = ".paperboat/malachite/slides";
 const HEAD = "# What holds for all of one note's slides, and the slides arranged by hand. Written by Malachite.";
 /** A footer is one line of a slide; no more than this is kept. */
 const FOOTER_MAX = 300;
-const LINE = /^\s*(ratio|background|footer|number)\s*=\s*("(?:[^"\\\n]|\\.)*"|true|false)\s*(?:#.*)?$/;
+const LINE = /^\s*(ratio|background|footer|number|text)\s*=\s*("(?:[^"\\\n]|\\.)*"|true|false|[1-9]\d*)\s*(?:#.*)?$/;
 
 /** Each setting: whether a value is one it takes. */
 const TAKES: { [K in keyof SlideSettings]: (v: unknown) => boolean } = {
@@ -33,6 +34,7 @@ const TAKES: { [K in keyof SlideSettings]: (v: unknown) => boolean } = {
   background: (v) => v === "paper" || v === "mint" || v === "dark",
   footer: (v) => typeof v === "string" && v.length <= FOOTER_MAX && !/[\r\n]/.test(v),
   number: (v) => typeof v === "boolean",
+  text: takesText,
 };
 const KEYS = Object.keys(TAKES) as (keyof SlideSettings)[];
 
