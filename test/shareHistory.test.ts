@@ -533,6 +533,7 @@ test("every open route that isn't a read says how its change is kept, or that it
   // what is in the trash isn't in a version; a checkpoint is one; a note's page goes to the browser that asked; a live
   // request changes no file: the note is written by live.ts, each person's part under their own name
   const NONE = new Set([
+    "POST /api/hub/packages/check",
     "POST /api/trash/delete",
     "POST /api/trash/empty",
     "POST /api/versions/checkpoint",

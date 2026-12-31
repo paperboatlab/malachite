@@ -126,6 +126,36 @@ function noticeOf(root: string, rows: HubRow[], asking: string[] = []): NoticeRo
   return out;
 }
 
+/** The NeedsNotice's rows for someone on another computer, who installs nothing (paperboat#1254): what this computer
+ *  hasn't, or has older. Nothing says where anything is: no path, no folder, no index, none of the CLI's words. */
+const guestNotice = (rows: NoticeRow[]): NoticeRow[] =>
+  rows
+    .filter((r) => r.state === "missing" || r.state === "old")
+    .map(({ kind, name, range, state, have }) => ({
+      kind,
+      name,
+      range,
+      state,
+      have,
+      from: null,
+      // what the host would put in: the notice says the host has to, and draws no key
+      install: { package: name, version: "", update: state === "old" },
+    }));
+
+const checking = new Map<string, Promise<NoticeRow[]>>();
+/** What others are told of the hub's needs (guestNotice): nothing when the check fails, as the command's words name
+ *  this computer's folders. While one check runs, further asks wait for its answer: each starts a process here. */
+export function guestNeeds(root: string, run: Run): Promise<NoticeRow[]> {
+  let check = checking.get(root);
+  if (!check) {
+    check = needsOf(root, run)
+      .then(guestNotice, () => [])
+      .finally(() => checking.delete(root));
+    checking.set(root, check);
+  }
+  return check;
+}
+
 /** The hub's needs checked again, for the notice: after its installs, they are met. */
 export async function needsOf(root: string, run: Run): Promise<NoticeRow[]> {
   return noticeOf(root, await run(["package", "check", root]));
