@@ -451,16 +451,6 @@ export const MESSAGES = msg([
     fix: "Choose a folder of yours.",
   },
   {
-    id: "malachite.msg.example-copied",
-    level: "done",
-    from: "page",
-    title: "Copied to {path}",
-    detail: "It opens in a new window",
-    params: { path: "your folder" },
-    meaning: "The example is copied to a folder of yours, as a hub you can change.",
-    fix: "Nothing to do; work in the new window.",
-  },
-  {
     id: "malachite.msg.example-installing",
     level: "info",
     from: "page",

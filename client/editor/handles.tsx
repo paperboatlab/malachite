@@ -7,6 +7,7 @@ import {
   Icon,
   Menu,
   panelOverlayOpen,
+  placeIn,
   pressGrip,
   type IconName,
   type MenuEntry,
@@ -259,15 +260,15 @@ export function Handles({
     const n = view.state.doc.nodeAt(pos),
       el = view.nodeDOM(pos) as HTMLElement | null;
     if (!n || !el?.getBoundingClientRect) return null;
-    const h = host.getBoundingClientRect(),
-      r = el.getBoundingClientRect(),
+    // what is measured is the screen's pixels, the margin and the line the page's: at an interface scale they differ
+    const box = placeIn(host, el.getBoundingClientRect()),
       first = Selection.findFrom(view.state.doc.resolve(pos), 1, true);
-    let mid = r.top + 13;
+    let mid = box.top + 13;
     if (first && first.from < pos + n.nodeSize && n.type !== schema.nodes.table) {
       const c = view.coordsAtPos(first.from);
-      mid = (c.top + c.bottom) / 2;
+      mid = (placeIn(host, { x: c.left, y: c.top }).y + placeIn(host, { x: c.left, y: c.bottom }).y) / 2;
     }
-    return { pos, node: n, top: mid - h.top - 11, left: r.left - h.left - 34 };
+    return { pos, node: n, top: mid - 11, left: box.left - 34 };
   };
   // the block at a height: a binary search over the blocks (in order down the page), a few rects read, not every one
   const rectOf = (pos: number) => (view.nodeDOM(pos) as HTMLElement | null)?.getBoundingClientRect?.();

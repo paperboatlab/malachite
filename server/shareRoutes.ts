@@ -8,7 +8,9 @@ import path from "node:path";
 import { say } from "../shared/messages.ts";
 import { under } from "../shared/paths.ts";
 import { type Event, type Hub, HubError, configFile, isViewPath, OWN_FILES } from "./hub.ts";
+import { guestNeeds } from "./hubPackages.ts";
 import { conflictsIn } from "./knownHubs.ts";
+import { paperboat } from "./paperboatCli.ts";
 import { fileRoutes } from "./routes/fileRoutes.ts";
 import type { HubCtx, Routes } from "./routes/context.ts";
 import type { VersionDiffResponse } from "../shared/types.ts";
@@ -53,6 +55,8 @@ export const OPEN: Record<string, Fields> = {
   "GET /api/station": { read: ["path"] },
   "POST /api/upload": { write: ["path"] },
   "GET /api/log": {},
+  // what the hub asks for and this computer hasn't: it takes nothing from the asker (ANSWERS)
+  "POST /api/hub/packages/check": {},
   // which languages have a cell running: the news of each cell says it to every page anyway
   "GET /api/running": {},
   // live editing (live.ts): the note a window has open, the steps it made, the words it keeps; its being there
@@ -143,7 +147,6 @@ export const CLOSED: readonly string[] = [
   "POST /api/hub/config",
   "POST /api/hub/reader",
   "POST /api/hub/packages/open",
-  "POST /api/hub/packages/check",
   "POST /api/hub/trust",
   "POST /api/hub/packages/answer",
   "POST /api/hub/packages/ask",
@@ -283,6 +286,11 @@ export const ANSWERS: Routes<HubCtx> = {
     ...(hub.example ? { example: hub.example } : {}),
   }),
   "GET /api/log": async ({ url, hub }) => hub.events(Number(url.searchParams.get("limit") ?? 200)).map(plainEvent),
+  // the hub's needs as others are told of them: they can't install, and nothing here says where anything is
+  "POST /api/hub/packages/check": async ({ hub }) => ({
+    notice: hub.example ? [] : await guestNeeds(hub.root, (a) => paperboat(a, undefined, 60_000)),
+    trusted: false,
+  }),
   "GET /api/links": async (c) => {
     const r = (await fileRoutes["GET /api/links"](c)) as { history: (Event | { damaged: string })[] };
     return { ...r, history: r.history.map(plainEvent) };

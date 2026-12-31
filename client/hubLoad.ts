@@ -2,7 +2,7 @@
 import type { EditorView } from "@codemirror/view";
 import { readStored, type useToasts } from "@paperboatlab/ui";
 import { type DocStates, reloadText } from "@paperboatlab/ui/editor";
-import { sharedHub } from "./guest.ts";
+import { guest, sharedHub } from "./guest.ts";
 import { mergeView } from "@paperboatlab/collab/merge/view";
 import type { Needs } from "@paperboatlab/ui/packages";
 import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef } from "react";
@@ -172,8 +172,10 @@ export function useHubLoad(o: HubLoadOf) {
         if (v.conflicts.length === 1) show(toast("malachite.msg.conflict-copy", { hub: v.name, files }));
         else if (v.conflicts.length)
           show(toast("malachite.msg.conflict-copies", { count: v.conflicts.length, hub: v.name, files }));
-        // its packages: its own installed for you when it is yours, else asked; none without the CLI
+        // its packages: its own installed for you when it is yours, else asked; none without the CLI. Someone on another
+        // computer installs nothing: what the hub needs and the sharing computer hasn't is said
         needs.keep([]);
+        if (guest) return needs.ask(NEEDS, (needsHub.current = v.name));
         api.hubPackagesOpen().then(
           (o) => {
             needsHub.current = o.hub;

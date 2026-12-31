@@ -108,9 +108,9 @@ else console.log("[]");
     await dlg.locator(".template-look").getByText("tags: run, pump · kind: experiment", { exact: false }).waitFor();
     await shoot(page, "template-picker");
     // the filter narrows them
-    await dlg.getByRole("textbox", { name: "Find a template" }).fill("sizing");
+    await dlg.getByRole("searchbox", { name: "Find a template" }).fill("sizing");
     assert.equal(await dlg.getByRole("radio").count(), 1);
-    await dlg.getByRole("textbox", { name: "Find a template" }).fill("");
+    await dlg.getByRole("searchbox", { name: "Find a template" }).fill("");
     await dlg.locator(".choice-row", { hasText: "Run log" }).click();
 
     // Next… (here Enter, from the radio the click left the focus on) asks the name; the note is made in

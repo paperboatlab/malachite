@@ -23,6 +23,8 @@ const FILES: Record<string, Buffer> = {
   "run.pbr": noise,
   "blob.bin": noise,
   "plant.psf": Buffer.from("psf\r\n"),
+  // a name with no ending: its copy has the name typed, with none put on it
+  LICENSE: Buffer.from("MIT License\n"),
   // a byte-order mark, and an é as Windows-1252 writes it
   "data.csv": Buffer.concat([BOM, Buffer.from("a,b\r\n1,caf"), Buffer.from([0xe9, 13, 10])]),
   "words.txt": Buffer.from("one\r\ntwo"),

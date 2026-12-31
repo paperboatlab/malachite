@@ -1182,6 +1182,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     draft,
     dropDraft: allUnsaved.dropDraft,
     example,
+    exampleName,
     examples,
     fail,
     flush,
