@@ -104,10 +104,21 @@ export class EmbedView implements NodeView {
         if (!this.closed) this.slots?.pick?.(this.dom, this.slot());
       });
     // a click on an embed (not on what is in it: a button, a link, a player, the caption, a diagram, a 3D file, a results
-    // plot) picks another
+    // plot) picks another. A drag ends in a click too, a plot turned or words selected: that one picks nothing
+    let press: PointerEvent | undefined,
+      dragged = false;
+    this.dom.addEventListener("pointerdown", (e) => ([press, dragged] = [e, false]), true);
+    this.dom.addEventListener(
+      "pointermove",
+      (e) => {
+        if (press && e.buttons && Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) > 4) dragged = true;
+      },
+      true,
+    );
     this.dom.addEventListener("click", (e) => {
       const a = this.node.attrs as EmbedAttrs;
       if (
+        dragged ||
         !this.view.editable ||
         this.closed ||
         a.draft ||
