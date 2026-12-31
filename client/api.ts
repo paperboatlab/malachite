@@ -130,7 +130,7 @@ export type Peek = { sessions: Session[]; runtimes: { name: string; version: str
  *  its trash entry gone; anything else the server's usual refusal. */
 const REASONS: Record<number, FileOpReason> = { 409: "taken", 404: "missing", 410: "trash-gone" };
 
-async function call<T>(method: string, url: string, body?: unknown, waiting = false): Promise<T> {
+async function call<T>(method: string, url: string, body?: unknown, waiting = false, keepalive = false): Promise<T> {
   const none = unasked(method, url); // from another computer (guest.ts): what it would be refused
   if (none !== undefined) return none as T;
   const r = await ask(
@@ -140,6 +140,7 @@ async function call<T>(method: string, url: string, body?: unknown, waiting = fa
       // the server takes a change only as JSON, one that says nothing more included
       headers: method === "GET" ? {} : { "content-type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
+      keepalive, // of a request that must outlive its page
     },
     waiting,
   );
@@ -344,8 +345,11 @@ export const api = {
   station: (p: string) => call<Station>("GET", `/api/station?path=${q(p)}`),
   /** What holds for all of a note's slides (server/slides.ts), and a change of it: what stands after it comes back. */
   slides: (p: string) => call<SlideFile>("GET", `/api/slides?path=${q(p)}`),
-  setSlides: (p: string, set: Partial<SlideSettings> | { arrange: Arranged } | { unarrange: number }) =>
-    call<SlideFile>("PUT", `/api/slides?path=${q(p)}`, set),
+  setSlides: (
+    p: string,
+    set: Partial<SlideSettings> | { arrange: Arranged } | { unarrange: number },
+    leaving = false,
+  ) => call<SlideFile>("PUT", `/api/slides?path=${q(p)}`, set, false, leaving),
   /** The Views page's files with their text: `.paperboat/views/*.toml` and any still in `views/` (server/hub.ts). */
   views: () => call<{ home: string; files: ViewFile[] }>("GET", "/api/views"),
   /** Writes a view file: the views' own write, the only one that may write in `.paperboat/views/`. */
