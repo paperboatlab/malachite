@@ -39,6 +39,7 @@ import { exampleAt, Hub, HubError, isViewPath, launched, Moved, NoStream, peek }
 import { addRecent, hubAbove, remember, settings, watchSettings } from "./knownHubs.ts";
 import { REPLACED, asksVersions, mayAsk, sharer, sharerVersions, shares, sharesNot } from "./sharing.ts";
 import { say } from "../shared/messages.ts";
+import { UPLOAD_MAX } from "../shared/types.ts";
 import { HUB_HEADER, hubTag } from "../shared/hubTag.ts";
 import { diskFull } from "./disk.ts";
 import { broadcast, refusal, send, stream, TYPES } from "./responses.ts";
@@ -82,7 +83,6 @@ const IN_HUB = new Map(
     ...liveRoutes,
   }),
 );
-const UPLOAD_MAX = 2 ** 31; // 2 GiB: a video from a lab camera, not a disk image
 /** A live request's JSON (live.ts): steps made in one go, never a whole hub. */
 const LIVE_MAX = 8 << 20;
 /** How long the files stay still before an idle version: a burst of edits is one version, not one per keystroke. */

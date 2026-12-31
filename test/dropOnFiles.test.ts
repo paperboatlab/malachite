@@ -167,6 +167,40 @@ test("files and a folder dropped on the tree from this computer are copied in, a
   }
 });
 
+test("a dropped file over 2 GiB is refused at once, before any of it is sent", { skip }, async () => {
+  const tmp = tempDir("mlc-toobig-"),
+    hub = makeHub(path.join(tmp, "hub"), { id: "h_toobig", name: "Furuta Lab" }),
+    big = path.join(tmp, "camera.mp4");
+  fs.mkdirSync(path.join(hub, "meshes"), { recursive: true });
+  // 2 GiB and a byte, a sparse file: nothing of it is on the disk
+  fs.writeFileSync(big, "");
+  fs.truncateSync(big, 2 ** 31 + 1);
+  const app = await startApp(hub, { tmp });
+  try {
+    const page = await app.browser.newPage({ viewport: { width: 1200, height: 800 } });
+    await page.goto(app.url);
+    const row = page.locator('[role=treeitem][data-path="meshes"]');
+    await row.waitFor();
+    let asked = 0;
+    await page.route(/\/api\/upload\?/, (route) => {
+      asked++;
+      const body = JSON.stringify({ error: "too large: 2 GiB at most", id: "malachite.msg.upload-too-large" });
+      return route.fulfill({ status: 413, contentType: "application/json", body });
+    });
+    const cdp = await page.context().newCDPSession(page);
+    const box = (await row.boundingBox())!;
+    const where = { x: box.x + 40, y: box.y + box.height / 2 };
+    const data = { items: [], files: [big], dragOperationsMask: 1 };
+    for (const type of ["dragEnter", "dragOver", "drop"] as const)
+      await cdp.send("Input.dispatchDragEvent", { type, ...where, data });
+    await page.getByText(/too large: 2 GiB at most/).waitFor();
+    assert.equal(asked, 0, "nothing of it was sent");
+    assert.ok(!fs.existsSync(path.join(hub, "meshes/camera.mp4")));
+  } finally {
+    await app.close();
+  }
+});
+
 test("a file dropped where nothing takes it stays out of the window, on the Start page too", { skip }, async () => {
   const tmp = tempDir("mlc-beside-");
   const app = await startApp(null, { tmp });

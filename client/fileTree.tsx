@@ -16,6 +16,8 @@ import { api, type Item } from "./api.ts";
 import { OWN } from "./commands.ts";
 import { type FileActions, fileMenu } from "./fileMenu.ts";
 import { HELP } from "./help.ts";
+import { say } from "../shared/messages.ts";
+import { UPLOAD_MAX } from "../shared/types.ts";
 import type { tocFixes } from "./tocFixes.ts";
 import type { Ghost } from "./treeOrder.ts";
 import { useDialogs } from "./state/context.tsx";
@@ -90,8 +92,16 @@ export function useFileTree(o: FileTreeOf) {
   const drops = useMemo<TreeDrops>(
     () => ({
       history: fileSteps,
-      write: (path, file, job) =>
-        file ? api.addFile(path, (url, headers) => sendFile(url, file, { ...job, headers })) : api.addFolder(path),
+      write: (path, file, job) => {
+        // its size is known before anything is sent: one over the limit is refused here, not after it was copied
+        if (file && file.size > UPLOAD_MAX)
+          throw Object.assign(new Error(say("malachite.msg.upload-too-large").title), {
+            msg: "malachite.msg.upload-too-large",
+          });
+        return file
+          ? api.addFile(path, (url, headers) => sendFile(url, file, { ...job, headers }))
+          : api.addFolder(path);
+      },
       added: () => reload(),
     }),
     [fileSteps, reload],
