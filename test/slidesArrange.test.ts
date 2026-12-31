@@ -353,6 +353,15 @@ test("a guest arranges a slide for everybody", { skip, timeout: 120_000 }, async
     await stands(block(host, 1, "beta line"), "1 / span 6", "2 / span 1");
     await guest.keyboard.press("Control+z");
     await stands(block(host, 1, "beta line"), "7 / span 6", "2 / span 1");
+
+    // the host's undo doesn't write over what the guest arranged since
+    await move(host, 1, "beta line", 0, 3);
+    await stands(block(guest, 1, "beta line"), "1 / span 6", "4 / span 1");
+    await move(guest, 1, "beta line", 6, 4);
+    await stands(block(host, 1, "beta line"), "7 / span 6", "5 / span 1");
+    await host.keyboard.press("Control+z");
+    await host.getByText("the slide was arranged again since").first().waitFor();
+    await stands(block(host, 1, "beta line"), "7 / span 6", "5 / span 1");
   } finally {
     await app.close();
   }
