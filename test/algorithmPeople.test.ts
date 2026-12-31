@@ -411,7 +411,8 @@ test("each sees where the other writes: in the card, on paper, and in the text",
     // Grace in the text: a caret like any other in it, and Ada's card shows it in the field
     await asWritten(grace);
     await caretAt(ada, '.pm-ac [aria-label="Step 5: result"]', 1);
-    assert.ok((await grace.locator(".peer-caret").boundingBox())!.height > 8);
+    // read inside the page: the caret is drawn anew, and a locator's box of the one just taken out is null
+    await grace.waitForFunction(() => (document.querySelector(".peer-caret")?.getBoundingClientRect().height ?? 0) > 8);
     // the language's field is no place in the text
     await grace.locator(".pm-algo .pm-lang").focus();
     await ada.locator(".peer-caret").waitFor({ state: "detached" });
