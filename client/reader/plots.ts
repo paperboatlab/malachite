@@ -1,13 +1,15 @@
 // The live plots of a page of an exported site: its HTML holds a still picture for each (shared/reader/embeds.ts), which
 // plot.js draws over, the data of each a file of the export (reader/plots/, server/site.ts).
-import { type RefObject, useEffect } from "react";
+import { type RefObject, useLayoutEffect } from "react";
 import { plotSlot } from "../plotSlot.ts";
 
 /** Draws the plots of the page `ref` holds, each time its HTML (`html`) changes. `script`: plot.js's address; `root`:
  *  the export's folder, none where plots stay pictures. */
 export function usePlots(ref: RefObject<HTMLElement | null>, html: string, script: string, root?: string) {
-  useEffect(() => {
+  // before the page is painted: the places of its plots take the live plot's height at once (exported.css)
+  useLayoutEffect(() => {
     if (!root) return;
+    ref.current?.classList.add("plots-live");
     const read = new Map<string, Promise<Uint8Array>>();
     const bytes = (path: string) => {
       let b = read.get(path);

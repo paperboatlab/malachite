@@ -90,13 +90,12 @@ async function draw(at: PbrBytes, path: string, part: string, most: number): Pro
     const title = r.manifest.title;
     return {
       ...known,
+      title: typeof title === "string" && title ? `<div class="rd-plot-title">${esc(title)}</div>` : undefined,
       svg:
-        (typeof title === "string" && title ? `<div class="rd-plot-title">${esc(title)}</div>` : "") +
         twice(
           marked(wide.svg, "rd-plot", id, `Plot of ${label}`),
           marked(narrow.svg, "rd-plot-small", `${id}-small`, `Plot of ${label}`),
-        ) +
-        (names.length ? namesHtml(names) : ""),
+        ) + (names.length ? namesHtml(names) : ""),
     };
   } catch (e) {
     const none = e instanceof PbrError && (e.reason === "zip" || e.reason === "not-container");
