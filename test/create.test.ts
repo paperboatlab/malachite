@@ -443,6 +443,64 @@ test("in the page: New file lets you pick a type, Malachite's or an installed ap
   }
 });
 
+test("in the page: New file opened before the last new file's editor is there takes what is typed (#958)", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const dir = tmp(),
+    hub = path.join(dir, "hub");
+  const bin = path.join(dir, "paperboat");
+  write(hub, { ".paperboat/hub.toml": 'id = "h_twicetest"\nname = "twice"\nschema = 3\n', "a.md": "# A\n" });
+  fs.writeFileSync(bin, "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
+  const { browser, url, close } = await startApp(hub, { tmp: dir, bin });
+  try {
+    // a script and a note: each editor waits for its own request, late here as on a far hub
+    for (const { first, type, wanted, editor } of [
+      { first: "script.py", type: "Python (.py)", wanted: "**/api/raw?path=script.py*", editor: ".cm-content" },
+      { first: "words.md", type: "Note", wanted: "**/api/note?path=words.md*", editor: ".pm-doc h1" },
+    ]) {
+      const stem = path.parse(first).name,
+        next = `after-${stem}`;
+      const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 } })).newPage();
+      let arrive!: () => void;
+      const late = new Promise<void>((r) => (arrive = r));
+      await page.route(wanted, async (route) => {
+        await late;
+        await route.continue();
+      });
+      await page.goto(url);
+      await page.getByRole("treeitem", { name: /^a\.md/ }).waitFor();
+      const asks = page.getByRole("dialog", { name: "New file" }),
+        name = page.getByRole("textbox", { name: "Name" });
+      const newFile = () => page.locator(".mfiles").getByRole("button", { name: "New note", exact: true }).click();
+      await newFile();
+      await name.fill(stem);
+      await page.locator('button.select[aria-label="Type"]').click();
+      await page.locator(".select-menu .menu-item", { hasText: type }).click();
+      await asks.getByRole("button", { name: "Create" }).click();
+      await waitFor(() => fs.existsSync(path.join(hub, first)));
+      const written = fs.readFileSync(path.join(hub, first), "utf8");
+      // the next one, asked for before the first one's editor is there
+      await newFile();
+      await asks.waitFor();
+      await page.keyboard.type("after");
+      assert.equal(await name.inputValue(), "after", `${first}: the name's field has what was typed`);
+      // the first one's editor comes: it takes neither the focus nor the words
+      arrive();
+      await page.locator(editor).first().waitFor();
+      await page.waitForTimeout(500);
+      await page.keyboard.type(`-${stem}`);
+      assert.equal(await name.inputValue(), next, `${first}: the focus stays in the dialog`);
+      await page.keyboard.press("Enter");
+      await waitFor(() => fs.existsSync(path.join(hub, `${next}.md`)));
+      assert.equal(fs.readFileSync(path.join(hub, first), "utf8"), written, `${first}: nothing typed into it`);
+      await page.close();
+    }
+  } finally {
+    await close();
+  }
+});
+
 test("in the page: keys typed at once after New note's Enter go into the new note, never the one before (QA N1)", {
   skip,
   timeout: 120_000,
