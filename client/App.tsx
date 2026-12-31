@@ -23,6 +23,7 @@ import {
   useToasts,
   writeStored,
 } from "@paperboatlab/ui";
+import { lastWindow, toAnotherApp } from "@paperboatlab/ui/hold-window";
 import { editorOf, editorPatch, type EditorSettings, orderTabs } from "@paperboatlab/ui/editor";
 import { DocsWindow, normalizeReaderMargin, READER_MARGINS } from "@paperboatlab/ui/reader";
 import { type FileEntry, type FileTreeHandle, GoneBanner } from "@paperboatlab/ui/files";
@@ -263,6 +264,17 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const [links, setLinks] = useState<Links | null>(null);
   const [runs, setRuns] = useState<Record<string, Run>>({});
   const [running, setRunning] = useState<Record<string, boolean>>({});
+  // Closing the last window ends the server, and what runs with it: the browser, or the Paperboat window, asks first
+  // ("is still working", Keep open or Close anyway). Switching to another app ends nothing: it asks nothing.
+  const working = Object.values(running).some(Boolean);
+  useEffect(() => {
+    if (!working || guest) return;
+    const ask = (e: BeforeUnloadEvent) => {
+      if (lastWindow() && !toAnotherApp()) e.preventDefault();
+    };
+    addEventListener("beforeunload", ask);
+    return () => removeEventListener("beforeunload", ask);
+  }, [working]);
   const [peekVersion, setPeekVersion] = useState(0);
   const [log, setLog] = useState<LogEvent[]>([]);
   const [examples, setExamples] = useState<Example[]>([]);

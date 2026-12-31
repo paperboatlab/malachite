@@ -21,6 +21,7 @@ import {
   servePage,
   socketOnly,
 } from "@paperboatlab/ui/app-server";
+import { holdWindows } from "@paperboatlab/ui/window-server";
 import { checkWritable, removeWithin, WriteError, writeWhole } from "@paperboatlab/ui/write-server";
 import { SITE_ROUTE, serveSite } from "./site.ts";
 import { Control, ControlError } from "./control.ts";
@@ -112,7 +113,17 @@ export function serve(
     writeMs,
     soonMs,
     live: times,
-  }: { historyIdleMs?: number; share?: ShareTo; writeMs?: number; soonMs?: number; live?: LiveTimes } = {},
+    windows: held,
+  }: {
+    historyIdleMs?: number;
+    share?: ShareTo;
+    writeMs?: number;
+    soonMs?: number;
+    live?: LiveTimes;
+    /** This server's session in paperboatd's list and its windows' count (the kit's holdWindows; the malachite
+     *  command's): Paperboat ends the server once its last window has closed. */
+    windows?: Pick<ReturnType<typeof holdWindows>, "request" | "upgrade" | "close">;
+  } = {},
 ) {
   const gateway = process.env.PAPERBOAT_GATEWAY_TOKEN;
   if (gateway !== undefined && (gateway.length < 32 || to)) throw Error("Invalid gateway configuration");
@@ -487,6 +498,7 @@ export function serve(
         if (!host().includes(req.headers.host ?? "")) return send(res, 421, refusal(say("malachite.msg.wrong-host")));
         if (req.method !== "GET" && req.headers.origin && !host().some((h) => req.headers.origin === `http://${h}`))
           return send(res, 403, refusal(say("malachite.msg.wrong-origin")));
+        if (held?.request(req, res)) return;
       }
       // a web page in the hub, for the user's browser (the kit's Open in browser): sandboxed. Its scripts run, and read
       // the hub's files only in a hub the user trusts
@@ -703,6 +715,7 @@ export function serve(
   } else
     server.on("upgrade", (req, s, head) => {
       if (!ownPage(req)) return s.destroy();
+      if (held?.upgrade(req, s, head)) return;
       if (isEventStream(req)) return eventUpgrade(req, s, head, handle);
       hostShare.upgrade(req, s, head);
     });
@@ -727,6 +740,7 @@ export function serve(
     cur = null;
     control.close();
     for (const c of clients) c.end();
+    held?.close();
   });
   return {
     server,
@@ -735,6 +749,8 @@ export function serve(
       return cur?.hub;
     },
     workspace,
+    /** A cell is running, or waits its turn. */
+    busy: () => !!cur?.sessions.running.size,
   };
 }
 
@@ -959,9 +975,22 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
     } catch (e) {
       failed(e as Error);
     }
+  // held before anything is started, so what is started ends with the session; a shared hub's server is not held,
+  // closing a window ends nothing there
   let app: ReturnType<typeof serve> | undefined;
+  const windows =
+    to || process.env.PAPERBOAT_GATEWAY_TOKEN !== undefined
+      ? undefined
+      : holdWindows({
+          app: "malachite",
+          port,
+          // another hub can be opened in the same server
+          project: () => app?.hub?.root ?? root ?? "",
+          running: () => !!app?.busy(),
+          env: process.env,
+        });
   try {
-    app = serve(root, port, undefined, dir && !root ? path.resolve(dir) : undefined, { share: to });
+    app = serve(root, port, undefined, dir && !root ? path.resolve(dir) : undefined, { share: to, windows });
   } catch (e) {
     // a hub that can't be opened says why in its own words, not with a stack
     if (!to && !(e instanceof HubError)) throw e;
