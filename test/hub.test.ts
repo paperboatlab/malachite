@@ -970,6 +970,15 @@ test("media: byte ranges for seeking; uploads never overwrite (a replaced file g
   assert.equal(new Set(got.map((g) => g.path)).size, 4, JSON.stringify(got));
   got.forEach((g, i) => assert.equal(fs.readFileSync(hub.resolve(g.path), "utf8"), bodies[i], g.path));
   assert.ok(!fs.readdirSync(hub.resolve("media")).some((f) => f.endsWith(".tmp")));
+  // a name with no ending is a copy's (Save as), not a file brought in; and no copy takes a folder's place
+  const post = (p: string, more = "") =>
+    fetch(`${base}/api/upload?path=${p}${more}`, { method: "POST", body: "text", headers: { origin: base } });
+  assert.equal((await post("LICENSE")).status, 400);
+  assert.deepEqual(await up("LICENSE", "first", true), { path: "LICENSE" });
+  assert.deepEqual(await up("LICENSE", "second", true), { path: "LICENSE" });
+  assert.equal(fs.readFileSync(hub.resolve("LICENSE"), "utf8"), "second");
+  assert.equal((await post("media", "&replace=1")).status, 409);
+  assert.ok(fs.statSync(hub.resolve("media")).isDirectory() && fs.existsSync(hub.resolve("media/clip.mp4")));
   server.close();
 });
 

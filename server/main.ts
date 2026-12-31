@@ -814,7 +814,14 @@ async function upload(
   there: boolean,
 ): Promise<string> {
   let to = rel;
-  if (!path.extname(to) || /(^|\/)\./.test(to)) throw new HubError(say("malachite.msg.upload-name", { path: rel }));
+  // a file brought in has its type. A copy (`replace`: Save as) has the name typed, which may have no ending: LICENSE
+  if ((!path.extname(to) && !replace) || /(^|\/)\./.test(to))
+    throw new HubError(say("malachite.msg.upload-name", { path: rel }));
+  // such a name may be a folder's, and a folder is no file to replace: it would go to the trash, all that is in it
+  if (replace && fs.statSync(hub.resolve(to), { throwIfNoEntry: false })?.isDirectory()) {
+    req.resume();
+    throw new HubError(say("malachite.msg.file-exists", { path: rel }), 409);
+  }
   if (there && !fs.existsSync(hub.resolve(to))) {
     req.resume(); // read and let go, so the refusal reaches the page
     const now = hub.movedTo(to);
@@ -826,7 +833,7 @@ async function upload(
   if (!replacing) {
     // the free name claimed with an exclusive create, so two uploads at once never take the same one
     const ext = path.extname(to),
-      stem = to.slice(0, -ext.length);
+      stem = to.slice(0, to.length - ext.length);
     for (let n = 2; ; n++) {
       try {
         fs.closeSync(fs.openSync(hub.resolve(to), "wx"));
