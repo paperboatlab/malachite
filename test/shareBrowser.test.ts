@@ -2516,7 +2516,7 @@ test("Malachite started again on the computer that shares the hub: sign in again
     });
     await new Promise((r) => next!.server.once("listening", r));
     await next.share!.listen(port);
-    const gone = a.getByRole("dialog", { name: "Sign in again" });
+    const gone = a.getByRole("dialog", { name: "Access ended" });
     await gone.waitFor({ timeout: 10_000 });
     assert.match(await gone.getByRole("textbox").inputValue(), /alpha line typed late/);
     const [tab] = await Promise.all([
@@ -2573,7 +2573,7 @@ test("a new code signs everybody out: what is typed stays, and is saved once sig
     await type(a, " typed late");
     newCode(t.hub);
     coded();
-    const again = { name: "Sign in again" };
+    const again = { name: "Access ended" };
     await at(deaf, "middle line");
     await type(deaf, " unheard");
     allowJoin();
@@ -2581,8 +2581,6 @@ test("a new code signs everybody out: what is typed stays, and is saved once sig
     await shows(deaf, "middle line unheard");
     const gone = a.getByRole("dialog", again);
     await gone.waitFor({ timeout: 10_000 });
-    await gone.getByRole("button", { name: "Try now" }).click();
-    await gone.getByRole("alert").waitFor();
     assert.match(await gone.getByRole("textbox").inputValue(), /alpha line typed late/);
     assert.ok(!fs.readFileSync(t.file, "utf8").includes("typed late"));
     const [tab] = await Promise.all([
@@ -2834,7 +2832,7 @@ async function paperboat(note = NOTE, name = "127.0.0.1") {
   };
 }
 
-test("a guest of a hub Paperboat shares whose sign-in ended reads Sign in again, and goes on once signed in", {
+test("a guest of a hub Paperboat shares whose sign-in ended reads Access ended, and goes on once signed in", {
   skip: here,
   timeout: 60_000,
 }, async () => {
@@ -2846,7 +2844,7 @@ test("a guest of a hub Paperboat shares whose sign-in ended reads Sign in again,
     t.guest.ended = true;
     t.cut();
     await page.keyboard.insertText(" and this"); // at once: the dialog takes the next key
-    const dialog = page.getByRole("dialog", { name: "Sign in again" });
+    const dialog = page.getByRole("dialog", { name: "Access ended" });
     await dialog.waitFor({ timeout: 15_000 });
     assert.match(await dialog.getByRole("textbox").inputValue(), /alpha line and this/);
     const [tab] = await Promise.all([
