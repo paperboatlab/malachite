@@ -196,6 +196,16 @@ async function following<T>(p: string, write: (p: string) => Promise<T>): Promis
   }
 }
 
+/** A file as it is on the disk, whole. */
+const raw = (p: string) =>
+  asked(
+    p,
+    ask(`/api/raw?path=${q(p)}`).then(async (r) => {
+      if (!r.ok) throw refused(r, await r.json().catch(() => ({})));
+      return r;
+    }),
+  );
+
 /** Bytes into the hub: a new file gets a free name; `replace` sends the old one to the trash first, and "there" is
  *  refused besides when that one was renamed, moved or is gone. */
 async function upload(p: string, body: Blob, replace: boolean | "there" = false) {
@@ -333,14 +343,9 @@ export const api = {
   tree: () => call<Entry[]>("GET", "/api/tree"),
   index: () => call<Item[]>("GET", "/api/index"),
   note: (p: string) => asked(p, call<NoteData>("GET", `/api/note?path=${q(p)}`)),
-  text: (p: string) =>
-    asked(
-      p,
-      ask(`/api/raw?path=${q(p)}`).then(async (r) => {
-        if (!r.ok) throw refused(r, await r.json().catch(() => ({})));
-        return r.text();
-      }),
-    ),
+  text: (p: string) => raw(p).then((r) => r.text()),
+  /** A file's bytes, as a copy of it takes them. */
+  bytes: (p: string) => raw(p).then((r) => r.blob()),
   /** A .pst a note embeds: what it holds (server/station.ts) and the hub's flows on it. */
   station: (p: string) => call<Station>("GET", `/api/station?path=${q(p)}`),
   /** What holds for all of a note's slides (server/slides.ts), and a change of it: what stands after it comes back. */
