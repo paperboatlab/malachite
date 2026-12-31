@@ -6,7 +6,7 @@ Write in the same notes as other people, at the same time. A shared hub is a hub
 
 Open the address that you were given. Type the **Code** and **Your name**, and press **Open the hub**. The others see your name beside your cursor, so use one that they know.
 
-If the hub is shared through Paperboat, the button says **Continue**, and you come to [the hub's page](pb:paperboat/guides/hubs/join): press **Open** on the card of Malachite.
+If the hub is shared through Paperboat, the button says **Continue**, and you come to [the hub's page](pb:paperboat/guides/hubs/join#the-hubs-page): press **Open** on the card of Malachite.
 
 If you were sent a link instead, [Join a hub with a link](pb:paperboat/guides/hubs/join) in the Paperboat guide shows your side.
 
@@ -32,7 +32,7 @@ The hub notes who did what. **History** and **Versions** in the panel **Links** 
 
 Other things you do reach everybody as well: a note that you rename, a box that you tick, a file or a folder that you [[guides/organise/manage-files#add-files-from-your-computer|drag into **Files**]]. A theme, size or editor setting that you choose holds in all apps of the hub. It is kept in your browser and changes nothing for the others. The [[reference/interface#help|guide]] that {kbd}`F1` opens is the one for the Malachite that shares the hub.
 
-In a hub that is shared through Paperboat, a click on the sign before the hub's name in the bar opens the **Hub** window, and **Open hub page** there leads back to [the hub's page](pb:paperboat/guides/hubs/join).
+In a hub that is shared through Paperboat, a click on the sign before the hub's name in the bar opens the **Hub** window, and **Open hub page** there leads back to [the hub's page](pb:paperboat/guides/hubs/join#the-hubs-page).
 
 When somebody presses **Keep mine** where you and they had written in the same lines, your window says *Your changes to drain-test.md were replaced*. **Show them** opens the version that has yours.
 

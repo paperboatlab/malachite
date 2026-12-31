@@ -114,6 +114,22 @@ With the [[reference/settings#editor|keys of Vim or Helix]] this editor takes th
 | {kbd}`Del` | Moves it to the trash. On a Mac, press {kbd}`⌘ Backspace` |
 | {kbd}`Ctrl Z`, {kbd}`Ctrl Shift Z` | Takes back the last step in the tree, or makes it again |
 
+## On slides
+
+| Keys | What they do |
+| --- | --- |
+| {kbd}`PageDown`, {kbd}`PageUp` | Scrolls the [[guides/share/show-slides\|slides]] |
+| {kbd}`Up`, {kbd}`Down`, {kbd}`Left`, {kbd}`Right` | On a block that has the keyboard: [[guides/share/show-slides#move-and-resize-blocks\|moves it]] |
+| {kbd}`Ctrl Z`, {kbd}`Ctrl Shift Z` | Takes back the last move or size, or makes it again |
+
+While you [[guides/share/show-slides#present-the-slides|present]]:
+
+| Keys | What they do |
+| --- | --- |
+| {kbd}`Right`, {kbd}`Space`, {kbd}`PageDown` | The next slide |
+| {kbd}`Left`, {kbd}`PageUp` | The slide before |
+| {kbd}`Esc` | Ends the talk |
+
 ## In the reader, and in the window of this guide
 
 | Keys | What they do |

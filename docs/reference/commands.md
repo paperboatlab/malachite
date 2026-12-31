@@ -17,6 +17,8 @@ A command that can't run now is grey and says what is missing, such as *open a n
 | **All files** | [[guides/organise/manage-files#choose-what-files-shows\|Choose what Files shows]] lists what is left out otherwise. |
 | **Edit source** | While you see the source, the command is called **Back to the note**. |
 | **Slides** | [[guides/share/show-slides\|Show a note as slides]]. It is grey until the note has a `---` line. While the slides show, **Edit source**, **Find** and the text size are grey. |
+| **Present** | [[guides/share/show-slides#present-the-slides\|Present the slides]] on the whole screen. It is grey until the note has a `---` line. |
+| **Insert callout** | A [[reference/note-syntax#callouts\|callout]] at the cursor, and the list of its kinds |
 | **Insert Julia cell**, **Restart the Julia session**, and the same for Python | They are there only for the [[guides/run/run-cells\|languages your computer can run]]. |
 | **Bigger note text**, **Smaller note text** | The size goes from 80 % to 160 %. |
 | **New note from a template…** | A [[guides/write/create-a-note\|template]] comes with a package. |
