@@ -160,6 +160,16 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .present-stage > .slide { width: min(100cqw, 100cqh * var(--slide-px) / 720); border-radius: 0; box-shadow: none; }
 .present-keys { position: absolute; bottom: var(--space-3); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: var(--space-2); padding: 4px 8px; border-radius: var(--radius-md); background: var(--surface-raised); box-shadow: var(--shadow-2); }
 .present-count { font-size: var(--size-sm); color: var(--text-muted); white-space: nowrap; }
+/* while presenting nothing on a slide speaks to its author: no mark of what found no room, of a file or a note that
+   isn't there, or of a card that wants running */
+.present .slide-short, .present .slide-block :is(.embed-card.miss, .embed-card.web-failed, .dg-empty, .rstate:not(.busy), .pb-results-state, :is(.cell, .runcard, .mocard) > .ofoot) { display: none !important; }
+.present .slide-block.short { outline: 0; }
+.present .slide-block.short::after { content: none; }
+.present .slide-block :is(.miss, .miss a, a:has(.miss)) { color: inherit; text-decoration: none; }
+/* resting: the pointer and the bar are gone until the pointer moves */
+.present-keys { transition: opacity var(--motion); }
+.present-stage.resting, .present-stage.resting * { cursor: none !important; }
+.present-stage.resting > .present-keys { opacity: 0; pointer-events: none; }
 /* a block that doesn't fit, and the one picked from the list on the Slides key */
 .slide-block.short { position: relative; outline: 3px solid var(--danger); outline-offset: -3px; }
 .slide-block.short::after { content: ""; position: absolute; inset: auto 0 0; height: 28px; background: linear-gradient(transparent, color-mix(in srgb, var(--danger) 30%, transparent)); pointer-events: none; }

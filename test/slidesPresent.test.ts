@@ -1,11 +1,12 @@
-// Present: the note's slides one at a time on the whole screen. What is on them is live, ←, → and Space move, Esc and
-// leaving full screen end it, and the app's own keys wait meanwhile. A fake paperboatd and runtime (fakes.ts) run the
+// Present: the note's slides one at a time on the whole screen. What is on them is live, ←, →, Space, Page Up and Page
+// Down move, Esc and leaving full screen end it, and the app's own keys wait meanwhile. Nothing that speaks to the author
+// shows, and the pointer and the bar go while nothing moves. A fake paperboatd and runtime (fakes.ts) run the
 // cell: they print it. Needs the built page and a Chrome.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { makeHub, openNotch, skip, startApp, tempDir } from "./browser.ts";
 import { fakeDaemon, fakeRuntime } from "./fakes.ts";
 
@@ -19,6 +20,7 @@ const TALK = `${[
   "## Logged\n\n![[swing.csv]]",
 ].join("\n\n---\n\n")}\n`;
 
+const key = (page: Page) => page.locator(".crumb").getByRole("button", { name: /^Slides/ });
 const window_ = (page: Page) => page.getByRole("dialog", { name: "Presentation" });
 /** The slide on the screen, once it is the `n`th of 4. */
 async function shows(page: Page, n: number) {
@@ -88,12 +90,37 @@ test("Present: one slide on the whole screen, live, moved by its keys, ended by 
     await page.keyboard.press("ArrowRight");
     await shows(page, 4);
 
+    // a presenter's remote sends Page Up and Page Down
+    await page.keyboard.press("PageUp");
+    await shows(page, 3);
+    await page.keyboard.press("PageDown");
+    await shows(page, 4);
+
+    // the pointer and the bar go while nothing moves, and come back with a movement
+    const stage = window_(page).locator(".present-stage"),
+      bar = window_(page).locator(".present-keys");
+    const resting = () => stage.evaluate((el) => el.classList.contains("resting"));
+    await page.mouse.move(3, 3);
+    await page.waitForFunction(() => document.querySelector(".present-stage.resting"));
+    assert.equal(await stage.evaluate((el) => getComputedStyle(el).cursor), "none");
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".present-keys")!).opacity === "0");
+    await page.mouse.move(8, 3);
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".present-keys")!).opacity === "1");
+    assert.equal(await resting(), false);
+    // never while the pointer is on the bar
+    await bar.locator(".present-count").hover();
+    await page.waitForTimeout(2600);
+    assert.equal(await resting(), false);
+
     // a plot reads under the pointer
     const over = window_(page).locator(".u-over");
     await over.waitFor();
     const plot = (await over.boundingBox())!;
     await page.mouse.move(plot.x + plot.width / 2, plot.y + plot.height / 2);
     await window_(page).locator(".pb-plot2d-readout", { hasText: "x=" }).waitFor();
+    // and while it is used the pointer and the bar stay
+    await page.waitForTimeout(2600);
+    assert.equal(await resting(), false);
 
     // a cell runs
     await window_(page).getByRole("button", { name: "Previous slide" }).click();
@@ -101,6 +128,17 @@ test("Present: one slide on the whole screen, live, moved by its keys, ended by 
     await window_(page).getByRole("button", { name: /^Run/ }).click();
     await window_(page).locator(".out").getByText("fit_one").waitFor();
     assert.equal(evals.length, 1);
+    // the keys still move when a key of the slide has the focus, and when that key is gone with its slide
+    await window_(page).getByRole("button", { name: /^Run/ }).focus();
+    await page.keyboard.press("PageDown");
+    await shows(page, 4);
+    await page.keyboard.press("PageUp");
+    await shows(page, 3);
+    await window_(page).getByRole("button", { name: /^Run/ }).focus();
+    await page.keyboard.press("ArrowRight");
+    await shows(page, 4);
+    await page.keyboard.press("ArrowLeft");
+    await shows(page, 3);
 
     // the app's keys wait: no command search, no other view
     await page.keyboard.press("Control+k");
@@ -140,5 +178,53 @@ test("Present: one slide on the whole screen, live, moved by its keys, ended by 
     await close();
     daemon.close();
     runtime.close();
+  }
+});
+
+test("Present: nothing that speaks to the author is on the screen", { skip, timeout: 120_000 }, async () => {
+  const tmp = tempDir("malachite-slide-present-marks-"),
+    hub = path.join(tmp, "hub");
+  makeHub(hub, { id: "h_slidemarks", name: "Marks" });
+  const long = "More words than a slide holds. ".repeat(120);
+  fs.writeFileSync(
+    path.join(hub, "Talk.md"),
+    `# Marks\n\n---\n\n## Long\n\n${long}\n\n---\n\n## Gone\n\n![[nothing.png]]\n\nSee [[Unwritten]].\n`,
+  );
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    await page.goto(`${url}?open=Talk.md`);
+    await page.locator(".note .edit.blocks .pm-doc").waitFor();
+    await key(page).and(page.locator(":enabled")).click();
+    const slides = page.locator(".slides > .slide");
+    await slides.nth(1).locator(".slide-short").waitFor();
+    await slides.nth(2).locator(".embed-card.miss").waitFor();
+    const link = (root: Locator) =>
+      root
+        .locator(".miss", { hasText: "Unwritten" })
+        .first()
+        .evaluate((el) => getComputedStyle(el).textDecorationStyle);
+    assert.equal(await link(slides.nth(2)), "dashed");
+
+    await present(page);
+    const shown = window_(page).locator(".slide");
+    for (let i = 0; i < 2 && !(await window_(page).locator('.slide[data-slide="2"]').count()); i++)
+      await page.keyboard.press("PageDown");
+    await window_(page).locator('.slide[data-slide="2"] .slide-block.short').first().waitFor({ state: "attached" });
+    assert.equal(await shown.locator(".slide-short").isVisible(), false);
+    assert.equal(
+      await shown
+        .locator(".slide-block.short")
+        .first()
+        .evaluate((el) => getComputedStyle(el).outlineWidth),
+      "0px",
+    );
+    await page.keyboard.press("PageDown");
+    await window_(page).locator('.slide[data-slide="3"]').waitFor();
+    await window_(page).locator(".embed-card.miss").waitFor({ state: "attached" });
+    assert.equal(await window_(page).locator(".embed-card.miss").isVisible(), false);
+    assert.equal(await link(shown), "solid");
+  } finally {
+    await close();
   }
 });
