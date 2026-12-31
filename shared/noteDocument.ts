@@ -349,6 +349,8 @@ function listIsTight(toks: { type: string; hidden: boolean }[], i: number) {
 
 /** Each untouched block's text, by the node it was read into: a node an edit replaced isn't here any more. */
 const source = new WeakMap<Node, string>();
+/** The block that stood under each one in the text it was read from. */
+const follows = new WeakMap<Node, Node>();
 /** The text a block was read from, while it is untouched (null once edited, or for a block made in the editor). */
 export const sourceOf = (n: Node) => source.get(n) ?? null;
 /** A block's shape, to know it again when an undo brings it back as a new node. */
@@ -506,6 +508,7 @@ export function parse(text: string): Node {
       next = last ? body.length : starts[all[k + 1].a];
     return block(body.slice(from, to), last ? null : body.slice(to, next), r.kind, last ? body.slice(to) : "");
   });
+  children.forEach((b, i) => i && follows.set(children[i - 1], b));
   const lastTo = endOf(all[all.length - 1].b - 1);
   return schema.nodes.doc.create(
     { front, lead: body.slice(0, starts[all[0].a]), tail: body.slice(lastTo), eol, orig: original(children) },
@@ -519,9 +522,58 @@ const tightIn = (state: MarkdownSerializerState) => {
   const st = state as unknown as { inTightList: boolean; flushClose(size: number): void };
   if (st.inTightList) st.flushClose(1);
 };
+
+/** A line break inside a block's words: as written, or a pasted <br>. */
+export const isBreak = (n: Node) =>
+  n.type === schema.nodes.hard_break || (n.type === schema.nodes.lit && n.attrs.kind === "break");
+
+/** The kinds of the blocks that `text` reads as. */
+const kinds = (text: string) => parse(`\n${text}`).content.content.map((b) => b.type.name);
+/** What `runsOn` said of two blocks: a node is never changed, so it stays true. */
+const asked = new WeakMap<Node, WeakMap<Node, boolean>>();
+/** Whether `next`, written on the line under `prev` with no empty line between them, would not be read as these two
+ *  blocks: a line under a line, a quote, a list or a table is read as part of it, and `---` under one makes it a
+ *  heading. The editor shows two blocks all the same. */
+function runsOn(prev: Node, next: Node, orig: Orig | null = null): boolean {
+  let of = asked.get(prev);
+  if (!of) asked.set(prev, (of = new WeakMap()));
+  let is = of.get(next);
+  if (is === undefined) {
+    const a = blockText(prev, "\n", orig),
+      b = blockText(next, "\n", orig);
+    is = !!a && !!b && kinds(`${a}\n${b}`).join() !== [...kinds(a), ...kinds(b)].join();
+    of.set(next, is);
+  }
+  return is;
+}
+/** `list`, loose where two blocks of one of its items would be read as one without an empty line between them. */
+const spread = (list: Node) =>
+  list.attrs.tight &&
+  list.content.content.some((item) => item.content.content.some((b, i) => i > 0 && runsOn(item.child(i - 1), b)))
+    ? list.type.create({ ...list.attrs, tight: false }, list.content)
+    : list;
+
 const serializer = new MarkdownSerializer(
   {
     ...defaultMarkdownSerializer.nodes,
+    // a heading of two lines (a `===` one read from a file, written again with the list or quote around it) stays
+    // one heading: `# one` would end at its first line
+    heading(state, node, parent, index) {
+      if (node.attrs.level > 2 || !node.content.content.some(isBreak))
+        return defaultMarkdownSerializer.nodes.heading(state, node, parent, index);
+      state.renderInline(node);
+      state.ensureNewLine();
+      state.write(node.attrs.level === 1 ? "===" : "---");
+      state.closeBlock(node);
+    },
+    // a quote's own lines are no tight list's: its blocks keep the `>` line between them, or two lines would be one
+    blockquote(state, node, parent, index) {
+      const st = state as unknown as { inTightList: boolean },
+        tight = st.inTightList;
+      st.inTightList = false;
+      defaultMarkdownSerializer.nodes.blockquote(state, node, parent, index);
+      st.inTightList = tight;
+    },
     paragraph(state, node) {
       tightIn(state);
       state.renderInline(node);
@@ -530,6 +582,11 @@ const serializer = new MarkdownSerializer(
     code_block(state, node, parent, index) {
       tightIn(state);
       defaultMarkdownSerializer.nodes.code_block(state, node, parent, index);
+    },
+    horizontal_rule(state, node, parent, index) {
+      // `- ---` is one separator, not an item that starts with one
+      state.write(parent.type === schema.nodes.list_item && !index ? "___" : "---");
+      state.closeBlock(node);
     },
     math_block(state, node) {
       // `$$…$$` on one line stays on one line
@@ -587,7 +644,7 @@ const serializer = new MarkdownSerializer(
       state.write(src.slice(nl + 1));
     },
     bullet_list(state, node) {
-      state.renderList(node, "  ", () => `${node.attrs.bullet as string} `);
+      state.renderList(spread(node), "  ", () => `${node.attrs.bullet as string} `);
     },
     ordered_list(state, node) {
       // each item keeps its number (1. 1. 1. stays, 8. 9. 10. isn't padded); a new item counts on from the one before,
@@ -600,21 +657,16 @@ const serializer = new MarkdownSerializer(
       // an item that repeats the one before it (copied, or split with its number) in a list that doesn't repeat: it counts on
       const own = raw.map((x, i) => (i > 0 && !same && x !== null && x === raw[i - 1] ? null : x)),
         known = own.filter((x): x is string => x !== null).map(Number);
-      const start = known.length
-        ? own[0] !== null
-          ? +own[0]!
-          : ((node.attrs.order as number) ?? 1)
-        : ((node.attrs.order as number) ?? 1);
+      // the number the editor shows first is the list's own (`order`), also once the item that had it has gone
+      const start = (node.attrs.order as number) ?? 1;
       const counting = known.length > 0 && known.every((x, i) => i === 0 || x === known[i - 1] + 1);
       const repeating = known.length > 1 && known.every((x) => x === known[0]);
       const nums: number[] = [];
       node.forEach((_, __, i) =>
-        nums.push(
-          repeating ? known[0] : counting ? start + i : own[i] !== null ? +own[i]! : i ? nums[i - 1] + 1 : start,
-        ),
+        nums.push(repeating ? known[0] : !i || counting ? start + i : own[i] !== null ? +own[i]! : nums[i - 1] + 1),
       );
       const label = (i: number) => `${nums[i]}${node.attrs.delim as string} `;
-      state.renderList(node, " ".repeat(label(0).length), label);
+      state.renderList(spread(node), " ".repeat(label(0).length), label);
     },
   },
   {
@@ -773,9 +825,10 @@ export function serialize(doc: Node, placed?: (block: Node, start: number) => vo
     const own = (n.attrs.eol as string | null) ?? eol,
       next = blocks[i + 1];
     let gap = (n.attrs.gap as string | null) ?? own + own;
-    // a separator made in the editor (or a --- moved under text) has an empty line before it: `text` and `---` on
-    // lines of their own would make the text a heading
-    if (next?.type === schema.nodes.horizontal_rule && !BLANK.test(gap) && underlines(next, n, orig)) gap = own + own;
+    // an empty line between two blocks that would be read as one without it (a line a join or a delete put under
+    // another), and before a separator made in the editor. Two that stood so in the file read as they did there
+    if (next && !BLANK.test(gap) && (made(next, orig) || (follows.get(n) !== next && runsOn(n, next, orig))))
+      gap = own + own;
     placed?.(n, out.length);
     out += blockText(n, eol, orig) + (i === blocks.length - 1 ? ((doc.attrs.tail as string | null) ?? own) : gap);
   });
@@ -786,13 +839,8 @@ export function serialize(doc: Node, placed?: (block: Node, start: number) => vo
 }
 /** A gap of whole empty lines (what keeps two blocks apart): two line endings with nothing but spaces between. */
 const BLANK = /(?:\r\n|\r|\n)[ \t]*(?:\r\n|\r|\n)/;
-/** Whether a separator `hr` after `prev` must have an empty line before it: one made here (its text is the serializer's,
- *  `---`), or a `---` under a paragraph (read as the paragraph's underline, a heading). One as read from a file, under
- *  anything else, is left as it was written. */
-const underlines = (hr: Node, prev: Node, orig: Orig | null) => {
-  const src = known(hr, orig);
-  return src === undefined || (prev.type === schema.nodes.paragraph && /^-+[ \t]*$/.test(src));
-};
+/** A separator made in the editor: its text is the serializer's, `---`. */
+const made = (n: Node, orig: Orig | null) => n.type === schema.nodes.horizontal_rule && known(n, orig) === undefined;
 
 // ── a table as pipeTable.ts's model (the grid and its toolbar edit that), and back ──
 /** The table node's grid: its cells' Markdown, its columns' alignment and widths; no header when the header is blank. */

@@ -3,15 +3,9 @@
 // right after one brings the characters back as text (written escaped, \#, so the file reads as the note looks).
 // On an empty line, --- or ___ make a separator; [!tip] at a line's start makes that callout, and [! there opens the
 // list of kinds (calloutList.tsx).
-import {
-  InputRule,
-  inputRules,
-  textblockTypeInputRule,
-  undoInputRule,
-  wrappingInputRule,
-} from "prosemirror-inputrules";
+import { InputRule, inputRules, undoInputRule, wrappingInputRule } from "prosemirror-inputrules";
 import { keymap } from "prosemirror-keymap";
-import { closeHistory } from "prosemirror-history";
+import { closeHistory, isHistoryTransaction } from "prosemirror-history";
 import {
   baseKeymap,
   chainCommands,
@@ -24,7 +18,7 @@ import {
   deleteSelection,
   setBlockType,
 } from "prosemirror-commands";
-import { NodeRange, type Node, type ResolvedPos } from "prosemirror-model";
+import { type Mark, NodeRange, type Node, type ResolvedPos } from "prosemirror-model";
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
 import {
   NodeSelection,
@@ -39,9 +33,10 @@ import {
 import { findWrapping } from "prosemirror-transform";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import { wrapIn } from "prosemirror-commands";
-import { schema } from "../../shared/noteDocument.ts";
+import { isBreak, schema } from "../../shared/noteDocument.ts";
 import { blockKinds, registerBlock, type BlockKind } from "./blocks.ts";
 import { calloutOf, MARKER } from "./calloutBlock.ts";
+import { liveKey } from "./livePlugin.ts";
 import { ownHistory, undo, redo } from "./ownUndo.ts";
 
 const s = schema.nodes;
@@ -71,6 +66,59 @@ const todoClass: Plugin<DecorationSet> = new Plugin<DecorationSet>({
     apply: (tr, set, _, st) => (tr.docChanged ? todoItems(st.doc) : set),
   },
   props: { decorations: (st) => todoClass.getState(st) },
+});
+
+const LINE_ENDS = /[\n\r\u2028\u2029]/g;
+/** A block the file holds on one line. */
+const oneLined = (n: Node) => n.type === s.heading || n.type === s.table_cell || n.type === s.table_header;
+
+/** The block at `pos` made one line, as the file holds it: a line end in it is a space, or nothing at its edges. */
+const oneLine = (tr: Transaction, pos: number) => {
+  const block = tr.doc.nodeAt(pos)!,
+    start = pos + 1,
+    end = start + block.content.size,
+    ends: { at: number; marks: readonly Mark[] }[] = [];
+  block.forEach((n, at) => {
+    if (isBreak(n)) ends.push({ at: start + at, marks: n.marks });
+    else if (n.isText)
+      for (const m of n.text!.matchAll(LINE_ENDS)) ends.push({ at: start + at + m.index, marks: n.marks });
+  });
+  // from the last one, so that the places before stay
+  for (const { at, marks } of ends.reverse())
+    if (at === start || at === end - 1) tr.delete(at, at + 1);
+    else tr.replaceWith(at, at + 1, schema.text(" ", marks));
+};
+
+/** A line end that comes into a heading or a table's cell (two lines joined into it, `# ` before a paragraph of two
+ *  lines, Turn into, a paste) is made a space, so the note reads back as it shows: `# one⏎two` is a heading and a line.
+ *  A block nobody changed stays as it is, and so does what an undo brings back or another window or program sends. */
+const singleLines = new Plugin({
+  appendTransaction(trs, old, state) {
+    if (!trs.some((t) => t.docChanged)) return null;
+    if (trs.some((t) => isHistoryTransaction(t) || t.getMeta(liveKey) || t.getMeta("reload"))) return null;
+    const blocks = (doc: Node) => {
+      const out = new Map<Node, number>();
+      doc.descendants((n, pos) => {
+        if (oneLined(n)) out.set(n, pos);
+        return !n.isTextblock;
+      });
+      return out;
+    };
+    const was = blocks(old.doc),
+      tr = state.tr;
+    for (const [n, pos] of [...blocks(state.doc)].reverse()) if (!was.has(n)) oneLine(tr, pos);
+    return tr.docChanged ? tr : null;
+  },
+});
+
+/** `# `, `## `, `### ` at a line's start: a heading. Its lines are made one in the rule's own change, not after it, so
+ *  Backspace right after still gives the characters and the two lines back. */
+const heading = new InputRule(/^(#{1,3})\s$/, (state, m, start, end) => {
+  const $start = state.doc.resolve(start);
+  if (!$start.node(-1).canReplaceWith($start.index(-1), $start.indexAfter(-1), s.heading)) return null;
+  const tr = state.tr.delete(start, end).setBlockType(start, start, s.heading, { level: m[1].length });
+  oneLine(tr, tr.doc.resolve(start).before());
+  return tr;
 });
 
 /** A to-do where the line is: a bulleted list whose item opens with the box, the caret after it. */
@@ -326,22 +374,6 @@ const joinLists = (tr: Transaction, start: number) => {
   }
 };
 
-/** A block of a list item that would be read as part of the one above it, written with no blank line under it (a
- *  paragraph moved into a tight list; an empty item's marker, or a list that starts past 1, under a line): the list
- *  that holds one is loose. */
-const loosen = (tr: Transaction, start: number) => {
-  const $start = tr.doc.resolve(start),
-    item = $start.parent;
-  if (item.type !== s.list_item) return;
-  const late = (n: Node) => n.type === s.ordered_list && Number(n.firstChild!.attrs.number ?? n.attrs.order) !== 1;
-  const runsOn = (n: Node, over: Node) =>
-    n.type === s.paragraph
-      ? over.type === s.paragraph || over.type === s.blockquote || over.type === s.table || isList(over)
-      : over.type === s.paragraph && isList(n) && (late(n) || !n.firstChild!.firstChild!.content.size);
-  if (item.content.content.some((n, i) => i > 0 && runsOn(n, item.child(i - 1))))
-    tr.setNodeAttribute($start.before($start.depth - 1), "tight", false);
-};
-
 /** The change that takes the line whose text starts at `start` up to the line above it: its words join that line's end
  *  (its box goes with its marker), what its item held stays under that line, and the numbers after count on. What is
  *  above that takes no words (code, a formula, a rule, a table) is selected instead, and a card or a formula of its own
@@ -376,7 +408,6 @@ const joined = (state: EditorState, start: number): Transaction => {
     tr.setSelection(TextSelection.create(tr.doc, end));
   } else tr.delete($from.before(), $from.after()).setSelection(NodeSelection.create(tr.doc, up.at)); // an empty line
   joinLists(tr, around);
-  loosen(tr, around);
   return tr;
 };
 
@@ -912,7 +943,7 @@ const stay: Command = () => true;
 
 export const lineRules = inputRules({
   rules: [
-    textblockTypeInputRule(/^(#{1,3})\s$/, s.heading, (m) => ({ level: m[1].length })),
+    heading,
     todo,
     todoMd,
     wrappingInputRule(/^\s*([-+*])\s$/, s.bullet_list, (m) => ({ bullet: m[1], tight: true })),
@@ -957,6 +988,7 @@ export function plugins(live = false): Plugin[] {
     separators,
     kindsFor,
     todoClass,
+    singleLines,
     ...(live ? [] : ownHistory(200)), // kept per note across switches
     keymap({
       "Mod-z": undo,
