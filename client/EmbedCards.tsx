@@ -6,10 +6,11 @@ import { formatBytes, Icon, Key } from "@paperboatlab/ui";
 import { FileIcon } from "@paperboatlab/ui/files";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "./api.ts";
-import { CsvPlot, plotOf } from "./CsvPlot.tsx";
+import { CsvPlot } from "./CsvPlot.tsx";
 import { meshSlot } from "./meshSlot.ts";
 import { count } from "./viewFiles.ts";
-import { csvRows, headings, modelica, section } from "../shared/reader/content.ts";
+import { headings, modelica, section } from "../shared/reader/content.ts";
+import { csvRows, plotOf } from "../shared/reader/csv.ts";
 import { renderer, type Resolve } from "../shared/reader/render.ts";
 
 /** An embed's way out: the owning app when it is installed (Open in it, in an example as the example, or Copy to it),
@@ -250,8 +251,17 @@ export function CsvEmbed({
 }) {
   const big = tooBig(path, size),
     text = useText(path, version, size);
-  const t = typeof text === "string" ? csvRows(text) : null;
-  const tag = t ? `${count(t.count, "row")} · ${count(t.head.length, "column")}` : "table";
+  // the table, or why the file can't be read as one
+  const t = useMemo(() => {
+    if (typeof text !== "string") return null;
+    try {
+      return csvRows(text);
+    } catch (e) {
+      return e as Error;
+    }
+  }, [text]);
+  const failed = text instanceof Error ? text : t instanceof Error ? t : null;
+  const tag = t && !(t instanceof Error) ? `${count(t.count, "row")} · ${count(t.head.length, "column")}` : "table";
   const plot = useMemo(() => (typeof text === "string" ? plotOf(text) : null), [text]);
   return (
     <Frame
@@ -259,21 +269,21 @@ export function CsvEmbed({
       tag={tag}
       example={example}
       acts={acts}
-      bad={!!big || text instanceof Error}
+      bad={!!big || !!failed}
       // several curves have their keys on a line over the plot (CsvPlot): on a slide the card's open key stands under it
       className={plot && plot.series.length > 1 ? "curvekeys" : undefined}
     >
       {big ??
-        (text === null ? (
-          <div className="fwait">Reading {path}…</div>
-        ) : text instanceof Error ? (
+        (failed ? (
           nudge(
             <>
-              Can't show <b>{path}</b>: {text.message}.
+              Can't show <b>{path}</b>: {failed.message}.
             </>,
           )
+        ) : typeof text !== "string" || !t || t instanceof Error ? (
+          <div className="fwait">Reading {path}…</div>
         ) : (
-          <Plotted text={text} rows={t!} plotted={!!plot} />
+          <Plotted text={text} rows={t} plotted={!!plot} />
         ))}
     </Frame>
   );
