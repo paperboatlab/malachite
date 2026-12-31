@@ -5,7 +5,7 @@ import type { Node } from "prosemirror-model";
 import { say } from "../shared/messages.ts";
 import { blockText, parse } from "../shared/noteDocument.ts";
 import { pageStyle, pxTall, pxWide, themeOf } from "../shared/slidePage.ts";
-import { headingsOnly, SLIDE, SLIDE_WIDTHS, type SlideBlock, slidesOf } from "../shared/slides.ts";
+import { blockKey, headingsOnly, SLIDE, SLIDE_WIDTHS, type SlideBlock, slidesOf } from "../shared/slides.ts";
 import { withHeadingIds } from "../shared/reader/book.ts";
 import { HubError } from "./hub.ts";
 import { esc, type PageOf, selfContained } from "./noteHtml.ts";
@@ -52,7 +52,7 @@ export async function slidesHtml(o: PageOf, rel: string, laid: unknown): Promise
   const doc = parse(o.hub.read(rel)),
     slides = slidesOf(doc);
   if (!slides) throw refuse("a note with slides");
-  const at = (i: number, b: SlideBlock) => (laid as Record<string, unknown>[] | undefined)?.[i]?.[b.at];
+  const at = (i: number, b: SlideBlock) => (laid as Record<string, unknown>[] | undefined)?.[i]?.[blockKey(b)];
   // the window laid out another text than the file holds now: said, not guessed
   if (
     !Array.isArray(laid) ||

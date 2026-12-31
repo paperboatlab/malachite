@@ -1,8 +1,18 @@
 // A note as slides: where it is cut, what each block is, and where the blocks of a slide go on their own.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parse } from "../shared/noteDocument.ts";
-import { arrange, type Place, problemsOf, SLIDE, type SlideBlock, separated, slidesOf } from "../shared/slides.ts";
+import { blockText, parse } from "../shared/noteDocument.ts";
+import {
+  arrange,
+  blockKey,
+  freeSpot,
+  type Place,
+  problemsOf,
+  SLIDE,
+  type SlideBlock,
+  separated,
+  slidesOf,
+} from "../shared/slides.ts";
 
 const note = (...blocks: string[]) => parse(`${blocks.join("\n\n")}\n`);
 /** Each slide as its blocks' kinds. */
@@ -193,4 +203,63 @@ test("the list on the button: what doesn't fit, what isn't there and what is emp
     ],
     "a line once a slide, going to the first",
   );
+});
+
+test("a bullet list and a checklist split into separate slide blocks", () => {
+  const mixed = "- bullet\n- points\n- list\n\n- [ ] check\n- [ ] list\n\n1. enumerated\n2. list\n\n---\n";
+  const doc = parse(mixed);
+  const blocks = slidesOf(doc)![0];
+  assert.equal(blocks.length, 3);
+  assert.deepEqual(
+    blocks.map((b) => [b.kind, b.at, blockKey(b), b.items]),
+    [
+      ["text", 0, "0", [0, 3]],
+      ["text", 0, "0.1", [3, 5]],
+      ["text", 1, "1", undefined],
+    ],
+  );
+  assert.deepEqual(
+    blocks.map((b) => blockText(b.node, doc.attrs.eol, doc.attrs.orig)),
+    ["- bullet\n- points\n- list", "- [ ] check\n- [ ] list", "1. enumerated\n2. list"],
+  );
+
+  // switching back and forth without blank lines also splits
+  const alt = "- [x] done\n- plain\n- [ ] todo\n\n---\n";
+  const altBlocks = slidesOf(parse(alt))![0];
+  assert.equal(altBlocks.length, 3);
+  assert.deepEqual(altBlocks.map(blockKey), ["0", "0.1", "0.2"]);
+
+  // two plain bullet lists separated by a blank line stay one loose list (as in CommonMark and noteDocument.ts)
+  const plainLoose = "- one\n- two\n\n- three\n- four\n\n---\n";
+  assert.equal(slidesOf(parse(plainLoose))![0].length, 1);
+
+  // a marked box is just bold text, not a task item
+  const boldBox = "- bullet\n- **[ ]** words\n\n---\n";
+  assert.equal(slidesOf(parse(boldBox))![0].length, 1);
+});
+
+test("freeSpot finds open space for an unplaced block on the 12x8 grid", () => {
+  // bottom 3 rows free: takes full width at requested height
+  const bottomFree: (Place | null)[] = [
+    { col: 0, row: 0, width: 12, height: 1 },
+    { col: 0, row: 1, width: 6, height: 4 },
+    { col: 6, row: 1, width: 6, height: 4 },
+    null,
+  ];
+  assert.deepEqual(freeSpot(bottomFree, 12, 2), { col: 0, row: 5, width: 12, height: 2 });
+
+  // right side open: shrinks width to fit full requested height
+  const rightFree: (Place | null)[] = [{ col: 0, row: 0, width: 7, height: 8 }, null];
+  assert.deepEqual(freeSpot(rightFree, 12, 2), { col: 7, row: 0, width: 5, height: 2 });
+
+  // only a 6x1 strip free: prefers readable width over a 1x2 sliver
+  const stripAndSliver: (Place | null)[] = [
+    { col: 0, row: 0, width: 11, height: 7 },
+    { col: 6, row: 7, width: 5, height: 1 },
+    null,
+  ];
+  assert.deepEqual(freeSpot(stripAndSliver, 12, 2), { col: 0, row: 7, width: 6, height: 1 });
+
+  // completely full grid: returns null
+  assert.equal(freeSpot([{ col: 0, row: 0, width: 12, height: 8 }], 6, 2), null);
 });

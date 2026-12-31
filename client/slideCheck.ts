@@ -45,7 +45,8 @@ function measure(
     const el = drawn(block.at);
     // a picture still loading is as short as none
     const images = [...(el?.querySelectorAll("img") ?? [])].map((i) => i.naturalHeight).join();
-    return `${block.kind} ${page} ${text} ${columns} ${room} ${images} ${el?.outerHTML}`;
+    const slice = block.items ? `${block.items[0]}-${block.items[1]}` : "";
+    return `${block.kind} ${slice} ${page} ${text} ${columns} ${room} ${images} ${el?.outerHTML}`;
   });
   const fresh = asked.flatMap((a, i) => (kept.has(keys[i]) ? [] : [{ ...a, key: keys[i] }]));
   const bodies = fresh.map(({ block, columns, room }) => {
@@ -54,6 +55,10 @@ function measure(
       editor = document.createElement("div"),
       words = root.cloneNode(false) as HTMLElement,
       copy = drawn(block.at)?.cloneNode(true) as HTMLElement | undefined;
+    if (copy && block.items && copy.tagName === "UL") {
+      const [from, to] = block.items;
+      copy.replaceChildren(...[...copy.children].slice(from, to));
+    }
     // as Slides.tsx names them: what a slide hides or lays over a card takes no room here either
     holder.className = `slide-block ${block.kind}${block.kind === "card" || block.kind === "cell" ? " pb-tile" : ""}`;
     holder.style.width = `${pxWide(columns, page)}px`;

@@ -8,7 +8,7 @@
 .slide .reader-doc > :first-child { margin-top: 0; }
 .slide .reader-doc > :last-child { margin-bottom: 0; }
 .slide .reader-doc :is(ul, ol) { padding-left: 1.5em; }
-.slide .reader-doc h1 { font-size: 56px; line-height: 1.15; }
+.slide .reader-doc h1 { font-size: 48px; line-height: 1.25; }
 .slide .reader-doc h2 { font-size: 40px; }
 .slide-block.text .reader-doc :is(h1, h2, h3, h4, h5, h6, pre) { --note-scale: 2.5; }
 .slide .reader-doc input[type="checkbox"] { width: calc(13px * var(--note-scale)); height: calc(13px * var(--note-scale)); }

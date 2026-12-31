@@ -511,6 +511,66 @@ test("Arrange by itself: a right click lays the slide out again, and one Ctrl Z 
   }
 });
 
+test("an unplaced block can be placed back onto open space, with undo and redo", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const tmp = tempDir("malachite-slide-unplaced-"),
+    hub = path.join(tmp, "hub");
+  makeHub(hub, { id: "h_slideunplaced", name: "Unplaced" });
+  const NOTE =
+    "# Slide\n\nFirst line.\n\n- bullet\n- points\n\n- [ ] check\n- [ ] list\n\n1. enumerated\n2. list\n\n---\n\n## Two\n";
+  fs.writeFileSync(path.join(hub, "Deck.md"), NOTE);
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`${url}?open=Deck.md`);
+    await page.locator(".note .edit.blocks .pm-doc").waitFor();
+    await key(page).and(page.locator(":enabled")).click();
+    const s0 = slide(page, 0);
+    await s0.locator("h1").waitFor();
+    const k0 = keysOf(NOTE)[0];
+    const setPlaces = (places: number[][]) =>
+      page.evaluate(
+        async (arrange) => {
+          const r = await fetch("/api/slides?path=Deck.md", {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ arrange }),
+          });
+          if (!r.ok) throw new Error(await r.text());
+        },
+        { ...k0, places },
+      );
+
+    // place the first 4 blocks leaving ample room below, and leave the enumerated list unplaced
+    await setPlaces([[0, 0, 12, 1], [0, 1, 12, 1], [0, 2, 6, 3], [6, 2, 6, 3], []]);
+    const chip = s0.locator(".slide-place", { hasText: "1. enumerated" });
+    await chip.waitFor();
+    assert.equal(await chip.isEnabled(), true);
+    await chip.click();
+    await s0.locator(".slide-short").waitFor({ state: "detached" });
+    await s0.locator(".board-cell", { hasText: "enumerated" }).waitFor();
+
+    // undo returns it to unplaced with the chip back; redo places it again
+    await page.keyboard.press("Control+z");
+    await chip.waitFor();
+    await page.keyboard.press("Control+Shift+z");
+    await s0.locator(".slide-short").waitFor({ state: "detached" });
+
+    // when the entire 12x8 grid is occupied, the chip is disabled
+    await setPlaces([[0, 0, 12, 2], [0, 2, 12, 2], [0, 4, 6, 4], [6, 4, 6, 4], []]);
+    await chip.waitFor();
+    assert.equal(await chip.isDisabled(), true);
+    assert.equal(await chip.getAttribute("title"), "No free space on the slide");
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
 test("Ctrl Z on a slide takes back each move and resize, a row of arrow-key presses as one", {
   skip,
   timeout: 150_000,
