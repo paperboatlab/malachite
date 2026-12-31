@@ -10,7 +10,13 @@
 
 Right-click the folder where the new one should go, and choose **New file here…** or **New folder here**. A file can be a note, a diagram, a table or a script: [[guides/write/create-a-note#make-another-kind-of-file|Create a note]] lists the kinds.
 
-A file you already have goes in from outside. Copy it into the hub's folder with your file manager, and **Files** shows it a moment later. Or drop it on a note, and Malachite puts it beside the note and links it.
+## Add files from your computer
+
+Drag files or folders from your file manager onto a folder in **Files**, and Malachite copies them there. A closed folder opens while you hold them over it. The row of a file stands for its folder, and the space below the last row for the top.
+
+A file that is there already stays as it is, and the new one gets the next free name: `level.csv` becomes `level 2.csv`. A message says what was added, such as *2 files added to data*, and offers **Undo**. {kbd}`Ctrl Z` takes it back too, while the keyboard is in **Files**.
+
+A file that you drop on a note goes beside the note, and the note [[guides/write/add-pictures-and-files|shows or links it]]. You can also copy files into the hub's folder with your file manager, and **Files** shows them a moment later.
 
 ## Rename and move
 
@@ -75,6 +81,8 @@ What stands under **Leave out** in the [[reference/hub-settings#leave-out|hub's 
 | --- | --- |
 | An undo is refused | Something is in the way, such as a newer file with the old name. Rename that one and undo again. |
 | The menu greys **Rename…** and **Move to trash** | The hub is an example. [[guides/organise/open-an-example\|Copy it]] to change it. |
+| *Couldn't add …* | The message says why. A file can have 2 GiB at most, so copy a larger one with your file manager. Nothing goes into `.git` or `.paperboat`, and a guest of a shared hub can't add a name that begins with a dot. |
+| Nothing lights up under what you drag | The hub is an [[guides/organise/open-an-example\|example]], which can't be changed. |
 | A file of the hub isn't in **Files** | Choose **All files**. If it isn't there either, the hub's settings [[reference/hub-settings#leave-out\|leave it out]]. |
 
 ## See also

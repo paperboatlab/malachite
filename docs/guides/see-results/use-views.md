@@ -36,6 +36,8 @@ After the first save there is no need to save again. What you change on the view
 | **List** | Comparing many notes: title, kind, status, tags, author, day and file in one table, the newest first |
 | **Timeline** | Seeing what overlaps and what is late |
 
+In a list, {kbd}`Tab` goes from one title to the next, and {kbd}`Enter` opens the note.
+
 ![Five notes in rows by status, with bars that run from their creation to their due dates and a line for today.](../../shots/malachite-use-views-timeline-light.webp)
 
 *A bar runs from the day a note was made to the day it is due. The line is today.*
