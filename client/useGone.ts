@@ -227,7 +227,7 @@ export function goneNotes(o: {
         ok: "Save",
         run: (to) =>
           void copyOf(p, file(p))
-            .then((copy) => api.upload(to, copy))
+            .then((copy) => api.upload(to, copy, "copy"))
             .then(({ path }) => {
               o.dropDraft(p);
               gone.back(p);

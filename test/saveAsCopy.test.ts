@@ -181,6 +181,7 @@ test("a file that is no text, gone while it shows, gets the line, with a copy of
   fs.writeFileSync(at("pic.png"), FILES["pic.png"]);
   fs.writeFileSync(at("blob.bin"), noise);
   fs.writeFileSync(at("big.bin"), Buffer.alloc((25 << 20) + 1));
+  fs.writeFileSync(at("LICENSE"), FILES.LICENSE);
   fs.writeFileSync(at("a.md"), "# A\n");
   const { browser, url, close } = await startApp(hub, { tmp: dir });
   try {
@@ -222,6 +223,16 @@ test("a file that is no text, gone while it shows, gets the line, with a copy of
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await note.locator(".crumb b", { hasText: "kept.png" }).waitFor();
     assert.deepEqual(fs.readFileSync(at("kept.png")), FILES["pic.png"], "Save as");
+    await line.waitFor({ state: "detached" });
+
+    // a name with no ending is typed for a copy as for any Save as
+    await show("LICENSE");
+    fs.rmSync(at("LICENSE"));
+    await key("Save as\u2026").click();
+    await dialog.getByRole("textbox").fill("COPYING");
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await note.locator(".crumb b", { hasText: "COPYING" }).waitFor();
+    assert.deepEqual(fs.readFileSync(at("COPYING")), FILES.LICENSE, "LICENSE");
     await line.waitFor({ state: "detached" });
 
     // trashed, and another file then has its name: the line stays, and the copy is of what showed

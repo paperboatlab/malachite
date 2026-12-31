@@ -208,10 +208,10 @@ const raw = (p: string) =>
     }),
   );
 
-/** Bytes into the hub: a new file gets a free name; `replace` sends the old one to the trash first, and "there" is
- *  refused besides when that one was renamed, moved or is gone. */
-async function upload(p: string, body: Blob, replace: boolean | "there" = false) {
-  const over = replace ? `&replace=1${replace === "there" ? "&there=1" : ""}` : "";
+/** Bytes into the hub: a new file gets a free name; `replace` sends the old one to the trash first, "there" is refused
+ *  besides when that one was renamed, moved or is gone, and "copy" is a new file under the name typed (Save as). */
+async function upload(p: string, body: Blob, replace: boolean | "there" | "copy" = false) {
+  const over = replace === "copy" ? "&copy=1" : replace ? `&replace=1${replace === "there" ? "&there=1" : ""}` : "";
   const r = await ask(`/api/upload?path=${q(p)}${over}`, { method: "POST", body });
   const j = await r.json().catch(() => ({ error: r.statusText }));
   if (!r.ok) throw refused(r, j);
