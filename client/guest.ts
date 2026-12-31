@@ -63,16 +63,6 @@ const NONE: Record<string, unknown> = {
   "GET /api/examples": [],
   "GET /api/templates": [],
   "GET /api/sessions": [],
-  "POST /api/hub/packages/open": {
-    hub: "",
-    author: "",
-    trusted: false,
-    installed: [],
-    failed: [],
-    ask: [],
-    clash: [],
-    notice: [],
-  },
 };
 /** The answer to a request others don't send, or undefined: send it. */
 export const unasked = (method: string, url: string): unknown => {
