@@ -23,12 +23,14 @@ test("results files in a note: the first view and a named one, stale once the so
   const files: Record<string, string | Buffer> = {
     ".paperboat/hub.toml": 'id = "h_pbrtest"\nname = "results"\nschema = 3\n',
     "a.md":
-      "# Motor\n\n![[runs/motor.pbr]]\n\n![[runs/motor.pbr#command]]\n\n![[runs/motor.pbr#Nope]]\n\n![[runs/edited.pbr]]\n\n![[runs/stopped.pbr]]\n\n![[runs/broken.pbr]]\n\n![[runs/none.pbr]]\n",
+      "# Motor\n\n![[runs/motor.pbr]]\n\n![[runs/motor.pbr#command]]\n\n![[runs/motor.pbr#Nope]]\n\n![[runs/edited.pbr]]\n\n![[runs/stopped.pbr]]\n\n![[runs/broken.pbr]]\n\n![[runs/none.pbr]]\n\n![[runs/matrix.pbr]]\n",
     "flows/motor.psf": FLOW,
     "runs/motor.pbr": await resultsFile({ source, guaranteed: true }),
     "runs/edited.pbr": await resultsFile({ source, guaranteed: true, edited: "Changed 3 values of motor.w" }),
     "runs/stopped.pbr": await resultsFile({ status: "stopped", app: "script" }),
     "runs/broken.pbr": "PK",
+    // an element of an imported matrix: an id holds no square brackets
+    "runs/matrix.pbr": await resultsFile({ signals: [{ id: "R(1,1)", name: "R[1,1]", unit: "m" }] }),
   };
   for (const [f, t] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(hub, f)), { recursive: true });
@@ -72,6 +74,14 @@ test("results files in a note: the first view and a named one, stale once the so
     );
     assert.doesNotMatch(await head("runs/motor.pbr"), /stale/);
     await shoot("runs/motor.pbr", "first");
+
+    // under the pointer an element is named as on its button
+    const matrix = card("runs/matrix.pbr");
+    await matrix.locator(".u-over").hover();
+    const readout = matrix.getByLabel("Readout", { exact: true });
+    await readout.waitFor();
+    assert.match(await readout.innerText(), /R\[1,1\] /);
+    assert.doesNotMatch(await readout.innerText(), /R\(1,1\)/);
 
     // a view by its name, in any case; one it hasn't: the ones it has
     await card("runs/motor.pbr#command").locator(".pb-results-figure canvas").first().waitFor();

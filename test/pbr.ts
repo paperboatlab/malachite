@@ -188,7 +188,8 @@ async function answer(dir: string, route: string, q: URLSearchParams): Promise<[
     ];
   if (route === "results/rows") {
     const [, c] = tables.find(([t]) => t.id === q.get("table"))!;
-    const columns = q.get("columns")!.split(",");
+    // split at its commas, then each id percent-decoded, as the service does (api.md 1.3): an element's id holds one
+    const columns = q.get("columns")!.split(",").map(decodeURIComponent);
     return [200, "application/vnd.paperboat.columns", writeFrame(columns.map((id) => ({ id, ...c[id] }) as never))];
   }
   return no(404, "missing", `no route ${route}`);

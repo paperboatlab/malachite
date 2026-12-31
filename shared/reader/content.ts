@@ -1,5 +1,5 @@
-// What an embed of another kind of file shows, pure: a note's section by its heading or by an algorithm's title, a
-// CSV's first rows, and what a Modelica file declares (Articula draws its diagram; Malachite says what it is).
+// What an embed of another kind of file shows, pure: a note's section by its heading or by an algorithm's title, and
+// what a Modelica file declares (Articula draws its diagram; Malachite says what it is). A CSV's is csv.ts.
 
 import { isAlgorithm, parse } from "../algorithm.ts";
 import { fenceAt } from "../cells.ts";
@@ -93,20 +93,6 @@ export function section(body: string, name: string): string | null {
   if (i < 0) return algorithms(body).find((a) => a.title.toLowerCase() === want)?.block ?? null;
   const end = hs.slice(i + 1).find((h) => h.level <= hs[i].level);
   return body.split("\n").slice(hs[i].line, end?.line).join("\n").trim();
-}
-
-/** A CSV's header and first rows (comma separated, quotes kept simple), and how many rows it has. */
-export function csvRows(text: string, max = 8): { head: string[]; rows: string[][]; count: number } {
-  const lines = text
-    .replace(/\r/g, "")
-    .split("\n")
-    .filter((l) => l.trim());
-  const cells = (l: string) => l.split(",").map((c) => c.trim().replace(/^"(.*)"$/, "$1"));
-  return {
-    head: lines.length ? cells(lines[0]) : [],
-    rows: lines.slice(1, max + 1).map(cells),
-    count: Math.max(0, lines.length - 1),
-  };
 }
 
 const KINDS = "model|block|connector|record|package|function|type|class|operator";

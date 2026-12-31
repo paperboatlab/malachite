@@ -7,6 +7,7 @@
 // (ARCHITECTURE.md rule 10). The page's own cards (EmbedCards.tsx, FlowCard.tsx, Note.tsx) draw the same with their keys.
 import { formatBytes, ICONS, type IconName } from "@paperboatlab/ui";
 import { fileIconFor, MESH_EXTS, mediaOf } from "@paperboatlab/ui/files";
+import { PbrError } from "@paperboatlab/ui/pbr";
 import { besideMesh } from "@paperboatlab/ui/stage/beside";
 import { isWebAddress, titleWords, unescaped } from "../wikilink.ts";
 import { expandKey } from "@paperboatlab/ui/reader";
@@ -17,12 +18,13 @@ import { endState, madeBy, type ResultsFacts, type ResultsState, sourceState } f
 import { cardState, FIGURE, runResults } from "../cells.ts";
 import { split } from "../frontmatter.ts";
 import type { Cell, Output, Run, StationInfo } from "../types.ts";
-import { csvRows, headings, modelica, section } from "./content.ts";
+import { headings, modelica, section } from "./content.ts";
+import { csvRows, plotOf } from "./csv.ts";
 import { findPart, trail, type SubsystemFile } from "./flow.ts";
 import { pairOf } from "./pairs.ts";
 import type { Guides } from "./guides.ts";
 import { highlight, highlightLang } from "./highlight.ts";
-import { csvPlotHtml, plotOf } from "./plotSvg.ts";
+import { csvPlotHtml } from "./plotSvg.ts";
 import { csvBox, RESULTS_BOX } from "../plotBox.ts";
 import { ranTime } from "./ranTime.ts";
 
@@ -433,7 +435,14 @@ function plotHtml(
 function csvHtml(hub: ReaderHub, p: string): string {
   const r = textOf(hub, p);
   if ("why" in r) return frame(hub, { path: p, kind: "csvcard", tag: "table", bad: true }, r.why);
-  const t = csvRows(r.text);
+  let t: ReturnType<typeof csvRows>;
+  try {
+    t = csvRows(r.text);
+  } catch (e) {
+    if (!(e instanceof PbrError)) throw e;
+    const why = nudge(`Can't show <b>${esc(p)}</b>: ${esc(e.message)}.`);
+    return frame(hub, { path: p, kind: "csvcard", tag: "table", bad: true }, why);
+  }
   const tag = `${t.count} ${t.count === 1 ? "row" : "rows"} · ${t.head.length} ${t.head.length === 1 ? "column" : "columns"}`;
   const plot = plotOf(r.text);
   if (plot) {
