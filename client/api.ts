@@ -232,6 +232,9 @@ function onlyName(e: unknown): never {
   throw e;
 }
 
+/** What each file read as text was last read from: a text whose file has gone is copied from these bytes. */
+const readFrom = new Map<string, { text: string; bytes: Blob }>();
+
 export const api = {
   addFile: (p: string, send: Parameters<typeof addFile>[1]) => addFile(p, send).catch(onlyName),
   addFolder: (p: string) =>
@@ -343,9 +346,20 @@ export const api = {
   tree: () => call<Entry[]>("GET", "/api/tree"),
   index: () => call<Item[]>("GET", "/api/index"),
   note: (p: string) => asked(p, call<NoteData>("GET", `/api/note?path=${q(p)}`)),
-  text: (p: string) => raw(p).then((r) => r.text()),
+  text: (p: string) =>
+    raw(p).then(async (r) => {
+      const bytes = await r.blob(),
+        text = await bytes.text();
+      readFrom.set(p, { text, bytes });
+      return text;
+    }),
   /** A file's bytes, as a copy of it takes them. */
   bytes: (p: string) => raw(p).then((r) => r.blob()),
+  /** `text` as a file of `p`'s: the very bytes it was read from, while it is still what was read. */
+  asFile: (p: string, text: string) => {
+    const had = readFrom.get(p);
+    return had?.text === text ? had.bytes : new Blob([text]);
+  },
   /** A .pst a note embeds: what it holds (server/station.ts) and the hub's flows on it. */
   station: (p: string) => call<Station>("GET", `/api/station?path=${q(p)}`),
   /** What holds for all of a note's slides (server/slides.ts), and a change of it: what stands after it comes back. */

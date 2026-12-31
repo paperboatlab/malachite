@@ -1483,7 +1483,9 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
                           (() => void goneRef.current.restore(current, gone.of(current)!.trash!))
                         }
                         onSaveAs={() => goneRef.current.saveAs(current)}
-                        onDownload={() => download(baseName(current), new Blob([goneRef.current.textOf(current)]))}
+                        onDownload={() =>
+                          download(baseName(current), api.asFile(current, goneRef.current.textOf(current)))
+                        }
                         why={gone.of(current)!.why}
                       />
                     ),
