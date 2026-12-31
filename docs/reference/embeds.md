@@ -194,7 +194,7 @@ An address on the web that isn't a picture, such as `![[https://example.org]]`, 
 | *… has no view “…”. It has:* | The results file has no view of this name. Below it are the names there are. |
 | *Several parts of … are called “…”* | Two parts of the flow have this name. Rename one of them in Simplicial. |
 | *… an embed reads files up to 1 MB* | The file is too big to draw. Embed a shorter one, such as every tenth row, or [[guides/see-results/show-results-in-a-note#troubleshooting\|make a results file of it]]. |
-| *Can't show …: …, line …* | A quote is out of place in that line of a CSV file, as a lone `6"` is. Write the cell in quotes and double the quote inside it, or take the quote out. |
+| *Can't show …: …, line …* | A quote is out of place in a CSV file, as a lone `6"` is. The line is the one where reading stopped, which for a quote that is never closed is the end of the file. Write a cell that holds a quote in quotes and double the quote inside it, close an open quote, or take it out. |
 | *… its data is too long for a still picture* | On a website or in the reader, a view of a results file has more than 32 MB of data. Save a part of the run as a file of its own. |
 | *A still picture: a plot is live up to 8 MB of data, …*, or *… the page's live plots … stop at 25 MB* | On an exported website or in a note exported as HTML, the plot has more data than the page takes along. Save the part that matters as a file of its own. |
 | *… declares no Modelica class Malachite can find* | The file has no `model`, `block` or `package` in it, or it has a mistake |

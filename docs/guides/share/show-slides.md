@@ -59,18 +59,18 @@ A plot, a picture, a 3D model and a cell are drawn as large as their place allow
 
 ## Move and resize blocks
 
-Drag a block to another place on its slide. Text and pictures are taken anywhere on them. A plot, a 3D model, a cell or another block that answers the pointer is taken by its edge, where the pointer turns into a cross of arrows and the block gets an outline. With a finger, hold on the block and then drag. To make a plot, a file or a cell larger or smaller, drag the corner that shows under the pointer.
+Drag a block to another place on its slide, and what stands there moves out of the way. Text and pictures are taken anywhere on them. A plot, a 3D model, a cell or another block that answers the pointer is taken by its edge, where the pointer turns into a cross of arrows and the block gets an outline. With a finger, hold on the block and then drag. To make a block larger or smaller, drag the corner that shows under the pointer.
 
 > [!note] Picture: malachite-show-slides-arrange
-> **Shows:** the slide *The rig* while the photo is dragged by the pointer, with the cells of the slide's grid showing.
+> **Shows:** the slide *The rig* while the photo is dragged by the pointer, with the cells of the slide's grid showing and those where the photo will go lit.
 > **State:** as `malachite-show-slides-view`, slide 2 in the middle; the photo held and moved two cells down and left, not let go.
 > **Crop:** the one slide.
-> **Alt:** A slide with a grid of cells, and a photo half way to its new place.
-> **Caption:** The cells show while you drag. The block snaps to them when you let go.
+> **Alt:** A slide with a grid of cells, some of them lit where a photo will go.
+> **Caption:** The lit cells show where the block goes when you let go.
 
 The arrow keys move the block that has the keyboard, which {kbd}`Tab` reaches. {kbd}`Ctrl Z` takes back one move or size after the other while the slides show, and {kbd}`Ctrl Shift Z` does it again. To give up what you arranged on a slide, right-click the slide and choose **Arrange by itself**.
 
-Malachite finds an arranged slide again by its words, so the slide keeps its arrangement when you move it in the note, and after a corrected word. When you add a block to it or take one away, the slide arranges itself again. A sealed note and an example can't be arranged.
+Malachite knows an arranged slide by its words, and else by its number in the note. So the arrangement stays when the slide moves to another number, and after a corrected word. After both, the slide arranges itself again, as it does when you add a block to it or take one away. A sealed note and an example can't be arranged.
 
 ## Present the slides
 
