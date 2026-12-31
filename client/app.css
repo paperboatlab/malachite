@@ -151,6 +151,15 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .slide-aa { display: flex !important; align-items: center; justify-content: center; width: 54px; height: 40px; overflow: hidden; background: var(--surface-raised); color: var(--text); line-height: 1; font-family: var(--font-sans); font-weight: 400; }
 .slide-px { width: 84px; }
 @media (max-width: 719px) { .slide-sample { flex: none; aspect-ratio: 16 / 9; min-height: 0; } }
+/* Present: one slide, as large as the screen takes it, on black: the kit's window that fills the app's, without its
+   head and frame */
+.dialog-scrim.workbench:has(> .present) { padding: 0; background: #000; }
+.dialog.workbench.present { border: 0; border-radius: 0; background: #000; box-shadow: none; }
+.dialog.present > .dialog-head { display: none; }
+.present-stage { position: relative; display: grid; place-items: center; outline: none; container-type: size; }
+.present-stage > .slide { width: min(100cqw, 100cqh * var(--slide-px) / 720); border-radius: 0; box-shadow: none; }
+.present-keys { position: absolute; bottom: var(--space-3); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: var(--space-2); padding: 4px 8px; border-radius: var(--radius-md); background: var(--surface-raised); box-shadow: var(--shadow-2); }
+.present-count { font-size: var(--size-sm); color: var(--text-muted); white-space: nowrap; }
 /* a block that doesn't fit, and the one picked from the list on the Slides key */
 .slide-block.short { position: relative; outline: 3px solid var(--danger); outline-offset: -3px; }
 .slide-block.short::after { content: ""; position: absolute; inset: auto 0 0; height: 28px; background: linear-gradient(transparent, color-mix(in srgb, var(--danger) 30%, transparent)); pointer-events: none; }
