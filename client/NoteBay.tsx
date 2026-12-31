@@ -7,6 +7,7 @@ import {
   CursorIndicator,
   type CursorRect,
   describe,
+  type HeldKeys,
   Icon,
   Key,
   Notch,
@@ -112,7 +113,7 @@ export type NoteBayProps = {
   liveView: RefObject<EditorView | null>;
   locked: string | undefined;
   look: CodeLook;
-  made: RefObject<{ path: string; release: (replay?: boolean) => void } | null>;
+  made: RefObject<{ path: string; release: HeldKeys } | null>;
   mediaFor: (path: string | null, alt: string) => JSX.Element;
   mermaidToDrawing: (src: string) => Promise<string | null>;
   mode: Mode;
@@ -593,6 +594,8 @@ export function NoteBay(o: NoteBayProps) {
                     if (made.current?.path === note.path) {
                       const { release } = made.current;
                       made.current = null;
+                      // a dialog opened meanwhile keeps the keys
+                      if (release.taken) return;
                       a.start();
                       release();
                     }
@@ -737,7 +740,7 @@ export function NoteBay(o: NoteBayProps) {
                 if (!v || made.current?.path !== current) return;
                 const { release } = made.current;
                 made.current = null;
-                typeHeld(v, release, prose.keymap === "standard");
+                if (!release.taken) typeHeld(v, release, prose.keymap === "standard");
               }}
               path={current}
               text={plain !== null && draft.current?.path === current ? draft.current.text : plain}
