@@ -15,12 +15,15 @@ import {
 } from "@paperboatlab/ui";
 import { type ReactNode, useState } from "react";
 import {
+  arrangedOf,
   type Background,
   headingsOnly,
   type Ratio,
   SLIDE_WIDTHS,
   type SlideBlock,
+  type SlideFile,
   type SlideSettings,
+  slideKeys,
 } from "../shared/slides.ts";
 import { HELP } from "./help.ts";
 import { type Draw, Slide, useSlides } from "./Slides.tsx";
@@ -120,13 +123,15 @@ export function SlideSettingsWindow({
   /** The slide in the middle of the page, from 1. */
   at: number;
   draw: Draw;
+  settings: SlideFile;
   /** Why nothing here can be changed: a sealed note, an example. */
   locked: string | undefined;
   onClose: () => void;
 }) {
   const [id, setId] = useState(GROUPS[0].id);
   const group = GROUPS.find((g) => g.id === id)!;
-  const slides = useSlides(text).slides ?? [];
+  const { doc, slides: read } = useSlides(text);
+  const slides = read ?? [];
   const middle = Math.max(0, Math.min(at, slides.length) - 1);
   const footed = group.footed ? footedNear(slides, middle) : undefined;
   const shown = footed ?? middle;
@@ -172,6 +177,7 @@ export function SlideSettingsWindow({
                   draw={draw}
                   onOpen={() => {}}
                   onShort={() => {}}
+                  arranged={arrangedOf(slideKeys(doc), settings.arranged ?? [])[shown]}
                 />
               )}
             </div>

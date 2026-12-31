@@ -88,7 +88,7 @@ export type WindowCommandsOf = {
   showFiles: () => void;
   shownItems: Item[];
   theme: Theme;
-  undoWords: { files: boolean; undo: string; redo: string };
+  undoWords: { files: boolean; undo: string; redo: string; can?: { undo: boolean; redo: boolean } };
   ws: Workspace | null | undefined;
 };
 
@@ -177,8 +177,8 @@ export function useWindowCommands(o: WindowCommandsOf) {
           files: true,
           undo: undoWords.undo,
           redo: undoWords.redo,
-          canUndo: fileSteps.canUndo,
-          canRedo: fileSteps.canRedo,
+          canUndo: undoWords.can?.undo ?? fileSteps.canUndo,
+          canRedo: undoWords.can?.redo ?? fileSteps.canRedo,
         }
       : {
           files: false,
