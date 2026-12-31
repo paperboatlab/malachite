@@ -23,7 +23,8 @@ function numbers(rows: readonly string[][], column: number): number[] | null {
 }
 
 /** A CSV's numeric columns against its first, or null when it has none to plot or can't be read. Their names are as the
- * file writes them. A cell with no value, or a NaN or an infinity, leaves a gap. */
+ * file writes them. A cell with no value, or a NaN or an infinity, is no point: the exported picture leaves a gap there,
+ * the app's plot runs on to the next point. */
 export function plotOf(text: string): { x: number[]; xlabel: string; series: { label: string; y: number[] }[] } | null {
   let table: string[][];
   try {

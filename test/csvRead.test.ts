@@ -91,7 +91,7 @@ test("a CSV's byte order mark, CRLF, doubled quotes, commas and line breaks in q
   });
 });
 
-test("a cell with no value is a gap, not zero; a column of words is no line; the picture still draws", () => {
+test("a cell with no value is no point, not zero; a column of words is no line; the picture still draws", () => {
   const text = "t,x,word,none\n0,1,a,\n1,,b,\n2,NaN,c,\n3,-Inf,d,\n4,5,e,\n";
   assert.deepEqual(plotOf(text), {
     x: [0, 1, 2, 3, 4],
