@@ -34,6 +34,9 @@ export function CsvPlot({ text, wheel, bare }: { text: string; wheel?: "ctrl"; b
           xlabel: { text: plot.xlabel },
           legend: { show: plot.series.length > 1 },
           box: !bare,
+          // box alone draws the top and right edges; the still picture has all four
+          leftspine: true,
+          bottomspine: true,
         }}
       />
     </div>
