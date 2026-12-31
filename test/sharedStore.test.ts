@@ -1,5 +1,6 @@
 // recent.json and settings.json under $PAPERBOAT_HOME are shared with every app: written whole and renamed, and a file
 // found cut short (another writer mid-write, a crash) is read again, never saved over (malachite#496).
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";

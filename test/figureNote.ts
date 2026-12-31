@@ -1,5 +1,6 @@
 // A note with JulixPlot figures, saved as runs leave them (test/data/figures/), for the tests of figure.test.ts and
 // figureExport.test.ts.
+import "./ownFolders.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { cellHash } from "../server/note.ts";

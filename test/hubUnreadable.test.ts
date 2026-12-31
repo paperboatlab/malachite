@@ -1,6 +1,7 @@
 // A hub whose hub.toml is there and can't be read, or is empty (a cloud or network drive that hasn't loaded it yet;
 // paperboat#751), is still a hub: every way in says which file and why, nothing in it is written, nobody is offered to
 // make it a hub, and a hub that is open stays open. Once the file can be read, it opens as before.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import type { AddressInfo } from "node:net";

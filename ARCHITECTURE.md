@@ -276,6 +276,9 @@ Build, run and test commands are in the [README](README.md). A few more things t
   `paperboatd` and Paperboat home ([scripts/README.md](scripts/README.md)); `test/e2e.test.ts` runs a real cell
   when `paperboatd` is on `PATH` or `$PAPERBOATD` is set, and a few tests need a
   [paperboat-examples](https://github.com/paperboatlab/paperboat-examples) checkout in `$PAPERBOAT_EXAMPLES_DIR`.
+- A test or a helper that starts a server, a program or a browser imports `test/ownFolders.ts`
+  (`test/ownFolders.test.ts` fails for one that doesn't). Run directly, it then has a `HOME`, a Paperboat home and
+  runtime folders of its own, not yours; an environment built by hand for a child starts from its `folders`.
 - A browser test takes its setup from `test/browser.ts`: `skip` without a Chrome or a build, `tempDir` and
   `makeHub` for its files, `startApp` for the server and the browser, which `close()` undoes, and `waitForFile`
   for what the page saves. The fake `paperboatd` and session runtime are in `test/fakes.ts`, a stand-in `paperboat`

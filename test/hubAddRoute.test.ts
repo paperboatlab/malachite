@@ -1,6 +1,7 @@
 // Settings › Hub › Packages, Add to this hub… and ×: the packages
 // you have, to add; one added goes in hub.toml [packages] at ^ the version you have; × takes an entry off and never
 // uninstalls (the CLI is never asked to remove). An example is read as it is.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

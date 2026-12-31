@@ -1,6 +1,7 @@
 // Results files (`.pbr`) for the tests: a small one written by the kit, and Paperboat's pbr service, which reads them for a
 // note's plot (Paperboat's docs/pbr/api.md). A stand-in answers the routes a plot asks, from the kit's own reader, as no
 // paperboatd runs in a test; PB_PBR=<a paperboat-pbr> has the real service answer instead.
+import "./ownFolders.ts";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";

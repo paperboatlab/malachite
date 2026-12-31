@@ -1,5 +1,6 @@
 // Starting Malachite where something of the machine is in the way (malachite#562): it says what in one line, or goes on
 // without what it can do without.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";

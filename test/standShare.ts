@@ -2,6 +2,7 @@
 // an address for each guest, who is signed in there already, and the door for the windows of the user who shares. A
 // process of its own, so that a test can stop it and kill it. It prints one line of JSON when all of it answers. On
 // SIGUSR2 the user who shares joins the hub by their link: the door calls their windows by that person from then on.
+import "./ownFolders.ts";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";

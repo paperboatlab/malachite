@@ -1,5 +1,6 @@
 // cliIdle: what a test waits for before it deletes the folder a CLI call is writing in. A call nobody awaits (the
 // page asked, then the test ended) is still a child process, and a real paperboat writes its cache until it exits.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

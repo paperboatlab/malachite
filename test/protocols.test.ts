@@ -1,5 +1,6 @@
 // The two protocol clients against fakes that speak paperboat/docs/control.md and runtime.md, and a
 // cell run end to end through them. The real daemon and a real runtime: e2e.test.ts.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import net from "node:net";

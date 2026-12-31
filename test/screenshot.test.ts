@@ -1,6 +1,7 @@
 // Screenshot and annotate's Save (client/screenshot.ts) through the real upload route: the files land in the hub's
 // screenshots/, a second Save of the same name replaces them (the old ones to the trash) instead of writing
 // "<name> (2)", the scene file as the kit wrote it, and nothing is written outside the hub.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

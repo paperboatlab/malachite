@@ -1,4 +1,5 @@
 // Package changes: the ones that touch a kind Malachite uses, in the page's words.
+import "./ownFolders.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

@@ -2,6 +2,7 @@
 // app itself (the server on a free port, its environment kept inside the test's folder, and a browser).
 // A browser test needs the built page (npm run build) and a Chrome or Chromium: set CHROME, or have one where Linux
 // or macOS keeps it. Without either it is skipped.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import type http from "node:http";

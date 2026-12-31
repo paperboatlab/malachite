@@ -1,6 +1,7 @@
 // A view's delete and rename (malachite#480), on the server: the views' own routes' work (`Hub.trashView`,
 // `Hub.renameView`) and what they must keep: the file in the hub's trash and back from it, in either place, never over
 // a file, nothing else in `.paperboat/` reachable by them, and an example or any other hub that can't be written refused.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

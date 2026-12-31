@@ -3,6 +3,7 @@
 // that package's version and the hub it came from (`paperboat package list`), and each note with a look at how it starts
 // (its properties but the note's own, then its first lines). A CLI that can't say leaves the package unknown, never the
 // templates unlisted. And the dialog's words: a group's head, the foot, the filter, the name prompt's note.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

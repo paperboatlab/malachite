@@ -1,5 +1,6 @@
 // A hub's folder icons (paperboat-ui#358): .paperboat/icons.toml, set by POST /api/icon, drawn from GET /api/tree; a
 // folder's icon follows a move, stays while the folder is in the trash and goes when the trash is emptied.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

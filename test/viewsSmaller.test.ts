@@ -2,6 +2,7 @@
 // a `views/` that can't be written, a version restored from before the move, a name too long for a file, and the empty
 // `views/` left behind. (The page ones, a views/ that comes back while open and Ctrl Z, are in viewsPage.test.ts and
 // viewsMenu.test.ts.)
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
