@@ -1,7 +1,8 @@
 // The one-mode editor's line shortcuts, Notion's: at a line's start, # ## ### then a space make a
 // heading, - * + a bulleted list, 1. or 1) a numbered one, [] [ ] [x] and - [ ] a to-do, > a quote, and the characters go. Backspace
 // right after one brings the characters back as text (written escaped, \#, so the file reads as the note looks).
-// On an empty line, --- or ___ make a separator; [!tip] at a quote's start makes it that callout.
+// On an empty line, --- or ___ make a separator; [!tip] at a line's start makes that callout, and [! there opens the
+// list of kinds (calloutList.tsx).
 import {
   InputRule,
   inputRules,
@@ -102,14 +103,6 @@ const todoMd = new InputRule(/^-\s+\[([ xX])\]\s$/, (state, m, start, end) => {
   const $start = state.doc.resolve(start);
   if ($start.depth > 1) return null; // in a list, the "- " rule nests the line
   return todoLine(state, start, end, /[xX]/.test(m[1]));
-});
-
-/** `[!tip]` typed at a quote's start: its callout at once, as the file reads it, the title typed after it. */
-const calloutMarker = new InputRule(MARKER, (state, m, start, end) => {
-  const $start = state.doc.resolve(start);
-  if ($start.parent.type !== s.paragraph || $start.depth < 2 || $start.index(-1)) return null;
-  if ($start.node(-1).type !== s.blockquote) return null;
-  return state.tr.replaceWith(start, end, s.lit.create({ src: m[0], kind: "bracket" }));
 });
 
 /** Ctrl A: the block's text first (Notion's), then, pressed again, the whole note. */
@@ -623,12 +616,42 @@ const lineBreak: Command = (state, dispatch) => {
   return true;
 };
 
+/** A callout's mark, `[!tip]`, as the file reads it. */
+const mark = (kind: string) => s.lit.create({ src: `[!${kind}]`, kind: "bracket" });
+const isMark = (n: Node | null | undefined) =>
+  !!n && n.type === s.lit && n.attrs.kind === "bracket" && MARKER.test(n.attrs.src as string);
+
+/** Right after a callout's mark ("mark"), or after its `+` or `-` ("fold"): where its title starts. */
+function titleStart($pos: ResolvedPos) {
+  const line = $pos.parent;
+  if (line.type !== s.paragraph || $pos.depth < 2 || $pos.node(-1).type !== s.blockquote || $pos.index(-1)) return null;
+  if (!isMark(line.firstChild)) return null;
+  if ($pos.parentOffset === 1) return "mark";
+  return $pos.parentOffset === 2 && /^[+-]$/.test(line.textBetween(1, 2)) ? "fold" : null;
+}
+/** A title is written a space after its mark, `> [!tip] Title`: whether `text` typed at `pos` needs that space first
+ *  (a `+` or `-` right after the mark makes it fold: none before those). */
+export function needsGap(state: EditorState, pos: number, text: string) {
+  const at = titleStart(state.doc.resolve(pos));
+  return !!at && !/^\s/.test(text) && !(at === "mark" && /^[+-]/.test(text));
+}
+
 /** Typing at a to-do's line before its box, or right after the box with no space: the words go after the box and its
- *  space, so the file never says `- X[ ] words` or `- [ ]x` (QA M5, M7). */
+ *  space, so the file never says `- X[ ] words` or `- [ ]x` (QA M5, M7). The same after a callout's mark. */
 const typing = new Plugin({
   props: {
     handleTextInput(view, from, to, text) {
       const $from = view.state.doc.resolve(from);
+      if (!view.composing && needsGap(view.state, from, text)) {
+        const marks = view.state.storedMarks ?? $from.marks(),
+          tr = view.state.tr.replaceWith(from, to, [schema.text(" "), schema.text(text, marks)]);
+        view.dispatch(tr.setSelection(TextSelection.create(tr.doc, from + 1 + text.length)).scrollIntoView());
+        return true;
+      }
+      // a callout just made of a line with words has its space already: one typed now is that one
+      if (text === " " && from === to && justMade.getState(view.state) && $from.parentOffset === 2)
+        if (titleStart(view.state.doc.resolve(from - 1)) === "mark" && $from.nodeBefore?.text?.endsWith(" "))
+          return true;
       if (from !== to || !inTodo($from) || $from.parentOffset > 1) return false;
       const line = $from.parent,
         spaced = wordsAt(line) === 2,
@@ -644,9 +667,9 @@ const typing = new Plugin({
 
 /** The separator's marks: `---` and `___` typed on an empty line (`***` starts bold italic; existing `***` in files still parses and round-trips as a separator). */
 const SEPARATOR = new Set(["-", "_"]);
-/** Whether the separator was just made by typing and nothing has happened since (no edit, no move of the caret):
- *  Backspace then takes it back, as it does a line shortcut's. */
-const justMade = new PluginKey<boolean>("separator");
+/** Whether a separator or a callout was just made by typing and nothing has happened since (no edit, no move of the
+ *  caret): Backspace then takes it back, as it does a line shortcut's. The separators' plugin holds it. */
+const justMade = new PluginKey<boolean>("just-made");
 
 /** The empty line `at` (a top-level paragraph of `size`) made a separator with a new empty line under it, the caret
  *  there: the separator is a block of its own, written `---` between blank lines (noteDocument.ts serialize). */
@@ -687,8 +710,8 @@ const separators = new Plugin({
     },
   },
 });
-/** Backspace right after a separator was made by typing: the characters typed, as text again. */
-const undoSeparator: Command = (state, dispatch) => (justMade.getState(state) ? undo(state, dispatch) : false);
+/** Backspace right after a separator or a callout was made by typing: the characters typed, as text again. */
+const undoMade: Command = (state, dispatch) => (justMade.getState(state) ? undo(state, dispatch) : false);
 
 /** The Separator of the '/' menu: an empty line (the '/' taken out) becomes it, else it goes under the line's block. */
 const insertSeparator = (view: EditorView) => {
@@ -713,6 +736,177 @@ const insertSeparator = (view: EditorView) => {
   view.focus();
 };
 
+// ── Callouts: `[!` at a line's start, `[!tip]` typed to its end, and Insert callout ──
+
+/** Whether the paragraph at `$pos` can become a callout's first line: not in code, and no callout's already. A heading,
+ *  a table's cell, code and a formula are no paragraphs. */
+const takesMark = (state: EditorState, $pos: ResolvedPos) =>
+  $pos.parent.type === s.paragraph &&
+  !isMark($pos.nodeAfter) &&
+  !(state.storedMarks ?? $pos.marks()).some((m) => m.type.spec.code) &&
+  !$pos.parent.firstChild?.marks.some((m) => m.type.spec.code);
+
+/** Whether a `!` typed at `pos` makes `[!` at a line's start: the list of kinds opens. */
+export function opensKinds(state: EditorState, pos: number) {
+  const $pos = state.doc.resolve(pos);
+  return $pos.parentOffset === 1 && $pos.parent.textBetween(0, 1) === "[" && takesMark(state, $pos);
+}
+
+/** The `n` letters that open the paragraph whose text starts at `at`, a `[!…` typed, made the mark of a callout of
+ *  `kind`. The line's other words are its title; a line that is no quote's first gets a quote of its own. An undo step of
+ *  its own, so that Backspace right after, or one Ctrl Z, gives the letters back. */
+function makeCallout(view: EditorView, at: number, n: number, kind: string) {
+  const tr = view.state.tr.replaceWith(at, at + n, mark(kind));
+  let caret = at + 1;
+  const rest = tr.doc.resolve(caret).nodeAfter;
+  // words that were on the line go a space after the mark (a line under it stays one)
+  if (rest && !(rest.isText && /^\s/.test(rest.text!)) && rest.attrs.kind !== "break")
+    tr.insert(caret++, schema.text(" "));
+  const $at = tr.doc.resolve(at);
+  if ($at.node(-1).type !== s.blockquote || $at.index(-1) > 0) {
+    const range = $at.blockRange()!,
+      around = findWrapping(range, s.blockquote);
+    if (!around) return;
+    tr.wrap(range, around);
+    caret++;
+  }
+  tr.setSelection(TextSelection.create(tr.doc, caret));
+  view.dispatch(closeHistory(tr).setMeta(justMade, true).scrollIntoView());
+  view.dispatch(closeHistory(view.state.tr)); // the title typed next is another step
+}
+
+/** `[!tip]` typed to its end at a line's start: its callout at once, the title typed after it. */
+const calloutTyped = new Plugin({
+  props: {
+    handleTextInput(view, from, to, text) {
+      if (view.composing || !text.endsWith("]")) return false;
+      const $from = view.state.doc.resolve(from),
+        typed = $from.parent.textBetween(0, $from.parentOffset, undefined, "\ufffc") + text,
+        m = MARKER.exec(typed);
+      if (!m || !takesMark(view.state, $from)) return false;
+      view.dispatch(view.state.tr.insertText(text, from, to));
+      makeCallout(view, $from.start(), typed.length, m[1]);
+      return true;
+    },
+  },
+});
+
+/** What the list of kinds is open for: the `[` of a `[!` typed, or the marks Insert callout put and its transaction. */
+export type KindsFor = { typed: number } | { made: number[]; by: Transaction };
+export const kindsKey = new PluginKey<KindsFor | null>("callout-kinds");
+const kindsFor = new Plugin<KindsFor | null>({
+  key: kindsKey,
+  state: {
+    init: () => null,
+    apply(tr, v) {
+      const m = tr.getMeta(kindsKey) as KindsFor | undefined;
+      if (m) return m;
+      if (!v || !tr.docChanged) return v;
+      // the note changed meanwhile (another person typing): the places move along
+      return "typed" in v ? { typed: tr.mapping.map(v.typed) } : { ...v, made: v.made.map((p) => tr.mapping.map(p)) };
+    },
+  },
+});
+
+/** Whether the `[!` still opens its line at `at`. */
+const typedAt = (state: EditorState, at: number) =>
+  at + 2 <= state.doc.content.size && !state.doc.resolve(at).parentOffset && state.doc.textBetween(at, at + 2) === "[!";
+
+/** A kind taken from the list; `words`: what was typed in its field. */
+export function takeKind(view: EditorView, kind: string, words: string) {
+  const open = kindsKey.getState(view.state);
+  if (!open) return;
+  if ("typed" in open) {
+    if (!typedAt(view.state, open.typed)) return;
+    if (words) view.dispatch(view.state.tr.insertText(words, open.typed + 2));
+    makeCallout(view, open.typed, 2 + words.length, kind);
+    return;
+  }
+  const tr = view.state.tr;
+  for (const pos of open.made) if (isMark(tr.doc.nodeAt(pos))) tr.setNodeMarkup(pos, undefined, mark(kind).attrs);
+  // one undo step with the insert: one Ctrl Z takes the callout away, as any insert
+  view.dispatch(tr.setMeta("appendedTransaction", open.by));
+}
+
+/** The list closed with no kind taken: what was typed in its field stays in the note, after the `[!`. */
+export function leaveTyped(view: EditorView, words: string) {
+  const open = kindsKey.getState(view.state);
+  if (!words || !open || !("typed" in open) || !typedAt(view.state, open.typed)) return;
+  const tr = view.state.tr.insertText(words, open.typed + 2);
+  view.dispatch(tr.setSelection(TextSelection.create(tr.doc, open.typed + 2 + words.length)).scrollIntoView());
+}
+
+/** The top-level blocks a selection of text is in; one that ends at the very start of a block doesn't take that one. */
+function linesIn({ $from, $to, to }: Selection) {
+  const from = $from.depth ? $from.before(1) : $from.pos;
+  let end = $to.depth ? $to.after(1) : $to.pos;
+  const start = $to.depth ? $to.before(1) : end;
+  if (start > from && Selection.findFrom($to.doc.resolve(start), 1, true)?.from === to) end = start;
+  return { from, to: end };
+}
+
+/** The plain quotes among the blocks from `from` to `to` made callouts, the mark on a line of its own and their lines
+ *  under it; where the marks are. */
+function markQuotes(view: EditorView, from: number, to: number) {
+  const tr = view.state.tr,
+    made: number[] = [];
+  view.state.doc.nodesBetween(from, to, (n, pos) => {
+    if (n.type !== s.blockquote || calloutOf(n)) return false;
+    const at = tr.mapping.map(pos),
+      first = n.firstChild!;
+    if (first.type !== s.paragraph) tr.insert(at + 1, s.paragraph.create(null, mark("note")));
+    else
+      tr.insert(at + 2, first.content.size ? [mark("note"), s.lit.create({ src: "\n", kind: "break" })] : mark("note"));
+    made.push(at + 2);
+    return false;
+  });
+  if (made.length) view.dispatch(tr);
+  return made;
+}
+
+/** An empty line at the caret made a callout (a quote's first line makes its quote one); where its mark is. */
+function lineToCallout(view: EditorView) {
+  const { $from, empty } = view.state.selection,
+    line = $from.parent;
+  if (!empty || line.content.size || (line.type !== s.paragraph && line.type !== s.heading)) return [];
+  const quoted = $from.depth > 1 && $from.node(-1).type === s.blockquote && !$from.index(-1);
+  if (quoted && line.type === s.paragraph) {
+    view.dispatch(view.state.tr.insert($from.pos, mark("note")));
+    return [$from.pos];
+  }
+  if (!$from.node(-1).canReplaceWith($from.index(-1), $from.indexAfter(-1), s.blockquote)) return [];
+  const quote = s.blockquote.create(null, s.paragraph.create(null, mark("note")));
+  view.dispatch(view.state.tr.replaceWith($from.before(), $from.after(), quote));
+  return [$from.before() + 2];
+}
+
+/** A new callout under what is at `pos` (its line, out of a table; `pos` between blocks: there); where its mark is. */
+function calloutUnder(view: EditorView, pos: number) {
+  const $pos = view.state.doc.resolve(pos);
+  let d = $pos.depth;
+  while (d && !$pos.node(d).canReplaceWith($pos.indexAfter(d), $pos.indexAfter(d), s.blockquote)) d--;
+  const at = d === $pos.depth ? pos : $pos.after(d + 1);
+  view.dispatch(view.state.tr.insert(at, s.blockquote.create(null, s.paragraph.create(null, mark("note")))));
+  return at + 2;
+}
+
+/** Insert callout (Ctrl K, the Note menu): at the caret, as a '/' block goes in (an empty line becomes it, else it
+ *  goes under the line). With lines chosen (`chosen`: the blocks selected; or text) they go into it, as Turn into ›
+ *  Quote takes them. A note until a kind is picked. The caret in its title; where its marks are. */
+export function insertCallout(view: EditorView, chosen: { from: number; to: number } | null): number[] {
+  const sel = view.state.selection,
+    lines = chosen ?? (!sel.empty && !(sel instanceof NodeSelection) ? linesIn(sel) : null);
+  let made: number[],
+    under = sel.to;
+  if (lines) {
+    under = turnBlocks(view, lines.from, lines.to, blockKinds().find((k) => k.id === "quote")!);
+    made = markQuotes(view, lines.from, under);
+  } else made = lineToCallout(view);
+  if (!made.length) made = [calloutUnder(view, under)]; // nothing there takes words (code, a table): under it
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, made[0] + 1)));
+  return made;
+}
+
 /** Tab: the key is eaten, so the focus never leaves the note (a list's item still nests). */
 const stay: Command = () => true;
 
@@ -729,7 +923,6 @@ export const lineRules = inputRules({
       (m, node) => node.childCount + (node.attrs.order as number) === +m[1],
     ),
     wrappingInputRule(/^\s*>\s$/, s.blockquote),
-    calloutMarker,
   ],
 });
 
@@ -742,7 +935,7 @@ const everyKey = (as: Command, run: Command) =>
 
 export function plugins(live = false): Plugin[] {
   const back = chainCommands(
-      undoSeparator,
+      undoMade,
       undoInputRule,
       deleteSelection,
       ownStep(chainCommands(selectAbove, backToLine, dropEmptyItem, todoBack, toText)),
@@ -759,8 +952,10 @@ export function plugins(live = false): Plugin[] {
     );
   return [
     lineRules,
+    calloutTyped,
     typing,
     separators,
+    kindsFor,
     todoClass,
     ...(live ? [] : ownHistory(200)), // kept per note across switches
     keymap({
