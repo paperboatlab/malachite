@@ -67,6 +67,9 @@ body:has(.restore-diff-dialog) .win[data-save-notice] > .toasts { top: var(--gut
 .slide-block.card .runcard:not(.bad) > .chd { position: absolute; top: 0; right: 0; z-index: 5; height: auto; min-height: 0; padding: 4px; }
 /* a plot's names, a 3D view's cube and a menu of signals are at the top right, so there the key is at the left */
 .slide-block.card .runcard:not(.bad):has(> :is(.csvplot, .pb-results-figure, .mesh-slot, .fp-wrap)) > .chd { right: auto; left: 0; }
+/* several curves' keys are a line over their plot, from side to side when there are many: the key stands under that line,
+   over the drawing (malachite#923) */
+.slide-block.card .runcard.curvekeys > .chd { top: 28px; }
 /* (`!important`: the kit's file icon says its display on itself) */
 .slide-block.card .runcard:not(.bad) > .chd > :not(.row-end, .rstate:not(.fresh), .pb-results-state:not(.fresh)) { display: none !important; }
 .slide-block.card .runcard:not(.bad) > .chd > .row-end { margin: 0; padding: 0 2px; border-radius: var(--radius-sm); }
