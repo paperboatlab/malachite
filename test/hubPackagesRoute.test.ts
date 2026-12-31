@@ -68,6 +68,19 @@ test("opening a hub you trust installs its own packages; the notice's install ta
         ["optimization", null],
       ],
     );
+    // a dry run, for what it would update first: nothing installed, the hub's own not asked about again
+    const before = fs.readFileSync(said, "utf8"),
+      own = path.join(dir, "packages", "mytools");
+    for (const body of [
+      { package: "optimization", version: "0.2.0", dry: true },
+      { package: "mytools", version: "0.2.0", path: own, dry: true },
+    ])
+      assert.equal((await post("/api/hub/packages/install", body)).status, 200);
+    assert.deepEqual(fs.readFileSync(said, "utf8").slice(before.length).trim().split("\n"), [
+      "package install optimization@0.2.0 --dry-run --json",
+      `package install --from ${own} --hub ${dir} --dry-run --json`,
+    ]);
+    fs.writeFileSync(said, before); // what follows reads the installs alone
     assert.equal((await post("/api/hub/packages/install", { package: "optimization", version: "0.2.0" })).status, 200);
     // the row's path as the CLI says it, absolute; one outside the hub is refused
     assert.equal(

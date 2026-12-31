@@ -16,9 +16,9 @@ fs.writeFileSync(
   `#!/bin/sh
 case "$1 $2" in
   "app list") echo '[{"name":"malachite","label":"Malachite","installed":{},"opens":["md"]},{"name":"julix","label":"Julix","installed":{},"opens":["jl","mx"]},{"name":"articula","label":"Articula","installed":null,"opens":["mo","fmu"]}]' ;;
-  "launcher --page") echo "$*" > "$(dirname "$0")/launcher-args"; echo '{}' ;;
+  "launcher --page"|"launcher --update") echo "$*" > "$(dirname "$0")/launcher-args"; echo '{}' ;;
   "example list") echo "$*" > "$(dirname "$0")/example-args"; echo '[{"id":"malachite/tank-lab","app":"malachite","kind":"hub","name":"Tank Lab","description":"","path":"/x/malachite/tank-lab"}]' ;;
-  "example open") [ "$3" = malachite/tank-lab ] || { echo '{"error":"no such example"}'; exit 2; }; echo "$*" > "$(dirname "$0")/example-args"; echo '{"id":"malachite/tank-lab","path":"/home/x/examples/malachite/tank-lab","session":{}}' ;;
+  "example open") [ "$3" = malachite/newer ] && { echo '{"error":"needs a newer Malachite","needs_app":{"app":"malachite","action":"update"}}'; exit 2; }; [ "$3" = malachite/tank-lab ] || { echo '{"error":"no such example"}'; exit 2; }; echo "$*" > "$(dirname "$0")/example-args"; echo '{"id":"malachite/tank-lab","path":"/home/x/examples/malachite/tank-lab","session":{}}' ;;
   "example copy") case "$3" in malachite/tank-lab|malachite/old-lab) ;; *) echo '{"error":"no such example"}'; exit 2 ;; esac; echo "$*" > "$(dirname "$0")/example-args"
     name=$(basename "$3"); to="$5/$name"; [ -e "$to" ] && { printf '{"error":"%s is there already; copy it to another folder"}' "$to"; exit 2; }
     if [ "$name" = old-lab ]; then  # an examples package from before the hub's settings moved to .paperboat/: they are in .malachite/
@@ -134,6 +134,8 @@ test("Ctrl K's list is Paperboat's, null from one that has none; another app's p
     assert.equal((await hub.post("/api/apps/page", { app: "--help" })).status, 409, "no app");
     await hub.post("/api/launcher", { page: "apps" });
     assert.equal(cli("launcher-args"), "launcher --page apps --json");
+    await hub.post("/api/launcher", { page: "update" });
+    assert.equal(cli("launcher-args"), "launcher --update --json");
     // 0.15's answer to a command it doesn't know
     const older = path.join(dir, "older");
     fs.writeFileSync(older, `#!/bin/sh\necho '{"error":"no command","msg":"paperboat.msg.no-command"}'; exit 2\n`, {
@@ -185,6 +187,9 @@ test("Open example: <name>: the CLI's list, and open asks it to open the example
     );
     assert.equal((await open({ id: "malachite/tank-lab", to: null })).status, 200);
     assert.equal(args(), "example open malachite/tank-lab --json", "null: no folder, the banner asks");
+    const newer = await open({ id: "malachite/newer" });
+    assert.equal(newer.status, 409);
+    assert.deepEqual((await newer.json()).needs_app, { app: "malachite", action: "update" }, "the page offers it");
     const bad = await open({ id: "malachite/none" });
     assert.equal(bad.status, 502);
     assert.match((await bad.json()).error, /no such example/, "the CLI's words reach the page");

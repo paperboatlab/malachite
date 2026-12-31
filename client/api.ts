@@ -152,13 +152,14 @@ async function call<T>(method: string, url: string, body?: unknown, waiting = fa
   return j as T;
 }
 /** A refusal, as the page throws it. */
-function refused(r: Response, j: { error?: string; id?: string; install?: unknown }) {
+function refused(r: Response, j: { error?: string; id?: string; install?: unknown; needs_app?: unknown }) {
   refusedAs(goneBy(j.id));
   return Object.assign(new Error(j.error ?? r.statusText), {
     body: j,
     status: r.status,
     reason: REASONS[r.status] ?? "refused",
     install: j.install,
+    needs_app: j.needs_app,
     ...(j.id ? { id: j.id, help: docsUrl(j.id) } : {}),
   });
 }
@@ -286,8 +287,13 @@ export const api = {
   packPackage: (folder: string, to: string) => call<{ file?: string }>("POST", "/api/make/pack", { folder, to }),
   /** Show in Packages: the Launcher on its Packages page. */
   showPackages: () => call<{}>("POST", "/api/launcher", { page: "packages" }),
-  /** The Launcher on its Apps page, where an app is installed. */
+  /** The Launcher on its Apps page, where an app is installed or updated. */
   showApps: () => call<{}>("POST", "/api/launcher", { page: "apps" }),
+  /** The Launcher at Paperboat's update, where a newer app or package wants that first. */
+  showUpdate: () => call<{}>("POST", "/api/launcher", { page: "update" }),
+  /** What a hub's need would update too (its install's dry run): from an index, or the hub's own folder (`path`). */
+  hubPackagesPlan: (a: { package: string; version: string; path?: string }) =>
+    call<unknown>("POST", "/api/hub/packages/install", { ...a, dry: true }),
   /** Paperboat's list (`paperboat list`): what the manifests offer, installed or not; null from an older Paperboat. */
   list: () => call<unknown>("GET", "/api/list"),
   /** The packages you have (`paperboat package list`): Add to this hub…'s choices. */
