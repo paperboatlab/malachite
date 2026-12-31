@@ -8,9 +8,9 @@ import http from "node:http";
 import { randomBytes } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
-import type { Duplex } from "node:stream";
 import { fileURLToPath } from "node:url";
 import {
+  closeUpgraded,
   eventUpgrade,
   isTrustedHub,
   ownUserOnly,
@@ -666,17 +666,7 @@ export function serve(
   };
   const server = http.createServer(handle);
   ownUserOnly(server, "Malachite");
-  // an upgraded socket is none of the connections closeAllConnections() closes, yet close() waits for it
-  const upgraded = new Set<Duplex>();
-  server.on("upgrade", (_, socket: Duplex) => {
-    upgraded.add(socket);
-    socket.once("close", () => upgraded.delete(socket));
-  });
-  const closeAll = server.closeAllConnections.bind(server);
-  server.closeAllConnections = () => {
-    closeAll();
-    for (const socket of upgraded) socket.destroy();
-  };
+  closeUpgraded(server); // close() waits for the event sockets too
   // the open hub's results files, to read: nothing of the page's or of others' writes one here
   const pbr = pbrRelay(server, {
     folder: () => cur?.hub.root,

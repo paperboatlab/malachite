@@ -6,11 +6,11 @@ import {
   Dialog,
   DialogList,
   DialogWork,
-  Icon,
   type IconName,
   NumberField,
   Panel,
   SettingRow,
+  SettingsNav,
   SettingsSection,
   Switch,
 } from "@paperboatlab/ui";
@@ -201,19 +201,7 @@ export function SlideSettingsWindow({
       }}
     >
       <DialogList name="Slide settings groups" showName={false}>
-        <nav className="settings-nav" aria-label="Slide settings groups">
-          {GROUPS.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              aria-current={g.id === id ? "page" : undefined}
-              onClick={() => setId(g.id)}
-            >
-              <Icon name={g.icon} />
-              {g.label}
-            </button>
-          ))}
-        </nav>
+        <SettingsNav label="Slide settings groups" pages={GROUPS} page={id} onPage={setId} />
       </DialogList>
       <DialogWork>
         <Panel name={group.label} fill>
