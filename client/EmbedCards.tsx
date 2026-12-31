@@ -59,6 +59,7 @@ export function Frame({
   acts,
   children,
   bad,
+  className,
 }: {
   path: string;
   title?: string;
@@ -70,10 +71,12 @@ export function Frame({
   acts: EmbedActs;
   children: ReactNode;
   bad?: boolean;
+  /** What else the card is, for its styles. */
+  className?: string;
 }) {
   return (
     <div
-      className={`cell runcard embedcard${bad ? " bad" : ""}`}
+      className={`cell runcard embedcard${bad ? " bad" : ""}${className ? ` ${className}` : ""}`}
       role="group"
       aria-label={`Embed ${crumb ? `${path}#${crumb}` : path}`}
     >
@@ -249,8 +252,17 @@ export function CsvEmbed({
     text = useText(path, version, size);
   const t = typeof text === "string" ? csvRows(text) : null;
   const tag = t ? `${count(t.count, "row")} · ${count(t.head.length, "column")}` : "table";
+  const plot = useMemo(() => (typeof text === "string" ? plotOf(text) : null), [text]);
   return (
-    <Frame path={path} tag={tag} example={example} acts={acts} bad={!!big || text instanceof Error}>
+    <Frame
+      path={path}
+      tag={tag}
+      example={example}
+      acts={acts}
+      bad={!!big || text instanceof Error}
+      // several curves have their keys on a line over the plot (CsvPlot): on a slide the card's open key stands under it
+      className={plot && plot.series.length > 1 ? "curvekeys" : undefined}
+    >
       {big ??
         (text === null ? (
           <div className="fwait">Reading {path}…</div>
@@ -261,7 +273,7 @@ export function CsvEmbed({
             </>,
           )
         ) : (
-          <Plotted text={text} rows={t!} />
+          <Plotted text={text} rows={t!} plotted={!!plot} />
         ))}
     </Frame>
   );
@@ -273,9 +285,9 @@ function useOnSlide() {
   useLayoutEffect(() => setSlide(!!box.current?.closest(".slide")), []);
   return { box, bare: slide };
 }
-function Plotted({ text, rows }: { text: string; rows: ReturnType<typeof csvRows> }) {
+function Plotted({ text, rows, plotted }: { text: string; rows: ReturnType<typeof csvRows>; plotted: boolean }) {
   const { box, bare } = useOnSlide();
-  return useMemo(() => plotOf(text), [text]) ? (
+  return plotted ? (
     <div className="csvplot" ref={box}>
       <CsvPlot text={text} wheel="ctrl" bare={bare} />
     </div>

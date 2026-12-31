@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { END, filesMore, tempDir, skip, startApp, twoCases } from "./browser.ts";
+import { END, filesMore, settled, tempDir, skip, startApp, twoCases } from "./browser.ts";
 
 const write = (root: string, files: Record<string, string>) => {
   for (const [f, text] of Object.entries(files)) {
@@ -155,10 +155,9 @@ test("what is typed goes with a move or Move to trash, never back to the old pat
     await page.keyboard.press("F2");
     await page.getByLabel("Path in the hub").fill("moved.md");
     await page.keyboard.press("Enter");
-    await waitFor(() => there("moved.md"));
-    await new Promise((r) => setTimeout(r, 1500));
+    await waitFor(() => there("moved.md") && read("moved.md").includes("one typed"));
+    await settled(page);
     assert.ok(!there("a.md"), "a.md not written again by the save that was waiting");
-    assert.match(read("moved.md"), /one typed/);
 
     // typed, then moved to the trash before the save comes: the trash has the typing, and moved.md stays gone
     await page.locator(".crumb").getByText("moved.md").waitFor();

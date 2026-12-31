@@ -10,7 +10,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
 import { fromSvg, toSvg } from "../shared/diagram.ts";
-import { chrome, END, HOME, makeHub, openNotch, tempDir, skip, startApp, waitForFile } from "./browser.ts";
+import { chrome, END, HOME, makeHub, openNotch, settled, tempDir, skip, startApp, waitForFile } from "./browser.ts";
 import { fakeDaemon } from "./fakes.ts";
 
 const NOTE =
@@ -309,7 +309,8 @@ test("Blocks: an equation opens in place, LaTeX on top and drawn below; '/' make
     await page.keyboard.press("Enter");
     await doc.locator(".pm-math.pm-editing").waitFor();
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(1200);
+    await doc.locator(".pm-math").nth(2).waitFor({ state: "detached" });
+    await settled(page);
     assert.equal(await doc.locator(".pm-math").count(), 2, "the empty one is gone");
     assert.doesNotMatch(read(), /\$\$\n\n\$\$/);
     assert.deepEqual(errors, []);

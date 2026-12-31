@@ -157,6 +157,14 @@ export async function waitForFile(file: string, want: string | ((text: string) =
   else assert.ok(ok(read()), read());
 }
 
+/** Waits until nothing typed or pressed is still to be saved, so that a file then read is as the page leaves it: a
+ *  press that changes nothing has no saved text to wait for. */
+export async function settled(page: Page) {
+  // the page draws what the last key did first: only then does its "saved" speak for that key
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await page.locator(".crumb .row-end > span").getByText("saved", { exact: true }).waitFor();
+}
+
 /** An item of the Files head's ⋯ menu (paperboat-ui#381): opens it, clicks the item named `name` (Trash, Collapse all, Important files only…). */
 export async function filesMore(page: Page, name: string | RegExp) {
   await page.getByRole("button", { name: /^More in Files/ }).click();
