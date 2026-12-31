@@ -193,6 +193,25 @@ const mathBlock: Parameters<typeof md.block.ruler.before>[2] = (state, start, en
   return true;
 };
 md.block.ruler.before("fence", "math_block", mathBlock, { alt: ["paragraph", "reference", "blockquote", "list"] });
+// A link's definition (`[log]: notes/e1.md`, and a footnote's of one word) draws nothing, and markdown-it's
+// `strip_references` drops its token: inside a quote or a list item no node then held its lines, and they were gone
+// when that block was written again (malachite#940). Kept here, with its lines, as a raw block; one under another is one.
+const reference = md.block.ruler.__rules__.find((r) => r.name === "reference")!.fn;
+md.block.ruler.at("reference", (state, start, end, silent) => {
+  if (!reference(state, start, end, silent)) return false;
+  if (silent) return true;
+  const tok = state.tokens[state.tokens.length - 1],
+    before = state.tokens[state.tokens.length - 2];
+  // its lines without what the quote or the item puts before them
+  tok.content = state.getLines(start, state.line, state.blkIndent, false).trimEnd();
+  if (before?.type === tok.type && before.level === tok.level && before.map![1] === start) {
+    before.content += `\n${tok.content}`;
+    before.map![1] = state.line;
+    state.tokens.pop();
+  }
+  return true;
+});
+md.core.ruler.disable("strip_references");
 // markdown-it cuts a row longer than the head, so the grid, writing the table again, would lose those words: they go
 // into the row's last cell, as in the source's table (pipeTable.ts)
 md.core.ruler.after("block", "long_rows", (state) => {
@@ -279,7 +298,8 @@ md.inline.ruler.before("newline", "literal", (state, silent) => {
   if (c === "[") {
     // bracketed text that isn't an inline link: a footnote [^1], a task box [ ], a reference link [a][b]
     let end = bracketEnd(src, at);
-    if (end < 0 || src[end] === "(" || src[end] === ":") return false;
+    // (`[^1]:` too, a footnote's words: escaped, it would be no footnote where footnotes are read)
+    if (end < 0 || src[end] === "(" || (src[end] === ":" && src[at + 1] !== "^")) return false;
     if (src[end] === "[") {
       const e2 = bracketEnd(src, end);
       if (e2 > 0) end = e2;
@@ -306,6 +326,7 @@ const parser = new MarkdownParser(schema, md, {
     }),
   },
   lit: { node: "lit", getAttrs: (tok) => ({ src: tok.content, kind: tok.info }) },
+  reference_definition: { node: "raw", getAttrs: (tok) => ({ src: tok.content }) },
   table: { block: "table" },
   thead: { ignore: true },
   tbody: { ignore: true },
@@ -343,7 +364,13 @@ const alignOf = (style: string | null): Align =>
     /text-align:\s*(\w+)/.exec(style ?? "")?.[1] ?? ""
   ] ?? "";
 function listIsTight(toks: { type: string; hidden: boolean }[], i: number) {
-  while (++i < toks.length) if (toks[i].type !== "list_item_open") return toks[i].hidden;
+  while (++i < toks.length) {
+    const t = toks[i].type;
+    // a definition is hidden in any list, and an item of one alone says nothing of it
+    if (t === "list_item_open" || t === "reference_definition") continue;
+    if (t === "list_item_close" && toks[i - 1].type === "reference_definition") continue;
+    return toks[i].hidden;
+  }
   return false;
 }
 
@@ -467,7 +494,8 @@ export function parse(text: string): Node {
   // the top-level blocks, as markdown-it finds them, cut back to their last non-blank line
   const ranges: { a: number; b: number; kind: string }[] = [];
   for (const t of md.parse(body, {})) {
-    if (t.level !== 0 || !t.map || t.nesting === -1) continue;
+    // (definitions on their own are among the lines no block claims, below)
+    if (t.level !== 0 || !t.map || t.nesting === -1 || t.type === "reference_definition") continue;
     let [a, b] = t.map;
     while (b > a && blank(b - 1)) b--;
     if (b > a) ranges.push({ a, b, kind: t.type.replace(/_open$/, "") });
