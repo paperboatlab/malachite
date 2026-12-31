@@ -1,6 +1,7 @@
 // .paperboat/reader.toml: how Malachite reader shows a hub. Its defaults, each key, values that read as their
 // default and say why, the rest of the file kept as written, its routes, and that it belongs to the hub (versioned,
 // kept by an example's copy, shown in All files).
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

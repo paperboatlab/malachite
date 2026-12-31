@@ -1,6 +1,7 @@
 // What the three-window typing test compares its windows and its file with: the steps the server accepted, applied to
 // the first note again. A 200 can be a duplicate receipt and an accepted POST can lose its response, so the server's own
 // decision is watched instead.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
 import { OrderedSession } from "@paperboatlab/collab/core";

@@ -2,6 +2,7 @@
 // .paperboat/hub.toml) or `problem` (its hub.toml can't be read); `missing` alone means the folder is gone. The kit draws
 // the true words from them (hubTrouble), never "can't find the folder" for a folder that is there. Bundled with the kit
 // (it ships TypeScript, which node doesn't strip under node_modules), then driven as data.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

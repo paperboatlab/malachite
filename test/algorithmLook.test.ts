@@ -1,6 +1,7 @@
 // An algorithm block as it is drawn (shared/reader/algorithm.ts, malachite#718): its formulas and words, the text of a
 // note staying text, a heading and nested lists, the number counted in the note, and a [[link]] in a step: drawn, and
 // counted and rewritten as any link. The tests of the whole renderer need the build (dist/render.js).
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";

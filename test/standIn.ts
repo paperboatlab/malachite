@@ -3,6 +3,7 @@
 // trusted (standInHub.mjs; `made` goes into the answer of `hub new`), any other command answers `other`. startApp runs it
 // when a test names no CLI of its own, so no test runs the paperboat on the machine's PATH (it writes its cache, and
 // asks the net).
+import "./ownFolders.ts";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

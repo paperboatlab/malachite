@@ -1,6 +1,7 @@
 // `paperboat share` as Malachite meets it: node test/standShare.ts <hub> <guest>… runs a Malachite that shares the hub,
 // an address for each guest, who is signed in there already, and the door for the windows of the user who shares. A
 // process of its own, so that a test can stop it and kill it. It prints one line of JSON when all of it answers.
+import "./ownFolders.ts";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";

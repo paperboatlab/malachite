@@ -2,6 +2,7 @@
 // there is no daemon to start: set PAPERBOATD, or have paperboatd on PATH. The read-only example's test starts a
 // paperboatd of its own (0.2.0-beta.9 or newer: PAPERBOATD, else the one on PATH), on its own socket and state,
 // that sees no container engine, so its runtime is native.
+import { folders } from "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
@@ -203,7 +204,13 @@ test("native: a cell can't write into an example by its absolute path; the folde
   for (const [t, p] of tools) fs.symlinkSync(p!, path.join(bin, t));
   const sock = path.join(run, "c.sock");
   const d = spawn(ro as string, ["--socket", sock, "--state", path.join(run, "state"), "--idle-exit", "60"], {
-    env: { HOME: os.homedir(), PAPERBOAT_HOME: path.join(run, "home"), PATH: bin },
+    env: {
+      ...folders,
+      PAPERBOAT_HOME: path.join(run, "home"),
+      XDG_RUNTIME_DIR: run,
+      PAPERBOAT_RUNTIME_DIR: path.join(run, "rt"),
+      PATH: bin,
+    },
     stdio: "ignore",
   });
   const home = process.env.PAPERBOAT_HOME;

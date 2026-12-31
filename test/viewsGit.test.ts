@@ -3,6 +3,7 @@
 // .gitignore says; the user's own repository is never staged, committed or changed, but for the one line Malachite
 // adds to the hub's .gitignore when that keeps the views in Git (and says so); where no added line can help (the whole
 // `.paperboat/` ignored, or the rule in another file) the views stay in `views/` and work from there.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

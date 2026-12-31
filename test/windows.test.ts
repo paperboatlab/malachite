@@ -1,5 +1,6 @@
 // What the server makes of a window whose event stream is down (server/windows.ts, malachite#541): it is still a window
 // of the hub, one that doesn't answer until it comes back, and it is closed once it said goodbye or stayed away.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import type http from "node:http";
 import { type TestContext, test } from "node:test";

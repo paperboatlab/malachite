@@ -1,6 +1,7 @@
 // Unicode in a note: non-ASCII and astral text, CRLF and a byte order mark saved back byte for byte, and a front
 // matter that still reads (its id, its seal) after a BOM. (The editor's own typing and Tab are the kit's tests:
 // paperboat-ui test/editor/unicode.test.ts.)
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

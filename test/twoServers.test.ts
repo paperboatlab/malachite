@@ -1,5 +1,6 @@
 // Two servers opening one hub at the same instant (malachite#488): History's `git init` and index.lock no longer
 // race, and a hub in a Git repository gets the views line in its .gitignore once.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";

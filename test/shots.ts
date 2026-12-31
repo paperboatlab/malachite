@@ -1,5 +1,6 @@
 // PB_SHOTS=<dir>: a page test keeps a screenshot of a view, light and dark (the before and after of a change that
 // should look the same). Without it, nothing.
+import "./ownFolders.ts";
 import path from "node:path";
 import type { Page } from "playwright-core";
 

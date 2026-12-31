@@ -4,6 +4,7 @@
 // any other. Run against a real paperboat-examples checkout with PAPERBOAT_EXAMPLES_DIR set; else a stand-in.
 // paperboat says which folders are examples: PAPERBOAT_EXAMPLE for the one a server was started on, and
 // `example list --json`'s `root`; a stand-in CLI (PAPERBOAT_BIN) answers here, as a newer or an older paperboat.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";

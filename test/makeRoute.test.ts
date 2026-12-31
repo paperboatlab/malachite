@@ -2,6 +2,7 @@
 // kind's `make` endings, `addon kinds`), what the chosen ones become (`package make --dry-run`), and the make itself:
 // in the hub (packages/<name>, added to hub.toml by the CLI) or a folder, then installed for you as its own step, only
 // a folder this server made; a refusal is the CLI's words, and nothing is installed. Save as .pbpkg… is `package pack`; Show in Packages opens the Launcher.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

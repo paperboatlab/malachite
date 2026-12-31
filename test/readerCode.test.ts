@@ -2,6 +2,7 @@
 // renderer itself (no script, no network), a runtime block with no saved run is a plain example and not a result card,
 // and {kbd}`Ctrl Z` / {menu}`File > Open` are pills where plain inline code stays code. The search text keeps the key
 // names and drops the role's markup.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fs from "node:fs";

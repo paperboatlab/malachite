@@ -1,6 +1,7 @@
 // Templates: a package's notes made templates, the add-on kind `template` Malachite
 // declares (addons.toml, `make = [".md"]`). `malachite template install <name> --path <dir>` keeps its .md files in
 // $PAPERBOAT_HOME/templates/<name>/, for every hub; `uninstall` takes them back; `list --json` says what is there.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";

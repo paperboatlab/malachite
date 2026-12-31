@@ -1,5 +1,6 @@
 // Malachite reader's GET routes over a fixture hub: the contents in the kit's shape (contents.json's), a page rendered
 // with its headings' ids and its links to pages, search's words, Other pages listed and hidden, and nothing but GETs.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

@@ -1,4 +1,5 @@
 // The control client: where the socket lives, and a missing paperboatd that must not end the server.
+import "./ownFolders.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

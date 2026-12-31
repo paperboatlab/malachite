@@ -2,6 +2,7 @@
 // repository) and one in a folder of the hub. Every setting here that names a program names `mark.sh`, which makes the
 // empty file `ran` in the test's folder; a plain `git` command shows that the setting is live, and then opening the hub,
 // a save, a compare and a restore must leave no `ran`.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
