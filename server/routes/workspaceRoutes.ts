@@ -17,7 +17,7 @@ import {
   tilde,
 } from "../knownHubs.ts";
 import { broughtBy, removeBrought } from "../hubPackages.ts";
-import { paperboat, registryApps } from "../paperboatCli.ts";
+import { appReopen, paperboat, registryApps } from "../paperboatCli.ts";
 import { paperboatVersion } from "../control.ts";
 import { say } from "../../shared/messages.ts";
 import { HUB_HEADER, hubTag } from "../../shared/hubTag.ts";
@@ -238,6 +238,18 @@ export const workspaceRoutes: Routes<Ctx> = {
   "GET /api/list": async ({ control }) => {
     await control.follow();
     return await paperboat(["list"], undefined, 10_000).catch(() => null);
+  },
+  // dry run or run of updating or installing an app while it is open (`paperboat app update|install <app> --reopen`)
+  "POST /api/apps/reopen": async ({ body }) => {
+    const action = body.action;
+    const app = typeof body.app === "string" ? body.app : "";
+    const example = typeof body.example === "string" ? body.example : "";
+    const dry = body.dry === true;
+    if ((action !== "update" && action !== "install") || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(app))
+      throw new HubError(say("malachite.msg.bad-request", { why: "action (update or install) and app" }), 400);
+    if (example && (example.startsWith("-") || /[\x00-\x1f\x7f]/.test(example)))
+      throw new HubError(say("malachite.msg.bad-request", { why: "an example id" }), 400);
+    return await appReopen(action, app, { dry, ...(example ? { example } : {}) });
   },
   // another app's page on the open hub, else on its Start page
   "POST /api/apps/page": async ({ body, current }) => {

@@ -291,9 +291,15 @@ export const api = {
   showApps: () => call<{}>("POST", "/api/launcher", { page: "apps" }),
   /** The Launcher at Paperboat's update, where a newer app or package wants that first. */
   showUpdate: () => call<{}>("POST", "/api/launcher", { page: "update" }),
+  /** Dry run of updating or installing an app while it is open (`paperboat app update|install <app> --reopen --dry-run`). */
+  planAppReopen: (action: "install" | "update", app: string) =>
+    call<unknown>("POST", "/api/apps/reopen", { action, app, dry: true }),
+  /** Update or install an app while it is open and open the example afterwards (`--reopen --example`). */
+  runAppReopen: (action: "install" | "update", app: string, example: string) =>
+    call<unknown>("POST", "/api/apps/reopen", { action, app, example }),
   /** What a hub's need would update too (its install's dry run): from an index, or the hub's own folder (`path`). */
-  hubPackagesPlan: (a: { package: string; version: string; path?: string }) =>
-    call<unknown>("POST", "/api/hub/packages/install", { ...a, dry: true }),
+  hubPackagesPlan: (a: { package: string; version: string; path?: string }, opts?: { reopen?: boolean }) =>
+    call<unknown>("POST", "/api/hub/packages/install", { ...a, dry: true, ...(opts?.reopen ? { reopen: true } : {}) }),
   /** Paperboat's list (`paperboat list`): what the manifests offer, installed or not; null from an older Paperboat. */
   list: () => call<unknown>("GET", "/api/list"),
   /** The packages you have (`paperboat package list`): Add to this hub…'s choices. */
@@ -304,8 +310,11 @@ export const api = {
   hubPackageTakeOff: (name: string) =>
     call<{ notice: HubNeedRow[] }>("POST", "/api/hub/packages/takeoff", { package: name }),
   /** `ask`: the hub's own in a hub you don't trust, not installed: its question again. */
-  hubPackagesInstall: (i: { package: string; version: string; path?: string }) =>
-    call<{ ask?: HubPackages }>("POST", "/api/hub/packages/install", i),
+  hubPackagesInstall: (i: { package: string; version: string; path?: string }, opts?: { reopen?: boolean }) =>
+    call<{ ask?: HubPackages }>("POST", "/api/hub/packages/install", {
+      ...i,
+      ...(opts?.reopen ? { reopen: true } : {}),
+    }),
   /** Install all's hub packages: the question again, unless you trust the hub. */
   hubPackagesAsk: (packages: string[]) => call<HubPackages>("POST", "/api/hub/packages/ask", { packages }),
   workspace: () =>

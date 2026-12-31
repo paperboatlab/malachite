@@ -138,6 +138,7 @@ export const CLOSED: readonly string[] = [
   "GET /api/list",
   "GET /api/apps",
   "POST /api/apps/open",
+  "POST /api/apps/reopen",
   "POST /api/apps/page",
   "GET /api/sessions",
   "GET /api/examples",

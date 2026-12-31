@@ -264,6 +264,8 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   const [runs, setRuns] = useState<Record<string, Run>>({});
   const [running, setRunning] = useState<Record<string, boolean>>({});
   const working = Object.values(running).some(Boolean);
+  const workingNow = useRef(false);
+  workingNow.current = working;
   const [peekVersion, setPeekVersion] = useState(0);
   const [log, setLog] = useState<LogEvent[]>([]);
   const [examples, setExamples] = useState<Example[]>([]);
@@ -407,7 +409,11 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   // nothing is written into a file that is gone, a drawing's shown or not: it is asked about as Save as
   const notThere = (p: string) =>
     gone.has(p) || (drawings.of(p)?.base !== undefined && !items.some((i) => i.path === p));
-  const { answerHub, answering, hubNeeds, installNeeds, needs, needsHub } = useHubNeeds({ fail, show });
+  const { answerHub, answering, hubNeeds, installNeeds, needs, needsHub } = useHubNeeds({
+    fail,
+    show,
+    working: () => workingNow.current,
+  });
   const currentRef = useRef(current);
   currentRef.current = current;
   // Every Links response shares one order, so initial loads, live events and Restore cannot replace a newer view.
@@ -1214,6 +1220,7 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     setExamples,
     setWs,
     show,
+    working: () => workingNow.current,
     ws,
     wsRef,
     saveAll: allUnsaved.saveAll,

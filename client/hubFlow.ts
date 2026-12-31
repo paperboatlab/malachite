@@ -17,6 +17,7 @@ import { api, type Entered, type KnownHub, type NoteData, type Workspace } from 
 import { look, showsHub } from "./connection.ts";
 import type { Mode } from "./commands.ts";
 import { asCopy, copyOf, extOf } from "./files.tsx";
+import { guest } from "./guest.ts";
 import { failed, HELP, toast } from "./help.ts";
 import { roundOf } from "./otherWindows.ts";
 import { useDialogs } from "./state/context.tsx";
@@ -67,6 +68,8 @@ export type HubFlowOf = {
   setExamples: Dispatch<SetStateAction<Example[]>>;
   setWs: Dispatch<SetStateAction<Workspace | null | undefined>>;
   show: ReturnType<typeof useToasts>["show"];
+  /** Something is still running here (said before closing to update). */
+  working?: () => boolean;
   ws: Workspace | null | undefined;
   wsRef: RefObject<string | null>;
   /** A switch this window asked for is on its way, and its answer says what opens (App.tsx). */
@@ -105,6 +108,7 @@ export function useHubFlow(o: HubFlowOf) {
     setExamples,
     setWs,
     show,
+    working,
     ws,
     wsRef,
     switching,
@@ -338,8 +342,21 @@ export function useHubFlow(o: HubFlowOf) {
         failed("malachite.msg.example-not-installed", e instanceof Error ? e.message : e, { package: o.pkg }),
     },
     failed: fail,
-    // one that needs a newer Malachite, or Paperboat first: the kit's dialog, whose key goes to the Launcher
-    app: { open: (needs) => void (needs.paperboat ? api.showUpdate() : api.showApps()).catch(fail) },
+    // one that needs a newer Malachite, or Paperboat first: the kit's dialog, whose key updates and reopens where Paperboat can
+    app: {
+      guest: !!guest,
+      open: (needs) => void (needs.paperboat ? api.showUpdate() : api.showApps()).catch(fail),
+      ...(guest
+        ? {}
+        : {
+            reopen: {
+              app: "malachite",
+              plan: (needs) => api.planAppReopen(needs.action, needs.app),
+              run: (needs, example) => api.runAppReopen(needs.action, needs.app, example),
+              ...(working && { working }),
+            },
+          }),
+    },
   });
   const copyTo = () => copyInto(opened?.to);
   const openFolder = () => {

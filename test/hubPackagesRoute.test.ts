@@ -257,3 +257,109 @@ esac
     server.close();
   }
 });
+
+test("reopen: package install --reopen --dry-run falls back on older Paperboat, and /api/apps/reopen validates inputs", async () => {
+  const dir = tmp("hubpk-reopen-"),
+    cliDir = tmp("hubpk-reopen-bin-"),
+    oldFlag = path.join(cliDir, "old"),
+    log = path.join(cliDir, "said"),
+    reopenCli = path.join(cliDir, "paperboat");
+  fs.mkdirSync(path.join(dir, ".paperboat"));
+  fs.writeFileSync(path.join(dir, ".paperboat", "hub.toml"), 'id = "h_reopen"\nname = "Reopen"\nschema = 3\n');
+  fs.writeFileSync(
+    reopenCli,
+    `#!/bin/sh
+printf '%s\\n' "$*" >> "${log}"
+case "$1 $2" in
+  "app update"|"app install")
+    if [ -e "${oldFlag}" ]; then echo '{"msg":"paperboat.msg.unknown-flag","error":"unknown flag --reopen"}'; exit 2; fi
+    case " $* " in
+      *" --dry-run "*) echo '{"app":"malachite","ends":[{"kind":"people","words":"2 people are in Lab; what runs there ends"}]}' ;;
+      *) echo '{"handed":true}' ;;
+    esac ;;
+  "package install")
+    case " $* " in
+      *" --dry-run "*)
+        case " $* " in
+          *" --reopen "*)
+            if [ -e "${oldFlag}" ]; then echo '{"msg":"paperboat.msg.unknown-flag","error":"unknown flag --reopen"}'; exit 2; fi
+            echo '{"app_updates":[{"app":"malachite","label":"Malachite","from":"0.22.1","to":"0.99.0"}],"ends":[{"kind":"people","words":"2 people are in Lab; what runs there ends"}]}' ;;
+          *) echo '{"app_updates":[{"app":"malachite","label":"Malachite","from":"0.22.1","to":"0.99.0"}]}' ;;
+        esac ;;
+      *) echo '{"handed":true}' ;;
+    esac ;;
+  *) echo '{}' ;;
+esac
+`,
+    { mode: 0o755 },
+  );
+  process.env.PAPERBOAT_BIN = reopenCli;
+  const { server } = serve(dir, 0, new Control(path.join(dir, "none.sock"), false));
+  await new Promise((r) => server.once("listening", r));
+  const at = `http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
+  const post = (url: string, body: object) =>
+    fetch(`${at}${url}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: at },
+      body: JSON.stringify(body),
+    }).then(async (r) => ({ status: r.status, json: await r.json() }));
+  try {
+    const dry = await post("/api/apps/reopen", { action: "update", app: "malachite", dry: true });
+    assert.equal(dry.status, 200);
+    assert.equal(dry.json.ends.length, 1);
+    const ran = await post("/api/apps/reopen", { action: "update", app: "malachite", example: "malachite/tank" });
+    assert.equal(ran.status, 200);
+    assert.equal(ran.json.handed, true);
+    assert.equal((await post("/api/apps/reopen", { action: "remove", app: "malachite" })).status, 400);
+    assert.equal((await post("/api/apps/reopen", { action: "update", app: "--bad" })).status, 400);
+    assert.equal(
+      (await post("/api/apps/reopen", { action: "update", app: "malachite", example: "--bad" })).status,
+      400,
+    );
+    const plan = await post("/api/hub/packages/install", {
+      package: "control",
+      version: "0.3.1",
+      dry: true,
+      reopen: true,
+    });
+    assert.equal(plan.status, 200);
+    assert.equal(plan.json.ends.length, 1);
+    const inst = await post("/api/hub/packages/install", {
+      package: "control",
+      version: "0.3.1",
+      reopen: true,
+    });
+    assert.equal(inst.status, 200);
+
+    // older Paperboat: app/reopen fails 502, package install dry-run retries without --reopen
+    fs.writeFileSync(oldFlag, "");
+    assert.equal((await post("/api/apps/reopen", { action: "update", app: "malachite", dry: true })).status, 502);
+    const oldPlan = await post("/api/hub/packages/install", {
+      package: "control",
+      version: "0.3.1",
+      dry: true,
+      reopen: true,
+    });
+    assert.equal(oldPlan.status, 200);
+    assert.equal(oldPlan.json.app_updates.length, 1);
+    assert.equal("ends" in oldPlan.json, false);
+
+    const lines = fs
+      .readFileSync(log, "utf8")
+      .trim()
+      .split("\n")
+      .filter((l) => l.startsWith("app ") || l.startsWith("package "));
+    assert.deepEqual(lines, [
+      "app update malachite --reopen --dry-run --json",
+      "app update malachite --reopen --example malachite/tank --json",
+      "package install control@0.3.1 --reopen --dry-run --json",
+      "package install control@0.3.1 --reopen --json",
+      "app update malachite --reopen --dry-run --json",
+      "package install control@0.3.1 --reopen --dry-run --json",
+      "package install control@0.3.1 --dry-run --json",
+    ]);
+  } finally {
+    process.env.PAPERBOAT_BIN = bin;
+    server.close();
+  }
+});
