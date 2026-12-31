@@ -156,13 +156,14 @@ The open note, as you read it and edit it.
 | The path (2) | Where the file is in the hub |
 | *saved* (3) | *saving…* while Malachite writes, and why if it can't. *sealed* on a sealed note, *read-only* in an example |
 | **Slides** | Shows the note [[guides/share/show-slides\|as slides]]. It is grey until the note has a `---` line. |
+| **Present** in the foot | While the note shows as slides, [[guides/share/show-slides#present-the-slides\|shows them one at a time]] on the whole screen |
 | **Seal…** (4) | [[guides/organise/seal-a-note\|Seals the note]] |
 | The properties (5) | [[guides/write/add-properties\|Facts about the note]], with **Add property** (6) |
 | The foot (7) | The number of words, cells, backlinks and links. Point at it for its buttons. |
 | **←** and **→** in the foot | Go back to the notes you looked at before, up to a hundred, and forward again |
 | **−** and **+** in the foot | The size of the text, from 80 to 160 % |
 | **Back to the note** in the foot | Leaves the [Markdown source](#edit-source) |
-| **Slide settings…** in the foot | While the note shows as slides, the foot says which one is in the middle, and has their [[guides/share/show-slides#choose-the-shape-the-background-and-the-footer\|settings]] |
+| **Slide settings…** in the foot | While the note shows as slides, the foot says which one is in the middle, and has their [[guides/share/show-slides#change-how-the-slides-look\|settings]] |
 
 When another program has changed a [[guides/organise/seal-a-note#what-a-seal-doesn-t-stop|sealed]] note, a line below its path says so.
 

@@ -1,0 +1,49 @@
+version = 1
+# corners 21
+app = "malachite"
+name = "malachite-show-slides-settings"
+
+[shots]
+date = "2026-11-24T10:00:00"
+query = "?open=Level%20control%20review.md"
+[shots.crop]
+on = { css = "[role=dialog]" }
+pad = 0
+
+[open]
+launch = "malachite"
+folder = "slides/tank-lab"
+wait = { help = "malachite.page.notes" }
+
+[[step]]
+sleep = 4
+
+[[step]]
+click = { text = "Slides" }
+
+[[step]]
+sleep = 4
+
+[[step]]
+eval = """document.querySelector('.slide[data-slide="2"]').scrollIntoView({block: 'center'})"""
+
+[[step]]
+sleep = 1
+
+[[step]]
+eval = """document.querySelector('.notch').dispatchEvent(new PointerEvent('pointerover', {bubbles: true, pointerType: 'mouse'}))"""
+
+[[step]]
+sleep = 0.5
+
+[[step]]
+eval = "document.querySelector('.efoot [aria-label^=\"Slide settings\"]').click()"
+
+[[step]]
+sleep = 2
+
+[[step]]
+click = { text = "Text", nth = 1, in = { css = "[role=dialog]" } }
+
+[[step]]
+sleep = 2

@@ -221,7 +221,10 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
   // the open tabs, kept per hub, the shown one, the preview and the pinned (client/state/tabs.ts)
   const { tabs, current, preview, setPreview, pinned } = useTabs();
   const [revealed, setRevealed] = useState<{ path: string } | null>(null); // Reveal in Files: the kit's tree goes to it
-  const [note, setNote] = useState<NoteData | null>(null);
+  // the note read, with its path: only the shown file's shows and is acted on. Until the next one's answer comes none
+  // does: the one before must not stand, be saved or be sealed under the new name
+  const [noteOf, setNote] = useState<NoteData | null>(null);
+  const note = noteOf?.path === current ? noteOf : null;
   const noteRef = useRef(note); // for the files event: a run card's file changed
   noteRef.current = note;
   // a text file that isn't a note, with the file it is the text of: until the shown file's own text comes none shows,
@@ -1179,7 +1182,6 @@ function Window({ settings: loaded }: { settings: LoadedSettings }) {
     open,
     opener,
     pending,
-    plain,
     recent,
     reload,
     setExamples,

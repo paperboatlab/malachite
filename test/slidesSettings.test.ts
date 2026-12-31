@@ -354,6 +354,36 @@ test("the window shows the slide in the middle, which follows each setting, and 
   }
 });
 
+test("a footer typed just before the window closes is kept", { skip, timeout: 120_000 }, async () => {
+  const tmp = tempDir("malachite-slide-close-"),
+    hub = path.join(tmp, "hub");
+  makeHub(hub, { id: "h_slideclose", name: "Slide close" });
+  fs.writeFileSync(path.join(hub, "Talk.md"), TALK);
+  const { browser, url, close } = await startApp(hub, { tmp });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    await page.goto(`${url}?open=Talk.md`);
+    await key(page).and(page.locator(":enabled")).waitFor();
+    await key(page).click();
+    await slide(page, 2).locator(".pm-doc p").waitFor();
+    await open(page);
+    await group(page, "Footer");
+    let sent = 0;
+    page.on("request", (r) => void (r.method() === "PUT" && r.url().includes("/api/slides") && sent++));
+    await footer(page).fill("Last words");
+    assert.equal(sent, 0, "the window closes while the footer still waits for the typing to pause");
+    await page.close({ runBeforeUnload: true });
+    const dir = path.join(hub, SLIDES);
+    await waitFor(
+      () =>
+        fs.existsSync(dir) &&
+        fs.readdirSync(dir).find((f) => fs.readFileSync(path.join(dir, f), "utf8").includes('footer = "Last words"')),
+    );
+  } finally {
+    await close();
+  }
+});
+
 test("a guest sets them for everybody, and hears of a change the host makes", {
   skip,
   timeout: 120_000,

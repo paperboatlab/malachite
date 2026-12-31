@@ -60,6 +60,8 @@ A button above the plot bears the name and the colour of its signal. A click hid
 
 Try it on the level above. The two cursors start at 60 s and at 120 s, and the box says that the level falls by 0.144 cm in this minute.
 
+On a touch screen, a finger that goes up or down scrolls the page and leaves the plot as it is. A finger that goes sideways moves the plot in time, and two fingers zoom and move the plot alone.
+
 ## Know where a run comes from
 
 Beside the name of the file you read which flow or script was run, in which app, and when. A Board names no script, so here it is only Julix and the time. These words can follow:

@@ -6,7 +6,7 @@ A note is made of blocks: a heading, a paragraph, a list, a table, a cell. {kbd}
 
 ## Shape a line as you type
 
-A few characters at the start of a line decide what the line becomes. Type `## Setup`, and as soon as the space is there, the line is a heading. The same goes for `- ` (a list), `1. ` (a numbered list), `[] ` (a to-do) and `> ` (a quote). Type `---` on an empty line for a separator. Three backticks with a language behind them, as in ```` ```python ````, and {kbd}`Enter` begin a block of code.
+A few characters at the start of a line decide what the line becomes. Type `## Setup`, and as soon as the space is there, the line is a heading. The same goes for `- ` (a list), `1. ` (a numbered list), `[] ` (a to-do) and `> ` (a quote). Type `---` on an empty line for a separator. Three backticks with a language behind them, as in ```` ```python ````, and {kbd}`Enter` begin a block of code. `[!` opens the list of [[reference/note-syntax#callouts|callouts]], frames for a hint or a warning.
 
 Press {kbd}`Backspace` right after the change to get the characters back as text. [[reference/note-syntax|Note syntax]] shows every form with its result.
 
