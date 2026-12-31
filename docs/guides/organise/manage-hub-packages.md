@@ -10,7 +10,7 @@ A line across the top of the window lists what the hub needs, with a tick beside
 
 *The line above the hub (1), a package you have (2), one that is missing (3), and the button for all that are missing (4).*
 
-You can do this later. Notes open without the packages, and only a cell that uses a missing one fails until it is installed. The line goes away when everything is there, and **×** hides it until you open the hub again.
+You can do this later. Notes open without the packages, and only a cell that uses a missing one fails until it is installed. The line goes away when everything is there, and **×** hides it until you open the hub again. A [[guides/share/work-in-a-shared-hub#packages-that-the-hub-needs|guest of a shared hub]] reads it without the buttons.
 
 Each row says how things stand, for example *isn't installed: 0.2.3 fits* or *you have 0.1.0, older: 0.2.3 fits*. Where it says *isn't in any index you have*, Paperboat doesn't know a place to get the package from. [Add the index](pb:paperboat/guides/packages/index-add) that has it.
 

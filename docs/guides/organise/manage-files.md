@@ -57,6 +57,8 @@ The file goes back to its folder. If another file has the name by now, the old o
 
 A note may go to the trash while somebody has it open, in another window or in a [[guides/share/work-in-a-shared-hub|shared hub]]. What they typed stays on their screen under *Moved to the trash*, and nothing more is written to the file. **Restore** there brings the note back with what was typed. **Save as…** makes another file of the text, and **Download copy** downloads it. A note that was deleted outside Malachite says *This file is no longer there*, and has the last two.
 
+The same line stands over a file that isn't a note. A text stays on your screen with the same buttons. Any other file of up to 25 MB has **Save as…** and **Download copy** too, and a picture, a video or a sound of that size can still be seen or played. A [[guides/see-results/show-a-results-file|results file]] has neither button.
+
 **Keep in Trash** in the [[reference/hub-settings#keep-in-trash|hub's settings]] says how long the trash keeps a file. The **×** beside a file, **Delete forever**, and **Empty trash…** remove it for good, and both ask first. All Paperboat apps use the same trash for a hub: [Get back what you deleted](pb:paperboat/guides/organise/trash).
 
 ## Choose what Files shows

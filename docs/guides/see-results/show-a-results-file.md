@@ -47,6 +47,8 @@ In the app, a plot has its controls around the drawing: above it a button for ea
 
 A button above the plot bears the name and the colour of its signal. A click hides the line, and a second click shows it again. **Add signal** lists the signals of the file: tick one to draw it in the same plot. A signal whose samples are vectors or matrices has one button, and a line for each element. The values at A and B name the elements by their places, such as `R[1,1]` for the first row and column of a matrix `R`.
 
+Signals with the same unit share an axis. A signal without a unit, such as a set point of 10, goes on that axis too when all the others have one and the same unit, so you see whether a speed reaches its set point. Beside two different units, or beside a signal that the plot shows in another unit than the run saved, it has an axis of its own.
+
 | To | Do this |
 | --- | --- |
 | Move the plot | Choose **Move**, and drag the plot |
