@@ -9,6 +9,9 @@ import { meshLinks } from "./meshSlot.ts";
 /** A Paperboat window that makes a PDF of its page (paperboat apps/launcher/electron/bridge.ts): asked at the press,
  *  made once `ready` has drawn the page; null without a press, or when `ready` gives false. */
 type Printer = { printPdf?(ready: () => Promise<boolean>): Promise<Uint8Array | null> };
+const windowPrinter = () => (window as { paperboatWindow?: Printer }).paperboatWindow;
+/** Whether this window hands a PDF back; where it can't, its print window makes one. */
+export const makesPdf = () => !!windowPrinter()?.printPdf;
 
 /** How long a picture or a 3D part is waited for: one that doesn't come by then is printed as it stands. */
 const WAIT = 30_000;
@@ -25,11 +28,12 @@ let away: (() => void) | undefined;
 async function onPaper(html: string, title: string): Promise<() => void> {
   away?.(); // one whose print never told its end
   // read where nothing runs or loads; the page's own note is taken into this one
-  const note = new DOMParser().parseFromString(html, "text/html").querySelector("article.reader-doc")!;
+  const made = new DOMParser().parseFromString(html, "text/html"),
+    note = made.querySelector("article.reader-doc, main.slides-out")!;
   const paper = document.createElement("div");
   paper.className = "note-pdf"; // not inert, nor hidden from readers: the PDF would have no links and no reading order
   const sheet = document.createElement("style");
-  sheet.textContent = SHEET;
+  sheet.textContent = made.querySelector("style[data-sheet]")?.textContent ?? SHEET; // slides say their own sheet
   paper.append(sheet, document.adoptNode(note));
   const was = document.title,
     meshes: { remove(): void }[] = [];
@@ -114,7 +118,7 @@ export async function paperPdf(
     }
     return remove !== undefined;
   };
-  const printer = (window as { paperboatWindow?: Printer }).paperboatWindow;
+  const printer = windowPrinter();
   let made: Uint8Array | null = null;
   try {
     made = (await printer?.printPdf?.(() => draw(true))) ?? null;

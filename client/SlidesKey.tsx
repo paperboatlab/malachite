@@ -1,7 +1,7 @@
 // The Slides key in a note's head: what is wrong with its slides as a number on it, listed while the pointer or the
-// focus is on the key; an entry goes to its block.
+// focus is on the key; an entry goes to its block. Export… lists them the same way while they keep it greyed.
 import { Key, Popover } from "@paperboatlab/ui";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { SlideProblem } from "../shared/slides.ts";
 
 export function problemWords(p: SlideProblem): string {
@@ -12,20 +12,18 @@ export function problemWords(p: SlideProblem): string {
   return `${at}: ${what} doesn't fit`;
 }
 
-export function SlidesKey({
-  shown,
-  there,
+/** A key with what is wrong on the slides listed under it while the pointer or the focus is on it. */
+export function WithProblems({
   problems,
-  onToggle,
+  heading,
   onGo,
+  children,
 }: {
-  /** The note shows as slides. */
-  shown: boolean;
-  /** It has a separator. */
-  there: boolean;
   problems: SlideProblem[];
-  onToggle: () => void;
+  /** Over the list. */
+  heading: string;
   onGo: (problem: SlideProblem) => void;
+  children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null),
@@ -41,7 +39,6 @@ export function SlidesKey({
     late.current = window.setTimeout(() => setOpen(false), 250);
   };
   useEffect(() => () => clearTimeout(late.current), []);
-  const n = problems.length;
   return (
     <>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the key inside takes the focus and the presses */}
@@ -59,31 +56,13 @@ export function SlidesKey({
           e.preventDefault();
           list.current.querySelector("button")?.focus();
         }}
+        // a greyed key does nothing, so the list that says why stays: it takes no pointer (ui.css), so the press is
+        // this element's own
+        onClick={(e) => !e.currentTarget.querySelector("[aria-disabled=true]") && setOpen(false)}
       >
-        <Key
-          size="sm"
-          icon="a-board"
-          aria-pressed={shown}
-          disabled={!there && !shown}
-          onClick={() => {
-            setOpen(false);
-            onToggle();
-          }}
-          title={
-            n
-              ? undefined
-              : shown
-                ? "Back to the note"
-                : there
-                  ? "Show the note as slides"
-                  : "No separator yet: type --- on an empty line where the next slide begins"
-          }
-        >
-          Slides
-          {n > 0 && <span className="badge bad">{n}</span>}
-        </Key>
+        {children}
       </span>
-      {open && n > 0 && (
+      {open && problems.length > 0 && (
         <Popover anchor={anchor} label="Problems on the slides" align="end" onClose={() => setOpen(false)}>
           {/* biome-ignore lint/a11y/noStaticElementInteractions: it only stays open under the pointer */}
           <div
@@ -94,7 +73,7 @@ export function SlidesKey({
             onFocus={over}
             onBlur={leave}
           >
-            <b>{n} to look at</b>
+            <b>{heading}</b>
             {problems.map((p) => (
               <button
                 type="button"
@@ -111,5 +90,46 @@ export function SlidesKey({
         </Popover>
       )}
     </>
+  );
+}
+
+export function SlidesKey({
+  shown,
+  there,
+  problems,
+  onToggle,
+  onGo,
+}: {
+  /** The note shows as slides. */
+  shown: boolean;
+  /** It has a separator. */
+  there: boolean;
+  problems: SlideProblem[];
+  onToggle: () => void;
+  onGo: (problem: SlideProblem) => void;
+}) {
+  const n = problems.length;
+  return (
+    <WithProblems problems={problems} heading={`${n} to look at`} onGo={onGo}>
+      <Key
+        size="sm"
+        icon="a-board"
+        aria-pressed={shown}
+        disabled={!there && !shown}
+        onClick={onToggle}
+        title={
+          n
+            ? undefined
+            : shown
+              ? "Back to the note"
+              : there
+                ? "Show the note as slides"
+                : "No separator yet: type --- on an empty line where the next slide begins"
+        }
+      >
+        Slides
+        {n > 0 && <span className="badge bad">{n}</span>}
+      </Key>
+    </WithProblems>
   );
 }

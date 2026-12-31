@@ -34,8 +34,10 @@ function figureOf({ x, xlabel, series }: Plot): SvgFigure {
   };
 }
 
-/** The plot of `text`'s numeric columns, its lines' names (of two or more) and its two `<svg>`, or "" when it has none. */
-export function csvPlotHtml(text: string, o: { label?: string } = {}): string {
+/** The plot of `text`'s numeric columns, its lines' names (of two or more) and its two `<svg>`, or "" when it has none.
+ *  `card`: on a slide, the width of its card; drawn as the window's plot is there (CsvPlot): that wide and as high,
+ *  open axes with their marks, the lines from edge to edge, once. */
+export function csvPlotHtml(text: string, o: { label?: string; card?: number } = {}): string {
   const p = plotOf(text);
   if (!p) return "";
   const said = o.label ?? `${p.series.map((s) => s.label).join(", ")} against ${p.xlabel}`;
@@ -44,6 +46,15 @@ export function csvPlotHtml(text: string, o: { label?: string } = {}): string {
   const figure = figureOf(p),
     id = idOf(said);
   const drawing = (width: number) => figureSvg(figure, { width, height: 280, inks: INKS });
+  if (o.card) {
+    const [lo, hi] = extent(p.series.flatMap((s) => s.y)),
+      open = { ...figure, frame: false, grid: false, ticks: 5, text: 11, stroke: 2, count: 8 };
+    if (lo < hi) open.axes = [{ ...figure.axes[0]!, range: [lo, hi] }];
+    // as high as ends the plot where the window's does: `.fplot` is 300 high, 330 with names over the plot (app.css),
+    // of which they take 28, and figureSvg keeps 34 under the plot
+    const size = { width: Math.round(o.card), height: names ? 292 : 290, inks: INKS };
+    return names + marked(figureSvg(open, size), "rd-plot", id, esc(said));
+  }
   return (
     names +
     twice(

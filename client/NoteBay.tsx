@@ -62,10 +62,14 @@ import { PointerMenu } from "./PointerMenu.tsx";
 import { useDialogs, useTabs } from "./state/context.tsx";
 import type { Draft } from "./useDraft.ts";
 import { useNoteCheck } from "./slideCheck.ts";
-import { Slides, themeOf } from "./Slides.tsx";
+import { themeOf } from "../shared/slidePage.ts";
+import { Slides } from "./Slides.tsx";
 import { Present } from "./Present.tsx";
 import { SlideSettingsWindow } from "./SlideSettings.tsx";
-import { SlidesKey } from "./SlidesKey.tsx";
+import { exportSlides } from "./slidesExportRun.ts";
+import { SlidesExport, type SlidesKind } from "./SlidesExport.tsx";
+import { SlidesKey, WithProblems } from "./SlidesKey.tsx";
+import { makesPdf } from "./notePdf.ts";
 import { usePrinting } from "./usePrinting.ts";
 import { type SlideStep, useSlideSettings } from "./useSlideSettings.ts";
 import { count, statuses, valuesIn } from "./viewFiles.ts";
@@ -173,6 +177,15 @@ export type NoteBayProps = {
   /** The slides show one at a time, on the whole screen. */
   presenting: boolean;
   setPresenting: (on: boolean) => void;
+  /** The Export the slides window, open on a kind of file; null: shut. */
+  exporting: SlidesKind | null;
+  setExporting: (kind: SlidesKind | null) => void;
+  /** The note as typed, written. */
+  flush: RefObject<() => Promise<void>>;
+  /** The hub has a file at this path. */
+  hubHas: (path: string) => boolean;
+  /** Told how many things are wrong on the note's slides. */
+  onToLookAt: (n: number) => void;
   setProps: (next: Props) => void;
   show: ReturnType<typeof useToasts>["show"];
   /** The note shown has a separator, so it can show as slides. */
@@ -253,6 +266,11 @@ export function NoteBay(o: NoteBayProps) {
     setMode,
     presenting,
     setPresenting,
+    exporting,
+    setExporting,
+    flush,
+    hubHas,
+    onToLookAt,
     setProps,
     show,
     slides,
@@ -353,6 +371,7 @@ export function NoteBay(o: NoteBayProps) {
     [items, current],
   );
   useEffect(() => setProblems([]), [current]);
+  useEffect(() => onToLookAt(problems.length), [problems.length]);
   useEffect(() => setFound(null), [current, mode]);
   // what holds for all of the slides (Slide settings…), and the slides' own theme: their background's
   const slideSettings = useSlideSettings(slides ? note?.path : undefined, fail, slideStep);
@@ -360,11 +379,15 @@ export function NoteBay(o: NoteBayProps) {
   const slideTheme = themeOf(background);
   const [settingsOpen, setSettingsOpen] = useState(false);
   useEffect(() => setSettingsOpen(false), [current, mode]);
-  // Present ends with the note it shows and with the slides
-  useEffect(() => setPresenting(false), [current]);
+  // Present and Export end with the note they show and with the slides
+  useEffect(() => {
+    setPresenting(false);
+    setExporting(null);
+  }, [current]);
   useEffect(() => {
     if (mode === "slides") return;
     setPresenting(false);
+    setExporting(null);
     // the next Present from the note starts at the first slide, not at one that was last seen
     setOnSlide(NO_SLIDE);
   }, [mode]);
@@ -786,6 +809,20 @@ export function NoteBay(o: NoteBayProps) {
                   <Key size="sm" kind="quiet" disabled={!onSlide.of} onClick={() => setPresenting(true)}>
                     Present
                   </Key>
+                  <WithProblems
+                    problems={problems}
+                    heading="Before it can be exported"
+                    onGo={(p) => setFound({ ...p })}
+                  >
+                    <Key
+                      size="sm"
+                      kind="quiet"
+                      aria-disabled={!onSlide.of || problems.length > 0}
+                      onClick={() => onSlide.of && !problems.length && setExporting("pdf")}
+                    >
+                      Export…
+                    </Key>
+                  </WithProblems>
                   <Key
                     size="sm"
                     kind="quiet"
@@ -882,6 +919,42 @@ export function NoteBay(o: NoteBayProps) {
               setPresenting(false);
               // the slides stand where the talk ended
               document.querySelector(`.slides > .slide[data-slide="${n}"]`)?.scrollIntoView({ block: "nearest" });
+            }}
+          />
+        )}
+        {inSlides && exporting && note && (
+          <SlidesExport
+            kind={exporting}
+            note={baseName(note.path).replace(/\.md$/i, "")}
+            folder={folderOf(note.path)}
+            slides={onSlide.of}
+            downloads={!!guest}
+            prints={!makesPdf()}
+            taken={hubHas}
+            problems={problems}
+            onClose={() => setExporting(null)}
+            onExport={(kind, name, path) => {
+              setExporting(null);
+              // its own press: a PDF is asked of the window before anything is waited for
+              exportSlides({
+                note: note.path,
+                kind,
+                name,
+                path,
+                replace: !!path && hubHas(path),
+                flush: () => flush.current(),
+                palette: paper,
+              }).then(
+                (at) =>
+                  at &&
+                  show(
+                    toast(kind === "pdf" ? "malachite.msg.slides-pdf-saved" : "malachite.msg.slides-html-saved", {
+                      note: baseName(note.path),
+                      path: at,
+                    }),
+                  ),
+                (e) => fail(e, "Couldn't export the slides"),
+              );
             }}
           />
         )}

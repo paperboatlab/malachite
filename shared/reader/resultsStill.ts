@@ -34,12 +34,18 @@ function sourceNow(files: ResultsFiles, { source, sha256 }: ResultsFacts): strin
   return now ? "stale" : "missing";
 }
 
-async function still(files: ResultsFiles, path: string, part: string, most: number): Promise<StillResults> {
+async function still(
+  files: ResultsFiles,
+  path: string,
+  part: string,
+  most: number,
+  card: number | undefined,
+): Promise<StillResults> {
   const at = files.open(path);
   if (!at) return { why: "it can't be read" };
   try {
-    const key = JSON.stringify([at.version, path, part, most]);
-    const drawn = kept.get(key) ?? (await draw(at, path, part, most));
+    const key = JSON.stringify([at.version, path, part, most, card]);
+    const drawn = kept.get(key) ?? (await draw(at, path, part, most, card));
     kept.delete(key);
     kept.set(key, drawn);
     if (kept.size > KEPT) kept.delete(kept.keys().next().value!);
@@ -50,7 +56,13 @@ async function still(files: ResultsFiles, path: string, part: string, most: numb
 }
 
 /** The file as it is, whatever became of its source. */
-async function draw(at: PbrBytes, path: string, part: string, most: number): Promise<StillResults> {
+async function draw(
+  at: PbrBytes,
+  path: string,
+  part: string,
+  most: number,
+  card: number | undefined,
+): Promise<StillResults> {
   let known: StillResults = {};
   try {
     const r = await readResults(at);
@@ -80,22 +92,36 @@ async function draw(at: PbrBytes, path: string, part: string, most: number): Pro
       const fig = await resultsFigure(r, { view, title: false, layout: size.layout, px });
       return { fig, svg: figureSvg({ ...fig, legend: [] }, { ...size, inks: INKS }) };
     };
-    const wide = await drawing(WIDE),
-      narrow = await drawing(narrowSize(wide.fig.axes.length), NARROW);
+    // on a slide, as the window's plot is there (ResultsPlot, in the 340 of `.pb-results-figure` under its names):
+    // open axes, the lines across alone, and no title
+    const onSlide = async (width: number) => {
+      left = most;
+      const fig = await resultsFigure(r, { view, title: false, px: width });
+      const look = { ...fig, legend: [], frame: false, grid: fig.grid === false ? false : ("y" as const) };
+      return { fig, svg: figureSvg(look, { width, height: 306, inks: INKS }) };
+    };
+    const wide = card ? await onSlide(Math.round(card)) : await drawing(WIDE),
+      narrow = card ? undefined : await drawing(narrowSize(wide.fig.axes.length), NARROW);
     const names = wide.fig.legend.map((l) => ({
       colour: INKS.series[l.slot % INKS.series.length],
       attrs: l.dash.length ? ` stroke-dasharray="${l.dash.join(" ")}"` : "",
-      label: esc(l.unit ? `${l.label} · ${l.unit}` : l.label),
+      // on a slide the unit stands apart and muted, as the window's plot writes it
+      label: !l.unit
+        ? esc(l.label)
+        : card
+          ? `${esc(l.label)}<span>${esc(l.unit)}</span>`
+          : esc(`${l.label} · ${l.unit}`),
     }));
-    const title = r.manifest.title;
+    const title = r.manifest.title,
+      drawn = marked(wide.svg, "rd-plot", id, `Plot of ${label}`),
+      lines = names.length ? namesHtml(names) : "";
     return {
       ...known,
-      title: typeof title === "string" && title ? `<div class="rd-plot-title">${esc(title)}</div>` : undefined,
-      svg:
-        twice(
-          marked(wide.svg, "rd-plot", id, `Plot of ${label}`),
-          marked(narrow.svg, "rd-plot-small", `${id}-small`, `Plot of ${label}`),
-        ) + (names.length ? namesHtml(names) : ""),
+      // none over a slide's plot, as the window has none there
+      title: !card && typeof title === "string" && title ? `<div class="rd-plot-title">${esc(title)}</div>` : undefined,
+      svg: narrow
+        ? twice(drawn, marked(narrow.svg, "rd-plot-small", `${id}-small`, `Plot of ${label}`)) + lines
+        : lines + drawn,
     };
   } catch (e) {
     const none = e instanceof PbrError && (e.reason === "zip" || e.reason === "not-container");
@@ -158,7 +184,7 @@ export async function renderResults(
   const drawn = new Map<string, StillResults>();
   // one after the other: a page of many large files holds one at a time
   for (const [k, [path, part]] of asked) {
-    const one = await still(files, path, part, most);
+    const one = await still(files, path, part, most, hub.card);
     drawn.set(k, hub.live && one.svg ? { ...one, data: await liveData(files, path) } : one);
   }
   // told already of the links to nothing and of the help ids; that a file has no view of a name is known only now

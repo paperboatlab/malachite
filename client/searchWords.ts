@@ -235,4 +235,12 @@ export const COMMAND_WORDS: Readonly<Record<string, Words>> = {
     "send",
     "save as pdf",
   ),
+  "reader.slidesPdf": words(
+    "One page a slide, to hand out.",
+    "presentation",
+    "handout",
+    "print",
+    "export slides",
+    "save as pdf",
+  ),
 };
