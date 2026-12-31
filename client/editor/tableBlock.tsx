@@ -9,6 +9,7 @@ import { TableMap, addRowAfter, goToNextCell, isInTable, selectedRect, tableEdit
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "prosemirror-view";
 import { registerBlock } from "./blocks.ts";
 import { createRoot, type Root } from "react-dom/client";
+import { placeIn } from "@paperboatlab/ui";
 import * as T from "../../shared/pipeTable.ts";
 import { TableBar, type TableOptions } from "../SourceTableBar.tsx";
 import { schema, tableNode, tableOf } from "../../shared/noteDocument.ts";
@@ -205,16 +206,14 @@ export class GridView implements NodeView {
   /** A grip on each column's right edge, from the first row's cells. */
   placeGrips() {
     if (!this.on || this.closed || !this.dom.isConnected) return;
-    const first = this.contentDOM.querySelector("tr"),
-      box = this.grips.parentElement!.getBoundingClientRect();
+    const first = this.contentDOM.querySelector("tr");
     if (!first) return;
     this.grips.replaceChildren(
       ...[...first.children].map((cell, c) => {
-        const g = document.createElement("span"),
-          r = cell.getBoundingClientRect();
+        const g = document.createElement("span");
         g.className = "rsz";
         g.title = "Drag to resize the column";
-        g.style.left = `${r.right - box.left - 3}px`;
+        g.style.left = `${placeIn(this.grips.parentElement!, cell.getBoundingClientRect()).right - 3}px`;
         g.onpointerdown = (e) => this.resize(e, c, cell as HTMLElement);
         return g;
       }),
