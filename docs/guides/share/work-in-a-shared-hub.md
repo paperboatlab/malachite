@@ -36,6 +36,10 @@ In a hub that is shared through Paperboat, a click on the sign before the hub's 
 
 When somebody presses **Keep mine** where you and they had written in the same lines, your window says *Your changes to drain-test.md were replaced*. **Show them** opens the version that has yours.
 
+## Packages that the hub needs
+
+A hub can name the [[guides/organise/manage-hub-packages|packages]] that its notes rely on. When the computer that shares the hub hasn't got one of them, a line above your notes names it, such as *julixplot ^0.2.3* with *isn't installed. The host has to install it.*, or says that the host has an older one and has to update it. You can't install it from your browser. A cell that uses the package runs once the host has installed it.
+
 ## Run cells
 
 You see the output of every cell that ran. Whether you may run cells is for the host to say. Without that right, *doesn't run from this computer* stands in the place of **Run**: ask the host to run the cell, or to allow it.
@@ -50,7 +54,7 @@ Go on typing. A banner says *No connection · You can keep typing*, and the foot
 
 {kbd}`Ctrl S` pressed while Malachite is joining the hub again waits for that and then saves. When it can't save, a message says why, and your words stay in the note.
 
-If you came in with a code and Malachite was restarted on the other computer, a dialog asks you to sign in again. Your words are still there: press **Sign in, in a new tab**, type the code, and go back to the first tab. It saves what you typed.
+When your sign-in ends, a window *Access ended* opens, for example after Malachite was restarted on the computer of somebody who gave you a code. Your words are still there: press **Sign in, in a new tab**, sign in, and go back to the first tab. It saves what you typed.
 
 Don't close the tab while the note says *not sent*. The browser asks before it closes, because the words would be lost.
 
@@ -62,6 +66,7 @@ Don't close the tab while the note says *not sent*. The browser asks before it c
 | *Read-only · Tomas editing* above the source of a note | **Edit source** takes your typing only while nobody else has the note open. Press **Back to the note** and write there. |
 | *… is too large to be edited together* | The note has more than 8 MB. You can edit it, and the others see your change once it is saved. |
 | *Moved to the trash* above a note | Somebody deleted it while you had it open. **Restore** brings it back with what you typed. |
+| *Access ended* | Your sign-in to the hub has ended. Press **Sign in, in a new tab** and sign in: the first tab goes on by itself. |
 | *The hub is closed* | The person who shares it has closed it or opened another one. Your tab goes on when the hub is open again. |
 | *Mei has taken you out of this hub.* | Mei has removed you from the hub, and signing in again doesn't bring you back. Copy what you need: text that isn't in the hub stands below the words. To come back, ask for a new invitation. |
 

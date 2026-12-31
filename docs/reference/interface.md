@@ -157,6 +157,7 @@ The open note, as you read it and edit it.
 | *saved* (3) | *saving…* while Malachite writes, and why if it can't. *sealed* on a sealed note, *read-only* in an example |
 | **Slides** | Shows the note [[guides/share/show-slides\|as slides]]. It is grey until the note has a `---` line. |
 | **Present** in the foot | While the note shows as slides, [[guides/share/show-slides#present-the-slides\|shows them one at a time]] on the whole screen |
+| **Export…** in the foot | While the note shows as slides, [[guides/share/show-slides#export-the-slides\|writes them as PDF or HTML]]. It is grey while something doesn't fit. |
 | **Seal…** (4) | [[guides/organise/seal-a-note\|Seals the note]] |
 | The properties (5) | [[guides/write/add-properties\|Facts about the note]], with **Add property** (6) |
 | The foot (7) | The number of words, cells, backlinks and links. Point at it for its buttons. |
@@ -169,7 +170,7 @@ When another program has changed a [[guides/organise/seal-a-note#what-a-seal-doe
 
 A file that isn't a note shows as what it is: a picture, a video, a sound, a 3D model, a table with its plot, a [[guides/see-results/show-a-results-file|results file]], or text. If it belongs to another Paperboat app, **Open in** and the name of the app stand above it.
 
-When another window, another person or a program takes the open note away, its text stays, with a line above it. *Moved to the trash* has **Restore**, **Save as…** and **Download copy**. *This file is no longer there*, for a note that was deleted outside Malachite, has the last two. See [[guides/organise/manage-files#get-back-a-deleted-file|Get back a deleted file]].
+When another window, another person or a program takes the open note or file away, what it showed stays, with a line above it. *Moved to the trash* has **Restore**, **Save as…** and **Download copy**. *This file is no longer there*, for one that was deleted outside Malachite, has the last two. A results file, and a file of more than 25 MB that isn't text, have neither **Save as…** nor **Download copy**. See [[guides/organise/manage-files#get-back-a-deleted-file|Get back a deleted file]].
 
 ### Pasting
 
@@ -363,7 +364,7 @@ A browser may not show the system's dialogs to Malachite. So **Open folder…** 
 
 ### Save as, in the hub
 
-{kbd}`Ctrl Shift S` saves the open file under another name. Choose the folder, type the name, and the dialog says what it makes: *saves as pump-check.md*.
+{kbd}`Ctrl Shift S` saves the open file under another name. Choose the folder, type the name, and the dialog says what it makes: *saves as pump-check.md*. A file without an ending, such as `LICENSE`, can take a name without one.
 
 ### Save changes?
 

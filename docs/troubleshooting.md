@@ -30,7 +30,8 @@ What goes wrong most often in Malachite, and what to do. When Malachite shows a 
 | *A conflict copy in …* | Two computers changed the same file before the synced folder caught up. Keep what you want in one of the two and move the other to the trash: [[guides/share/sync-with-a-cloud-folder#when-a-note-was-changed-on-both\|When a note was changed on both]]. |
 | Something you wrote is gone | Go to **Versions** at the foot of the panel **Links**, and [[guides/organise/restore-a-version\|restore the version]] that still has it. |
 | A file is gone | Look into the [[guides/organise/manage-files#get-back-a-deleted-file\|trash]]. |
-| *Moved to the trash* or *This file is no longer there* above a note | It was deleted while you had it open. **Restore** brings back one in the trash, with what you typed. **Save as…** makes a new file of the text. |
+| *Moved to the trash* or *This file is no longer there* above a note or a file | It was deleted while you had it open. **Restore** brings back one in the trash, with what you typed. **Save as…** makes a new file of what the window has. |
+| *… is not UTF-8 text*, and letters of a note show as � | Another program saved the note in another encoding. Opening it changes nothing in the file, but a change saves the text as it shows, and those letters are lost. To keep them, save the file as UTF-8 in that program and open it again. **Save as…**, before any change, copies the file as it is. |
 
 ## Cells and packages
 
@@ -53,6 +54,8 @@ What goes wrong most often in Malachite, and what to do. When Malachite shows a 
 | *No connection · You can keep typing* | The network to the computer that shares the hub is gone. Go on, but keep the tab open: your words are sent when the connection is back. |
 | *doesn't run from this computer* in the place of **Run**, or *the host hasn't let you run code in this hub* | You may edit, and not run code. The person who shares the hub can run the cell, or allow it: under **People** for somebody who came with a link, or by sharing the hub again with `--share-cells` after `malachite --share`. Through `paperboat share`, Python cells never run for guests. |
 | An exported guide has no search | You opened its pages as files. Put the folder on a web server, or [[guides/share/export-a-site#show-it-on-your-computer\|start a small one]]. |
+| **Export…** under the slides is grey | Something on a slide doesn't fit or is missing. Point at the button for the list, and see [[guides/share/show-slides#check-that-everything-fits\|Check that everything fits]]. |
+| *Couldn't export the slides*, with *… is an example: copy it to change it* | The file goes into the hub, and an example takes no new one. [[guides/organise/open-an-example#make-a-copy-to-change\|Copy the example]] and export from the copy. |
 | A note isn't in the exported guide | It is on the list **Hidden** in the [[reference/reader-settings#hidden\|reader's settings]], or no contents list names it and **Other pages** is **Hidden**. |
 
 ## If nothing helps

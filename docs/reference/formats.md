@@ -39,7 +39,7 @@ If you keep the hub in a Git repository of your own, you decide what of `.paperb
 
 ## Notes
 
-A note is a `.md` file in UTF-8. A new one begins like this:
+A note is a `.md` file in UTF-8. One in another encoding [[troubleshooting#notes-and-files|opens with a warning]]. A new note begins like this:
 
 ```markdown
 ---
