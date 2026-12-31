@@ -49,6 +49,8 @@ export type HubFlowOf = {
   /** Holds autosave back while a Don't save is on its way (useDraft.ts). */
   setAside: (is: boolean) => void;
   example: { id: string; name?: string } | undefined;
+  /** What the window calls that example. */
+  exampleName: string | undefined;
   examples: Example[];
   fail: (e: unknown, title?: string) => number;
   flush: RefObject<() => Promise<void>>;
@@ -86,6 +88,7 @@ export function useHubFlow(o: HubFlowOf) {
     held,
     setAside,
     example,
+    exampleName,
     examples,
     fail,
     flush,
@@ -285,13 +288,19 @@ export function useHubFlow(o: HubFlowOf) {
         )(),
     });
   // the system's dialogs in a Paperboat window; in a browser, the path typed
-  // the example banner's Copy: to the folder it was opened from, else one asked for as Open folder… asks
-  const copyExample = (to: string) => {
-    if (example)
-      api
-        .copyExample(example.id, to)
-        .then((r) => show(toast("malachite.msg.example-copied", { path: tilde(r.path, home) })), fail);
+  // the example banner's Copy: to the folder it was opened from, else one asked for as Open folder… asks; the kit says
+  // how it went
+  const copyInto = (to: string | undefined) => {
+    if (!example || !exampleName) return;
+    copyExampleTo({
+      name: exampleName,
+      from: to,
+      copy: (to) => api.copyExample(example.id, to).then((r) => tilde(r.path, home)),
+      ask: () => setDlg("copy"),
+      show,
+    });
   };
+  const copyExample = (to: string) => copyInto(to);
   /** A folder the shell picks, else one typed (a page in a plain browser); `at` is where to start. */
   const pickFolder = (title: string, at?: string) => {
     // a Launcher that doesn't take `at` yet starts where the system does
@@ -330,7 +339,7 @@ export function useHubFlow(o: HubFlowOf) {
     },
     failed: fail,
   });
-  const copyTo = () => copyExampleTo({ from: opened?.to, copy: copyExample, ask: () => setDlg("copy"), failed: fail });
+  const copyTo = () => copyInto(opened?.to);
   const openFolder = () => {
     const sh = shell();
     if (sh) sh.pickFolder("Open a hub or a folder").then((p) => p && openPath(p), fail);
