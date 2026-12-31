@@ -2,6 +2,7 @@
 // (notePlot.tsx), which takes nothing else of the app.
 import { Plot2D, type PlotSeries } from "@paperboatlab/ui/plot";
 import { useMemo } from "react";
+import { csvBox } from "../shared/plotBox.ts";
 
 /** A CSV's numeric columns against its first, or null when it has none to plot. */
 export function plotOf(text: string): { series: PlotSeries[]; xlabel: string } | null {
@@ -24,7 +25,7 @@ export function CsvPlot({ text, wheel, bare }: { text: string; wheel?: "ctrl"; b
   const plot = useMemo(() => plotOf(text), [text]);
   if (!plot) return null;
   return (
-    <div className="fplot">
+    <div className={csvBox(plot.series.length)}>
       <Plot2D
         wheel={wheel}
         series={plot.series}

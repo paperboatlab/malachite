@@ -5,11 +5,17 @@
 .doc .rpath:not([href]) { cursor: text; text-decoration: none; }
 .doc .embed-card { cursor: auto; }
 
-/* A live plot (plotScript.tsx) stands in the still picture's place on screen; paper keeps the picture. */
-.csvplot > .plot-live { display: none; }
+/* A live plot (plotScript.tsx) stands in the still picture's place on screen; paper keeps the picture. Where plots come
+   to life (`.plots-live`, set by the script that draws them) the place is as tall as the live plot from the start:
+   `.plot-size` is the live plot's own box (shared/plotBox.ts), empty and hidden, and the picture and then the plot lie
+   over it, so nothing moves. With no script, and on paper, the place is the picture's alone. */
+.csvplot .plot-live { display: none; }
 @media screen {
-  .csvplot.is-live > :not(.plot-live, .rd-plot-title) { display: none; }
-  .csvplot > .plot-live { display: block; }
-  .plot-live > .pb-results-figure { margin: 0; }
-  .csvplot.is-live > .rd-plot-title { padding-left: 4px; }
+  .plots-live .plot-place { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .plots-live .plot-place > * { grid-area: 1 / 1; }
+  .plots-live .plot-size { display: block; visibility: hidden; margin: 0; }
+  .plots-live .csvplot:has(.plot-place) > .rd-plot-title { padding-left: 4px; }
+  .csvplot.is-live .plot-still { visibility: hidden; }
+  .csvplot.is-live .plot-live { display: block; }
+  .plot-live > :is(.fplot, .pb-results-figure) { height: 100%; margin: 0; }
 }

@@ -23,6 +23,7 @@ import { pairOf } from "./pairs.ts";
 import type { Guides } from "./guides.ts";
 import { highlight, highlightLang } from "./highlight.ts";
 import { csvPlotHtml, plotOf } from "./plotSvg.ts";
+import { csvBox, RESULTS_BOX } from "../plotBox.ts";
 import { ranTime } from "./ranTime.ts";
 
 /** `[[x]]` to a hub path, from the note `from`; null when there is none. */
@@ -38,6 +39,8 @@ export type StillResults = {
   /** `stale` or `missing`: the file it was made of, now. */
   source?: string;
   svg?: string;
+  /** Its title, over the picture and over the live plot. */
+  title?: string;
   why?: string;
   views?: string[];
   /** For a page whose plots are live (`ReaderHub.live`): the drawn file cut down to what a plot reads, or, when that is
@@ -404,13 +407,24 @@ function flowHtml(hub: ReaderHub, p: string, part: string, lacks: Lacks): string
   );
 }
 
-/** A drawn plot in the page. Where plots are live, its data goes along and the script draws the plot in its place
- *  (client/notePlot.tsx), or a line says why it stays a picture; `view`: the one a results file's link names. */
-function plotHtml(hub: ReaderHub, p: string, still: string, data: Uint8Array | number | undefined, view = ""): string {
+/** A drawn plot in the page: its title and its still picture. Where plots are live, its data goes along and the script
+ *  draws the plot over the picture (client/plotScript.tsx), in a place that has the height of the live plot's box
+ *  (`box`) from the start, or a line says why it stays a picture; `view`: the one a results file's link names. */
+function plotHtml(
+  hub: ReaderHub,
+  p: string,
+  still: { title?: string; svg: string },
+  data: Uint8Array | number | undefined,
+  box: string,
+  view = "",
+): string {
   const why = data === undefined ? undefined : hub.live?.(p, data);
   const live = hub.live && data !== undefined && why === undefined;
+  const picture = live
+    ? `<div class="plot-place"><div class="plot-size ${box}" hidden></div><div class="plot-still">${still.svg}</div></div>`
+    : still.svg;
   return (
-    `<div class="csvplot"${live ? ` data-plot="${esc(p)}"${view ? ` data-view="${esc(view)}"` : ""}` : ""}>${still}</div>` +
+    `<div class="csvplot"${live ? ` data-plot="${esc(p)}"${view ? ` data-view="${esc(view)}"` : ""}` : ""}>${still.title ?? ""}${picture}</div>` +
     (why === undefined ? "" : `<div class="ofoot plot-why">${esc(why)}</div>`)
   );
 }
@@ -421,12 +435,15 @@ function csvHtml(hub: ReaderHub, p: string): string {
   if ("why" in r) return frame(hub, { path: p, kind: "csvcard", tag: "table", bad: true }, r.why);
   const t = csvRows(r.text);
   const tag = `${t.count} ${t.count === 1 ? "row" : "rows"} · ${t.head.length} ${t.head.length === 1 ? "column" : "columns"}`;
-  if (plotOf(r.text))
+  const plot = plotOf(r.text);
+  if (plot) {
+    const data = hub.live && new TextEncoder().encode(r.text);
     return frame(
       hub,
       { path: p, kind: "csvcard", tag },
-      plotHtml(hub, p, csvPlotHtml(r.text, { label: p }), hub.live && new TextEncoder().encode(r.text)),
+      plotHtml(hub, p, { svg: csvPlotHtml(r.text, { label: p }) }, data, csvBox(plot.series.length)),
     );
+  }
   return frame(
     hub,
     { path: p, kind: "csvcard", tag },
@@ -474,7 +491,7 @@ function resultsHtml(hub: ReaderHub, p: string, part: string, lacks?: Lacks): st
     );
   }
   if (!r.svg) return frame(hub, { ...card, bad: true }, nudge(`Can't draw <b>${esc(p)}</b>: ${esc(r.why ?? "")}.`));
-  return frame(hub, card, plotHtml(hub, p, r.svg, r.data, part));
+  return frame(hub, card, plotHtml(hub, p, { title: r.title, svg: r.svg }, r.data, RESULTS_BOX, part));
 }
 
 /** A Modelica file: the class it declares, its description, the classes inside. */

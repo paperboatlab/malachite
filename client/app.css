@@ -394,7 +394,7 @@ button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-
 .rd-plot-legend svg { flex: none; }
 /* a plot is drawn twice (shared/reader/plotNarrow.ts): the wide one on a wide card and on paper, the one drawn 360 wide
    on a phone's. The other is not shown at all, so it is neither read aloud, found nor copied */
-.csvplot:has(> .rd-narrow) { container: plot / inline-size; }
+.csvplot:has(.rd-narrow) { container: plot / inline-size; }
 .rd-narrow { display: none; }
 /* a results file's title over its drawings and its names under them, as wide as the kit's 720 */
 .pbrcard .rd-plot-legend { max-width: 720px; }
@@ -406,8 +406,8 @@ button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-
   .rd-plot-legend, .rd-plot-title { padding-left: min(52px, 14%); }
 }
 @media print {
-  .csvplot > .rd-wide { display: block; }
-  .csvplot > .rd-narrow { display: none; }
+  .csvplot .rd-wide { display: block; }
+  .csvplot .rd-narrow { display: none; }
   .plot-why { display: none; } /* why an exported page leaves a plot a picture: nothing to say of one on paper */
 }
 .notebody { margin: 0 8px 8px; padding: 2px 14px; border-left: 2px solid var(--line-strong); max-height: 480px; overflow: auto; }
@@ -475,8 +475,8 @@ button.wl { padding: 0; border: 0; background: none; font-family: inherit; font-
 .fileview { flex: 1; min-height: 0; }
 .fplot { height: 300px; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-raised); }
 .fplot > * { height: 100%; }
-/* a row of signal keys over the plot takes its height from the card's, not from the drawing's */
-.fplot:has(.pb-plothead) { flex: none; height: 330px; }
+/* a row of signal keys over the plot (shared/plotBox.ts) takes its height from the card's, not from the drawing's */
+.fplot.headed { flex: none; height: 330px; }
 
 .lgraph { margin: 0 12px 8px; height: 214px; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
 

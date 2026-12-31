@@ -115,7 +115,7 @@ test("on the export's own page the plots are live, also after moving between pag
   const live = page.locator(".mr-root .plot-live");
   await live.nth(1).locator("canvas").first().waitFor();
   assert.equal(await live.count(), 2);
-  assert.equal(await page.locator(".csvplot > .rd-wide > svg").first().isVisible(), false);
+  assert.equal(await page.locator(".csvplot .rd-wide > svg").first().isVisible(), false);
   await live.first().getByRole("button", { name: "Motor speed", exact: true }).waitFor();
   await live.first().getByRole("button", { name: "Measure" }).click();
   assert.ok(loaded.includes("/guide/reader/plots/data/motor.pbr"));

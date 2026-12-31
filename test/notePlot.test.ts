@@ -144,7 +144,7 @@ test("in a browser the plots are the app's own, from the file alone", {
     const live = page.locator(".plot-live");
     await live.nth(2).locator("canvas").first().waitFor();
     assert.equal(await live.count(), 3);
-    const still = page.locator(".csvplot > .rd-wide > svg").first();
+    const still = page.locator(".csvplot .rd-wide > svg").first();
     assert.equal(await still.isVisible(), false);
     // the view a link names is the one shown; another signal of the run is added from the file's own data
     const named = page.locator('[data-view="Command"] .plot-live');

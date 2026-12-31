@@ -79,10 +79,14 @@ test("one page, everything inside, no script of the note's", { skip }, async () 
   assert.equal(title, "Rig report");
   assert.match(html, /^<!doctype html>/);
   assert.match(html, /<title>Rig report<\/title>/);
-  // the page itself has no script, and the note's own shows as text; after it, the plots' data and the build's script
+  // the page itself has no script but the build's one line in its head, which gives a live plot's place its height,
+  // and the note's own shows as text; after it, the plots' data and the build's script
   const end = html.indexOf("</article>"),
     page = html.slice(0, end);
-  assert.ok(!/<script/i.test(page), "no <script> in the page");
+  assert.deepEqual(page.match(/<script\b[\s\S]*?<\/script>/gi), [
+    '<script>document.documentElement.classList.add("plots-live")</script>',
+  ]);
+  assert.ok(page.indexOf("<script") < page.indexOf("</head>"), "in the head, before anything is drawn");
   assert.ok(!/<[a-z][^>]*\son\w+=/i.test(page), "no event handler attributes");
   assert.match(page, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   const tags = html.slice(end).replace(/(<script[^>]*>)[\s\S]*?<\/script>/g, "$1");
