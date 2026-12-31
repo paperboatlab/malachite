@@ -9,7 +9,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { standInCli } from "./standIn.ts";
-import { END, skip, startApp, tempDir } from "./browser.ts";
+import { END, skip, startApp, tempDir, waitForFile } from "./browser.ts";
 
 // where the focus is: the note's editor, a Files row (its path), or somewhere else
 const focused = (page: Page) =>
@@ -84,9 +84,8 @@ for (const [key, what] of [
       assert.equal(await focused(page), "row b.md", `${what}: the arrow moves the rows`);
       assert.equal(await editor.innerText(), typed, `${what}: no arrow reached the note`);
       await page.keyboard.press("Delete"); // the row's: b moves to the trash, the note's text stays
-      await page.waitForTimeout(500);
+      await waitForFile(path.join(hub, "b.md"), (text) => text === ""); // gone: Delete was the tree's, b is in the trash
       assert.equal(await editor.innerText(), typed, `${what}: Delete did not reach the note`);
-      assert.ok(!fs.existsSync(path.join(hub, "b.md")), `${what}: Delete was the tree's (b is in the trash)`);
       if (process.env.PB_SHOTS)
         await page.screenshot({
           path: path.join(process.env.PB_SHOTS, `malachite-keys-${what.replace(/ /g, "-")}.png`),

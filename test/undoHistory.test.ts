@@ -8,7 +8,7 @@ import path from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { shoot } from "./shots.ts";
-import { END, filesMore, tempDir, skip, startApp } from "./browser.ts";
+import { END, filesMore, settled, tempDir, skip, startApp } from "./browser.ts";
 
 const write = (root: string, files: Record<string, string>) => {
   for (const [f, text] of Object.entries(files)) {
@@ -64,7 +64,7 @@ test("back to a note or a file, Ctrl Z still takes back the typing; a change on 
     await doc.getByText("first line", { exact: true }).waitFor({ timeout: 4000 });
     await page.keyboard.press("ControlOrMeta+Shift+z");
     await doc.getByText("first line typed").waitFor({ timeout: 4000 });
-    await new Promise((r) => setTimeout(r, 1500)); // the redo's own save first: what is typed wins over the disk
+    await settled(page); // the redo's own save first: what is typed wins over the disk
     assert.match(read("a.md"), /first line typed/);
 
     // changed on disk while it shows (git, another editor): drawn again, and Ctrl Z goes back to what was there

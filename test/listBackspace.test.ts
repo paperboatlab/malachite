@@ -12,7 +12,7 @@ import { test } from "node:test";
 import type { Node } from "prosemirror-model";
 import type { Page } from "playwright-core";
 import { parse } from "../shared/noteDocument.ts";
-import { END, HOME, makeHub, tempDir, skip, startApp, waitForFile } from "./browser.ts";
+import { END, HOME, makeHub, settled, tempDir, skip, startApp, waitForFile } from "./browser.ts";
 
 /** A hub with the note `t.md` open in a page, and what the tests do there. */
 async function note(name: string) {
@@ -39,6 +39,11 @@ async function note(name: string) {
     },
     read: () => fs.readFileSync(file, "utf8"),
     saved: (want: string) => waitForFile(file, want),
+    /** After a press that leaves the note as it was: nothing waits to be saved, and the file says `text`. */
+    async unchanged(text: string) {
+      await settled(page);
+      assert.equal(fs.readFileSync(file, "utf8"), text);
+    },
     /** The note on disk is `text`, opened afresh. */
     async open(text: string) {
       await page.goto("about:blank");
@@ -163,10 +168,11 @@ test("Lists: an empty item goes, a first item becomes a line, and a line under a
   /** Backspace at the start of `words`'s line: the note says `states` after each press in turn. */
   const presses = async (words: string, ...states: string[]) => {
     await n.caret(words);
+    let was = n.read();
     for (const state of states) {
       await n.press("Backspace");
-      await page.waitForTimeout(700); // long enough for a press that changes something to be saved
-      assert.equal(n.read(), state);
+      await (state === was ? n.unchanged(state) : n.saved(state));
+      was = state;
     }
   };
   try {
@@ -228,11 +234,6 @@ test("Lists: under a rule, a table or a code block nothing is deleted without a 
   timeout: 180_000,
 }, async () => {
   const n = await note("listcard");
-  const { page } = n;
-  const quiet = async (text: string) => {
-    await page.waitForTimeout(700);
-    assert.equal(n.read(), text);
-  };
   // a table is selected as all of its cells (prosemirror-tables), any other block as itself
   const selected = () => n.doc.locator(".ProseMirror-selectednode, .selectedCell").count();
   try {
@@ -246,7 +247,7 @@ test("Lists: under a rule, a table or a code block nothing is deleted without a 
       await n.open(text);
       await n.caret(words);
       await n.press("Backspace");
-      await quiet(text);
+      await n.unchanged(text);
       assert.equal(await selected(), text.includes("|") ? 2 : 1, text);
     }
     // the same under a code block in an item, plain words or not; an empty item goes first
@@ -267,7 +268,7 @@ test("Lists: under a rule, a table or a code block nothing is deleted without a 
     await n.doc.locator("code").first().click();
     await n.press(HOME);
     await n.press("Backspace", 3);
-    await quiet(under);
+    await n.unchanged(under);
     assert.equal(await n.doc.locator("li").count(), 1, "never an item of the list");
     assert.deepEqual(n.errors, []);
   } finally {
@@ -310,8 +311,7 @@ test("Lists: Delete at an item's end takes the next line up, in one press", { sk
       await n.open(rule);
       await n.caret(words, END);
       await n.press("Delete");
-      await page.waitForTimeout(700);
-      assert.equal(n.read(), rule);
+      await n.unchanged(rule);
       assert.equal(await n.doc.locator(".ProseMirror-selectednode").count(), 1);
       assert.equal(await n.doc.locator("li").count(), items);
     }
@@ -410,8 +410,7 @@ test("Lists: a line right under a quote goes to the quote's end, in one press, a
     await n.doc.locator("code").first().click();
     await n.press(HOME);
     await n.press("Backspace", 3);
-    await page.waitForTimeout(700);
-    assert.equal(n.read(), code);
+    await n.unchanged(code);
     assert.deepEqual(n.errors, []);
   } finally {
     await n.close();
@@ -428,8 +427,7 @@ test("Lists: beside code, a formula, a rule, a picture or HTML, the block is sel
   /** One `key`: the block is selected and the note is as before. */
   const selects = async (key: string, text: string) => {
     await n.press(key);
-    await page.waitForTimeout(700); // long enough for a change to be saved
-    assert.equal(n.read(), text);
+    await n.unchanged(text);
     assert.equal(await selected(), 1, text);
   };
   const LINE = "[[l]] **bold** $y$ and a long tail of plain words to click on";
@@ -480,8 +478,7 @@ test("Lists: beside code, a formula, a rule, a picture or HTML, the block is sel
     await n.doc.locator("code").first().click();
     await n.press(END);
     await n.press("Delete", 2);
-    await page.waitForTimeout(700);
-    assert.equal(n.read(), after);
+    await n.unchanged(after);
     // beside a list: an item under a code block in the item before, and Delete before code under the list
     await n.open("- a\n  ```\n  code\n  ```\n- **text** [[x]]\n");
     await n.caret("text .*");
