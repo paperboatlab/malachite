@@ -318,15 +318,16 @@ export class Share {
       const id = /^\/api\/live\/socket\?window=([\w-]{8,64})$/.exec(req.url ?? "")?.[1];
       const person = authenticate(req);
       if (!id || !person || !live || !this.here()) return socket.destroy();
-      const who = "id" in person ? { name: person.name, guest: person.id, color: person.color } : null;
-      const stream = live.stream(id, who);
+      // asked each time: who a sign-in is can change under an open socket (gateway())
+      const who = () => ("id" in person ? { name: person.name, guest: person.id, color: person.color } : null);
+      const stream = live.stream(id, who());
       if (!stream || !person.streams.has(stream) || live.sockets.has(stream)) return socket.destroy();
       if ("id" in person) opens?.(person, req);
       this.doors.asked(req.socket, true);
       this.sockets.handleUpgrade(req, socket, head, (ws) => {
         const stop = () => ws.terminate();
         const valid = () =>
-          live.stream(id, who) === stream &&
+          live.stream(id, who()) === stream &&
           person.streams.has(stream) &&
           authenticate(req) === person &&
           !!this.here();
@@ -361,8 +362,9 @@ export class Share {
             return { status: 403, body: null };
           }
           if (body.window !== id || typeof body.session !== "string") return { status: 403, body: null };
+          const by = who();
           try {
-            if (!who) return answered(live.steps(body, who));
+            if (!by) return answered(live.steps(body, by));
             const hub = this.here()!;
             checkFields(
               openRoute("POST /api/live/steps", this.to.cells),
@@ -372,14 +374,14 @@ export class Share {
             );
             return answered(
               actAs(
-                who,
+                by,
                 (rel, how) => checkPath(hub, rel, how),
-                () => live.steps(body, who),
+                () => live.steps(body, by),
               ),
             );
           } catch (e) {
             if (e instanceof HubError) {
-              const error = who ? this.withoutPlaces(e.message) : e.message;
+              const error = by ? this.withoutPlaces(e.message) : e.message;
               return { status: e.status, body: { id: e.id, error, ...(e instanceof Moved && { moved: e.to }) } };
             }
             return { status: 500, body: null };
@@ -396,7 +398,7 @@ export class Share {
               stop();
               return true;
             }
-            if (who && !canRead(this.here()!, String(event.path))) return true;
+            if (who() && !canRead(this.here()!, String(event.path))) return true;
             return endpoint.event(event);
           },
         });
@@ -468,7 +470,13 @@ export class Share {
         person = { id, name, color, until: Infinity, code: "", streams: new Set(), follows: new Set() };
         this.people.gateway.set(session, person);
       }
-      if (person.id !== id || person.name !== name || person.color !== color) return refuse();
+      // Who a sign-in is can change under it: the window of the user who shares is "Host" until their link makes them a
+      // person of the hub. Its windows and streams stay the sign-in's.
+      if (person.id !== id || person.name !== name || person.color !== color) {
+        const was = person.id;
+        Object.assign(person, { id, name, color });
+        this.o.live?.renamed(was, { name, guest: id, color });
+      }
       this.hear(person, req);
       const url = new URL(req.url ?? "/", "http://x");
       await this.serveGuest(req, res, person, url, req.method === "GET" || req.method === "HEAD", base);
