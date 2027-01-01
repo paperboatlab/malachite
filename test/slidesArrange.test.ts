@@ -978,6 +978,117 @@ test("a live block is used inside as in the note, and dragged by its edge", { sk
   }
 });
 
+test("hovering a slide element shows its box outline alongside the resize grip, never at rest, in read-only, or in Present", {
+  skip,
+  timeout: 120_000,
+}, async () => {
+  const tmp = tempDir("malachite-slide-hover-"),
+    hub = path.join(tmp, "hub");
+  makeHub(hub, { id: "h_slidehover", name: "Hover" });
+  fs.writeFileSync(path.join(hub, "Talk.md"), "# Talk\n\n---\n\n1. enumerated\n2. list\n");
+  fs.writeFileSync(
+    path.join(hub, "Fixed.md"),
+    "---\nsealed: 2026-01-01\n---\n\n# Fixed\n\n---\n\n1. sealed\n2. list\n",
+  );
+  const { browser, url, close } = await startApp(hub, { tmp });
+  const before = (cell: Locator) =>
+    cell.evaluate((el) => {
+      const s = getComputedStyle(el, "::before");
+      return {
+        content: s.content,
+        opacity: s.opacity,
+        boxShadow: s.boxShadow,
+        pointerEvents: s.pointerEvents,
+        borderRadius: s.borderRadius,
+      };
+    });
+  const gripOpacity = (cell: Locator) =>
+    cell.locator(".board-cell-grip").evaluate((el) => getComputedStyle(el).opacity);
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`${url}?open=Talk.md`);
+    await page.locator(".note .edit.blocks .pm-doc").waitFor();
+    const setBg = await page.evaluate(async () => {
+      const r = await fetch("/api/slides?path=Talk.md", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ background: "dark" }),
+      });
+      return r.status;
+    });
+    assert.equal(setBg, 200);
+    await page.reload();
+    await page.locator(".note .edit.blocks .pm-doc").waitFor();
+    await key(page).and(page.locator(":enabled")).click();
+    const list = block(page, 1, "enumerated");
+    await list.waitFor();
+    await page.waitForFunction(
+      () => !!document.querySelectorAll(".slides > .slide")[1]?.classList.contains("theme-dark"),
+    );
+
+    // at rest: both corner and box outline are hidden
+    await page.mouse.move(1, 1);
+    await page.waitForFunction(
+      (el) =>
+        getComputedStyle(el, "::before").opacity === "0" &&
+        getComputedStyle(el.querySelector(".board-cell-grip")!).opacity === "0",
+      await list.elementHandle(),
+    );
+    assert.notEqual((await before(list)).content, "none");
+
+    // hovered on editable slide: box outline and resize grip appear together
+    await list.hover();
+    await page.waitForFunction(
+      (el) =>
+        getComputedStyle(el, "::before").opacity === "1" &&
+        getComputedStyle(el.querySelector(".board-cell-grip")!).opacity === "1",
+      await list.elementHandle(),
+    );
+    const shown = await before(list);
+    assert.notEqual(shown.boxShadow, "none");
+    assert.equal(shown.pointerEvents, "none");
+    assert.equal(shown.borderRadius, "8px");
+    assert.equal(await gripOpacity(list), "1");
+
+    // Present: read-only slide shows no outline and no resize grip on hover
+    await openNotch(page);
+    await page
+      .getByRole("group", { name: "Note controls" })
+      .getByRole("button", { name: "Present", exact: true })
+      .click();
+    const present = page.getByRole("dialog", { name: "Presentation" });
+    await present.locator(".slide").waitFor();
+    if ((await present.locator(".slide").getAttribute("data-slide")) !== "2") await page.keyboard.press("ArrowRight");
+    const pList = present.locator(".board-cell", { hasText: "enumerated" });
+    await pList.waitFor();
+    await pList.hover();
+    assert.equal((await before(pList)).content, "none");
+    assert.equal(await present.locator(".board-cell-grip").count(), 0);
+    await page.keyboard.press("Escape");
+    await present.waitFor({ state: "detached" });
+
+    // sealed (read-only) note: no outline and no resize grip on hover
+    await openNotch(page);
+    await page.getByRole("group", { name: "Note controls" }).getByRole("button", { name: "Back" }).click();
+    await page
+      .getByRole("treeitem", { name: /^Fixed/ })
+      .first()
+      .click();
+    await page.locator(".pm-doc h1", { hasText: "Fixed" }).waitFor();
+    await key(page).click();
+    const sList = block(page, 1, "sealed");
+    await sList.waitFor();
+    await sList.hover();
+    assert.equal((await before(sList)).content, "none");
+    assert.equal(await slide(page, 1).locator(".board-cell-grip").count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
+
 /** Waits until `what` says something, and gives it. */
 async function waitFor<T>(what: () => T | undefined): Promise<T> {
   for (let i = 0; ; i++) {
