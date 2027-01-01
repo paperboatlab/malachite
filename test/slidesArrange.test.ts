@@ -795,7 +795,13 @@ test("a live block is used inside as in the note, and dragged by its edge", { sk
     await key(page).and(page.locator(":enabled")).click();
     const live = (n: number) => slide(page, n).locator(".board-cell.live");
     const show = async (n: number) => {
-      await slide(page, n).evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await slide(page, n).evaluate(
+        (el) =>
+          new Promise<void>((r) => {
+            el.scrollIntoView({ block: "center" });
+            requestAnimationFrame(() => requestAnimationFrame(() => r()));
+          }),
+      );
       await live(n).waitFor();
     };
 
@@ -853,7 +859,29 @@ test("a live block is used inside as in the note, and dragged by its edge", { sk
       { width: 900, height: 900 },
     ].entries()) {
       await page.setViewportSize(size);
-      await page.waitForTimeout(400);
+      // wait for the slide box and every Board page's ResizeObserver zoom to settle after the resize
+      await page.waitForFunction(
+        ([round, firstWidth]) => {
+          const slides = [...document.querySelectorAll<HTMLElement>(".slides > .slide")];
+          if (slides.length < 5) return false;
+          if (round && slides[1].getBoundingClientRect().width >= firstWidth * 0.8) return false;
+          return slides.every((sl) => {
+            const fit = sl.querySelector<HTMLElement>(".board-fit");
+            const bp = sl.querySelector<HTMLElement>(".board-page");
+            if (!fit || !bp || !fit.clientWidth || !fit.clientHeight) return false;
+            const pageW = parseFloat(getComputedStyle(bp).width);
+            const pageH = parseFloat(getComputedStyle(bp).height);
+            if (!pageW || !pageH) return false;
+            const want = Math.min(fit.clientWidth / pageW, fit.clientHeight / pageH);
+            const got = parseFloat(getComputedStyle(bp).getPropertyValue("--page-zoom"));
+            return Number.isFinite(got) && Math.abs(got - want) < 0.005;
+          });
+        },
+        [round, widths[0] ?? 0] as const,
+      );
+      await page.evaluate(
+        () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+      );
       widths.push((await slide(page, 1).boundingBox())!.width);
       for (const [i, [what, used]] of use.entries()) {
         const n = i + 1;
@@ -878,8 +906,36 @@ test("a live block is used inside as in the note, and dragged by its edge", { sk
           "move",
         );
         await live(n).hover();
-        const grip = (await live(n).locator(".board-cell-grip").boundingBox())!;
-        assert.equal(await under(page, grip.x + grip.width / 2, grip.y + grip.height / 2), "corner");
+        const corner = await live(n)
+          .locator(".board-cell-grip")
+          .evaluate((el) => {
+            const g = el.getBoundingClientRect();
+            const sc = el.closest(".slides")?.getBoundingClientRect();
+            const x = g.x + g.width / 2,
+              y = g.y + g.height / 2;
+            const hit = document.elementFromPoint(x, y);
+            const kind = hit?.matches(".board-cell-band")
+              ? "band"
+              : hit?.closest(".board-cell-grip")
+                ? "corner"
+                : hit?.closest(".board-cell-inside")
+                  ? "inside"
+                  : "beside";
+            return {
+              kind,
+              hit: hit ? `${hit.tagName}.${(hit as HTMLElement).className}` : "null",
+              grip: { x: g.x, y: g.y, w: g.width, h: g.height },
+              slidesBottom: sc?.bottom,
+              zoom: el.closest(".board-page")
+                ? getComputedStyle(el.closest(".board-page")!).getPropertyValue("--page-zoom")
+                : "",
+            };
+          });
+        assert.equal(
+          corner.kind,
+          "corner",
+          `${what} (round ${round}): hit ${corner.hit} at grip ${JSON.stringify(corner.grip)}, slidesBottom=${corner.slidesBottom}, zoom=${corner.zoom}`,
+        );
 
         await edge(page, n, live(n), round ? 6 : 0, round ? 1 : 3);
         await page.waitForFunction(
